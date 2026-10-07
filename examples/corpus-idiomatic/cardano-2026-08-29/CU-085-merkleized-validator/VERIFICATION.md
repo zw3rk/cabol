@@ -40,3 +40,11 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.clog:126:39-126:39: invalid character '['
+
+## R1 K1 provenance
+
+- 2026-10-07 (lane K1, branch family/k1-res01): karda route re-run on this
+  unit's artifact — the `KARD-E2832` refusal is confirmed and recorded as the
+  row's terminal state (recorded-gap; artifact bytes unchanged). The karda
+  residual note is sharpened in LIMITATIONS.md under
+  "karda — R1 K1 residual disposition".

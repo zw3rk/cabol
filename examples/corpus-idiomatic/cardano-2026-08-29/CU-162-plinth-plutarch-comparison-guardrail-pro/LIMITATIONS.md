@@ -69,3 +69,18 @@ Lane uncertainties for the reviewer: 1) Route check NOT run (ask forbids parsers
 - Whole artifact accepted-pending-route per A6; this lane ran no check-route verification (forbidden by work order) — only hash verification and read-only text sweeps were run.
 
 Lane uncertainties for the reviewer: Accepted-pending-route (A6): the locked fixture itself fails today's check route (HARNESS.md baseline 2026-09-22) and per the work order this lane ran no builds, parsers, or compilers — the controller verifies. The Conway governance-action index facts (ParameterChange = 0 with ChangedParameters as field 1; TreasuryWithdrawals = 2) are grounded in the pinned snapshot's Scalus on-chain enum (scalus-core .../plutus/v3/Contexts.scala:516-526), cited off-surface rather than from plutus-ledger-api; they only record what the source dispatches on and do not affect the clauseless body. Reviewer field left `queued` per CLG-19.1.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: the PROPOSING purpose (the source's sole endpoint): no proposing combinator exists (the KRD-15(2) amendment keeps proposing recorded), and registering a spending/rewardingValidator would swap the source's purpose (KRD-03).
+- Unblocks at: R3 purposes (a proposing combinator).
+- Net acceptance relation: no entry is registered — the artifact deploys nothing on-chain; it accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

@@ -42,3 +42,11 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock (re-gated post w5-r1-revise 2026-09-30)
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.clog:184:11-184:11: inval
+
+## R1 K1 provenance
+
+- 2026-10-07 (lane K1, branch family/k1-res01): karda route re-run on this
+  unit's artifact — the `KARD-E2832` refusal is confirmed and recorded as the
+  row's terminal state (recorded-gap; artifact bytes unchanged). The karda
+  residual note is sharpened in LIMITATIONS.md under
+  "karda — R1 K1 residual disposition".

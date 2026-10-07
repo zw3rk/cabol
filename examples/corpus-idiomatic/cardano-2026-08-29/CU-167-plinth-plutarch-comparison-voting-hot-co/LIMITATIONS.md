@@ -64,3 +64,18 @@ Lane uncertainties for the reviewer: Parser route not run by this lane (L-4: lan
 - Text-level mechanical checks only (ASCII, paren balance, forbidden-form scan, directive order); no compiler-level validation was permitted.
 
 Lane uncertainties for the reviewer: 1) LIMITATIONS.md not written: the work order restricts this lane to exactly one artifact file, so the full gap record lives in the artifact header, following the same-repo W5 precedent CU-162 (which also has no unit LIMITATIONS.md); the controller owns unit-level reconciliation. 2) No parse/plan/check/build was run — the work order forbids it; the artifact is accepted-pending-route per A6 (recorded in header); the controller verifies. 3) Lane id spelled w5-cu-167-cardalog matching same-repo CU-162's W5 form; corpus practice is inconsistent (CU-143 zero-pads, the pascard/abas siblings differ) — controller may normalize. 4) The Plinth twin VotingPlinth.hs (sha256 755961a8…, recomputed, matches the sibling-cited value) is disclosed as a recorded variant, not translated — outside the row-pinned hash.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: the VOTING purpose (the source's sole endpoint): no voting combinator exists (the KRD-15(2) amendment keeps voting recorded), and registering a spending/rewardingValidator would swap the source's purpose (KRD-03).
+- Unblocks at: R3 purposes (a voting combinator).
+- Net acceptance relation: no entry is registered — the artifact accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

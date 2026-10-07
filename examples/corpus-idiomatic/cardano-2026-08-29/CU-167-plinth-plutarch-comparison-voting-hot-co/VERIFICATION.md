@@ -43,3 +43,11 @@
 - mechanical state: parse-rejected-route-prelock (re-gated post w5-r1-revise 2026-09-30)
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.clog:149:11-149:11: inval
 - controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose value onto one line; normalized the lane id to zero-padded form; pins unchanged (verified from the fixed header)
+
+## R1 K1 provenance
+
+- 2026-10-07 (lane K1, branch family/k1-res01): karda route re-run on this
+  unit's artifact — the `KARD-E2832` refusal is confirmed and recorded as the
+  row's terminal state (recorded-gap; artifact bytes unchanged). The karda
+  residual note is sharpened in LIMITATIONS.md under
+  "karda — R1 K1 residual disposition".

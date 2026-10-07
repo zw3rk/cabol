@@ -74,3 +74,18 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
 - Parse gate not run by this lane (ask forbids parsers/builds); expected to parse via route-register forms only — controller verifies.
 
 Lane uncertainties for the reviewer: The source is a library, so its 'actual script purpose' is a judgment call: spending follows the exports' documented use; a minting reading would require inventing the callback body, which is not in the file. The artifact uses only route-register forms (FC00 shell; clause order copied from gate-evidenced sibling CU-041) and is expected to parse, but the parse gate (dune exec pascard -- parse) was NOT run by this lane — the ask forbids running parsers; the controller verifies. Reviewer is queued; no self-acceptance.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: a pattern LIBRARY whose coordination endpoint is the MINTING purpose (the coupled endpoint's body is the mint_validator callback parameter, not in this file): no minting combinator exists (KRD-15(2) amendment keeps minting recorded), and a spendingValidator registration would fabricate an entry and a required-Just datum the source does not declare.
+- Unblocks at: R3 purposes (a minting combinator); the no-export posture is the register's own DO for this row (KRD-17 names CU-084 karda).
+- Net acceptance relation: no entry is registered — the artifact deploys nothing; it accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

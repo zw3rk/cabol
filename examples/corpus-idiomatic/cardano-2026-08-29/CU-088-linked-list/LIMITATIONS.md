@@ -94,3 +94,18 @@ Lane uncertainties for the reviewer: Scalar & conjunction over per-leg bindings 
 - Accepted-pending-route per A6: locked-form artifact; today's check route rejects the locked surface (HARNESS.md baseline 2026-09-22); route not exercised in-lane — the controller verifies.
 
 Lane uncertainties for the reviewer: Entry name linked_list/1 is my choice within CLG-03/CLG-14 (the atom is free): the two spend-side gates are equal-rank per usage guideline item 3, so neither source function name was picked; controller may reconcile with sibling lanes under CLG-18 — no pascard/adabasic/karda CU-088 sibling artifacts existed at authoring time (directory was empty), so cross-language consistency is unverified from my side. CU-087-utxo-indexer, cited as the sibling shell posture, is same-wave and reviewer-queued, not yet accepted; CU-084 (pilot, accepted precedent) is the primary recorded disposition followed. The check route was deliberately not exercised — the ask forbids running builds/parsers/compilers and the controller verifies; accepted-pending-route status rests on the style guide's recorded HARNESS.md 2026-09-22 baseline, not a fresh run.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: a LIBRARY-ONLY module serving consumer spend scripts and minting policies (the source declares no endpoint of its own; KRD-03/KRD-05 give nothing to register): the helpers additionally need input-list scanners, raw Value decoding, and constructor dispatch (KRD-15(4)/(5)/(6)).
+- Unblocks at: a queued controller decision — a sanctioned library-module form — plus R3 purposes (a minting combinator) on the consumer side.
+- Net acceptance relation: no entry is registered — the artifact accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

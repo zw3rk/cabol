@@ -80,3 +80,18 @@ Lane uncertainties for the reviewer: I kept the one expressible kernel (transfer
 - No semantic-equivalence claim is made: the translation carries the expressible subset (entry declaration + redeemer tag ladder) only; every custody/delegation decision of the source is recorded as a gap, never silently dropped.
 
 Lane uncertainties for the reviewer: Aiken constructor tag order for MintingRegistryProof taken from declaration order in lib/types.ak:115-117 (standard Aiken semantics: RefInput=0, OutputIndex=1); the source's when-match lists OutputIndex first, which could mislead a different pinning — if the campaign pins tags otherwise, the two tag facts swap. Whether export_validator with zero clauses is accepted by the future locked route is unverified (today's route cannot check locked forms; pending-route A6 per HARNESS.md baseline). CU-017 precedent keeps tag facts for inexpressible legs; if the controller prefers the no-export posture for whole-policy gaps, the fix is dropping export_validator/1 and the export list. The source has no signer or validity-interval constraint (proof of instance is a withdrawal invocation, not a signature), so the absence of tx_signer/tx_validity relations is faithful, not an omission.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: the whole-body MINTING endpoint (the source's only live arm, redeemer MintingRegistryProof): the purpose-combinator family is spending XOR rewarding (KRD-23; the KRD-15(2) amendment keeps minting/certifying/voting/proposing recorded), so no combinator can state it, and a spendingValidator registration would swap the source's declared purpose and fabricate a required-Just datum the source does not carry (KRD-03).
+- Unblocks at: R3 purposes (a minting combinator).
+- Net acceptance relation: the artifact admits no transaction — strictly stronger than the source, which admits a mint when its recorded conditions hold (the artifact's own note).
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
