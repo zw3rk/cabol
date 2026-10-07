@@ -592,3 +592,14 @@
        ../../test/family/locked_fc01/family_vesting_claim.clog
        (glob_files ../../examples/family/contracts/FC0*/cardalog/*.clog))
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; L2a (residual-closure 2026-10-05): the CLG-11 bounded aggregates land on
+; the locked check route — count/2 and sum/3 sanctioned shapes, value-level
+; cross-stratum evidence on the typed reference route, and located
+; refusals for unbounded/mis-moded uses.
+(test
+ (name test_locked_aggregates)
+ (modules test_locked_aggregates)
+ (libraries cabol.cardalog cabol.kernel ounit2 str zarith)
+ (deps ../../src/cardalog/cardalog_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.clog)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
