@@ -142,7 +142,8 @@
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 TX-INPUT       USAGE DATA OCCURS DYNAMIC. *> inputs
+             03 TX-INPUTS      FIELD-INDEX INPUTS USAGE DATA
+                               OCCURS DYNAMIC. *> inputs
              03 FILLER         USAGE DATA. *> reference inputs
              03 FILLER         USAGE DATA. *> outputs
              03 FILLER         USAGE DATA. *> fee
@@ -209,7 +210,7 @@
       *    (oneshot.ak 39-40: find over output_reference, at
       *    least one).
       *
-           INSPECT TX-INPUT
+           INSPECT TX-INPUTS
                TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.
            IF WS-AUTH-COUNT IS LESS THAN 1
                REJECT BECAUSE "AUTHORISING UTXO MUST BE SPENT"

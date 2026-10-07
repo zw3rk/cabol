@@ -1,0 +1,93 @@
+[
+  {
+    "unit_id": "CU-041-cardano-foundation-template-vesting-aike",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: the qualified membership spelling `IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS <pkh>` is not a parseable word-form (condition_term takes a plain IDENTIFIER left operand, src/parser/parser.mly:2595); the sanctioned bare-identifier idiom `IF SIGNATORY CONTAINS OWNER-PKH OF VESTING-DATUM` (CU-017-attested on the same locked LINKAGE; CBL-17 CONTAINS exception) preserves the owner-clawback / beneficiary+time disjunction exactly. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): membership test re-spelled bare; structure and both acceptance paths unchanged"
+  },
+  {
+    "unit_id": "CU-061-aiken-upgradable-multisig",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: same qualified-membership blocker in the N-of-M threshold scan; re-spelled to the FC03 canonical CONTAINS + counted PERFORM pattern `IF SIGNATORY CONTAINS MULTISIG-SIGNATORY(WS-IDX)` (CBL-17 exception clause) \u2014 threshold semantics unchanged. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): membership test inside COUNT-PRESENT-SIGNATURES re-spelled bare; threshold logic unchanged"
+  },
+  {
+    "unit_id": "CU-092-mesh-gift-card",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: the blocker was the reserved word TX-INPUT (src/parser/lexer.mll:300) as the INSPECT target, not the tallying idiom \u2014 INSPECT TALLYING is locked-surface grammar (parser.mly:2256) and GAP-H8 (lode/GAPS.md:7523, Resolved) ships the outRef-projection lowering for the SELECT-UTXO-REFERENCE tally. Field renamed TX-INPUTS and pinned FIELD-INDEX INPUTS (CBL-11/GAP-M9): `INSPECT TX-INPUTS TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO` = the FC04 canonical census (FC04:50-51, parses exit 0). One-shot consumption semantics unchanged. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): LINKAGE field TX-INPUT -> TX-INPUTS FIELD-INDEX INPUTS; INSPECT target re-spelled; census unchanged"
+  },
+  {
+    "unit_id": "CU-106-opshin-example-micropayments",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: qualified membership on both teardown legs; re-spelled to the CU-017 OR-of-parties shape `IF SIGNATORY CONTAINS PUBKEYHASH-ALICE OF PAYMENT-CHANNEL OR SIGNATORY CONTAINS PUBKEYHASH-BOB OF PAYMENT-CHANNEL` \u2014 either-party-teardown semantics unchanged. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): both teardown membership legs re-spelled bare; payout legs unchanged"
+  },
+  {
+    "unit_id": "CU-134-plutus-scaffold",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-134-plutus-scaffold/CU-134-plutus-scaffold.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: reserved-word INSPECT target, as CU-092; renamed TX-INPUTS with FIELD-INDEX INPUTS and the FC04 canonical census spelling. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): LINKAGE field TX-INPUT -> TX-INPUTS FIELD-INDEX INPUTS; INSPECT target re-spelled"
+  },
+  {
+    "unit_id": "CU-144-plutus-apps-use-case-multisig",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: qualified membership in the FC03 counted-PERFORM threshold scan; re-spelled bare (`IF SIGNATORY CONTAINS MULTISIG-SIGNATORY(WS-IDX)`). cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): membership test inside COUNT-PRESENT-SIGNATURES re-spelled bare"
+  },
+  {
+    "unit_id": "CU-160-wsc-programmable-token-proof-of-concept",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: the R0 note blamed the `END CONTRACT <id>.` word-form; the actual blocking form was an unterminated sentence \u2014 CHECK-WITNESSED-DELEGATION's final END-IF carried no period, so the parser was inside an open statement list at END CONTRACT (diagnostic 305:10 pointed at END). Period added; no policy text changed; the END CONTRACT word-form itself was never at fault. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): terminating period added to the final sentence; no other change"
+  },
+  {
+    "unit_id": "CU-165-plinth-plutarch-comparison-sundaeswap-nf",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: reserved-word INSPECT target, as CU-092; renamed TX-INPUTS with FIELD-INDEX INPUTS and the FC04 canonical census spelling. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): LINKAGE field TX-INPUT -> TX-INPUTS FIELD-INDEX INPUTS; INSPECT target re-spelled"
+  },
+  {
+    "unit_id": "CU-201-nft-mint",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: reserved-word INSPECT target, as CU-092; renamed TX-INPUTS with FIELD-INDEX INPUTS and the FC04 canonical census spelling (the artifact banner already cites CU-201:137-141 as the idiom's attestation \u2014 the re-spelling makes that citation true under the attested carrier). cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): LINKAGE field TX-INPUT -> TX-INPUTS FIELD-INDEX INPUTS; INSPECT target re-spelled"
+  },
+  {
+    "unit_id": "CU-203-nft-multisig",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: reserved-word INSPECT target, as CU-092; renamed TX-INPUTS with FIELD-INDEX INPUTS and the FC04 canonical census spelling. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): LINKAGE field TX-INPUT -> TX-INPUTS FIELD-INDEX INPUTS; INSPECT target re-spelled"
+  },
+  {
+    "unit_id": "CU-210-helios-escrow",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: qualified membership on both cancel-window legs, with inverted polarity (signed => REJECT) that no VALIDATE SIGNATURE form can express; re-spelled bare (`IF SIGNATORY CONTAINS BENEFACTOR-PKH OF ESCROW-DATUM` / `... BENEFICIARY-PKH OF ESCROW-DATUM`). All three cancel branches reject under every signing combination both before and after, so the fail-closed posture and per-leg messages are unchanged. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): both cancel membership tests re-spelled bare; all-reject posture and messages unchanged"
+  },
+  {
+    "unit_id": "CU-225-hydrozoa",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: negated word-comparison without the IS word, exactly as the R0 note named; both sites now spell `IF WS-SEC-MINOR IS NOT GREATER THAN ...` (the IS-word forms, CBL-13/CBL-33). cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): IS word added to two negated comparisons"
+  },
+  {
+    "unit_id": "CU-230-scalus-bilinear-accumulators",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.cabol",
+    "disposition": "accepted",
+    "note": "Terminal: the R0 note blamed an invented `VERIFY-NON-MEMBERSHIP` verb; the token is a declared paragraph name (dispatched by PERFORM at line 295). The actual blocking form was the same unterminated-sentence defect as CU-160: VERIFY-MEMBERSHIP and VERIFY-NON-MEMBERSHIP paragraph-final END-IFs carried no periods, so the parser died at the next paragraph name (diagnostic 320:28). Two periods added; no policy text changed. cabol parse exit 0.",
+    "provenance": "artifact rewritten (one-line provenance in the unit VERIFICATION.md under '## R1 C1 provenance'): terminating periods added to two paragraph-final sentences; no other change"
+  }
+]

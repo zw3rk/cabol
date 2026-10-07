@@ -310,7 +310,7 @@
                TO WS-ML-RHS
            IF NOT FUNCTION BLS12-381-FINALVERIFY (WS-ML-LHS, WS-ML-RHS)
                REJECT BECAUSE "BILINEAR ACCUMULATOR: NOT A MEMBER"
-           END-IF
+           END-IF.
       *
       *    verifyNonMembership (G1Accumulator.scala 65-78):
       *    e(acc, S) . e(T, commit(setup, disjointSet)) ==
@@ -339,7 +339,7 @@
                TO WS-ML-RHS
            IF NOT FUNCTION BLS12-381-FINALVERIFY (WS-ML-LHS, WS-ML-RHS)
                REJECT BECAUSE "BILINEAR ACCUMULATOR: SETS NOT DISJOINT"
-           END-IF
+           END-IF.
       *
       *    Poly.getG2Commitment (Poly.scala 62-71) rendered
       *    inline. Coefficient fold: getFinalPoly (26-31) builds

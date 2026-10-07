@@ -44,3 +44,7 @@
 ## R1 K4 provenance
 
 - 2026-10-07 (lane K4, residual-closure R1): `.karda` datum read `datum`lock_until` renamed to the imported record's declared field `datum`deadline` (same POSIXTime unlock-time slot; the installed VestingDatumV1 record is the fixture-attested {beneficiary, deadline} canonical) — fixes KARD-E2826 at line 44; strict `>` (KRD-16 vodka valid_after pin) preserved; banner mapping paragraph updated; `karda check` now exits 0.
+
+## R1 C1 provenance
+
+- `IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS OWNER-PKH OF VESTING-DATUM` re-spelled to the bare-identifier membership form `IF SIGNATORY CONTAINS OWNER-PKH OF VESTING-DATUM` (the qualified left operand is not a parseable word-form; the CU-017-attested bare idiom, CBL-17's CONTAINS exception) — owner-clawback vs beneficiary+time semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).

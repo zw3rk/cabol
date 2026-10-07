@@ -120,7 +120,7 @@
       *    signatories); FC03 canonical N-of-M pattern).
            PERFORM VARYING WS-IDX FROM 1 BY 1
                    UNTIL WS-IDX > 5
-              IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
+              IF SIGNATORY CONTAINS
                       MULTISIG-SIGNATORY(WS-IDX)
                  ADD 1 TO WS-PRESENT
               END-IF

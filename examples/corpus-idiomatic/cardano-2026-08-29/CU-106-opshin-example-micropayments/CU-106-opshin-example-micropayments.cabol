@@ -272,12 +272,10 @@
                    WHEN CONSTR 1 ()
       *    TEARDOWN (85-107). Either party may initiate, but a
       *    party signature is required (86-90).
-                       IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT
-                              CONTAINS PUBKEYHASH-ALICE
-                                 OF PAYMENT-CHANNEL
-                          OR SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT
-                              CONTAINS PUBKEYHASH-BOB
-                                 OF PAYMENT-CHANNEL
+                       IF SIGNATORY CONTAINS
+                              PUBKEYHASH-ALICE OF PAYMENT-CHANNEL
+                          OR SIGNATORY CONTAINS
+                              PUBKEYHASH-BOB OF PAYMENT-CHANNEL
       *        Payout minimums (91-106): lovelace paid to each
       *        party's payment credential must cover the
       *        party's datum balance.

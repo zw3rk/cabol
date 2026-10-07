@@ -239,15 +239,14 @@
       *            benefactor ("5"); neither signature rejects.
       *            The refund/fee value legs are gaps: fail
       *            closed under the matching signature test.
-                   IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT
-                           CONTAINS BENEFACTOR-PKH OF ESCROW-DATUM
+                   IF SIGNATORY CONTAINS
+                           BENEFACTOR-PKH OF ESCROW-DATUM
                        REJECT BECAUSE
       *                "2"/"3"/"4"
                            "CANCEL REFUND/FEE LEGS NOT EXPRESSIBLE"
                    ELSE
-                       IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT
-                               CONTAINS BENEFICIARY-PKH OF
-                                   ESCROW-DATUM
+                       IF SIGNATORY CONTAINS
+                               BENEFICIARY-PKH OF ESCROW-DATUM
                            REJECT BECAUSE
       *                    "5"
                                "CANCEL REFUND LEG NOT EXPRESSIBLE"

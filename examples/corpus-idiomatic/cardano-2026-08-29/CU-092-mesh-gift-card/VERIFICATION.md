@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.clog:86:33-86:33: invalid character '['
+
+## R1 C1 provenance
+
+- INSPECT target `TX-INPUT` is a reserved word (src/parser/lexer.mll:300) and can never head an INSPECT: the declared inputs field is renamed `TX-INPUTS` and pinned to the V3 field with `FIELD-INDEX INPUTS` (CBL-11/GAP-M9), so the one-shot consumption census spells the FC04 canonical form `INSPECT TX-INPUTS TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO` (outRef-projection lowering per resolved GAP-H8) — census semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).

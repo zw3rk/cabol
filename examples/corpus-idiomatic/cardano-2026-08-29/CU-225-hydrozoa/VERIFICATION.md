@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.clog:152:46-152:46: invalid character '['
+
+## R1 C1 provenance
+
+- The two negated comparisons `IF WS-SEC-MINOR NOT GREATER THAN ...` gain the missing IS word: `IF WS-SEC-MINOR IS NOT GREATER THAN ...` (the IS-word forms, CBL-13/CBL-33) — ratchet-guard semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).

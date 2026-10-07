@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: HeliosEscrow | params: [Context] | body: [case]
+
+## R1 C1 provenance
+
+- Both cancel-window membership tests re-spelled to the bare-identifier form (`IF SIGNATORY CONTAINS BENEFACTOR-PKH OF ESCROW-DATUM` / `... BENEFICIARY-PKH OF ESCROW-DATUM`; the qualified spelling does not parse). All three cancel branches reject either way, so the fail-closed posture and the per-leg reject messages are unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
