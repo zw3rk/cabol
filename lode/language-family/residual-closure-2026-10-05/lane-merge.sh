@@ -86,7 +86,16 @@ fi
 # conflict aborts cleanly instead of leaking unmerged paths
 cleanup() { git merge --abort >/dev/null 2>&1 || true; }
 trap cleanup ERR
-git merge --no-ff --no-commit "${branch}" >/dev/null
+if ! git merge --no-ff --no-commit "${branch}" >/dev/null 2>&1; then
+  # Shared-unit provenance conflicts (lane-keyed R1 <SLUG> sections in
+  # VERIFICATION.md/LIMITATIONS.md) resolve mechanically: keep both sides.
+  # Any other conflict class fails the gate (abort via the ERR trap path).
+  if ! python3 lode/language-family/residual-closure-2026-10-05/resolve-provenance-conflicts.py; then
+    echo "GATE-FAIL: merge conflicts beyond the provenance-keep-both class" >&2
+    exit 1
+  fi
+  echo "merge conflicts resolved: lane-keyed provenance sections, both sides kept"
+fi
 
 # 4. build + tests (serialized; retry on build-dir lock contention with the
 #    parallel session — per AGENTS.md, contended runs rerun after contention
