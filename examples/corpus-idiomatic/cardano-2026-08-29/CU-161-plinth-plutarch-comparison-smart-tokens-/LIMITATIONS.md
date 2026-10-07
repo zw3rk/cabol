@@ -94,3 +94,18 @@ Lane uncertainties for the reviewer: License recorded verbatim as the ask gave i
 - accepted-pending-route per A6: locked forms uncheckable by today's check route; this lane ran no builds, parsers, or compilers per the work order (controller verifies)
 
 Lane uncertainties for the reviewer: License: the work order supplies BSD-3-Clause and directs verbatim recording with disclosure of the user-ruling promotion (W7 row with empty/copyleft corpus license record); I did not independently verify the corpus license record — the CU-166 sibling of this repo records the same value. Purpose 'rewarding' is pinned by the global validator's own isRewardingScriptInfo gate (:455, :1125) and the pinned suite's rewarding-only contexts (Builder.hs:429-438); the base validator's body is purpose-agnostic in-file (withdrawal scan only) — its staking-side role is protocol context, not an in-file pin. Tag-fact retention follows the CU-052 shape (script's own redeemer type, reachable by pre-lock tx_redeemer_constr/1) rather than CU-166's no-facts shape; a reviewer could prefer either. Entry name global_policy/1, the module spelling with the unit slug's trailing hyphen dropped, and the sweep counts (135 artifacts) are this session's lane choices.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: TWO rewarding endpoints (the base and global validators) whose decision legs read the tx WITHDRAWALS — no sanctioned withdrawals TxInfo view exists (KRD-23's own DON'T records the withdrawal view as a gap) — with the remaining legs in redeemer dispatch (KRD-15(4)), positional traversals, recursion algebra, and the scalar disjunction; KRD-05 fixes exactly one purpose combinator, so even one endpoint per artifact is the ceiling. The header's 'no locked combinator' wording predates KRD-23 (rewardingValidator, 2026-10-03): the posture is unchanged under the current register because the bodies, not the combinator, are the block.
+- Unblocks at: the withdrawals TxInfo view (queued ledger-view extension) + redeemer dispatch + a sanctioned multi-entry form.
+- Net acceptance relation: no entry is registered — the artifact deploys nothing on-chain; it accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

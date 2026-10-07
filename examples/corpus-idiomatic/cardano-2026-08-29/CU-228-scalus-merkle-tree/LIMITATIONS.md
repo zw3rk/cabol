@@ -73,3 +73,18 @@ Lane uncertainties for the reviewer: Purpose token 'none (library module)' follo
 - parser/compiler route NOT run (ask forbids; controller verifies): accepted-pending-route per A6, HARNESS.md baseline 2026-09-22
 
 Lane uncertainties for the reviewer: 1. Posture judgment: the ask's precedent line names the CU-084/085/086/087 same-repo posture, whose cardalog form is an accept-every-spending-context shell; I refused it on its own recorded rationale (those modules impose no concrete policy of their own — this one's algorithm is concrete and inline) and followed the cardalog family's whole-policy reject-all precedent (CU-104/CU-108/CU-227) as CLG-17(c) forbids fail-open for a policy whose whole point is rejection. Reviewer may prefer no-export (the karda sibling's reading) — both are CLG-17-permitted; my reasons for export+no-clause are in the header. 2. Sibling lanes diverge (adabasic always-reject spending, karda no-export, pascard bare-accept); disclosed for CLG-18 controller reconciliation. 3. coverage.jsonl was not found in the campaign tree; lane id w5-cu-0228-cardalog follows the accepted W5 cardalog convention (w5-cu-0143-cardalog et al.). 4. Depth-0 membership (empty proof, root=blake2b_256(element)) is my reading of source :33-34,:48 — corroborated by the adabasic sibling's independent statement.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: a LIBRARY-ONLY module (the source defines no endpoint of its own; its check lives inside consumer validators that call verifyMembership): the locked four-part module form requires exactly one purpose combinator and an explicit export (KRD-03, KRD-05), so any registration would fabricate an entry the source does not have.
+- Unblocks at: a queued controller decision — a sanctioned library-module form (a recognized no-endpoint module kind), not any current stage.
+- Net acceptance relation: no entry is registered — the artifact accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

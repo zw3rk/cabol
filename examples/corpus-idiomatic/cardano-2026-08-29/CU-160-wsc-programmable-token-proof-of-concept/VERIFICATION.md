@@ -49,3 +49,11 @@
 ## R1 C1 provenance
 
 - The final sentence of CHECK-WITNESSED-DELEGATION lacked its terminating period, leaving the sentence open so the parser died at END CONTRACT (reported 305:10): the period after the guard's END-IF is added (COBOL sentence law). R0's note blamed the `END CONTRACT <id>.` word-form; the word-form was never at fault — no policy text changed; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
+
+## R1 K1 provenance
+
+- 2026-10-07 (lane K1, branch family/k1-res01): karda route re-run on this
+  unit's artifact — the `KARD-E2832` refusal is confirmed and recorded as the
+  row's terminal state (recorded-gap; artifact bytes unchanged). The karda
+  residual note is sharpened in LIMITATIONS.md under
+  "karda — R1 K1 residual disposition".

@@ -68,3 +68,18 @@ Lane uncertainties for the reviewer: 1) Novelty disclosed in-artifact for review
 - Accepted-pending-route per A6: locked-form artifact; no parser/build/compiler run in this lane (work-order prohibition) — controller verifies.
 
 Lane uncertainties for the reviewer: 1. Reviewer token queued per CLG-19.1; senior review pending, never self-accepted. 2. CU-166 unit directory did not exist; this lane created it with the cardalog artifact only — SOURCE.md/LIMITATIONS.md/VERIFICATION.md assembly is controller-owned (CU-164 layout); sibling language lanes may land later. 3. Lane id written w5-cu-166-cardalog following the same-day same-repo sibling CU-162; CLG-19.2 spells wave-<unit-slug>-cardalog — controller may normalize across the wave. 4. Scalus sibling citations (TxCert/Delegatee/DRep enum indices, Contexts.scala:184-194/136-139/87-90, sha256 4a55e6c7… recomputed this session) are off-surface facts used only to name the raw indices the source dispatches on. 5. Check route NOT run — work order forbids parsers/builds/compilers; accepted-pending-route per A6/HARNESS baseline 2026-09-22; controller verifies.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: the CERTIFYING purpose (the source's sole endpoint): no certifying combinator exists (the KRD-15(2) amendment keeps certifying recorded), and registering a spending/rewardingValidator would swap the source's purpose (KRD-03).
+- Unblocks at: R3 purposes (a certifying combinator).
+- Net acceptance relation: no entry is registered — the artifact deploys nothing on-chain; it accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

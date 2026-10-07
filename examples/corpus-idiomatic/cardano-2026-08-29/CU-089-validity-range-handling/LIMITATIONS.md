@@ -95,3 +95,18 @@ Lane uncertainties for the reviewer: purpose token: source has no script purpose
 - Parse gate not executed by this lane (forbidden by the ask); controller to verify parsing.
 
 Lane uncertainties for the reviewer: 1) Header purpose token 'none (library module ...)' has no precedent spelling among accepted artifacts (CU-084's purpose-less-header alternative was a source-backed 'spending'); a senior reviewer may prefer a different canonical value. 2) The enum is declared but never dispatched on — no register precedent for a non-redeemer enum; header justifies it as the only declarable fragment of the module's public surface; a reviewer could prefer omission (file would then be FC00 renamed). 3) Parse gate NOT run (ask forbids parsers/compilers): shell 1 is route-register and expected to parse; controller verifies. 4) date used verbatim from the ask (2026-09-22) though today is 2026-09-23, matching W1 siblings. 5) lane id 'w1-cc-0089-pascard' taken verbatim from the ask despite PAS-21(2)'s unit-based preference; consistent with W1 sibling CU-021.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: a LIBRARY-ONLY module (the source declares no validator or script purpose of its own): the locked four-part module form requires exactly one purpose combinator and an explicit export (KRD-03, KRD-05), so any registration would fabricate an entry the source does not have.
+- Unblocks at: a queued controller decision — a sanctioned library-module form (a recognized no-endpoint module kind), not any current stage.
+- Net acceptance relation: no entry is registered — the artifact deploys nothing; it accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

@@ -87,3 +87,18 @@ Lane uncertainties for the reviewer: License recorded exactly as given (unknown)
 - License recorded verbatim as 'unknown' per the row's empty record (user-ruling W7 promotion) — never invented, upgraded, or omitted
 
 Lane uncertainties for the reviewer: License: the corpus record is empty (W7 user-ruling promotion); recorded verbatim as 'unknown' per the ask's caveat and disclosed in the header — never invented or upgraded. Purpose token spelled 'spending/rewarding (…)' to match the sibling .abas artifact in the same unit directory; cardalog precedent CU-083 used 'spending+withdrawal' — vocabulary differs across units, semantics identical (V3 Rewarding). Posture call: I chose reject-all (CU-017/CU-052 pattern) over CU-083's weaker-boundary head fact because this validator HAS a concrete acceptance relation (witnessed == claimed) and is the security linchpin (:754-782); a senior reviewer may weigh the library-like reading differently. Checks actually run this session: shasum -a 256 on the source (passed, exact match) and grep form checks on my artifact; the cardalog check route was NOT run (interlock: no builds/parsers; controller verifies), so accepted-pending-route per A6 is claimed, not route-verified.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: a THREE-endpoint module (one datum-blind spending base plus two rewarding withdraw-zero stake validators): KRD-05 fixes exactly one purpose combinator (spending XOR rewarding, KRD-23); the spending base reads no datum in source, so a spendingValidator would fabricate a required-Just datum (KRD-15(3)/KRD-03), and its single policy leg needs the withdrawals view and redeemer-tag dispatch — no honest body exists; fail-open is forbidden on a pure security gate (KRD-17).
+- Unblocks at: the withdrawals/mint ledger views + redeemer dispatch + a sanctioned multi-entry form.
+- Net acceptance relation: no entry is registered — the artifact authorizes no transaction; strictly stronger than the source, never weaker (the artifact's own note).
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

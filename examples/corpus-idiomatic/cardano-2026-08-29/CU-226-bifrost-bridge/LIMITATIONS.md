@@ -104,3 +104,18 @@ Lane uncertainties for the reviewer: License recorded exactly as given (unknown)
 
 Lane uncertainties for the reviewer: License recorded exactly as the ask gives ('unknown'); CU-226 is a W7 user-ruling promotion whose corpus license record is not affirmative — controller owns the registry value. Constructor tag numbers (Close=0/CompletePegIn=1, NeverSwept=0/Duplicate=1) are declaration-order facts read from the pinned sibling types/peg-in.ak (CU-089 precedent), not from the pinned source file itself. Net acceptance relation: strictly stronger (accepts nothing) — artifact must not be deployed in the source's place. Sibling-language artifacts (pascard/karda/abas, same directory, written this session) observed fail-closed with purposes header-only; cross-language token/posture reconciliation is controller business. Route check NOT run: per the work order this lane ran no builds, parsers, or compilers — the controller verifies; artifact is accepted-pending-route (A6).
 
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: ONE tri-purpose validator (Minting + Spending + a withdrawal-coupled spending leg): no minting combinator exists (the KRD-15(2) amendment keeps minting recorded) and KRD-05 fixes exactly one purpose combinator; the spending leg is itself a real withdrawal-coupling check needing the unsanctioned withdrawals view, so it has no honest body alone — an accepting body would be the forbidden fail-open posture (KRD-17).
+- Unblocks at: R3 purposes (a minting combinator) + the withdrawals view + a sanctioned multi-entry form.
+- Net acceptance relation: no entry is registered — the artifact accepts nothing and rejects nothing; the kernels never accept a transaction the source would reject (the artifact's own note).
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

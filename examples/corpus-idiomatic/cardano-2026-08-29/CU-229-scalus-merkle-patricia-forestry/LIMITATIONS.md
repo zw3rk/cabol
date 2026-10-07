@@ -66,3 +66,18 @@ Lane uncertainties for the reviewer: Reviewer field left 'queued' per KRD-19(1);
 - Did not run the campaign check route (work order forbids builds/parsers/compilers); locked fixture itself fails today's route per HARNESS.md baseline 2026-09-22.
 
 Lane uncertainties for the reviewer: 1. Lane id written w5-cu-0229-cardalog to match coverage.jsonl's accepted cardalog format and the direct CU-228 sibling; the concurrent pascard sibling used wave-cu-0229-pascard — controller may normalize at integration (one header token). 2. Entry atom forestry_verify/1 is my naming for the whole gate family (name-independent per the authority boundary gate); a reviewer may prefer the source's verify_membership. 3. LIMITATIONS.md/SOURCE.md/VERIFICATION.md were NOT written: the work order restricts me to one artifact file, so all gap/posture records are inlined in the % header (same-wave CU-228 practice); CU-227-style sidecar .md files are controller integration products. 4. Only the pascard sibling existed at writing time; other CU-229 language lanes are concurrent and unseen. 5. Merkling.scala is cited for facts only (sibling-citation practice), hash-recorded bc89972a… but outside the pinned path. 6. Route check NOT run per work order (no builds/parsers/compilers); artifact is accepted-pending-route per A6.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: a LIBRARY-ONLY module (the source declares no validator or script purpose of its own; its checks live inside consumer validators): the locked four-part module form requires exactly one purpose combinator and an explicit export (KRD-03, KRD-05), so any registration would fabricate an entry the source does not have.
+- Unblocks at: a queued controller decision — a sanctioned library-module form (a recognized no-endpoint module kind), not any current stage.
+- Net acceptance relation: no entry is registered — the artifact accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

@@ -44,3 +44,11 @@
 ## R1 C2 provenance
 
 - 2026-10-07 (residual-closure R1 lane C2): re-leveled the SCRIPT-CONTEXT LINKAGE record from the mixed integer level family 01/02/03/04(+05/06) to the canonical identity family 01/05/10/15/20/25 — CBL-33 one-consistent-family law (the mixed spelling refused with PARSE-041: a 05/06 child desugars back onto the 02/03 levels and would re-nest the tree); tree shape, names, usages, tags, PICs all unchanged; depth-5/6 entries re-indented (cols 17/19) so every level number lexes before column 20; route after: `dune exec cabol -- parse <artifact>` exit 0.
+
+## R1 K1 provenance
+
+- 2026-10-07 (lane K1, branch family/k1-res01): karda route re-run on this
+  unit's artifact — the `KARD-E2832` refusal is confirmed and recorded as the
+  row's terminal state (recorded-gap; artifact bytes unchanged). The karda
+  residual note is sharpened in LIMITATIONS.md under
+  "karda — R1 K1 residual disposition".

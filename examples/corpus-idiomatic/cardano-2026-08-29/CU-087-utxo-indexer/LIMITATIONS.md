@@ -85,3 +85,18 @@ Lane uncertainties for the reviewer: aiken_scott_utils (keyan-m/aiken-scott-util
 - Locked-form artifact declared accepted-pending-route per A6; the route check was not run in-lane (compiler runs out of lane scope) — controller verifies.
 
 Lane uncertainties for the reviewer: Posture: the bare-accept boundary shell follows the accepted same-repo library precedents (CU-084/086/089 cardalog, read this session) and matches this unit's pascard/abas siblings; the CLG-17 rung-(b) fail-closed alternative (no satisfying clause) was considered but would diverge from the unit's cross-language posture — controller reconciles if it disagrees. Entry name one_to_one/1 derives from the source section heading, not a function name; flagged for senior review. Pre-lock relations (tx_redeemer_constr/1, tx_output/2) were deliberately not used to partially spell the redeemer/output legs: idiom-only, and none reaches transaction-level redeemers or positional access. Locked-form status: today's check route rejects locked forms (HARNESS.md baseline 2026-09-22); per lane constraints I ran no compiler/parser, so A6 accepted-pending-route is asserted, not exercised — the controller verifies.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: a LIBRARY-ONLY module (the spending validators it serves live in consumer scripts, not this file, and its helpers take caller callbacks and fold walks — the higher-order-callbacks class): KRD-03/KRD-05 give no endpoint to register and no [tx;datum] policy body exists here to wire.
+- Unblocks at: a queued controller decision — a sanctioned library-module form — plus higher-order callback support.
+- Net acceptance relation: no entry is registered — the artifact admits nothing on-chain; it accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

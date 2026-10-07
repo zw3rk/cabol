@@ -76,3 +76,18 @@ Lane uncertainties for the reviewer: Provenance: ran `shasum -a 256` on the pinn
 
 Lane uncertainties for the reviewer: Posture reconciliation risk: pilot-era CU-201 kept a succeed-always polymorphic _ScriptInfo head for a purpose-gapped source; this artifact follows the post-v1.1 W4 precedent CU-055 (reject-all with export kept) because the gapped checks gate real state transitions; the sibling AdaBasic artifact (written this wave, not touched by this lane) independently failed closed. The controller reconciles per unit. The pyth and pyth/message modules live in the pyth-network/pyth-lazer-cardano GitHub dependency (aiken.toml [[dependencies]]; aiken.lock pins version 'main'; the corpus snapshot carries it at repositories/pyth-network/pyth-lazer-cardano/217b5917228b/ — cited: lib/pyth.ak:24-36, lib/pyth/message.ak:10-23,43-72), and state and pyth_state are local modules of the pinned contracts package itself (lib/state.ak:14-38, validators/pyth_state.ak:16-17, siblings of the pinned file inside 465e8dcb5592/lazer/contracts/cardano/), all cited for facts only and read this session — a different package snapshot could shift line numbers, not facts. No parser/build/compiler run (lane law): accepted-pending-route per A6; the controller's locked-route check is the gate. Reviewer field left 'queued' per CLG-19.1.
 
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: a TWO-endpoint module (a certifying publish endpoint and a rewarding withdraw endpoint): certifying has no combinator (KRD-15(2) amendment keeps it recorded) and KRD-05 fixes exactly one purpose combinator per artifact (spending XOR rewarding, KRD-23), so neither endpoint can be stated alone without misrepresenting the module; the withdraw leg's body additionally needs signature-verification machinery, binary message parsing, and ledger views no locked form provides.
+- Unblocks at: R3 purposes (a certifying combinator) plus a sanctioned multi-entry form; the withdraw body additionally needs the crypto-beyond-sha-ed25519 and ledger-view classes.
+- Net acceptance relation: no entry is registered — the artifact accepts nothing and rejects nothing.
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.

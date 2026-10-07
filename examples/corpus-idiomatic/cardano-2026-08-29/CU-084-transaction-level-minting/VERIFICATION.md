@@ -40,3 +40,11 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: TransactionLevelMinting | params: [Context] | body: [accept]
+
+## R1 K1 provenance
+
+- 2026-10-07 (lane K1, branch family/k1-res01): karda route re-run on this
+  unit's artifact — the `KARD-E2832` refusal is confirmed and recorded as the
+  row's terminal state (recorded-gap; artifact bytes unchanged). The karda
+  residual note is sharpened in LIMITATIONS.md under
+  "karda — R1 K1 residual disposition".

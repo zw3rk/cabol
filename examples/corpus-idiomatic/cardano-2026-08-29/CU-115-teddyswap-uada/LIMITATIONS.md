@@ -94,3 +94,18 @@ Lane uncertainties for the reviewer: License recorded exactly as the ask gave it
 - Locked-form artifact accepted-pending-route per A6 (schema/datum modules and tx_redeemer_constr not resolvable at base commit); this lane ran no builds, parsers, or compilers (lane interlock).
 
 Lane uncertainties for the reviewer: license: unknown is recorded verbatim as the work order gave it; CU-115 is a W7 user-ruling promotion whose corpus license record is empty — never invented or upgraded. UAdaStakingPosition and the cited helpers (token_present_in_output, check_mint_exactly_n_with_name, get_script_hash) live in sibling uada/onchain/util.py of the same pinned checkout — facts only (CU-055/CU-083 sibling practice), with the datum/redeemer wire layout independently confirmed by extracting build/uada/blueprint.json this session. ceil_fraction is imported from opshin.std.fractions (ext_fraction.py:2), outside the pinned snapshot; its ceiling semantics are taken from name and use site (:93). uada_datum_v1 follows the corpus product-module convention but is not resolvable at the base commit. Reviewer stays queued; nothing is self-accepted; the senior review is pending.
+
+## karda — R1 K1 residual disposition (2026-10-07, lane K1)
+
+- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
+  the module span ("this artifact applies none") — and the refusal is CORRECT
+  under the register: the no-export posture records a gap in LIMITATIONS, it
+  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
+  rewritten to force a route pass.
+- Sharpened blocking form: ONE tri-purpose script (Minting + Spending + Rewarding served from one compiled body): KRD-05 fixes exactly one purpose combinator (spending XOR rewarding, KRD-23) and minting has no combinator (KRD-15(2) amendment); the spending arm alone was rejected as unfaithful — its UAdaStakingPosition datum carries policy_id/token_name byte-string fields beyond the attested constrType field vocabulary, and both of its legs need unsanctioned ledger views (the mint value, the redeemer-index input read), so no honest body exists and an accepting body would be the forbidden fail-open posture (KRD-17).
+- Unblocks at: R3 purposes (a minting combinator) + the mint/input ledger views + a sanctioned multi-entry form.
+- Net acceptance relation: no entry is registered — the artifact authorizes no transaction; strictly stronger than the source, never weaker (the artifact's own note).
+- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
+  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
+  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
+  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
