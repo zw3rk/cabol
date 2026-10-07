@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PebbleTwoPartyEscrow | params: [Context] | body: [case]
+
+## R1 L2B provenance
+
+- CU-212-pebble-two-party-escrow.clog: R1 L2B (residual-closure 2026-10-05) reordered each clause body so the signer key is bound from the context (tx_signer/2) BEFORE the escrow_buyer/escrow_seller deployment-filter goal (accept 242:19-242:25 was the located CLOG-E3009 In-not-bound refusal; refund and settle carried the same fresh-key shape behind the first error). Declared modes unchanged — ::in filters over a bound key exactly as the artifact header documents (the class card's bind-from-context fix; the CU-136 campaign_owner/1 pattern). Clauseless relations still carry no facts, so the unsatisfiable-until-deployment posture is unchanged. Route re-run: `dune exec cardalog -- check` exits 0 (cardalog.locked.manifest.v1 rendered). Sibling-language artifacts untouched.

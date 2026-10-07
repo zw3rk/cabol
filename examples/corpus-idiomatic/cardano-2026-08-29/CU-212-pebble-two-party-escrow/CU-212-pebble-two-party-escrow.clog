@@ -176,7 +176,10 @@
 % (LD-D3). The deployment relations are clauseless placeholders: values
 % fixed at deployment, no literals fabricated (CLG-19.3, the CU-019/
 % CU-011 posture); the buyer and seller facts filter a bound key (in),
-% the price fact yields the deployed price (out).
+% the price fact yields the deployed price (out). R1 L2B: each clause
+% binds the key from the context (tx_signer/2) BEFORE the deployment
+% filter goal - a declared ::in argument must be bound before its goal
+% (CLOG-E3009; the class card's bind-from-context fix; modes unchanged).
 :- predicate(accept_tag/1).
 :- argument(accept_tag/1, 1, integer, in).
 :- determinism(accept_tag/1, semidet).
@@ -239,8 +242,8 @@ escrow_spend(
                         just(escrow(_Deadline))))
 ) :-
     selected_accept(Action),
-    escrow_seller(Seller),
     tx_signer(TxInfo, Seller),
+    escrow_seller(Seller),
     escrow_price(Price),
     tx_output(Seller, Paid),
     Paid >= Price.
@@ -259,8 +262,8 @@ escrow_spend(
                         just(escrow(Deadline))))
 ) :-
     selected_refund(Action),
-    escrow_buyer(Buyer),
     tx_signer(TxInfo, Buyer),
+    escrow_buyer(Buyer),
     tx_validity_start(TxInfo, From),
     From > Deadline.
 
@@ -276,10 +279,10 @@ escrow_spend(
                         just(escrow(_Deadline))))
 ) :-
     selected_settle(Action),
-    escrow_buyer(Buyer),
     tx_signer(TxInfo, Buyer),
-    escrow_seller(Seller),
-    tx_signer(TxInfo, Seller).
+    escrow_buyer(Buyer),
+    tx_signer(TxInfo, Seller),
+    escrow_seller(Seller).
 
 % Recover (source lines 92-95): recover_tag(0) is kept above, but no
 % clause selects it and no head matches an absent or malformed datum -
