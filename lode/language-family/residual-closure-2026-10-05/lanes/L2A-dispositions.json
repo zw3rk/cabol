@@ -3,21 +3,21 @@
     "unit_id": "CU-032-cardano-foundation-template-simple-walle",
     "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.clog",
     "disposition": "accepted",
-    "note": "CLG-11 bounded aggregate count/2 is route-carried on the locked check route since the L2A landing: `cardalog check` exits 0 on the artifact (manifest records count over owner_signed/2 at 79:5); the signature-threshold policy compares the counted result to the deployed threshold after the aggregate (CLG-07). Lowering remains accepted-pending-route per A6 (compile still refuses locked modules).",
+    "note": "CLG-11 bounded aggregate count/2 is route-carried on the locked check route since the L2A landing: `cardalog check` exits 0 on the artifact (manifest records count over owner_signed/2 at 80:5); the signature-threshold policy compares the counted result to the deployed threshold after the aggregate (CLG-07). Lowering remains accepted-pending-route per A6 (compile still refuses locked modules).",
     "provenance": "Artifact clause bodies unchanged; header provenance lines updated (pending-route claim superseded by the route-carried status). VERIFICATION.md cardalog section re-gated at the L2A HEAD (exit 0, manifest recorded); LIMITATIONS.md cardalog bullets updated; both under ## R1 L2A provenance."
   },
   {
     "unit_id": "CU-040-cardano-foundation-template-vault-scalus",
     "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.clog",
     "disposition": "accepted",
-    "note": "count/2 and sum/3 are route-carried on the locked check route: `cardalog check` exits 0 (manifest records count over tx_output/2 at 145:5 and sum over tx_output/2 at 147:5). The finalize leg's bound owner key filters both enumerated goals (aggregate-local scope; the per-row sum value stays local), and the total is compared to the datum amount after grounding (CLG-07). Lowering remains accepted-pending-route per A6.",
+    "note": "count/2 and sum/3 are route-carried on the locked check route: `cardalog check` exits 0 (manifest records count over tx_output/2 at 146:5 and sum over tx_output/2 at 148:5). The finalize leg's bound owner key filters both enumerated goals (aggregate-local scope; the per-row sum value stays local), and the total is compared to the datum amount after grounding (CLG-07). Lowering remains accepted-pending-route per A6.",
     "provenance": "Artifact clause bodies unchanged; header provenance lines updated (tx_validity_strict_after/1 and the aggregate idiom noted route-carried). VERIFICATION.md cardalog section re-gated (exit 0, manifest recorded); LIMITATIONS.md cardalog bullets updated; both under ## R1 L2A provenance."
   },
   {
     "unit_id": "CU-144-plutus-apps-use-case-multisig",
     "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.clog",
     "disposition": "accepted",
-    "note": "count/2 is route-carried on the locked check route: `cardalog check` exits 0 (manifest records count over multisig_present/2 at 106:5). The deployment-parameter posture (clauseless min_num_signatures/1, CLG-19.3) is unchanged: as written the entry accepts no context; any instantiated deployment makes the acceptance relation exactly the source's count check (CLG-17 net-relation sentence in the header). Lowering remains accepted-pending-route per A6.",
+    "note": "count/2 is route-carried on the locked check route: `cardalog check` exits 0 (manifest records count over multisig_present/2 at 108:5). The deployment-parameter posture (clauseless min_num_signatures/1, CLG-19.3) is unchanged: as written the entry accepts no context; any instantiated deployment makes the acceptance relation exactly the source's count check (CLG-17 net-relation sentence in the header). Lowering remains accepted-pending-route per A6.",
     "provenance": "Artifact clause bodies unchanged; header provenance lines updated (the pre-landing 'check route still rejects the locked surface' note superseded by the CLG-21 + L2A route-carried status). VERIFICATION.md cardalog section re-gated (exit 0, manifest recorded); LIMITATIONS.md cardalog bullets updated; both under ## R1 L2A provenance."
   },
   {

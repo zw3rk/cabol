@@ -29,7 +29,27 @@ check route only.
 Commits on `family/l2a-res01`:
 1. `7a833179a` — the aggregate landing (checker + tests).
 2. `4a187b7e7` — the four artifact re-gates + provenance.
-3. (this commit) — lane report + dispositions.
+3. `0a0989abc` — lane report + dispositions.
+4. `48e2e23e8` — R1 fix 1: `locked_surface.mli` public-API digest re-pin
+   for the aggregates field (review finding 1).
+5. (this commit) — R1 fixes 2+3 + report honesty correction: the
+   dispositions' stale manifest positions, the register proposal's
+   single-produce scoping, and the corrected full-tree gate record with
+   forced-rerun evidence.
+
+R1 fix round (2026-10-07, responder to the REVISE review at
+`lode/critical-review/residual-closure-r1/l2a/REVIEW.md`): the review's
+forced rerun proved `ox-h11-installed-client:1` a NEW failing signature at
+the round-1 HEAD — the QR-era `locked_surface.mli` digest pin vs this
+lane's `aggregates` field — masked in the original gate by non-forced
+`dune test` runs replaying cached green results. Fixed by the re-pin
+(commit 4); the two gate claims below are corrected with the mechanism and
+the new `--force` evidence. All five gates were rerun serialized at the
+fix HEAD: build + `@install` exit 0; forced full-tree suite = exactly the
+17 recorded base signatures (0 NEW, discriminator rerun clean); the four
+artifact checks exit 0 ×4 at the corrected manifest positions; the five
+locked-fixture shas byte-identical with five route exits 0; the cardalog
+sweep holds 150 / IMPROVE 4 (exactly this lane's rows) / REGRESS 0.
 
 ## What landed (semantics of the new surface)
 
@@ -89,8 +109,20 @@ New suite `test/cardalog/test_locked_aggregates.ml` (22 tests, registered in
 $ DUNE_CACHE=enabled direnv exec . dune runtest test/cardalog -j 1
 Ran: 22 tests in: 0.01 seconds.      # L2a locked-route aggregates — OK
 Ran: 36 tests in: 0.36 seconds.      # qr-locked-route — OK (flipped pin included)
-… (no FAILED/Error lines in the whole test/cardalog tree)
 ```
+
+**Correction (R1 fix, mandatory):** the original report appended "…(no
+FAILED/Error lines in the whole test/cardalog tree)" to the transcript
+above, and that claim was false. It came from a NON-forced `dune test`
+run: dune had cached pass results for the previously-green suites and
+replayed them without executing the tests, so the run served cached
+green and could not witness a failure — it masked that
+`ox-h11-installed-client:1` (the `locked_surface.mli` public-API digest
+pin, `test/cardalog/test_ox_h11_installed_client.ml:238`) had gone red
+when this lane's `aggregates` record field changed the installed mli.
+The R1 review's `--force` rerun exposed it. The two suite lines above
+(the new 22-test suite and the 36-test qr-locked-route) are genuine
+executed runs and remain valid.
 
 Evidence classes: (a) check-positive sanctioned shapes (helper-fact count
 with threshold compare, CU-040 count+sum over the imported `tx_output/2`
@@ -126,12 +158,62 @@ old test pinned as refused): `test_locked_route.ml`
 position). The arithmetic-refusal and all other QR pins are untouched and
 pass.
 
-Full-tree gate (serialized, `DUNE_CACHE=enabled direnv exec . dune test -j 1`,
-log `/tmp/l2a-dune-test.log`): exit 1 with EXACTLY the 17 recorded base
-signatures (`lode/language-family/residual-closure-2026-10-05/base-test-failures.txt`)
-— `comm` of the lane's `suite:case` set against the base record is empty in
-both directions (17 = 17). No new failing signature; the red is the
-documented pre-existing base red.
+**Full-tree gate — original claim corrected (R1 fix).** The original
+report recorded "exit 1 with EXACTLY the 17 recorded base signatures …
+`comm` … empty in both directions (17 = 17)" for
+`DUNE_CACHE=enabled direnv exec . dune test -j 1`
+(log `/tmp/l2a-dune-test.log`). That claim was false: the run was NOT
+forced, so — same mechanism as above — dune replayed cached green
+results for previously-passing suites and the run could not witness
+failures. The R1 review's forced rerun (`dune test -j 1 --force`) showed
+a genuine NEW failing signature at the lane HEAD:
+`ox-h11-installed-client:1` — "exact public API delta", the QR-era
+`locked_surface.mli` baseline digest `a9425f9914946a20db2930255432c119`
+vs the lane mli (the `aggregates` record field;
+md5 `9674a8389e493d5047a56653ebe00b05`), in violation of the failure-set
+gate.
+
+**Full-tree gate — fix-round evidence (forced, serialized,
+DUNE_CACHE=enabled):** the digest was re-pinned through the test's own
+pipeline (fresh `dune build @install` after removing the installed
+cardalog lib; md5 of
+`_build/install/default/lib/cabol/cardalog/locked_surface.mli` =
+`9674a8389e493d5047a56653ebe00b05` = md5 of
+`src/cardalog/locked_surface.mli`; assertion strength unchanged — the
+same exact-digest pin). Then:
+
+```
+$ DUNE_CACHE=enabled direnv exec . dune test -j 1 --force      # run 1, /tmp/l2a-fix2-fulltree.log
+exit 1; signature set = the 17 base signatures + 2 transient (see below);
+comm vs base-test-failures.txt: Equivalence Tests:3, reg-c07-lexer-columns:15
+$ DUNE_CACHE=enabled direnv exec . dune test -j 1 --force      # run 2 (discriminator), /tmp/l2a-fix2-fulltree-rerun.log
+exit 1; signature set = EXACTLY the 17 base signatures; comm vs
+base-test-failures.txt empty in both directions (17 = 17). 0 NEW.
+```
+
+The two run-1 extras are flakes, discriminated by rerun per the campaign
+law, and neither is in this lane's diff surface:
+
+- `Equivalence Tests:3` (vesting_equivalence) — QCheck2 property failed
+  on one randomly generated case; an isolated forced rerun of
+  `dune test --force test/equivalence` passed 15/15 (exit 0).
+- `reg-c07-lexer-columns:15` — failed in run 1 on the column assertion
+  ("expected: 34 but got: 11"), failed a standalone rerun on the LINE
+  assertion ("expected: 9 but got: 1"), and passed a further standalone
+  run (17/17 OK): different failures per run ⇒ non-deterministic. The
+  FIX3 pins parse a FIXED temp filename (`reg-c07-fix3.cabol`,
+  `test/reg_C07_lexer_columns.ml:623`) in the shared temp dir, so a
+  concurrent identical exe run collides — one of the standalone failures
+  was self-inflicted by racing this lane's own background full-tree run
+  (`ps` showed `dune test -j 1 --force` active). Controller-tree test
+  (`test/reg_C07_lexer_columns.ml`, outside the lane ACL) — recorded for
+  the controller; no lane action.
+
+`ox-h11-installed-client` itself after the re-pin: 2/2 OK
+(`direnv exec . _build/default/test/cardalog/test_ox_h11_installed_client.exe`
+→ `Ran: 2 tests … OK`), and absent from both forced full-tree runs'
+failure sets. The red in both runs is the documented pre-existing base
+red only.
 
 ## Route evidence (canonical route form, this worktree)
 
@@ -157,6 +239,9 @@ matches `manifest.json`). Five locked-fixture route exits, before (controller
 binaries, read-only run at the same R0 HEAD) and after (lane binaries at lane
 HEAD): `cabol parse` 0, `pascard parse` 0, `adabasic parse` 0,
 `karda check` 0, `cardalog check` 0 — bytes and exits unchanged.
+Re-verified at the R1 fix HEAD (2026-10-07, gate rerun): all five sha256
+match `manifest.json`, `git status` on `test/family/locked_fc01/` is
+empty, and all five route exits are 0.
 
 ## Route sweep
 
@@ -224,16 +309,25 @@ and append to CLG-11:
 > an aggregate-local scope: outer bindings flow in as filters, and G's own
 > Out bindings never leak outward. `Total` (and the sum total) is a fresh
 > named integer variable — never `_`, never already bound (`CLOG-E3019`) —
-> except that it may be the clause's own declared Out head variable (the
-> FC03 producer shape). The `sum` value is a fresh variable occurring
-> exactly once in G at an integer Out column (`CLOG-E3020`); an In or
-> non-integer column refuses. Empty enumerations count zero and sum zero —
-> each aggregate goal yields exactly one result (det). Aggregating over a
-> relation defined by another aggregate rule refuses (`CLOG-E3021`);
-> counted goals count as call edges for the acyclicity and traversal-bound
-> gates; `count`/`sum` stay reserved against user definitions
-> (`CLOG-E3006`), and the check manifest records every aggregate's goal,
-> relation, and position.
+> except that it may be produced by the clause's own declared Out head
+> variable (the FC03 producer shape). The exemption is **single-produce**:
+> each declared Out head variable may be the result of at most one
+> aggregate goal in the clause; a second aggregate producing into the same
+> head variable is NOT sanctioned by this law. (Recorded laxity, R1 review:
+> the current checker exempts head Out variables unconditionally
+> (`src/cardalog/locked_surface.ml:1360`), so
+> `twice(N) :- count(item(_), N), count(item(_), N).` checks clean today;
+> nothing executes on this well-formedness route — compile still refuses
+> locked modules (A6) — and the checker tightening to first-producer-only
+> is routed to the lowering stage.) The `sum` value is a fresh variable
+> occurring exactly once in G at an integer Out column (`CLOG-E3020`); an
+> In or non-integer column refuses. Empty enumerations count zero and sum
+> zero — each aggregate goal yields exactly one result (det). Aggregating
+> over a relation defined by another aggregate rule refuses
+> (`CLOG-E3021`); counted goals count as call edges for the acyclicity and
+> traversal-bound gates; `count`/`sum` stay reserved against user
+> definitions (`CLOG-E3006`), and the check manifest records every
+> aggregate's goal, relation, and position.
 
 Minimal DO example (locked module, checks clean — the CU-032/CLG-11 shape):
 
@@ -253,6 +347,10 @@ DON'T counter-examples (all located refusals on the route):
 ```prolog
 % DON'T: reuse a result — the aggregate result is an Out position.
 twice(N) :- threshold(N), count(owner_signed(TxInfo, _), N).   % CLOG-E3019
+% DON'T: two aggregates producing into the same declared Out head
+% variable — the head-producer exemption is single-produce (not yet
+% checker-enforced; recorded laxity above).
+twofold(N) :- count(item(_), N), count(item(_), N).
 % DON'T: a sum value that is not a fresh integer Out column of the goal.
 paid(T) :- sum(tx_signer(TxInfo, K), K, T).                    % CLOG-E3020
 % DON'T: aggregate over an aggregate-defined helper (not a bounded
