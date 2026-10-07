@@ -29,16 +29,23 @@ route beyond the locked surface, or test-only paths are REJECT-grade).
 
 1. Root-cause first: where does `compile` refuse a module `check` accepts?
    Quote the refusing code path (file:line) in the report.
-2. If lowering ships: value-level tests — compile the locked fixture
+2. Coordination: read the R1 lane reports
+   `lode/language-family/residual-closure-2026-10-05/lanes/L1-REPORT.md`
+   and `lanes/L2A-REPORT.md` first — L1 pinned the strict-`<`/arithmetic
+   locked-route refusals your compile route must keep refusing, and L2A
+   landed the `count/2`+`sum/3` aggregates on the CHECK route (your lane
+   owns their COMPILE behavior; its CLG-11 amendment row is the register
+   state to build on).
+3. If lowering ships: value-level tests — compile the locked fixture
    `test/family/locked_fc01/family_vesting_claim.clog` and minimal modules
    of your own writing; assert lowered semantics on concrete inputs (not
    structural smoke); located diagnostics for each new refusal; goldens
    regenerated mechanically if the corpus has them.
-3. The five locked fixtures keep bytes AND route behavior (check exit 0
+4. The five locked fixtures keep bytes AND route behavior (check exit 0
    baseline; compile exit unchanged unless retirement is the design — then
    the fixture compiles and the exit flip is the sanctioned improvement,
    recorded in the report and mirrored in COMMON-LAWS at stage exit).
-4. Sweep: cardalog rows hold-or-improve (`route_sweep.py --langs cardalog`).
+5. Sweep: cardalog rows hold-or-improve (`route_sweep.py --langs cardalog`).
 
 ## ACL
 
