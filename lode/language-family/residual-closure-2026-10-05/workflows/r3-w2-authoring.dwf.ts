@@ -2,7 +2,7 @@
 // Provider law (goal §1): implementation workers = GLM-5.3-Flash via the
 // run's subagent_model; reviews in a separate GLM-5.3 workflow after.
 // Five purpose lanes (goal §0.3 second tranche: certifying, voting,
-// proposing per language on the wave-1 minting idiom).
+// proposing per language on the wave-1 minting idioms).
 
 interface LaneSpec {
   /** Display id — also the report stem. */
@@ -27,11 +27,11 @@ const CTRL = "/Users/angerman/Projects/zw3rk/cabol";
 const CAMP = "lode/language-family/residual-closure-2026-10-05";
 
 const LANES: LaneSpec[] = [
-  { id: "MC", slug: "mc", mission: "cabol minting purpose — verify MINTING-INFO record live, close the policy leg", wo: "WO-R3-MC.md" },
-  { id: "MP", slug: "mp", mission: "pascard minting — mint-view require forms per PAS-11 (era-clause route)", wo: "WO-R3-MP.md" },
-  { id: "MA", slug: "ma", mission: "adabasic minting — MINTING CONTEXT line + policy leg", wo: "WO-R3-MA.md" },
-  { id: "MK", slug: "mk", mission: "karda minting — policy leg first, then the combinator (goal §0.3 order)", wo: "WO-R3-MK.md" },
-  { id: "ML", slug: "ml", mission: "cardalog minting — reserved minting-head relations on the CLG-22 pattern", wo: "WO-R3-ML.md" },
+  { id: "XC", slug: "xc", mission: "cabol certifying/voting/proposing boundaries", wo: "WO-R3-XC.md" },
+  { id: "XP", slug: "xp", mission: "pascard certifying/voting/proposing boundaries", wo: "WO-R3-XP.md" },
+  { id: "XA", slug: "xa", mission: "adabasic certifying/voting/proposing boundaries", wo: "WO-R3-XA.md" },
+  { id: "XK", slug: "xk", mission: "karda certifying/voting/proposing boundaries", wo: "WO-R3-XK.md" },
+  { id: "XL", slug: "xl", mission: "cardalog certifying/voting/proposing boundaries", wo: "WO-R3-XL.md" },
 ];
 
 function worktreeOf(lane: LaneSpec): string {
