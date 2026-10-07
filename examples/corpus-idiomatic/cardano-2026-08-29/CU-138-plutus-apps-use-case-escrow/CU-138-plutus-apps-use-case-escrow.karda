@@ -101,9 +101,11 @@
 / (:180) - the contributor. The locked combinator always requires a
 / Just datum of a stated constrType type (KRD-15(3)), and the
 / surface attests no bare-hash datum spelling, so the CU-148
-/ PubKeyDatum relocation applies: EscrowDatumV1 (the locked module
-/ form, resolved from the installed module set like the fixture's
-/ VestingDatumV1) declares EscrowDatum as constrType tag 0 with the
+/ PubKeyDatum relocation applies: EscrowContributorDatumV1 (the locked
+/ module form, resolved from the installed module set like the
+/ fixture's VestingDatumV1; the module set's declaration mined from
+/ this unit's own clog record and LIMITATIONS) declares
+/ escrow_contributor_datum as constrType tag 0 with the
 / single field contributor of type PlutusV3.PubKeyHash. A spend here
 / additionally requires a constructor-wrapped contributor datum where
 / the source carried a bare hash - a recorded deviation forced by
@@ -125,9 +127,10 @@
 / on-chain validators only, so that machinery has no representation
 / here; the on-chain validator subset is translated faithfully.
 
-imports:`PlutusV3`EscrowDatumV1;
+imports:`PlutusV3`EscrowContributorDatumV1;
 
-/ Pure business logic receives checked TxInfo and EscrowDatum values.
+/ Pure business logic receives checked TxInfo and
+/ escrow_contributor_datum values.
 / Every source obligation is stated in the mapping comments above;
 / none is enforceable soundly on this surface, so the body admits
 / nothing.
@@ -143,7 +146,7 @@ escrowLogic:{[tx;datum]
 / The combinator fixes purpose (spending), raw ABI, datum presence,
 / and datum type.
 compiledValidator:PlutusV3.spendingValidator[
-  EscrowDatumV1.EscrowDatum;
+  EscrowContributorDatumV1.escrow_contributor_datum;
   escrowLogic
  ];
 

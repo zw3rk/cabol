@@ -139,9 +139,13 @@ pingPongLogic:{[tx;datum]
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
+/ and datum type. The module owns the source's three-constructor
+/ nullary sum (pinged/ponged/stopped, declaration order :53) with no
+/ single-tag spelling for the sum, so the combinator pins the pinged
+/ record (tag 0); the body admits nothing, so the decode narrowing
+/ never changes acceptance.
 compiledValidator:PlutusV3.spendingValidator[
-  PingPongStateV1.PingPongState;
+  PingPongStateV1.pinged;
   pingPongLogic
  ];
 

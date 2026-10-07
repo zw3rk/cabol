@@ -104,8 +104,10 @@
 / buyer signs, and every recover-class malformed or missing-datum
 / spend.
 
-/ EscrowDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) declares EscrowDatum
+/ EscrowV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1; the module set's
+/ declaration mined from this unit's own clog record escrow/1 and the
+/ karda relocation note) declares escrow
 / as constrType tag 0 with the fields deadline, buyer, seller, price
 / in that order. deadline is POSIXTime (the source's POSIX-millisecond
 / int, the arbitrary-precision integer); buyer and seller are
@@ -116,7 +118,7 @@
 / contract, as with the CU-011/CU-008 gap and the CU-018 module note;
 / the gap is recorded.
 
-imports:`PlutusV3`EscrowDatumV1;
+imports:`PlutusV3`EscrowV1;
 
 / Pure business logic receives checked TxInfo and EscrowDatum values.
 / The two requires are the settle arm exactly (index.pebble:87-88),
@@ -135,7 +137,7 @@ escrowLogic:{[tx;datum]
 / The combinator fixes purpose (spending), raw ABI, datum presence,
 / and datum type.
 compiledValidator:PlutusV3.spendingValidator[
-  EscrowDatumV1.EscrowDatum;
+  EscrowV1.escrow;
   escrowLogic
  ];
 

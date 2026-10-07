@@ -182,15 +182,13 @@
 
 / UniswapDatumV1 (the locked module form, resolved from the
 / installed module set like the fixture's VestingDatumV1) declares
-/ UniswapDatum as constrType tag 0 with the Pool arm's payload
-/ fields in source order (Types.hs:138, 112-118): lpCoinA and
-/ lpCoinB (the exchanged Coin pair, each an AssetClass of policy-id
-/ and token-name byte strings) and lpLiquidity (the recorded
-/ liquidity amount, an arbitrary-precision integer). The source's
-/ two-constructor sum Factory=0 / Pool=1 (Types.hs:140-142) has no
-/ single-tag constrType spelling; the module owns the Factory/Pool
-/ tag distinction and the Factory arm's pool-list payload, and the
-/ rendered decode shape is the Pool record (the CU-135/CU-040
+/ the source's two-constructor sum itself (Types.hs:136-142):
+/ uniswap_factory tag 0 carrying the pool list, uniswap_pool tag 1
+/ carrying liquidity_pool and liquidity in source order -- no
+/ single-tag constrType spelling exists for the sum, so the module
+/ owns the Factory/Pool tag distinction and the combinator pins the
+/ uniswap_pool record, the Pool arm the spending face's dispatched
+/ rows read (the CU-135/CU-040
 / precedent). No expressible leg reads any field, so the record is
 / declared for datum-shape fidelity only. Only PubKeyHash and
 / POSIXTime field spellings are attested on the locked contract;
@@ -265,7 +263,7 @@ uniswapLogic:{[tx;datum]
 / (findPoolDatum, 282-288) are traversal the boundary does not
 / sanction.
 compiledValidator:PlutusV3.spendingValidator[
-  UniswapDatumV1.UniswapDatum;
+  UniswapDatumV1.uniswap_pool;
   uniswapLogic
  ];
 

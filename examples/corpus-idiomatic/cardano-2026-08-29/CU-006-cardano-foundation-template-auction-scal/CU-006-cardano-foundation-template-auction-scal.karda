@@ -128,7 +128,7 @@ auctionLogic:{[tx;datum]
 / The combinator fixes purpose (spending), raw ABI, datum presence,
 / and datum type.
 compiledValidator:PlutusV3.spendingValidator[
-  AuctionStateV1.Datum;
+  AuctionStateV1.AuctionState;
   auctionLogic
  ];
 
