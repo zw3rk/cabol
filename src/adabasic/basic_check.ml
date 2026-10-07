@@ -792,10 +792,7 @@ and check_item resolver
             | Error error -> Error error
             | Ok _typ ->
                 error_at declaration.span dim_initializer_lowering
-                  "initialized DIM has no checked lowering for this shape; \
-                   the sanctioned datum form is `DIM <name> AS <type> = \
-                   <Ctx>.Datum` as the first body item of a SPENDING \
-                   validator whose USES module declares <type>")
+                  Basic_datum_module.gate_message)
        | Let (name, source) ->
            check_binding_declaration resolver ~functions environment scope_keys
             assigned maybe_assigned next_id declaration name source Basic_core.Let

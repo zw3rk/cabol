@@ -138,6 +138,13 @@ let resolve_type ~uses ~(declared : type_name)
     (type_declarations : type_declaration list) :
     (resolution option, error) result =
   if datatype_is_source_declared declared type_declarations then Ok None
+  else if
+    List.exists
+      (fun name -> String.equal name (key declared.spelling))
+      Basic_type_check.builtin_type_names
+  then Ok None
+      (* A built-in type never resolves through the module set; the check
+         gate keeps it. *)
   else
     let declared_key = key declared.spelling in
     let open Family_datums in
@@ -380,50 +387,82 @@ type validator_change = {
 }
 
 (* Lower one validator's leading datum-module DIM, if it is the sanctioned
-   shape. [Ok None] = unchanged validator. *)
+   shape. [Ok None] = unchanged validator. The gate classification covers
+   the validator's FIRST initialized DIM wherever it sits: a module-
+   resolvable type whose shape is not the sanctioned decode refuses with
+   the sharpened ABAS-E2279 gate (never the misleading ABAS-E2201 "unknown
+   type" — the USES modules DO declare it); source-declared types and
+   USES-less programs keep their existing routes. *)
+let gate_message =
+  "initialized DIM has no checked lowering for this shape; the sanctioned \
+   datum form is `DIM <name> AS <type> = <Ctx>.Datum` as the first body \
+   item of a SPENDING validator whose USES module declares <type>"
+
+let first_dim_init items =
+  List.find_map
+    (function
+      | Declaration ({ node = Dim_init _; _ } as declaration) -> Some declaration
+      | _ -> None)
+    items
+
 let expand_validator ~uses ~type_declarations ~(validator : Syntax_ast.validator)
     : (validator_change option, error) result =
-  match (validator.purpose, validator.context, validator.items) with
-  | Spending, Some context,
-    (Declaration
-       { node = Dim_init (name, declared, init_expr); span = dim_span; _ }
-    :: rest)
-    when is_context_datum_read context init_expr ->
-      let dim_key = key name.spelling in
-      let lowered =
+  match first_dim_init validator.items with
+  | None -> Ok None
+  | Some ({ node = Dim_init (name, declared, init_expr); span = dim_span; _ }
+          as declaration) -> (
+      if datatype_is_source_declared declared type_declarations then Ok None
+      else
+        let dim_key = key name.spelling in
         match resolve_type ~uses ~declared type_declarations with
         | Error error -> Error error
         | Ok None -> Ok None
         | Ok Some resolution -> (
-            match rewrite_scope ~record_name:resolution.declared_spelling dim_key resolution.fields rest with
-            | Error error -> Error error
-            | Ok rewritten ->
-                let with_as =
-                  Statement
-                    { node =
-                        With_as
-                          ( { node =
-                                Identifier
-                                  { spelling = "DATUM"; span = init_expr.span };
-                              span = init_expr.span },
-                            { spelling = resolution.declared_spelling;
-                              span = declared.span },
-                            { items = rewritten; span = dim_span } );
-                      span = dim_span }
-                in
-                Ok
-                  (Some
-                     { injected =
-                         { node =
-                             Record
-                               ( { spelling = resolution.declared_spelling;
-                                   span = declared.span },
-                                 resolution.fields );
-                           span = declared.span };
-                       validator = { validator with items = [ with_as ] } }))
-      in
-      lowered
-  | _ -> Ok None
+            let sanctioned_shape =
+              validator.purpose = Spending
+              && (match validator.context with
+                  | Some context -> is_context_datum_read context init_expr
+                  | None -> false)
+              &&
+              (match validator.items with
+               | Declaration first :: _ -> first == declaration
+               | _ -> false)
+            in
+            if not sanctioned_shape then
+              error_at dim_span "ABAS-E2279" gate_message
+            else
+              match
+                rewrite_scope ~record_name:resolution.declared_spelling dim_key
+                  resolution.fields
+                  (List.tl validator.items)
+              with
+              | Error error -> Error error
+              | Ok rewritten ->
+                  let with_as =
+                    Statement
+                      { node =
+                          With_as
+                            ( { node =
+                                  Identifier
+                                    { spelling = "DATUM"; span = init_expr.span };
+                                span = init_expr.span },
+                              { spelling = resolution.declared_spelling;
+                                span = declared.span },
+                              { items = rewritten; span = dim_span } );
+                        span = dim_span }
+                  in
+                  Ok
+                    (Some
+                       { injected =
+                           { node =
+                               Record
+                                 ( { spelling = resolution.declared_spelling;
+                                     span = declared.span },
+                                   resolution.fields );
+                             span = declared.span };
+                         validator =
+                           { validator with items = [ with_as ] } })))
+  | Some _declaration -> Ok None
 
 let declaration_name (declaration : type_declaration) =
   match declaration.node with
