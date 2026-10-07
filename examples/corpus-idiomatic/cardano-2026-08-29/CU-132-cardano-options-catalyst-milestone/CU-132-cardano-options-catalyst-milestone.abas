@@ -114,8 +114,12 @@
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
 ' base). The DIM type token OptionDatum (module-minus-V1) names the
 ' source's OptionDatum (aiken/options/lib/geniusyield/options/types.ak:
-' 31-52) with fields uplifted to PascalCase (Ref, Token, Start, End,
-' CancelCutoff, Deposit, Payment, Price, SellerKey); Ref, Token,
+' 31-52) with fields uplifted to PascalCase (Ref, Token, Start, EndBy,
+' CancelCutoff, Deposit, Payment, Price, SellerKey; the source's end
+' field takes the stand-in spelling EndBy because the bare PascalCase
+' End is the case-insensitive END keyword (ABA-18) and cannot carry a
+' field access — R1 A1 rename, spelling only, no policy change);
+' Ref, Token,
 ' CancelCutoff, Deposit, Payment, and Price stay in the datum shape but
 ' are read by no expressible statement (CU-116 convention).
 
@@ -157,7 +161,7 @@ VALIDATOR OptionSpend
             ' Seller signature (:273) and the deadline leg (:276,
             ' the same valid_from_at_least helper).
             REQUIRE ContractDatum.SellerKey IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart >= ContractDatum.End
+            REQUIRE Ctx.ValidityStart >= ContractDatum.EndBy
             ' The NFT burn (:270-271) and the payout to an output
             ' keyed by the seller credential (:279-288) need
             ' mint-value and output/address access (ABA-08, ABA-20);

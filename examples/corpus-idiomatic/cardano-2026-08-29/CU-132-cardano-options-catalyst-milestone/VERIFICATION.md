@@ -40,3 +40,10 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.clog:167:53-167:53: invalid character
+
+## R1 A1 provenance
+
+- 2026-10-07, residual-closure-2026-10-05 lane A1 (worktree cabol-a1-res01, branch family/a1-res01, baseline c28eeb4ee):
+- CU-132-cardano-options-catalyst-milestone.abas — the datum field access `ContractDatum.End` (route-refused `160:56 [ABAS-E2101] expected an identifier`: bare `End` lexes as the case-insensitive END keyword, ABA-18, so the field position has no identifier — `src/adabasic/syntax_for_parser.ml:36`) renamed to `EndBy` in the one REQUIRE leg and in the header schema-note field list; spelling-only rename of the artifact-owned stand-in schema (source field `end`), no policy change.
+- LIMITATIONS.md — adabasic section gains the spelling-rename line.
+- re-gate: `dune exec adabasic -- parse <artifact>` exit 0 (2026-10-07); supersedes the adabasic block above for this stage.

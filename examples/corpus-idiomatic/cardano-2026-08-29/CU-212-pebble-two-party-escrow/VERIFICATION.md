@@ -44,3 +44,10 @@
 ## R1 K3 provenance
 
 - CU-212-pebble-two-party-escrow.karda: import swapped EscrowDatumV1 -> EscrowV1 and reference retargeted to EscrowV1.escrow (the module declaring exactly the documented relocation shape: tag 0, fields deadline/buyer/seller/price in order, mined from this unit's own clog record; EscrowDatumV1 declares the CU-017 sum); the stated settle guards read the declared buyer/seller fields; datum-module paragraph updated; karda check now exits 0 (was KARD-E2830 at line 138).
+
+## R1 A1 provenance
+
+- 2026-10-07, residual-closure-2026-10-05 lane A1 (worktree cabol-a1-res01, branch family/a1-res01, baseline c28eeb4ee):
+- CU-212-pebble-two-party-escrow.abas — the `CASE Accept` arm label (route-refused `112:14 [ABAS-E2101] CASE expects an integer, boolean, or string literal`: bare `Accept` lexes as the ACCEPT keyword, ABA-18, so `parse_literal` sees no identifier label — `src/adabasic/syntax_expression_parser.ml:364-386`) renamed to `AcceptTrade` (the CU-017 compound-label house form; `Refund`/`Settle`/`Recover` are not keywords and stand); header schema-note endpoint mapping updated to match; SELECT CASE with identifier labels is in-grammar at HEAD, so the CASE dispatch keeps its exact per-arm semantics (a flat-REQUIRE conjunction would have been reject-all) — spelling-only rename, no policy change.
+- LIMITATIONS.md — adabasic PascalCase-naming bullet updated in place (AcceptTrade).
+- re-gate: `dune exec adabasic -- parse <artifact>` exit 0 (2026-10-07); supersedes the adabasic block above for this stage.
