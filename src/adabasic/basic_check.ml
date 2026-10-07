@@ -29,11 +29,11 @@ let invalid_txid_literal = "ABAS-E2241"
 let divide_by_zero_literal = "ABAS-E2278"
 (* Route landing 2026-10-03 lane QR-A: [DIM name AS Type = expr] is the
    locked fixture's typed local with an initializer. The parse route accepts
-   it (route landing); the checked routes have no lowering for an
-   initialized typed local yet — its sanctioned use decodes a datum through
-   a USES module, and datum modules do not resolve here. Rejected with the
-   declared type resolved first, so an unresolved module type reports the
-   real problem. *)
+   it (route landing); the checked routes had no lowering for an
+   initialized typed local — its sanctioned use decodes a datum through a
+   USES module. Residual-closure 2026-10-05 lane AD closed that gate for
+   the datum-module decode (basic_datum_module); the code stays as the
+   gate for every other initialized shape. *)
 let dim_initializer_lowering = "ABAS-E2279"
 let immutable_assignment = "ABAS-E2209"
 let second_assignment = "ABAS-E2248"
@@ -782,16 +782,17 @@ and check_item resolver
        | Dim_init (_, type_name, _) ->
            (* Route landing 2026-10-03 lane QR-A: resolve the declared type
               first so an unresolved USES-module type reports the real
-              problem, then gate the initializer itself: no checked lowering
-              exists for an initialized typed local until datum modules
-              land. *)
+              problem. Residual-closure 2026-10-05 lane AD: the sanctioned
+              datum-module form (first body item of a SPENDING CONTEXT
+              validator, `= <Ctx>.Datum`, type declared by a USES module)
+              no longer reaches this gate — basic_datum_module lowered it
+              before check. Everything else keeps the gate, with the
+              message naming the sanctioned shape. *)
            (match parse_type resolver type_name with
             | Error error -> Error error
             | Ok _typ ->
                 error_at declaration.span dim_initializer_lowering
-                  "DIM with an initializer has no checked lowering yet; the \
-                   locked typed-local spelling parses but does not check or \
-                   compile (datum modules pending)")
+                  Basic_datum_module.gate_message)
        | Let (name, source) ->
            check_binding_declaration resolver ~functions environment scope_keys
             assigned maybe_assigned next_id declaration name source Basic_core.Let
@@ -1933,7 +1934,15 @@ let reject_recursive_functions definitions =
   match Basic_function_graph.first_recursive_edge definitions with
   | None -> Ok ()
   | Some edge -> recursion_error edge
-let check program =
+(* Residual-closure 2026-10-05 lane AD: the initialized datum-module DIM
+   (the locked ABA-27 skeleton's decode) lowers through the WITH-DATUM
+   shape, its record synthesized from the mined Family_datums set — see
+   basic_datum_module. Programs without the form pass through unchanged. *)
+let rec check program =
+  match Basic_datum_module.expand program with
+  | Error error -> Error error
+  | Ok program -> check_expanded program
+and check_expanded program =
   match Basic_type_check.resolve_declarations program.type_declarations with
   | Error error -> Error error
   | Ok resolver ->
