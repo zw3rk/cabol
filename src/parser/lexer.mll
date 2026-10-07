@@ -108,6 +108,72 @@ let hex_to_byte_string hex =
   done;
   Buffer.contents buf
 
+(** CU-130 (residual-closure R1, 2026-10-07): located range refusal for
+    integer literals. The [INTEGER_LITERAL] token carries a native 63-bit
+    OCaml int, so a decimal digit run beyond the bound used to die in an
+    uncaught [int_of_string] [Failure] — the bare "int_of_string"
+    diagnostic recorded at
+    CU-130-spectrum-finance-cardano-dex.cabol:362:35 (literal
+    9223372036854775807 = 2^63-1, Spectrum Finance's maxLqCap). A
+    compiler must never crash on source text: every digit run is now
+    either emitted as an exact [INTEGER_LITERAL] or refused HERE with a
+    located [LexError] that spells the literal and the range boundary.
+
+    The bound is enforced by exact decimal string comparison against
+    4611686018427387903 (2^62-1 = [max_int]); no bignum dependency is
+    added to the parser library. Both signs share the one magnitude
+    bound (the interim sanctioned literal range is +/- (2^62-1); note
+    the 63-bit carrier's true floor is -2^62 — the language rule is the
+    symmetric bound, and the diagnostic says exactly that). In-range
+    programs keep their exact former values, so this is purely
+    defect-hardening: nothing that parsed before parses differently, and
+    what used to crash is now a located refusal. *)
+let int_literal_bound = "4611686018427387903"  (* 2^62-1 = max_int *)
+
+(** Strip [_] digit separators and leading zeros from a digit run.
+    Returns "" exactly for an all-zero run (value 0). *)
+let normalize_int_digits s =
+  let digits = String.concat "" (String.split_on_char '_' s) in
+  let len = String.length digits in
+  let rec first_nonzero i =
+    if i < len && digits.[i] = '0' then first_nonzero (i + 1) else i
+  in
+  let start = first_nonzero 0 in
+  String.sub digits start (len - start)
+
+(** Decode a digit run (with optional [_] separators) to its
+    integer-literal value, refusing magnitudes beyond [int_literal_bound]
+    with a located [LexError] at the literal's first character — never an
+    uncaught [Failure "int_of_string"]. [negative] is the sign as
+    written; only the magnitude is bounded. *)
+let integer_literal_of_digits ?(negative = false) s pos =
+  match normalize_int_digits s with
+  | "" -> 0
+  | mag ->
+      let beyond =
+        String.length mag > String.length int_literal_bound
+        || (String.length mag = String.length int_literal_bound
+            && String.compare mag int_literal_bound > 0)
+      in
+      if beyond then
+        raise (LexError
+          (Printf.sprintf
+             "Integer literal %s%s is out of range: CABOL integer \
+              literals must lie between -4611686018427387903 and \
+              4611686018427387903 (+/- (2^62-1), the 63-bit integer \
+              path's bound); keep the literal inside this range, or \
+              carry the value as data (read it from a datum/redeemer \
+              operand)"
+             (if negative then "-" else "")
+             s,
+           pos))
+      else begin
+        (* mag <= 2^62-1, so [int_of_string] cannot fail and negation
+           cannot overflow. *)
+        let v = int_of_string mag in
+        if negative then -v else v
+      end
+
 }
 
 (* Regular expressions *)
@@ -227,7 +293,10 @@ rule raw_token = parse
             };
             MINUS
           end else
-            INTEGER_LITERAL (- (int_of_string (String.concat "" (String.split_on_char '_' s))))
+            (* CU-130: range-checked decode — a magnitude beyond
+               +/- (2^62-1) raises a located LexError here (at the '-'),
+               not an uncaught int_of_string Failure. *)
+            INTEGER_LITERAL (integer_literal_of_digits ~negative:true s lexbuf.lex_start_p)
     }
   | '*'           { MULTIPLY }
   | '/'           { DIVIDE }
@@ -255,7 +324,10 @@ rule raw_token = parse
   
   (* Integer literals *)
   | integer as i  {
-      INTEGER_LITERAL (int_of_string (String.concat "" (String.split_on_char '_' i)))
+      (* CU-130: range-checked decode — a magnitude beyond
+         +/- (2^62-1) raises a located LexError at the digit run's
+         first character, not an uncaught int_of_string Failure. *)
+      INTEGER_LITERAL (integer_literal_of_digits i lexbuf.lex_start_p)
     }
   
   (* Keywords and identifiers *)
