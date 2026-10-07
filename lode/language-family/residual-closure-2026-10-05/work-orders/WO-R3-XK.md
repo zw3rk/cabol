@@ -1,7 +1,7 @@
 # WORK ORDER — Lane R3-XK/karda (certifying, voting, proposing wave)
 
 Stage R3 wave 2 (goal §0.3, the remaining three purposes). Worktree
-`/Users/angerman/Projects/zw3rk/cabol-XK-res01`, branch `family/XK-res01`;
+`/Users/angerman/Projects/zw3rk/cabol-xk-res01`, branch `family/xk-res01`;
 branched from the controller HEAD at dispatch. Common laws:
 `work-orders/COMMON-LAWS.md` (binding — read first).
 
@@ -29,7 +29,7 @@ honest terminal.
 
 ## Design constraints
 
-Same laws as wave 1: additive-only (154 rows hold vs
+Same laws as wave 1: additive-only (language's 154 rows hold vs
 sweep-r3w1-final.jsonl); per-purpose gating (a wrong-purpose program
 against the surface rejects located); FAM-2 (identity from context only);
 pinned-test updates only as disclosed capability flips with identical

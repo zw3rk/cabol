@@ -107,7 +107,7 @@ phase("Run the five wave-2 lanes in parallel");
 const settled = await Promise.allSettled(
   LANES.map(async (lane) => {
     report({ lane: lane.id, status: "working", summary: lane.mission, commits: 0, outcome: "" }, "r3-lanes");
-    const result = await agent(`${lane.id} minting lane worker`, {
+    const result = await agent(`${lane.id} wave-2 lane worker`, {
       system:
         "You are an expert OCaml compiler engineer implementing one purpose-boundary lane in an isolated worktree. " +
         "You follow the work order and lane laws exactly, run the real builds and tests yourself (forced where caching masks results), " +
