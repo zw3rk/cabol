@@ -128,7 +128,7 @@
 / Datum module: SubscriptionDatumV1 (the locked module form, resolved
 / from the installed module set like the fixture's VestingDatumV1;
 / named for the source's datum type -- the same stand-in the unit's
-/ AdaBasic artifact names) declares SubscriptionDatum as constrType
+/ AdaBasic artifact names) declares subscription_datum as constrType
 / tag 0 with the eight source fields in order (contract.py:44-52):
 / owner_pubkeyhash and model_owner_pubkeyhash of PubKeyHash
 / (attested), next_payment_date and pause_start_time of POSIXTime
@@ -240,7 +240,7 @@ subscriptionLogic:{[tx;datum]
 / and datum type -- the required-Just decode mirrors the source's
 / typed entry datum (contract.py:58-60).
 compiledValidator:PlutusV3.spendingValidator[
-  SubscriptionDatumV1.SubscriptionDatum;
+  SubscriptionDatumV1.subscription_datum;
   subscriptionLogic
  ];
 

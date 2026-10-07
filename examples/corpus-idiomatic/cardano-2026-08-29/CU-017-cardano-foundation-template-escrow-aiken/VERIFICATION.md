@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateEscrowAiken | params: [Context] | body: [case]
+
+## R1 K3 provenance
+
+- CU-017-cardano-foundation-template-escrow-aiken.karda: combinator datum reference retargeted EscrowDatumV1.EscrowDatum -> EscrowDatumV1.initiation (the module's declared tag-0 record of the initiation/active_escrow sum; no single-tag spelling exists for the sum); policy reads no datum field and admits nothing, so the decode narrowing never changes acceptance; combinator comment updated; karda check now exits 0 (was KARD-E2830 at line 63).

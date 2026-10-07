@@ -58,9 +58,13 @@ escrowLogic:{[tx;datum]
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
+/ and datum type. The module records the source's two-constructor sum
+/ (initiation/2, active_escrow/4 -- LIMITATIONS.md:56) with no
+/ single-tag spelling for the sum, so the combinator pins the
+/ initiation record (tag 0); the body admits nothing, so the decode
+/ narrowing never changes acceptance.
 compiledValidator:PlutusV3.spendingValidator[
-  EscrowDatumV1.EscrowDatum;
+  EscrowDatumV1.initiation;
   escrowLogic
  ];
 

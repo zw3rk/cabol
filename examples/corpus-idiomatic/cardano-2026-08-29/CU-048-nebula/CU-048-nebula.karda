@@ -103,14 +103,15 @@
 / recorded gap - not relocated and not left an unresolved symbol (the
 / CU-020 and CU-016 sibling disposition).
 
-/ TradeDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1; named for the source's
-/ own datum type) declares TradeDatum as constrType tag 0 with the
-/ single field owner of type PubKeyHash - the one field common to both
-/ source variants and the only one the stated guard reads
-/ (types.ak:17, types.ak:23). The source's two-constructor sum Listing
-/ and Bid has no single-tag constrType spelling; the module owns the
-/ Listing and Bid tag distinction, and the variant payloads
+/ NebulaTradeDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1; named for
+/ the source's contract) declares NebulaTradeDatum as constrType
+/ tag 0 with the single field owner of type PubKeyHash - the one field
+/ common to both source variants and the only one the stated guard
+/ reads (types.ak:17, types.ak:23). The source's two-constructor sum
+/ Listing and Bid has no single-tag constrType spelling; the sibling
+/ module TradeDatumV1 owns the Listing and Bid tag distinction
+/ (trade_datum_listing/trade_datum_bid), and the variant payloads
 / requested_lovelace, private_listing and requested_option are dropped
 / with the Sell and Buy legs they feed (the CU-135 two-constructor
 / precedent). owner is narrowed from the source's full Address to the
@@ -120,9 +121,9 @@
 / same-script-input arm above - are unrepresentable as datums here,
 / and the gap is recorded in the lane limitations.
 
-imports:`PlutusV3`TradeDatumV1;
+imports:`PlutusV3`NebulaTradeDatumV1;
 
-/ Pure business logic receives checked TxInfo and TradeDatum values.
+/ Pure business logic receives checked TxInfo and NebulaTradeDatum values.
 / This artifact is the Cancel decision path of the source; the Sell
 / and Buy paths have no expressible leg on this surface.
 cancelLogic:{[tx;datum]
@@ -142,7 +143,7 @@ cancelLogic:{[tx;datum]
 / and datum type, and owns the spent-output identification the source
 / performs via get_own_input (utils.ak:14-22).
 compiledValidator:PlutusV3.spendingValidator[
-  TradeDatumV1.TradeDatum;
+  NebulaTradeDatumV1.NebulaTradeDatum;
   cancelLogic
  ];
 

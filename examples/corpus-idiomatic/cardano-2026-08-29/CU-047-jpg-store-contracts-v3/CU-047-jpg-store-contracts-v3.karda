@@ -58,7 +58,7 @@ withdrawOrUpdateLogic:{[tx;datum]
 / The datum is the source listing datum: payouts (royalty and seller
 / payouts, unread on this path) and owner (the key that listed the NFT).
 compiledValidator:PlutusV3.spendingValidator[
-  ListingDatumV1.ListingDatum;
+  ListingDatumV1.Listing;
   withdrawOrUpdateLogic
  ];
 

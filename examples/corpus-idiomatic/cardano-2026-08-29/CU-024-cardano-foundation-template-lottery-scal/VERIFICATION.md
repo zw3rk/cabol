@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateLotteryScal | params: [Context] | body: [case]
+
+## R1 K3 provenance
+
+- CU-024-cardano-foundation-template-lottery-scal.karda: import swapped LotteryDatumV1 -> StateV1 and reference retargeted to StateV1.State (the module set's declaration of this unit's own State shape, mined from the unit banner :147-149; LotteryDatumV1 declares the CU-023 sibling shape); policy reads no datum field, net relation unchanged (0b fail-closed); datum-module paragraph updated; karda check now exits 0 (was KARD-E2830 at line 127).

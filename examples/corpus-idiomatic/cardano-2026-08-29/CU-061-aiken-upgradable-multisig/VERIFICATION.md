@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: AikenUpgradableMultisig | params: [Context] | body: [case]
+
+## R1 K3 provenance
+
+- CU-061-aiken-upgradable-multisig.karda: no artifact change - correct posture: the artifact already names MultisigDatumV1.MultisigDatum and the module set declares exactly that record (mined from this unit's banner types.ak:7-13); the refusal was checker-side name shadowing (the case-insensitive either-spelling lookup returned the case-colliding sibling MultiSigDatumV1, CU-144's shape); src/karda/locked_surface.ml now prefers the exact canonical CamelCase/snake match with the either-spelling lookup as fallback (lane commit b79b4ac04, tested at check and value level); karda check now exits 0 (was KARD-E2830 at line 126).

@@ -45,3 +45,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.clog:149:49-149:49: invalid character '['
+
+## R1 K3 provenance
+
+- CU-146-plutus-apps-use-case-ping-pong.karda: combinator datum reference retargeted PingPongStateV1.PingPongState -> PingPongStateV1.pinged (the module's declared tag-0 record of the source's three-constructor nullary sum; no single-tag spelling exists for the sum); policy reads no datum field and admits nothing, so the decode narrowing never changes acceptance; combinator comment updated; karda check now exits 0 (was KARD-E2830 at line 144).

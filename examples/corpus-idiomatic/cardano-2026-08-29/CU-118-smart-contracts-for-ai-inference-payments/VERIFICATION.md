@@ -45,3 +45,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-infer
+
+## R1 K3 provenance
+
+- CU-118-smart-contracts-for-ai-inference-payments.karda: combinator datum reference retargeted SubscriptionDatumV1.SubscriptionDatum -> SubscriptionDatumV1.subscription_datum (the module's declared tag-0 record carrying exactly the eight documented source fields); policy reads no datum field, net relation unchanged (0b fail-closed); datum-module paragraph updated; karda check now exits 0 (was KARD-E2830 at line 243).

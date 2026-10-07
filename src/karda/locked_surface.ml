@@ -1443,13 +1443,33 @@ let eof_span : S.span = point_span ~line:1 ~col:1
 (** Check the whole program; raise a located refusal on the first law
     violation.  Returns the exported policy's checked shape. *)
 let check_program (prog : program) : checked_program =
-  (* 1. Imports resolve against the installed module set (Family_datums). *)
+  (* 1. Imports resolve against the installed module set (Family_datums).
+     Exact-canonical spelling first: the mined set contains case-colliding
+     CamelCase siblings (MultiSigDatumV1/MultisigDatumV1,
+     HoloLockerStateV1/HololockerStateV1) whose shapes were mined from
+     DIFFERENT units, and the either-spelling lookup returns the data-order
+     first match — shadowing a module the installed set declares under the
+     artifact's exact spelling and refusing its declared type (KRD-14).  An
+     exact canonical CamelCase/snake match wins; the either-spelling lookup
+     stays the fallback, so every non-colliding spelling (and every
+     case-variant of a non-exact form) resolves exactly as before. *)
+  let find_schema name =
+    match
+      List.find_opt
+        (fun (s : FD.schema) ->
+          String.equal s.FD.module_name name
+          || String.equal s.FD.snake_name name)
+        (FD.load ())
+    with
+    | Some schema -> Some schema
+    | None -> FD.find name
+  in
   let modules =
     List.filter_map
       (fun (name, span) ->
         if name = "PlutusV3" then None
         else
-          match FD.find name with
+          match find_schema name with
           | Some schema -> Some (FD.normalize name, schema)
           | None ->
               refuse code_import span

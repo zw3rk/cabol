@@ -76,10 +76,12 @@
 / redeemer and the datum state still admits source-rejected spends, so
 / it is not enforced.
 
-/ LotteryDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) is part of the product
-/ datum library's implementation contract, in the EscrowDatumV1
-/ pattern: it declares State as constrType tag 0 with fields
+/ StateV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1; the module set's
+/ declaration mined from this unit's own banner :147-149) is part of
+/ the product datum library's implementation contract, in the
+/ EscrowDatumV1 pattern: it declares State as constrType tag 0 with
+/ fields
 / playerOneSecret, playerTwoSecret, revealDeadline, lotteryState in
 / source order (:15-21). playerOneSecret and playerTwoSecret are the
 / committed sha2_256 digest byte vectors and revealDeadline is a
@@ -94,7 +96,7 @@
 / datum field - the declaration is datum-shape fidelity only - and the
 / required-Just State decode rejects every non-State datum payload.
 
-imports:`PlutusV3`LotteryDatumV1;
+imports:`PlutusV3`StateV1;
 
 / Pure business logic receives checked TxInfo and State values.
 lotteryLogic:{[tx;datum]
@@ -124,7 +126,7 @@ lotteryLogic:{[tx;datum]
 / The combinator fixes purpose (spending), raw ABI, datum presence,
 / and datum type.
 compiledValidator:PlutusV3.spendingValidator[
-  LotteryDatumV1.State;
+  StateV1.State;
   lotteryLogic
  ];
 
