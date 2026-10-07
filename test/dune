@@ -514,7 +514,12 @@
 
 (test
  (name test_qr_route_landing)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2 str)
+ ; cabol_backend: R2 lane CO flipped the OMITTED test's posture from
+ ; fail-closed to value-level (controller ruling dwfq-1805e798-1);
+ ; the flipped test evaluates concrete datums through the reference
+ ; CEK, which lives in cabol_backend.
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
+   ounit2 str)
  (modules test_qr_route_landing))
 
 ; G-B gap-closure lane (WO-GB-cabol): CC-0100 bitwise FUNCTION carrier

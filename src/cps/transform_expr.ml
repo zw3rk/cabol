@@ -2150,6 +2150,23 @@ let cond_contains_walker ctx list_id item_data =
     TLet (check_fn, walker_fix,
       TApp (TApp (TVar check_fn, [mk_var list_var]), [item_data])))
 
+(** First data_description named [name] anywhere in the linkage
+    records (classify_occurs_group's scan): the leaf declaration the
+    IS [NOT] OMITTED probe reads its shape from. *)
+let find_datum_description linkage_records name =
+  let rec scan entries =
+    List.find_map
+      (fun entry ->
+         match entry.node with
+         | DataDescription d when same_ident d.name name -> Some d
+         | DataDescription d -> scan d.subordinates
+         | ConditionName _ -> None)
+      entries
+  in
+  List.find_map
+    (fun (_record_name, _loc, entries) -> scan entries)
+    linkage_records
+
 let rec transform_condition ctx cond =
   TLocated (cond.loc, transform_condition_body ctx cond)
 
@@ -2273,6 +2290,92 @@ and transform_condition_body ctx cond =
                     TIf (TVar gt_result, mk_value (VBool false),
                       mk_value (VBool true)))))))
   | CondIdentifier (cond_name, var_name) ->
+      (* CBL-33 boundary (a): the locked surface's `IF <datum> IS [NOT]
+         OMITTED` (the QR route landing spells it
+         [CondIdentifier ("OMITTED", <field>)]). When the condition
+         name is that omission spelling and the TARGET VARIABLE itself
+         declares no 88-level condition named OMITTED, lower the
+         optional-datum presence probe. Otherwise fall through to the
+         historical condition-name lowering, moved verbatim to
+         [transform_condition_identifier] at the end of this recursion
+         chain. The check is per-variable because `X IS <cond-name>`
+         reads X's own 88 in COBOL: one variable's OMITTED condition
+         must not capture another datum's omission test. Additive-only:
+         a program that declared OMITTED keeps its meaning, and every
+         shape the probe refuses was refused with [UndefinedCondition]
+         before this lane. *)
+      let var_declares_omitted =
+        match List.assoc_opt var_name ctx.condition_values with
+        | Some conds ->
+            List.exists (fun (c, _value) -> same_ident c "OMITTED") conds
+        | None -> false
+      in
+      if var_name <> "" && same_ident cond_name "OMITTED"
+         && not var_declares_omitted
+      then transform_omitted_probe ctx var_name
+      else transform_condition_identifier ctx cond_name var_name
+  | CondContains (list_id, item_id) ->
+      (* #159 — walk list_id via with_iter_list so FIELD-INDEX'd
+         OCCURS in LINKAGE navigates into the right V3 txInfo
+         position and UnListData's. Item is lifted to Data via
+         lift_operand_to_data — LINKAGE access chains already are
+         Data, WS bytestrings get BData-wrapped, WS integers get
+         IData-wrapped. Comparison uses PEqualsData which is
+         type-agnostic across the Data taxonomy, so the walker
+         works equally for List of B (bytestrings, e.g. signatories)
+         and List of I (integers, e.g. WS OCCURS arrays). *)
+      let item_term = lift_operand_to_data ctx (OpIdentifier item_id) in
+      cond_contains_walker ctx list_id item_term
+  | CondContainsOp (list_id, item_op) ->
+      (* #159 — same shape as CondContains. item_op can be an
+         OpArrayAccess (e.g. SIGNER-PKH(idx)) which yields Data
+         directly; lift_operand_to_data is a no-op for already-
+         Data operands and wraps the rest. *)
+      let item_term = lift_operand_to_data ctx item_op in
+      cond_contains_walker ctx list_id item_term
+  | CondIn (item_op, arr_id) ->
+      (* DEF-B-06: this emitted PListContains with the args as
+         [list; elem] while the codegen's walker takes [elem; list],
+         and fed the raw operand without a Data lift even though
+         generate_list_contains compares with EqualsData — so the test
+         never matched and could fault. Match the CondContains path:
+         lift the item and reuse the shared walker (which also gets
+         FIELD-INDEX'd OCCURS navigation via with_iter_list for free). *)
+      let item_term = lift_operand_to_data ctx item_op in
+      cond_contains_walker ctx arr_id item_term
+  | CondNot cond ->
+      let inner = transform_condition ctx cond in
+      let result = fresh_var "not_result" in
+      TLet (result, inner,
+        TIf (TVar result, mk_value (VBool false), mk_value (VBool true)))
+  | CondAnd (c1, c2) ->
+      let left = transform_condition ctx c1 in
+      let right = transform_condition ctx c2 in
+      let left_result = fresh_var "and_left" in
+      TLet (left_result, left,
+        TIf (TVar left_result, right, mk_value (VBool false)))
+  | CondOr (c1, c2) ->
+      let left = transform_condition ctx c1 in
+      let right = transform_condition ctx c2 in
+      let left_result = fresh_var "or_left" in
+      TLet (left_result, left,
+        TIf (TVar left_result, mk_value (VBool true), right))
+  | CondTrue -> mk_value (VBool true)
+  | CondFalse -> mk_value (VBool false)
+  (* L6: the parser's qualified-condition paths desugar to CondIdentifier
+     before CPS, so this arm is believed unreachable; it is retained
+     because the condition TYPE admits the constructor and the match
+     must stay exhaustive. *)
+  | CondQualified (cond_name, field, record) ->
+      let field_term = TSelect (transform_identifier ctx record, field) in
+      TApp (mk_value (VBuiltin "hasCondition"),
+        [field_term; mk_value (VString cond_name)])
+
+(** Historical 88-level condition-name lowering for [CondIdentifier],
+    moved verbatim out of the [CondIdentifier] arm when the
+    IS [NOT] OMITTED presence probe (CBL-33 boundary (a)) took over
+    the [cond_name = "OMITTED"] spelling with a non-empty target. *)
+and transform_condition_identifier ctx cond_name var_name =
       let resolved_var_term =
         if var_name = "" then
           (try
@@ -2345,59 +2448,142 @@ and transform_condition_body ctx cond =
            body resolved_var_term
        with Not_found ->
          Error.raise (UndefinedCondition (var_for_conditions, cond_name)))
-  | CondContains (list_id, item_id) ->
-      (* #159 — walk list_id via with_iter_list so FIELD-INDEX'd
-         OCCURS in LINKAGE navigates into the right V3 txInfo
-         position and UnListData's. Item is lifted to Data via
-         lift_operand_to_data — LINKAGE access chains already are
-         Data, WS bytestrings get BData-wrapped, WS integers get
-         IData-wrapped. Comparison uses PEqualsData which is
-         type-agnostic across the Data taxonomy, so the walker
-         works equally for List of B (bytestrings, e.g. signatories)
-         and List of I (integers, e.g. WS OCCURS arrays). *)
-      let item_term = lift_operand_to_data ctx (OpIdentifier item_id) in
-      cond_contains_walker ctx list_id item_term
-  | CondContainsOp (list_id, item_op) ->
-      (* #159 — same shape as CondContains. item_op can be an
-         OpArrayAccess (e.g. SIGNER-PKH(idx)) which yields Data
-         directly; lift_operand_to_data is a no-op for already-
-         Data operands and wraps the rest. *)
-      let item_term = lift_operand_to_data ctx item_op in
-      cond_contains_walker ctx list_id item_term
-  | CondIn (item_op, arr_id) ->
-      (* DEF-B-06: this emitted PListContains with the args as
-         [list; elem] while the codegen's walker takes [elem; list],
-         and fed the raw operand without a Data lift even though
-         generate_list_contains compares with EqualsData — so the test
-         never matched and could fault. Match the CondContains path:
-         lift the item and reuse the shared walker (which also gets
-         FIELD-INDEX'd OCCURS navigation via with_iter_list for free). *)
-      let item_term = lift_operand_to_data ctx item_op in
-      cond_contains_walker ctx arr_id item_term
-  | CondNot cond ->
-      let inner = transform_condition ctx cond in
-      let result = fresh_var "not_result" in
-      TLet (result, inner,
-        TIf (TVar result, mk_value (VBool false), mk_value (VBool true)))
-  | CondAnd (c1, c2) ->
-      let left = transform_condition ctx c1 in
-      let right = transform_condition ctx c2 in
-      let left_result = fresh_var "and_left" in
-      TLet (left_result, left,
-        TIf (TVar left_result, right, mk_value (VBool false)))
-  | CondOr (c1, c2) ->
-      let left = transform_condition ctx c1 in
-      let right = transform_condition ctx c2 in
-      let left_result = fresh_var "or_left" in
-      TLet (left_result, left,
-        TIf (TVar left_result, mk_value (VBool true), right))
-  | CondTrue -> mk_value (VBool true)
-  | CondFalse -> mk_value (VBool false)
-  (* L6: the parser's qualified-condition paths desugar to CondIdentifier
-     before CPS, so this arm is believed unreachable; it is retained
-     because the condition TYPE admits the constructor and the match
-     must stay exhaustive. *)
-  | CondQualified (cond_name, field, record) ->
-      let field_term = TSelect (transform_identifier ctx record, field) in
-      TApp (mk_value (VBuiltin "hasCondition"),
-        [field_term; mk_value (VString cond_name)])
+
+(** CBL-33 boundary (a) — lowering for `IF <datum> IS [NOT] OMITTED`,
+    the locked surface's optional-datum presence test (the QR route
+    landing spells it [CondIdentifier ("OMITTED", <field>)] because
+    the condition ADT has no omission constructor).
+
+    Encoding: the locked fixture documents an OPTIONAL datum field as
+    the Plutus Maybe — [Just <payload>] is [Constr 0 [<payload>]],
+    [Nothing] is [Constr 1 []]; [src/kernel/sc_fixture.ml] encodes the
+    same convention for Spending's Maybe Datum. The probe reads the
+    wrapper's Constr tag with the data-constr-tag machinery:
+    [UnConstrData -> FstPair -> PEq 1]. [FstPair] of [unConstrData]
+    yields the tag as a raw Integer (per the note at transform.ml's
+    reference-input inline-datum check), so no [PUnIData] unwrap is
+    needed. `IS OMITTED` is true on tag 1 (Nothing); the parser's
+    `IS NOT OMITTED` reaches this term through the existing [CondNot]
+    lowering, i.e. true on tag 0 (Just).
+
+    Fail-closed on malformed shapes, located at the enclosing
+    statement:
+    - a name resolving to no LINKAGE field raises UndefinedCondition —
+      the pre-lowering refusal class, unchanged;
+    - the linkage record itself is refused (a script argument is
+      always present);
+    - the TX-INFO and REDEEMER roots are refused too: they are
+      always-present script arguments whose shape no preamble pins to
+      the Maybe convention, so a wrapper-tag read would answer an
+      arbitrary datum's own tag (a Constr-1 redeemer would read as
+      "omitted"; an integer redeemer would error in unConstrData);
+    - the purpose-payload root (the SPENDING datum) answers the
+      constant NOT-omitted: the S-02A preamble requires the Maybe Just
+      and binds the unwrapped payload to that root before any body
+      statement runs, so reaching the body proves presence;
+    - a leaf that is not a plain USAGE DATA field — wrong usage,
+      OCCURS list, MAP-OF map — is refused, naming the declaration.
+
+    A declared 88-level condition named OMITTED never reaches this
+    function (the arm dispatches it to
+    [transform_condition_identifier] first), so no existing program
+    changes meaning. *)
+and transform_omitted_probe ctx var_name =
+  let refuse msg = Error.raise_located !Utils.current_stmt_loc msg in
+  let undefined () = Error.raise (UndefinedCondition (var_name, "OMITTED")) in
+  (* The presence probe itself: [UnConstrData -> FstPair -> PEq 1].
+     The tag comes out as a raw Integer (FstPair of unConstrData per
+     Plutus's typing), so the comparison is PEq with no PUnIData. *)
+  let probe data_term =
+    let holder = fresh_var "omit_val" in
+    let pair = fresh_var "omit_pair" in
+    let tag = fresh_var "omit_tag" in
+    let omitted = fresh_var "omit_flag" in
+    let k = fresh_cont "omit" in
+    TLet (holder, data_term,
+      bind_primop PUnConstrData [TVar holder] pair (
+        bind_primop PFstPair [TVar pair] tag (
+          TLetCont (k, [omitted], TVar omitted,
+            TPrimApp (PEq, [TVar tag; mk_value (VInt 1)], k)))))
+  in
+  match
+    Field_resolver.find_field_hierarchical ctx.linkage_records
+      ctx.linkage_param_names var_name
+  with
+  | None -> undefined ()
+  | Some { field_path = []; param_name; _ } ->
+      (* Root-depth resolution: [Linkage_role.explode_field_roots]
+         exposes the role groups (TxInfo, Redeemer, and the purpose
+         payload) as root-depth names, but the three roots do not
+         share one runtime shape, so the probe dispatches per role.
+
+         TX-INFO and REDEEMER are always-present script arguments
+         whose shape no preamble pins to the Maybe convention — the
+         S-02A preamble binds them raw. A wrapper-tag read there would
+         answer an arbitrary datum's own tag (a Constr-1 redeemer
+         would read as "omitted"; an integer redeemer would error in
+         unConstrData): refuse, located at the IF.
+
+         The purpose payload (the SPENDING datum root) IS
+         preamble-enforced present: the S-02A preamble validates the
+         Maybe Just tag ("S-02A: Spending datum is not Just") and
+         binds field 0 of the Just — the unwrapped payload — to this
+         root before any body statement runs (generate_v3_preamble).
+         Reaching the body therefore proves the payload present, so
+         the omission question is settled before it is asked: answer
+         the constant NOT-omitted. (Non-Spending purposes validate
+         their payload the same way before the body and bind this
+         root's name to no var at all — the constant answer keeps
+         those programs compiling and truthful too.) *)
+      let pieces = ctx.linkage_pieces in
+      let is_root n =
+        match n with Some p -> same_ident p param_name | None -> false
+      in
+      if is_root pieces.txinfo then
+        refuse
+          (Printf.sprintf
+             "IS [NOT] OMITTED tests the optional presence of a datum \
+              field; '%s' is the script context's tx-info argument, \
+              which is always present and carries no optional wrapper"
+             var_name)
+      else if is_root pieces.redeemer then
+        refuse
+          (Printf.sprintf
+             "IS [NOT] OMITTED tests the optional presence of a datum \
+              field; '%s' is the script context's redeemer argument, \
+              which is always present and carries no optional wrapper"
+             var_name)
+      else if is_root pieces.datum then
+        (* Preamble-enforced present: never omitted at body time. The
+           is-omitted answer is the constant false; the parser's NOT
+           spelling negates it at the CondNot arm. *)
+        mk_value (VBool false)
+      else
+        refuse
+          (Printf.sprintf
+             "IS [NOT] OMITTED tests the optional presence of a datum \
+              field; '%s' is the script-argument record %s itself and \
+              is always present" var_name param_name)
+  | Some _ ->
+      (match find_datum_description ctx.linkage_records var_name with
+       | None -> undefined ()
+       | Some d ->
+           if d.occurs <> None then
+             refuse
+               (Printf.sprintf
+                  "IS [NOT] OMITTED requires a plain optional datum \
+                   field; '%s' is declared OCCURS (a list, not an \
+                   optional datum)" var_name)
+           else if d.map_of <> None then
+             refuse
+               (Printf.sprintf
+                  "IS [NOT] OMITTED requires a plain optional datum \
+                   field; '%s' is declared MAP-OF (a map, not an \
+                   optional datum)" var_name)
+           else if d.usage <> Some Data then
+             refuse
+               (Printf.sprintf
+                  "IS [NOT] OMITTED requires a USAGE DATA (optional \
+                   datum) field; '%s' declares a different usage" var_name)
+           else
+             probe (transform_identifier ctx var_name))

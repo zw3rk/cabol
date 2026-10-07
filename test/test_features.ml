@@ -44,6 +44,229 @@ let assert_contains ~msg haystack needle =
        true
      with Not_found -> false)
 
+(* CO lane (CBL-33 boundary (a)): `IF <datum> IS [NOT] OMITTED`
+   lowering. The probe reads a Maybe-encoded optional datum field's
+   Constr tag (Nothing = Constr 1 [] ⇒ omitted). These tests pin the
+   CPS shape and the fail-closed refusals; the concrete-case accept /
+   reject semantics live in test_call_cps (reference CEK on real V3
+   fixtures). *)
+
+(* Locked-fixture-shaped SPENDING LINKAGE: VESTING-DATUM is the S-02A
+   purpose payload (the top-level optional), and CLAIM-WINDOW is a
+   second optional nested INSIDE the payload — the shape whose probe
+   is fully evaluated at runtime. *)
+let co_omission_source guard_stmt =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CO-OMIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+      03 FILLER USAGE DATA.
+   02 REDEEMER USAGE DATA.
+   02 SPENDING-INFO USAGE DATA TAG 1.
+      03 SPENDING-REF USAGE DATA TAG 0.
+         04 TX-ID PIC X(32) USAGE BYTE-STRING.
+         04 TX-INDEX USAGE INTEGER.
+      03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+         04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+         04 CLAIM-WINDOW USAGE DATA TAG 0 OPTIONAL.
+      03 SIGNATORY PIC X(28) USAGE PAYMENT-KEY-HASH OCCURS DYNAMIC.
+      03 BAG USAGE DATA OCCURS 3 TIMES.
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    CLAIM.
+%s
+END CONTRACT CO-OMIT.
+|} guard_stmt
+
+(* The omission probe's machinery, visible at CPS level on the nested
+   field: adding the `IS NOT OMITTED` IF adds exactly one UnConstrData
+   + FstPair pair (the data-constr-tag chain) beyond the S-02A
+   preamble's own probes. Structural here; the CEK tests in
+   test_call_cps prove the semantics on concrete fixtures. *)
+let co_cps_counts guard_stmt =
+  let source = co_omission_source guard_stmt in
+  match Cabol_parser.Parse.parse_string source with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast ->
+      let cps = Cabol_cps.Transform.transform_program ast in
+      (count_primop PUnConstrData cps.body, count_primop PFstPair cps.body)
+
+let test_co_omitted_probe_lowers_constr_tag_check _ =
+  let probe_if =
+    {|
+        IF CLAIM-WINDOW IS NOT OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "CLAIM WINDOW OMITTED"
+        END-IF.
+|}
+  in
+  let with_probe = co_cps_counts probe_if in
+  let without_probe = co_cps_counts "        ACCEPT." in
+  assert_equal
+    ~msg:"the IS NOT OMITTED IF adds exactly one UnConstrData probe"
+    (fst without_probe + 1) (fst with_probe);
+  assert_equal
+    ~msg:"the probe reads the wrapper tag via FstPair"
+    (snd without_probe + 1) (snd with_probe)
+
+(* Expect the omission probe to refuse [source] with a Located
+   diagnostic whose message contains [needle] and whose position is
+   the [IF] statement's line. *)
+let co_expect_located_refusal ~line ~needle source =
+  match Cabol_parser.Parse.parse_string source with
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+      match Cabol_cps.Transform.transform_program ast with
+      | exception Cabol_cps.Transform_error.Error
+          (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+          assert_equal
+            ~msg:
+              (Printf.sprintf
+                 "refusal carries the IF's line (got line %d col %d: %s)"
+                 loc.Cabol_common.Ast.line_start
+                 loc.Cabol_common.Ast.col_start msg)
+            line loc.Cabol_common.Ast.line_start;
+          assert_contains
+            ~msg:("refusal message names the malformed shape: " ^ needle)
+            msg needle
+      | exception Cabol_cps.Transform_error.Error other ->
+          assert_failure
+            (Printf.sprintf "expected located refusal %s, got: %s" needle
+               (Cabol_cps.Transform_error.to_string other))
+      | _cps ->
+          assert_failure
+            (Printf.sprintf
+               "expected the omission probe to refuse (%s), but the \
+                program lowered" needle))
+
+let test_co_omitted_wrong_usage_located_refusal _ =
+  co_expect_located_refusal ~line:27
+    ~needle:"requires a USAGE DATA (optional datum) field"
+    (co_omission_source "        IF SIGNATORY IS OMITTED REJECT BECAUSE \"X\" END-IF.")
+
+let test_co_omitted_occurs_located_refusal _ =
+  co_expect_located_refusal ~line:27
+    ~needle:"declared OCCURS"
+    (co_omission_source "        IF BAG IS OMITTED REJECT BECAUSE \"X\" END-IF.")
+
+let test_co_omitted_record_itself_located_refusal _ =
+  co_expect_located_refusal ~line:27
+    ~needle:"is always present"
+    (co_omission_source
+       "        IF SCRIPT-CONTEXT IS OMITTED REJECT BECAUSE \"X\" END-IF.")
+
+(* R2 fix evidence (review finding 1, cases 2-4): the TX-INFO and
+   REDEEMER roots are always-present script arguments whose shape no
+   preamble pins to the Maybe convention — an omission test on either
+   refuses at compile, located at the IF (a Constr-1 redeemer
+   previously read as "omitted", an integer redeemer errored at
+   runtime, a TX-INFO probe read the TxInfo constr tag). The refusal
+   is runtime-shape-independent; both spellings refuse. *)
+let test_co_omitted_txinfo_root_located_refusal _ =
+  co_expect_located_refusal ~line:27
+    ~needle:"tx-info argument, which is always present"
+    (co_omission_source
+       "        IF TX-INFO IS NOT OMITTED REJECT BECAUSE \"X\" END-IF.")
+
+let test_co_omitted_redeemer_root_located_refusal _ =
+  co_expect_located_refusal ~line:27
+    ~needle:"redeemer argument, which is always present"
+    (co_omission_source
+       "        IF REDEEMER IS OMITTED REJECT BECAUSE \"X\" END-IF.")
+
+(* A name that resolves to nothing keeps the pre-lowering refusal
+   class (UndefinedCondition), now naming the omission spelling. *)
+let test_co_omitted_unknown_name_undefined_condition _ =
+  match
+    Cabol_parser.Parse.parse_string
+      (co_omission_source
+         "        IF NO-SUCH-DATUM IS OMITTED REJECT BECAUSE \"X\" END-IF.")
+  with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+      match Cabol_cps.Transform.transform_program ast with
+      | exception Cabol_cps.Transform_error.Error
+          (Cabol_cps.Transform_error.UndefinedCondition (var, cond)) ->
+          assert_equal ~msg:"variable named in the refusal" "NO-SUCH-DATUM"
+            var;
+          assert_equal ~msg:"omission spelling named in the refusal"
+            "OMITTED" cond
+      | exception Cabol_cps.Transform_error.Error other ->
+          assert_failure
+            (Printf.sprintf "expected UndefinedCondition, got: %s"
+               (Cabol_cps.Transform_error.to_string other))
+      | _cps ->
+          assert_failure "expected UndefinedCondition for the unknown name")
+
+(* Additive-only: a genuinely declared 88-level condition named OMITTED
+   keeps its historical condition-name lowering — `IF WS-FLAG IS
+   OMITTED` compares WS-FLAG to its 88 value; no Constr probe. The
+   datum probe and the 88 comparison coexist in one program: dropping
+   the WS-FLAG IF must not change the term's UnConstrData count. *)
+let co_88_omitted_source ~ws_if =
+  let ws_block =
+    if ws_if then
+      {|
+        IF WS-FLAG IS OMITTED
+            REJECT BECAUSE "FLAG SET"
+        END-IF.
+|}
+    else ""
+  in
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CO-OMIT-88.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-FLAG PIC 9 VALUE 0.
+   88 OMITTED VALUE 1.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+      03 FILLER USAGE DATA.
+   02 REDEEMER USAGE DATA.
+   02 SPENDING-INFO USAGE DATA TAG 1.
+      03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+%s        IF VESTING-DATUM IS NOT OMITTED
+            ACCEPT
+        END-IF.
+END CONTRACT CO-OMIT-88.
+|} ws_block
+
+let test_co_declared_88_omitted_keeps_condition_name_path _ =
+  let count source =
+    match Cabol_parser.Parse.parse_string source with
+    | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+    | Ok ast ->
+        count_primop PUnConstrData
+          (Cabol_cps.Transform.transform_program ast).body
+  in
+  let with_ws_if = count (co_88_omitted_source ~ws_if:true) in
+  let without_ws_if = count (co_88_omitted_source ~ws_if:false) in
+  assert_equal
+    ~msg:
+      "the 88 OMITTED condition added no probe: `IF WS-FLAG IS OMITTED` \
+       lowered as the condition-name comparison" without_ws_if with_ws_if
+
 let test_basic_parse _ =
   let source = {|
 IDENTIFICATION DIVISION.
@@ -1273,6 +1496,22 @@ let suite =
     >:: test_ic_own_script_identity_surface_compiles;
     "I-C own-script identity rejects unsupported purpose, located"
     >:: test_ic_own_script_identity_purpose_reject_located;
+    "CO omission probe lowers the Constr-tag presence check"
+    >:: test_co_omitted_probe_lowers_constr_tag_check;
+    "CO IS OMITTED on a non-Data field is a located refusal"
+    >:: test_co_omitted_wrong_usage_located_refusal;
+    "CO IS OMITTED on an OCCURS field is a located refusal"
+    >:: test_co_omitted_occurs_located_refusal;
+    "CO IS OMITTED on the argument record itself is a located refusal"
+    >:: test_co_omitted_record_itself_located_refusal;
+    "CO IS NOT OMITTED on the TX-INFO root is a located refusal"
+    >:: test_co_omitted_txinfo_root_located_refusal;
+    "CO IS OMITTED on the REDEEMER root is a located refusal"
+    >:: test_co_omitted_redeemer_root_located_refusal;
+    "CO IS OMITTED on an unknown name stays UndefinedCondition"
+    >:: test_co_omitted_unknown_name_undefined_condition;
+    "CO declared 88 OMITTED keeps the condition-name path"
+    >:: test_co_declared_88_omitted_keeps_condition_name_path;
     "T-C inclusive fence desugars to the fence CALL primitive"
     >:: test_tc_at_or_before_desugars_to_fence_call;
     "T-C strict IS BEFORE keeps its ValidateStmt shape"

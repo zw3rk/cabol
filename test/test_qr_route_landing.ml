@@ -257,13 +257,20 @@ let test_omitted_condition_parses _ =
       | _ -> None)
     (procedure_stmts prog)
 
-(* The omission condition parses (this lane) and MUST fail closed at
-   compile time until the locked-surface lowering lane gives it real
-   semantics — never a silently-true or silently-false test. *)
-let test_omitted_condition_fails_closed_at_compile _ =
-  let prog =
-    parse_ok
-      {|
+(* The omission condition parses (this lane) and — since R2 lane CO
+   closed the CBL-33 boundary (a) compile gate — LOWERS to the Maybe
+   Constr-tag presence probe. This test's QR-era posture asserted the
+   fail-closed transform exactly "until the locked-surface lowering
+   lane gives it real semantics"; lane CO is that lane, and controller
+   ruling dwfq-1805e798-1 (2026-10-08) amended the lane ACL to flip
+   this test's posture accordingly. The flipped assertions keep this
+   file's value-level bar: the probe genuinely lowers for BOTH
+   spellings, the concrete-datum truth table (both spellings x
+   present/absent) is evaluated through the reference CEK, and the
+   malformed shapes the parser still admits refuse with located
+   diagnostics — never a silently-true or silently-false test. *)
+let qr_omission_source ~guard =
+  Printf.sprintf {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-OMIT-CPS.
        ENVIRONMENT DIVISION.
@@ -272,27 +279,371 @@ let test_omitted_condition_fails_closed_at_compile _ =
        DATA DIVISION.
        LINKAGE SECTION.
        01 SCRIPT-CONTEXT USAGE DATA TAG 0.
-          02 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+          02 REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG 1.
+             03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 CLAIM-WINDOW USAGE DATA TAG 0 OPTIONAL.
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        CLAIM.
-           IF VESTING-DATUM IS NOT OMITTED
+%s       END CONTRACT QR-OMIT-CPS.
+|} guard
+
+let qr_omission_transforms ~guard =
+  let prog = parse_ok (qr_omission_source ~guard) in
+  try Ok (Cabol_cps.Transform.transform_program prog)
+  with Cabol_cps.Transform_error.Error e ->
+    Error (Cabol_cps.Transform_error.to_string e)
+
+let qr_contains ~msg haystack needle =
+  assert_bool msg
+    (try
+       ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+       true
+     with Not_found -> false)
+
+let rec qr_count_primop target = function
+  | Cabol_cps.Cps_ast.TLocated (_, term) -> qr_count_primop target term
+  | Cabol_cps.Cps_ast.TPrimApp (op, args, _) ->
+      (if op = target then 1 else 0)
+      + List.fold_left (fun acc t -> acc + qr_count_primop target t) 0 args
+  | Cabol_cps.Cps_ast.TLet (_, bound, body) ->
+      qr_count_primop target bound + qr_count_primop target body
+  | Cabol_cps.Cps_ast.TLetCont (_, _, handler, body) ->
+      qr_count_primop target handler + qr_count_primop target body
+  | Cabol_cps.Cps_ast.TApp (fn, args) ->
+      qr_count_primop target fn
+      + List.fold_left (fun acc t -> acc + qr_count_primop target t) 0 args
+  | Cabol_cps.Cps_ast.TContApp (_, args) ->
+      List.fold_left (fun acc t -> acc + qr_count_primop target t) 0 args
+  | Cabol_cps.Cps_ast.TIf (c, t, e) ->
+      qr_count_primop target c + qr_count_primop target t
+      + qr_count_primop target e
+  | Cabol_cps.Cps_ast.TSelect (term, _) -> qr_count_primop target term
+  | Cabol_cps.Cps_ast.THalt term -> qr_count_primop target term
+  | Cabol_cps.Cps_ast.TValue _ | Cabol_cps.Cps_ast.TVar _
+  | Cabol_cps.Cps_ast.TError _ -> 0
+
+(* Both spellings lower on an optional field: the omission test is the
+   presence probe, UnConstrData -> FstPair -> PEq 1 (Nothing =
+   Constr 1 [] is omitted), and adding the IF adds exactly one such
+   probe to the term. The counted field is the NESTED optional
+   (CLAIM-WINDOW) — the fully-evaluated class. The payload ROOT is not
+   probed at all: the S-02A preamble enforces its presence (Just) and
+   binds the unwrapped payload before the body, so the fixed lowering
+   answers it with the constant NOT-omitted — pinned here by the
+   root IF adding ZERO probes. *)
+let test_omitted_condition_lowers_presence_probe _ =
+  let counts guard =
+    match qr_omission_transforms ~guard with
+    | Error msg -> assert_failure msg
+    | Ok cps ->
+        ( qr_count_primop PUnConstrData cps.body,
+          qr_count_primop PFstPair cps.body )
+  in
+  let with_probe =
+    counts {|
+
+           IF CLAIM-WINDOW IS OMITTED
                ACCEPT
-           ELSE
-               REJECT BECAUSE "DATUM REQUIRED"
            END-IF.
-       END CONTRACT QR-OMIT-CPS.
 |}
   in
-  let raised =
-    try
-      ignore (Cabol_cps.Transform.transform_program prog);
-      false
-    with Cabol_cps.Transform_error.Error _ -> true
+  let without_probe = counts {|
+
+           ACCEPT.
+|} in
+  (* the NOT spelling lowers too (negation composes at the CondNot arm) *)
+  (match
+     qr_omission_transforms
+       ~guard:
+         {|
+
+           IF CLAIM-WINDOW IS NOT OMITTED
+               ACCEPT
+           END-IF.
+|}
+   with
+   | Error msg -> assert_failure ("IS NOT OMITTED must lower: " ^ msg)
+   | Ok _cps -> ());
+  assert_equal
+    ~msg:"the IS OMITTED IF adds exactly one UnConstrData probe"
+    (fst without_probe + 1) (fst with_probe);
+  assert_equal
+    ~msg:"the probe reads the Maybe wrapper tag via FstPair"
+    (snd without_probe + 1) (snd with_probe);
+  (* The payload root answers the constant NOT-omitted: no tag probe
+     is emitted for its IF. *)
+  let with_root_if =
+    counts {|
+
+           IF VESTING-DATUM IS NOT OMITTED
+               ACCEPT
+           END-IF.
+|}
   in
-  assert_bool
-    "IS NOT OMITTED must fail the CPS transform (fail-closed), not lower \
-     silently"
-    raised
+  assert_equal
+    ~msg:
+      "the payload-root omission IF adds no probe (preamble-enforced \
+       present, constant answer)"
+    without_probe with_root_if
+
+(* The concrete-datum truth table through the reference CEK: spending
+   shape, VESTING-DATUM the S-02A purpose payload, Maybe = Just
+   (Constr 0 [payload]) | Nothing (Constr 1 []). Four cells — both
+   spellings x present/absent — plus the payload-Nothing fail-closed
+   preamble cell. *)
+let qr_omission_cek_source ~guard =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. QR-OMIT-CEK.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+      03 FILLER USAGE DATA.
+   02 REDEEMER USAGE DATA.
+   02 SPENDING-INFO USAGE DATA TAG 1.
+      03 SPENDING-REF USAGE DATA TAG 0.
+         04 TX-ID PIC X(32) USAGE BYTE-STRING.
+         04 TX-INDEX USAGE INTEGER.
+      03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+         04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+         04 CLAIM-WINDOW USAGE DATA TAG 0 OPTIONAL.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    CLAIM.
+%s
+END CONTRACT QR-OMIT-CEK.
+|} guard
+
+type qr_omission_outcome =
+  | Qr_accept
+  | Qr_reject of string
+  | Qr_compile_failed of string
+  | Qr_unsupported of string
+
+let qr_omission_eval source sc =
+  match Cabol_parser.Parse.parse_string ~filename:"qr_omit_cek.cabol" source with
+  | Error err -> Qr_compile_failed ("parse: " ^ Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Cabol_cps.Transform.transform_program ast in
+        let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy =
+              Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        match
+          (Cabol_backend.Compile.compile_from_cps
+             (Cabol_backend.Backend_config.default ())
+             input).artifacts
+        with
+        | None -> Qr_compile_failed "compile produced no artifacts"
+        | Some arts -> (
+            match
+              Cabol_backend.Eval_reference.evaluate_validator_with_data arts sc
+            with
+            | Cabol_backend.Eval_reference.Success _ -> Qr_accept
+            | Cabol_backend.Eval_reference.Failure msg -> Qr_reject msg
+            (* An evaluator gap must never count as a rejection (the
+               xr convention in test_call_cps.ml): it fails the cell. *)
+            | Cabol_backend.Eval_reference.Unsupported msg ->
+                Qr_unsupported msg)
+      with Cabol_cps.Transform_error.Error e ->
+        Qr_compile_failed (Cabol_cps.Transform_error.to_string e))
+
+let qr_expect_accept ~label source sc =
+  match qr_omission_eval source sc with
+  | Qr_accept -> ()
+  | Qr_reject msg | Qr_compile_failed msg | Qr_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+
+let qr_expect_reject ~label source sc =
+  match qr_omission_eval source sc with
+  | Qr_reject _ -> ()
+  | Qr_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Qr_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Qr_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+let qr_lovelace n = Cabol_uplc.Uplc_ast.I (Z.of_int n)
+
+let qr_just d = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ])
+
+let qr_nothing = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
+
+let qr_vesting_datum =
+  qr_just
+    (Cabol_uplc.Uplc_ast.Constr
+       (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000') ]))
+
+(* Spending ScriptInfo = Constr 1 [TxOutRef, Maybe Datum]; TxInfo must
+   carry the S-02A arity (16 fields). *)
+let qr_omission_ctx ~maybe_datum =
+  let txinfo =
+    Cabol_uplc.Uplc_ast.Constr (Z.zero, List.init 16 (fun _ -> qr_lovelace 0))
+  in
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ txinfo;
+       qr_lovelace 0;
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.one,
+          [ Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B Bytes.empty; qr_lovelace 0 ]);
+            maybe_datum ]) ])
+
+let test_omitted_condition_concrete_datum_semantics _ =
+  (* The fully-evaluated truth-table cells live on the NESTED optional
+     (CLAIM-WINDOW inside the payload): both spellings x present/absent
+     reach the probe. At the payload level the S-02A preamble requires
+     Just, so a Nothing payload fails the script before any body runs —
+     the fail-closed cells come after the truth table. *)
+  let nested_cek_source ~guard =
+    qr_omission_cek_source
+      ~guard:
+        (guard ^ "\n")
+  in
+  let nested_vesting ~window =
+    qr_just
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); window ]))
+  in
+  let window_present =
+    qr_just (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ qr_lovelace 1000 ]))
+  in
+  let not_omitted_window =
+    nested_cek_source
+      ~guard:
+        {|
+
+        IF CLAIM-WINDOW IS NOT OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "CLAIM WINDOW OMITTED"
+        END-IF.
+|}
+  in
+  qr_expect_accept
+    ~label:"nested window present, IS NOT OMITTED accepts" not_omitted_window
+    (qr_omission_ctx ~maybe_datum:(nested_vesting ~window:window_present));
+  qr_expect_reject
+    ~label:"nested window absent, IS NOT OMITTED rejects" not_omitted_window
+    (qr_omission_ctx ~maybe_datum:(nested_vesting ~window:qr_nothing));
+  let omitted_window =
+    nested_cek_source
+      ~guard:
+        {|
+
+        IF CLAIM-WINDOW IS OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "CLAIM WINDOW PRESENT"
+        END-IF.
+|}
+  in
+  qr_expect_accept
+    ~label:"nested window absent, IS OMITTED accepts" omitted_window
+    (qr_omission_ctx ~maybe_datum:(nested_vesting ~window:qr_nothing));
+  qr_expect_reject
+    ~label:"nested window present, IS OMITTED rejects" omitted_window
+    (qr_omission_ctx ~maybe_datum:(nested_vesting ~window:window_present));
+  (* Payload level (the LOCK spelling): Just -> body runs and accepts;
+     Nothing -> the S-02A preamble fails the script before the body. *)
+  let lock_payload =
+    nested_cek_source
+      ~guard:
+        {|
+
+        IF VESTING-DATUM IS NOT OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+        END-IF.
+|}
+  in
+  qr_expect_accept ~label:"payload Just, IS NOT OMITTED accepts" lock_payload
+    (qr_omission_ctx ~maybe_datum:qr_vesting_datum);
+  qr_expect_reject ~label:"payload Nothing fails closed" lock_payload
+    (qr_omission_ctx ~maybe_datum:qr_nothing)
+
+(* The malformed shapes the omission spelling must NOT lower on refuse
+   with located diagnostics at the IF. *)
+let test_omitted_condition_malformed_shapes_stay_located _ =
+  (* the argument record itself: always present *)
+  (match
+     qr_omission_transforms
+       ~guard:
+         {|
+
+           IF SCRIPT-CONTEXT IS OMITTED REJECT BECAUSE "X" END-IF.
+|}
+   with
+   | Ok _cps ->
+       assert_failure "expected the record-itself probe to refuse"
+   | Error msg ->
+       qr_contains
+         ~msg:"record-itself refusal names the always-present record"
+         msg "is always present");
+  (* the TX-INFO and REDEEMER roots: always-present script arguments,
+     no preamble pins their shape to the Maybe convention — the R2 fix
+     refuses them outright instead of probing arbitrary Data's tag *)
+  (match
+     qr_omission_transforms
+       ~guard:
+         {|
+
+           IF TX-INFO IS NOT OMITTED REJECT BECAUSE "X" END-IF.
+|}
+   with
+   | Ok _cps -> assert_failure "expected the tx-info root probe to refuse"
+   | Error msg ->
+       qr_contains
+         ~msg:"tx-info root refusal names the always-present argument"
+         msg "tx-info argument, which is always present");
+  (match
+     qr_omission_transforms
+       ~guard:
+         {|
+
+           IF REDEEMER IS OMITTED REJECT BECAUSE "X" END-IF.
+|}
+   with
+   | Ok _cps -> assert_failure "expected the redeemer root probe to refuse"
+   | Error msg ->
+       qr_contains
+         ~msg:"redeemer root refusal names the always-present argument"
+         msg "redeemer argument, which is always present");
+  (* a name that resolves to nothing: pre-lane refusal class *)
+  (match
+     qr_omission_transforms
+       ~guard:
+         {|
+
+           IF NO-SUCH-DATUM IS OMITTED REJECT BECAUSE "X" END-IF.
+|}
+   with
+   | Ok _cps -> assert_failure "expected the unknown-name probe to refuse"
+   | Error msg ->
+       qr_contains
+         ~msg:"unknown-name refusal is the UndefinedCondition class"
+         msg
+         "Undefined condition name 'OMITTED' for variable 'NO-SUCH-DATUM'")
 
 (* CBL-17 locked qualified form; lowers as the canonical bare form. *)
 let test_qualified_validate_signature _ =
@@ -769,8 +1120,12 @@ let () =
         "integer levels nest faithfully" >::
         test_integer_levels_nest_faithfully;
         "OMITTED condition parses" >:: test_omitted_condition_parses;
-        "OMITTED condition fails closed at compile" >::
-        test_omitted_condition_fails_closed_at_compile;
+        "OMITTED condition lowers the presence probe" >::
+        test_omitted_condition_lowers_presence_probe;
+        "OMITTED condition concrete-datum semantics" >::
+        test_omitted_condition_concrete_datum_semantics;
+        "OMITTED malformed shapes stay located" >::
+        test_omitted_condition_malformed_shapes_stay_located;
         "qualified VALIDATE SIGNATURE" >:: test_qualified_validate_signature;
         "qualified VALIDATE TIME-RANGE strict" >::
         test_qualified_validate_time_after;
