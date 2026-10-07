@@ -28,6 +28,31 @@
    shape rejects fail-closed, and the boundary never fabricates identity
    (FAM-2).
 
+   Minting policy leg (residual-closure R3 lane MK, 2026-10-08): the locked
+   TxInfo views gain the MINT VALUE VIEW —
+   tx[`mint;`asset(`script;"<even-length-hex token name>")>] — the minted
+   quantity of one token under the CONTEXT-DERIVED own policy id (FAM-2:
+   identity comes from the ScriptInfo — the minting currency symbol, or the
+   spending own-reference resolution — never a literal; KRD-12's literal
+   posture stands, and a literal policy slot refuses located).  Absent
+   assets read 0 (the KRD-20 value law); the view is an Integer width
+   consumed by the existing comparison/arithmetic machinery, and the
+   own-policy id is derived only when the policy body actually reads a mint
+   view (programs without one lower exactly as before).
+
+   Minting boundary (residual-closure R3 lane MK, 2026-10-08, step 2): the
+   purpose combinator family gains the mintingValidator spelling —
+   name:{[tx;policy] ...}; c:PlutusV3.mintingValidator[M.T; logic];.  The
+   declared record is the DATUM-DECLARED POLICY ID: the minting ScriptInfo
+   is itself a Constr (Constr 0 [CurrencySymbol]), the combinator fixes its
+   tag + exact arity against the imported record (a wrong-purpose shape or
+   a declared arity the minting shape cannot have rejects fail-closed), and
+   the policy's second parameter reads the declared fields off the
+   ScriptInfo's own field list (field 0 = the currency symbol — the own
+   policy id, FAM-2; unknown keys refuse KARD-E2826 with the policy noun).
+   Exactly one purpose combinator per artifact (KRD-05); the backend
+   purpose stamps Script_context.Minting.
+
    Ownership is PER-FORM (the WO's method constraint 2): [owns] gates on the
    locked spellings themselves — an [imports:] line, the
    PlutusV3.spendingValidator / rewardingValidator / exportValidator
@@ -367,6 +392,15 @@ let lex (src : string) : (ltoken list, S.span * string) result =
 type cmp_op = Ge | Gt | Le | Lt | Eq | Ne
 type red_op = RSum | RAll
 
+(** The mint view's policy-id slot (the locked minting policy leg, R3-MK):
+    identity comes from the transaction context only (FAM-2) — the symbolic
+    `` `script `` spelling.  Any other spelling (a symbol or a byte literal)
+    parses so the checker refuses it located with the FAM-2/KRD-12 wording. *)
+type mint_slot =
+  | SlotScript of S.span          (* `script — the context-derived own policy id *)
+  | SlotSym of string * S.span    (* another symbol — refused *)
+  | SlotBytes of string * S.span  (* a literal — refused *)
+
 type expr =
   | EBool of bool * S.span
   | EInt of Z.t * S.span
@@ -375,6 +409,9 @@ type expr =
   | EKey of expr * string * S.span  (* x`key — symbol-key lookup *)
   | EIndex of expr * string * string * S.span
       (* x[`k1;`k2] — index-at-depth (the validity views) *)
+  | EMintAsset of mint_slot * string * S.span
+      (* tx[`mint;`asset(`script;"<hex tn>")] — the minted quantity of one
+         token under the context-derived own policy id (R3-MK) *)
   | EIn of expr * expr * S.span
   | ECmp of cmp_op * expr * expr * S.span
   | EAnd of expr * expr * S.span
@@ -399,14 +436,26 @@ type lambda = {
     the QR-landed boundary; rewardingValidator is the rewarding extension —
     the same four-part module form, the declared record types the reward
     credential (the datum-declared credential), and ScriptInfo must be the
-    rewarding shape Constr 2 [Credential]. *)
-type kind = KSpending | KRewarding
+    rewarding shape Constr 2 [Credential].  mintingValidator (R3-MK) is the
+    minting extension: the declared record is the DATUM-DECLARED POLICY ID —
+    the minting ScriptInfo IS a Constr whose shape the record declares
+    (Constr 0 [CurrencySymbol] under a tag-0 single-bytes-field record), the
+    combinator fixes its Constr tag + exact arity at runtime, and the
+    policy's second parameter reads the declared fields off the ScriptInfo's
+    own field list (field 0 = the context-derived own policy id, FAM-2). *)
+type kind = KSpending | KRewarding | KMinting
 
-let kind_name = function KSpending -> "spendingValidator" | KRewarding -> "rewardingValidator"
+let kind_name = function
+  | KSpending -> "spendingValidator"
+  | KRewarding -> "rewardingValidator"
+  | KMinting -> "mintingValidator"
 
 (** The checked-subject noun: what the policy's second parameter IS.  The
     datum/credential wordings of the symbol-key refusals follow it. *)
-let kind_noun = function KSpending -> "datum" | KRewarding -> "credential"
+let kind_noun = function
+  | KSpending -> "datum"
+  | KRewarding -> "credential"
+  | KMinting -> "policy"
 
 type combinator = {
   cbind : string;             (* binding name *)
@@ -552,6 +601,55 @@ and parse_postfix p =
              | Some TSemi -> (
                  ignore (ptake p);
                  match ppeek p with
+                 | Some (TSym "asset") when k1 = "mint" -> (
+                     (* The mint view (R3-MK's policy leg):
+                        tx[`mint;`asset(`script;"<hex tn>")].  The policy
+                        slot parses generically (symbol or literal) so the
+                        checker refuses non-`script` slots located with the
+                        FAM-2/KRD-12 wording. *)
+                     ignore (ptake p);
+                     ignore
+                       (pexpect p TLParen
+                          "`(` (the mint view spells tx[`mint;`asset(`script;\"<token-name>\")])");
+                     let slot =
+                       match pcurrent p with
+                       | Some { tok = TSym "script"; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotScript (span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TSym name; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotSym (name, span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TStr text; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotBytes (text, span_of ~line ~start_col:col ~end_col)
+                       | Some t ->
+                           pfail (tok_span t)
+                             "the mint view's policy slot is the symbolic `script, as in tx[`mint;`asset(`script;\"<token-name>\")]"
+                       | None ->
+                           pfail (tok_span open_t)
+                             "the mint view's policy slot is missing"
+                     in
+                     ignore
+                       (pexpect p TSemi
+                          "`;` between the mint view's policy slot and the token name");
+                     let tn =
+                       match pcurrent p with
+                       | Some { tok = TStr tn; _ } ->
+                           ignore (ptake p);
+                           tn
+                       | Some t ->
+                           pfail (tok_span t)
+                             "expected the token name string in the mint view, as in tx[`mint;`asset(`script;\"6e6674\")]"
+                       | None ->
+                           pfail (tok_span open_t)
+                             "expected the token name string in the mint view"
+                     in
+                     ignore (pexpect p TRParen "`)` closing the mint view's asset arguments");
+                     let close = pexpect p TRbrack "`]` closing the mint view" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     loop (EMintAsset (slot, tn, sp)))
                  | Some (TSym k2) ->
                      let t2 = Option.get (pcurrent p) in
                      let _t2 = t2 in
@@ -725,6 +823,7 @@ let parse_lambda_body (p : parser_state) :
             match value with
             | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, _, sp)
+            | EMintAsset (_, _, sp)
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
             | ECall (_, _, sp) -> sp
@@ -746,6 +845,7 @@ let parse_lambda_body (p : parser_state) :
           match value with
           | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, _, sp)
+          | EMintAsset (_, _, sp)
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
           | ECall (_, _, sp) -> sp
@@ -893,6 +993,7 @@ let parse_program (p : parser_state) : program =
             let combinator_kind = function
               | "spendingValidator" -> Some KSpending
               | "rewardingValidator" -> Some KRewarding
+              | "mintingValidator" -> Some KMinting
               | _ -> None
             in
             match ppeek p with
@@ -939,10 +1040,10 @@ let parse_program (p : parser_state) : program =
                 loop ()
             | Some _ ->
                 pfail (tok_span (Option.get (pcurrent p)))
-                  "expected `spendingValidator`, `rewardingValidator`, or `exportValidator` after `PlutusV3.`"
+                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, or `exportValidator` after `PlutusV3.`"
             | None ->
                 pfail kw_span
-                  "expected `spendingValidator`, `rewardingValidator`, or `exportValidator` after `PlutusV3.`")
+                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, or `exportValidator` after `PlutusV3.`")
         | Some _ ->
             pfail (tok_span (Option.get (pcurrent p)))
               "expected `{[` (a lambda definition) or `PlutusV3.` (a combinator) after `:`"
@@ -966,11 +1067,11 @@ let parse_program (p : parser_state) : program =
 
 (** [true] when the source uses a locked-surface spelling OUTSIDE comments:
     an [imports:] line start, the PlutusV3.spendingValidator /
-    rewardingValidator / exportValidator combinator spellings, or a
-    top-level q lambda definition ([name:{[…]).  Canonical (pre-lock)
-    programs carry none of these spellings (verified over every canonical
-    example and every test source in this lane), so the gate is additive:
-    it never reroutes a program that parsed before. *)
+    rewardingValidator / mintingValidator / exportValidator combinator
+    spellings, or a top-level q lambda definition ([name:{[…).
+    Canonical (pre-lock) programs carry none of these spellings (verified
+    over every canonical example and every test source in this lane), so
+    the gate is additive: it never reroutes a program that parsed before. *)
 let owns (src : string) : bool =
   let n = String.length src in
   let prefix_matches prefix i =
@@ -1020,6 +1121,7 @@ let owns (src : string) : bool =
   else if (at_line_head i && prefix_matches "imports:" i)
           || prefix_matches "PlutusV3.spendingValidator[" i
           || prefix_matches "PlutusV3.rewardingValidator[" i
+          || prefix_matches "PlutusV3.mintingValidator[" i
           || prefix_matches "PlutusV3.exportValidator[" i then true
       else if prefix_matches ":{[" i && lambda_def_at i then true
       else scan (i + 1)
@@ -1061,6 +1163,9 @@ type lexpr =
   | LDatumField of int * FD.plutus_type * string  (* index, declared type, spelling *)
   | LValidityFrom
   | LValidityTo
+  | LMintAsset of Bytes.t  (* tx[`mint;`asset(`script;"<hex tn>")] — the minted
+                              quantity of one token under the context-derived
+                              own policy id (the R3-MK policy leg) *)
   | LIn of lexpr * lexpr                (* scalar membership *)
   | LInVec of lexpr * lexpr             (* list-left membership: a vector *)
   | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
@@ -1109,7 +1214,8 @@ let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
-  | LInt _ | LAdd _ | LSumVec _ | LValidityFrom | LValidityTo -> RInt
+  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo ->
+      RInt
   | LTxSignatories -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _ -> RData
   | LCmpInt _ -> RBool
@@ -1236,6 +1342,52 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           refuse code_tx_view span
             "index-at-depth reads the checked tx parameter (KRD-06); this \
              subject is not the TxInfo parameter")
+  | EMintAsset (slot, tn, span) -> (
+      (* The mint view (R3-MK's policy leg).  Policy slot: identity from
+         context ONLY (FAM-2) — the symbolic `script; KRD-12 leaves identity
+         literals unspelled on this surface, so any other slot refuses. *)
+      (match slot with
+       | SlotScript _ -> ()
+       | SlotSym (spelling, sspan) | SlotBytes (spelling, sspan) ->
+           refuse code_tx_view sspan
+             (Printf.sprintf
+                "the mint view's policy slot is the symbolic `script — the \
+                 minted value is read under the transaction context's own \
+                 policy id (FAM-2: identity from context only); KRD-12 \
+                 leaves identity literals unspelled on the locked surface, \
+                 and `%s` in the policy slot would fabricate one" spelling));
+      (* Token name: even-length hex up to 32 bytes, possibly empty (the
+         KRD-20 value-view identity law; empty = the NFT's empty name). *)
+      let hex_digit = function
+        | '0' .. '9' as c -> Some (Char.code c - Char.code '0')
+        | 'a' .. 'f' as c -> Some (Char.code c - Char.code 'a' + 10)
+        | 'A' .. 'F' as c -> Some (Char.code c - Char.code 'A' + 10)
+        | _ -> None
+      in
+      let hex_bytes (text : string) : Bytes.t option =
+        let n = String.length text in
+        if n mod 2 <> 0 || n > 64 then None
+        else
+          let buffer = Bytes.create (n / 2) in
+          let rec fill i =
+            if i = n then Some buffer
+            else
+              match (hex_digit text.[i], hex_digit text.[i + 1]) with
+              | Some hi, Some lo ->
+                  Bytes.set buffer (i / 2) (Char.chr ((hi * 16) + lo));
+                  fill (i + 2)
+              | _ -> None
+          in
+          fill 0
+      in
+      (match hex_bytes tn with
+       | Some bytes -> (LMintAsset bytes, TInt)
+       | None ->
+           refuse code_tx_view span
+             (Printf.sprintf
+                "the mint view's token name is even-length hex up to 32 \
+                 bytes, possibly empty (KRD-20's value-view identity law); \
+                 `%s` is not" tn)))
   | EIn (left, right, span) ->
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env right in
       (match rty with
@@ -1402,7 +1554,34 @@ type checked_program = {
   cp_stmts : checked_stmt list;
   cp_final : lexpr option;   (* the Boolean result expression *)
   cp_policy_span : S.span;
+  cp_mentions_mint : bool;   (* the body reads a mint view: the own policy id
+                                is derived (FAM-2) before the policy runs *)
 }
+
+(** Structural scan: does the checked body read a mint view?  Programs
+    without one lower exactly as before (the own-policy derivation is bound
+    only when a mint view consumes it). *)
+let rec expr_mentions_mint (e : lexpr) : bool =
+  match e with
+  | LMintAsset _ -> true
+  | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories | LDatumField _
+  | LValidityFrom | LValidityTo ->
+      false
+  | LIn (a, b) | LInVec (a, b) | LCmpInt (_, a, b) | LEqBytes (a, b)
+  | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
+  | LOr (a, b) | LAdd (a, b) ->
+      expr_mentions_mint a || expr_mentions_mint b
+  | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
+
+let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
+    bool =
+  List.exists
+    (function
+      | CRequire (_, cond, _) -> expr_mentions_mint cond
+      | CBind (_, value, _) -> expr_mentions_mint value)
+    stmts
+  ||
+  match final with Some fe -> expr_mentions_mint fe | None -> false
 
 (** Structural name resolution for a lambda body (helper records): every
     name must resolve to a parameter or a binding; no type discipline.
@@ -1421,6 +1600,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
                 through the lambda's parameters and bindings; there is no \
                 fallback to a global name (KRD-06)" n)
     | EKey (s, _, _) | EIndex (s, _, _, _) -> names_of s
+    | EMintAsset _ -> ()
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
     | EAdd (l, r, _) ->
         names_of l;
@@ -1490,7 +1670,8 @@ let check_program (prog : program) : checked_program =
        refuse code_module_form eof_span
          "the locked module form applies a purpose combinator (KRD-03): \
           name:PlutusV3.spendingValidator[Module.Type; policy]; or \
-          name:PlutusV3.rewardingValidator[Module.Type; policy]; — this \
+          name:PlutusV3.rewardingValidator[Module.Type; policy]; or \
+          name:PlutusV3.mintingValidator[Module.Type; policy]; — this \
           artifact applies none"
    | [ _ ] -> ()
    | second :: _ ->
@@ -1556,7 +1737,10 @@ let check_program (prog : program) : checked_program =
       (Printf.sprintf
          "the policy lambda takes exactly [tx;%s] — [TxInfo; %s] -> Bool \
           (KRD-03/KRD-04); this lambda takes %d parameters"
-         (if kind = KSpending then "datum" else "cred")
+         (match kind with
+          | KSpending -> "datum"
+          | KRewarding -> "cred"
+          | KMinting -> "policy")
          ctor.FD.cname (List.length policy.lparams));
   (* Helper lambdas: structural records (closed names), no type discipline. *)
   List.iter
@@ -1689,7 +1873,8 @@ let check_program (prog : program) : checked_program =
     cp_arity = List.length ctor.FD.cfields;
     cp_stmts = stmts;
     cp_final = final;
-    cp_policy_span = policy.lspan }
+    cp_policy_span = policy.lspan;
+    cp_mentions_mint = body_mentions_mint stmts final }
 
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: the validity endpoints and the membership walks       *)
@@ -2051,7 +2236,8 @@ let fence_infinite ~(upper : bool) ~(k : C.var -> C.term) : C.term =
     access; the upper view routes every infinite bound (PosInf AND the
     degenerate NegInf) to [infinite]. *)
 let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
-    ~(txinfo : C.var) ~(k : C.var -> C.term) (e : lexpr) : C.term =
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(k : C.var -> C.term)
+    (e : lexpr) : C.term =
   match e with
   | LBool b -> bool_const_term b ~k
   | LInt n ->
@@ -2079,9 +2265,33 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
         ~infinite:
           (C.TError
              "karda locked surface: the validity upper bound is infinite")
+  | LMintAsset tn -> (
+      (* The minted quantity of one token under the context-derived own
+         policy id (FAM-2): tx.mint (TxInfo field 4) is the nested
+         Map CurrencySymbol (Map TokenName Integer); the two-level
+         value_of_asset_lookup reads the matched amount and ABSENT ASSETS
+         READ 0 (the KRD-20 value law).  own_policy arrives pre-derived
+         (a Data bytestring) whenever the checker saw a mint view. *)
+      match own_policy with
+      | None -> invalid_arg "locked_surface: mint view without the derived own policy id"
+      | Some own -> (
+          let name_d = H.fresh_var "lk_mint_name" in
+          let mint_d = H.fresh_var "lk_mint_d" in
+          let mint_pairs = H.fresh_var "lk_mint_pairs" in
+          let amt = H.fresh_var "lk_mint_amt" in
+          H.bind_primop C.PBData [ C.TValue (C.VByteString tn) ] name_d
+            (C.TLet (amt,
+                H.value_of_asset_lookup ~policy_data_term:(C.TVar own)
+                  ~name_data_term:(C.TVar name_d)
+                  (H.extract_txinfo_field txinfo P.TxInfo.mint mint_d
+                     (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
+                        (C.TVar mint_pairs))),
+                k amt))))
   | LIn (needle, list_side) ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo needle ~k:(fun nd ->
-          emit_as_list ~path ~env ~datum_flds ~txinfo list_side ~k:(fun lst ->
+      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy needle
+        ~k:(fun nd ->
+          emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy list_side
+            ~k:(fun lst ->
               scalar_membership ~needle:(C.TVar nd) ~lst
                 ~k_found:(fun found -> k found)))
   | LInVec (needles, list_side) ->
@@ -2093,58 +2303,65 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
          routing the repr-blind emit_as_data here made the fold re-untag
          an already-untagged list (the third unListData, a CEK error on
          every context while check reports ok). *)
-      emit_as_list ~path ~env ~datum_flds ~txinfo needles ~k:(fun nd ->
-          emit_as_list ~path ~env ~datum_flds ~txinfo list_side ~k:(fun lst ->
+      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy needles
+        ~k:(fun nd ->
+          emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy list_side
+            ~k:(fun lst ->
               vector_membership_fold ~sum:true ~needle_list:nd
                 ~signatories:lst ~k_out:k))
-  | LSumVec operand -> emit_reduce ~path ~env ~datum_flds ~txinfo ~sum:true operand ~k
-  | LAllVec operand -> emit_reduce ~path ~env ~datum_flds ~txinfo ~sum:false operand ~k
+  | LSumVec operand ->
+      emit_reduce ~path ~env ~datum_flds ~txinfo ~own_policy ~sum:true operand ~k
+  | LAllVec operand ->
+      emit_reduce ~path ~env ~datum_flds ~txinfo ~own_policy ~sum:false operand ~k
   | LAnd (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo left ~k:(fun lv ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
           C.TIf (C.TVar lv,
-            emit_expr ~path ~env ~datum_flds ~txinfo right ~k,
+            emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k,
             bool_const_term false ~k))
   | LOr (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo left ~k:(fun lv ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
           C.TIf (C.TVar lv,
             bool_const_term true ~k,
-            emit_expr ~path ~env ~datum_flds ~txinfo right ~k))
+            emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k))
   | LNot operand ->
-      emit_expr ~path ~env ~datum_flds ~txinfo operand ~k:(fun ov ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy operand ~k:(fun ov ->
           C.TIf (C.TVar ov,
             bool_const_term false ~k,
             bool_const_term true ~k))
   | LEqBool (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo left ~k:(fun lv ->
-          emit_expr ~path ~env ~datum_flds ~txinfo right ~k:(fun rv ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k:(fun rv ->
               C.TIf (C.TVar lv, k rv,
                 C.TIf (C.TVar rv,
                   bool_const_term false ~k,
                   bool_const_term true ~k))))
   | LNeBool (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo (LNot (LEqBool (left, right)))
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy
+        (LNot (LEqBool (left, right)))
         ~k
   | LEqBytes (left, right) ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo left ~k:(fun lv ->
-          emit_as_data ~path ~env ~datum_flds ~txinfo right ~k:(fun rv ->
+      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy right
+            ~k:(fun rv ->
               prim_k C.PEqualsData [ C.TVar lv; C.TVar rv ] ~k))
   | LNeBytes (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo (LNot (LEqBytes (left, right)))
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy
+        (LNot (LEqBytes (left, right)))
         ~k
   | LAdd (left, right) ->
-      emit_as_int ~path ~env ~datum_flds ~txinfo left ~k:(fun lv ->
-          emit_as_int ~path ~env ~datum_flds ~txinfo right ~k:(fun rv ->
-              prim_k C.PAdd [ C.TVar lv; C.TVar rv ] ~k))
+      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+            ~k:(fun rv -> prim_k C.PAdd [ C.TVar lv; C.TVar rv ] ~k))
   | LCmpInt (op, left, right) ->
-      emit_cmp_int ~path ~env ~datum_flds ~txinfo op left right ~k
+      emit_cmp_int ~path ~env ~datum_flds ~txinfo ~own_policy op left right ~k
 
 (** Integer-width comparison emission.  A direct validity fence keeps the
     T-K corner laws: an infinite UPPER bound makes every fence FALSE (the
     comparison result, not an error); an infinite LOWER bound rejects on
     access (KRD-06).  Operands normalize to integer values. *)
 and emit_cmp_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
-    ~(txinfo : C.var) (op : int_cmp) (left : lexpr) (right : lexpr)
-    ~(k : C.var -> C.term) : C.term =
+    ~(txinfo : C.var) ~(own_policy : C.var option) (op : int_cmp)
+    (left : lexpr) (right : lexpr) ~(k : C.var -> C.term) : C.term =
   let is_validity = function
     | LValidityFrom | LValidityTo -> true
     | _ -> false
@@ -2152,46 +2369,51 @@ and emit_cmp_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
   match is_validity left, is_validity right with
   | true, false ->
       let upper = (left = LValidityTo) in
-      emit_as_int ~path ~env ~datum_flds ~txinfo right ~k:(fun bound ->
+      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+        ~k:(fun bound ->
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op endpoint bound ~k)
             ~infinite:(fence_infinite ~upper ~k))
   | false, true ->
       let upper = (right = LValidityTo) in
-      emit_as_int ~path ~env ~datum_flds ~txinfo left ~k:(fun bound ->
+      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left
+        ~k:(fun bound ->
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op bound endpoint ~k)
             ~infinite:(fence_infinite ~upper ~k))
   | false, false ->
-      emit_as_int ~path ~env ~datum_flds ~txinfo left ~k:(fun lv ->
-          emit_as_int ~path ~env ~datum_flds ~txinfo right ~k:(fun rv ->
-              int_cmp_k op lv rv ~k))
+      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+            ~k:(fun rv -> int_cmp_k op lv rv ~k))
   | true, true -> invalid_arg "locked_surface: two validity fence operands"
 
 (** Integer-value normalization: Data-carrying operands (datum fields,
     Data-typed names) decode through UnIData — a non-integer field fails
     the CEK, fail-closed; integer-valued operands pass through. *)
 and emit_as_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
-    ~(txinfo : C.var) (e : lexpr) ~(k : C.var -> C.term) : C.term =
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
   match e with
-  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LValidityFrom | LValidityTo ->
-      emit_expr ~path ~env ~datum_flds ~txinfo e ~k
+  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
+  | LValidityTo ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
         let raw = env_var env name in
         prim_k C.PUnIData [ C.TVar raw ] ~k
       else k (env_var env name)
   | LDatumField _ ->
-      emit_expr ~path ~env ~datum_flds ~txinfo e ~k:(fun raw ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnIData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_int on a non-integer operand"
 
 (** Data normalization: byte values, Data-typed names, and datum fields. *)
 and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
-    ~(txinfo : C.var) (e : lexpr) ~(k : C.var -> C.term) : C.term =
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
   match e with
   | LBytes _ | LName _ | LDatumField _ ->
-      emit_expr ~path ~env ~datum_flds ~txinfo e ~k
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"
 
 (** List normalization for membership's right side: the signatories view
@@ -2202,15 +2424,16 @@ and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     holds the untagged list — the RData consult mirrors emit_as_int's
     decode-at-the-use law (round-2 NF1). *)
 and emit_as_list ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
-    ~(txinfo : C.var) (e : lexpr) ~(k : C.var -> C.term) : C.term =
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
   match e with
-  | LTxSignatories -> emit_expr ~path ~env ~datum_flds ~txinfo e ~k
+  | LTxSignatories -> emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
         prim_k C.PUnListData [ C.TVar (env_var env name) ] ~k
       else k (env_var env name)
   | LDatumField _ ->
-      emit_expr ~path ~env ~datum_flds ~txinfo e ~k:(fun raw ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnListData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"
 
@@ -2219,12 +2442,13 @@ and emit_as_list ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     walk ([+/] sums, [&/] tests all-nonzero) — the null check lives inside
     the walker body (the fold_list discipline). *)
 and emit_reduce ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
-    ~(txinfo : C.var) ~(sum : bool) (operand : lexpr)
-    ~(k : C.var -> C.term) : C.term =
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
+    (operand : lexpr) ~(k : C.var -> C.term) : C.term =
   match operand with
-  | LInVec _ -> emit_expr ~path ~env ~datum_flds ~txinfo operand ~k
+  | LInVec _ -> emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy operand ~k
   | (LName _ | LDatumField _) ->
-      emit_as_list ~path ~env ~datum_flds ~txinfo operand ~k:(fun lst ->
+      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy operand
+        ~k:(fun lst ->
           let k_r = H.fresh_cont "lk_red_out" in
           let result = H.fresh_var "lk_red_result" in
           let r_self = H.fresh_var "lk_red_self" in
@@ -2281,43 +2505,203 @@ and emit_reduce ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
   | _ -> invalid_arg "locked_surface: reduce over a non-vector operand"
 
 (* ------------------------------------------------------------------ *)
+(* CPS lowering: the context-derived own policy id (FAM-2, R3-MK)      *)
+(* ------------------------------------------------------------------ *)
+
+(** The running script's own policy id as a Data bytestring, derived from
+    the ScriptInfo (never a literal, KRD-12/FAM-2).  The locked-route port
+    of value_view's own-identity law: under the MINTING ScriptInfo
+    (Constr 0 [CurrencySymbol]) the currency symbol IS the policy id; under
+    the SPENDING shape the own TxOutRef resolves against TxInfo.inputs — a
+    complete, no-cap walk comparing TxOutRefs as Data — and the resolved
+    output's payment credential must be the Script credential (Constr 1
+    [B hash]), whose payload continues.  Every other ScriptInfo shape, a
+    PubKey credential at the own address, or an own reference absent from
+    the inputs is a fail-closed CEK error — the boundary never fabricates
+    identity. *)
+let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
+    ~(found : C.var -> C.term) : C.term =
+  let si_pair = H.fresh_var "lk_op_si_pair" in
+  let si_tag = H.fresh_var "lk_op_si_tag" in
+  let si_fields = H.fresh_var "lk_op_si_flds" in
+  let is_spending = H.fresh_var "lk_op_is_spend" in
+  let is_minting = H.fresh_var "lk_op_is_mint" in
+  let k_found = H.fresh_cont "lk_op_k_found" in
+  (* Minting: the currency symbol at field 0 IS the script's own policy id. *)
+  let own_policy = H.fresh_var "lk_op_own" in
+  let minting_branch =
+    H.access_field_at si_fields P.ScriptInfo.Minting.currency_symbol_idx
+      own_policy (C.TContApp (k_found, [ C.TVar own_policy ]))
+  in
+  let spending_branch =
+    let own_ref = H.fresh_var "lk_op_own_ref" in
+    H.access_field_at si_fields P.ScriptInfo.Spending.tx_out_ref_idx own_ref
+      (find_own_input ~txinfo ~own_ref
+         ~with_payload:(fun payload ->
+            C.TContApp (k_found, [ C.TVar payload ])))
+  in
+  (* k_found scopes the WHOLE dispatch: both branches converge on it. *)
+  let dispatch =
+    H.bind_primop
+      C.PEq
+      [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.spending_tag) ]
+      is_spending
+      (C.TIf (C.TVar is_spending, spending_branch,
+         H.bind_primop
+           C.PEq
+           [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.minting_tag) ]
+           is_minting
+           (C.TIf (C.TVar is_minting, minting_branch,
+              C.TError
+                "karda locked surface: the ScriptInfo shape does not carry \
+                 a derivable own policy id (minting does; this purpose does \
+                 not)"))))
+  in
+  let bound = C.TLetCont (k_found, [ own_policy ], found own_policy, dispatch) in
+  let fields_dispatch =
+    H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields bound
+  in
+  let tag_of_pair =
+    H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag fields_dispatch
+  in
+  H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair tag_of_pair
+
+(** The spending branch's own-reference resolution: walk TxInfo.inputs
+    (complete, no cap — KRD-10's law) for the TxInInfo whose TxOutRef is
+    the script info's own reference (Data equality), then read the resolved
+    output's Address payment credential; it must be the Script credential
+    and its payload continues. *)
+and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
+    ~(with_payload : C.var -> C.term) : C.term =
+  let field_d = H.fresh_var "lk_op_in_fld_d" in
+  let lst = H.fresh_var "lk_op_in_lst" in
+  let self = H.fresh_var "lk_op_in_self" in
+  let walker = H.fresh_var "lk_op_in_walker" in
+  let head = H.fresh_var "lk_op_in_head" in
+  let is_empty = H.fresh_var "lk_op_in_empty" in
+  let k_empty = H.fresh_cont "lk_op_in_k_empty" in
+  let body =
+    let in_flds = H.fresh_var "lk_op_in_flds" in
+    let in_ref = H.fresh_var "lk_op_in_ref" in
+    let matched = H.fresh_var "lk_op_in_match" in
+    let k_match = H.fresh_cont "lk_op_in_k_match" in
+    let txout_d = H.fresh_var "lk_op_txout_d" in
+    let out_flds = H.fresh_var "lk_op_oflds" in
+    let addr_d = H.fresh_var "lk_op_addr_d" in
+    let addr_flds = H.fresh_var "lk_op_aflds" in
+    let cred_d = H.fresh_var "lk_op_cred" in
+    let cred_pair = H.fresh_var "lk_op_cpair" in
+    let cred_tag = H.fresh_var "lk_op_ctag" in
+    let is_script = H.fresh_var "lk_op_is_script" in
+    let k_tag = H.fresh_cont "lk_op_k_tag" in
+    let cred_flds = H.fresh_var "lk_op_cflds" in
+    let payload = H.fresh_var "lk_op_payload" in
+    let tail = H.fresh_var "lk_op_in_tail" in
+    let script_payload =
+      H.bind_primop C.PSndPair [ C.TVar cred_pair ] cred_flds
+        (H.bind_primop C.PHeadList [ C.TVar cred_flds ] payload
+           (with_payload payload))
+    in
+    let tag_test =
+      C.TLetCont (k_tag, [ is_script ],
+        C.TIf
+          ( C.TVar is_script,
+            script_payload,
+            C.TError
+              "karda locked surface: the spent output's payment credential \
+               is not a script credential" ),
+        C.TPrimApp
+          ( C.PEq, [ C.TVar cred_tag; C.TValue (C.VInt 1) ], k_tag ))
+    in
+    let cred_fields =
+      H.bind_primop C.PFstPair [ C.TVar cred_pair ] cred_tag tag_test
+    in
+    let unpack_cred =
+      H.bind_primop C.PUnConstrData [ C.TVar cred_d ] cred_pair cred_fields
+    in
+    let cred_of_addr = H.access_field_at addr_flds 0 cred_d unpack_cred in
+    let addr_fields = H.unpack_constr_fields addr_d addr_flds cred_of_addr in
+    let address_of_out =
+      H.access_field_at out_flds P.TxOut.address addr_d addr_fields
+    in
+    let on_match =
+      C.TIf (C.TVar matched,
+        (* the resolved TxOut: TxInInfo field 1 *)
+        H.access_field_at in_flds 1 txout_d
+          (H.unpack_constr_fields txout_d out_flds address_of_out),
+        H.bind_primop C.PTailList [ C.TVar lst ] tail
+          (C.TApp (C.TVar self, [ C.TVar tail ])))
+    in
+    let ref_match =
+      C.TLetCont (k_match, [ matched ], on_match,
+        C.TPrimApp (C.PEqualsData, [ C.TVar in_ref; C.TVar own_ref ], k_match))
+    in
+    let ref_of_head =
+      H.unpack_constr_fields head in_flds
+        (H.access_field_at in_flds 0 in_ref ref_match)
+    in
+    C.TLetCont (k_empty, [ is_empty ],
+      C.TIf
+        ( C.TVar is_empty,
+          C.TError
+            "karda locked surface: the spending ScriptInfo's own reference \
+             is not among the transaction inputs",
+          H.bind_primop C.PHeadList [ C.TVar lst ] head ref_of_head ),
+      C.TPrimApp (C.PNullList, [ C.TVar lst ], k_empty))
+  in
+  let fix =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar lst; body ]) ]) ])
+  in
+  H.extract_txinfo_field txinfo P.TxInfo.inputs field_d
+    (H.bind_primop C.PUnListData [ C.TVar field_d ] lst
+       (C.TLet (walker, fix, C.TApp (C.TVar walker, [ C.TVar lst ]))))
+
+(* ------------------------------------------------------------------ *)
 (* CPS lowering: the policy                                            *)
 (* ------------------------------------------------------------------ *)
 
 (** Emit the checked statements in order, then the Boolean result through
     the policy boundary: require aborts on false with its own message
-    (KRD-07); 1b accepts as the V3 Unit, 0b rejects. *)
+    (KRD-07); 1b accepts as the V3 Unit, 0b rejects.  [own_policy] carries
+    the context-derived own policy id when (and only when) the policy body
+    reads a mint view — programs without one lower exactly as before. *)
 let rec emit_stmts ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
-    ~(txinfo : C.var) (stmts : checked_stmt list) (final : lexpr option)
+    ~(txinfo : C.var) ~(own_policy : C.var option)
+    (stmts : checked_stmt list) (final : lexpr option)
     ~(k_result : C.var -> C.term) : C.term =
   match stmts with
   | [] -> (
       match final with
       | Some fe ->
-          emit_expr ~path ~env ~datum_flds ~txinfo fe ~k:k_result
+          emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy fe ~k:k_result
       | None -> invalid_arg "locked_surface: policy without a Boolean result")
   | CRequire (message, cond, span) :: rest ->
-      emit_expr ~path ~env ~datum_flds ~txinfo cond ~k:(fun b ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy cond ~k:(fun b ->
           located ~path span
             (C.TIf (C.TVar b,
-               emit_stmts ~path ~env ~datum_flds ~txinfo rest final
-                 ~k_result,
+               emit_stmts ~path ~env ~datum_flds ~txinfo ~own_policy rest
+                 final ~k_result,
                C.TError message)))
   | CBind (name, value, vty) :: rest ->
       if vty = TBoolVec then
         (* A vector binding materializes nothing: its only consumers are
            reductions, which fused through the checker to the underlying
            LInVec (KRD-08). *)
-        emit_stmts ~path ~env ~datum_flds ~txinfo rest final ~k_result
+        emit_stmts ~path ~env ~datum_flds ~txinfo ~own_policy rest final
+          ~k_result
       else begin
         let repr =
           match value with
           | LName n -> env_repr env n
           | other -> preferred_repr other
         in
-        emit_expr ~path ~env ~datum_flds ~txinfo value ~k:(fun v ->
+        emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy value ~k:(fun v ->
             emit_stmts ~path ~env:((name, v, repr) :: env) ~datum_flds
-              ~txinfo rest final ~k_result)
+              ~txinfo ~own_policy rest final ~k_result)
       end
 
 (** ScriptContext decode: tag check + TxInfo (field 0) and ScriptInfo
@@ -2507,10 +2891,55 @@ let decode_credential ~(declared_tag : int) ~(declared_arity : int)
     H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
       (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag rewarding_check))
 
+(** The minting combinator's policy-id decode (R3-MK): the minting
+    ScriptInfo IS a Constr — Constr 0 [CurrencySymbol] — and the declared
+    record is the DATUM-DECLARED POLICY ID: the combinator fixes the
+    ScriptInfo's own Constr tag + exact arity against the declared record
+    (a wrong-purpose shape — spending Constr 1, rewarding Constr 2, … — or
+    a declared record whose arity the minting shape cannot have both
+    reject fail-closed), then hands the policy its second parameter as the
+    ScriptInfo's own field list: field 0 reads the currency symbol — the
+    context-derived own policy id (FAM-2, never a literal, KRD-12).  Same
+    continuation discipline as [decode_datum]/[decode_credential]. *)
+let decode_minting ~(declared_tag : int) ~(declared_arity : int)
+    ~(declared_spelling : string) ~(scriptinfo : C.var)
+    ~(body : flds:C.var -> C.term) : C.term =
+  let wrong_shape_message =
+    Printf.sprintf
+      "karda mintingValidator: the ScriptInfo does not have the declared \
+       record %s (expected Constr tag %d with exactly %d fields) — the \
+       combinator fixes the minting purpose at its call site"
+      declared_spelling declared_tag declared_arity
+  in
+  let k_body = H.fresh_cont "lk_k_body" in
+  let si_pair = H.fresh_var "lk_si_pair" in
+  let si_tag = H.fresh_var "lk_si_tag" in
+  let is_declared = H.fresh_var "lk_si_declared" in
+  let k_declared = H.fresh_cont "lk_k_declared" in
+  let si_fields = H.fresh_var "lk_si_fields" in
+  (* The ScriptInfo's own tag + exact arity (the declared record's shape),
+     then jump to the policy body with the ScriptInfo's field list. *)
+  let declared_check =
+    C.TLetCont (k_declared, [ is_declared ],
+      C.TIf (C.TVar is_declared,
+        H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+          (H.validate_exact_list ~from_var:si_fields
+             ~expected:declared_arity ~reject:wrong_shape_message
+             (C.TContApp (k_body, [ C.TVar si_fields ]))),
+        C.TError wrong_shape_message),
+      C.TPrimApp
+        ( C.PEq, [ C.TVar si_tag; C.TValue (C.VInt declared_tag) ],
+          k_declared ))
+  in
+  let tag_read = H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag declared_check in
+  C.TLetCont (k_body, [ si_fields ], body ~flds:si_fields,
+    H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair tag_read)
+
 (** The whole exported policy: ScriptContext decode → the purpose shape the
     combinator fixed (spending: Constr 1 + required-Just datum of the
     declared type; rewarding: Constr 2 [Credential] with the declared
-    record's tag + arity) → the policy statements → the Boolean→Unit
+    record's tag + arity; minting: the ScriptInfo's own Constr shape as the
+    declared record fixes it) → the policy statements → the Boolean→Unit
     boundary. *)
 let build_policy ~(path : string) ~(source : string) (checked : checked_program)
     : Compile.compile_outcome =
@@ -2533,19 +2962,45 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
       | KRewarding -> decode_credential ~declared_tag:checked.cp_tag
             ~declared_arity:checked.cp_arity ~declared_spelling:declared
             ~scriptinfo
+      | KMinting -> decode_minting ~declared_tag:checked.cp_tag
+            ~declared_arity:checked.cp_arity ~declared_spelling:declared
+            ~scriptinfo
     in
-    decode ~body:(fun ~flds ->
-        emit_stmts ~path ~env:[] ~datum_flds:flds ~txinfo stmts final
-          ~k_result:(fun result ->
-            C.TIf (C.TVar result,
-              C.THalt (C.TValue C.VUnit),
-              C.TError policy_false_message)))
+    let policy_body ~flds ~own_policy =
+      emit_stmts ~path ~env:[] ~datum_flds:flds ~txinfo ~own_policy stmts
+        final
+        ~k_result:(fun result ->
+          C.TIf (C.TVar result,
+            C.THalt (C.TValue C.VUnit),
+            C.TError policy_false_message))
+    in
+    if checked.cp_mentions_mint then
+      (* The policy body reads the minted value: derive the own policy id
+         from the context once (FAM-2 — identity from the ScriptInfo, never
+         a literal), then run the policy against it.  Under the minting
+         combinator the decode ALREADY fixed the ScriptInfo shape, so the
+         own policy id is the declared field-0 read — no second dispatch. *)
+      (match checked.cp_kind with
+       | KMinting ->
+           decode ~body:(fun ~flds ->
+               let own = H.fresh_var "lk_own_policy" in
+               H.access_field_at flds
+                 P.ScriptInfo.Minting.currency_symbol_idx own
+                 (policy_body ~flds ~own_policy:(Some own)))
+       | KSpending | KRewarding ->
+           decode ~body:(fun ~flds ->
+               derive_own_policy ~txinfo ~scriptinfo ~found:(fun own ->
+                   policy_body ~flds ~own_policy:(Some own))))
+    else
+      (* No mint view: lower exactly as before (no identity walk). *)
+      decode ~body:(fun ~flds -> policy_body ~flds ~own_policy:None)
   in
   let cps_program =
     let program_name =
       match checked.cp_kind with
       | KSpending -> "karda-locked-surface"
       | KRewarding -> "karda-locked-rewarding"
+      | KMinting -> "karda-locked-minting"
     in
     Cps_builder.program ~name:program_name ~params:[ "ctx" ]
       ~body:(bind_context ~path ~body) ()
@@ -2554,6 +3009,7 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
     match checked.cp_kind with
     | KSpending -> Cabol_kernel.Script_context.Spending
     | KRewarding -> Cabol_kernel.Script_context.Rewarding
+    | KMinting -> Cabol_kernel.Script_context.Minting
   in
   let input : Backend_input.t =
     { Backend_input.program = cps_program;
