@@ -894,6 +894,14 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
    ounit2 adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe))
 
+; Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary.
+(test
+ (name test_ma_minting)
+ (modules test_ma_minting)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe))
+
 ; Gap-closure 2026-10-03 lane M-A: adabasic mul/div/mod arithmetic.
 (test
  (name test_ma_arith_operators)

@@ -106,8 +106,12 @@ let baseline_interfaces =
        Gap-closure 2026-10-03 lane X-R: the four rewarding-boundary
        constructors (Reward_credential_eq, Reward_pays_to_key,
        Reward_withdrawn_present, Reward_withdrawn_at_least) extend
+       Basic_core.expr; digest re-pinned. Additive only.
+       Residual-closure 2026-10-05 stage R3 lane MA: the three
+       minting-boundary constructors (Mints_own_asset_at_least,
+       Mints_own_asset_present, Mints_own_assets_exactly) extend
        Basic_core.expr; digest re-pinned. Additive only. *)
-    ("basic_core.mli", "3093feb063ba828cb71a795d574eeec8");
+    ("basic_core.mli", "416665d4442d74336a447bea45869bb6");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are
