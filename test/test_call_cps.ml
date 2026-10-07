@@ -11197,6 +11197,183 @@ END CONTRACT test-xr-malformed.
     (malformed_call
        "        CALL \"withdrawal-lovelace-at-credential\" USING WS-A.")
 
+(* CO lane (CBL-33 boundary (a)): IS [NOT] OMITTED value-level
+   semantics — the full pipeline (parse → CPS → backend) evaluated by
+   the reference CEK on concrete V3 fixtures.
+
+   Contract shape = the locked fixture's spending LINKAGE:
+   VESTING-DATUM is the S-02A purpose payload (the top-level optional;
+   Plutus Maybe — Just = Constr 0 [payload], Nothing = Constr 1 []),
+   and CLAIM-WINDOW is a second optional nested INSIDE the payload —
+   the shape whose presence probe is fully evaluated at runtime. *)
+
+let co_omitted_contract_source ~guard_stmt =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CO-OMIT-CEK.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+      03 FILLER USAGE DATA.
+   02 REDEEMER USAGE DATA.
+   02 SPENDING-INFO USAGE DATA TAG 1.
+      03 SPENDING-REF USAGE DATA TAG 0.
+         04 TX-ID PIC X(32) USAGE BYTE-STRING.
+         04 TX-INDEX USAGE INTEGER.
+      03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+         04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+         04 CLAIM-WINDOW USAGE DATA TAG 0 OPTIONAL.
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    CLAIM.
+%s
+END CONTRACT CO-OMIT-CEK.
+|} guard_stmt
+
+let co_just d = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ])
+
+let co_nothing = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
+
+(* VestingDatum = Constr 0 [B beneficiary; CLAIM-WINDOW]. *)
+let co_vesting_datum ~window =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); window ])
+
+(* CLAIM-WINDOW payload = Constr 0 [I start] under its own Maybe. *)
+let co_window ~start =
+  co_just (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ xr_lovelace start ]))
+
+(* Spending ScriptInfo = Constr 1 [TxOutRef, Maybe Datum]. *)
+let co_spending_scriptinfo ~maybe_datum =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.one,
+     [ Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ Cabol_uplc.Uplc_ast.B Bytes.empty; xr_lovelace 0 ]);
+       maybe_datum ])
+
+let co_ctx ~maybe_datum =
+  xr_ctx_data ~redeemer:(xr_lovelace 0)
+    ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
+    ~scriptinfo:(co_spending_scriptinfo ~maybe_datum)
+
+(* The nested optional's presence probe on concrete payloads: both
+   spellings on both datum shapes — the four truth-table cells. *)
+let test_co_omitted_nested_window_presence_semantics _ =
+  let not_omitted =
+    co_omitted_contract_source
+      ~guard_stmt:
+        {|
+
+        IF CLAIM-WINDOW IS NOT OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "CLAIM WINDOW OMITTED"
+        END-IF.
+|}
+  in
+  xr_expect_accept ~label:"nested window present, IS NOT OMITTED"
+    not_omitted
+    (co_ctx
+       ~maybe_datum:(co_just (co_vesting_datum ~window:(co_window ~start:1000))));
+  xr_expect_reject ~label:"nested window absent, IS NOT OMITTED" not_omitted
+    (co_ctx ~maybe_datum:(co_just (co_vesting_datum ~window:co_nothing)))
+
+let test_co_omitted_nested_window_inverted_semantics _ =
+  let omitted =
+    co_omitted_contract_source
+      ~guard_stmt:
+        {|
+
+        IF CLAIM-WINDOW IS OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "CLAIM WINDOW PRESENT"
+        END-IF.
+|}
+  in
+  xr_expect_accept ~label:"nested window absent, IS OMITTED" omitted
+    (co_ctx ~maybe_datum:(co_just (co_vesting_datum ~window:co_nothing)));
+  xr_expect_reject ~label:"nested window present, IS OMITTED" omitted
+    (co_ctx
+       ~maybe_datum:(co_just (co_vesting_datum ~window:(co_window ~start:1000))))
+
+(* The LOCK spelling itself: the top-level optional payload. Just → the
+   body runs and the probe answers on the payload tag (present);
+   Nothing → the S-02A preamble fails the script before the body, so
+   the omission gate is fail-closed end to end, never silently true. *)
+let test_co_lock_form_omission_gate_semantics _ =
+  let lock_spelling =
+    co_omitted_contract_source
+      ~guard_stmt:
+        {|
+
+        IF VESTING-DATUM IS NOT OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+        END-IF.
+|}
+  in
+  xr_expect_accept ~label:"vesting datum Just, IS NOT OMITTED" lock_spelling
+    (co_ctx
+       ~maybe_datum:(co_just (co_vesting_datum ~window:co_nothing)));
+  xr_expect_reject ~label:"vesting datum Nothing fails closed" lock_spelling
+    (co_ctx ~maybe_datum:co_nothing)
+
+(* The lowering ships its sourcemap: the LOCK-spelling contract built
+   with the source-map flag emits a populated source_map_v3 alongside
+   the UPLC (the probe terms inherit the statement/condition TLocated
+   spans, so the map needs no special casing for the new form). *)
+let test_co_lock_form_emits_source_map _ =
+  let source =
+    co_omitted_contract_source
+      ~guard_stmt:
+        {|
+
+        IF VESTING-DATUM IS NOT OMITTED
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+        END-IF.
+|}
+  in
+  match Parse.parse_string ~filename:"co_omit_map.cabol" source with
+  | Error err -> assert_failure (Printf.sprintf "parse: %s" (Parse.format_error err))
+  | Ok program ->
+      let cps, _synthetic = Transform.transform_program_with_locations program in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Cabol_backend.Backend_input.t =
+        { program = cps;
+          source_files =
+            [ { path = "co_omit_map.cabol"; content = Some source } ];
+          field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None }
+      in
+      let config =
+        { (Cabol_backend.Backend_config.default ()) with
+          Cabol_backend.Backend_config.emit_source_map = true }
+      in
+      match (Cabol_backend.Compile.compile_from_cps config input).artifacts with
+      | None -> assert_failure "compile produced no artifacts"
+      | Some arts -> (
+          match arts.source_map_v3 with
+          | Some json when String.length json > 2 -> ()
+          | Some _ -> assert_failure "emitted an empty source map"
+          | None ->
+              assert_failure "emit_source_map produced no source_map_v3")
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -11568,6 +11745,14 @@ let suite =
       test_xr_preamble_s02a_terror_strings;
     "test_xr_withdrawals_probe_misuse_located" >::
       test_xr_withdrawals_probe_misuse_located;
+    "test_co_omitted_nested_window_presence_semantics" >::
+      test_co_omitted_nested_window_presence_semantics;
+    "test_co_omitted_nested_window_inverted_semantics" >::
+      test_co_omitted_nested_window_inverted_semantics;
+    "test_co_lock_form_omission_gate_semantics" >::
+      test_co_lock_form_omission_gate_semantics;
+    "test_co_lock_form_emits_source_map" >::
+      test_co_lock_form_emits_source_map;
   ]
 
 let () =
