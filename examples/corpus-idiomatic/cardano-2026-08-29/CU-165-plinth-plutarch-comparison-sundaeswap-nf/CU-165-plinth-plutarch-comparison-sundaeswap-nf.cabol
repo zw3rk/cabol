@@ -205,7 +205,8 @@
       *    Inputs (position 0): walked by the consumption tally;
       *    each TxInInfo's outRef (field 0) is projected for the
       *    comparison (the CU-201 attestation).
-             03 TX-INPUT       USAGE DATA OCCURS DYNAMIC.
+             03 TX-INPUTS      FIELD-INDEX INPUTS USAGE DATA
+                               OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
              03 FILLER         USAGE DATA. *> outputs (probe-read)
              03 FILLER         USAGE DATA. *> fee
@@ -264,7 +265,7 @@
       *       389-396: some input's outRef equals the bootUtxo
       *       parameter; plistAnyInput, at least one).
       *
-           INSPECT TX-INPUT
+           INSPECT TX-INPUTS
                TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO
            IF WS-AUTH-COUNT IS LESS THAN 1
                REJECT BECAUSE "BOOT UTXO MUST BE SPENT"
