@@ -1,0 +1,16 @@
+[
+  {
+    "unit_id": "CU-136-plutus-apps-use-case-crowdfunding",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.clog",
+    "disposition": "accepted",
+    "note": "CLOG-E3009 at 184:34-184:52 (In argument 1 of campaign_collection_deadline not bound) resolved by re-declaring the deployment-parameter relations campaign_deadline/1 and campaign_collection_deadline/1 as integer::out producers — the CLG-21/LD-D3 sanctioned spelling for a deployment constant with no context producer; campaign_owner/1 stays ::in, correctly filtering the tx_signer-bound Owner. The clauseless relations still carry no facts, so the reject-all net relation (stronger than source) is unchanged. Route `dune exec cardalog -- check` exits 0 at lane HEAD rendering cardalog.locked.manifest.v1; lowering remains A6 accepted-pending-route.",
+    "provenance": "Artifact .clog: two ::argument declarations in->out, header mode sentence rewritten, no clause body or head touched. VERIFICATION.md: appended '## R1 L2B provenance'. LIMITATIONS.md cardalog section: append-only R1 note marking lane-uncertainty 3 (mode-in-with-fresh-variable) resolved. No compiler surface change; no other language's artifact touched."
+  },
+  {
+    "unit_id": "CU-212-pebble-two-party-escrow",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.clog",
+    "disposition": "accepted",
+    "note": "CLOG-E3009 at 242:19-242:25 (In argument 1 of escrow_seller not bound) resolved by binding the signer key from the context before the deployment filter — every clause now runs tx_signer(TxInfo, Key) before escrow_buyer(Key)/escrow_seller(Key); refund (262) and settle (262/281-equivalents) carried the same fresh-key shape behind the first error. Declared modes unchanged: the ::in filters consume a bound key exactly as the artifact header documents (the class card's bind-from-context fix; the CU-136 campaign_owner/1 pattern). Clauseless relations still carry no facts, so the unsatisfiable-until-deployment posture is unchanged. Route `dune exec cardalog -- check` exits 0 at lane HEAD rendering cardalog.locked.manifest.v1; lowering remains A6 accepted-pending-route.",
+    "provenance": "Artifact .clog: three clause bodies reordered (tx_signer first), one R1 sentence added to the header's deployment-relations comment block; no declaration, head, or predicate changed. VERIFICATION.md: appended '## R1 L2B provenance'. LIMITATIONS.md untouched — no recorded claim is falsified by the reorder. No compiler surface change; no other language's artifact touched."
+  }
+]
