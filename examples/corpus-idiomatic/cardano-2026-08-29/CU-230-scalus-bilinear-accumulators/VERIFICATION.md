@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.clog:186:47-
+
+## R1 C1 provenance
+
+- The VERIFY-MEMBERSHIP and VERIFY-NON-MEMBERSHIP paragraph-final sentences lacked terminating periods, so the parser died at the next paragraph name (reported 320:28): the two END-IF periods are added (COBOL sentence law). R0's note blamed an invented `VERIFY-NON-MEMBERSHIP` verb; it is a declared paragraph dispatched by PERFORM (line 295) — no policy text changed; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).

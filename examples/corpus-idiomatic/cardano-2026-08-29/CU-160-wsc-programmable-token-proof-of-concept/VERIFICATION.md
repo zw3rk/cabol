@@ -45,3 +45,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-o
+
+## R1 C1 provenance
+
+- The final sentence of CHECK-WITNESSED-DELEGATION lacked its terminating period, leaving the sentence open so the parser died at END CONTRACT (reported 305:10): the period after the guard's END-IF is added (COBOL sentence law). R0's note blamed the `END CONTRACT <id>.` word-form; the word-form was never at fault — no policy text changed; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).

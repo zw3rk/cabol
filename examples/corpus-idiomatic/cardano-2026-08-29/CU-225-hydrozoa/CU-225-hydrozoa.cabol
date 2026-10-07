@@ -466,12 +466,12 @@
                    VALIDATE SIGNATURE OF WS-VOTE-PEER
                        USING TX-INFO OF SCRIPT-CONTEXT
                WHEN CONSTR 1 (WS-VOTED-COMMIT, WS-PREV-MINOR)
-                   IF WS-SEC-MINOR NOT GREATER THAN WS-PREV-MINOR
+                   IF WS-SEC-MINOR IS NOT GREATER THAN WS-PREV-MINOR
                        REJECT BECAUSE
                           "RATCHET MUST STRICTLY INCREASE VERSION MINOR"
                    END-IF
                WHEN CONSTR 2 ()
-                   IF WS-SEC-MINOR NOT GREATER THAN 0
+                   IF WS-SEC-MINOR IS NOT GREATER THAN 0
                        REJECT BECAUSE
                           "RATCHET MUST STRICTLY INCREASE VERSION MINOR"
                    END-IF
