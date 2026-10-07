@@ -87,6 +87,24 @@ merge commit with the wrong message (reset away; all six gates had run
 green on that merged tree before the drain stopped at its own commit
 step). Law recorded: no controller commits while a merge drain is active.
 
+## R1 stage exit — 2026-10-07 (L2A closure pending)
+
+- Merge drain: 11 ACCEPT lanes merged serially, all gates green
+  (905f5e427); provenance-conflict resolver added to lane-merge.sh
+  (8 shared-unit conflicts resolved mechanically).
+- Scripted ledger flip with --verify: 98 rows terminal — 45 accepted
+  (every row's route re-run, exit 0) / 53 recorded-gap (cf9c570a1).
+- Boundary sweep: 770 HOLD / 0 IMPROVE / 0 REGRESS
+  (sweep-r1-boundary.jsonl). Census-r1-exit: 7,972 bullets (+90 — the
+  sharpened notes; close-time DROP expected after R2-R4).
+- Registers applied with numbering audit: KRD-24/25/26, CBL-36/37/38,
+  CLG-23/24, ABA-29 + amendments KRD-14, KRD-16, CBL-17, ABA-11, PAS-11,
+  CLG-21 (9aed182ee); CLG-11 aggregates amendment deferred to L2A's merge.
+- Readiness + corpus STATUS updated (fa4649e0e).
+- OPEN: L2A fix round (running) → round-2 re-review → merge → CLG-11
+  amendment → flip its 4 rows → R1 fully closed; then R2 dispatch
+  (worktrees fork from post-L2A HEAD).
+
 | Lane | Class(es) | Rows | State |
 |------|-----------|------|-------|
 | K1 | karda KARD-E2832 (checker) | 17 | pending dispatch |
