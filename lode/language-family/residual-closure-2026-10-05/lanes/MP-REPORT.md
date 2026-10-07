@@ -261,7 +261,16 @@ route-register control FC04 port (Canonical_v2) still parses exit 0.
    caught at the plan gate instead (PC-LOWER, unlocated, same
    direction) — such an order is a PAS-17 hybrid (no sanctioned shell
    spells it).
-5. The dune `test <name>` selector did not recognize the new stanza
+5. Process note recorded honestly: the eager purpose ref's first
+   placement reset it inside `apply_headers`' pre-scan block, which
+   runs between the header actions and the body scan — the first live
+   probe of a declared-minting program therefore refused with the
+   missing-purpose message. Caught immediately by that probe (before
+   any gate ran), fixed by moving the reset to `program_prep`'s
+   post-header fold (commit `2a629a8b9`). Every gate number in this
+   report was measured on the fixed tree; the commit sequence keeps the
+   intermediate for review.
+6. The dune `test <name>` selector did not recognize the new stanza
    name in isolation (`does not match any known test`); the suite runs
    via the subtree alias (`@test/pascard/runtest`), the direct exe, and
    the full-suite gate. Recorded for whoever writes the next focused
