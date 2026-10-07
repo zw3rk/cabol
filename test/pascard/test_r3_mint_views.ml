@@ -385,9 +385,14 @@ let test_declared_minting_legacy_spelling_compiles _ =
        (minting_ctx ~entries:[ (current_policy, [ ("nft", 2) ]) ]
           ~input_refs:[] (())))
 
-(** A declared foreign purpose with the legacy minting legs keeps its
-    refusal — now naming the minting law instead of the generic Spending
-    message (same direction, sharper text). *)
+(** Second evidenced flip (disclosed per the round-1 review,
+    lode/critical-review/residual-closure-r3/mp/REVIEW.md finding 1): a
+    declared foreign purpose with the legacy minting legs did NOT keep
+    any refusal — at base b23ed9314 this source COMPILED (exit 0) to an
+    artifact byte-identical to the undeclared spelling's: a
+    wrong-purpose acceptance hole (a Spending-declared source shipped a
+    Minting-guarded validator). This lane CLOSES the hole: the same
+    source now refuses, naming the minting law instead of compiling. *)
 let test_declared_spending_legacy_mints_refused _ =
   let src =
     String.concat "\n"

@@ -110,8 +110,27 @@ declared-minting refusal was the wrong-purpose law inverted (it refused
 the sanctioned direction). The undeclared-purpose teaching posture
 (pinned by `test_adv0821_s2` on the line-oriented route) is unchanged
 and re-pinned on this route: no purpose line + mints-one still compiles.
-Declared non-minting purposes keep refusing — now by the minting law
-with the minting message (same direction, sharper text; pinned).
+
+*(R3 fix-round correction — the sentence this replaces, "Declared
+non-minting purposes keep refusing — now by the minting law with the
+minting message (same direction, sharper text; pinned)", was FALSE for
+the Spending case; corrected per the round-1 review,
+`lode/critical-review/residual-closure-r3/mp/REVIEW.md` finding 1.)*
+Declared non-minting purposes are a SECOND capability flip, the OPPOSITE
+direction (a hole closed, not a refusal kept): at base `b23ed9314` the
+declared-SPENDING legacy spelling (`purpose spending` +
+`require-mints-one`) COMPILED — exit 0, an 11159-byte artifact
+byte-identical to the undeclared spelling's (measured at base by the
+round-1 reviewer, dossier finding 1 + check 13) — because the base
+planned-purpose gate refused only non-Spending effective purposes and
+passed a Spending declaration straight through: a wrong-purpose
+acceptance hole (a Spending-declared source shipped a Minting-guarded
+validator). This lane CLOSES the hole: the same source now refuses with
+the minting-law message (PC-LOWER, pinned by
+`test_declared_spending_legacy_mints_refused`), and the new dotted
+mint-view forms refuse at parse with located `PASC-E2330` (pinned by
+`test_wrong_purpose_located`). The closure is the WO-mandated
+fail-closed direction (`WO-R3-MP.md:23-24`).
 
 ## Value-level test evidence (new `test/pascard/test_r3_mint_views.ml`)
 
@@ -145,7 +164,10 @@ OK
   parse-class refusal (lattice-sanctioned) and the unchanged PC-LOWER
   Spending-gate message is the refusal; undeclared legacy mints-one
   still compiles (adv0821 posture re-pinned on this route); declared
-  spending + legacy mints-one still refuses (minting-law message).
+  spending + legacy mints-one refuses with the minting-law message
+  — *(R3 fix-round correction: not "still refuses" — at base this
+  COMPILED (the wrong-purpose acceptance hole this lane closed); see the
+  "Evidenced flip" correction and the fix-round section below)*.
 
 Live CLI route probes at HEAD (real commands):
 
@@ -333,3 +355,58 @@ DON'T counter-example: the same legs under `purpose spending` (or with
 the purpose line dropped) refuse `PASC-E2330` at the leg; a short
 source TxId (`AuthoritySpent("abc123", 0)`) refuses `PASC-P5-E010` at
 the literal — both recorded, never written around.
+
+## R3 FIX ROUND — disclosure corrections per the round-1 review (2026-10-08)
+
+The round-1 review (`lode/critical-review/residual-closure-r3/mp/REVIEW.md`,
+verdict **REVISE**, reviewer GLM-5.3, fresh context, 2026-10-08) required
+one fix: finding 1, the undisclosed second flip. The round-1 text above
+is kept as written; the two spots that carried the false continuity
+claim for declared non-minting purposes ("keep refusing" in the
+Evidenced-flip section; "still refuses" in the value-level evidence
+bullet) are corrected in place with markers. This fix round is
+DISCLOSURE-ONLY: no source behavior, test logic/assertion, pin, gate
+number, or fixture byte changed — the shipped code was already the
+WO-mandated fail-closed direction and is untouched.
+
+**The second flip (dossier finding 1 + check 13; measured at base
+`b23ed9314` in a scratch base worktree by the round-1 reviewer):**
+`plutus v3 / purpose spending / params Context / require-mints-one` →
+**exit 0 at base**, an 11159-byte artifact byte-identical (`cmp` clean
+both ways) to the undeclared spelling's artifact and to HEAD's
+declared-minting artifact. The base planned-purpose gate
+(`effective_purpose ?purpose prog <> Some Spending → refuse`) passed the
+Spending declaration straight through, so a Spending-declared source
+shipped a Minting-guarded validator — a wrong-purpose acceptance hole.
+At HEAD the same source refuses (PC-LOWER, the minting-law message;
+pinned by `test_declared_spending_legacy_mints_refused`), and the new
+dotted mint-view forms refuse at parse with located `PASC-E2330` (pinned
+by `test_wrong_purpose_located`). The lane therefore CLOSED a hole: the
+correct record is flip-shaped (accept at base → refuse at HEAD), not
+continuity-shaped. The doc comment over
+`test_declared_spending_legacy_mints_refused` is corrected the same way
+(comment text only; no assertion touched).
+
+Fix-round suite re-run on the final tree (the ask's exact command, this
+worktree, serialized):
+
+```
+$ DUNE_CACHE=enabled direnv exec . dune test -j 1 test/pascard/
+Error: flagship-envelope:5:native artifact and sizes.
+Ran: 16 tests in: 6.41 seconds.
+FAILED: Cases: 16 Tried: 16 Errors: 0 Failures: 1 Skip:  0 Todo: 0 Timeouts: 0.
+Error: threshold-v2:15:v2 size and cost envelopes.
+Ran: 19 tests in: 0.48 seconds.
+FAILED: Cases: 19 Tried: 19 Errors: 0 Failures: 1 Skip:  0 Todo: 0 Timeouts: 0.
+Error: pascard-pc03-installed-api:0:Lower and Pascard CMI digests match approved PC-03.
+Ran: 3 tests in: 0.75 seconds.
+FAILED: Cases: 3 Tried: 3 Errors: 0 Failures: 1 Skip:  0 Todo: 0 Timeouts: 0.
+Ran: 12 tests in: 0.01 seconds.
+OK
+```
+
+Tail read: the failure set is EXACTLY the 3 recorded pascard base
+signatures (`flagship-envelope:5`, `threshold-v2:15`,
+`pascard-pc03-installed-api:0`) — 0 NEW, none missing; the
+`r3-mint-views` suite is `Ran: 12 tests … OK` (suite exit 1 is those
+recorded base failures, unchanged).
