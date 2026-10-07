@@ -1093,7 +1093,7 @@ this rule.
 
 residual-closure R1 lane L2B (2026-10-07), reviewed ACCEPT, merged; renumbered CLG-23 (as drafted) → CLG-24.
 
-### CLG-23 — Deployment-relation modes: filter `::in` vs producer `::out`, goal order decides
+### CLG-24 — Deployment-relation modes: filter `::in` vs producer `::out`, goal order decides
 
 **DO** give each clauseless deployment relation (CLG-19.3) the mode its use needs, and
 order each clause so every `::in` argument is bound before its goal (`CLOG-E3009`):
