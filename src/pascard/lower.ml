@@ -918,6 +918,16 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
         match add_once_option ~label:"authority reference" authority (tx, index) with
         | Error _ as error -> error
         | Ok () -> collect rest)
+    | Ast.Cardano_authority_txid { tx_id; index; _ } :: rest -> (
+        (* R3 mint wave: the dotted [Context.Tx.AuthoritySpent] leg arrives
+           with its TxId already decoded to the 32-byte payload (parse-time
+           PASC-P5-E010 law), so the plan slot needs no second decode — the
+           backend fragment compares raw bytes either way. *)
+        match
+          add_once_option ~label:"authority reference" authority (tx_id, index)
+        with
+        | Error _ as error -> error
+        | Ok () -> collect rest)
     | Ast.Cardano_mints_one :: rest ->
         mints_one := true;
         collect rest

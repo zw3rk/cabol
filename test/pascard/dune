@@ -757,3 +757,15 @@
   (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
    (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
     (run %{test})))))
+
+; R3 mint wave (residual-closure 2026-10-05, lane MP): era-clause
+; mint-view dotted requires. Dedicated stanza so the focused executable
+; runs sequentially (host-load law).
+(test
+ (name test_r3_mint_views)
+ (modules test_r3_mint_views)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

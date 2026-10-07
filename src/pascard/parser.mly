@@ -266,6 +266,14 @@ let current_script_record : script_record_ctx option ref = ref None
 let script_ctx_used : bool ref = ref false
 let script_redeemer_used : bool ref = ref false
 
+(** The purpose as soon as its header line reduces (R3 mint wave). The
+    [apply_headers] pass runs after the body parses, but a mint-view require
+    must gate on the declared purpose DURING the body scan (the sanctioned
+    shells — PAS-17 — always state the purpose before the body). Reset with
+    the other parse state in [apply_headers]. *)
+let eager_declared_purpose : Cabol_kernel.Script_context.purpose option ref =
+  ref None
+
 
 let is_script_context_type (typ : string) : bool =
   String.equal (String.lowercase_ascii typ) "scriptcontext"
@@ -1210,6 +1218,13 @@ let apply_headers (hs : hdr list) : header_prep =
           bounds := (name, max_len) :: !bounds)
     hs;
   let ordered_types = List.rev !types in
+  (* R3 mint wave: the body's mint-view requires gate on the declared
+     purpose. The header ACTIONS ran during the scan (setting the eager ref
+     for any purpose line); this restore runs in [program_prep] — after the
+     header list folds, before the body parses — so the ref always carries
+     THIS program's declared purpose when the body is read, purpose line
+     present or not. *)
+  eager_declared_purpose := !purpose;
   (* Typed datum binding: at most one, and its type must be a declared
      record. Headers come in any order, so this can only be checked once
      the whole header list is in. *)
@@ -1728,6 +1743,133 @@ let ident_operand_cardano ~context_start ~context_end ~start_p ~end_p ~(context 
                 <Name>.Datum.<field>) | <Name>.Validity.StartsAtOrAfter(\
                 <redeemer> | <Name>.Datum.<field>))"
                owner method_name operand))
+
+(* ------------------------------------------------------------------ *)
+(* R3 mint wave (residual-closure 2026-10-05): the era-clause route's  *)
+(* mint-view dotted requires (PAS-11 amended). The register's mint     *)
+(* idiom [Context.Tx.MintsExactlyOne()] +                             *)
+(* [Context.Tx.AuthoritySpent("<64-hex>", <index>)] previously parsed  *)
+(* ONLY on the no-era Canonical_v2 route; these helpers admit the same *)
+(* views here, per-form gated on the declared purpose: a mint view     *)
+(* states a MINTING policy (its lowering reads ScriptInfo's own        *)
+(* policy id — identity from context, FAM-2 — and TxInfo's mint        *)
+(* Value), so under any other declared purpose, or with none declared, *)
+(* the leg refuses located (PASC-E2330) instead of emitting a minting  *)
+(* residual under a foreign purpose stamp. A SignedBy under a minting  *)
+(* purpose is NOT gated here: the require lattice keeps sanctioning    *)
+(* it (the plan-level purpose gate decides compilability).             *)
+(* ------------------------------------------------------------------ *)
+
+(** Per-form surface gate: the dotted mint views belong to the bare-params
+    era shell (PAS-17 shell 4). On the script-argument record surface the
+    legs do not compose (the record plan carries datum/redeemer operand
+    reads only), so the view refuses located here instead of dying in an
+    unlocated plan error. The locked and narrowing surfaces never reach
+    this — their purpose laws refuse first (locked: Spending-only;
+    narrowing: no purpose line, so the None arm of the purpose gate
+    fires). *)
+let mint_view_surface_gate ~start_p ~end_p : unit =
+  match !current_script_record with
+  | Some sr ->
+      script_fail ~start_p ~end_p "PASC-E2330"
+        (Printf.sprintf
+           "mint views are not part of the script-argument record surface's \
+            require lattice (params %s: ScriptContext); spell the minting \
+            policy in a bare-params era shell ('params <Name>' + 'purpose \
+            minting' — PAS-17 shell 4)"
+           sr.sr_ctx_name)
+  | None -> ()
+
+(** Per-form purpose gate shared by every dotted mint view. *)
+let mint_view_purpose_gate ~start_p ~end_p ~(what : string) : unit =
+  match !eager_declared_purpose with
+  | Some Cabol_kernel.Script_context.Minting -> ()
+  | Some other ->
+      script_fail ~start_p ~end_p "PASC-E2330"
+        (Printf.sprintf
+           "%s states a minting policy leg, but the declared purpose is %s; \
+            mint views are minting-only (declare 'purpose minting' — PAS-17 \
+            shell 4)"
+           what
+           (Cabol_kernel.Script_context.purpose_to_string other))
+  | None ->
+      script_fail ~start_p ~end_p "PASC-E2330"
+        (Printf.sprintf
+           "%s states a minting policy leg with no declared purpose; declare \
+            'purpose minting' explicitly — the minting legs read ScriptInfo's \
+            own policy id and TxInfo's mint Value, never a default-purpose \
+            stamp"
+           what)
+
+(** [require Context.Tx.MintsExactlyOne();] — the register's no-operand
+    dotted mint view, new production shape on this route (the route had no
+    no-operand dotted require at all). Any other dotted path refuses
+    located. *)
+let mint_no_operand_require ~start_p ~end_p ~(context : string)
+    ~(owner : string) ~(method_name : string) : Ast.stmt =
+  if
+    ( canon context,
+      canon owner,
+      canon method_name )
+    <> ("context", "tx", "mintsexactlyone")
+  then
+    script_fail ~start_p ~end_p "PASC-E2308"
+      (Printf.sprintf
+         "unknown no-operand require path %s.%s.%s() (the sanctioned \
+          no-operand mint view is Context.Tx.MintsExactlyOne())"
+         context owner method_name)
+  else (
+    mint_view_surface_gate ~start_p ~end_p;
+    mint_view_purpose_gate ~start_p ~end_p ~what:"Context.Tx.MintsExactlyOne()";
+    track_script_stmt ~start_p ~end_p (Require_cardano Cardano_mints_one))
+
+(** [require Context.Tx.AuthoritySpent("<64-hex>", <index>);] — the dotted
+    pinned-input twin. The quoted TxId decodes under the same exactly-64-hex
+    law as the Canonical_v2 route (PASC-P5-E010, surface_resolve's
+    [decode_quoted_txid]): a source TxId that is not 32 bytes has no honest
+    spelling — it refuses located rather than being padded or fabricated. *)
+let mint_authority_require ~start_p ~end_p ~(context : string)
+    ~(owner : string) ~(method_name : string) ~(txid : string)
+    ~txid_start_p ~txid_end_p ~(index : int) : Ast.stmt =
+  if
+    ( canon context,
+      canon owner,
+      canon method_name )
+    <> ("context", "tx", "authorityspent")
+  then
+    script_fail ~start_p ~end_p "PASC-E2308"
+      (Printf.sprintf
+         "unknown quoted-TxId require path %s.%s.%s(<txid>, <index>) (the \
+          sanctioned dotted form is Context.Tx.AuthoritySpent(\
+          \"<64-hex>\", <index>))"
+         context owner method_name)
+  else (
+    mint_view_surface_gate ~start_p ~end_p;
+    mint_view_purpose_gate ~start_p ~end_p ~what:"Context.Tx.AuthoritySpent(…)";
+    let decoded =
+      match Cabol_common.Hex.decode txid with
+      | Some bytes when String.length txid = 64 && Bytes.length bytes = 32 ->
+          Some (Bytes.to_string bytes)
+      | _ -> None
+    in
+    match decoded with
+    | Some payload ->
+        let col p = p.Lexing.pos_cnum - p.Lexing.pos_bol + 1 in
+        track_script_stmt ~start_p ~end_p
+          (Require_cardano
+             (Cardano_authority_txid
+                {
+                  tx_id = payload;
+                  index;
+                  filename = start_p.Lexing.pos_fname;
+                  line = start_p.Lexing.pos_lnum;
+                  col_start = col txid_start_p;
+                  col_end = col txid_end_p;
+                }))
+    | None ->
+        script_fail ~start_p:txid_start_p ~end_p:txid_end_p "PASC-P5-E010"
+          "quoted authority TxId must be exactly 64 hexadecimal characters \
+           (32 bytes)")
 
 (** Static bounds from [bound name max] headers (PASC-4); used by
     [require-len] / [list]. *)
@@ -2574,7 +2716,13 @@ header:
               (Printf.sprintf "duplicate uses module %S" m)
         | None -> ());
         HUses (modules, $startpos, $endpos) }
-  | PURPOSE p = purpose_tok { HPurpose (p, $startpos, $endpos) }
+  | PURPOSE p = purpose_tok {
+      (* R3 mint wave: recorded eagerly so body mint-view requires can gate
+         on the declared purpose during the scan (the sanctioned shells
+         state the purpose before the body). *)
+      eager_declared_purpose := Some p;
+      HPurpose (p, $startpos, $endpos)
+    }
   | REDEEMER r = redeemer_tok { HRedeemer (r, $startpos, $endpos) }
   | TYPE name = IDENT EQ LPAREN tags = separated_nonempty_list(COMMA, IDENT)
       RPAREN SEMI
@@ -3287,6 +3435,31 @@ simple_require:
       validate_canonical_component ~start_p:$startpos ~end_p:$endpos ~path:"Context.Tx.SignerCountAtLeast"
         ~expected:"signercountatleast" method_name;
       Require_cardano (Cardano_signer_count_at_least (threshold, authorized))
+    }
+  (** R3 mint wave (PAS-11 amended): the era-clause route's no-operand
+      dotted mint view. The route previously had NO no-operand dotted
+      require production at all, so [Context.Tx.MintsExactlyOne()] — the
+      register's FC04 idiom leg — refused E2001 here; it parses only on the
+      no-era Canonical_v2 route. Additive: this production matches token
+      sequences that previously failed, and the helper fails closed (E2308
+      unknown path / E2330 purpose gate) for every non-sanctioned spelling. *)
+  | REQUIRE context = IDENT DOT owner = IDENT DOT method_name = IDENT
+    LPAREN RPAREN
+    {
+      mint_no_operand_require ~start_p:$startpos(context) ~end_p:$endpos(context)
+        ~context ~owner ~method_name
+    }
+  (** R3 mint wave: the dotted pinned-input twin
+      [Context.Tx.AuthoritySpent("<64-hex>", <index>)]. The quoted TxId
+      decodes at parse (PASC-P5-E010 exactly-64-hex law); a source TxId
+      that is not 32 bytes refuses located — never padded, never
+      fabricated. *)
+  | REQUIRE context = IDENT DOT owner = IDENT DOT method_name = IDENT
+    LPAREN txid = STRING COMMA index = INT RPAREN
+    {
+      mint_authority_require ~start_p:$startpos(context) ~end_p:$endpos(context)
+        ~context ~owner ~method_name ~txid
+        ~txid_start_p:$startpos(txid) ~txid_end_p:$endpos(txid) ~index
     }
   | REQUIRE_TRUE { Require (Bool true, "require-true") }
   | REQUIRE_FALSE { Require (Bool false, "require-false") }

@@ -57,6 +57,23 @@ and cardano_predicate =
   (** FC04: this TxOutRef must be spent, which makes the mint one-shot. *)
   | Cardano_mints_one
   (** FC04: the policy must mint exactly one token. *)
+  | Cardano_authority_txid of {
+      tx_id : string;
+          (** The DECODED 32-byte TxId payload (the dotted
+              [Context.Tx.AuthoritySpent("<64-hex>", i)] form decodes at
+              parse under the PASC-P5-E010 exactly-64-hex law; the legacy
+              [require-authority] atom keeps its raw spelling in
+              {!Cardano_authority}). *)
+      index : int;
+      filename : string;
+      line : int;
+      col_start : int;
+      col_end : int;
+          (** Half-open 1-based span of the quoted TxId literal. *)
+    }
+  (** R3 mint wave (residual-closure 2026-10-05): additive era-clause twin
+      of {!Cardano_authority} for the dotted mint-view spelling — same
+      lowering slot, ledger-decoded payload. *)
   | Cardano_signed_by_datum of string * int
   (** The required signer is field [snd] (0-based) of the spending datum,
       decoded as bytes, instead of a literal baked into the artifact. The
