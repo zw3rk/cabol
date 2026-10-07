@@ -17,9 +17,12 @@
      two-token VALIDATOR header with no purpose line (ABAS-E2101), malformed
      USES lines (ABAS-E2101), a dangling DIM initializer (ABAS-E2101);
    - checked-route honesty gates: DIM with an initializer has no checked
-     lowering yet (ABAS-E2279, with the declared type resolved first so an
-     unresolved USES-module type reports the real problem ABAS-E2201); the
-     undotted target checks to the same PlutusV3 target;
+     lowering for unlowered shapes (ABAS-E2279 — since residual-closure
+     lane AD the sanctioned datum-module form lowers through the mined
+     module set, so this file pins the gate for the shapes the lane does
+     NOT lower; the declared type still resolves first so an unresolved
+     USES-module type reports the real problem ABAS-E2201); the undotted
+     target checks to the same PlutusV3 target;
    - pre-lock regression: every FC00..FC07 canonical example still parses
      exit 0 through the real route, and the route classifier still puts the
      locked surface on the Canonical route. *)
@@ -130,15 +133,31 @@ let test_locked_fixture_route_parses _ =
   assert_bool
     ("locked fixture summary names the validator and purpose: " ^ output)
     (contains ~needle:"validator 1: Claim (purpose: SPENDING" output);
-  (* The checked routes still honestly reject the fixture's datum-module
-     local (no datum modules yet): the located unknown-type diagnostic is
-     the recorded current state, never weakened by this lane. *)
+  (* Residual-closure 2026-10-05 lane AD closed the initialized datum-module
+     DIM gate: the fixture's `DIM ClaimDatum AS VestingDatum = Ctx.Datum`
+     resolves against the mined VestingDatumV1 module and its qualified
+     field reads lower. The checked route still honestly rejects the
+     fixture — its signer leg reads Ctx.Signers, which is not a sanctioned
+     ScriptContext read (the sanctioned spelling is TRANSACTION_SIGNED_BY
+     over the datum field) — and the diagnostic has MOVED PAST the DIM: it
+     is the located Ctx.Signers refusal at line 10, never the old
+     unresolved-type refusal at line 7. *)
   let check_status, check_output = run_route "check" fixture_path in
   assert_equal ~msg:"locked fixture check exit" ~printer:string_of_int 1
     check_status;
   assert_bool
-    ("locked fixture check reports the unresolved datum type: " ^ check_output)
-    (contains ~needle:"[ABAS-E2201] unknown type \"VestingDatum\"" check_output)
+    ("locked fixture check reports the unsanctioned Ctx.Signers read: "
+     ^ check_output)
+    (contains
+       ~needle:"[ABAS-E2218] unknown ScriptContext field \"Signers\""
+       check_output);
+  assert_bool
+    ("locked fixture check no longer refuses at the DIM: " ^ check_output)
+    (not (contains ~needle:"[ABAS-E2201] unknown type \"VestingDatum\""
+            check_output));
+  assert_bool
+    ("locked fixture check no longer gates the DIM: " ^ check_output)
+    (not (contains ~needle:"[ABAS-E2279]" check_output))
 
 (* The fixture's parse tree: every locked form lands in the AST. *)
 let test_locked_fixture_parse_tree _ =
@@ -377,19 +396,45 @@ let test_dim_init_checked_route_gate _ =
        assert_equal ~msg:"resolvable type: column" 3 error.span.start.column
    | Ok _ ->
        assert_failure "DIM with an initializer unexpectedly checked");
-  (* The declared type does not resolve (a USES-module type): the unknown
-     type reports first — the real problem. *)
+  (* Residual-closure 2026-10-05 lane AD: the datum-module form — the type
+     declared by a USES module, the context-datum initializer — now CHECKS
+     (its lowering is the WITH-DATUM shape; see lane AD's value-level
+     tests). A type no USES module declares still reports the unknown-type
+     refusal, located at the DIM's type position. *)
   let datum_typed =
     parse_ok ~filename:"dim.abas"
       "CONTRACT T\nTARGET PlutusV3\nUSES VestingDatumV1\nVALIDATOR V\n  SPENDING CONTEXT Ctx\n  DIM ClaimDatum AS VestingDatum = Ctx.Datum\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
   in
   (match Check.check datum_typed with
+   | Ok _contract -> ()
    | Error error ->
-       assert_equal ~msg:"datum-typed DIM: code" "ABAS-E2201" error.code;
+       assert_failure
+         ("the datum-module DIM unexpectedly refused: "
+          ^ Syntax.error_to_string error));
+  let undeclared =
+    parse_ok ~filename:"dim.abas"
+      "CONTRACT T\nTARGET PlutusV3\nUSES MarketplaceDatumV1\nVALIDATOR V\n  SPENDING CONTEXT Ctx\n  DIM ClaimDatum AS VestingDatum = Ctx.Datum\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  (match Check.check undeclared with
+   | Error error ->
+       assert_equal ~msg:"undeclared datum type: code" "ABAS-E2287" error.code;
+       assert_equal ~msg:"undeclared datum type: line" 6
+         error.span.start.line;
        assert_bool
-         ("datum-typed DIM names the type: " ^ error.message)
-         (contains ~needle:"unknown type \"VestingDatum\"" error.message)
-   | Ok _ -> assert_failure "a datum-module DIM unexpectedly checked")
+         ("undeclared datum type names the type: " ^ error.message)
+         (contains ~needle:"\"VestingDatum\"" error.message)
+   | Ok _ -> assert_failure "an undeclared datum type unexpectedly checked");
+  (* A USES module the mined set does not carry: the located module-set
+     refusal at the USES line. *)
+  let unmined =
+    parse_ok ~filename:"dim.abas"
+      "CONTRACT T\nTARGET PlutusV3\nUSES NoSuchModuleV1\nVALIDATOR V\n  SPENDING CONTEXT Ctx\n  DIM ClaimDatum AS VestingDatum = Ctx.Datum\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  (match Check.check unmined with
+   | Error error ->
+       assert_equal ~msg:"unmined module: code" "ABAS-E2285" error.code;
+       assert_equal ~msg:"unmined module: line" 3 error.span.start.line
+   | Ok _ -> assert_failure "an unmined module unexpectedly checked")
 
 let test_dim_init_format_round_trip _ =
   let program =
