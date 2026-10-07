@@ -41,6 +41,14 @@ type relation_kind =
   | Tx_pubkey_withdrawal
   | Tx_script_withdrawal
   | Withdrawal_count
+  (* ML (residual-closure R3 2026-10-08): the minting purpose boundary. The
+     MINTING purpose head reads the PolicyId the MintingScript carries
+     (identity-from-context only, FAM-2); the keyed mint view enumerates the
+     assets minted under a ground policy (names and quantities); the count
+     view is the transaction-level minted-asset count. *)
+  | Mint_policy_id
+  | Tx_mint_asset
+  | Mint_asset_count
 
 let relation_name = function
   | Tx_signatory -> "tx_signatory"
@@ -70,6 +78,9 @@ let relation_name = function
   | Tx_pubkey_withdrawal -> "tx_pubkey_withdrawal"
   | Tx_script_withdrawal -> "tx_script_withdrawal"
   | Withdrawal_count -> "withdrawal_count"
+  | Mint_policy_id -> "mint_policy_id"
+  | Tx_mint_asset -> "tx_mint_asset"
+  | Mint_asset_count -> "mint_asset_count"
 
 type error = {
   code : string;
@@ -193,6 +204,16 @@ type limitations = {
      count view materializes exactly one row for a supplied withdrawals
      fixture and zero rows when the fixture is absent (no default count). *)
   rewarding_boundary_fixture_row_identity : semantic_status;
+  (* ML (residual-closure R3 2026-10-08): the minting purpose head reads the
+     MINTING ScriptInfo's PolicyId from the context fixture only (one typed
+     Set row for a minting context, zero rows for a non-minting or absent
+     context — fail-closed, never a fabricated policy id); the keyed mint
+     view materializes the transaction's mint rows under a ground policy
+     (the same mint map the V-L tx_mint enumeration reads); the count view
+     materializes exactly one row for a supplied mint fixture (the distinct
+     (currency symbol, token name) map size) and zero rows when the fixture
+     is absent — no default count. *)
+  minting_boundary_fixture_row_identity : semantic_status;
   (* The reference model materializes tx_output with SET semantics (declared
      multiplicity is Set; duplicate identical tuples collapse to one row and
      keep duplicate provenance). Since the S1 migration's distinct-pair sum
@@ -251,6 +272,14 @@ type t = {
   pubkey_withdrawals : typed_external_relation;
   script_withdrawals : typed_external_relation;
   withdrawal_count : typed_external_relation;
+  (* ML (residual-closure R3 2026-10-08): the minting purpose boundary. The
+     purpose head carries the MINTING ScriptInfo's PolicyId (one row for a
+     minting context, zero rows otherwise); the keyed mint view enumerates
+     the transaction's mint rows (the same mint map tx_mint reads); the
+     count view carries the transaction-level minted-asset count. *)
+  mint_policy_id : typed_external_relation;
+  mint_assets : typed_external_relation;
+  mint_asset_count : typed_external_relation;
   limitations : limitations;
 }
 
@@ -282,6 +311,9 @@ type reserved_registry = {
   pubkey_withdrawal : reserved_declaration option;
   script_withdrawal : reserved_declaration option;
   withdrawal_count : reserved_declaration option;
+  mint_policy_id : reserved_declaration option;
+  mint_asset : reserved_declaration option;
+  mint_asset_count : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -338,6 +370,9 @@ let reserved_kind name =
   else if String.equal name "tx_pubkey_withdrawal" then Some Tx_pubkey_withdrawal
   else if String.equal name "tx_script_withdrawal" then Some Tx_script_withdrawal
   else if String.equal name "withdrawal_count" then Some Withdrawal_count
+  else if String.equal name "mint_policy_id" then Some Mint_policy_id
+  else if String.equal name "tx_mint_asset" then Some Tx_mint_asset
+  else if String.equal name "mint_asset_count" then Some Mint_asset_count
   else None
 
 let find_declarations program =
@@ -578,6 +613,22 @@ let expected_signature = function
       [ (Checked.Named "script_hash", Checked.In);
         (Checked.Integer, Checked.Out) ]
   | Withdrawal_count -> [ (Checked.Integer, Checked.Out) ]
+  (* ML (residual-closure R3 2026-10-08): the minting purpose boundary. The
+     purpose head reads the MINTING ScriptInfo's PolicyId (a currency
+     symbol nominal, Out — identity from the context fixture only). The
+     keyed mint view keys the policy column `in` (the same law as the XR
+     withdrawals probes and the I-L at-script probes: an Out column would
+     demand a fresh variable and could not state the policy join) and
+     yields the minted asset's name and quantity (a negative quantity is a
+     burn); a mint map may carry many token names under one policy, so the
+     view is nondet. The count view is the transaction-level minted-asset
+     count. *)
+  | Mint_policy_id -> [ (Checked.Named "currency_symbol", Checked.Out) ]
+  | Tx_mint_asset ->
+      [ (Checked.Named "currency_symbol", Checked.In);
+        (Checked.Named "token_name", Checked.Out);
+        (Checked.Integer, Checked.Out) ]
+  | Mint_asset_count -> [ (Checked.Integer, Checked.Out) ]
 
 let expected_determinism = function
   | Tx_validity_lower | Tx_redeemer_int | Own_script_hash -> Checked.Semidet
@@ -600,6 +651,15 @@ let expected_determinism = function
   | Reward_pubkey_credential | Reward_script_credential -> Checked.Semidet
   | Tx_pubkey_withdrawal | Tx_script_withdrawal -> Checked.Semidet
   | Withdrawal_count -> Checked.Semidet
+  (* ML: the purpose head and the count view hold at most one row per
+     context (one PolicyId per MINTING ScriptInfo; the mint map keys each
+     (currency symbol, token name) asset at most once, so the count is the
+     map size). An absent fixture materializes zero rows for every view —
+     the policy fails closed, never a default policy id, asset, or count.
+     The keyed mint view is nondet: a mint map may carry many token names
+     under one policy. *)
+  | Mint_policy_id | Mint_asset_count -> Checked.Semidet
+  | Tx_mint_asset -> Checked.Nondet
 
 let validation_codes = function
   | Tx_signatory -> ("CLOG-E2503", "CLOG-E2504", "CLOG-E2505", "CLOG-E2506", "CLOG-E2507")
@@ -649,6 +709,16 @@ let validation_codes = function
       ("CLOG-E2678", "CLOG-E2679", "CLOG-E2680", "CLOG-E2681", "CLOG-E2682")
   | Withdrawal_count ->
       ("CLOG-E2684", "CLOG-E2685", "CLOG-E2686", "CLOG-E2687", "CLOG-E2688")
+  (* ML (residual-closure R3 2026-10-08): the minting purpose boundary.
+     Five-code signature blocks (arity, type, mode, determinism, bag) in
+     the free E2961..E2978 range (E2961..E2999 verified unused repo-wide,
+     including lode/, before assignment). *)
+  | Mint_policy_id ->
+      ("CLOG-E2961", "CLOG-E2962", "CLOG-E2963", "CLOG-E2964", "CLOG-E2965")
+  | Tx_mint_asset ->
+      ("CLOG-E2967", "CLOG-E2968", "CLOG-E2969", "CLOG-E2970", "CLOG-E2971")
+  | Mint_asset_count ->
+      ("CLOG-E2973", "CLOG-E2974", "CLOG-E2975", "CLOG-E2976", "CLOG-E2977")
 
 let validate_declaration kind (declaration : Checked.declaration) =
   match validate_source_consistency kind declaration with
@@ -767,6 +837,9 @@ let duplicate_code = function
   | Tx_pubkey_withdrawal -> "CLOG-E2677"
   | Tx_script_withdrawal -> "CLOG-E2683"
   | Withdrawal_count -> "CLOG-E2689"
+  | Mint_policy_id -> "CLOG-E2966"
+  | Tx_mint_asset -> "CLOG-E2972"
+  | Mint_asset_count -> "CLOG-E2978"
 
 let validate_registry (program : Checked.program) =
   match source_defines_reserved program with
@@ -878,6 +951,9 @@ let validate_registry (program : Checked.program) =
               pubkey_withdrawal = find Tx_pubkey_withdrawal;
               script_withdrawal = find Tx_script_withdrawal;
               withdrawal_count = find Withdrawal_count;
+              mint_policy_id = find Mint_policy_id;
+              mint_asset = find Tx_mint_asset;
+              mint_asset_count = find Mint_asset_count;
               all = List.map (fun (kind, declaration) -> { kind; declaration }) declarations;
             }
 
@@ -973,13 +1049,13 @@ let asset_fixture_tuple kind (party, currency_symbol, token_name, quantity) =
       Fact_catalog.Integer quantity;
     ]
 
-let mint_fixture_tuple (currency_symbol, token_name, quantity) =
+let mint_fixture_tuple ~relation_name (currency_symbol, token_name, quantity) =
   let* () =
-    validate_hex ~span:default_span ~relation_name:"tx_mint" ~kind:`Policy_id
+    validate_hex ~span:default_span ~relation_name ~kind:`Policy_id
       currency_symbol
   in
   let* () =
-    validate_hex ~span:default_span ~relation_name:"tx_mint" ~kind:`Token_name
+    validate_hex ~span:default_span ~relation_name ~kind:`Token_name
       token_name
   in
   let* policy =
@@ -1008,11 +1084,11 @@ let asset_fixture_rows kind fixtures =
   in
   loop [] fixtures
 
-let mint_fixture_rows fixtures =
+let mint_fixture_rows ~relation_name fixtures =
   let rec loop acc = function
     | [] -> Ok (List.rev acc)
     | fixture :: rest ->
-        let* tuple = mint_fixture_tuple fixture in
+        let* tuple = mint_fixture_tuple ~relation_name fixture in
         loop (tuple :: acc) rest
   in
   loop [] fixtures
@@ -1532,7 +1608,7 @@ let planner_predicate (planner : Planner.t) kind span =
         (Printf.sprintf "planner did not produce `%s`" (relation_name kind))
 
 let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_upper ?outputs
-    ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
+    ?redeemer_int ?output_assets ?input_assets ?mint ?minting_policy ?own_script_hash
     ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
     ?output_datums ?reward_credential ?withdrawals checked_program =
           let* registry = validate_registry checked_program in
@@ -1586,11 +1662,29 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   "provided tx_input_value fixture has no exact declaration"
           in
           let* () =
-            match mint, registry.mint with
+            match mint, registry.mint, registry.mint_asset, registry.mint_asset_count with
+            | None, _, _, _ -> Ok ()
+            | ( Some _, Some _, _, _
+              | Some _, _, Some _, _
+              | Some _, _, _, Some _ ) ->
+                Ok ()
+            | Some _, None, None, None ->
+                error "CLOG-E2512" (declaration_span checked_program)
+                  "provided tx_mint fixture has no exact tx_mint / \
+                   tx_mint_asset / mint_asset_count declaration"
+          in
+          (* ML: fixture/declaration pairing guard for the minting purpose
+             head, mirroring the XR reward-credential guard. A MINTING
+             ScriptInfo fixture supplied without the exact `mint_policy_id`
+             declaration is a located error, never a silently-ignored
+             purpose. *)
+          let* () =
+            match minting_policy, registry.mint_policy_id with
             | None, _ | Some _, Some _ -> Ok ()
             | Some _, None ->
-                error "CLOG-E2512" (declaration_span checked_program)
-                  "provided tx_mint fixture has no exact declaration"
+                error "CLOG-E2979" (declaration_span checked_program)
+                  "provided minting policy fixture has no exact \
+                   mint_policy_id declaration"
           in
           (* I-L: fixture/declaration pairing guards for the own-script
              identity relations, mirroring the V-L value-relation guards. A
@@ -1989,6 +2083,69 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                     declaration_span = registry.signatory.declaration.span;
                   }
           in
+          (* ML: planner plans for the minting purpose boundary; the stubs
+             mirror the XR fallback shape for undeclared relations (zero
+             bound, no rows can be admitted against them). *)
+          let* mint_policy_id_plan =
+            match registry.mint_policy_id with
+            | Some declaration ->
+                planner_predicate planner Mint_policy_id
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Mint_policy_id;
+                    determinism = Checked.Semidet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
+          let* mint_asset_plan =
+            match registry.mint_asset with
+            | Some declaration ->
+                planner_predicate planner Tx_mint_asset
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Tx_mint_asset;
+                    determinism = Checked.Nondet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
+          let* mint_asset_count_plan =
+            match registry.mint_asset_count with
+            | Some declaration ->
+                planner_predicate planner Mint_asset_count
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Mint_asset_count;
+                    determinism = Checked.Semidet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
           let validity_values =
             match validity_lower with
             | None -> []
@@ -2040,10 +2197,79 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                | _ -> [])
           in
           let* mint_values =
-            mint_fixture_rows
+            mint_fixture_rows ~relation_name:"tx_mint"
               (match registry.mint, mint with
                | Some _, Some fixtures -> fixtures
                | _ -> [])
+          in
+          (* ML: minting purpose boundary rows. The purpose head carries the
+             MINTING ScriptInfo's PolicyId under the minting boundary's
+             currency_symbol nominal (canonicalized to the decoded payload,
+             the same value a quoted currency_symbol literal decodes to, so
+             the keyed mint view joins bytewise); the keyed mint view shares
+             the tx_mint ledger fixture; the count view is the transaction
+             level row. An absent fixture materializes zero rows — the
+             policy fails closed, never a default policy id or count. *)
+          let* mint_policy_values =
+            match minting_policy, registry.mint_policy_id with
+            | Some hex, Some _ ->
+                let* () =
+                  validate_hex ~span:default_span
+                    ~relation_name:"mint_policy_id" ~kind:`Policy_id hex
+                in
+                let* decoded =
+                  match
+                    Checked.decode_hex_nominal_literal "currency_symbol" hex
+                  with
+                  | Ok decoded -> Ok decoded
+                  | Error message -> error "CLOG-E2513" default_span message
+                in
+                Ok
+                  [ [ Fact_catalog.Named
+                        { type_name = "currency_symbol"; atom = decoded } ]
+                  ]
+            | _ -> Ok []
+          in
+          let* mint_asset_values =
+            mint_fixture_rows ~relation_name:"tx_mint_asset"
+              (match registry.mint_asset, mint with
+               | Some _, Some fixtures -> fixtures
+               | _ -> [])
+          in
+          let* mint_asset_count_values =
+            match mint, registry.mint_asset_count with
+            | Some fixtures, Some _ ->
+                (* The mint map keys each (currency symbol, token name)
+                   asset at most once, so the transaction-level count is the
+                   number of distinct decoded asset keys of the mint fixture
+                   itself (independent of which views are declared;
+                   deduplicated on the canonicalized atoms, never inflated
+                   by a repeated spelling; the row validation is the shared
+                   CLOG-E2513 width law). *)
+                let* rows =
+                  mint_fixture_rows ~relation_name:"mint_asset_count" fixtures
+                in
+                let keys =
+                  List.map
+                    (function
+                      | [ cs; tn; _ ] -> (cs, tn)
+                      | _ ->
+                          (* Unreachable: mint_fixture_rows yields
+                             well-typed 3-tuples only. *)
+                          assert false)
+                    rows
+                in
+                let rec distinct acc = function
+                  | [] -> acc
+                  | key :: rest ->
+                      if List.mem key acc then distinct acc rest
+                      else distinct (key :: acc) rest
+                in
+                Ok
+                  [ [ Fact_catalog.Integer
+                        (Z.of_int (List.length (distinct [] keys))) ]
+                  ]
+            | _ -> Ok []
           in
           (* I-L: own-script identity fixture rows. The own credential is a
              single context-derived row; the at-script output tables share
@@ -2348,6 +2574,33 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   ~finite_bound:withdrawal_count_plan.finite_bound
                   withdrawal_count_values
           in
+          let* mint_policy_id =
+            match registry.mint_policy_id with
+            | None -> Ok (empty_typed_external_relation Mint_policy_id Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Mint_policy_id
+                  ~finite_bound:mint_policy_id_plan.finite_bound
+                  mint_policy_values
+          in
+          let* mint_assets =
+            match registry.mint_asset with
+            | None -> Ok (empty_typed_external_relation Tx_mint_asset Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Tx_mint_asset
+                  ~finite_bound:mint_asset_plan.finite_bound
+                  mint_asset_values
+          in
+          let* mint_asset_count =
+            match registry.mint_asset_count with
+            | None -> Ok (empty_typed_external_relation Mint_asset_count Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Mint_asset_count
+                  ~finite_bound:mint_asset_count_plan.finite_bound
+                  mint_asset_count_values
+          in
           Ok
             {
               checked_program;
@@ -2378,6 +2631,9 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
               pubkey_withdrawals;
               script_withdrawals;
               withdrawal_count;
+              mint_policy_id;
+              mint_assets;
+              mint_asset_count;
               limitations =
                 {
                   tx_signatory_fixture_row_identity = Supported;
@@ -2389,6 +2645,7 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   enumerated_value_fixture_row_identity = Supported;
                   output_datum_fixture_row_identity = Supported;
                   rewarding_boundary_fixture_row_identity = Supported;
+                  minting_boundary_fixture_row_identity = Supported;
                   summed_asset_computed_semantics = Supported;
                   own_script_hash_fixture_row_identity = Supported;
                   script_party_enumerated_fixture_row_identity = Supported;
@@ -2406,12 +2663,12 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
 
 let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
     ?validity_lower ?validity_upper ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
-    ?own_script_hash ?outputs_at_script ?output_assets_at_script
+    ?minting_policy ?own_script_hash ?outputs_at_script ?output_assets_at_script
     ?input_assets_at_script ?output_datums ?reward_credential ?withdrawals source =
   match Cardalog_public_private.current () with
   | Some context ->
       analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper ?outputs
-        ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
+        ?redeemer_int ?output_assets ?input_assets ?mint ?minting_policy ?own_script_hash
         ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
         ?output_datums ?reward_credential ?withdrawals context.checked
   | None -> (
@@ -2432,7 +2689,7 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
                 error checked_error.code checked_error.span checked_error.message
           in
           analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper ?outputs
-            ?redeemer_int ?output_assets ?input_assets ?mint ?own_script_hash
+            ?redeemer_int ?output_assets ?input_assets ?mint ?minting_policy ?own_script_hash
             ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
             ?output_datums ?reward_credential ?withdrawals checked_program)
 
@@ -2528,6 +2785,17 @@ let typed_tuple_matches kind = function
     when kind = Tx_script_withdrawal ->
       String.equal type_name "script_hash"
   | [ Fact_catalog.Integer _ ] when kind = Withdrawal_count -> true
+  (* ML: the minting purpose boundary rows. The purpose head carries the
+     PolicyId under the currency_symbol nominal; the keyed mint view keys
+     the decoded policy payload and carries the minted asset's name and
+     quantity; the count view is the transaction-level integer. *)
+  | [ Fact_catalog.Named { type_name; _ } ] when kind = Mint_policy_id ->
+      String.equal type_name "currency_symbol"
+  | [ Fact_catalog.Named { type_name = cs; _ };
+      Fact_catalog.Named { type_name = tn; _ };
+      Fact_catalog.Integer _ ] when kind = Tx_mint_asset ->
+      String.equal cs "currency_symbol" && String.equal tn "token_name"
+  | [ Fact_catalog.Integer _ ] when kind = Mint_asset_count -> true
   | _ -> false
 
 let validate_external_tables analysis =
@@ -2757,6 +3025,19 @@ let validate_external_tables analysis =
     validate_typed Withdrawal_count registry.withdrawal_count
       analysis.withdrawal_count
   in
+  (* ML: the minting purpose boundary tables re-verify under the same
+     fail-closed raw-origin replay as every other typed external table. *)
+  let* () =
+    validate_typed Mint_policy_id registry.mint_policy_id
+      analysis.mint_policy_id
+  in
+  let* () =
+    validate_typed Tx_mint_asset registry.mint_asset analysis.mint_assets
+  in
+  let* () =
+    validate_typed Mint_asset_count registry.mint_asset_count
+      analysis.mint_asset_count
+  in
   (* V-L: the mint field is an on-chain map keyed by (currency symbol,
      token name); a fixture carrying the same key twice with different
      quantities is malformed value structure and fails closed. *)
@@ -2931,6 +3212,17 @@ let explain relation =
                        row for a supplied withdrawals fixture and zero rows \
                        when the fixture is absent — no default count)"
          (status_name relation.limitations.rewarding_boundary_fixture_row_identity);
+       Printf.sprintf "limitation minting_boundary_fixture_row_identity=%s \
+                       (mint_policy_id reads the MINTING ScriptInfo's PolicyId \
+                       from the context fixture only — one row for a minting \
+                       context, zero rows for a non-minting or absent context, \
+                       never a fabricated policy id; the keyed mint view \
+                       tx_mint_asset materializes the transaction's mint rows \
+                       under a ground policy; mint_asset_count materializes one \
+                       row for a supplied mint fixture (the distinct asset map \
+                       size) and zero rows when the fixture is absent — no \
+                       default count)"
+         (status_name relation.limitations.minting_boundary_fixture_row_identity);
        Printf.sprintf "limitation duplicate_rule_derivation_analysis=%s"
          (status_name relation.limitations.duplicate_rule_derivation_analysis);
        Printf.sprintf "limitation script_context_data_decoding=%s"
@@ -3061,6 +3353,21 @@ let explain relation =
         (List.find_opt
            (fun (r : reserved_declaration) -> r.kind = Withdrawal_count)
            relation.reserved_relations))
-        relation.withdrawal_count)
+        relation.withdrawal_count
+    @ typed_explain Mint_policy_id (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Mint_policy_id)
+           relation.reserved_relations))
+        relation.mint_policy_id
+    @ typed_explain Tx_mint_asset (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Tx_mint_asset)
+           relation.reserved_relations))
+        relation.mint_assets
+    @ typed_explain Mint_asset_count (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Mint_asset_count)
+           relation.reserved_relations))
+        relation.mint_asset_count)
 
 let string_of_error = format_error

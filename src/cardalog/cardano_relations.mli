@@ -40,7 +40,16 @@
     withdrawals fixture materializes zero rows — no default count). Stake-credential fixture
     values canonicalize to their decoded 28-byte payload, so a quoted
     typed credential constant joins a context-derived credential bytewise.
-    This module does not decode
+    ML (residual-closure R3 2026-10-08) adds the minting purpose boundary:
+    [mint_policy_id] reads the MINTING ScriptInfo's PolicyId from the
+    context fixture only (one typed Set row for a minting context, zero
+    rows for a non-minting or absent context — fail-closed), and
+    [tx_mint_asset] / [mint_asset_count] read the transaction's mint view
+    (the minted assets keyed by a ground policy — names and quantities,
+    a negative quantity a burn — and the transaction-level distinct-asset
+    count over the same mint map [tx_mint] enumerates; every view is
+    fail-closed on an absent fixture — no default policy id, asset, or
+    count). This module does not decode
     [ScriptContext], lower residuals/UPLC, execute queries, or decide
     validator outcomes. *)
 
@@ -72,6 +81,9 @@ type relation_kind =
   | Tx_pubkey_withdrawal
   | Tx_script_withdrawal
   | Withdrawal_count
+  | Mint_policy_id
+  | Tx_mint_asset
+  | Mint_asset_count
 
 (** The exact declared signatures are registry-enforced: [own_script_hash]
     is [(script_hash::out) is semidet]; the at-script probes key the script
@@ -216,6 +228,14 @@ type limitations = {
      count view materializes exactly one row for a supplied withdrawals
      fixture and zero rows when the fixture is absent (no default count). *)
   rewarding_boundary_fixture_row_identity : semantic_status;
+  (* ML (residual-closure R3 2026-10-08): the minting purpose head reads the
+     MINTING ScriptInfo's PolicyId from the context fixture only (one typed
+     Set row for a minting context, zero rows for a non-minting or absent
+     context — fail-closed, never a fabricated policy id); the keyed mint
+     view materializes the transaction's mint rows under a ground policy;
+     the count view materializes exactly one row for a supplied mint
+     fixture and zero rows when the fixture is absent (no default count). *)
+  minting_boundary_fixture_row_identity : semantic_status;
   (* [Supported] since the S1 ABI migration: the shared on-chain residual
      paid-value walk deduplicates byte-identical outputs (a PEqualsData
      seen-list threaded through the outputs fold), matching this model,
@@ -271,6 +291,14 @@ type t = {
   pubkey_withdrawals : typed_external_relation;
   script_withdrawals : typed_external_relation;
   withdrawal_count : typed_external_relation;
+  (* ML (residual-closure R3 2026-10-08): the minting purpose boundary. The
+     purpose head carries the MINTING ScriptInfo's PolicyId (one row for a
+     minting context, zero rows otherwise); the keyed mint view enumerates
+     the transaction's mint rows (the same mint map tx_mint reads); the
+     count view carries the transaction-level minted-asset count. *)
+  mint_policy_id : typed_external_relation;
+  mint_assets : typed_external_relation;
+  mint_asset_count : typed_external_relation;
   limitations : limitations;
 }
 
@@ -305,6 +333,9 @@ type reserved_registry = {
   pubkey_withdrawal : reserved_declaration option;
   script_withdrawal : reserved_declaration option;
   withdrawal_count : reserved_declaration option;
+  mint_policy_id : reserved_declaration option;
+  mint_asset : reserved_declaration option;
+  mint_asset_count : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -333,6 +364,15 @@ val analyze_source :
   ?output_assets:(Cabol_kernel.Types.Pub_key_hash.t * string * string * Z.t) list ->
   ?input_assets:(Cabol_kernel.Types.Pub_key_hash.t * string * string * Z.t) list ->
   ?mint:(string * string * Z.t) list ->
+  (* ML (residual-closure R3 2026-10-08): the MINTING ScriptInfo's PolicyId
+     (identity-from-context only — exactly 56 hexadecimal characters; a
+     fixture without the exact mint_policy_id declaration is CLOG-E2979; a
+     malformed width is CLOG-E2513). The keyed mint view tx_mint_asset and
+     the count view mint_asset_count share the tx_mint mint-map fixture
+     (each (currency symbol, token name) asset at most once, per the V-L
+     map law); absent fixtures materialize zero rows — the views fail
+     closed, never a default policy id, asset, or count. *)
+  ?minting_policy:string ->
   (* I-L (gap-closure 2026-10-03): the running validator's own V3 script
      credential payload and the script-credentialed output/input fixtures.
      Script hashes must be exactly 56 hexadecimal characters (28 bytes) and

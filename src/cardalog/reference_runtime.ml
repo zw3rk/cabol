@@ -388,6 +388,21 @@ let build_relations cardano =
       String.equal name "withdrawal_count" && declaration_is_reserved name
     then
       Some (Cardano_relations.Typed_table cardano.withdrawal_count)
+    (* ML (residual-closure R3 2026-10-08): the minting purpose boundary
+       tables — the purpose-head PolicyId view, the keyed mint view, and
+       the transaction-level minted-asset count view. *)
+    else if
+      String.equal name "mint_policy_id" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.mint_policy_id)
+    else if
+      String.equal name "tx_mint_asset" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.mint_assets)
+    else if
+      String.equal name "mint_asset_count" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.mint_asset_count)
     else None
   in
   let rec loop acc = function
