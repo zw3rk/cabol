@@ -1084,6 +1084,162 @@ END CONTRACT MC-MOD-COND.
         (contains_builtin Uplc_ast.ModInteger program.term)
   | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
 
+(* ------------------------------------------------------------------ *)
+(* CU-130 (residual-closure R1, 2026-10-07): integer-literal range     *)
+(* law. The INTEGER_LITERAL token carries a 63-bit host int; a digit   *)
+(* run beyond the bound is refused by the lexer with a located         *)
+(* CABOL-LEXICAL-ERROR that names the +/- (2^62-1) boundary — never    *)
+(* the uncaught int_of_string Failure the CU-130 corpus artifact hit   *)
+(* at `MOVE 9223372036854775807 TO WS-MAX-LQ-CAP` (src/parser/lexer.mll). *)
+(* In-range literals keep their exact values through to the compiled   *)
+(* UPLC constant.                                                      *)
+(* ------------------------------------------------------------------ *)
+
+(* Minimal contract carrying one MOVE of the literal under test. The
+   MOVE sits on line 13, the literal's first character at 0-based
+   column 9 (4 spaces + "MOVE "). *)
+let cd_int_probe literal =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CD-INT-LITERAL.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-REC.
+   05 WS-X PIC S9(18) USAGE COMP-5 VALUE 0.
+PROCEDURE DIVISION.
+MAIN.
+    MOVE %s TO WS-X
+    ACCEPT.
+END CONTRACT CD-INT-LITERAL.
+|}
+    literal
+
+let message_contains ~what haystack needle =
+  assert_bool
+    (Printf.sprintf "diagnostic %s must contain %s (got: %s)" what needle
+       haystack)
+    (try
+       ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+       true
+     with Not_found -> false)
+
+(* A literal beyond +/- (2^62-1) must produce a located
+   CABOL-LEXICAL-ERROR on the literal (line 13, column 9), naming the
+   exact digit run, the boundary, and the datum/redeemer alternate —
+   and parse_string must return an Error result, never raise. *)
+let assert_int_literal_refused literal =
+  match Cabol_parser.Parse.parse_string (cd_int_probe literal) with
+  | Ok _ ->
+      assert_failure
+        (Printf.sprintf
+           "integer literal %s is out of range and must be refused, but \
+            the parse succeeded" literal)
+  | Error err ->
+      assert_equal
+        ~printer:(function
+          | Some c -> c
+          | None -> "none")
+        (Some "CABOL-LEXICAL-ERROR")
+        err.diagnostic_code;
+      assert_equal ~printer:string_of_int 13 err.line;
+      assert_equal ~printer:string_of_int 9 err.column;
+      message_contains ~what:"literal" err.message ("literal " ^ literal);
+      message_contains ~what:"bound" err.message "4611686018427387903";
+      message_contains ~what:"alternate" err.message
+        "datum/redeemer operand"
+
+(* The exact CU-130 literal (Spectrum Finance maxLqCap, 2^63-1): the
+   regression input of the defect — refused with a located diagnostic,
+   not the bare "int_of_string" crash. *)
+let test_integer_literal_cu130_located_refusal _ =
+  assert_int_literal_refused "9223372036854775807"
+
+(* Negative overflow through the lexer's [ '-' digits ] literal rule. *)
+let test_integer_literal_negative_overflow_located_refusal _ =
+  assert_int_literal_refused "-9223372036854775807"
+
+(* First out-of-range values on each side of the symmetric bound. *)
+let test_integer_literal_range_boundaries_located_refusal _ =
+  assert_int_literal_refused "4611686018427387904";
+  assert_int_literal_refused "-4611686018427387904"
+
+(* Underscore digit separators must not dodge the bound. *)
+let test_integer_literal_separated_overflow_located_refusal _ =
+  assert_int_literal_refused "9_223_372_036_854_775_807"
+
+(* Value-level: the in-range boundary literals ±(2^62-1) keep their
+   exact values all the way into the compiled UPLC constant. *)
+let assert_int_literal_compiles_to_constant literal constant =
+  match Cabol_parser.Parse.parse_string (cd_int_probe literal) with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast ->
+      let cps = Cabol_cps.Transform.transform_program ast in
+      let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
+      let program =
+        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+          field_info cps.params cps.body
+      in
+      message_contains
+        ~what:"compiled UPLC constant"
+        (Cabol_uplc.Uplc_pp.string_of_term program.term)
+        ("(con integer " ^ constant ^ ")")
+
+let test_integer_literal_boundary_values_compile_exact _ =
+  assert_int_literal_compiles_to_constant "4611686018427387903"
+    "4611686018427387903";
+  assert_int_literal_compiles_to_constant "-4611686018427387903"
+    "-4611686018427387903"
+
+(* CU-130 same-class guard: a picture repetition count beyond the
+   63-bit bound is a located Transform_error, not an uncaught
+   int_of_string Failure (src/cps/transform.ml, check_pic_value_mismatch). *)
+let test_pic_repetition_overflow_located_refusal _ =
+  let source =
+    Printf.sprintf
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CD-PIC-COUNT.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-REC.
+   05 WS-F PIC X(%s) VALUE "a".
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+END CONTRACT CD-PIC-COUNT.
+|}
+      "99999999999999999999"
+  in
+  match Cabol_parser.Parse.parse_string source with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast ->
+      try
+        ignore (Cabol_cps.Transform.transform_program ast);
+        assert_failure
+          "PIC X(99999999999999999999) repetition count is out of range \
+           and must be refused, but the transform succeeded"
+      with
+      | Cabol_cps.Transform_error.Error
+          (Cabol_cps.Transform_error.Located (_, msg)) ->
+          message_contains ~what:"form" msg
+            "repetition count is out of range";
+          message_contains ~what:"bound" msg "4611686018427387903"
+      | Cabol_cps.Transform_error.Error _ ->
+          assert_failure
+            "expected the located repetition-count refusal, got another \
+             Transform_error"
+      | Failure _ ->
+          assert_failure
+            "PIC repetition overflow still crashes with an uncaught \
+             int_of_string Failure instead of a located Transform_error"
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -1130,6 +1286,18 @@ let suite =
     >:: test_xr_rewarding_boundary_surface_compiles;
     "XR reward-credential wrong purpose is a located reject"
     >:: test_xr_reward_credential_wrong_purpose_reject_located;
+    "CU-130 exact 2^63-1 literal is a located range refusal"
+    >:: test_integer_literal_cu130_located_refusal;
+    "CU-130 negative overflow is a located range refusal"
+    >:: test_integer_literal_negative_overflow_located_refusal;
+    "CU-130 first out-of-range values on both sides are located refusals"
+    >:: test_integer_literal_range_boundaries_located_refusal;
+    "CU-130 underscore separators cannot dodge the literal bound"
+    >:: test_integer_literal_separated_overflow_located_refusal;
+    "CU-130 in-range boundary literals compile to exact UPLC constants"
+    >:: test_integer_literal_boundary_values_compile_exact;
+    "CU-130 PIC repetition overflow is a located transform refusal"
+    >:: test_pic_repetition_overflow_located_refusal;
   ]
 
 let () = run_test_tt_main suite

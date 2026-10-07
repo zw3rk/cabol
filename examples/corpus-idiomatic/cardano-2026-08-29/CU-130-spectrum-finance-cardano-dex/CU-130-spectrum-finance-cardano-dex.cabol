@@ -358,8 +358,15 @@
       *
       *    1. The pool constant maxLqCap = 0x7fffffffffffffff
       *       (Contracts/Pool.hs 66-68; 19 digits — banner).
+      *       R1 CD deviation: the source's 19-digit literal
+      *       (2^63-1) exceeds the integer-literal path's range
+      *       (CABOL bounds literals at +/- (2^62-1) — the CU-130
+      *       defect fix, 2026-10-07), so the cap is written as the
+      *       in-range ceiling 4611686018427387903 (2^62-1); near-
+      *       ceiling pool decodes clip one bit earlier than the
+      *       source (see LIMITATIONS, arithmetic width).
       *
-           MOVE 9223372036854775807 TO WS-MAX-LQ-CAP
+           MOVE 4611686018427387903 TO WS-MAX-LQ-CAP
       *
       *    2. Decode the redeemer record (Constr 0 [action,
       *       selfIx], 91-100): the tag pin mirrors the source's
