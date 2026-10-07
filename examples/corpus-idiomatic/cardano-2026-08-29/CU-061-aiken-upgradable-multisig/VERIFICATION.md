@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: AikenUpgradableMultisig | params: [Context] | body: [case]
+
+## R1 C1 provenance
+
+- Threshold scan membership test re-spelled to the bare-identifier form `IF SIGNATORY CONTAINS MULTISIG-SIGNATORY(WS-IDX)` (FC03 canonical CONTAINS + counted PERFORM, CBL-17 exception; the qualified spelling `SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS` does not parse) — N-of-M threshold semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).

@@ -75,7 +75,7 @@
       *       correction per T-17 review F-1, matching CU-005 cabol).
       *
            IF VESTING-DATUM IS NOT OMITTED
-               IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
+               IF SIGNATORY CONTAINS
                        OWNER-PKH OF VESTING-DATUM
                    ACCEPT
                ELSE

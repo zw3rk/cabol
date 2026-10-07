@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: OpshinExampleMicropayments | params: [Context] | body: [case]
+
+## R1 C1 provenance
+
+- Teardown membership guard re-spelled to the bare-identifier OR-of-parties form `IF SIGNATORY CONTAINS PUBKEYHASH-ALICE OF PAYMENT-CHANNEL OR SIGNATORY CONTAINS PUBKEYHASH-BOB OF PAYMENT-CHANNEL` (the CU-017-attested shape; the qualified spelling does not parse) — either-party-may-teardown semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
