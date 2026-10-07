@@ -123,8 +123,12 @@
 % Collect = Constr 0, Refund = Constr 1. campaign_owner/1 is a signer test
 % over the deployment-applied owner keys, so it consumes a key: in and
 % semidet (LD-D3; the CU-019 factory_owner/1 shape). The deadline relations
-% are deployment-parameter tests consuming the time value: in and semidet
-% (LD-D3; the CU-135 auction_end_time/1 shape).
+% are deployment-parameter producers yielding the deployed time value to
+% their goal: out and semidet (LD-D3; R1 L2B mode fix - a declared ::in
+% argument must be bound before its goal, CLOG-E3009; with no context
+% producer for a deployment constant the producer declaration ::out is the
+% sanctioned spelling, CLG-21; the clauseless relations still carry no
+% facts, so the goals fail and the posture is unchanged).
 % collection_window_upper_honoured/2 consumes the tx info and the
 % collection deadline: in, in, semidet (LD-D3; the CU-135
 % payout_settlement_honoured carrier shape).
@@ -144,10 +148,10 @@
 :- argument(campaign_owner/1, 1, payment_key_hash, in).
 :- determinism(campaign_owner/1, semidet).
 :- predicate(campaign_deadline/1).
-:- argument(campaign_deadline/1, 1, integer, in).
+:- argument(campaign_deadline/1, 1, integer, out).
 :- determinism(campaign_deadline/1, semidet).
 :- predicate(campaign_collection_deadline/1).
-:- argument(campaign_collection_deadline/1, 1, integer, in).
+:- argument(campaign_collection_deadline/1, 1, integer, out).
 :- determinism(campaign_collection_deadline/1, semidet).
 :- predicate(collection_window_upper_honoured/2).
 :- argument(collection_window_upper_honoured/2, 1, tx_info, in).
