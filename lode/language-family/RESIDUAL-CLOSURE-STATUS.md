@@ -27,19 +27,35 @@ commit). Campaign dir: `lode/language-family/residual-closure-2026-10-05/`.
 - lsp_compile_helper:5 midnight map-evidence expectation — midnight-track
   ruling (update expectation vs fix preview path); flagged to that track.
 
-## Stage R1 (residuals) — IN FLIGHT
+## Stage R1 (residuals) — AUTHORING COMPLETE 2026-10-07, reviews in flight
 
-12 lanes dispatched 2026-10-07 via the R1 authoring workflow
-(`workflows/r1-authoring.dwf.ts`, run dwfrun-f472aec1, Flash workers via
-`account:zai-individual-coding-plan/GLM-5.3-Flash`), worktrees
-`../cabol-<slug>-res01` all forked at the R0 commit c28eeb4ee and
-direnv-allowed. Reviews afterwards: `workflows/r1-review.dwf.ts` (12
-fresh-context GLM-5.3 reviewers, dossier gate; script-review gate run
-before submission). Serial merges via lane-merge.sh (slug map covers all
-12 R1 slugs + R2 cl/co/ad). Ledger flips at stage exit:
-`apply-dispositions.py` (terminal-state validation, --verify route gate,
-atomic write, per-lane reasoned commits). R2 WOs staged (WO-R2-CL/CO/AD,
-347ebaee2) for dispatch at the R1 merge drain.
+Authoring batch: 12/12 lanes done, 0 partial, 0 blocked (run
+dwfrun-f472aec1; one provider stop on Flash-quota 1310 mid-flight, resumed
+clean per user direction — journal replay, worktree edits preserved).
+Worker-tallied dispositions: **49 accepted / 53 recorded-gap** of 102
+(unverified until the review wave + merge gates). Per lane: K1 0/17
+(all no-export postures, correct refusals), K2 0/14 (diagnosis corrected:
+comment-only artifacts, route-selection KARD-E2400 — not list-traversal),
+K3 11/13 (checker fix: exact-canonical module resolution for case-colliding
+siblings, src/karda/locked_surface.ml:1445-1466), K4 5/9 (declared-field
+alignments), L1 0/14 (strict-`<` = queued controller decision; arithmetic
+premise falsified), L2A 4/4 (CLG-11 aggregates count/2 sum/3 shipped on
+the check route), L2B 2/2 (mode-law artifact fixes), C1 13/13 (re-spellings
+incl. TX-INPUT→TX-INPUTS reserved-word fix, two mis-diagnosed rows were
+missing periods), C2 10/10 (re-leveling to 01/05/10 families), CD 1/1
+(located literal-range refusals; Z-parse recorded-blocked on int-carrier
+AST), A1 3/3 (stale class card — real blockers were ELSE-mandatory IF and
+keyword collisions), P1 0/2 (all sanctioned shapes measured refusing).
+
+Controller notes: register proposals collide as predicted (2×KRD-24, 2×CLG-23,
+2×CBL-36) — controller numbering at stage exit; K1 found 6 artifacts with
+stale pre-KRD-23 citations (left frozen, conclusions verified standing);
+several lanes flag coverage.jsonl absolute-path rows (~43) making worktree
+sweeps under-count IMPROVE (conservative; post-merge sweeps measure truth);
+K3/L2A/CD touched compiler surface — closest review attention.
+
+Review wave dispatched: run dwfrun-d5d6fcb9 (12 fresh-context GLM-5.3
+reviewers, dossier gate). Merge drain + scripted ledger flips follow.
 
 | Lane | Class(es) | Rows | State |
 |------|-----------|------|-------|
