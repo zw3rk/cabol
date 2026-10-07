@@ -23,9 +23,12 @@
 / _redeemer is unused), and checks the spent output reference; the
 / spending purpose is stated by the spendingValidator call site.
 / The beneficiary signature is checked by membership over the
-/ complete signatory list, and the time leg reads lock_until from
-/ the datum (never written into the source), requiring the
-/ effective validity start strictly after lock_until in POSIX
+/ complete signatory list, and the time leg reads the datum's
+/ declared deadline field -- the unlock time (the source names it
+/ lock_until; the imported VestingDatumV1 record declares that
+/ POSIXTime slot `deadline`, R1 K4 alignment), never written into
+/ the source -- requiring the
+/ effective validity start strictly after it in POSIX
 / milliseconds (pinned sidan-lab/vodka 0.1.23 valid_after:
 / lower_bound > required_timestamp over the effective finite
 / bound). The source's or{clawback, and{signed, time}} disjunction
@@ -41,7 +44,7 @@ imports:`PlutusV3`VestingDatumV1;
 / Pure business logic receives checked TxInfo and VestingDatum values.
 vestingLogic:{[tx;datum]
   require["unauthorized";(datum`beneficiary) in tx`signatories];
-  require["too early";tx[`validity;`from]>datum`lock_until];
+  require["too early";tx[`validity;`from]>datum`deadline];
   1b
  };
 

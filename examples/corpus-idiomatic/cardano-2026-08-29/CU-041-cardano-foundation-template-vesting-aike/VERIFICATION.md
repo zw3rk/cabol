@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateVesting | params: [Context] | body: [require; require; accept]
+
+## R1 K4 provenance
+
+- 2026-10-07 (lane K4, residual-closure R1): `.karda` datum read `datum`lock_until` renamed to the imported record's declared field `datum`deadline` (same POSIXTime unlock-time slot; the installed VestingDatumV1 record is the fixture-attested {beneficiary, deadline} canonical) — fixes KARD-E2826 at line 44; strict `>` (KRD-16 vodka valid_after pin) preserved; banner mapping paragraph updated; `karda check` now exits 0.

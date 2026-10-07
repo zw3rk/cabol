@@ -74,10 +74,14 @@
 / ProxyDatumV1 (the locked module form, resolved from the
 / installed module set like the fixture's VestingDatumV1)
 / declares ProxyDatum as constrType tag 0 with the fields
-/ logicHash (the family's script-hash type, the source's
-/ ValidatorHash) and owner (PubKeyHash, the 28-byte payment-key
-/ hash the PlutusV3 surface names PubKeyHash), in the source
-/ field order (UpgradeableProxyValidator.scala:26). The locked
+/ script_pointer (the family's script-hash type, the source's
+/ ValidatorHash) and script_owner (PubKeyHash, the 28-byte
+/ payment-key hash the PlutusV3 surface names PubKeyHash), in the
+/ source field order (UpgradeableProxyValidator.scala:26; the
+/ installed record is the mined CU-037 canonical, whose recorded
+/ alternate names the same two positions logicHash and owner --
+/ this artifact reads the owner position by its declared name,
+/ R1 K4 alignment). The locked
 / contract attests no ScriptHash constrType spelling (only
 / PubKeyHash and POSIXTime are attested); the module record
 / relies on the family's script-hash type, an open spelling
@@ -90,7 +94,7 @@ imports:`PlutusV3`ProxyDatumV1;
 / Call/Upgrade dispatch exists on this surface.
 proxyLogic:{[tx;datum]
   / Upgrade conjunct: tx.isSignedBy -- the current owner signs.
-  require["Transaction must be signed by the proxy owner";(datum`owner) in tx`signatories];
+  require["Transaction must be signed by the proxy owner";(datum`script_owner) in tx`signatories];
   1b
  };
 

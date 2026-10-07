@@ -30,7 +30,8 @@
 / decode of the spent state datum -- the source's Vesting state is
 / the datum the script reads (index.pebble:34-43), so the decode adds
 / no requirement the source does not make. The locked policy
-/ receives only the checked TxInfo and the decoded VestingDatum. The
+/ receives only the checked TxInfo and the decoded Vesting state
+/ (the imported VestingV1 record's vesting constructor). The
 / source's withdrawal amount is a redeemer parameter of the claim
 / handler (index.pebble:42-43); no redeemer reaches the locked
 / policy (KRD-15(4); the CU-204/CU-207 precedent), so the amount
@@ -79,22 +80,31 @@
 / rejects every transaction; it accepts nothing the source accepts
 / and nothing it rejects.
 
-/ VestingDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) declares VestingDatum
-/ as constrType tag 0 with the fields beneficiary, start, end, total,
-/ claimed, in the source field order (index.pebble:35-39):
-/ beneficiary of type PubKeyHash; start and end of type POSIXTime
-/ (the source's POSIX-millisecond schedule bounds, the
-/ arbitrary-precision integer); total and claimed are lovelace
-/ quantities. The fixture module form attests only the PubKeyHash
-/ and POSIXTime field types, so the concrete integer field spellings
-/ are the product datum library's implementation contract, as with
-/ the CU-207 amount field and the CU-144 bare-integer record; the
-/ gap is recorded.
+/ VestingV1 (the locked module form, resolved from the installed
+/ module set) declares the vesting state as constrType tag 0 with
+/ the fields beneficiary, start, end, total, claimed, in the source
+/ field order (index.pebble:35-39): beneficiary of type PubKeyHash;
+/ start, end, total and claimed typed integer in the installed
+/ record (mined from this unit's own clog sibling record, which
+/ carries this contract's Vesting state). The source's start and
+/ end are POSIX-millisecond schedule bounds and total and claimed
+/ are lovelace quantities -- integers on this surface -- so the
+/ start fence below compares integer widths against the PosixTime
+/ validity view, the sanctioned integer-family ordering. The
+/ fixture module form attests only the PubKeyHash and POSIXTime
+/ field spellings, so the concrete integer field spellings are the
+/ product datum library's implementation contract, as with the
+/ CU-207 amount field and the CU-144 bare-integer record; the gap
+/ is recorded. (R1 K4 alignment: the artifact previously imported
+/ the two-field fixture module VestingDatumV1 -- whose record
+/ declares only beneficiary and deadline -- while naming this
+/ contract's five-field state; the import now names the installed
+/ record that declares it.)
 
-imports:`PlutusV3`VestingDatumV1;
+imports:`PlutusV3`VestingV1;
 
-/ Pure business logic receives checked TxInfo and VestingDatum values.
+/ Pure business logic receives checked TxInfo and Vesting state
+/ values.
 / The two requires are the source's expressible subset; the amount
 / and continuation obligations live in the mapping comments above,
 / and the 0b below fails closed on every spend.
@@ -116,7 +126,7 @@ vestingLogic:{[tx;datum]
 / The combinator fixes purpose (spending), raw ABI, datum presence,
 / and datum type.
 compiledValidator:PlutusV3.spendingValidator[
-  VestingDatumV1.VestingDatum;
+  VestingV1.vesting;
   vestingLogic
  ];
 
