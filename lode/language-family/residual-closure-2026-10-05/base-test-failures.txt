@@ -1,0 +1,51 @@
+a4g-fc05-residual:12
+adabasic-installed-api:0
+adabasic-installed-api:1
+adabasic-installed-api:8
+constant provenance:6
+constant provenance:7
+CPS producer seams:0
+CPS producer seams:1
+CPS producer seams:10
+CPS producer seams:11
+CPS producer seams:12
+CPS producer seams:13
+flagship-envelope:5
+lsp_compile_helper:5
+pascard-pc03-installed-api:0
+test_blaster_theorem_keywords:2
+threshold-v2:15
+# RESIDUAL-CLOSURE 2026-10-05 stage-0 base failure record (R0).
+#
+# Re-confirmation of gap-closure-2026-10-03/base-test-failures.txt at the
+# campaign HEAD (7b2b7f28f, post-midnight-mre M2b/M3 landings): full
+# serialized capture /tmp/res-stage0-fulltest.log (dune build -j 1 && dune
+# test -j 1, 2026-10-07). The original 13 signatures ALL reproduce. Four
+# additional signatures are present at this HEAD and are recorded here as
+# the campaign base with per-signature provenance (they predate this
+# campaign's first lane; merge gates demand no NEW signature beyond these
+# 17):
+#
+# INHERITED-1..3  adabasic-installed-api:{0,1,8} — "syntax_ast.mli exact
+#   baseline digest" pins (test/adabasic/test_adabasic_installed_api.ml:127
+#   et al., pin 955e20668c45f7c389d924b111295e78) went stale when the
+#   gap-closure QR-adabasic route landing (0c1809708) changed
+#   src/adabasic/syntax_ast.mli (current md5 4ff382be30c60acf42388616e5aa3a11;
+#   source == _build/default == _build/install copies, verified). The
+#   mismatch was masked through the gap-closure gates by a stale
+#   _build/install copy (the recorded cache-mask class) and surfaces on the
+#   first fresh full build of this campaign. Owner: trivial digest re-pin in
+#   test/adabasic (controller-booked cleanup; NOT a residual lane).
+# INHERITED-4  lsp_compile_helper:5 "Midnight preview projects map lookup
+#   evidence" (test/lsp/test_compile_helper.ml:1063, expected rowCount 1,
+#   got 0) — interaction with midnight-mre M2b (55e653e33, map read/insert
+#   transcript-bound at IR level), which landed AFTER the gap-closure close
+#   (c71545e16) and was only gated on the separate _build-mre dir; no full
+#   controller-suite gate ran between M2b and this capture. Deterministic
+#   (assertion), re-read at source. Owner: midnight track ruling (update the
+#   preview-evidence expectation or fix the preview path); NOT a residual
+#   lane.
+#
+# Gate law unchanged: dune test -j 1 at every merge must show no failing
+# signature outside this record; one rerun discriminates flakes; a
+# persistent new signature FAILS the merge.

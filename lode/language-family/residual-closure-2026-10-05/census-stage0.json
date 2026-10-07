@@ -1,0 +1,184 @@
+{
+  "units": 154,
+  "total_bullets": 7882,
+  "bullets_per_language": {
+    "adabasic": 1498,
+    "cabol": 1480,
+    "cardalog": 1653,
+    "karda": 1572,
+    "pascard": 1679
+  },
+  "classes": {
+    "value-multi-asset": {
+      "cabol": 91,
+      "TOTAL": 364,
+      "cardalog": 57,
+      "karda": 57,
+      "pascard": 74,
+      "adabasic": 85
+    },
+    "script-parameterization": {
+      "cardalog": 31,
+      "TOTAL": 222,
+      "karda": 60,
+      "pascard": 30,
+      "cabol": 53,
+      "adabasic": 48
+    },
+    "credential-identity-equality": {
+      "adabasic": 51,
+      "TOTAL": 391,
+      "cabol": 118,
+      "cardalog": 74,
+      "pascard": 78,
+      "karda": 70
+    },
+    "output-datum-continuation": {
+      "cabol": 102,
+      "TOTAL": 375,
+      "adabasic": 63,
+      "cardalog": 86,
+      "pascard": 72,
+      "karda": 52
+    },
+    "state-threading": {
+      "karda": 5,
+      "TOTAL": 19,
+      "adabasic": 1,
+      "cardalog": 2,
+      "pascard": 11
+    },
+    "arithmetic-beyond-addsub": {
+      "pascard": 23,
+      "TOTAL": 77,
+      "adabasic": 16,
+      "cardalog": 21,
+      "karda": 8,
+      "cabol": 9
+    },
+    "redeemer-payload-binding": {
+      "adabasic": 74,
+      "TOTAL": 318,
+      "cardalog": 85,
+      "cabol": 44,
+      "pascard": 88,
+      "karda": 27
+    },
+    "loops-recursion": {
+      "adabasic": 35,
+      "TOTAL": 57,
+      "pascard": 6,
+      "cabol": 8,
+      "cardalog": 5,
+      "karda": 3
+    },
+    "withdrawals-rewarding": {
+      "cardalog": 39,
+      "TOTAL": 212,
+      "cabol": 33,
+      "pascard": 52,
+      "adabasic": 51,
+      "karda": 37
+    },
+    "validity-upper-bound": {
+      "adabasic": 31,
+      "TOTAL": 122,
+      "cabol": 9,
+      "cardalog": 26,
+      "karda": 28,
+      "pascard": 28
+    },
+    "crypto-beyond-sha-ed25519": {
+      "karda": 14,
+      "TOTAL": 62,
+      "pascard": 12,
+      "adabasic": 12,
+      "cabol": 13,
+      "cardalog": 11
+    },
+    "list-traversal": {
+      "cabol": 52,
+      "TOTAL": 122,
+      "adabasic": 16,
+      "cardalog": 20,
+      "pascard": 19,
+      "karda": 15
+    },
+    "mint-field-views": {
+      "cabol": 34,
+      "TOTAL": 213,
+      "cardalog": 58,
+      "karda": 52,
+      "adabasic": 37,
+      "pascard": 32
+    },
+    "map-operations": {
+      "karda": 7,
+      "TOTAL": 45,
+      "cardalog": 8,
+      "adabasic": 12,
+      "cabol": 11,
+      "pascard": 7
+    },
+    "datum-schema-products": {
+      "cardalog": 24,
+      "TOTAL": 24
+    },
+    "role-token-multisig-auth": {
+      "adabasic": 12,
+      "TOTAL": 30,
+      "pascard": 1,
+      "karda": 7,
+      "cardalog": 9,
+      "cabol": 1
+    },
+    "strict-upper-infinite-fences": {
+      "cardalog": 21,
+      "TOTAL": 108,
+      "karda": 21,
+      "cabol": 33,
+      "adabasic": 18,
+      "pascard": 15
+    },
+    "reference-input-access": {
+      "cabol": 22,
+      "TOTAL": 122,
+      "pascard": 24,
+      "adabasic": 30,
+      "karda": 17,
+      "cardalog": 29
+    },
+    "higher-order-callbacks": {
+      "cardalog": 8,
+      "TOTAL": 25,
+      "pascard": 5,
+      "adabasic": 6,
+      "karda": 3,
+      "cabol": 3
+    },
+    "positional-io-access": {
+      "pascard": 5,
+      "TOTAL": 37,
+      "cardalog": 14,
+      "adabasic": 2,
+      "karda": 9,
+      "cabol": 7
+    },
+    "bytestring-ops": {
+      "adabasic": 6,
+      "TOTAL": 15,
+      "pascard": 1,
+      "cabol": 2,
+      "cardalog": 4,
+      "karda": 2
+    },
+    "non-spending-purposes": {
+      "adabasic": 71,
+      "TOTAL": 297,
+      "cardalog": 63,
+      "karda": 65,
+      "pascard": 49,
+      "cabol": 49
+    }
+  }
+}
