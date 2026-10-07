@@ -129,4 +129,32 @@ step). Law recorded: no controller commits while a merge drain is active.
 | A1 | adabasic ABAS-E2101 (parser) | 3 | pending dispatch |
 | P1 | pascard PASC-E2001 + P5-E010 | 2 | pending dispatch |
 
-## Stages R2–RC, final gate — pending R1 merge drain
+## Stage R2 (lowering) — AUTHORING COMPLETE 2026-10-08, review wave gated
+
+3/3 lanes done (run dwfrun-1805e798; one controller ruling mid-flight:
+dwfq-1805e798-1 granted CO a scoped additive ACL amendment for the QR-era
+test asserting the very gate its WO orders closed — flipped to three
+value-level tests, failure set back to exactly the 17 base signatures):
+- **CO shipped** — IS [NOT] OMITTED lowers to a Constr-tag presence probe
+  (transform_expr.ml:2293/:2452); CEK truth table + located refusals;
+  residuals recorded (OCCURS DYNAMIC / OPTIONAL need src/common ADT
+  carriers — runtime fail-closed, register DON'Ts proposed).
+- **AD shipped** — initialized DIM lowers via basic_datum_module.ml
+  rewriting DIM …AS <Type> = Ctx.Datum into the WITH-DATUM shape with
+  mined-set records; E2285-E2289/E2218 located refusals; CU-133 compiles
+  end-to-end; 90 further .abas artifacts refuse past the DIM at their next
+  honest boundary (tallies recorded — R4-class follow-on surface).
+- **CL recorded-with-design** — CLOG-LOCKED-ROUTE closes per the R10 law:
+  the lock is design-self-sealing (checker state carries no Constr tags;
+  relation semantics live in hand ports); report-only diff carries the
+  joint L+T+S redesign (datum-module products pinning tags, per-relation
+  semantics table, locked_lowering stratum, sanctioned fixture-flip
+  conditions). Compile exit unchanged (1) — no stealth patch.
+
+Controller fixes from the wave: CLG-23 double-booking repaired
+(bc4de9f39 — L2B's rule header renumbered to CLG-24). Backlog:
+driver-d2/d3 route-timeout flakes are load-sensitive on this host and
+defeat the one-rerun law (suite is controller-owned — needs bound
+recalibration or a serialized-runner decision).
+
+## Stages R3–RC, final gate — pending R2 exit
