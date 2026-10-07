@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Apply R1 lane dispositions to the coverage ledger (scripted,
+commit-reasoned edits only — goal §0.7).
+
+Reads one or more <SLUG>-dispositions.json files from the campaign lanes
+dir, validates every entry against the residual rows (the 102 rows whose
+note carries an honest-residual marker), and flips each row to its terminal
+state:
+
+  accepted     -> state=accepted, parse_state=parsed-clean, parse_exit=0
+  recorded-gap -> state=recorded-gap (parse fields unchanged)
+
+Both carry the lane's sharpened note + provenance in the row's note field
+and stamp revision/date. Refuses: unknown rows, rows outside the
+disposition set, non-terminal dispositions, bare 'honest residual' notes,
+duplicate unit_ids across files, and any attempt to touch a
+non-honest-residual row. Atomic write (tmp + rename). --verify runs the
+route binary on every 'accepted' artifact and requires exit 0 (cabol/
+pascard/adabasic parse, karda/cardalog check — the HARNESS.md route table).
+"""
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[4]
+LEDGER = ROOT / "corpus-idiomatic/cardano-2026-08-29/coverage.jsonl"
+LANES = ROOT / "lode/language-family/residual-closure-2026-10-05/lanes"
+
+ROUTE = {"cabol": ("parse", "cabol"), "pascard": ("parse", "pascard"),
+         "adabasic": ("parse", "adabasic"), "karda": ("check", "karda"),
+         "cardalog": ("check", "cardalog")}
+EXT = {"cabol": "cabol", "pascard": "pascard", "adabasic": "abas",
+       "karda": "karda", "cardalog": "clog"}
+
+
+def route_exit(artifact: Path, language: str) -> int:
+    verb, binary = ROUTE[language]
+    r = subprocess.run(["direnv", "exec", ".", "dune", "exec", binary,
+                        "--", verb, str(artifact)],
+                       cwd=ROOT, capture_output=True, text=True)
+    return r.returncode
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dispositions", nargs="+",
+                    help="dispositions JSON file(s) under lanes/ (name or path)")
+    ap.add_argument("--verify", action="store_true",
+                    help="run the route on every accepted artifact (exit 0 required)")
+    ap.add_argument("--date", default=None, help="stamp date (default: today)")
+    args = ap.parse_args()
+
+    import datetime
+    stamp = args.date or datetime.date.today().isoformat()
+
+    rows = [json.loads(l) for l in LEDGER.read_text().splitlines() if l.strip()]
+    by_artifact = {r["artifact"]: r for r in rows}
+    residual = {a for a, r in by_artifact.items()
+                if "honest residual" in r.get("note", "")}
+    if len(residual) != 102:
+        print(f"NOTE: ledger carries {len(residual)} honest-residual rows "
+              "(previous stage flips applied)", file=sys.stderr)
+
+    flips = {}
+    for name in args.dispositions:
+        p = Path(name)
+        if not p.is_absolute():
+            p = LANES / name
+        if not p.exists():
+            print(f"ERROR: {p} not found", file=sys.stderr)
+            return 2
+        entries = json.loads(p.read_text())
+        if not isinstance(entries, list):
+            print(f"ERROR: {p} is not a JSON array", file=sys.stderr)
+            return 2
+        slug = p.name.split("-")[0].upper()
+        for e in entries:
+            for key in ("unit_id", "artifact", "disposition", "note", "provenance"):
+                if not e.get(key):
+                    print(f"ERROR: {p}: entry missing {key}: {e}", file=sys.stderr)
+                    return 2
+            if e["disposition"] not in ("accepted", "recorded-gap"):
+                print(f"ERROR: {p}: non-terminal disposition "
+                      f"{e['disposition']!r} for {e['unit_id']}", file=sys.stderr)
+                return 2
+            if "honest residual" in e["note"]:
+                print(f"ERROR: {p}: note still bare for {e['unit_id']}", file=sys.stderr)
+                return 2
+            art = e["artifact"]
+            if art not in by_artifact:
+                print(f"ERROR: {p}: unknown artifact {art}", file=sys.stderr)
+                return 2
+            if art not in residual:
+                print(f"ERROR: {p}: {art} is not a residual row "
+                      "(protection law: only the 102 flip)", file=sys.stderr)
+                return 2
+            if art in flips:
+                print(f"ERROR: duplicate disposition for {art}", file=sys.stderr)
+                return 2
+            flips[art] = (slug, e)
+
+    print(f"valid dispositions: {len(flips)} "
+          f"(accepted {sum(1 for _, e in flips.values() if e['disposition'] == 'accepted')}, "
+          f"recorded-gap {sum(1 for _, e in flips.values() if e['disposition'] == 'recorded-gap')})")
+
+    if args.verify:
+        bad = []
+        for art, (slug, e) in flips.items():
+            if e["disposition"] != "accepted":
+                continue
+            lang = by_artifact[art]["language"]
+            ec = route_exit(ROOT / art, lang)
+            mark = "ok" if ec == 0 else f"EXIT {ec}"
+            print(f"  verify {slug} {e['unit_id']}: {mark}")
+            if ec != 0:
+                bad.append((e["unit_id"], ec))
+        if bad:
+            print(f"GATE-FAIL: {len(bad)} accepted rows do not pass their route",
+                  file=sys.stderr)
+            return 3
+
+    for art, (slug, e) in flips.items():
+        r = by_artifact[art]
+        r["state"] = e["disposition"]
+        r["note"] = (f"R1 {slug} ({stamp}): {e['disposition']} — {e['note']} "
+                     f"| provenance: {e['provenance']}")
+        r["revision"] = f"{r.get('revision', '')} r1-{slug.lower()} ({stamp})".strip()
+        r["date"] = stamp
+        if e["disposition"] == "accepted":
+            r["parse_state"] = "parsed-clean"
+            r["parse_exit"] = "0"
+
+    tmp = tempfile.NamedTemporaryFile("w", dir=LEDGER.parent, delete=False)
+    for r in rows:
+        tmp.write(json.dumps(r, ensure_ascii=False) + "\n")
+    tmp.close()
+    LEDGER.replace(tmp.name)
+
+    from collections import Counter
+    print("ledger states now:", dict(Counter(r["state"] for r in rows)))
+    print("commit this flip with a per-lane reasoned message (goal §0.7)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
