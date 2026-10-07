@@ -1163,7 +1163,6 @@ let apply_headers (hs : hdr list) : header_prep =
   current_script_record := None;
   current_narrow_surface := None;
   current_locked := None;
-  eager_declared_purpose := None;
   narrow_script_count := 0;
   narrow_redeemer_count := 0;
   narrow_purpose := None;
@@ -1219,6 +1218,13 @@ let apply_headers (hs : hdr list) : header_prep =
           bounds := (name, max_len) :: !bounds)
     hs;
   let ordered_types = List.rev !types in
+  (* R3 mint wave: the body's mint-view requires gate on the declared
+     purpose. The header ACTIONS ran during the scan (setting the eager ref
+     for any purpose line); this restore runs in [program_prep] — after the
+     header list folds, before the body parses — so the ref always carries
+     THIS program's declared purpose when the body is read, purpose line
+     present or not. *)
+  eager_declared_purpose := !purpose;
   (* Typed datum binding: at most one, and its type must be a declared
      record. Headers come in any order, so this can only be checked once
      the whole header list is in. *)
