@@ -1168,3 +1168,59 @@ spend(
     Paid >= Price.
 ```
 
+### CLG-25 — CLOG-LOCKED-ROUTE lowering posture (recorded-with-design)
+
+residual-closure R2 lane CL (2026-10-08), reviewed ACCEPT, merged; renumbered CLG-24 (as drafted) → CLG-25 (bc4de9f39 moved the tail past the lane's fork). Appended to CLG-21's posture as drafted.
+
+**Amendment to CLG-21 (the route landing row).**
+
+**Lowering posture after R2 (residual-closure 2026-10-05, lane CL):**
+`cardalog compile` still refuses locked modules (`CLOG-LOCKED-ROUTE`,
+located at the skeleton line) — the gate closes recorded-with-design.
+The refusal is honest, not incidental: the datum constructor tags are
+not pinned by check (types only, CLOG-E3010; schema modules remain
+non-resolvable per CLG-15), and the imported relation registry's
+on-chain semantics exist only inside per-shape hand ports. The recorded
+redesign is mode-directed walk generation over the registry, staged as:
+(1) datum-module products pinning constructor tags + field types;
+(2) the 22-relation semantics table pinned per relation (validity
+infinite-bound rows, script-credential rows at pkh columns, OutputDatum
+variants, redeemer-tag source, own-script-hash derivation, at-script
+keying, traversal-bound lowering law); (3) the `locked_lowering`
+stratum in `src/cardalog/` on the `Residual_sc_fragment` legs + the
+`leaf_term` seam, with aggregates as folds (empty → 0/0) and the
+single-produce tightening enforced at lowering; (4) the sanctioned flip
+— locked fixtures compile (exit 1→0), the seven off-check pins flip for
+lowered modules, COMMON-LAWS mirrored at stage exit. Until stage (4),
+any claim that a locked-form artifact compiled is false (CLG-21 DON'T
+unchanged).
+
+Minimal DO example (the posture, unchanged — the fixture checks clean and
+records A6):
+
+```prolog
+:- module(family_vesting_claim, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+claim(script_context(TxInfo, _Redeemer,
+      spending_script(_TxOutRef, just(vesting_datum(Beneficiary, Deadline))))) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
+    From >= Deadline.
+```
+
+DON'T counter-examples (what this posture refuses):
+
+```prolog
+% DON'T: widen the compile route to locked modules without the schema
+% products — a lowerer that hard-codes vesting_datum's on-chain tag invents
+% a wire semantic no checker law or product pins (the accept-by-bypass
+% class this row records).
+% DON'T: read the recorded redesign as license to claim a locked module
+% "compiles" before stage (4) — compile still refuses (CLOG-LOCKED-ROUTE),
+% and artifacts remain accepted-pending-route (A6).
+```
+
