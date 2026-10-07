@@ -260,15 +260,43 @@ threshold_met(Count) :- count(present(_), Count), 2 <= Count.
 
 and (`examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog:22`):
 `…, sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, …`.
-**Caveat:** `count/2`/`sum/3` are attested only on the pre-lock example surface;
-the locked fixture itself demonstrates no aggregate form — an aggregate-bearing
-artifact notes its pending-route status in `LIMITATIONS.md` (A6).
+**Route status (L2a, residual-closure 2026-10-05):** the base
+`cardalog check` route carries the bounded aggregates on the locked
+module surface. The locked fixture itself still demonstrates no aggregate
+form; lowering remains accepted-pending-route (A6) — `cardalog compile`
+still refuses locked modules.
 **DON'T** write the dossier draft forms — `Count = count { Signer | … }`
 comprehensions, `value_sum{}`, `min/max`, `all/any`, `collect_set/collect_bag`,
 `set<payment_key_hash, max 16>`, `bag relation … max 64` (dossier 09 §8, §10).
 They are design working syntax, not locked surface — a needed-but-missing
 aggregate is a capability gap (CLG-15), and any enumeration needs an explicit
 bound (LD-D3 rejects "an enumeration without an explicit bound").
+
+**Amendment to CLG-11 (residual-closure R1 lane L2A, 2026-10-07).**
+**Check-route aggregate law (L2a).** The counted goal of
+`count(G, Total)` / `sum(G, Value, Total)` is an ordinary relation call in
+an aggregate-local scope: outer bindings flow in as filters, and G's own
+Out bindings never leak outward. `Total` (and the sum total) is a fresh
+named integer variable — never `_`, never already bound (`CLOG-E3019`) —
+except that it may be produced by the clause's own declared Out head
+variable (the FC03 producer shape). The exemption is **single-produce**:
+each declared Out head variable may be the result of at most one
+aggregate goal in the clause; a second aggregate producing into the same
+head variable is NOT sanctioned by this law. (Recorded laxity, R1 review:
+the current checker exempts head Out variables unconditionally
+(`src/cardalog/locked_surface.ml:1360`), so
+`twice(N) :- count(item(_), N), count(item(_), N).` checks clean today;
+nothing executes on this well-formedness route — compile still refuses
+locked modules (A6) — and the checker tightening to first-producer-only
+is routed to the lowering stage.) The `sum` value is a fresh variable
+occurring exactly once in G at an integer Out column (`CLOG-E3020`); an
+In or non-integer column refuses. Empty enumerations count zero and sum
+zero — each aggregate goal yields exactly one result (det). Aggregating
+over a relation defined by another aggregate rule refuses
+(`CLOG-E3021`); counted goals count as call edges for the acyclicity and
+traversal-bound gates; `count`/`sum` stay reserved against user
+definitions (`CLOG-E3006`), and the check manifest records every
+aggregate's goal, relation, and position.
 
 ### CLG-12 — Modes and determinism of user-defined relations: Prolog-shaped directives, never Mercury
 
