@@ -45,3 +45,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-cr
+
+## R1 K4 provenance
+
+- 2026-10-07 (lane K4, residual-closure R1): `.karda` datum read `datum`recipient` renamed to the imported record's declared field `datum`beneficiary` (same position-0 PubKeyHash slot; the installed CrowdfundDatumV1 record is the mined CU-011 canonical and this unit's own record names that position `recipient`) — fixes KARD-E2826 at line 158; banner module paragraph updated; `karda check` now exits 0.

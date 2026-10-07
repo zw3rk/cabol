@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlutusAppsUseCaseVesting | params: [Context] | body: [require; require; require; accept]
+
+## R1 K4 provenance
+
+- 2026-10-07 (lane K4, residual-closure R1): no artifact change — correct posture. The relocated keys `owner`/`tranche1Date`/`tranche2Date` are outside the installed VestingDatumV1 declared set {beneficiary, deadline}; the declared set has a single POSIXTime slot, so no field-name alignment can carry two distinct tranche fences (substituting `deadline` would silently re-write the policy), and the row is recorded-gap: KRD-06's located refusal stands, LIMITATIONS.md karda section sharpened with the blocking form and the unblocking controller decision.

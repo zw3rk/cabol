@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: MeshSwap | params: [Context] | body: [case]
+
+## R1 K4 provenance
+
+- 2026-10-07 (lane K4, residual-closure R1): no artifact change — correct posture. The Cancel guard's datum key `initiator` is outside the installed SwapDatumV1 declared set (the mined CU-056 12-field shape; the mesh shape is recorded only as an alternate with no field list pinned); no declared field can carry the signer-key slot, so the row is recorded-gap: KRD-06's located refusal stands, LIMITATIONS.md karda section sharpened with the blocking form and the unblocking controller decision.

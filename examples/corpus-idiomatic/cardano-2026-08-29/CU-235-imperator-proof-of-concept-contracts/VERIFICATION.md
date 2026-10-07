@@ -44,3 +44,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contra
+
+## R1 K4 provenance
+
+- 2026-10-07 (lane K4, residual-closure R1): `.karda` datum read `datum`pkh` renamed to the imported record's declared (and only) field `datum`beneficiary` (same position-0 PubKeyHash slot; the installed BeneficiaryDatumV1 record's shape_source cites this unit's record for the field name `beneficiary`) — fixes KARD-E2826 at line 81; banner deviation paragraph updated; `karda check` now exits 0.

@@ -47,10 +47,13 @@
 / Data in the validator's first ABI argument (the spending datum
 / position) and compares it to each signatory with data equality
 / (==d). The locked combinator fixes a required-Just datum of a
-/ declared constrType, so pkh travels as the single field `pkh of
+/ declared constrType, so pkh travels as the imported record's
+/ single declared field `beneficiary` of
 / BeneficiaryDatumV1.BeneficiaryDatum (constrType tag 0, field type
 / PlutusV3.PubKeyHash; resolved from the installed module set like
-/ the fixture's VestingDatumV1). A spend here additionally requires
+/ the fixture's VestingDatumV1 -- the installed record names the
+/ datum's one field beneficiary, the source's pkh argument is that
+/ field, R1 K4 alignment). A spend here additionally requires
 / that record-shaped datum on the spent UTxO, where the source
 / accepted any first-argument Data that data-equalled a signatory:
 / datum construction moves to the lock-up side, an instance/
@@ -64,7 +67,8 @@
 / require message. Net acceptance relation (KRD-17): identical to
 / the source on the signature predicate and strictly stronger on the
 / datum channel -- this artifact accepts exactly the spends whose
-/ required record datum carries a pkh field belonging to a
+/ required record datum carries the beneficiary field (the source's
+/ pkh) belonging to a
 / transaction signatory, where the source accepted exactly the spends
 / whose first ABI argument Data-equalled a signatory without
 / requiring a well-shaped present datum.
@@ -78,7 +82,7 @@ beneficiarySigLogic:{[tx;datum]
   / increments valid_sigs once per signatory data-equal to pkh and
   / rejects when valid_sigs <i 1): the beneficiary key hash must be
   / among the transaction signatories.
-  require["beneficiary sig missing";(datum`pkh) in tx`signatories];
+  require["beneficiary sig missing";(datum`beneficiary) in tx`signatories];
   1b
  };
 

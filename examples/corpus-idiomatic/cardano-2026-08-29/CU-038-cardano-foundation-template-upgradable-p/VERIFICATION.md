@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateUpgradableProxy | params: [Context] | body: [case]
+
+## R1 K4 provenance
+
+- 2026-10-07 (lane K4, residual-closure R1): `.karda` datum read `datum`owner` renamed to the imported record's declared field `datum`script_owner` (same position-1 PubKeyHash slot; the installed ProxyDatumV1 record is the mined CU-037 canonical whose recorded alternate names this position `owner`) — fixes KARD-E2826 at line 93; banner module paragraph updated to describe the installed record truthfully; `karda check` now exits 0.

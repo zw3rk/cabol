@@ -115,22 +115,23 @@
 
 / CrowdfundDatumV1 (the locked module form, resolved from the
 / installed module set like the fixture's VestingDatumV1) declares
-/ CrowdfundDatum as constrType tag 0 with the fields, in source
-/ order (CrowdfundState.hs:29-33): recipient of type PubKeyHash;
-/ goal of an arbitrary-precision integer type; deadline of type
-/ POSIXTime (the source's POSIX-millisecond clock; the Plutarch
-/ record carries it as a bare integer, CrowdfundState.hs:94); and
-/ wallets, the source datum's Map PubKeyHash Integer donor ledger,
-/ as a list of (PubKeyHash, integer) pairs (the CU-011 adjudicated
+/ CrowdfundDatum as constrType tag 0 with the fields, in declared
+/ order: beneficiary of type PubKeyHash; goal of an arbitrary-
+/ precision integer type; deadline of type POSIXTime (the source's
+/ POSIX-millisecond clock; the Plutarch record carries it as a
+/ bare integer, CrowdfundState.hs:94); and wallets, the source
+/ datum's Map PubKeyHash Integer donor ledger, as a list of
+/ (PubKeyHash, integer) pairs (the CU-011 adjudicated
 / list-of-pairs spelling). Only PubKeyHash and POSIXTime field
 / spellings are attested on the locked contract: the module record
 / owns the bare-integer and list-of-pairs spellings, and the gaps
 / are recorded in the lane limitations (the adjudicated
-/ CU-019/CU-144 FactoryDatumV1 convention). Module records are
-/ described per artifact (the CU-041/CU-164 VestingDatumV1
-/ precedent): the CU-011 sibling record under this module name
-/ carries beneficiary as its first field; this record follows the
-/ pinned source's recipient. goal and wallets are declared for
+/ CU-019/CU-144 FactoryDatumV1 convention). The installed record
+/ is the mined CU-011 canonical, whose first position this unit's
+/ own record names recipient (CrowdfundState.hs:29-33) -- the
+/ same PubKeyHash slot; this artifact reads that first position by
+/ its declared name beneficiary (R1 K4 alignment; the compiled
+/ read is field 0 either way). goal and wallets are declared for
 / datum-shape fidelity; no in-policy leg can read them (no pair
 / projection on this surface).
 
@@ -155,7 +156,7 @@ imports:`PlutusV3`CrowdfundDatumV1;
 crowdfundLogic:{[tx;datum]
   / Crowdfund.hs:254-256 -- the recipient signs (pmustBeSignedBy,
   / the complete checked signatory list).
-  require["unauthorized";(datum`recipient) in tx`signatories];
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
   / Crowdfund.hs:257-258 -- pnot (pmustStartBeforeTimeout): the tx
   / starts at or after the datum deadline; the source helper's
   / negated strict < fixes the inclusive >= over the effective

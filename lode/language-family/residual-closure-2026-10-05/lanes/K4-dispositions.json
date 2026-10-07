@@ -1,0 +1,65 @@
+[
+  {
+    "unit_id": "CU-038-cardano-foundation-template-upgradable-p",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.karda",
+    "disposition": "accepted",
+    "note": "Route exit 0 (karda check re-run 2026-10-07). Datum key `owner` renamed to the imported record's declared field `script_owner` — the same position-1 PubKeyHash slot: the installed ProxyDatumV1 record (mined CU-037 canonical) declares script_pointer/script_owner, and its alternates entry records this unit's naming (logicHash/owner) as the same two-position shape. Datum reads compile by field index, so wire semantics are unchanged; the KRD-10 membership law is untouched.",
+    "provenance": ".karda: datum`owner -> datum`script_owner (line 93); banner module paragraph rewritten to describe the installed record truthfully (positions script_pointer/script_owner, alternate naming recorded). VERIFICATION.md: '## R1 K4 provenance' appended."
+  },
+  {
+    "unit_id": "CU-041-cardano-foundation-template-vesting-aike",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.karda",
+    "disposition": "accepted",
+    "note": "Route exit 0 (karda check re-run 2026-10-07). Datum key `lock_until` renamed to the declared field `deadline` — the same unlock-time POSIXTime slot on the fixture-attested VestingDatumV1 canonical {beneficiary: PubKeyHash; deadline: POSIXTime}; the source's lock_until is that slot under its own three-field recorded shape. The KRD-16 vodka valid_after strict `>` is preserved verbatim (the rule's pinned content); only the key spelling aligns to the declared record per KRD-06.",
+    "provenance": ".karda: datum`lock_until -> datum`deadline (line 44); banner mapping paragraph updated to state the declared-field alignment. VERIFICATION.md: '## R1 K4 provenance' appended."
+  },
+  {
+    "unit_id": "CU-043-sundaeswap-v3-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.karda",
+    "disposition": "recorded-gap",
+    "note": "Artifact stays refused (KARD-E2826 line 300, byte-identical 2026-10-07 re-run): the market-open require names datum key `marketOpen` (the pool's POSIX-ms open timestamp, pool.ak:26; banner field 7 of 8), outside the installed PoolDatumV1 declared set {identifier, assets, circulatingLp, bidFeesPer10Thousand, askFeesPer10Thousand, feeManager} — the mined record itself leaves positions 7/8 unnamed ('per source, not separately named'). No declared field carries a POSIXTime open-timestamp slot; renaming to any declared field would substitute a different policy slot. Unblocking stage: a queued controller decision extending the mined module set (src/family_datums/, outside every lane's ACL) to name the recorded 7th/8th positions. The KRD-06 located refusal is correct — no fallback, no silent omission.",
+    "provenance": "no artifact change — correct posture; LIMITATIONS.md karda section sharpened (R1 K4 terminal-state bullet), VERIFICATION.md '## R1 K4 provenance' appended."
+  },
+  {
+    "unit_id": "CU-057-fluidswaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.karda",
+    "disposition": "recorded-gap",
+    "note": "Artifact stays refused (KARD-E2826 line 117, byte-identical 2026-10-07 re-run): both Cancel legs read relocated keys `deadline` and `owner_ada_pubkey_hash` (the KRD-19(3) parameter relocation, banner swap.ak:13-17 order), outside the installed SwapDatumV1 declared set (the mined CU-056 12-field shape beacon_id..expiration); FluidSwapDatumV1 is name-resolvable but shape-unrecorded (empty constructor list). No installed module declares either key, and no declared field can carry either policy slot (the signer key is no byte field of the CU-056 shape; the Option expiration is not the deadline fence). Unblocking stage: a queued controller decision extending the mined module set with this unit's recorded two-field relocation shape {owner_ada_pubkey_hash: PubKeyHash; deadline: POSIXTime}.",
+    "provenance": "no artifact change — correct posture; LIMITATIONS.md karda section sharpened (R1 K4 terminal-state bullet), VERIFICATION.md '## R1 K4 provenance' appended."
+  },
+  {
+    "unit_id": "CU-097-mesh-swap",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.karda",
+    "disposition": "recorded-gap",
+    "note": "Artifact stays refused (KARD-E2826 line 88, byte-identical 2026-10-07 re-run): the Cancel guard reads datum key `initiator` (the mesh datum's Address field, narrowed to PubKeyHash per the banner relocation), outside the installed SwapDatumV1 declared set (mined CU-056 12-field shape) — the mesh shape is recorded only as the module's alternate with 'no separate field list pinned', and no installed module declares `initiator`. Unblocking stage: a queued controller decision extending the mined module set with the mesh SwapDatum shape mined from this unit's banner {initiator: PubKeyHash; to_provide; to_receive}.",
+    "provenance": "no artifact change — correct posture; LIMITATIONS.md karda section sharpened (R1 K4 terminal-state bullet), VERIFICATION.md '## R1 K4 provenance' appended."
+  },
+  {
+    "unit_id": "CU-154-plutus-apps-use-case-vesting",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.karda",
+    "disposition": "recorded-gap",
+    "note": "Artifact stays refused (KARD-E2826 line 108, byte-identical 2026-10-07 re-run): the policy reads relocated keys `owner`, `tranche1Date`, `tranche2Date` (the banner's three-field KRD-19(3) relocation record, Vesting.hs:84-97 flattened order), outside the installed VestingDatumV1 declared set {beneficiary: PubKeyHash; deadline: POSIXTime}. The declared set holds exactly one POSIXTime slot, so no field-name alignment can carry two distinct tranche fences — substituting `deadline` for either tranche date would silently re-write the policy, and `owner` does not positionally correspond to the banner's field 3. Unblocking stage: a queued controller decision extending the mined module set with a per-unit VestingParams relocation shape {tranche1Date: POSIXTime; tranche2Date: POSIXTime; owner: PubKeyHash}.",
+    "provenance": "no artifact change — correct posture; LIMITATIONS.md karda section sharpened (R1 K4 terminal-state bullet), VERIFICATION.md '## R1 K4 provenance' appended."
+  },
+  {
+    "unit_id": "CU-163-plinth-plutarch-comparison-crowdfund-spe",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.karda",
+    "disposition": "accepted",
+    "note": "Route exit 0 (karda check re-run 2026-10-07). Datum key `recipient` renamed to the declared field `beneficiary` — the same position-0 PubKeyHash slot: the installed CrowdfundDatumV1 record is the mined CU-011 canonical, and this unit's own record names that position `recipient` (the module's recorded collision). Compiled read is field 0 either way; the >= deadline fence and membership law are untouched.",
+    "provenance": ".karda: datum`recipient -> datum`beneficiary (line 158); banner module paragraph rewritten (declared order, collision recorded, alignment stated). VERIFICATION.md: '## R1 K4 provenance' appended."
+  },
+  {
+    "unit_id": "CU-211-pebble-linear-vesting",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda",
+    "disposition": "accepted",
+    "note": "Route exit 0 (karda check re-run 2026-10-07). The import is retargeted from VestingDatumV1 — the two-field fixture record {beneficiary, deadline}, which declares neither field the policy reads beyond beneficiary — to the installed VestingV1 record, mined from this unit's own clog sibling record and declaring this contract's five-field Vesting state {beneficiary, start, end, total, claimed}; the combinator type reference becomes VestingV1.vesting (the record's declared constructor). The `datum`start` fence text is unchanged; start is typed integer in the record and PosixTime>integer is the sanctioned integer-family ordering. This is the alignment the class card directs — the artifact now reads only declared fields of the imported record — not a checker relaxation.",
+    "provenance": ".karda: imports:`PlutusV3`VestingDatumV1 -> imports:`PlutusV3`VestingV1; spendingValidator[ VestingDatumV1.VestingDatum -> VestingV1.vesting; banner module paragraph rewritten for the installed record (integer field typing, alignment paragraph added). VERIFICATION.md: '## R1 K4 provenance' appended."
+  },
+  {
+    "unit_id": "CU-235-imperator-proof-of-concept-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.karda",
+    "disposition": "accepted",
+    "note": "Route exit 0 (karda check re-run 2026-10-07). Datum key `pkh` renamed to the record's single declared field `beneficiary` (position 0, PubKeyHash) — the installed BeneficiaryDatumV1 record's shape_source cites this very unit's record for the field name `beneficiary`, so the artifact had drifted from its own mined record. Compiled read is field 0 either way.",
+    "provenance": ".karda: datum`pkh -> datum`beneficiary (line 81); banner deviation paragraph and net-relation sentence updated. VERIFICATION.md: '## R1 K4 provenance' appended."
+  }
+]

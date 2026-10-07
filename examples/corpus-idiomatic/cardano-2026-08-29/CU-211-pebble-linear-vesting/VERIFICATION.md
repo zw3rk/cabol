@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PebbleLinearVesting | params: [Context] | body: [require; require; accept]
+
+## R1 K4 provenance
+
+- 2026-10-07 (lane K4, residual-closure R1): `.karda` import retargeted from `VestingDatumV1` (two-field fixture record: {beneficiary, deadline}) to the installed `VestingV1` record — mined from this unit's own clog sibling record, declaring this contract's five-field Vesting state {beneficiary, start, end, total, claimed} — so the policy's `datum`start` read names a declared field; combinator type reference updated to `VestingV1.vesting`; banner module paragraph corrected (start/end/total/claimed typed integer in the record; integer-family ordering vs the PosixTime validity view) — fixes KARD-E2826 at line 108; `karda check` now exits 0.
