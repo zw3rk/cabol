@@ -45,11 +45,16 @@
 '   Contexts.scala:15) — so under the surface's Ctx.ValidityStart
 '   (closed t' -> t', open t' -> t' + 1 ms, LD-A3) every finite
 '   arm reduces to Ctx.ValidityStart > t, and its negation to
-'   Ctx.ValidityStart <= t. The guard below spells that negation
-'   exactly with sanctioned forms: reject when the validity start
-'   is already past the deadline; the deadline instant itself
-'   still wins. (< would be one tick strict on the deadline
-'   instant; <= has no instance on this surface.)
+'   Ctx.ValidityStart <= t. The flat REQUIRE guard below spells
+'   that negation exactly: reject when the validity start is
+'   already past the deadline; the deadline instant itself still
+'   wins (< would be one tick strict on the deadline instant).
+'   Residual-closure R1 A1 spelling note: this leg was an
+'   ELSE-less IF-guard REJECT, which the route refuses (the
+'   parser's block IF requires ELSE, ABAS-E2101); the negation
+'   is now the flat REQUIRE line itself — the ABA-27 skeleton's
+'   flat-guard form — with the same acceptance relation (the
+'   dropped REJECT message text carried no policy).
 ' - Timeout (:149, :152): the owner signature and the strict
 '   post-deadline fence are both fully expressible; the arm below
 '   is exact.
@@ -145,9 +150,7 @@ VALIDATOR PriceBet
             ' passed (:108; the exact negation of the strict
             ' isEntirelyAfter reduction, grounding above).
             REQUIRE BetState.Player IN Ctx.Signers
-            IF Ctx.ValidityStart > BetState.Deadline THEN
-                REJECT "deadline passed"
-            END IF
+            REQUIRE Ctx.ValidityStart <= BetState.Deadline
             ' Not enforceable here: the oracle reference input at
             ' the Win index (:110), its script-credential match
             ' against oracleScriptHash (:111-115), the one-shot
