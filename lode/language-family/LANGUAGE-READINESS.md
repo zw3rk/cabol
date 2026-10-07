@@ -1,5 +1,22 @@
 # Language readiness matrix (living)
 
+> **RESIDUAL-CLOSURE R3 wave 1 (2026-10-08, MINTING landed):** the
+> minting purpose is sanctioned + implemented in ALL FIVE languages
+> (goal §0.3 first tranche complete): cabol CBL-39 (boundary verified
+> live + the wrong-purpose CURRENT-* spellings now refuse located instead
+> of dying as a mislabeled compiler bug), pascard PAS-11 amended (the
+> era-clause route's first no-operand dotted require MintsExactlyOne() +
+> AuthoritySpent decode, per-form gated), adabasic ABA-31 (MINTING
+> CONTEXT sanctioned; three own-policy mint-view legs lowered end-to-end;
+> ABA-20 row amended), karda KRD-27 (the goal's two-step order: tx[mint]
+> value view then the mintingValidator combinator with datum-declared
+> policy id; KRD-15(2) minting half retired), cardalog CLG-26 (reserved
+> minting-head relations on the CLG-22 idiom; compile stays
+> CLOG-LOCKED-ROUTE per CLG-25). Wave-1 sweep 770/770 HOLD. Reviews:
+> 5 ACCEPT after MP's disclosure-only fix round. Remaining in R3: the
+> CERTIFYING/VOTING/PROPOSING wave.
+
+
 > **RESIDUAL-CLOSURE R2 (2026-10-08, stage landed):** all three lowering
 > gates at terminal states. CO SHIPPED — cabol `IS [NOT] OMITTED` lowers
 > (nested/deeper optionals probe the Maybe Constr tag; SPENDING payload
