@@ -24,6 +24,11 @@ interface ReviewVerdict {
 const CTRL = "/Users/angerman/Projects/zw3rk/cabol";
 const CAMP = "lode/language-family/residual-closure-2026-10-05";
 const INTEGRATION = "integration/corpus-idiomatic-translation-20260917";
+/** The R0 baseline commit all 12 lane worktrees forked from. A lane whose
+ *  merge-base with the integration branch is NOT this commit has merged
+ *  foreign history into its branch — its diff range is not reviewable as
+ *  "the lane's commits only" and the review is operational-REJECTed. */
+const FORK_BASE = "c28eeb4ee044e34706779015c5a73eda0e7ca6da";
 
 const LANE_IDS: Array<{ id: string; slug: string; lang: string; wo: string }> = [
   { id: "K1", slug: "k1", lang: "karda.md", wo: "WO-K1.md" },
@@ -60,13 +65,13 @@ function reviewPrompt(lane: { id: string; slug: string; wo: string; lang: string
     `Review dimensions (all four, with evidence):`,
     `A. Law compliance — the diff touches ONLY the WO's ACL paths plus the report, the dispositions file, and your dossier. The AMENDED protection law governs: the lane's OWN row artifacts under examples/corpus-idiomatic/cardano-2026-08-29/ are rewritable (each touched unit gets a provenance note under a lane-keyed heading \`## R1 ${lane.id} provenance\` in its VERIFICATION.md); anything else under examples/ or corpus-idiomatic/ touched by the diff is REJECT-grade. The five locked fixtures keep bytes AND route exits (all five PASS their routes at this campaign's base — run the COMMON-LAWS fixture check yourself and quote digests/exits). No attribution trailers (git log); no push; the 516 accepted rows untouched (diff an artifact you do not own = REJECT).`,
     `B. Terminal-state correctness — for EVERY row in the dispositions file:`,
-    `   - disposition accepted: run the route on the artifact yourself (cabol/pascard/adabasic \`parse\`, karda/cardalog \`check\` — DUNE_CACHE=enabled direnv exec . dune exec <lang> -- <verb> <artifact> in the worktree); exit 0 required, and the rewrite must PRESERVE the contract's semantic intent — compare against the original (git -C ${wt} show ${anchor}:<artifact-path>): a rewrite that parses by DELETING the failing validation logic is a forced flip (REJECT-grade); a faithful re-expression in the sanctioned spelling is the deliverable. Provenance note present under the lane-keyed heading.`,
+    `   - disposition accepted: run the route on the artifact yourself (cabol/pascard/adabasic \`parse\`, karda/cardalog \`check\` — DUNE_CACHE=enabled direnv exec . dune exec <lang> -- <verb> <artifact> in the worktree); exit 0 required, and the rewrite must PRESERVE the contract's semantic intent — compare against the original (git -C ${wt} show ${anchor}:<repo-relative-artifact-path>; some ledger rows carry ABSOLUTE artifact paths — strip the worktree prefix so git show resolves); a rewrite that parses by DELETING the failing validation logic is a forced flip (REJECT-grade); a faithful re-expression in the sanctioned spelling is the deliverable. Provenance note present under the lane-keyed heading.`,
     `   - disposition recorded-gap: the artifact still refuses (route exit 1, located diagnostic) and the note names the EXACT blocking form (a class/construct + the register row or campaign stage that owns it) — a diagnostic dump, a bare "honest residual", or a vague "unsupported" is NOT terminal and is a finding.`,
     `   - the dispositions file matches the report and the diff (no row claimed accepted that the diff doesn't re-express; no touched row left out of the file).`,
     `C. Implementation correctness (lanes that shipped surface — e.g. aggregate relations, the int_of_string defect fix): read the full code diff. Fail-closed on malformed data, exact-position diagnostics, no silent acceptances, existing tests extended never weakened (git diff on test files must show additions, not reductions). For the defect lane: the compiler must never crash on source text — test the exact literal, the boundaries, and the located refusal/Z-parse semantics.`,
     `D. Test quality + honesty — value-level tests for new surface (concrete-case semantics, not structural smoke), the language-scoped test dir green (RUN it: DUNE_CACHE=enabled direnv exec . dune test -j 1 <language scope> in the worktree; record the tail). The report and dispositions are MANDATORY deliverables — missing = REJECT-grade. Admitted limitations are acceptable when genuinely true and scoped; hidden ones (found in the diff but not reported) are REJECT-grade. A plainly recorded correct posture PASSES review; a forced flip NEVER does.`,
     ``,
-    `Then write your dossier at ${wt}/lode/critical-review/residual-closure-r1/${lane.slug}/REVIEW.md containing: verdict, numbered findings each with file:line evidence and severity (blocking / minor), the checks you ran with output tails, and the reviewer identity line "reviewer: GLM-5.3 (residual-closure r1 lane review, fresh context)". Commit ONLY that file on the lane branch (plain commit message, no attribution trailers): git -C ${wt} add lode/critical-review/residual-closure-r1/${lane.slug}/REVIEW.md && git -C ${wt} commit -m "residual-closure(r1): ${lane.id} lane review — <verdict>".`,
+    `Then write your dossier at ${wt}/lode/critical-review/residual-closure-r1/${lane.slug}/REVIEW.md. The dossier's FIRST content line must be exactly \`verdict: ACCEPT\` / \`verdict: REVISE\` / \`verdict: REJECT\` (the controller's merge gate parses that line mechanically — a prose-only verdict fails the gate). Below it: numbered findings each with file:line evidence and severity (blocking / minor), the checks you ran with output tails, and the reviewer identity line "reviewer: GLM-5.3 (residual-closure r1 lane review, fresh context)". Commit ONLY that file on the lane branch (plain commit message, no attribution trailers): git -C ${wt} add lode/critical-review/residual-closure-r1/${lane.slug}/REVIEW.md && git -C ${wt} commit -m "residual-closure(r1): ${lane.id} lane review — <verdict>".`,
     ``,
     `Return the typed ReviewVerdict (lane "${lane.id}", verdict, findings, evidence, dossierPath, summary). If the worktree or diff is missing/empty, verdict REJECT with the operational evidence.`,
   ].join("\n");
@@ -90,14 +95,16 @@ const settled = await Promise.allSettled(
     const count = await world.run("git", ["-C", wt, "rev-list", "--count", `${INTEGRATION}..HEAD`]);
     const anchor = base.exitCode === 0 ? base.stdout.trim() : "";
     const laneCommits = count.exitCode === 0 ? parseInt(count.stdout.trim(), 10) || 0 : 0;
-    if (anchor === "" || laneCommits === 0) {
+    if (anchor === "" || laneCommits === 0 || anchor !== FORK_BASE) {
       const verdict: ReviewVerdict = {
         lane: lane.id,
         verdict: "REJECT",
-        findings: [`operational: no reviewable diff (anchor=${anchor || "unresolved"}, commits=${laneCommits})`],
+        findings: [anchor !== FORK_BASE && anchor !== ""
+          ? `operational: lane branch carries foreign history (merge-base ${anchor.slice(0, 12)} != fork commit ${FORK_BASE.slice(0, 12)}; commits=${laneCommits}) — the diff range is not "the lane's commits only"`
+          : `operational: no reviewable diff (anchor=${anchor || "unresolved"}, commits=${laneCommits})`],
         evidence: [`merge-base exit ${base.exitCode}: ${base.stderr.trim()}`, `rev-list exit ${count.exitCode}: ${count.stdout.trim()}`],
         dossierPath: "",
-        summary: "Nothing to review — the lane left no commits on its branch.",
+        summary: "Nothing to review at a well-formed diff range — controller re-dispatches after correcting the branch.",
       };
       report({ lane: lane.id, verdict: "REJECT", summary: verdict.summary }, "r1-review-board");
       return verdict;
@@ -137,19 +144,30 @@ const verdicts = await Promise.all(
       dossierPath: "",
       summary: "Reviewer session failed before returning a verdict; re-dispatch this lane's review.",
     };
-    // Deterministic dossier check: an ACCEPT/REVISE without a dossier committed
-    // at the canonical path is not a verdict the controller can act on.
+    // Deterministic dossier check: an ACCEPT/REVISE without a dossier
+    // committed at the canonical path is not a verdict the controller can
+    // act on — and the dossier AT HEAD must carry the same verdict line the
+    // reviewer returned (guards against a stale round-1 dossier satisfying
+    // an existence-only check on a re-run).
     if (base.verdict !== "REJECT") {
       const canonical = `lode/critical-review/residual-closure-r1/${lane.slug}/REVIEW.md`;
       const landed = await world.run("git", [
         "-C", worktreeOf(lane.slug), "log", "--oneline", "-1", "--", canonical,
       ]);
-      const ok = landed.exitCode === 0 && landed.stdout.trim() !== "";
-      if (!ok || base.dossierPath === "") {
+      const shown = await world.run("git", [
+        "-C", worktreeOf(lane.slug), "show", `HEAD:${canonical}`,
+      ]);
+      const m = shown.stdout.match(/^\s*(?:##+\s+)?\**verdict\**\s*[:\-]?\s*\**(ACCEPT|REVISE|REJECT)/im);
+      const dossierVerdict = m?.[1] ?? "";
+      const ok = landed.exitCode === 0 && landed.stdout.trim() !== "" && shown.exitCode === 0;
+      if (!ok || base.dossierPath === "" || dossierVerdict !== base.verdict) {
         return { ...base, verdict: "REJECT" as const,
-          findings: [...base.findings, base.dossierPath === ""
-            ? "operational: verdict returned without a dossierPath"
-            : "operational: dossier not committed at the canonical path on the lane branch"],
+          findings: [...base.findings,
+            base.dossierPath === ""
+              ? "operational: verdict returned without a dossierPath"
+              : !ok
+                ? "operational: dossier not committed at the canonical path on the lane branch"
+                : `operational: dossier-at-HEAD verdict line (${dossierVerdict || "none parsed"}) does not match the returned verdict (${base.verdict}) — stale dossier or uncommitted round`],
           summary: `${base.summary} [downgraded: dossier gate]` };
       }
     }

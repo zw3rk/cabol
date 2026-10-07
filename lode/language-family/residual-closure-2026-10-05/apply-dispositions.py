@@ -20,27 +20,29 @@ pascard/adabasic parse, karda/cardalog check — the HARNESS.md route table).
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 LEDGER = ROOT / "corpus-idiomatic/cardano-2026-08-29/coverage.jsonl"
 LANES = ROOT / "lode/language-family/residual-closure-2026-10-05/lanes"
 
 ROUTE = {"cabol": ("parse", "cabol"), "pascard": ("parse", "pascard"),
          "adabasic": ("parse", "adabasic"), "karda": ("check", "karda"),
          "cardalog": ("check", "cardalog")}
-EXT = {"cabol": "cabol", "pascard": "pascard", "adabasic": "abas",
-       "karda": "karda", "cardalog": "clog"}
+def pathlib_exists(path: str) -> bool:
+    return Path(path).exists()
 
 
 def route_exit(artifact: Path, language: str) -> int:
     verb, binary = ROUTE[language]
     r = subprocess.run(["direnv", "exec", ".", "dune", "exec", binary,
                         "--", verb, str(artifact)],
-                       cwd=ROOT, capture_output=True, text=True)
+                       cwd=ROOT, capture_output=True, text=True,
+                       env={**os.environ, "DUNE_CACHE": "enabled"})
     return r.returncode
 
 
@@ -93,6 +95,11 @@ def main() -> int:
             if art not in by_artifact:
                 print(f"ERROR: {p}: unknown artifact {art}", file=sys.stderr)
                 return 2
+            if e["unit_id"] != by_artifact[art]["unit_id"]:
+                print(f"ERROR: {p}: unit_id {e['unit_id']!r} does not match "
+                      f"the ledger row for {art} "
+                      f"({by_artifact[art]['unit_id']!r})", file=sys.stderr)
+                return 2
             if art not in residual:
                 print(f"ERROR: {p}: {art} is not a residual row "
                       "(protection law: only the 102 flip)", file=sys.stderr)
@@ -131,13 +138,25 @@ def main() -> int:
         r["date"] = stamp
         if e["disposition"] == "accepted":
             r["parse_state"] = "parsed-clean"
-            r["parse_exit"] = "0"
+            r["parse_exit"] = 0
 
+    mode = LEDGER.stat().st_mode & 0o777
     tmp = tempfile.NamedTemporaryFile("w", dir=LEDGER.parent, delete=False)
-    for r in rows:
-        tmp.write(json.dumps(r, ensure_ascii=False) + "\n")
-    tmp.close()
-    LEDGER.replace(tmp.name)
+    try:
+        for r in rows:
+            tmp.write(json.dumps(r) + "\n")  # default ensure_ascii matches the ledger writer
+        tmp.close()
+        os.chmod(tmp.name, mode)
+        # os.replace(src, dst): move the tmp ONTO the ledger path. (Do NOT
+        # write LEDGER.replace(tmp.name) — Path.replace renames the LEDGER
+        # to tmp's path, the reverse direction.)
+        os.replace(tmp.name, LEDGER)
+    except BaseException:
+        if not tmp.closed:
+            tmp.close()
+        if pathlib_exists(tmp.name):
+            os.unlink(tmp.name)
+        raise
 
     from collections import Counter
     print("ledger states now:", dict(Counter(r["state"] for r in rows)))
