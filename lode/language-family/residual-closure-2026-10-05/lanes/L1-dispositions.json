@@ -1,0 +1,100 @@
+[
+  {
+    "unit_id": "CU-018-cardano-foundation-template-escrow-scalu",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — expression arithmetic inside comparison operands (the A + B comparison class) plus the aggregate class. The Pay leg's mirrored exact-total spelling TotalToSeller >= EscrowAmount + InitializationAmount / EscrowAmount + InitializationAmount >= TotalToSeller has no locked-module spelling: the LC2 lexer refuses `+` (src/cardalog/syntax.ml:459) and the locked comparison grammar takes a single variable or integer operand per side (src/cardalog/locked_surface.ml:482-485,527-547); CLG-21's DON'T list records expression arithmetic (`a + b`) as a located pending-route refusal (CLG-15). Both operands are config_v1 config/4 datum fields, so the class card's helper-fact decomposition (precomputed constant fence) cannot apply — the fence varies per datum. The Pay/Refund legs additionally ride the count/2 and sum/3 aggregates, which the check route refuses (src/cardalog/locked_surface.ml:512) until lane L2a's aggregate landing: a /tmp control with only the two `+` comparisons removed still refuses at the first count goal (179:5), so route exit 0 is unreachable for this row at this stage under any sanctioned spelling. Dropping an operand is the recorded fail-open class (CLG-16; CLG-17(c) reserves documented fail-open for no-op-ish legs). Unblocked by: the queued controller arithmetic-routing decision for the locked route (the LC2 mirror of the M-L mul/div/mod typed-route amendment, refused at src/cardalog/locked_surface.ml:518) plus L2a's count/sum landing.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-023-cardano-foundation-template-lottery-aike",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — expression arithmetic inside a comparison operand (the A + B comparison class). The Timeout2 grace clock From > EndReveal + Delta (source lottery.ak:111, the vodka valid_after strict reading over the sum fence per CLG-16) has no locked-module spelling: the LC2 lexer refuses `+` (src/cardalog/syntax.ml:459) and locked comparisons take single variable/integer operands (src/cardalog/locked_surface.ml:482-485,527-547); CLG-21 records expression arithmetic as a located pending-route refusal (CLG-15). Both operands are lottery_datum/8 datum fields, so the class card's helper-fact decomposition (precomputed constant fence) cannot apply. Verified sole blocker: a /tmp control reducing the comparison to From > EndReveal exits 0 — but that drops the anti-grinding grace, the recorded one-tick-plus fail-open class (CLG-16 DON'T), so the faithful spelled form stays pending the queued controller arithmetic-routing decision for the locked route (the LC2 mirror of the M-L mul/div/mod typed-route amendment, refused at src/cardalog/locked_surface.ml:518).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-039-cardano-foundation-template-vault-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — expression arithmetic inside a comparison operand (the A + B comparison class). The FINALIZE cool-down clock From > WaitTime + LockTime (source vault.ak:78, the vodka valid_after strict reading per CLG-16; the repo's own driver states the same fence, vault.py:428-430) has no locked-module spelling: the LC2 lexer refuses `+` (src/cardalog/syntax.ml:459) and locked comparisons take single variable/integer operands (src/cardalog/locked_surface.ml:482-485,527-547); CLG-21 records expression arithmetic as a located pending-route refusal (CLG-15). WaitTime is the clauseless vault_wait_time/1 deployment placeholder (CLG-19.3, no fabricated literals) and LockTime a vault_datum/1 datum field, so the class card's helper-fact decomposition (precomputed constant fence) cannot apply — the fence varies with the spent datum. Verified sole blocker: a /tmp control reducing the comparison to From > LockTime exits 0 — but that drops the deployment cool-down, a load-bearing time-lock and the recorded fail-open class (CLG-16 DON'T), so the faithful spelled form stays pending the queued controller arithmetic-routing decision for the locked route (the LC2 mirror of the M-L mul/div/mod typed-route amendment, refused at src/cardalog/locked_surface.ml:518).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-169-marlowe-example-zero-coupon-bond",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (2 code occurrences: From < 1929587625000, From < 1961123625000): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-170-marlowe-example-escrow",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-170-marlowe-example-escrow/CU-170-marlowe-example-escrow.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (7 code occurrences over the POSIX-ms fences 1929587625000, 1961123625000, 1992659625000, 2024195625000): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-171-marlowe-example-contract-for-difference",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (4 code occurrences over the POSIX-ms fences 1929587625000, 1961123625000, 2024195625000, 2087267625000): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-172-marlowe-example-atomic-swap",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-172-marlowe-example-atomic-swap/CU-172-marlowe-example-atomic-swap.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (2 code occurrences: From < 1929587625000, From < 1961123625000): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-174-marlowe-example-escrow-with-collateral",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (7 code occurrences over the POSIX-ms fences 1929587625000, 1961123625000, 1992659625000, 2024195625000, 2055731625000): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-175-marlowe-example-guaranteed-coupon-bond",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/CU-175-marlowe-example-guaranteed-coupon-bond.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (5 code occurrences over the POSIX-ms fences 1929587625000, 1961123625000, 1992659625000, 2024195625000, 2055731625000): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-176-marlowe-example-cfd-with-oracle",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (4 code occurrences over the POSIX-ms fences 1929587625000, 1961123625000, 2024195625000, 2087267625000): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-181-marlowe-example",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (14 code occurrences over the datum-variable fences IssueFence, FaceFence, Settles, BarIssueFence, BarFaceFence, BarSettles): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-182-marlowe-example-financial-swap",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (2 code occurrences: From < 1929587625000, From < 1961123625000): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-183-marlowe-example-zero-coupon-bond-variant",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < t (2 code occurrences over the datum-variable fences LoanTimeout, RepayTimeout): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparisons to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-204-vesting",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — the strict-upper validity fence From < Deadline (1 code occurrence, datum-variable fence): the LC2 lexer refuses bare `<` (src/cardalog/syntax.ml:403) and no accepted spelling exists on the check route — the typed route's `<`-is-invalid contract is pinned by test/cardalog/test_comparison_goal.ml:96-101 and routing `<` is the queued controller decision recorded in the CLG-21 register row. Verified sole blocker: a /tmp control masking only the strict `<` comparison to `<=` exits 0, so inclusive >=/<= and strict-lower From > t carry the rest of the artifact; masking to `<=` is itself the recorded one-tick fail-open class (CLG-16), never a sanctioned rewrite. The LC2 relation registry also lacks the typed route's CLG-20 tx_validity_strict_before/1 strict-upper mirror (src/cardalog/locked_surface.ml:669-672). Unblocked by: the queued controller `<`-routing decision (or landing the strict-before relation).",
+    "provenance": "no artifact change — correct posture"
+  }
+]
