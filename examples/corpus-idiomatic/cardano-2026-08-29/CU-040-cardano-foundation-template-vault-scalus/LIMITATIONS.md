@@ -47,9 +47,9 @@ Lane uncertainties for the reviewer: Record corrections (review round 1, R-2/F-2
 - Finalize leg omits entire-vault-is-spent (line 150, own-input lovelace == amount): no own-input value relation on the locked surface — under-drains accepted, net weaker.
 - Finalize leg omits no-return-to-vault (lines 152-153): no script-output enumeration and no negation on the locked surface — net weaker.
 - Deposit ADA-only check (withoutLovelace.isZero, line 89) has no value/token relation — subsumed by the leg's fail-closure.
-- Status enum rendered as status_idle/status_pending nullary constructors inside imported vault_datum_v1; enum-typed datum fields are unattested — A6 accepted-pending-route.
+- Status enum rendered as status_idle/status_pending nullary constructors inside imported vault_datum_v1; enum-typed datum fields are unattested on the locked fixture — the check route accepts the form (re-gated at the L2A HEAD, exit 0); lowering remains accepted-pending-route (A6).
 - The imported module name vault_datum_v1 coincides with sibling CU-039's vault_datum_v1 (vault_datum/1, LockTime-only); the contracts differ in arity and content; controller reconciliation when schema products land.
-- Pre-lock pending-route constructs used: tx_redeemer_constr/1, tx_output/2, count/2, sum/3, tx_validity_strict_after/1 — artifact is accepted-pending-route (A6).
+- Pre-lock pending-route constructs used: tx_redeemer_constr/1, tx_output/2, count/2, sum/3, tx_validity_strict_after/1 — all five are route-carried on the locked check route (CLG-21 + the L2A aggregate landing, residual-closure 2026-10-05); the artifact checks with exit 0. Lowering remains accepted-pending-route (A6).
 - Fixture's traversal_bound/2 omitted: no clause consults tx_signer/2 (the source finalize leg signs nothing); an unused bound is a located error (LD-D2).
 - The count/2 and sum/3 enumerations of tx_output/2 carry no contract-level traversal_bound/2: LD-D2 sanctions a structural bound only for signatories_of(1) resolving to tx_signer/2, and no bound spelling for tx_output/2 exists at base (the product resolves the bound internally); inventing one is forbidden (CLG-15).
 - LD-D3 Prolog-shaped directive declarations used for five local helpers — authority-sanctioned supplemental forms, not fixture-attested (CLG-12).

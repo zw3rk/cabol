@@ -33,8 +33,8 @@ Lane uncertainties for the reviewer: Parse/compile intentionally not run (lane l
 - Validator parameter MultiSig (signatories list + minNumSignatures integer) has no locked construct; rendered as declared deployment relations multisig_signer/1 + min_num_signatures/1 with values fixed at deployment and no fabricated literals (CU-019 disposition, CLG-19.3).
 - As written (no deployment facts) the entry accepts no context; for any instantiated deployment (S, M) the acceptance relation equals the source's count check — neither weaker nor stronger (CLG-17 net-relation sentence in header).
 - traceIfFalse diagnostic text "not enough signatures" (source :65) has no attested relation; rejection is ordinary clause failure — the message is dropped.
-- count/2 aggregate is attested only on the pre-lock example surface (FC03:13) — pending-route on the locked surface (CLG-11 caveat).
-- Accepted-pending-route per A6: locked forms; `dune exec cardalog -- check` was NOT run (ask forbids builds/parsers; controller verifies) — HARNESS.md baseline 2026-09-22 shows the route rejects the locked surface anyway.
+- count/2 aggregate is route-carried on the locked check route since the L2A aggregate landing (residual-closure 2026-10-05); the FC03:13 CLG-11 caveat is closed on this route.
+- `dune exec cardalog -- check` accepts the locked module surface (CLG-21; re-gated at the L2A HEAD, exit 0 — see VERIFICATION); lowering remains accepted-pending-route per A6 (`cardalog compile` still refuses locked modules, CLOG-LOCKED-ROUTE).
 - Off-chain PAB legs (contract loop :58-59, lock :80-86, unlock :90-100 incl. UTxO selection and mustBeSignedBy tx assembly) have no on-chain locked-surface counterpart and are untranslated (CU-148 precedent).
 - Source states no validity-interval constraint, so none is added (no CLG-16 time-fence helper present in this source).
 

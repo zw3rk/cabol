@@ -62,10 +62,12 @@
 % attested relation on this surface; rejection is ordinary clause failure
 % (LD-D1).
 %
-% count/2 is attested only on the pre-lock example surface (FC03:13,
-% CLG-11 caveat). Locked-form artifact: accepted-pending-route per A6 —
-% today's check route still rejects the locked fixture surface (style
-% guide read-first item 1, HARNESS.md baseline 2026-09-22).
+% count/2 is route-carried on the locked check route since the L2A
+% aggregate landing (residual-closure 2026-10-05; the FC03:13 CLG-11
+% caveat is closed on this route). `cardalog check` accepts the locked
+% module surface (CLG-21 route landing); lowering remains
+% accepted-pending-route per A6 — `cardalog compile` still refuses locked
+% modules (CLOG-LOCKED-ROUTE).
 
 :- module(cu144_plutus_apps_use_case_multisig, [multisig_spend/1]).
 :- use_module(cardano_plutus_v3).

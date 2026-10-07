@@ -26,8 +26,9 @@
 % satisfied Signature sub-scripts, so the cardalog form counts solutions
 % of owner_signed/2 - wallet_owner facts meeting the imported tx_signer/2
 % membership relation (CLG-06) - against the threshold (FC03 count idiom,
-% CLG-11). count/2 is attested only on the pre-lock surface, so this
-% aggregate is pending-route on the locked surface.
+% CLG-11). count/2 is route-carried on the locked check route since the
+% L2A aggregate landing (residual-closure 2026-10-05); lowering remains
+% accepted-pending-route (A6).
 %
 % owners/required are MultiSigWallet constructor parameters with no
 % literal anywhere in the source, so the three pkh/1 facts and the
