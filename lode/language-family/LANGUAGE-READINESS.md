@@ -1,5 +1,23 @@
 # Language readiness matrix (living)
 
+> **RESIDUAL-CLOSURE R1 (2026-10-07, stage landed):** the 102 gap-closure
+> route residuals are at terminal states 98/102 (45 rows re-expressed to
+> `accepted` with route-verified exits, 53 `recorded-gap` with sharpened
+> notes naming the exact blocking form + unblocking stage); the remaining 4
+> cardalog aggregate rows ride L2A's fix round. Compiler surface moved
+> three times, all reviewed ACCEPT: karda exact-canonical module resolution
+> (case-colliding siblings no longer shadow, K3), cardalog bounded
+> aggregates `count/2`+`sum/3` on the CHECK route (L2A — compile stays
+> CLOG-LOCKED-ROUTE, R2 owns lowering), cabol located integer-literal-range
+> refusals (the CU-130 `int_of_string` crash is fixed; ±(2^62−1) with
+> bignum composition via COMPUTE). Registers extended at stage exit:
+> KRD-24..26, CBL-36..38, CLG-23..24, ABA-29, amendments KRD-14/16,
+> CBL-17, ABA-11, PAS-11, CLG-21. Boundary sweep 770/770 HOLD.
+> Open into R2: CLOG-LOCKED-ROUTE lowering, cabol IS OMITTED lowering,
+> adabasic initialized DIM; R3 purposes (karda minting leg first); R4
+> census classes; RC corpus closure (H-3 apply, register-collision
+> renumber audit, CC-0125).
+
 > **GAP-CLOSURE 2026-10-03 goal CLOSED (2026-10-05, HEAD dc16389fb):** all
 > P0–P3 backlog items shipped or recorded-deferred across 41 lanes
 > (W1 9, W2 21, Q-R 5, W3 6); 770/770 boundary HOLD; 516 corpus rows

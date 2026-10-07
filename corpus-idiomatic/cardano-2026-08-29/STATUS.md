@@ -633,3 +633,18 @@ values; 18/18 wave commits inside the three campaign roots); T-27 disposition re
   rows incl. CC-0061/0062, CC-0114-17, CC-0133, CC-0160-67, CC-0208, CC-0213, CC-0226/0227, CC-0235-37).
 - T-25 wording/taxonomy items (Marlowe attribution scope; `deferred-license-unrecorded*` labels).
 - W1 scaling decision (20-40 units per wave) after the T-17 whole-pilot review and the pilot report.
+
+## Residual-closure R1 (2026-10-07) — 98/102 residuals terminal
+
+Stage R1 of `RESIDUAL-CLOSURE-2026-10-05.goal`: 12 lanes (Flash workers,
+GLM-5.3 fresh-context reviews, 10 ACCEPT round-1 + K1 round-2 after the
+controller-side ledger-key normalization, L2A in fix round), merged serially
+with full gates (770-row sweep HOLD at every language scope). Scripted
+ledger flip with per-row route verification: **45 rows → `accepted`**
+(route exit 0), **53 rows → `recorded-gap`** (sharpened notes naming the
+exact blocking form — class + register row + unblocking stage; no bare
+"honest residual" notes remain). 4 cardalog aggregate rows pending L2A.
+Artifacts re-expressed with per-row provenance under lane-keyed
+`## R1 <SLUG> provenance` headings. Register tails: KRD-26, CBL-38,
+CLG-24, ABA-29, PAS-24 (PAS-11 amended). Boundary sweep at stage exit:
+770 HOLD / 0 IMPROVE / 0 REGRESS.
