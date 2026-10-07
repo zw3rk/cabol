@@ -193,6 +193,30 @@ redeclare datum shapes inline in the artifact —
 (``FC05-vault-claim-cancel/karda/port.karda:6-8``) is pre-lock plan-route
 declaration syntax, not the locked module form.
 
+**Amendment to KRD-14 (residual-closure R1 lane K3, 2026-10-07).**
+
+**KRD-14 amendment (residual-closure lane K3, 2026-10-07): module
+resolution prefers the exact canonical spelling.** DO: spell the imported
+datum module exactly as the installed module set canonically names it —
+the census spelling of the unit's own mined module. The checker resolves
+an exact canonical CamelCase/snake spelling to its own constrType records
+first and falls back to the case-insensitive either-spelling lookup, so
+two case-colliding CamelCase siblings in the mined set
+(`MultiSigDatumV1`/`MultisigDatumV1`,
+`HoloLockerStateV1`/`HololockerStateV1`) each resolve to their own
+record instead of the data-order first match shadowing the other.
+DO (CU-061, route-verified):
+`imports:`PlutusV3`MultisigDatumV1;` …
+`compiledValidator:PlutusV3.spendingValidator[MultisigDatumV1.MultisigDatum; policy];`
+DON'T: use a case variant to reach a sibling module's shape — under the
+canonical `MultisigDatumV1` spelling the sibling's constructor name
+refuses located (`MultisigDatumV1.MultiSigDatum` → `KARD-E2830 … the
+module's constrType records declare MultisigDatum`), and an undeclared
+type never guesses a wire shape (KRD-14). Where NO module records the
+shape (name-resolvable, shape-unrecorded), the reference stays refused
+and the row records the gap — provisioning lands in the module set
+(controller-owned), never inline in the artifact (KRD-22 DON'T).
+
 **KRD-15 — Expressibility gaps of the locked surface (record, never invent).**
 The locked fixture + authority sanction only: q
 bindings/lambdas/application, symbol-key lookup and index-at-depth, membership,
@@ -288,6 +312,11 @@ corpus's own off-chain drivers, which state the strict requirement in terms
 lockShortSlot", `lockShortSlot + 1`;
 `vesting/offchain/pycardano/vesting.py:452,474` "validity_start must be
 strictly after lock_until_slot (valid_after check)").
+
+**Amendment to KRD-16 (residual-closure R1 lane K4, 2026-10-07).** In the CU-041 DO example, the datum key
+reads `datum\`deadline\` (the declared VestingDatumV1 spelling of the
+unlock-time slot; the source names it lock_until — KRD-26 alignment); the
+pinned strict `>` is unchanged.
 
 **KRD-17 — Posture ladder for inexpressible legs.** When a source policy leg
 cannot be expressed on this surface, take the highest rung of the ladder and
@@ -893,5 +922,133 @@ the gap, KRD-17); or apply both purpose combinators in one artifact
 **Amendment to KRD-15(2).** The non-Spending purposes row narrows:
 `rewardingValidator` is sanctioned (this rule); the row's remainder —
 minting, certifying, voting, proposing combinators — stands as recorded.
+
+---
+
+residual-closure R1 lane K1 (2026-10-07), reviewed ACCEPT, merged; KRD-24 as drafted.
+
+**KRD-24 — The library-only module posture.** A source module that
+declares NO on-chain endpoint (a pattern/utility library: no validator,
+no policy, no script purpose of any kind) translates as pure
+helper-lambda records only: no `imports:` line is fabricated for it, no
+purpose combinator is applied, and no `exportValidator` registration is
+written. The route's `KARD-E2832` refusal of such an artifact is the
+SANCTIONED RECORD of the posture, not a lane failure: KRD-17's
+no-export rung records the gap in the unit's LIMITATIONS — for a
+library the net relation is "deploys nothing; accepts nothing and
+rejects nothing; neither weaker nor stronger, the source defines no
+endpoint" — and the posture is regression-pinned by a test asserting
+the refusal.
+
+DO (the library shape; helpers as records, no endpoint):
+
+```
+/ purpose: none (library module -- no validator or script purpose in source)
+transferScopeCovers:{[proofNodeIndices;ownRegistryNodeIdx]
+  coveredCount:+/ownRegistryNodeIdx=proofNodeIndices;
+  coveredCount>=1
+ };
+```
+
+DON'T: fabricate a purpose combinator for a library (a
+`spendingValidator` registration invents an entry and a required-Just
+datum the source does not declare — the CU-084/CU-160 ground); state
+"none" by surrogate (a threshold or membership over live context data
+teaches a condition where the source states none — KRD-10's DON'T); or
+read this rule as license to weaken the four-part law for
+endpoint-bearing modules — `KARD-E2832` remains the law for any
+artifact whose SOURCE declares an endpoint this surface can state: a
+no-export posture on a statable endpoint records a gap, it never checks
+green.
+
+residual-closure R1 lane K2 (2026-10-07), reviewed ACCEPT, merged; renumbered KRD-24 (as drafted) → KRD-25.
+
+**KRD-25 — Code-less (records-only) artifacts refuse fail-closed; the
+no-export family never checks green.** A `.karda` artifact whose significant
+(non-comment) source is empty — a pure gap-recording artifact — is owned by
+no route: the locked q-surface gate, the narrowing and script-argument
+splits, and the canonical parser all decline it, and the vector-legs
+fallback scans zero non-comment lines and refuses fail-closed `KARD-E2400`
+(`karda vector: empty`, EOF span — the single producer of that message,
+`src/karda/surface.ml:445-450`; a code-bearing artifact can never produce
+it). This is the upstream half of KRD-22's no-export law ("it records the
+gap in LIMITATIONS, it does not check green"): a code-bearing no-export
+artifact refuses `KARD-E2832`; a code-less one refuses `KARD-E2400` at
+route selection. DO: keep a wholly-inexpressible row comment-only with the
+full contract-as-prose header (the CU-084/CU-086/CU-201 disposition family),
+and verify it by the recorded refusal — diagnostic code and first stderr
+line — never by exiting green. DON'T: expect `karda check` to pass a
+comment-only artifact or file its refusal as a route bug (the fail-closed
+is the posture working); classify a `KARD-E2400` row as the R4
+list-traversal class — the vector-empty refusal is decided before any
+operand exists, and list-shaped operands in code-bearing artifacts refuse
+at parse/type level (KARD-E2801 on the symbol-vector spelling, KARD-E2822
+on the attested vector-leg shape), never `vector: empty`; or trim an
+inexpressible leg into a purpose-swapping surrogate to clear the route.
+
+Minimal DO (a records-only artifact, verified by its refusal):
+
+```
+/ unit-id: CU-086-parameter-validation
+/ ... provenance header ...
+/ Mapping: the source declares no validator entry ... nothing is exported.
+(whole file comments; `karda check` exits 1, `karda vector: empty` — the recorded evidence)
+```
+
+DON'T (forcing the route green by fabricating an entry the source does not
+have):
+
+```
+compiledValidator:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;
+  claimLogic];                                   / purpose swap: the source is
+PlutusV3.exportValidator[`compiledValidator;     / minting/library — forbidden
+  compiledValidator];
+```
+
+residual-closure R1 lane K4 (2026-10-07), reviewed ACCEPT, merged; renumbered KRD-24 (as drafted) → KRD-26; its one-line KRD-16 amendment is applied in the KRD-16 section above.
+
+**KRD-26 — Datum reads name the imported record's declared fields
+(alignment doctrine).** A symbol-key datum read resolves against the
+imported module's declared field set (KRD-06); an artifact whose policy
+reads a key the record does not declare is aligned, never silenced: the
+sanctioned fixes are (a) renaming the read to the declared name of the SAME
+record position with the same type — datum reads compile by field index, so
+a same-position rename is wire-equivalent (the compiled read is
+`LDatumField(index, …)`; positions come from the mined record's ordered
+field list, and a unit whose record names a position differently is the
+module's recorded `alternates` entry, citable evidence for the alignment);
+(b) re-targeting the `imports:` line to ANOTHER INSTALLED module that
+actually declares the field — sanctioned when that module was mined from
+the SAME unit's records (its `shape_source` cites the unit), and the
+combinator then names that module's declared constructor; (c) otherwise the
+row records the gap: the field, the full declared set it misses, and the
+unblocking stage — extending the mined module set is a CONTROLLER decision
+(`src/family_datums/` is outside every FE lane's ACL). DON'T: rename a read
+to a declared field of a different slot (a POSIX deadline slot is not a
+vesting start; a byte beacon field is not a signer key — the substitution
+compiles and silently re-writes the policy); inline-declare a datum shape
+(KRD-14); or treat the census row (which module an artifact imported at
+mining time) as a restriction on which installed module an artifact may
+import.
+
+DO (CU-163, the position-0 rename; CU-211, the same-unit import re-target):
+
+```
+imports:`PlutusV3`CrowdfundDatumV1;        / declares beneficiary: PubKeyHash
+require["unauthorized";(datum`beneficiary) in tx`signatories];
+
+imports:`PlutusV3`VestingV1;               / this unit's own mined state record
+compiledValidator:PlutusV3.spendingValidator[ VestingV1.vesting; vestingLogic ];
+```
+
+DON'T (the slot substitution — compiles, wrong policy):
+
+```
+imports:`PlutusV3`VestingDatumV1;          / declares {beneficiary; deadline} only
+require["claim before vesting start";tx[`validity;`from]>datum`deadline];
+/ refused by honesty, not by the checker: reads the deadline slot as the
+/ vesting start — a declared field is not thereby THIS field (KRD-06 law
+/ extended from keys to slots; the unknown-key refusal itself stays)
+```
 
 ---

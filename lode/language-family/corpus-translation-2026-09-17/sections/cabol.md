@@ -182,6 +182,21 @@ membership scan where one VALIDATE applies. (Aggregates like N-of-M
 thresholds are the exception: FC03's `CONTAINS` + counted `PERFORM` is the
 canonical pattern.)
 
+**Amendment to CBL-17 (residual-closure R1 lane C1, 2026-10-07).**
+
+The membership condition's left operand spells the signatory list as
+the bare declared identifier (resolved hierarchically through the
+tagged LINKAGE): `IF SIGNATORY CONTAINS <pkh>`. The OF-qualified
+spelling (`IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS …`) is
+not a word-form and never parses. DO (CU-017:159):
+`IF SIGNATORY CONTAINS AC-INITIATOR OR SIGNATORY CONTAINS AC-RECIPIENT`.
+DON'T: qualify the CONTAINS left operand, or replace a disjunctive or
+inverted signer policy with stacked `VALIDATE SIGNATURE` guards
+(conjunction-only, reject-on-absent) — a disjunction spells as the
+membership condition, an N-of-M aggregate as CONTAINS + counted
+PERFORM (FC03), and signed-⇒-reject as the membership condition under
+REJECT.
+
 **CBL-18 — Deadlines are `PIC S9(18) COMP-5` (POSIX ms) checked with
 `VALIDATE TIME-RANGE`.** Canonical DO (FC01:41, FC06:56):
 `VALIDATE TIME-RANGE IS AFTER DEADLINE.`; locked qualified form DO
@@ -983,5 +998,108 @@ zero reward, but the policy should test presence explicitly); or read
 the withdrawals view by hand-rolled `DATA-FIELD` walks over `TX-INFO
 FIELD-INDEX WITHDRAWALS` (a Map, not a list — the probes own the
 UnMapData fold; the positional walk faults).
+
+---
+
+### CD-cabol proposal (CBL-36 as drafted)
+
+residual-closure R1 lane CD (2026-10-07), reviewed ACCEPT, merged; CBL-36 as drafted.
+
+---
+
+**CBL-36 — Integer literal range: ±(2^62-1); overflow is a located
+refusal, never a crash.** CABOL integer literals (decimal digit runs,
+optional `_` separators, optional `-` in literal position) must denote
+a value between -4611686018427387903 and 4611686018427387903
+(±(2^62-1), the 63-bit integer path's bound). A literal beyond the
+bound is refused at the literal with a located
+`[CABOL-LEXICAL-ERROR]` diagnostic that names the digit run and the
+boundary (before 2026-10-07 the compiler crashed with a bare
+`int_of_string` — the CU-130 defect). The picture repetition count in
+`PIC X(9(…))`-style clauses is bounded by the same rule (located
+transform refusal). Values beyond the range are carried as data — read
+from a datum/redeemer operand (runtime UPLC integers are unbounded) —
+or composed arithmetically from in-range literals: runtime
+`addInteger`/`multiplyInteger` are exact bignums, so
+`COMPUTE WS-BIG = 4611686018427387903 * 2 + 1` holds 2^63-1 exactly.
+The declared PIC width does not clamp or wrap an over-wide literal
+(`S9(18)` stores what it is given; width honesty is the program's
+duty, cf. the CBL-22 arithmetic-width note).
+
+DO (Spectrum Finance maxLqCap, source value 0x7fffffffffffffff):
+
+```cobol
+      * exact 2^63-1 at runtime from in-range literals:
+       COMPUTE WS-MAX-LQ-CAP = 4611686018427387903 * 2 + 1.
+```
+
+DON'T: `MOVE 9223372036854775807 TO WS-MAX-LQ-CAP` (located refusal —
+and a compiler crash before the CU-130 fix); `PIC X(99999999999999999999)`
+(located refusal — repetition counts obey the same bound); expecting a
+narrow `PIC` to truncate a wide literal into range.
+
+### C2-cabol proposal (renumbered CBL-36 → CBL-37)
+
+residual-closure R1 lane C2 (2026-10-07), reviewed ACCEPT, merged; renumbered CBL-36 (as drafted) → CBL-37.
+
+---
+
+**CBL-37 — Deep records continue the canonical family; level numbers are
+column-sensitive.** A record deeper than four levels MUST spell its levels
+in the canonical identity family continued past 15: `01/05/10/15/20/25`
+(depths 1–6; `20`/`25` are real level tokens). The integer spellings
+`02..06` cannot express depth ≥ 5: `05`/`06` desugar back onto Level05/
+Level10 (the 02/03 token values), so a 04-parented 05 child is refused
+with PARSE-041 (CBL-33 stands) and the fix is re-leveling the whole record
+into the identity family, never re-nesting. Separately, a level number
+lexes as a level token only when it STARTS before column 20 of its line;
+past col 19 the lexeme falls through to INTEGER_LITERAL, where only
+2–6 are legal (anything else — including `20`/`25` — is refused with a
+located PARSE-042). Indent deep records so every level number starts
+before col 20 (e.g. cols 17/19 for depth 5/6).
+
+DO (parses exit 0 at HEAD; shape from CU-103 after this lane):
+
+```cobol
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 POOL-DATUM     USAGE DATA TAG 0 OPTIONAL.
+                15 IM-POOL-PARAMS USAGE DATA TAG 0.
+                   20 TOKEN-A     USAGE DATA. *> opaque
+                   20 POOL-LP-TOKEN USAGE DATA TAG 0.
+                      25 LP-POLICY PIC X(28) USAGE BYTE-STRING.
+```
+
+DON'T: extend the 01/02/03/04 integer family with `05`/`06` for deeper
+levels (04 parent, 05 child — PARSE-041, located); park a deep level
+number at column 20 or beyond (`25` there is INTEGER_LITERAL 25 —
+PARSE-042, located); or "fix" either refusal by re-nesting the record —
+the tree the source integers express is the contract.
+
+### C1 proposal (b) (renumbered CBL-36 → CBL-38)
+
+residual-closure R1 lane C1 (2026-10-07), reviewed ACCEPT, merged; renumbered CBL-36 (as drafted) → CBL-38. C1's proposal (a) is applied as an amendment in the CBL-17 section above.
+
+---
+
+**CBL-38 — INSPECT consumption censuses name a
+non-reserved FIELD-INDEX-pinned target.**
+
+The outRef consumption census (`the authorising UTxO is among the
+spent inputs`) is the FC04 tally: `INSPECT <inputs-field>
+TALLYING <counter> FOR <select-utxo-ref>.` where <inputs-field> is
+the declared TxInInfo list — a name that must not collide with a
+reserved token (`TX-INPUT` is reserved, lexer.mll:300) and carries
+`FIELD-INDEX INPUTS` so the lowering extracts the txInfo field
+directly (CBL-11; a rename without FIELD-INDEX fails CPS
+well-formedness with a free variable). The tally projects each
+TxInInfo's field 0 and compares with the SELECT UTXO-REFERENCE
+binding (GAP-H8). DO (CU-201 after R1 C1):
+`03 TX-INPUTS FIELD-INDEX INPUTS USAGE DATA OCCURS DYNAMIC. *> inputs`
+/ `INSPECT TX-INPUTS TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.`
+DON'T: `INSPECT TX-INPUT …` (reserved word — located syntax error at
+the token), an INSPECT target without its FIELD-INDEX pin, or
+restating the census with `count-tx-inputs-at-script` (counts inputs
+at a script address — a different predicate).
 
 ---

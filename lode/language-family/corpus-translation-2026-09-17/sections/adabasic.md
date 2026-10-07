@@ -184,6 +184,28 @@ authority law: omitting `ELSE` continues after `END IF` (LD-A4). DON'T:
 single-line `IF c THEN ACCEPT` without `END IF`, statement packing with `:`,
 or line numbers / `GOTO`-style control (rejected heritage, dossier 08 §3.2).
 
+**Amendment to ABA-11 (residual-closure R1 lane A1, 2026-10-07).**
+
+**Route note (2026-10-07, residual-closure R1 lane A1).** On the current
+route the block IF's ELSE is mandatory: an ELSE-less block
+`IF c THEN … END IF` is refused with located `ABAS-E2101` ("IF requires
+ELSE before END IF"; `src/adabasic/syntax_parser.ml:709-712`). A leg
+whose meaning is "reject when c" therefore spells its exact negation as
+a flat REQUIRE line (ABA-27 skeleton) — one comparison operator flip,
+not a block. DO (CU-028 `.abas`, the Win deadline leg; CU-204's
+`REQUIRE Ctx.ValidityStart < …` is the REQUIRE-position precedent):
+
+```basic
+REQUIRE Ctx.ValidityStart <= BetState.Deadline
+```
+
+DON'T: keep the ELSE-less IF-guard spelling from the pre-route corpus
+generations (`IF Ctx.ValidityStart > BetState.Deadline THEN REJECT "…"
+END IF` — route-refused); weaken the leg by dropping it (a dropped fence
+is a silent acceptance); or flip the operator the wrong way (`<` is one
+tick strict on the boundary instant where the pinned reduction is
+inclusive).
+
 **ABA-12 — Redeemer choice is `SELECT CASE … END SELECT` with explicit
 totality.** DO (authority-sanctioned supplemental form, LD-A4):
 
@@ -902,5 +924,36 @@ outside REQUIRE position or under a non-REWARDING purpose (the other
 routes refuse them with their own located diagnostics); or leaving a leg's
 failure direction implicit — the pubkey probe rejects on a script
 credential, it does not skip it.
+
+---
+
+residual-closure R1 lane A1 (2026-10-07), reviewed ACCEPT, merged; ABA-29 as drafted. The lane's Proposal 1 is applied as an amendment in the ABA-11 section above.
+
+**ABA-29 — Names never collide with a keyword: keywords are
+case-insensitive, so `End`, `Accept`, `Type`, `In`, `Case`, `List`, …
+cannot appear as a datum field after a dot, a CASE arm label, or a local
+name.** The lexer classifies a keyword spelling in any case as the
+keyword (ABA-18's case-insensitivity law; `keyword End`/`keyword Accept`
+in `src/adabasic/syntax.ml`), so `ContractDatum.End` leaves the field
+position without an identifier (`ABAS-E2101` "expected an identifier")
+and `CASE Accept` leaves the label position without an identifier
+literal (`ABAS-E2101` "CASE expects an integer, boolean, or string
+literal"). Disambiguate with a distinguishing word, keeping ABA-17's
+shapes: compound PascalCase labels are the house form (CU-017
+`RecipientDeposit/CancelTrade/CompleteTrade`). DO (CU-132, CU-212,
+residual-closure R1 lane A1):
+
+```basic
+REQUIRE Ctx.ValidityStart >= ContractDatum.EndBy
+        CASE AcceptTrade
+```
+
+DON'T: a bare keyword-colliding field or label (`ContractDatum.End`,
+`CASE Accept` — both route-refused); a rename that changes which datum
+field or redeemer arm a leg reads (renames are spelling-only and must be
+disclosed in the artifact's schema note, VERIFICATION provenance, and
+LIMITATIONS); or re-spelling the *source's* name in place of the
+stand-in schema's (the datum module is a stand-in until schema products
+resolve — keep the mapping note accurate).
 
 ---

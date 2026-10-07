@@ -1167,3 +1167,41 @@ do not spell the no-operand form without its parens
 (`Context.RewardCredIsPubKey` alone is a parse error).
 
 ---
+
+residual-closure R1 lane P1 (2026-10-07), reviewed ACCEPT, merged; existing PAS-11 row amended, no new number (as drafted).
+
+### PAS-11 (amended — route split and TxId operand law)
+
+**DO** — spell the FC04 mint idiom (`require
+Context.Tx.AuthoritySpent(<64-hex>, <index>);` + `require
+Context.Tx.MintsExactlyOne();`) only in files whose shell has **no era
+clause** (PAS-17 shells 1–2, Canonical_v2 route, `purpose minting`).
+A minting policy needs no `plutus v3` line: FC04 is the exemplar. The
+era-clause (locked-grammar) route's require lattice has no mint-view
+forms until the mint wave lands; a minting leg spelled there refuses at
+parse.
+
+**DON'T** — a mint-view require under an era clause; and never pad or
+fabricate the `AuthoritySpent` TxId to satisfy the exactly-64-hex
+decode: a source TxId that is not 32 bytes (a placeholder) has no
+honest spelling on this surface — preserve it verbatim in the
+provenance header, keep the leg spelled in the artifact, and record the
+gap (the row stays refused rather than re-pointed at invented bytes).
+The one-shot pinned-input leg is never dropped as "fail-open": it is a
+real constraint, not a no-op-ish accept (PAS-19).
+
+DO example (`examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard`,
+no era clause, parses):
+
+```pascard
+  require Context.Tx.AuthoritySpent("1111111111111111111111111111111111111111111111111111111111111111", 0);
+  require Context.Tx.MintsExactlyOne();
+```
+
+DON'T counter-example: the same legs in an era-clause shell refuse
+(`plutus v3` routes to the locked grammar → `[PASC-E2001]`), and
+zero-padding a short source TxId
+(`AuthoritySpent("000…000abc123", 0)`) fabricates a value the source
+does not pin — both recorded, never written.
+
+---

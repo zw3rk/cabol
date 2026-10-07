@@ -914,10 +914,10 @@ final `CLOG-LOCKED-ROUTE` refusal (A6), so never claim a locked-form
 artifact "compiled" until the lowering route lands. DON'T call a declared
 `::in` deployment relation with a fresh variable to produce its value
 (the CU-136/CU-212 class — `CLOG-E3009`; declare the producer `::out`,
-LD-D3), and DON'T expect `not/1`, `count`/`sum`, `mul`/`div`/`mod`,
+LD-D3 — or bind the variable from the context head before the goal; both
+sanctioned fixes and their mode law are CLG-24), and DON'T expect `not/1`, `count`/`sum`, `mul`/`div`/`mod`,
 expression arithmetic (`a + b`), `<`, or non-spending purposes — compound
-constructors (`minting_script(…)`) or bare atoms (`minting`, `certifying`,
-…; both are located `CLOG-E3007` on the purpose position) — to check; each
+constructors (`minting_script(…)`) or bare atoms (`minting`, `certifying`,…; both are located `CLOG-E3007` on the purpose position) — to check; each
 is still a located refusal on this route (pending-route, CLG-15), most
 notably the CLG-16 `< t` strict-upper mirror, which 11 corpus rows
 (Marlowe family, CU-204) currently cannot spell through the route because
@@ -1017,3 +1017,126 @@ using the family are `accepted-pending-route` (A6).
 ````
 
 — XR-cardalog lane worker (GLM-5.3-Flash), 2026-10-05.
+
+residual-closure R1 lane L1 (2026-10-07), reviewed ACCEPT, merged; CLG-23 as drafted.
+
+### CLG-23 — Derived-fence comparisons and the strict-upper mirror on the locked route (recorded pending-route postures, 2026-10-07)
+
+**DO** state a time fence over a DERIVED value (a sum of datum fields or
+deployment values) only as its faithful spelled comparison — e.g.
+`From > EndReveal + Delta` — and record the row pending-route, exactly
+like the strict-upper `<` mirror class: the locked route refuses infix
+arithmetic at the lexer and takes `mul`/`div`/`mod` only as typed-route
+goal-builtins, so a helper-fact decomposition is sanctioned ONLY when
+every operand is a deployment constant (then state the precomputed fence
+as a ground helper fact, one fact per fence, CLG-10 pattern). DO record
+the unblocking stage in the unit's LIMITATIONS: the queued controller
+arithmetic/`<`-routing decision for the locked route, plus the aggregate
+landing where the same leg rides `count`/`sum`.
+
+```prolog
+    % DO (recorded pending-route): faithful sum fence, operands datum-bound
+    tx_validity_start(TxInfo, From),
+    From > WaitTime + LockTime.
+    % DO (route-legal today): constant operands only — precompute the fence
+    vault_fence(9600).                       % deployment constants summed at authoring time
+    tx_validity_start(TxInfo, From),
+    From > Fence,
+    vault_fence(Fence).
+```
+
+**DON'T** drop a sum operand to make the route pass — `From > LockTime`
+for `From > WaitTime + LockTime` is the recorded one-tick-plus fail-open
+class (CLG-16's law on the upper half extended to derived fences), and a
+leg whose check is load-bearing may not be failed open (CLG-17(c) is only
+for no-op-ish source legs). DON'T fail the leg closed (CLG-17(b)) merely
+to flip a coverage row green while the queued routing decision is pending
+— a spelled faithful comparison stays the artifact's honest state.
+**DON'T** mask the strict-upper mirror `From < t` as `From <= t` (the
+CLG-16 one-tick fail-open); the mirror waits for the same queued decision
+(see the CLG-21 `<` note), or for a `tx_validity_strict_before/1` twin of
+the strict-after relation on this route.
+
+Minimal DO example: the CU-039 FINALIZE clause as written today
+(`examples/corpus-idiomatic/cardano-2026-08-29/CU-039-…/CU-039-….clog:173-178`,
+route-rejected, recorded pending-route). DON'T counter-example: the same
+clause with `From > LockTime.` — route-green, policy-weaker, refused by
+this rule.
+
+residual-closure R1 lane L2B (2026-10-07), reviewed ACCEPT, merged; renumbered CLG-23 (as drafted) → CLG-24.
+
+### CLG-23 — Deployment-relation modes: filter `::in` vs producer `::out`, goal order decides
+
+**DO** give each clauseless deployment relation (CLG-19.3) the mode its use needs, and
+order each clause so every `::in` argument is bound before its goal (`CLOG-E3009`):
+
+- the relation **filters a context-derived value** (a deployed key among the tx's
+  signers) — declare `::in` and let the context goal bind first:
+  (CU-212 accept/refund/settle, route-verified exit 0; the CU-136 `campaign_owner/1`
+  shape)
+
+  ```prolog
+  tx_signer(TxInfo, Seller),
+  deployed_seller(Seller).
+  ```
+
+- the relation **produces a deployment value no context goal carries** (a deadline, a
+  price) — declare `::out` and consume the bound variable downstream (the CLG-21
+  producer fix; CU-136 `campaign_deadline/1` / `campaign_collection_deadline/1`,
+  route-verified exit 0):
+
+  ```prolog
+  deployed_price(Price),
+  tx_output(Seller, Paid),
+  Paid >= Price.
+  ```
+
+A clauseless `::out` producer still materializes zero rows until the deployment fact
+exists — the fail-closed posture is unchanged by the mode declaration.
+
+**DON'T** call a `::in` deployment relation with a fresh variable to fetch its value
+(located `CLOG-E3009` at the call span; route-verified:
+`CLOG-E3009: ...:24:21-24:27: In argument 1 of `deployed_seller` is not bound before
+this goal (variable `Seller`)`), **DON'T** consume a variable before the producer goal
+that binds it (`CLOG-E3009: ...:26:5-26:9: comparison operand `Paid` is not bound
+before this goal`; route-verified), and **DON'T** silence the first by flipping the
+mode of a relation that genuinely filters a bound key — flip only what is genuinely
+produced, reorder what is genuinely consumed (CLG-12/LD-D3: the declaration states the
+relation's meaning, not the schedule's convenience).
+
+Minimal complete DO module (route-verified: `dune exec cardalog -- check` exit 0,
+manifest rendered):
+
+```prolog
+:- module(l2b_mode_law_example, [spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+
+:- plutus(v3).
+:- export_validator(spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Filter: the deployed seller is a signer test over a context-bound key.
+:- predicate(deployed_seller/1).
+:- argument(deployed_seller/1, 1, payment_key_hash, in).
+:- determinism(deployed_seller/1, semidet).
+% Producer: the deployed price is a value no context goal carries.
+:- predicate(deployed_price/1).
+:- argument(deployed_price/1, 1, integer, out).
+:- determinism(deployed_price/1, semidet).
+
+spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(Beneficiary, _Deadline))))
+) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_signer(TxInfo, Seller),
+    deployed_seller(Seller),
+    deployed_price(Price),
+    tx_output(Seller, Paid),
+    Paid >= Price.
+```
+
