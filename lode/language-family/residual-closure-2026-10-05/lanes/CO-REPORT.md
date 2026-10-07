@@ -1,11 +1,14 @@
 # R2 lane CO — cabol `IS [NOT] OMITTED` lowering (CBL-33 boundary (a))
 
 Branch `family/co-res01` (worktree `cabol-co-res01`), branch point = the
-R1-exit HEAD `fc599bb93`. Commit: `bd655c16a` (lowering + tests), plus this
-report/dispositions commit. ACL held: `src/cps/transform_expr.ml`,
-`test/test_features.ml`, `test/test_call_cps.ml`, lane report +
-dispositions. The parser is **untouched** — the QR lane already landed the
-`IS [NOT] OMITTED` word forms; this lane closes their compile gate.
+R1-exit HEAD `fc599bb93`. Commits: `bd655c16a` (lowering + tests),
+`0770111b9` (report + dispositions), `552ac8bb2` (QR-era gate test flipped
+per controller ruling `dwfq-1805e798-1`; see ACL AMENDMENTS below). ACL
+held: `src/cps/transform_expr.ml`, `test/test_features.ml`,
+`test/test_call_cps.ml`, lane report + dispositions, plus the scoped
+amendment of `test/test_qr_route_landing.ml` + its `test/dune` stanza
+recorded below. The parser is **untouched** — the QR lane already landed
+the `IS [NOT] OMITTED` word forms; this lane closes their compile gate.
 
 ## Verdict
 
@@ -138,7 +141,13 @@ OK
 $ dune exec -- test/test_call_cps.exe
 Ran: 196 tests in: 0.23 seconds.
 OK
+$ dune exec -- test/test_qr_route_landing.exe          # after the ruling flip
+Ran: 26 tests in: 0.13 seconds.
+OK
 ```
+
+The flipped QR tests were also each verified individually
+(`-only-test "qr-route-landing:7|8|9"` → `OK: Cases: 26 Skip: 25` each).
 
 ## Fixture pin check (COMMON-LAWS)
 
@@ -160,27 +169,58 @@ Five route exits before and after (serialized `dune exec -- <cli> <route>
 
 ## Full-suite failure-set gate
 
-`DUNE_CACHE=enabled direnv exec . dune test -j 1`, twice
-(`/tmp/co-fulltest-run{1,2}.log`). The failure sets are **identical** across
-the two runs (deterministic, no flakes). 18 signatures total:
+Serialized `DUNE_CACHE=enabled direnv exec . dune test -j 1`, three runs
+(`/tmp/co-fulltest-run{1,2,3}.log`), honest before/after:
 
-- the 17 recorded in
+- **Runs 1–2 (lowering landed, QR test not yet flipped):** the failure
+  sets are **identical** across the two runs — deterministic, no flakes.
+  18 signatures: the 17 recorded in
   `lode/language-family/residual-closure-2026-10-05/base-test-failures.txt`
-  — all present, no change in kind;
-- **plus exactly one new signature**:
+  (all present, no change in kind) **plus exactly one new signature**:
   `qr-route-landing:7:OMITTED condition fails closed at compile.` —
-  `test/test_qr_route_landing.ml:263-294`
-  (`test_omitted_condition_fails_closed_at_compile`), a file **outside this
-  lane's ACL**. This is the designed flip, not a breakage: the test's own
-  message says "must fail the CPS transform (fail-closed) **until the
-  locked-surface lowering lane gives it real semantics**"
-  (`test_qr_route_landing.ml:291-294` at base), and the parser comment
-  names "the locked-surface lowering lane" as the intended closer
-  (`parser.mly:2656` at base). This lane is that lane. The test asserts the
-  gate this work order orders closed; its assertion is now stale by
-  construction. Controller-owned amendment at the integration merge
-  (flip it to the new posture — e.g. assert the probe lowers and the
-  refusals stay located — mirroring this report's tests).
+  `test_omitted_condition_fails_closed_at_compile`
+  (`test/test_qr_route_landing.ml:263-294` at base), the QR lane's own
+  assertion of the gate this work order orders closed ("until the
+  locked-surface lowering lane gives it real semantics",
+  `test_qr_route_landing.ml:291-294` at base; same posture named at
+  `parser.mly:2656`). That file was outside this lane's ACL, so the lane
+  escalated rather than touching it.
+- **Controller ruling `dwfq-1805e798-1` (2026-10-08):** confirmed the
+  flip, with a scoped, additive ACL amendment (see ACL AMENDMENTS below).
+- **Run 3 (after flip, commit `552ac8bb2`):** the failure set is **exactly
+  the 17 recorded base signatures** — computed diff: 17/17 present,
+  `NEW signatures: NONE`, none missing. `dune test` exits nonzero only
+  because the 17 recorded base failures are present — the same posture as
+  the campaign base. Flake discrimination: runs 1–2 were identical, and
+  run 3's set equals the stage-0 record that runs 1–2 also reproduced; no
+  signature varied across any run.
+
+## ACL AMENDMENTS (ruling `dwfq-1805e798-1`, 2026-10-08)
+
+The controller amended this lane's ACL, scoped and additive, for exactly
+one purpose — flipping the QR-era gate assertion to the lowered posture:
+
+1. `test/test_qr_route_landing.ml` — `test_omitted_condition_fails_closed_at_compile`
+   replaced (not weakened) by three tests carrying the flipped posture at
+   this file's value-level bar:
+   - `test_omitted_condition_lowers_presence_probe` — both spellings
+     lower; the `IS OMITTED` IF adds exactly one `UnConstrData` +
+     `FstPair` probe (diff against the same contract without the IF);
+   - `test_omitted_condition_concrete_datum_semantics` — the truth table
+     through the reference CEK on concrete spending fixtures (nested
+     optional CLAIM-WINDOW: both spellings × present/absent; payload
+     level / LOCK spelling: Just accepts, Nothing fails closed in the
+     S-02A preamble — recorded as the preamble's cell, not faked as a
+     probe result);
+   - `test_omitted_condition_malformed_shapes_stay_located` — the
+     record-itself and unknown-name refusals keep their classes.
+   No other assertion in the file was touched (26 tests, was 24).
+2. `test/dune` — one library added to this test's stanza only
+   (`cabol_backend`, the reference CEK's home), with a comment citing the
+   ruling.
+
+The ruling also directed: do NOT take the recorded-gap option — the gate
+is closed by design and the test follows the surface.
 
 ## Route sweep
 
@@ -219,10 +259,13 @@ routes are untouched.)
    — for optionals nested inside the payload (CLAIM-WINDOW), and for any
    field whose resolution yields a raw Data chain. This is recorded
    honestly rather than dressed up as one mechanism doing all the work.
-4. **Design question for the controller (not a blocker):** the stale
-   `qr-route-landing:7` assertion above needs the controller-owned test
-   amendment at merge; flagging per the merge-gate law ("a persistent new
-   signature FAILS the merge") so the merge carries the amendment with it.
+4. **Stale QR assertion — resolved by ruling.** Runs 1–2 carried the one
+   new signature `qr-route-landing:7` (deterministic; the QR lane's own
+   assertion of the gate this WO orders closed, in a file then outside
+   this lane's ACL). Escalated with full evidence; controller ruling
+   `dwfq-1805e798-1` confirmed the flip and amended the ACL (see ACL
+   AMENDMENTS above). After the flip (commit `552ac8bb2`), run 3 shows
+   exactly the 17 base signatures and no new one.
 
 ## REGISTER PROPOSAL
 
