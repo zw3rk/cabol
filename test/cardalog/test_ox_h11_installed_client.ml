@@ -234,8 +234,16 @@ let baseline_interfaces =
     ("fc06_dispatch_family.mli", "8d1ddf7adcde1e665b34e0efab0615ad");
     ("fc_live_common.mli", "642ca34aa8d1e47514c93f530ec45fab");
     (* Q-R (gap-closure 2026-10-03): the new public locked-surface reader
-       interface, pinned at its round-1 content. *)
-    ("locked_surface.mli", "a9425f9914946a20db2930255432c119");
+       interface, pinned at its round-1 content. L2A (residual-closure
+       2026-10-05, R1 fix) merged: re-pinned for the CLG-11 bounded
+       aggregates — the summary record's [aggregates] field (goal,
+       counted-relation indicator, line, column, source order). Assertion
+       strength unchanged (the same exact-digest pin, not an approved
+       addition). Digest derived through this test's own pipeline: fresh
+       `dune build @install`, md5 of the installed
+       _build/install/default/lib/cabol/cardalog/locked_surface.mli, which
+       equals the source src/cardalog/locked_surface.mli. *)
+    ("locked_surface.mli", "9674a8389e493d5047a56653ebe00b05");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
     ("planner.mli", "64a8510f95065ab6733214a56bb8c84b");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");

@@ -1,0 +1,30 @@
+[
+  {
+    "unit_id": "CU-032-cardano-foundation-template-simple-walle",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.clog",
+    "disposition": "accepted",
+    "note": "CLG-11 bounded aggregate count/2 is route-carried on the locked check route since the L2A landing: `cardalog check` exits 0 on the artifact (manifest records count over owner_signed/2 at 80:5); the signature-threshold policy compares the counted result to the deployed threshold after the aggregate (CLG-07). Lowering remains accepted-pending-route per A6 (compile still refuses locked modules).",
+    "provenance": "Artifact clause bodies unchanged; header provenance lines updated (pending-route claim superseded by the route-carried status). VERIFICATION.md cardalog section re-gated at the L2A HEAD (exit 0, manifest recorded); LIMITATIONS.md cardalog bullets updated; both under ## R1 L2A provenance."
+  },
+  {
+    "unit_id": "CU-040-cardano-foundation-template-vault-scalus",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.clog",
+    "disposition": "accepted",
+    "note": "count/2 and sum/3 are route-carried on the locked check route: `cardalog check` exits 0 (manifest records count over tx_output/2 at 146:5 and sum over tx_output/2 at 148:5). The finalize leg's bound owner key filters both enumerated goals (aggregate-local scope; the per-row sum value stays local), and the total is compared to the datum amount after grounding (CLG-07). Lowering remains accepted-pending-route per A6.",
+    "provenance": "Artifact clause bodies unchanged; header provenance lines updated (tx_validity_strict_after/1 and the aggregate idiom noted route-carried). VERIFICATION.md cardalog section re-gated (exit 0, manifest recorded); LIMITATIONS.md cardalog bullets updated; both under ## R1 L2A provenance."
+  },
+  {
+    "unit_id": "CU-144-plutus-apps-use-case-multisig",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.clog",
+    "disposition": "accepted",
+    "note": "count/2 is route-carried on the locked check route: `cardalog check` exits 0 (manifest records count over multisig_present/2 at 108:5). The deployment-parameter posture (clauseless min_num_signatures/1, CLG-19.3) is unchanged: as written the entry accepts no context; any instantiated deployment makes the acceptance relation exactly the source's count check (CLG-17 net-relation sentence in the header). Lowering remains accepted-pending-route per A6.",
+    "provenance": "Artifact clause bodies unchanged; header provenance lines updated (the pre-landing 'check route still rejects the locked surface' note superseded by the CLG-21 + L2A route-carried status). VERIFICATION.md cardalog section re-gated (exit 0, manifest recorded); LIMITATIONS.md cardalog bullets updated; both under ## R1 L2A provenance."
+  },
+  {
+    "unit_id": "CU-214-reward-governance-votes",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.clog",
+    "disposition": "accepted",
+    "note": "count/2 is route-carried on the locked check route: `cardalog check` exits 0 (manifest records count over tx_output/2 at 233:5). One mode-correcting rewrite was required: the deployment relation owner_pkh/1 was declared (payment_key_hash, in) but the recover clause calls it with a fresh variable to PRODUCE the deployed owner key — the located CLOG-E3009 producer-call class, masked until the L2A landing let the count goal at line 229 check; the declaration is now (payment_key_hash, out) per LD-D3's producer law (the clause binds it and feeds the tx_output join). Policy unchanged. Lowering remains accepted-pending-route per A6.",
+    "provenance": "owner_pkh/1 argument directive in -> out with header comment restating the producer mode; header pending-route claims updated; the recover clause body is byte-identical. VERIFICATION.md cardalog section re-gated (exit 0, manifest recorded) and the mode flip recorded; LIMITATIONS.md cardalog bullets updated; both under ## R1 L2A provenance."
+  }
+]

@@ -22,7 +22,10 @@ val has_module_skeleton : string -> bool
 
 (** A checked locked module. [entry] is the exported validator indicator
     (`name/1`); [declared_relations] are the LD-D3 declared helpers;
-    [traversal_bounds] pairs each bound relation with its bound term. *)
+    [traversal_bounds] pairs each bound relation with its bound term.
+    [aggregates] records the CLG-11 bounded aggregates found in rule and
+    entry bodies as (goal, counted-relation indicator, line, column), in
+    source order (L2a, residual-closure 2026-10-05). *)
 type summary = {
   module_name : string;
   exports : string list;
@@ -30,6 +33,7 @@ type summary = {
   entry : string;
   traversal_bounds : (string * string) list;
   declared_relations : string list;
+  aggregates : (string * string * int * int) list;
   clauses : int;
   entry_clauses : int;
   source_fingerprint : string;

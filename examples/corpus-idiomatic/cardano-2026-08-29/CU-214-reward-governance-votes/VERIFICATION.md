@@ -36,7 +36,13 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w5-r1-revise 2026-09-30)
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.clog:151:42-151:42: invalid character '['
+- command: `dune exec cardalog -- check <artifact>` (re-gated at the L2A HEAD, residual-closure 2026-10-05)
+- exit: 0
+- mechanical state: accepted-locked-check (locked module surface, CLG-21; CLG-11 aggregates route-carried since the L2A landing; lowering remains accepted-pending-route per A6)
+- manifest: entry reward_votes_spend/1, clauses 6, aggregates [count over tx_output/2 at 233:5]
+
+## R1 L2A provenance
+
+- CU-214-reward-governance-votes/CU-214-reward-governance-votes.clog: owner_pkh/1 declaration mode in -> out (the recover clause produces the deployed owner key and feeds the tx_output join; the in-mode spelling called a producer with a fresh variable — the located CLOG-E3009 class, masked until the L2A aggregate landing unblocked the count goal at line 229). Header provenance lines updated — the CLG-11 aggregate forms (count/2, sum/3) are route-carried on the locked check route since the L2A aggregate landing (residual-closure 2026-10-05); the stale pre-landing "pending-route" claims were corrected. Clause bodies unchanged. Route: `cardalog check` exit 0.
+- LIMITATIONS.md: cardalog-section gap bullets updated — the CLG-11 aggregate (and locked-surface route) claims now record the route-carried status from the L2A landing; historical lane-uncertainty paragraphs left as written.
+- VERIFICATION.md: cardalog section re-gated at the L2A HEAD (exit 0, manifest recorded); prior parse-rejected-route-prelock state superseded.

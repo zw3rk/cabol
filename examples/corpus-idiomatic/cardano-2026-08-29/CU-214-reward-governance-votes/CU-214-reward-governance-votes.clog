@@ -108,11 +108,12 @@
 % address.payment.hash() equal to ownerPkh, spelled exactly with the
 % attested aggregates: count(tx_output(_, _), OutputCount), OutputCount <= 1
 % caps the output count at one (the CU-040 idiom - count(tx_output(Party, _),
-% Count), 1 <= Count - CU-018 .clog:71-72,179-180; count/2 pre-lock FC03:13,
-% pending-route CLG-11; the Var <= literal comparison shape is attested, e.g.
+% Count), 1 <= Count - CU-018 .clog:71-72,179-180; count/2 route-carried on
+% the locked check route since the L2A aggregate landing, residual-closure
+% 2026-10-05; the Var <= literal comparison shape is attested, e.g.
 % CU-211's "amount <= vested" class), and owner_pkh(Pkh), tx_output(Pkh, _)
 % requires an output paying the deployed owner (the CU-117/CU-212
-% per-output existential; tx_output/2 pre-lock FC05, pending-route CLG-11).
+% per-output existential; tx_output/2 route-carried, same landing).
 % With at-most-one output and at-least-one paying the owner, exactly one
 % output exists and it pays the owner - exact on the attested tx_output
 % semantics (payee = payment credential hash; an output at a script
@@ -143,10 +144,10 @@
 % not fixture-attested). Tag facts and selected_* selectors follow the
 % FC05/CU-212 dispatch idiom (CLG-08, CLG-09); the two legs are branches of
 % ONE spending validator, unlike CU-213's four per-validator redeemer
-% spaces. Locked-form artifact: accepted-pending-route per A6 - today's
-% check route still rejects the locked fixture surface (style guide
-% read-first item 1, HARNESS.md baseline 2026-09-22); the lane runs no
-% compiler/parser and the controller verifies (L-4).
+% spaces. Locked-form artifact: the check route accepts the locked module
+% surface (CLG-21) with the CLG-11 aggregates route-carried (L2A,
+% residual-closure 2026-10-05); lowering remains accepted-pending-route per
+% A6 - `cardalog compile` still refuses locked modules (CLOG-LOCKED-ROUTE).
 
 :- module(cu214_reward_governance_votes, [reward_votes_spend/1]).
 :- use_module(cardano_plutus_v3).
@@ -157,8 +158,11 @@
 % Tag tests consume a tag: in and semidet; the selectors produce the
 % redeemer's constructor tag: out and semidet (LD-D3). Deployment relations
 % are clauseless placeholders: exactly one deployment value each, not
-% enumerations (the CU-011/CU-212 wording); owner_pkh filters a bound key
-% (in), expiry yields the deployed deadline (out).
+% enumerations (the CU-011/CU-212 wording); owner_pkh yields the deployed
+% owner key (out - the producer mode: the recover clause binds it and feeds
+% the tx_output join; the earlier in-mode spelling called a producer with a
+% fresh variable, the located CLOG-E3009 class), expiry yields the deployed
+% deadline (out).
 :- predicate(reward_vote_tag/1).
 :- argument(reward_vote_tag/1, 1, integer, in).
 :- determinism(reward_vote_tag/1, semidet).
@@ -175,7 +179,7 @@
 :- argument(expiry/1, 1, integer, out).
 :- determinism(expiry/1, semidet).
 :- predicate(owner_pkh/1).
-:- argument(owner_pkh/1, 1, payment_key_hash, in).
+:- argument(owner_pkh/1, 1, payment_key_hash, out).
 :- determinism(owner_pkh/1, semidet).
 
 % Redeemer tags in source declaration order, pinned by the README "Spend

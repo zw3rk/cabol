@@ -248,9 +248,26 @@ type comparison_goal = {
   right : Syntax.term Syntax.located;
 }
 
+(* L2a (residual-closure 2026-10-05) — the CLG-11 bounded aggregates land on
+   the check route: `count(Rel(args), Total)` and
+   `sum(Rel(args), Value, Total)`. The counted target is a plain relation
+   call; the result (and the sum's value selector) are variables governed by
+   the aggregate mode law in [check_aggregate]. *)
+type aggregate_kind = ACount | ASum
+
+type aggregate_goal = {
+  aggregate_kind : aggregate_kind;
+  aggregate_name_span : Syntax.span;
+  inner : Syntax.atom Syntax.located;
+  value : Syntax.term Syntax.located option;
+  result : Syntax.term Syntax.located;
+  span : Syntax.span;
+}
+
 type goal =
   | G_call of Syntax.atom Syntax.located
   | G_compare of comparison_goal
+  | G_aggregate of aggregate_goal
 
 type clause = {
   head : Syntax.atom Syntax.located;
@@ -485,6 +502,87 @@ let is_comparison_operator (kind : Syntax.token_kind) =
   | Greater_equal_token | Greater | Less_equal_token -> true
   | _ -> false
 
+(* L2a: the reserved aggregate/arithmetic builtin names. They carry their
+   built-in meaning in goal position and may not be counted over, summed
+   over, or defined by user clauses (CLG-11; the M-L reserved-name law). *)
+let reserved_builtin_name name =
+  match name with "count" | "sum" | "mul" | "div" | "mod" -> true | _ -> false
+
+let aggregate_kind_of_name = function
+  | "count" -> Some ACount
+  | "sum" -> Some ASum
+  | _ -> None
+
+(* L2a: parse `count(Rel(args), Total)` / `sum(Rel(args), Value, Total)`.
+   The counted target must be a plain relation call; the reserved builtins
+   refuse as targets (no aggregate over an aggregate), and the result must
+   be a variable token (the mode law itself is checked, not parsed). *)
+let parse_aggregate_goal st =
+  let open Syntax in
+  let builtin_tok = peek st in
+  let builtin =
+    match builtin_tok.kind with
+    | Ident name -> name
+    | _ -> assert false
+  (* parse_goal only dispatches here for count/sum followed by `(` *)
+  in
+  ignore (advance st);
+  ignore (expect_kind st Left_paren (Printf.sprintf "`(` after the aggregate builtin `%s`" builtin));
+  let inner_tok = peek st in
+  let inner_call_follows =
+    match
+      (if st.idx + 1 < Array.length st.toks then Some st.toks.(st.idx + 1).kind else None)
+    with
+    | Some Left_paren -> true
+    | _ -> false
+  in
+  let inner =
+    match inner_tok.kind with
+    | Ident inner_name when reserved_builtin_name inner_name ->
+        raise
+          (failure st inner_tok.span
+             (Printf.sprintf
+                "aggregate over the reserved builtin `%s` is not a bounded enumeration (CLG-11: count/2 and sum/3 run over finite helper relations)"
+                inner_name))
+    | Ident _ when inner_call_follows -> parse_atom_head st
+    | _ ->
+        raise
+          (failure st inner_tok.span
+             "the aggregate target must be a relation call, e.g. `count(helper(_), Total)`")
+  in
+  ignore
+    (expect_kind st Comma (Printf.sprintf "`,` after the aggregate target of `%s`" builtin));
+  let parse_result () =
+    let tok = peek st in
+    match tok.kind with
+    | Ident value when is_variable_name value ->
+        ignore (advance st);
+        { node = Variable value; span = tok.span }
+    | _ ->
+        raise
+          (failure st tok.span
+             (Printf.sprintf "the result of `%s` must be a variable (CLG-11)" builtin))
+  in
+  let value, result =
+    match builtin with
+    | "count" -> (None, parse_result ())
+    | "sum" ->
+        let value = parse_term st in
+        ignore (expect_kind st Comma "`,` after the sum value selector");
+        (Some value, parse_result ())
+    | _ -> assert false
+  in
+  let close = expect_kind st Right_paren (Printf.sprintf "`)` closing the `%s` aggregate" builtin) in
+  G_aggregate
+    { aggregate_kind = (match aggregate_kind_of_name builtin with Some kind -> kind | None -> assert false);
+      aggregate_name_span = builtin_tok.span;
+      inner;
+      value;
+      result;
+      span =
+        { start_pos = builtin_tok.span.start_pos; end_pos = close.span.end_pos };
+    }
+
 let parse_goal st =
   let open Syntax in
   let start = peek st in
@@ -506,11 +604,8 @@ let parse_goal st =
       refuse_here
         "negation (`not/1`) is not part of the locked module surface; a leg that cannot be stated fails closed as a clause head no admissible context matches (CLG-15, CLG-17)"
   | Ident ("count" | "sum") when call_follows ->
-      ignore (advance st);
-      refuse_here
-        (Printf.sprintf
-           "aggregate `%s` is not accepted on the locked module surface (attested only on the pre-lock typed route; CLG-11/CLG-15): record the gap and keep the leg fail-closed"
-           (match start.kind with Ident value -> value | _ -> "?"))
+      (* L2a: the CLG-11 bounded aggregates land on the check route. *)
+      parse_aggregate_goal st
   | Ident ("mul" | "div" | "mod") when call_follows ->
       ignore (advance st);
       refuse_here
@@ -760,6 +855,7 @@ type summary = {
   entry : string;
   traversal_bounds : (string * string) list;
   declared_relations : string list;
+  aggregates : (string * string * int * int) list;
   clauses : int;
   entry_clauses : int;
   source_fingerprint : string;
@@ -1136,6 +1232,204 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
                optional for helpers on the check route). *)
             check_arguments (List.map (fun _ -> None) atom.node.arguments)))
 
+(* {2 Aggregate goals (L2a — CLG-11 bounded aggregates on the check route)} *)
+
+(* The declared column schema of the counted relation, when one exists
+   (imported signature or LD-D3 declaration); an undeclared relation's
+   columns type by use instead. *)
+let inner_column_schema (st : check_state) (atom : Syntax.atom Syntax.located) :
+    (ltyp * lmode) option list =
+  let open Syntax in
+  let name = atom.node.predicate.node in
+  let arity = List.length atom.node.arguments in
+  match imported_signature name with
+  | Some signature -> List.map (fun (typ, mode) -> Some (typ, mode)) signature.sargs
+  | None -> (
+      match IndicatorMap.find_opt (name, arity) st.declarations with
+      | Some declaration ->
+          Array.to_list declaration.d_args
+          |> List.map (fun argument ->
+                 match argument with
+                 | Some (typ, mode, _span) -> Some (typ, mode)
+                 | None -> None)
+      | None -> [])
+
+let check_sum_value (st : check_state) (env : var_env) (inner : Syntax.atom Syntax.located)
+    (value : Syntax.term Syntax.located) : (unit, locked_error) result =
+  let open Syntax in
+  let value_error message = err "CLOG-E3020" value.span message in
+  let value_name =
+    match value.node with
+    | Variable "_" ->
+        Error
+          (value_error
+             "the value selector of `sum` must be a named variable, not `_` (it is bound by the counted relation per row)")
+    | Variable name -> Ok name
+    | _ -> Error (value_error "the value selector of `sum` must be a variable (CLG-11)")
+  in
+  let* value_name = value_name in
+  let* () =
+    if StringSet.mem value_name env.bound then
+      Error
+        (value_error
+           (Printf.sprintf
+              "sum value `%s` is already bound before the `sum` goal (the value is an Out position of the counted relation, fresh per row; CLG-11/LD-D3)"
+              value_name))
+    else Ok ()
+  in
+  let occurrences =
+    List.filteri
+      (fun _index argument ->
+        match argument.node with Variable name -> String.equal name value_name | _ -> false)
+      inner.node.arguments
+  in
+  let* () =
+    match occurrences with
+    | [] ->
+        Error
+          (value_error
+             (Printf.sprintf
+                "sum value `%s` does not occur in the counted relation `%s` (it is bound by the counted relation per row; CLG-11)"
+                value_name inner.node.predicate.node))
+    | [ _ ] -> Ok ()
+    | _ ->
+        Error
+          (value_error
+             (Printf.sprintf
+                "sum value `%s` occurs more than once in the counted relation `%s` (exactly one integer Out column feeds the sum; CLG-11)"
+                value_name inner.node.predicate.node))
+  in
+  let index =
+    List.find_map
+      (fun (index, argument) ->
+        match argument.node with
+        | Variable name when String.equal name value_name -> Some index
+        | _ -> None)
+      (List.mapi (fun index argument -> (index, argument)) inner.node.arguments)
+    |> Option.get
+  in
+  let* () =
+    match List.nth_opt (inner_column_schema st inner) index with
+    | Some (Some (typ, mode)) -> (
+        match mode with
+        | LOut ->
+            if ltyp_equal typ LInteger then Ok ()
+            else
+              Error
+                (value_error
+                   (Printf.sprintf
+                      "sum value `%s` sits at column %d of `%s`, which is %s, not integer (the sum aggregates integers; CLG-11)"
+                      value_name (index + 1) inner.node.predicate.node
+                      (string_of_ltyp typ)))
+        | LIn ->
+            Error
+              (value_error
+                 (Printf.sprintf
+                    "sum value `%s` sits at the In column %d of `%s` (the value is bound by the counted relation: it needs an integer Out column; CLG-11/LD-D3)"
+                    value_name (index + 1) inner.node.predicate.node)))
+    | _ -> Ok ()
+    (* Undeclared relation: the column's type pins by use inside the counted
+       goal; the integer law is enforced below, after that walk. *)
+  in
+  Ok ()
+
+(* The counted goal is an ordinary call in a child scope: outer bindings flow
+   in as filters, the goal's own Out bindings stay aggregate-local (only the
+   aggregate's result binds outward), and the counted relation may not be
+   defined by another aggregate rule (CLG-11: aggregates run over finite
+   helper relations). [head_out_vars] carries the clause's own declared Out
+   head variables: the canonical CLG-11 producer shape
+   `threshold_met(Count) :- count(present(_), Count), 2 <= Count.` lets the
+   aggregate produce the head's Out value, while any other bound variable is
+   a reused (mis-moded) result. *)
+let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
+    (aggregate : aggregate_goal)
+    (calls : (string * int * Syntax.span) list ref) : (unit, locked_error) result =
+  let open Syntax in
+  let kind_name = match aggregate.aggregate_kind with ACount -> "count" | ASum -> "sum" in
+  let result_error message = err "CLOG-E3019" aggregate.result.span message in
+  let* result_name =
+    match aggregate.result.node with
+    | Variable "_" ->
+        Error
+          (result_error
+             (Printf.sprintf
+                "the result of `%s` must be a named variable, not `_` (the aggregate binds exactly one result; CLG-11)"
+                kind_name))
+    | Variable name ->
+        if StringSet.mem name env.bound && not (StringSet.mem name head_out_vars) then
+          Error
+            (result_error
+               (Printf.sprintf
+                  "aggregate result `%s` is already bound before the `%s` goal (the result is an Out position: exactly one fresh result per goal; CLG-11/LD-D3)"
+                  name kind_name))
+        else
+          let* () =
+            match (aggregate.aggregate_kind, aggregate.value) with
+            | ASum, Some value -> (
+                match value.node with
+                | Variable value_name when String.equal value_name name ->
+                    Error
+                      (result_error
+                         (Printf.sprintf
+                            "the total of `sum` must be a variable distinct from its value selector `%s`"
+                            value_name))
+                | _ -> Ok ())
+            | _ -> Ok ()
+          in
+          Ok name
+    | _ -> Error (result_error (Printf.sprintf "the result of `%s` must be a variable (CLG-11)" kind_name))
+  in
+  let* () =
+    match (aggregate.aggregate_kind, aggregate.value) with
+    | ASum, Some value -> check_sum_value st env aggregate.inner value
+    | ASum, None | ACount, _ -> Ok ()
+  in
+  let child_env = { env with bound = env.bound } in
+  let* () = check_call st child_env aggregate.inner calls in
+  let* () =
+    match aggregate.value with
+    | Some value -> (
+        match value.node with
+        | Variable value_name -> (
+            (* Undeclared counted relations type their columns by use during
+               the call walk above; the sum value must carry integer there. *)
+            match Hashtbl.find_opt child_env.var_types value_name with
+            | Some typ when ltyp_equal typ LInteger -> Ok ()
+            | Some typ ->
+                Error
+                  (err "CLOG-E3020" value.span
+                     (Printf.sprintf
+                        "sum value `%s` was pinned to %s by the counted relation; the sum aggregates integers (CLG-11)"
+                        value_name (string_of_ltyp typ)))
+            | None ->
+                ignore (pin_variable st child_env value_name LInteger value.span);
+                Ok ())
+        | _ -> Ok ())
+    | None -> Ok ()
+  in
+  let inner_name = aggregate.inner.node.predicate.node in
+  let inner_arity = List.length aggregate.inner.node.arguments in
+  let* () =
+    match Hashtbl.find_opt st.defined (inner_name, inner_arity) with
+    | Some clauses
+      when List.exists
+             (fun (clause : locked_clause) ->
+                List.exists
+                  (function G_aggregate _ -> true | _ -> false)
+                  clause.body)
+             clauses ->
+        Error
+          (err "CLOG-E3021" aggregate.inner.span
+             (Printf.sprintf
+                "aggregate over `%s/%d` is not a bounded helper enumeration: the relation is itself defined by an aggregate rule (CLG-11)"
+                inner_name inner_arity))
+    | _ -> Ok ()
+  in
+  let* () = pin_variable st env result_name LInteger aggregate.result.span in
+  env.bound <- StringSet.add result_name env.bound;
+  Ok ()
+
 let check_comparison (env : var_env) ({ left; operator; right } : comparison_goal) :
     (unit, locked_error) result =
   let open Syntax in
@@ -1178,20 +1472,25 @@ let check_comparison (env : var_env) ({ left; operator; right } : comparison_goa
 
 (* {2 Clause walks} *)
 
-let check_clause_body (env : var_env) (clause : clause)
-    (calls : (string * int * Syntax.span) list ref) (check_call) :
-    (unit, locked_error) result =
+let check_clause_body (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
+    (clause : clause)
+    (calls : (string * int * Syntax.span) list ref)
+    (aggregates : aggregate_goal list ref) : (unit, locked_error) result =
   List.fold_left
     (fun result goal ->
       let* () = result in
       match goal with
-      | G_call atom -> check_call env atom calls
-      | G_compare comparison -> check_comparison env comparison)
+      | G_call atom -> check_call st env atom calls
+      | G_compare comparison -> check_comparison env comparison
+      | G_aggregate aggregate ->
+          aggregates := aggregate :: !aggregates;
+          check_aggregate st env head_out_vars aggregate calls)
     (Ok ())
     clause.body
 
 let check_non_entry_clause (st : check_state) (clause : clause)
-    (calls : (string * int * Syntax.span) list ref) : (unit, locked_error) result =
+    (calls : (string * int * Syntax.span) list ref)
+    (aggregates : aggregate_goal list ref) : (unit, locked_error) result =
   let open Syntax in
   let name = clause.head.node.predicate.node in
   let arity = List.length clause.head.node.arguments in
@@ -1240,6 +1539,21 @@ let check_non_entry_clause (st : check_state) (clause : clause)
                  | None -> ())
            | _ -> ())
          clause.head.node.arguments);
+  (* The clause's declared Out head variables: an aggregate may produce
+     exactly these (the CLG-11 producer shape, e.g. `tally(N) :- count(...)`). *)
+  let head_out_vars =
+    match declared with
+    | Some declaration ->
+        List.fold_left
+          (fun acc (argument, position) ->
+            match (argument.node, declaration.d_args.(position)) with
+            | Variable var, Some (_typ, LOut, _span) when var <> "_" ->
+                StringSet.add var acc
+            | _ -> acc)
+          StringSet.empty
+          (List.mapi (fun position argument -> (argument, position)) clause.head.node.arguments)
+    | None -> StringSet.empty
+  in
   let* () =
     if clause.body = [] then
       (* A fact: every position is a ground literal or `pkh('…')` constant
@@ -1264,9 +1578,7 @@ let check_non_entry_clause (st : check_state) (clause : clause)
                    "facts are ground literals or `pkh('…')` constants; other compound terms are not fact arguments on the locked surface (CLG-10)"))
         (Ok ())
         clause.head.node.arguments
-    else
-      let check_call env atom calls = check_call st env atom calls in
-      check_clause_body env clause calls check_call
+    else check_clause_body st env head_out_vars clause calls aggregates
   in
   Ok ()
 
@@ -1508,8 +1820,18 @@ let check_directives (st : check_state) (program : module_program) :
     | None -> (
         match item.clause with
         | Some clause ->
+            let head_name = clause.head.node.predicate.node in
+            let* () =
+              if reserved_builtin_name head_name then
+                Error
+                  (err "CLOG-E3006" clause.head.node.predicate.span
+                     (Printf.sprintf
+                        "predicate `%s` is reserved (the aggregate and arithmetic builtins are not user-definable on the locked surface; CLG-11/CLG-15)"
+                        head_name))
+              else Ok ()
+            in
             let key =
-              (clause.head.node.predicate.node, List.length clause.head.node.arguments)
+              (head_name, List.length clause.head.node.arguments)
             in
             let existing =
               match Hashtbl.find_opt st.defined key with Some clauses -> clauses | None -> []
@@ -1588,7 +1910,10 @@ let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
             (fun goal ->
               match goal with
               | G_call atom -> Hashtbl.replace used atom.node.predicate.node true
-              | G_compare _ -> ())
+              | G_compare _ -> ()
+              (* L2a: a counted goal walks its relation — the bound is used. *)
+              | G_aggregate aggregate ->
+                  Hashtbl.replace used aggregate.inner.node.predicate.node true)
             clause.body)
         clauses)
     st.defined;
@@ -1684,7 +2009,18 @@ let check_no_recursion (st : check_state) : (unit, locked_error) result =
                       && Hashtbl.mem st.defined (cname, carity)
                     then Some ((cname, carity), atom.span)
                     else None
-                | G_compare _ -> None)
+                | G_compare _ -> None
+                (* L2a: a counted goal is a call edge in the dependency
+                   graph — an aggregate over a (transitively) recursive
+                   relation stays outside the locked surface. *)
+                | G_aggregate aggregate ->
+                    let cname = aggregate.inner.node.predicate.node in
+                    let carity = List.length aggregate.inner.node.arguments in
+                    if
+                      imported_signature cname = None
+                      && Hashtbl.mem st.defined (cname, carity)
+                    then Some ((cname, carity), aggregate.inner.span)
+                    else None)
               clause.body)
           clauses
       in
@@ -1791,7 +2127,7 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
         let entry = Option.get st.entry in
         let module_name = Option.get st.module_name in
         let all_calls : (string * int * Syntax.span) list ref = ref [] in
-        let check_call env atom calls = check_call st env atom calls in
+        let all_aggregates : aggregate_goal list ref = ref [] in
         let* () =
           Hashtbl.fold
             (fun key clauses result ->
@@ -1802,7 +2138,7 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
                 List.fold_left
                   (fun result clause ->
                     let* () = result in
-                    check_non_entry_clause st clause all_calls)
+                    check_non_entry_clause st clause all_calls all_aggregates)
                   (Ok ())
                   clauses)
             st.defined (Ok ())
@@ -1826,7 +2162,7 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
                         }
                       in
                       let* () = walk_entry_context st env argument in
-                      check_clause_body env clause all_calls check_call
+                      check_clause_body st env StringSet.empty clause all_calls all_aggregates
                   | _ ->
                       Error
                         (err "CLOG-E3017" clause.head.span
@@ -1860,6 +2196,26 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
             st.bounds []
           |> List.rev
         in
+        let aggregates =
+          List.sort
+            (fun (left : aggregate_goal) (right : aggregate_goal) ->
+              compare
+                (left.span.start_pos.line, left.span.start_pos.column)
+                (right.span.start_pos.line, right.span.start_pos.column))
+            !all_aggregates
+          |> List.map (fun (aggregate : aggregate_goal) ->
+                 let line = aggregate.span.start_pos.line in
+                 let column = aggregate.span.start_pos.column in
+                 let goal =
+                   match aggregate.aggregate_kind with ACount -> "count" | ASum -> "sum"
+                 in
+                 ( goal,
+                   Printf.sprintf "%s/%d"
+                     aggregate.inner.node.predicate.node
+                     (List.length aggregate.inner.node.arguments),
+                   line,
+                   column ))
+        in
         Ok
           { module_name;
             exports = List.map indicator_string st.exports;
@@ -1867,6 +2223,7 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
             entry = indicator_string entry;
             traversal_bounds = bounds;
             declared_relations = declared;
+            aggregates;
             clauses = clause_count;
             entry_clauses;
             source_fingerprint = Digest.to_hex (Digest.string source);
@@ -1900,6 +2257,17 @@ let manifest_json ~input_file ~(source : string) (summary : summary) : string =
                summary.traversal_bounds) );
         ( "declared_relations",
           `List (List.map (fun r -> `String r) summary.declared_relations) );
+        ( "aggregates",
+          `List
+            (List.map
+               (fun (goal, relation, line, column) ->
+                 `Assoc
+                   [ ("goal", `String goal);
+                     ("relation", `String relation);
+                     ("line", `Int line);
+                     ("column", `Int column);
+                   ])
+               summary.aggregates) );
         ("clauses", `Int summary.clauses);
         ("entry_clauses", `Int summary.entry_clauses);
         ( "lowering",

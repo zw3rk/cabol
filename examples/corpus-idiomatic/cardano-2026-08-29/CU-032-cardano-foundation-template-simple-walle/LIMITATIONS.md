@@ -33,8 +33,8 @@ Lane uncertainties for the reviewer: Framing: the source ships no validator at a
 - Source defines no Plutus validator; its one on-chain artifact is the native Timelock.MOf script, rendered here as the idiomatic CardaLog spending validator (rendering decision, recorded not silent)
 - SimpleWalletTransactions.transfer/withdrawAll are off-chain TxBuilder builders (UTxO selection, change, signing); not translated - no on-chain validator exists for them; their owner-signature authorization is native pubkey ledger enforcement (source lines 11-13)
 - owners/required have no literals in the source; instantiated as disclosed placeholders: three pairwise-distinct 56-hex pkh facts and signature_threshold(2) - not source values
-- count/2 aggregate is attested only on the pre-lock surface (CLG-11 caveat) - pending-route on the locked surface
-- Whole artifact uses locked-surface forms today's check route rejects (style guide Read-first item 1) - accepted-pending-route; route not run by this lane, controller verifies
+- count/2 aggregate is route-carried on the locked check route since the L2A aggregate landing (residual-closure 2026-10-05; the CLG-11 caveat is closed on this route); lowering remains accepted-pending-route (A6)
+- The locked-surface forms check on the base `cardalog check` route (CLG-21 landing; re-gated at the L2A HEAD, exit 0 - see VERIFICATION); lowering remains accepted-pending-route (A6)
 - LD-D3 Prolog-shaped directive forms used for local helper relations are authority-sanctioned supplemental forms, not fixture-attested (CLG-12)
 - No semantic-equivalence claim: artifact authored and text-checked only; compilation/equivalence is controller-owned
 

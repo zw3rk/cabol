@@ -66,13 +66,14 @@
 % FinalizeWithdrawal mapping: the Pending status binds in the head;
 % validRange.isEntirelyAfter(finalizationDeadline) (line 148) is strict —
 % every valid instant after the deadline — and becomes the strict view
-% tx_validity_strict_after/1 (pending-route, pre-lock FC06
-% dispatch.clog:24; CLG-16 strict family); ownerOutputs.size > 0 (line 157)
+% tx_validity_strict_after/1 (route-carried on the locked check route;
+% CLG-16 strict family); ownerOutputs.size > 0 (line 157)
 % becomes count(tx_output(Owner, _), OwnerOutputCount), 1 <=
 % OwnerOutputCount; totalToOwner >= datum.amount (lines 158-160) becomes
 % sum(tx_output(Owner, Paid), Paid, TotalToOwner), TotalToOwner >= Amount —
-% the FC03/FC05 aggregate idiom (count/2, sum/3, tx_output/2: pre-lock
-% attested, pending-route). Omitted for lack of any attested construct: the
+% the FC03/FC05 aggregate idiom (count/2, sum/3, tx_output/2:
+% route-carried on the locked check route since the L2A aggregate landing,
+% residual-closure 2026-10-05). Omitted for lack of any attested construct: the
 % entire-vault-is-spent check (line 150, own-input lovelace == datum
 % amount) and the no-return-to-vault check (lines 152-153, zero outputs to
 % the script credential). The source's finalize leg requires no signature,

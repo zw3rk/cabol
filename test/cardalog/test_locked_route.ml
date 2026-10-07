@@ -545,7 +545,14 @@ claim(
            true
          with Not_found -> false)
 
-let test_aggregate_refused_located _ =
+(* L2a (residual-closure 2026-10-05): the CLG-11 bounded aggregates land on
+   the check route. This test previously pinned the pre-landing posture
+   (`count` refused at parse with the aggregate-gap message); the work order
+   lands count/2 and sum/3, so the same sanctioned shape — a bounded count
+   over an imported relation with a bound filter — is now the expected
+   ACCEPT, with the aggregate recorded in the manifest. The remaining
+   malformed-aggregate refusals live in test_locked_aggregates.ml. *)
+let test_aggregate_sanctioned_shape_accepted _ =
   let source =
     skeleton_source "claim/1"
     ^ {|
@@ -557,11 +564,19 @@ claim(
 |}
   in
   match LS.check_program ~filename:"agg.clog" source with
-  | Ok _ -> assert_failure "aggregates must refuse on the locked route"
+  | Ok summary ->
+      assert_bool
+        "the count is recorded in the manifest"
+        (List.exists
+           (fun (goal, relation, line, column) ->
+             String.equal goal "count"
+             && String.equal relation "tx_output/2"
+             && line = 12
+             && column = 5)
+           summary.LS.aggregates)
   | Error error ->
-      assert_bool "names the aggregate"
-        (try ignore (Str.search_forward (Str.regexp_string "aggregate `count`") error.LS.message 0); true
-         with Not_found -> false)
+      assert_failure
+        (Printf.sprintf "the sanctioned count must accept, got %s" (LS.format_error error))
 
 let test_arithmetic_builtin_refused_located _ =
   let source =
@@ -786,7 +801,7 @@ let suite =
       "unused traversal bound" >:: test_unused_traversal_bound;
       "unknown directive" >:: test_unknown_directive_is_a_parse_refusal;
       "negation refused" >:: test_negation_refused_located;
-      "aggregate refused" >:: test_aggregate_refused_located;
+      "aggregate sanctioned shape accepted" >:: test_aggregate_sanctioned_shape_accepted;
       "arithmetic refused" >:: test_arithmetic_builtin_refused_located;
       "recursion refused" >:: test_recursion_refused_located;
       "export not in list" >:: test_export_validator_not_in_export_list;
