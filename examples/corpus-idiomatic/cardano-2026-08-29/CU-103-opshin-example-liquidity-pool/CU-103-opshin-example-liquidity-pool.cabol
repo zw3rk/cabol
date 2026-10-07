@@ -217,55 +217,55 @@
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (index scan; gap)
-             03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (pool output; gap)
-             03 FILLER         USAGE DATA. *> fee
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs (index scan; gap)
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs (pool output; gap)
+             10 FILLER         USAGE DATA. *> fee
       *    TxInfo mint (position 4) — a Plutus Value: a map from
       *    policy id to the per-asset token map of that policy
       *    (the CU-104 typed view; read by the census and the
       *    probe below).
-             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
-             03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range (gap)
-             03 FILLER         USAGE DATA. *> signatories; unused
-             03 FILLER         USAGE DATA. *> redeemers
-             03 FILLER         USAGE DATA. *> datums
-             03 FILLER         USAGE DATA. *> transaction ID
-             03 FILLER         USAGE DATA. *> votes
-             03 FILLER         USAGE DATA. *> proposals
-             03 FILLER         USAGE DATA. *> treasury amount
-             03 FILLER         USAGE DATA. *> treasury donation
+             10 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 FILLER         USAGE DATA. *> validity range (gap)
+             10 FILLER         USAGE DATA. *> signatories; unused
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
       * PoolAction = Constr 1 SwapAsset | Constr 2 AddLiquidity |
       *   Constr 3 RemoveLiquidity | Constr 4 PoolUpgrade
       *   (opshin CONSTR_IDs 287-323)
-          02 REDEEMER          USAGE DATA.
+          05 REDEEMER          USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe PoolState]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
+          05 SPENDING-INFO     USAGE DATA TAG 1.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
       * OPTIONAL = Nothing | Just PoolState (Constr 0);
       * ImmutablePoolParams = Constr 0, UpgradeablePoolParams =
       * Constr 0, Token = Constr 0 [policy, name], opshin
       * Fraction = Constr 1 [numerator, denominator].
-             03 POOL-DATUM     USAGE DATA TAG 0 OPTIONAL.
-                04 IM-POOL-PARAMS USAGE DATA TAG 0.
-                   05 TOKEN-A     USAGE DATA. *> opaque (reserves gap)
-                   05 TOKEN-B     USAGE DATA. *> opaque
-                   05 POOL-NFT    USAGE DATA. *> opaque
-                   05 POOL-LP-TOKEN USAGE DATA TAG 0.
-                      06 LP-POLICY PIC X(28) USAGE BYTE-STRING.
-                      06 LP-NAME   USAGE DATA. *> variable-length name
-                04 UP-POOL-PARAMS USAGE DATA TAG 0.
-                   05 FEE         USAGE DATA. *> Fraction; math gap
-                   05 AUTH-NFT    USAGE DATA. *> opaque
-                   05 LICENSE-POLICY-ID USAGE DATA. *> opaque; gate gap
-                   05 LAST-APPLIED-PROPOSAL-ID USAGE INTEGER.
-                04 GLOBAL-LP-TOKENS USAGE INTEGER. *> LP math gap
-                04 SPENT-FOR    USAGE DATA. *> TxOutRef | Nothing
+             10 POOL-DATUM     USAGE DATA TAG 0 OPTIONAL.
+                15 IM-POOL-PARAMS USAGE DATA TAG 0.
+                 20 TOKEN-A     USAGE DATA. *> opaque (reserves gap)
+                 20 TOKEN-B     USAGE DATA. *> opaque
+                 20 POOL-NFT    USAGE DATA. *> opaque
+                 20 POOL-LP-TOKEN USAGE DATA TAG 0.
+                   25 LP-POLICY PIC X(28) USAGE BYTE-STRING.
+                   25 LP-NAME   USAGE DATA. *> variable-length name
+                15 UP-POOL-PARAMS USAGE DATA TAG 0.
+                 20 FEE         USAGE DATA. *> Fraction; math gap
+                 20 AUTH-NFT    USAGE DATA. *> opaque
+                 20 LICENSE-POLICY-ID USAGE DATA. *> opaque; gate gap
+                 20 LAST-APPLIED-PROPOSAL-ID USAGE INTEGER.
+                15 GLOBAL-LP-TOKENS USAGE INTEGER. *> LP math gap
+                15 SPENT-FOR    USAGE DATA. *> TxOutRef | Nothing
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-POOL-ACTION.

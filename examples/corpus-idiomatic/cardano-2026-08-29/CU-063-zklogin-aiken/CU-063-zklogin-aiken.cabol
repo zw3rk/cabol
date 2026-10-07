@@ -145,52 +145,52 @@
       *
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
-             03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs
-             03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint
-             03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             10 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
-             03 FILLER         USAGE DATA. *> redeemers
-             03 FILLER         USAGE DATA. *> datums
-             03 FILLER         USAGE DATA. *> transaction ID
-             03 FILLER         USAGE DATA. *> votes
-             03 FILLER         USAGE DATA. *> proposals
-             03 FILLER         USAGE DATA. *> treasury amount
-             03 FILLER         USAGE DATA. *> treasury donation
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
       *
       *    The redeemer is ZK<ZkLoginRedeemer> (single-
       *    constructor Aiken record): Constr 0
       *    [login_redeemer, proofs].
-          02 REDEEMER          USAGE DATA TAG 0.
-             03 LOGIN-REDEEMER USAGE DATA TAG 0.
+          05 REDEEMER          USAGE DATA TAG 0.
+             10 LOGIN-REDEEMER USAGE DATA TAG 0.
       *       types.ak ZkLoginRedeemer = Constr 0
       *       [max_epoch, ephemeral_public_key].
-                04 MAX-EPOCH            USAGE INTEGER.
-                04 EPHEMERAL-PUBLIC-KEY PIC X(32) USAGE BYTE-STRING.
+                15 MAX-EPOCH            USAGE INTEGER.
+                15 EPHEMERAL-PUBLIC-KEY PIC X(32) USAGE BYTE-STRING.
       *    proofs: a list of Proof = Constr 0 [pi_a, pi_b, pi_c]
       *    records (ByteArray x 3, unbounded on the source type).
-             03 PROOFS         OCCURS DYNAMIC.
-                04 PROOF       USAGE DATA TAG 0. *> pair-less record
-                   05 PROOF-PI-A USAGE DATA.  *> ByteArray
-                   05 PROOF-PI-B USAGE DATA.  *> ByteArray
-                   05 PROOF-PI-C USAGE DATA.  *> ByteArray
+             10 PROOFS         OCCURS DYNAMIC.
+                15 PROOF       USAGE DATA TAG 0. *> pair-less record
+                   20 PROOF-PI-A USAGE DATA.  *> ByteArray
+                   20 PROOF-PI-B USAGE DATA.  *> ByteArray
+                   20 PROOF-PI-C USAGE DATA.  *> ByteArray
       *
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
+          05 SPENDING-INFO     USAGE DATA TAG 1.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
       *    The source's spend datum is Option<Data>, unused
       *    (Aiken Spend(_, Option<Data>); carried opaque exactly
       *    as CU-084 carries its ignored datum slot).
-             03 SPENDING-DATUM USAGE DATA.
+             10 SPENDING-DATUM USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        CHECK-ZK-LOGIN.

@@ -87,42 +87,42 @@
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (count guard; gap)
-             03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (payment; gap)
-             03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint
-             03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range (unused)
-             03 SIGNATORY
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs (count guard; gap)
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs (payment; gap)
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 FILLER         USAGE DATA. *> validity range (unused)
+             10 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
-             03 FILLER         USAGE DATA. *> redeemers
-             03 FILLER         USAGE DATA. *> datums
-             03 FILLER         USAGE DATA. *> transaction ID
-             03 FILLER         USAGE DATA. *> votes
-             03 FILLER         USAGE DATA. *> proposals
-             03 FILLER         USAGE DATA. *> treasury amount
-             03 FILLER         USAGE DATA. *> treasury donation
-          02 REDEEMER          USAGE DATA.
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
+          05 REDEEMER          USAGE DATA.
       * Buy = Constr 0 [] | Unlist = Constr 1 []
       * SpendingScript = Constr 1 [TxOutRef, Maybe Listing]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
+          05 SPENDING-INFO     USAGE DATA TAG 1.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
       * OPTIONAL = Nothing | Just Listing (Constr 0)
-             03 LISTING-DATUM   USAGE DATA TAG 0 OPTIONAL.
-                04 PRICE        USAGE INTEGER.
+             10 LISTING-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                15 PRICE        USAGE INTEGER.
       * Address = Constr 0 [Credential, Maybe StakingCredential]
       * (opshin ledger api_v3:186-194); shape-checked at decode,
       * credential and stake alternatives stay opaque
-                04 VENDOR       USAGE DATA TAG 0.
-                   05 VENDOR-CREDENTIAL USAGE DATA.
-                   05 VENDOR-STAKE      USAGE DATA.
-                04 OWNER        PIC X(28) USAGE PAYMENT-KEY-HASH.
+                15 VENDOR       USAGE DATA TAG 0.
+                   20 VENDOR-CREDENTIAL USAGE DATA.
+                   20 VENDOR-STAKE      USAGE DATA.
+                15 OWNER        PIC X(28) USAGE PAYMENT-KEY-HASH.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-MARKETPLACE.

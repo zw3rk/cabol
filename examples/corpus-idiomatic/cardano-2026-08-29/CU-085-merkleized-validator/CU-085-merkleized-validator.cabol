@@ -152,32 +152,32 @@
       *
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
-             03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs
-             03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint
-             03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range (unused)
-             03 FILLER         USAGE DATA. *> signatories (unused)
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 FILLER         USAGE DATA. *> validity range (unused)
+             10 FILLER         USAGE DATA. *> signatories (unused)
       *    TxInfo redeemers (position 9): a list of (purpose,
       *    redeemer) pairs; pairs serialise as Constr 0 records,
       *    so the children pin the pair fields (CU-011 WALLETS
       *    idiom). Elements are opaque — the purpose chain is
       *    probed at run time below.
-             03 DELEGATED-REDEEMERS
+             10 DELEGATED-REDEEMERS
                 OCCURS DYNAMIC. *> (purpose, redeemer) pairs
-                04 RDMR-PAIR     USAGE DATA TAG 0. *> pair Constr 0
-                   05 PAIR-PURPOSE   USAGE DATA. *> pair field 0
-                   05 PAIR-REDEEMER  USAGE DATA. *> pair field 1
-             03 FILLER         USAGE DATA. *> datums
-             03 FILLER         USAGE DATA. *> transaction ID
-             03 FILLER         USAGE DATA. *> votes
-             03 FILLER         USAGE DATA. *> proposals
-             03 FILLER         USAGE DATA. *> treasury amount
-             03 FILLER         USAGE DATA. *> treasury donation
+                15 RDMR-PAIR     USAGE DATA TAG 0. *> pair Constr 0
+                   20 PAIR-PURPOSE   USAGE DATA. *> pair field 0
+                   20 PAIR-REDEEMER  USAGE DATA. *> pair field 1
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
       *
       *    The spend redeemer is the example's ExampleSpendRedeemer
       *    = Constr 0 [withdraw_redeemer_index, second_integer]
@@ -186,21 +186,21 @@
       *    source's typed decode does. second_integer participates
       *    only in the example's input assembly (see banner) and
       *    is declared-unused (the LOCK TX-ID precedent).
-          02 REDEEMER          USAGE DATA TAG 0.
-             03 WITHDRAW-REDEEMER-INDEX USAGE INTEGER.
-             03 SECOND-INTEGER USAGE INTEGER.
+          05 REDEEMER          USAGE DATA TAG 0.
+             10 WITHDRAW-REDEEMER-INDEX USAGE INTEGER.
+             10 SECOND-INTEGER USAGE INTEGER.
       *
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
+          05 SPENDING-INFO     USAGE DATA TAG 1.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
       *
       * OPTIONAL = Nothing | Just <delegated input>; the datum is
       * the example's Option<Int> spend datum (24) with the row's
       * generic function_input as the Just payload.
-             03 DELEGATION-DATUM USAGE DATA TAG 0 OPTIONAL.
-                04 DELEGATED-INPUT USAGE INTEGER.
+             10 DELEGATION-DATUM USAGE DATA TAG 0 OPTIONAL.
+                15 DELEGATED-INPUT USAGE INTEGER.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-DELEGATED-VALIDATION.

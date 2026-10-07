@@ -197,66 +197,66 @@
 
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
-             03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (probe-read)
-             03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint
-             03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs (probe-read)
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             10 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
-             03 FILLER         USAGE DATA. *> redeemers
-             03 FILLER         USAGE DATA. *> datums
-             03 FILLER         USAGE DATA. *> transaction ID
-             03 FILLER         USAGE DATA. *> votes
-             03 FILLER         USAGE DATA. *> proposals
-             03 FILLER         USAGE DATA. *> treasury amount
-             03 FILLER         USAGE DATA. *> treasury donation
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
 
       * The redeemer (PaymentRedeemer) drives the three arms.
-          02 REDEEMER          USAGE DATA.
+          05 REDEEMER          USAGE DATA.
 
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
       * TAG 1 on this group is the one purpose declaration
       * (LD-C3; CBL-04).
-          02 SPENDING-INFO     USAGE DATA TAG 1.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
+          05 SPENDING-INFO     USAGE DATA TAG 1.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
 
       * OPTIONAL = Nothing | Just SubscriptionDatum (Constr 0,
       * eight positional fields — contract.py 43-52). Wrapper and
       * bool fields keep their Data constructors: FinitePOSIXTime
       * = Constr 0 [time]; Token = Constr 0 [policy_id,
       * token_name]; bool = Constr 0 false / Constr 1 true.
-             03 SUBSCRIPTION-DATUM USAGE DATA TAG 0 OPTIONAL.
-                04 OWNER-PKH
+             10 SUBSCRIPTION-DATUM USAGE DATA TAG 0 OPTIONAL.
+                15 OWNER-PKH
                    PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 MODEL-OWNER-PKH
+                15 MODEL-OWNER-PKH
                    PIC X(28) USAGE PAYMENT-KEY-HASH.
-                04 NEXT-PAYMENT
+                15 NEXT-PAYMENT
                    USAGE DATA TAG 0.
-                   05 NEXT-PAY-TIME
+                   20 NEXT-PAY-TIME
                       USAGE POSIX-TIME.
-                04 PAYMENT-INTERVALL
+                15 PAYMENT-INTERVALL
                    USAGE INTEGER.
-                04 PAYMENT-AMOUNT
+                15 PAYMENT-AMOUNT
                    USAGE INTEGER.
-                04 PAYMENT-TOKEN
+                15 PAYMENT-TOKEN
                    USAGE DATA TAG 0.
-                   05 TOKEN-POLICY
+                   20 TOKEN-POLICY
                       PIC X(28) USAGE BYTE-STRING.
-                   05 TOKEN-NAME
+                   20 TOKEN-NAME
                       PIC X(32) USAGE BYTE-STRING.
-                04 IS-PAUSED
+                15 IS-PAUSED
                    USAGE DATA. *> bool: Constr 0 false / 1 true
-                04 PAUSE-START
+                15 PAUSE-START
                    USAGE DATA TAG 0.
-                   05 PAUSE-START-TIME
+                   20 PAUSE-START-TIME
                       USAGE POSIX-TIME.
 
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

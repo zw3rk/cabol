@@ -168,52 +168,52 @@
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (census, sums)
-             03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (paid-to-creator sums)
-             03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint; unused
-             03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals
-             03 FILLER         USAGE DATA. *> validity range; no deadline in the source
-             03 SIGNATORY
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs (census, sums)
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs (paid-to-creator sums)
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint; unused
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 FILLER         USAGE DATA. *> validity range; no deadline in the source
+             10 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
-             03 FILLER         USAGE DATA. *> redeemers
-             03 FILLER         USAGE DATA. *> datums
-             03 FILLER         USAGE DATA. *> transaction ID
-             03 FILLER         USAGE DATA. *> votes
-             03 FILLER         USAGE DATA. *> proposals
-             03 FILLER         USAGE DATA. *> treasury amount
-             03 FILLER         USAGE DATA. *> treasury donation
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
       *
       * OrderAction = Constr 0 CancelOrder | Constr 1 FullMatch
       *   (67); both constructors are field-less.
-          02 REDEEMER          USAGE DATA.
+          05 REDEEMER          USAGE DATA.
       *
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
       * on this group is the one purpose declaration (LD-C3; no
       * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04).
-          02 SPENDING-INFO     USAGE DATA TAG 1.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
+          05 SPENDING-INFO     USAGE DATA TAG 1.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
       *
       *    OrderDatum (72-74) = Constr 0 [Order]; Order (48-53) =
       *    Constr 0 [oCreator, oBuyCurrency, oBuyToken,
       *    oBuyAmount]. OPTIONAL = Nothing | Just Order — the
       *    inline spending datum. Typed decode widths are
       *    disclosed corners (banner).
-             03 ORDER-DATUM    USAGE DATA TAG 0 OPTIONAL.
-                04 ORDER       USAGE DATA TAG 0.
-                   05 O-CREATOR
+             10 ORDER-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                15 ORDER       USAGE DATA TAG 0.
+                   20 O-CREATOR
                       PIC X(28) USAGE PAYMENT-KEY-HASH.
-                   05 O-BUY-CURRENCY
+                   20 O-BUY-CURRENCY
                       PIC X(28) USAGE BYTE-STRING.
-                   05 O-BUY-TOKEN
+                   20 O-BUY-TOKEN
                       PIC X(32) USAGE BYTE-STRING.
-                   05 O-BUY-AMOUNT USAGE INTEGER.
+                   20 O-BUY-AMOUNT USAGE INTEGER.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-ORDER.

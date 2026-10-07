@@ -264,69 +264,69 @@
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
-          02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs (own input;
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs (own input;
       *                          no oref-keyed probe, banner)
-             03 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> reference inputs
       *                          (fee config; banner)
-             03 FILLER         USAGE DATA. *> outputs (deposit
+             10 FILLER         USAGE DATA. *> outputs (deposit
       *                          census)
-             03 FILLER         USAGE DATA. *> fee
-             03 FILLER         USAGE DATA. *> mint
-             03 FILLER         USAGE DATA. *> certificates
-             03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             10 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
-             03 FILLER         USAGE DATA. *> redeemers
-             03 FILLER         USAGE DATA. *> datums
-             03 FILLER         USAGE DATA. *> transaction ID
-             03 FILLER         USAGE DATA. *> votes
-             03 FILLER         USAGE DATA. *> proposals
-             03 FILLER         USAGE DATA. *> treasury amount
-             03 FILLER         USAGE DATA. *> treasury donation
-          02 REDEEMER          USAGE DATA.
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
+          05 REDEEMER          USAGE DATA.
       * OptionRedeemer = Constr 0 Execute{amount} |
       * Constr 1 Retrieve | Constr 2 CancelEarly (types.ak 58-65)
       * SpendingScript = Constr 1 [TxOutRef, Maybe OptionDatum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
-             03 SPENDING-REF   USAGE DATA TAG 0.
-                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
-                04 TX-INDEX    USAGE INTEGER.
+          05 SPENDING-INFO     USAGE DATA TAG 1.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
       * OPTIONAL = Nothing | Just OptionDatum; the payload is
       * OptionDatum = Constr 0 with nine positional fields
       * (types.ak 31-52).
-             03 OPTIONS-DATUM  USAGE DATA TAG 0 OPTIONAL.
-                04 OD-REF      USAGE DATA TAG 0.
-                   05 OD-REF-TXID
+             10 OPTIONS-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                15 OD-REF      USAGE DATA TAG 0.
+                   20 OD-REF-TXID
                       PIC X(32) USAGE BYTE-STRING.
-                   05 OD-REF-TXIDX
+                   20 OD-REF-TXIDX
                       USAGE INTEGER.
-                04 OD-TOKEN    USAGE DATA TAG 0.
-                   05 OD-TOKEN-POL
+                15 OD-TOKEN    USAGE DATA TAG 0.
+                   20 OD-TOKEN-POL
                       PIC X(28) USAGE BYTE-STRING.
-                   05 OD-TOKEN-NAME
+                   20 OD-TOKEN-NAME
                       USAGE DATA. *> variable bytes
-                04 OD-START    USAGE POSIX-TIME.
-                04 OD-END      USAGE POSIX-TIME.
-                04 OD-CUTOFF   USAGE POSIX-TIME.
-                04 OD-DEPOSIT  USAGE DATA TAG 0.
-                   05 OD-DEP-POL
+                15 OD-START    USAGE POSIX-TIME.
+                15 OD-END      USAGE POSIX-TIME.
+                15 OD-CUTOFF   USAGE POSIX-TIME.
+                15 OD-DEPOSIT  USAGE DATA TAG 0.
+                   20 OD-DEP-POL
                       PIC X(28) USAGE BYTE-STRING.
-                   05 OD-DEP-NAME
+                   20 OD-DEP-NAME
                       USAGE DATA. *> variable bytes
-                04 OD-PAYMENT  USAGE DATA TAG 0.
-                   05 OD-PAY-POL
+                15 OD-PAYMENT  USAGE DATA TAG 0.
+                   20 OD-PAY-POL
                       PIC X(28) USAGE BYTE-STRING.
-                   05 OD-PAY-NAME
+                   20 OD-PAY-NAME
                       USAGE DATA. *> variable bytes
-                04 OD-PRICE    USAGE DATA TAG 0.
-                   05 OD-PRICE-NUM
+                15 OD-PRICE    USAGE DATA TAG 0.
+                   20 OD-PRICE-NUM
                       USAGE INTEGER.
-                   05 OD-PRICE-DEN
+                   20 OD-PRICE-DEN
                       USAGE INTEGER.
-                04 OD-SELLER-KEY
+                15 OD-SELLER-KEY
                    PIC X(28) USAGE PAYMENT-KEY-HASH.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
