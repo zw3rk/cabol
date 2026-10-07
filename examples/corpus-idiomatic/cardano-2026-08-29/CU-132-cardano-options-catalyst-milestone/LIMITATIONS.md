@@ -58,6 +58,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running
 - OptionFeeConfigDatum has no USES schema; in-file type declarations pre-lock (ABA-20)
 - Source's has_required_sigs (:101-119) is dead in the file — fee-config signatories unchecked on its own path; noted, not replicated
 - Execute redeemer payload amount unbindable; bare CASE selection only (ABA-20 row 2)
+- Datum field spelling: source `end` -> EndBy (bare PascalCase `End` is the case-insensitive END keyword, ABA-18, and cannot carry a field access) — R1 A1 rename, spelling only, no policy change
 
 Lane uncertainties for the reviewer: 1-ms open-bound slack inherited from the pinned LD-A3 effective-bound spelling (Ctx.ValidityStart open -> t+1) vs the source's raw lb >= t (option.ak:57); inert for ledger-emitted closed bounds, analog of the CU-117 review N-5 note. The units.jsonl CC-0132 reason claims the Execute/Retrieve/CancelEarly logic 'expressible' — true for other surfaces, not for locked adabasic; my per-language disclosure governs. OptionDatumV1 schema resolves to nothing at base (accepted stand-in convention; controller provisions at verification). Source line refs spot-checked against my full read, not machine-verified; parse gate not run (forbidden to lanes; controller verifies).
 
