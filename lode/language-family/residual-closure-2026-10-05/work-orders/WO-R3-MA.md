@@ -1,7 +1,7 @@
 # WORK ORDER — Lane R3-M/adabasic (minting purpose wave)
 
 Stage R3 wave 1 (goal §0.3). Worktree `/Users/angerman/Projects/zw3rk/cabol-ma-res01`,
-branch `family/ma-res01`; branch point = the R2-exit HEAD 5fde2b05d. Common
+branch `family/ma-res01`; branched from the controller HEAD at dispatch (>= the R2-exit 5fde2b05d; includes this work order). Common
 laws: `work-orders/COMMON-LAWS.md` (binding — read first).
 
 ## Mission
@@ -42,7 +42,7 @@ wrong-purpose; FAM-2 unchanged.
 
 ## Definition of done
 
-Per COMMON-LAWS plus: value-level accept/reject on concrete V3 fixtures
+Per COMMON-LAWS (no coverage rows owned — dispositions file N/A) plus: value-level accept/reject on concrete V3 fixtures
 (minting + spending, wrong-purpose rejects located); located diagnostics
 (E22xx classes for malformed minting shapes); failure-set gate (17, 0
 NEW, --force); sweep 0 REGRESS; REGISTER PROPOSAL (amend ABA-20).

@@ -2,7 +2,7 @@
 
 Stage R3 wave 1 of RESIDUAL-CLOSURE-2026-10-05 (goal §0.3: MINTING first).
 Worktree `/Users/angerman/Projects/zw3rk/cabol-mc-res01`, branch
-`family/mc-res01`; branch point = the R2-exit HEAD 5fde2b05d. Common laws:
+`family/mc-res01`; branched from the controller HEAD at dispatch (>= the R2-exit 5fde2b05d; includes this work order). Common laws:
 `work-orders/COMMON-LAWS.md` (binding — read first).
 
 ## Mission
@@ -31,11 +31,11 @@ register row to the terminal posture:
 ## Ground truth
 
 1. `sections/cabol.md` — the purpose rows, CBL-36/37/38 + amended CBL-33
-   (the R2 tails); the GEN-10 CONTEXT-minting record.
+   (the R2 tails); the CONTEXT-minting machinery record (LANGUAGE-READINESS.md's GEN-10 line + the X-R gap-closure WO — sections/cabol.md carries no GEN-10 row).
 2. The substrate's purpose model: Plutus V3 ScriptInfo — MintingScript =
-   Constr 0 [PolicyId] (src/cps/transform.ml's ScriptInfo walk; the S-02
+   Constr 0 [PolicyId] (src/cps/transform.ml:5406's ScriptInfo walk; the S-02
    family validations mirror how SPENDING binds CURRENT-SPENDING-UTXO).
-3. The X-R rewarding precedent (CBL-35, commit 909): the purpose
+3. The X-R rewarding precedent (CBL-35, applied at 23cf25885): the purpose
    boundary's idiom for cabol.
 
 ## Design constraints
@@ -53,7 +53,7 @@ programs byte-stable; sweep vs sweep-r2-final.jsonl).
 
 ## Definition of done
 
-Per COMMON-LAWS plus: (a) value-level accept/reject on concrete V3
+Per COMMON-LAWS (no coverage rows owned — dispositions file N/A) plus: (a) value-level accept/reject on concrete V3
 ScriptContext fixtures (minting + spending both — wrong-purpose rejects
 located); (b) located diagnostics for malformed purpose shapes; (c)
 failure-set gate vs base-test-failures.txt (17, 0 NEW, --force); (d)

@@ -3,7 +3,7 @@
 Stage R3 wave 1 (goal §0.3, the goal's exact shape: "MINTING including
 karda's declined-with-record combinator: ship the policy leg first, then
 the combinator"). Worktree `/Users/angerman/Projects/zw3rk/cabol-mk-res01`,
-branch `family/mk-res01`; branch point = the R2-exit HEAD 5fde2b05d. Common
+branch `family/mk-res01`; branched from the controller HEAD at dispatch (>= the R2-exit 5fde2b05d; includes this work order). Common
 laws: `work-orders/COMMON-LAWS.md` (binding — read first).
 
 ## Mission
@@ -52,7 +52,7 @@ records).
 
 ## Definition of done
 
-Per COMMON-LAWS plus: value-level accept/reject on concrete V3 fixtures
+Per COMMON-LAWS (no coverage rows owned — dispositions file N/A) plus: value-level accept/reject on concrete V3 fixtures
 (minting + spending, wrong-purpose rejects located; a no-export library
 module still refuses E2832); located diagnostics; failure-set gate (17,
 0 NEW, --force); sweep 0 REGRESS; REGISTER PROPOSAL (amend KRD-15(2)).
