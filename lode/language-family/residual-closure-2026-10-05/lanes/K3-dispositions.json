@@ -1,0 +1,93 @@
+[
+  {
+    "unit_id": "CU-006-cardano-foundation-template-auction-scal",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by referencing the imported module's declared record: AuctionStateV1.AuctionState (tag 0; seller, highestBidder, highestBid, auctionEndTime, itemId) — the exact declaration the artifact header documents; the policy reads no datum field (0b fail-closed, KRD-17(b)), so the fixed tag+arity never changes acceptance; route exits 0 (was line 131 col 18-23).",
+    "provenance": "combinator datum reference retargeted AuctionStateV1.Datum -> AuctionStateV1.AuctionState; no other change; provenance note in unit VERIFICATION.md under '## R1 K3 provenance'."
+  },
+  {
+    "unit_id": "CU-017-cardano-foundation-template-escrow-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by referencing the imported module's declared record: EscrowDatumV1.initiation (tag 0 of the initiation/active_escrow sum the module set mines from this unit's LIMITATIONS.md:56; the sum has no single-tag constrType spelling, so the combinator pins the tag-0 record); the policy reads no datum field and admits nothing, so the decode narrowing never changes acceptance; route exits 0 (was line 63 col 17-28).",
+    "provenance": "combinator datum reference retargeted EscrowDatumV1.EscrowDatum -> EscrowDatumV1.initiation; combinator comment updated to record the sum and the decode narrowing; provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-019-cardano-foundation-template-factory-aike",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.karda",
+    "disposition": "recorded-gap",
+    "note": "Blocking form: the installed module set records NO constrType shape for the imported module (FactoryDatumV1 is name-resolvable, shape-unrecorded — the D-S mining law records an empty constructors list where no unit record pins a field list, never a fabricated shape), so no sanctioned Module.Type reference exists to retarget to, and no other mined module declares a FactoryDatum record; provisioning the declaration would require either a Family_datums addition (controller-owned, outside K3's hard ACL: src/karda, test/karda, own-row artifacts only) or an inline artifact declaration (module-side vocabulary, refused per the KRD-22 DON'T). Unblocks via a queued controller datum-schema decision (re-mine a FactoryDatum shape from new corpus evidence); the artifact itself is otherwise terminal (policy reads no datum field and admits nothing, KRD-17(b)). Refusal at close HEAD reproduces: KARD-E2830 line 70 (shape-unrecorded).",
+    "provenance": "no artifact change — correct posture; refusal is the register's own law (KRD-14: an undeclared type refuses located rather than guessing a wire shape)."
+  },
+  {
+    "unit_id": "CU-024-cardano-foundation-template-lottery-scal",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by importing the module that declares this unit's own shape: StateV1.State (tag 0; playerOneSecret, playerTwoSecret, revealDeadline, lotteryState — mined from this unit's banner :147-149; the previously imported LotteryDatumV1 declares the CU-023 sibling nine-field shape); the policy reads no datum field (0b fail-closed), so the fixed tag+arity never changes acceptance; route exits 0 (was line 127 col 18-23).",
+    "provenance": "imports: line rewritten LotteryDatumV1 -> StateV1 (class-guidance preference 1: import an existing module that already declares the shape); combinator reference retargeted to StateV1.State; datum-module paragraph updated to name StateV1; provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-033-cardano-foundation-template-storage-aike",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.karda",
+    "disposition": "recorded-gap",
+    "note": "Blocking form: the installed module set records NO constrType shape for the imported module (RegistryDatumV1 is name-resolvable, shape-unrecorded — the unit record states the source spend handler takes Option<RegistryDatum> and ignores it, pinning no field list; the D-S mining law records an empty constructors list rather than fabricating a shape), so no sanctioned Module.Type reference exists to retarget to, and no other mined module declares a RegistryDatum record; provisioning would require a Family_datums addition (controller-owned, outside K3's hard ACL) or an inline artifact declaration (module-side vocabulary, refused per the KRD-22 DON'T). Unblocks via a queued controller datum-schema decision; the artifact is otherwise exact (the source itself accepts nothing on spending; policy 0b matches the source's hard failure, net relation neither weaker nor stronger). Refusal at close HEAD reproduces: KARD-E2830 line 58 (shape-unrecorded).",
+    "provenance": "no artifact change — correct posture; refusal is the register's own law (KRD-14: an undeclared type refuses located rather than guessing a wire shape)."
+  },
+  {
+    "unit_id": "CU-047-jpg-store-contracts-v3",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by referencing the imported module's declared record: ListingDatumV1.Listing (tag 0; price, vendor, owner — the module's canonical record; the module's alternates record CU-047's own payout-carrying sibling shape as divergent-by-source); the stated WithdrawOrUpdate guard reads only the declared owner field (membership in tx`signatories, KRD-10); route exits 0 (was line 61 col 18-30).",
+    "provenance": "combinator datum reference retargeted ListingDatumV1.ListingDatum -> ListingDatumV1.Listing; no other change; provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-048-nebula",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by importing the module that declares the shape the artifact documents: NebulaTradeDatumV1.NebulaTradeDatum (tag 0, single field owner: PubKeyHash — the one field both source variants carry and the only one the Cancel guard reads; the two-constructor listing/bid sum stays owned by the sibling module TradeDatumV1 as trade_datum_listing/trade_datum_bid); route exits 0 (was line 145 col 16-26).",
+    "provenance": "imports: line rewritten TradeDatumV1 -> NebulaTradeDatumV1 (class-guidance preference 1); combinator reference retargeted to NebulaTradeDatumV1.NebulaTradeDatum; datum-module paragraph and policy comment updated to name the resolved module/type while keeping the recorded substance (sum owned by TradeDatumV1, variant payloads dropped with the Sell/Buy legs); provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-061-aiken-upgradable-multisig",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by a checker-side resolution fix, no artifact change: the artifact already names MultisigDatumV1.MultisigDatum and the installed module set declares exactly that record (mined from this unit's banner types.ak:7-13: signers, threshold, fund_policy_id, fund_asset_name, spending_limit); the refusal was name shadowing — the module set carries two case-colliding CamelCase siblings (MultiSigDatumV1 from CU-144, MultisigDatumV1 from CU-061) and Family_datums' case-insensitive either-spelling lookup returned the data-order first match (MultiSigDatumV1), refusing the unit's own declared type. src/karda/locked_surface.ml now resolves an exact canonical CamelCase/snake spelling first with the either-spelling lookup as fallback (every non-colliding spelling resolves exactly as before; the sibling direction — MultisigDatumV1.MultiSigDatum — still refuses KARD-E2830 located). Route exits 0 (was line 126 col 19-32); value-level: the 5-field tag-0 datum's threshold-count idiom accepts 2-of-3/3-of-3 and rejects 1-of-3/0-of-3/wrong-arity/wrong-tag (test_eval_module_case_collision_threshold).",
+    "provenance": "no artifact change — correct posture; src/karda/locked_surface.ml find_schema (exact-canonical-first resolution, lane commit b79b4ac04) + 3 tests in test/karda/test_karda_locked_route.ml; provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-118-smart-contracts-for-ai-inference-payments",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by referencing the imported module's declared record: SubscriptionDatumV1.subscription_datum (tag 0 with the eight documented source fields: owner, modelOwner, nextPaymentDate, paymentIntervall, paymentAmount, paymentToken, isPaused, pauseStartTime — this unit's own mined shape); the policy reads no datum field (0b fail-closed), so the fixed tag+arity never changes acceptance; route exits 0 (was line 243 col 23-40).",
+    "provenance": "combinator datum reference retargeted SubscriptionDatumV1.SubscriptionDatum -> SubscriptionDatumV1.subscription_datum; datum-module paragraph updated to the declared constructor spelling; provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-138-plutus-apps-use-case-escrow",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by importing the module that declares the shape the artifact documents: EscrowContributorDatumV1.escrow_contributor_datum (tag 0, single field contributor: PubKeyHash — the CU-148 PubKeyDatum relocation shape, mined from this unit's own clog record and LIMITATIONS; the previously imported EscrowDatumV1 declares the CU-017 initiation/active_escrow sum); the policy reads no datum field (0b fail-closed), so the fixed tag+arity never changes acceptance; route exits 0 (was line 146 col 17-28).",
+    "provenance": "imports: line rewritten EscrowDatumV1 -> EscrowContributorDatumV1 (class-guidance preference 1); combinator reference retargeted to EscrowContributorDatumV1.escrow_contributor_datum; datum-module paragraph and policy comment updated to name the resolved module/type; provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-146-plutus-apps-use-case-ping-pong",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by referencing the imported module's declared record: PingPongStateV1.pinged (tag 0 of the source's own three-constructor nullary sum pinged/ponged/stopped in declaration order :53, mined from this unit's banner; the sum has no single-tag constrType spelling, so the combinator pins the tag-0 record); the policy reads no datum field and admits nothing (KRD-17(b)), so the decode narrowing never changes acceptance; route exits 0 (was line 144 col 19-32).",
+    "provenance": "combinator datum reference retargeted PingPongStateV1.PingPongState -> PingPongStateV1.pinged; combinator comment updated to record the sum and the decode narrowing; provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-153-plutus-apps-use-case-uniswap",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by referencing the imported module's declared record: UniswapDatumV1.uniswap_pool (tag 1 of the source's own two-constructor sum uniswap_factory=0/uniswap_pool=1 per Types.hs:136-142 — the Pool record is the arm the spending face's dispatched rows read; the sum has no single-tag constrType spelling, so the module owns the tag distinction); the policy reads no datum field (0b fail-closed), so the decode narrowing never changes acceptance; route exits 0 (was line 268 col 18-30).",
+    "provenance": "combinator datum reference retargeted UniswapDatumV1.UniswapDatum -> UniswapDatumV1.uniswap_pool; datum-module paragraph updated to name the module's actual declared records; provenance note in unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-212-pebble-two-party-escrow",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.karda",
+    "disposition": "accepted",
+    "note": "KARD-E2830 cleared by importing the module that declares the shape the artifact documents: EscrowV1.escrow (tag 0; deadline kept at position 0, then buyer, seller, price appended in source param order — mined from this unit's own clog record escrow/1 plus the karda relocation note :88; the previously imported EscrowDatumV1 declares the CU-017 initiation/active_escrow sum); the stated settle guards read the declared buyer/seller fields (membership in tx`signatories, KRD-10); route exits 0 (was line 138 col 17-28).",
+    "provenance": "imports: line rewritten EscrowDatumV1 -> EscrowV1 (class-guidance preference 1); combinator reference retargeted to EscrowV1.escrow; datum-module paragraph updated to name EscrowV1; provenance note in unit VERIFICATION.md."
+  }
+]
