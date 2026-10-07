@@ -282,6 +282,35 @@ let backend_target_of (t : Ast.target_version) : Backend_config.target =
   | Ast.Cardano_uplc_v2 -> Backend_config.Cardano_uplc_v2
   | Ast.Cardano_uplc_v3 -> Backend_config.Cardano_uplc_v3
 
+(** R3 mint wave: the purpose law for a [Lower.Minting] plan. A Minting plan
+    IS a minting validator — its fragments read ScriptInfo's own policy id
+    (identity from context, FAM-2) and TxInfo's mint Value, and the emitted
+    S-02 guard is the Minting shape — so a DECLARED [purpose minting]
+    program compiles, and a declared non-minting purpose refuses with the
+    minting law named (previously the generic Spending-only gate refused
+    the declared-minting spelling while the undeclared one compiled, the
+    wrong way round). A program with NO declared purpose keeps the legacy
+    teaching posture pinned by test_adv0821_s2 (the undeclared
+    fixture-residual route stamps Minting at runtime and stays fail-closed
+    under any other ScriptInfo). *)
+let minting_plan_purpose_ok ?purpose (prog : Ast.program) :
+    (unit, string) result =
+  let effective = effective_purpose ?purpose prog in
+  match (prog.Ast.purpose, effective) with
+  | Some Cabol_kernel.Script_context.Minting, _ -> Ok ()
+  | None, (Some Cabol_kernel.Script_context.Spending | Some Cabol_kernel.Script_context.Minting)
+    ->
+      Ok ()
+  | _ ->
+      Error
+        (Printf.sprintf
+           "PasCard lower: minting legs state a minting policy, but the \
+            effective purpose is %s; mint views are minting-only (declare \
+            'purpose minting' — PAS-11)"
+           (match effective with
+            | Some p -> Cabol_kernel.Script_context.purpose_to_string p
+            | None -> "undeclared"))
+
 (** The refusal a declared V1/V2 target earns on routes that cannot thread
     a [Backend_config] (the shared residual builders compile V3 themselves).
     Same code, message, and help the backend itself emits from
@@ -354,24 +383,46 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
           match prog.target with
           | Some ((Ast.Cardano_uplc_v1 | Ast.Cardano_uplc_v2) as t) ->
               unsupported_target_outcome t
-          | _ ->
-              if
-                effective_purpose ?purpose prog
-                <> Some Cabol_kernel.Script_context.Spending
-              then
-                {
-                  artifacts = None;
-                  diagnostics =
-                    [
-                      Diagnostic.error ~code:"PC-LOWER"
-                        ~message:
-                          "PasCard lower: canonical residual Cardano \
-                           predicates require effective purpose Some Spending"
-                        ~language_id ~origin:Diagnostic.Lowering ();
-                    ];
-                }
-              else
-                compile_cardano_plan ~config ~filename ?output_file ~source plan))
+          | _ -> (
+              match plan with
+              | Lower.Minting _ -> (
+                  (* R3 mint wave: the minting legs carry their own purpose
+                     law ([minting_plan_purpose_ok]) — a declared minting
+                     purpose compiles, a declared foreign one refuses
+                     naming the law, and the undeclared legacy posture is
+                     unchanged. *)
+                  match minting_plan_purpose_ok ?purpose prog with
+                  | Ok () ->
+                      compile_cardano_plan ~config ~filename ?output_file
+                        ~source plan
+                  | Error msg ->
+                      {
+                        artifacts = None;
+                        diagnostics =
+                          [
+                            Diagnostic.error ~code:"PC-LOWER" ~message:msg
+                              ~language_id ~origin:Diagnostic.Lowering ();
+                          ];
+                      })
+              | _ ->
+                  if
+                    effective_purpose ?purpose prog
+                    <> Some Cabol_kernel.Script_context.Spending
+                  then
+                    {
+                      artifacts = None;
+                      diagnostics =
+                        [
+                          Diagnostic.error ~code:"PC-LOWER"
+                            ~message:
+                              "PasCard lower: canonical residual Cardano \
+                               predicates require effective purpose Some Spending"
+                            ~language_id ~origin:Diagnostic.Lowering ();
+                        ];
+                    }
+                  else
+                    compile_cardano_plan ~config ~filename ?output_file ~source
+                      plan)))
 
 (** Like [compile_program], but threads source path / text for residual
     source-map sites (OX-E10 script-record). Pre-review public signature. *)
@@ -420,23 +471,39 @@ let compile_program ?config ?purpose (prog : Ast.program) :
           match prog.target with
           | Some ((Ast.Cardano_uplc_v1 | Ast.Cardano_uplc_v2) as t) ->
               unsupported_target_outcome t
-          | _ ->
-              if
-                effective_purpose ?purpose prog
-                <> Some Cabol_kernel.Script_context.Spending
-              then
-                {
-                  artifacts = None;
-                  diagnostics =
-                    [
-                      Diagnostic.error ~code:"PC-LOWER"
-                        ~message:
-                          "PasCard lower: canonical residual Cardano \
-                           predicates require effective purpose Some Spending"
-                        ~language_id ~origin:Diagnostic.Lowering ();
-                    ];
-                }
-              else compile_cardano_plan ~config plan))
+          | _ -> (
+              match plan with
+              | Lower.Minting _ -> (
+                  (* R3 mint wave: same minting purpose law as the
+                     source-threaded route above. *)
+                  match minting_plan_purpose_ok ?purpose prog with
+                  | Ok () -> compile_cardano_plan ~config plan
+                  | Error msg ->
+                      {
+                        artifacts = None;
+                        diagnostics =
+                          [
+                            Diagnostic.error ~code:"PC-LOWER" ~message:msg
+                              ~language_id ~origin:Diagnostic.Lowering ();
+                          ];
+                      })
+              | _ ->
+                  if
+                    effective_purpose ?purpose prog
+                    <> Some Cabol_kernel.Script_context.Spending
+                  then
+                    {
+                      artifacts = None;
+                      diagnostics =
+                        [
+                          Diagnostic.error ~code:"PC-LOWER"
+                            ~message:
+                              "PasCard lower: canonical residual Cardano \
+                               predicates require effective purpose Some Spending"
+                            ~language_id ~origin:Diagnostic.Lowering ();
+                        ];
+                    }
+                  else compile_cardano_plan ~config plan)))
 
 let compile_parsed_source ?config ?purpose ?(filename = "<input>") ?output_file
     ?detailed (src : string) (prog : Ast.program) : Compile.compile_outcome =

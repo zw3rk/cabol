@@ -27,6 +27,14 @@ let pp_cardano_predicate = function
       Printf.sprintf "require-tx-redeemer-sha256 %s" digest
   | Cardano_authority (tx, index) ->
       Printf.sprintf "require-authority %s %d" tx index
+  | Cardano_authority_txid { tx_id; index; _ } ->
+      (* Display only: the dotted form carries the DECODED 32-byte TxId
+         payload, so no source spelling can be re-emitted here — the source
+         line is the spelling of record (same posture as the <redeemer>
+         display twins). *)
+      Printf.sprintf "require-authority <decoded %d-byte txid> %d"
+        (String.length tx_id)
+        index
   | Cardano_mints_one -> "require-mints-one"
   | Cardano_signed_by_datum (field, _) ->
       (* Display only: the datum parameter keeps its canonical spelling
@@ -360,6 +368,13 @@ module Wirth = struct
         | Ok tx, Ok index ->
             Ok (Printf.sprintf "require-authority %s %s" tx index)
         | Error e, _ | _, Error e -> Error e)
+    | Cardano_authority_txid { index; _ } ->
+        Error
+          (Printf.sprintf
+             "the dotted AuthoritySpent leg carries the decoded 32-byte \
+              TxId payload (index %d); the legacy re-format spelling takes \
+              the raw source atom, so re-format from source"
+             index)
     | Cardano_mints_one -> Ok "require-mints-one"
     | Cardano_signed_by_datum (field, _)
     | Cardano_validity_datum (field, _)
