@@ -836,7 +836,76 @@ Applied verbatim from lane XR-adabasic's REGISTER PROPOSAL (round-2
 review-ACCEPTed after a round-1 REJECT and fix round; evidence in
 `lode/language-family/gap-closure-2026-10-03/lanes/XRadabasic-REPORT.md`, dossier
 `lode/critical-review/gap-closure-w3/xr-adabasic/REVIEW-R2.md`).
-Numbering as drafted: **ABA-28** (continues the Q-R row's ABA-27 above —
+Numbering as drafted: 
+
+**Amendment to ABA-27 (residual-closure R2 lane AD, 2026-10-08; round-2 re-review ACCEPT).** The "check/compile-gated (ABAS-E2279)" sentence above is superseded — the initialized datum-module DIM now checks and compiles:
+
+The initialized datum-module DIM now checks and compiles (residual-
+closure R2 lane AD): `DIM <name> AS <Type> = <Ctx>.Datum` as the FIRST
+body item of a `SPENDING CONTEXT` validator lowers as the own-datum
+decode — `<Type>` resolves through the program's `USES` lines against
+the mined module set (Family_datums), and each qualified read
+`<name>.<Field>` lowers as a positional field decode with fail-closed
+shape semantics (wrong tag, wrong arity, wrong field type ⇒ reject).
+DO (the locked skeleton; the residual-owned policy compiles end-to-end — 67,115 bytes of UPLC + `.uplc.map` through the real CLI; CU-133 checks clean, `check` exit 0, and still refuses at the pre-existing ABAS-CTX-CORE boundary on the compile routes because its REJECT-only body is owned by no residual — see the lane report's uncertainty 7):
+
+```basic
+USES VestingDatumV1
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+    REQUIRE TRANSACTION_SIGNED_BY(ClaimDatum.Beneficiary)
+    REQUIRE Ctx.ValidityEnd <= ClaimDatum.Deadline
+    ACCEPT
+```
+
+DON'T: a `USES` module the mined set does not carry (ABAS-E2285, at the
+USES line); a type no USES module records (ABAS-E2287, at the DIM) or a
+shape-unrecorded module (ABAS-E2286); a datum field typed outside the
+decode surface (ABAS-E2288 — Integer, ByteString, PaymentKeyHash,
+PosixTime lower; lists/maps/strings do not); a recorded constructor
+whose tag is not 0 (ABAS-E2289); the initialized DIM anywhere but the
+first body item, under a non-SPENDING purpose, without the CONTEXT
+line, or with a non-`<Ctx>.Datum` initializer (the sharpened ABAS-E2279
+gate); or reading `Ctx.Signers`/`Ctx.ValidityStart` on the decoded
+fields' policy (not sanctioned — spell
+TRANSACTION_SIGNED_BY / the Ctx.ValidityEnd fence over the datum
+fields; the locked fixture's own legs record this boundary).
+
+**ABA-30 — A datum-module DIM resolves one spelling through USES order; the mined shape is the whole truth.**
+
+residual-closure R2 lane AD (2026-10-08), reviewed ACCEPT, merged; the fix-round amended DON'T applied (merge_injections is span-blind since 9b60f9910).
+
+**ABA-30 — A datum-module DIM resolves one spelling through USES order;
+the mined shape is the whole truth.** The declared type of
+`DIM <name> AS <Type> = <Ctx>.Datum` resolves against the FIRST `USES`
+line whose mined module records a constructor of `<Type>`
+(case-insensitive; either CamelCase or snake spelling names a module).
+The synthesized record carries the mined field spellings and order —
+reads are positional at runtime, so the artifact spells
+`<name>.<Field>` case-insensitively but never reorders or invents
+fields; an unknown field refuses located (ABAS-E2218). DO
+(CU-133, route-verified `check` exit 0):
+
+```basic
+USES MathBountyDatumV1
+DIM BountyState AS MathBountyDatum = Ctx.Datum
+```
+
+DON'T: two USES lines relied on to merge shapes (first hit wins — one
+spelling carries one mined shape); two validators DIMming the same
+spelling to the same mined shape merge as one declaration, and a
+case-colliding second spelling of the type refuses ABAS-E2213 (one
+case-folded name carries one declaration — spell the type identically
+in every validator to share the mined shape); renaming mined fields in
+the artifact (the mined spelling is the diagnostic vocabulary);
+shadowing a decoded field name with a local (the decoded names bind
+like WITH-DATUM fields; a duplicate binds as ABAS-E2202); or rebinding
+the DIM name locally after the DIM and then reading `<Name>.<Field>`
+(the qualified read lowers as a datum field decode regardless of the
+local — the rewrite does not track shadowing; never rebind the DIM
+name).
+**ABA-28** (continues the Q-R row's ABA-27 above —
 the report's own numbering assumption held).
 
 
