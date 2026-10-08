@@ -658,11 +658,23 @@ let path_is_datum expression =
    stands, unchanged.
    Residual-closure 2026-10-05 stage R3 lane MA: MintingScript (Constr 0
    [CurrencySymbol]) carries no datum either, so the minting boundary opens
-   the same purpose payload record — `MINTING CONTEXT` joins REWARDING. *)
+   the same purpose payload record — `MINTING CONTEXT` joins REWARDING.
+   Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+   purposes join the same payload position — CertifyingScript (Constr 3
+   [Integer, TxCert]), VotingScript (Constr 4 [Voter]), and ProposingScript
+   (Constr 5 [Integer, ProposalProcedure]) all carry no datum either — so
+   `CERTIFYING CONTEXT`, `VOTING CONTEXT`, and `PROPOSING CONTEXT` open the
+   payload record for their own leg families (Basic_governance_residual). *)
 let path_is_payload expression =
   match path_spelling expression with
   | [ "payload" ] -> true
   | _ -> false
+
+let purpose_opens_payload = function
+  | Basic_core.Rewarding | Basic_core.Minting | Basic_core.Certifying
+  | Basic_core.Voting | Basic_core.Proposing ->
+      true
+  | Basic_core.Spending -> false
 
 let path_ends_with expression suffix =
   match List.rev (path_spelling expression) with
@@ -936,11 +948,10 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
        the pre-lane refusal stands (same code, same message).
        Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
        opens the same purpose payload record (MintingScript carries no
-       datum), so `MINTING CONTEXT` joins REWARDING. *)
-    if
-      validator_purpose <> Basic_core.Rewarding
-      && validator_purpose <> Basic_core.Minting
-    then
+       datum), so `MINTING CONTEXT` joins REWARDING.
+       Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+       purposes open the same payload record for their own leg families. *)
+    if not (purpose_opens_payload validator_purpose) then
       error_at path.span narrow_error
         "WITH path must narrow DATUM or … SCRIPT for CONTEXT validators"
     else

@@ -1220,6 +1220,10 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Reward_withdrawn_present | Core.Reward_withdrawn_at_least _
     | Core.Mints_own_asset_at_least _ | Core.Mints_own_asset_present _
     | Core.Mints_own_assets_exactly _
+    | Core.Cert_at_index _ | Core.Cert_credential_is _
+    | Core.Voter_is_committee | Core.Voter_is_drep
+    | Core.Voter_is_stake_pool | Core.Voter_credential_is _
+    | Core.Proposal_deposit_at_least _ | Core.Proposal_action_is _
     | Core.Transaction_outputs _ | Core.Call _ | Core.Field_projection _
     | Core.Unary _ | Core.Binary _ -> false
   in
@@ -1345,6 +1349,22 @@ let normalize_compile_constants (contract : Core.contract) =
       | Core.Mints_own_assets_exactly { count } ->
           Core.Mints_own_assets_exactly
             { count = expression constants count }
+      | Core.Cert_at_index { index } ->
+          Core.Cert_at_index { index = expression constants index }
+      | Core.Cert_credential_is { credential } ->
+          Core.Cert_credential_is
+            { credential = expression constants credential }
+      | Core.Voter_is_committee -> Core.Voter_is_committee
+      | Core.Voter_is_drep -> Core.Voter_is_drep
+      | Core.Voter_is_stake_pool -> Core.Voter_is_stake_pool
+      | Core.Voter_credential_is { credential } ->
+          Core.Voter_credential_is
+            { credential = expression constants credential }
+      | Core.Proposal_deposit_at_least { bound } ->
+          Core.Proposal_deposit_at_least
+            { bound = expression constants bound }
+      | Core.Proposal_action_is { kind } ->
+          Core.Proposal_action_is { kind }
       | Core.Call (signature, arguments) ->
           Core.Call (signature, List.map (expression constants) arguments)
       | Core.Field_projection (receiver, field) ->
@@ -1547,6 +1567,25 @@ let compile_checked_contract ~output_file ~filename source
       | Basic_minting_residual.Lowering_error error ->
           context_lowering_outcome error
       | Basic_minting_residual.Not_applicable ->
+      (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+         boundaries own every CERTIFYING / VOTING / PROPOSING CONTEXT
+         validator that reaches this chain (the purpose line is the
+         carrier; GEN-7 purpose-gated empty ACCEPT — with or without a
+         CONTEXT — is owned by Basic_core_residual above and never arrives
+         here). A WITH PAYLOAD AS <record> body over the purpose's own
+         governance legs lowers through Basic_governance_residual; any
+         other shape is refused with that route's located diagnostic
+         (fail closed, never a silent accept). Bodies without one of the
+         three purposes or without a context keep their exact previous
+         routes (GEN-7; ABAS-E2402). *)
+      match
+        Basic_governance_residual.try_compile ~output_file ~filename ~source
+          contract validator
+      with
+      | Basic_governance_residual.Compiled outcome -> outcome
+      | Basic_governance_residual.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_governance_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
          structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after

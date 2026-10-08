@@ -1292,9 +1292,14 @@ let reject_parameter_with_context _filename body_lines start context =
    Residual-closure 2026-10-05 stage R3 lane MA: the minting purpose joins
    the line — [MINTING CONTEXT Ctx] (mirroring the same carrier) fixes the
    purpose to Minting and opens the minting boundary (WO-R3-MA; the ABA-20
-   "never by analogy" DON'T is superseded by this sanction). The other three
-   purposes stay ABAS-E2280 rejections; a purpose line is never accepted by
-   analogy. *)
+   "never by analogy" DON'T is superseded by this sanction).
+   Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+   purposes join the line — [CERTIFYING CONTEXT Ctx], [VOTING CONTEXT Ctx],
+   and [PROPOSING CONTEXT Ctx] (mirroring the same carrier) fix the purpose
+   to Certifying / Voting / Proposing and open the governance boundaries
+   (WO-R3-XA; the remaining ABAS-E2280 wording is retired to the dangling /
+   malformed purpose-line shapes, and a purpose line is never accepted for
+   a word outside the six script purposes). *)
 let validator_purpose_word (token : Syntax.token) : string option =
   match token.kind with
   | Syntax.Identifier spelling ->
@@ -1311,7 +1316,10 @@ let purpose_context_purpose (word : string) =
   match word with
   | "SPENDING" -> Some Syntax_ast.Spending
   | "MINTING" -> Some Syntax_ast.Minting
+  | "CERTIFYING" -> Some Syntax_ast.Certifying
   | "REWARDING" -> Some Syntax_ast.Rewarding
+  | "VOTING" -> Some Syntax_ast.Voting
+  | "PROPOSING" -> Some Syntax_ast.Proposing
   | _ -> None
 
 let parse_purpose_context_line (line : Syntax.logical_line) :
@@ -1335,8 +1343,9 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
              Some
                (error_at name_token.span malformed
                   "the validator purpose line requires a context name \
-                   (SPENDING CONTEXT <name>, MINTING CONTEXT <name>, or \
-                   REWARDING CONTEXT <name>)")
+                   (SPENDING CONTEXT <name>, MINTING CONTEXT <name>, \
+                   CERTIFYING CONTEXT <name>, REWARDING CONTEXT <name>, \
+                   VOTING CONTEXT <name>, or PROPOSING CONTEXT <name>)")
          | Some name -> (
              match purpose_context_purpose word with
              | Some purpose -> Some (Ok (purpose, name))
@@ -1345,9 +1354,10 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
                    (error_at purpose_token.span "ABAS-E2280"
                       (Printf.sprintf
                          "the validator purpose line must be SPENDING CONTEXT \
-                          <name>, MINTING CONTEXT <name>, or REWARDING CONTEXT \
-                          <name>; %s CONTEXT is not sanctioned on this surface \
-                          (record a purpose gap)"
+                          <name>, MINTING CONTEXT <name>, CERTIFYING CONTEXT \
+                          <name>, REWARDING CONTEXT <name>, VOTING CONTEXT \
+                          <name>, or PROPOSING CONTEXT <name>; %s CONTEXT is \
+                          not sanctioned on this surface (record a purpose gap)"
                          word)))))
   | purpose_token :: _ when
       (match validator_purpose_word purpose_token with
@@ -1356,7 +1366,8 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
       Some
         (error_at purpose_token.span malformed
            "the validator purpose line requires exactly SPENDING CONTEXT <name>, \
-            MINTING CONTEXT <name>, or REWARDING CONTEXT <name>")
+            MINTING CONTEXT <name>, CERTIFYING CONTEXT <name>, REWARDING CONTEXT \
+            <name>, VOTING CONTEXT <name>, or PROPOSING CONTEXT <name>")
   | _ -> None
 
 (* Shared tail of both validator header forms: find END VALIDATOR, split the

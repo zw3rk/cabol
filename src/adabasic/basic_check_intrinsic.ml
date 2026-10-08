@@ -47,6 +47,16 @@ let reward_withdrawn_at_least_name = "reward_withdrawn_at_least"
 let mints_own_asset_at_least_name = "mints_own_asset_at_least"
 let mints_own_asset_present_name = "mints_own_asset_present"
 let mints_own_assets_exactly_name = "mints_own_assets_exactly"
+(* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+   boundaries (certifying / voting / proposing). *)
+let cert_at_index_name = "cert_at_index"
+let cert_credential_is_name = "cert_credential_is"
+let voter_is_committee_name = "voter_is_committee"
+let voter_is_drep_name = "voter_is_drep"
+let voter_is_stake_pool_name = "voter_is_stake_pool"
+let voter_credential_is_name = "voter_credential_is"
+let proposal_deposit_at_least_name = "proposal_deposit_at_least"
+let proposal_action_is_name = "proposal_action_is"
 
 let signer_present_arity = "ABAS-E2231"
 let signer_present_list_type = "ABAS-E2232"
@@ -152,6 +162,24 @@ let mints_own_assets_exactly_arity = "ABAS-E2292"
 let mints_own_name_type = outputs_pay_asset_at_least_name_type
 let mints_own_bound_type = outputs_pay_asset_at_least_bound_type
 
+(* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+   boundaries. ABAS-E2293.. are the next free codes in the register
+   (checked against src/adabasic before assignment; the highest prior row
+   is the minting wave's ABAS-E2292). Operand-type codes reuse the
+   register rows whose laws they mirror: the Credential operand follows
+   lane I-A's ABAS-E2273, the index and deposit bounds the bound row
+   ABAS-E2257 (negative literals ABAS-E2261), and an unknown
+   PROPOSAL_ACTION_IS kind word has its own row ABAS-E2299. *)
+let cert_at_index_arity = "ABAS-E2293"
+let cert_credential_is_arity = "ABAS-E2294"
+let voter_is_role_arity = "ABAS-E2295"
+let voter_credential_is_arity = "ABAS-E2296"
+let proposal_deposit_at_least_arity = "ABAS-E2297"
+let proposal_action_is_arity = "ABAS-E2298"
+let proposal_action_kind_type = "ABAS-E2299"
+let governance_credential_type = own_script_credential_eq_type
+let governance_bound_type = outputs_pay_asset_at_least_bound_type
+
 let error_at span code message = Error { code; message; span }
 
 let is_signer_present (callee : identifier) =
@@ -240,6 +268,38 @@ let is_mints_own_asset_present (callee : identifier) =
 let is_mints_own_assets_exactly (callee : identifier) =
   String.equal (key callee.spelling) mints_own_assets_exactly_name
 
+(* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+   boundaries. *)
+let is_cert_at_index (callee : identifier) =
+  String.equal (key callee.spelling) cert_at_index_name
+
+let is_cert_credential_is (callee : identifier) =
+  String.equal (key callee.spelling) cert_credential_is_name
+
+let is_voter_is_committee (callee : identifier) =
+  String.equal (key callee.spelling) voter_is_committee_name
+
+let is_voter_is_drep (callee : identifier) =
+  String.equal (key callee.spelling) voter_is_drep_name
+
+let is_voter_is_stake_pool (callee : identifier) =
+  String.equal (key callee.spelling) voter_is_stake_pool_name
+
+let is_voter_credential_is (callee : identifier) =
+  String.equal (key callee.spelling) voter_credential_is_name
+
+let is_proposal_deposit_at_least (callee : identifier) =
+  String.equal (key callee.spelling) proposal_deposit_at_least_name
+
+let is_proposal_action_is (callee : identifier) =
+  String.equal (key callee.spelling) proposal_action_is_name
+
+let is_governance_boundary_intrinsic callee =
+  is_cert_at_index callee || is_cert_credential_is callee
+  || is_voter_is_committee callee || is_voter_is_drep callee
+  || is_voter_is_stake_pool callee || is_voter_credential_is callee
+  || is_proposal_deposit_at_least callee || is_proposal_action_is callee
+
 let is_minting_boundary_intrinsic callee =
   is_mints_own_asset_at_least callee || is_mints_own_asset_present callee
   || is_mints_own_assets_exactly callee
@@ -269,6 +329,7 @@ let is_intrinsic callee =
   || is_output_paid_any_asset_own_script callee
   || is_rewarding_boundary_intrinsic callee
   || is_minting_boundary_intrinsic callee
+  || is_governance_boundary_intrinsic callee
 
 let reserved_function_collision (name : identifier) =
   if is_signer_present name then
@@ -431,6 +492,47 @@ let reserved_function_collision (name : identifier) =
       (output_paid_to_function_collision,
        Printf.sprintf
          "FUNCTION name %S is reserved for MINTS_OWN_ASSETS_EXACTLY"
+         name.spelling)
+  else if is_cert_at_index name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for CERT_AT_INDEX"
+         name.spelling)
+  else if is_cert_credential_is name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for CERT_CREDENTIAL_IS"
+         name.spelling)
+  else if is_voter_is_committee name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for VOTER_IS_COMMITTEE"
+         name.spelling)
+  else if is_voter_is_drep name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for VOTER_IS_DREP"
+         name.spelling)
+  else if is_voter_is_stake_pool name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for VOTER_IS_STAKE_POOL"
+         name.spelling)
+  else if is_voter_credential_is name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for VOTER_CREDENTIAL_IS"
+         name.spelling)
+  else if is_proposal_deposit_at_least name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf
+         "FUNCTION name %S is reserved for PROPOSAL_DEPOSIT_AT_LEAST"
+         name.spelling)
+  else if is_proposal_action_is name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for PROPOSAL_ACTION_IS"
          name.spelling)
   else None
 
@@ -1164,6 +1266,150 @@ let check_mints_own_assets_exactly (check : check_expr)
         (Printf.sprintf "%s expects exactly 1 argument (a count), got %d"
            intrinsic (List.length arguments))
 
+(* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+   boundaries (certifying / voting / proposing). Each purpose's policy view
+   is its ScriptInfo payload, read from the transaction context only (FAM-2)
+   — no identity operand exists on any leg. The Credential operands follow
+   lane I-A/X-R's ABAS-E2273 law, the index/deposit operands the bound law
+   ABAS-E2257 (negative literals ABAS-E2261), and the PROPOSAL_ACTION_IS
+   keyword one of the seven sanctioned Conway kind words (unknown words
+   ABAS-E2299). The forms are purpose-agnostic at check (typed correctly
+   they check); they lower only in the governance routes, and any other
+   route refuses them with its own located diagnostic — the same posture as
+   the lane V-A/I-A/X-R/MA forms outside their routes. *)
+
+let check_cert_at_index (check : check_expr) (source : Syntax_ast.expr)
+    (arguments : Syntax_ast.expr list) =
+  let intrinsic = "CERT_AT_INDEX" in
+  match arguments with
+  | [ index_source ] ->
+      let* index =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:governance_bound_type index_source
+      in
+      Ok
+        ({ Core.node = Core.Cert_at_index { index }; typ = Core.Boolean;
+           span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span cert_at_index_arity
+        (Printf.sprintf
+           "%s expects exactly 1 argument (the certificate index), got %d"
+           intrinsic (List.length arguments))
+
+let check_cert_credential_is (check : check_expr) (source : Syntax_ast.expr)
+    (arguments : Syntax_ast.expr list) =
+  let intrinsic = "CERT_CREDENTIAL_IS" in
+  match arguments with
+  | [ credential_source ] ->
+      let* credential =
+        check_credential_operand check ~intrinsic
+          ~type_code:governance_credential_type credential_source
+      in
+      Ok
+        ({ Core.node = Core.Cert_credential_is { credential };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span cert_credential_is_arity
+        (Printf.sprintf
+           "%s expects exactly 1 argument (a Credential datum field), got %d"
+           intrinsic (List.length arguments))
+
+let check_voter_role no_operand_name (source : Syntax_ast.expr)
+    (arguments : Syntax_ast.expr list) make =
+  match arguments with
+  | [] ->
+      Ok ({ Core.node = make (); typ = Core.Boolean; span = source.span }
+          : Core.expr)
+  | _ ->
+      error_at source.span voter_is_role_arity
+        (Printf.sprintf "%s expects no arguments, got %d" no_operand_name
+           (List.length arguments))
+
+let check_voter_credential_is (check : check_expr) (source : Syntax_ast.expr)
+    (arguments : Syntax_ast.expr list) =
+  let intrinsic = "VOTER_CREDENTIAL_IS" in
+  match arguments with
+  | [ credential_source ] ->
+      let* credential =
+        check_credential_operand check ~intrinsic
+          ~type_code:governance_credential_type credential_source
+      in
+      Ok
+        ({ Core.node = Core.Voter_credential_is { credential };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span voter_credential_is_arity
+        (Printf.sprintf
+           "%s expects exactly 1 argument (a Credential datum field), got %d"
+           intrinsic (List.length arguments))
+
+let check_proposal_deposit_at_least (check : check_expr)
+    (source : Syntax_ast.expr) (arguments : Syntax_ast.expr list) =
+  let intrinsic = "PROPOSAL_DEPOSIT_AT_LEAST" in
+  match arguments with
+  | [ bound_source ] ->
+      let* bound =
+        check_integer_bound_operand check ~intrinsic
+          ~type_code:governance_bound_type bound_source
+      in
+      Ok
+        ({ Core.node = Core.Proposal_deposit_at_least { bound };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span proposal_deposit_at_least_arity
+        (Printf.sprintf
+           "%s expects exactly 1 argument (a bound), got %d" intrinsic
+           (List.length arguments))
+
+let check_proposal_action_is (_check : check_expr) (source : Syntax_ast.expr)
+    (arguments : Syntax_ast.expr list) =
+  let intrinsic = "PROPOSAL_ACTION_IS" in
+  let sanctioned =
+    [ ("parameter_change", Core.Parameter_change);
+      ("hard_fork_initiation", Core.Hard_fork_initiation);
+      ("treasury_withdrawals", Core.Treasury_withdrawals);
+      ("no_confidence", Core.No_confidence);
+      ("update_committee", Core.Update_committee);
+      ("new_constitution", Core.New_constitution);
+      ("info", Core.Info_action) ]
+  in
+  let kind_word (argument : Syntax_ast.expr) =
+    match argument.node with
+    | Syntax_ast.Identifier word -> (
+        let name = String.lowercase_ascii word.Syntax_ast.spelling in
+        match List.assoc_opt name sanctioned with
+        | Some kind -> Ok kind
+        | None ->
+            error_at argument.span proposal_action_kind_type
+              (Printf.sprintf
+                 "%s expects one of PARAMETER_CHANGE, HARD_FORK_INITIATION, \
+                  TREASURY_WITHDRAWALS, NO_CONFIDENCE, UPDATE_COMMITTEE, \
+                  NEW_CONSTITUTION, INFO; %S is not a sanctioned governance \
+                  action kind" intrinsic word.Syntax_ast.spelling))
+    | _ ->
+        error_at argument.span proposal_action_kind_type
+          (Printf.sprintf
+             "%s expects a governance action kind word (PARAMETER_CHANGE, \
+              HARD_FORK_INITIATION, TREASURY_WITHDRAWALS, NO_CONFIDENCE, \
+              UPDATE_COMMITTEE, NEW_CONSTITUTION, INFO)" intrinsic)
+  in
+  match arguments with
+  | [ kind_source ] ->
+      let* kind = kind_word kind_source in
+      Ok
+        ({ Core.node = Core.Proposal_action_is { kind }; typ = Core.Boolean;
+           span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span proposal_action_is_arity
+        (Printf.sprintf
+           "%s expects exactly 1 argument (a governance action kind), got %d"
+           intrinsic (List.length arguments))
+
 (* Gap-closure 2026-10-03 lane T-A: the validity-end fence shape. The caller
    (Basic_check's ordering-comparison branch) has already checked both
    operands and found the LEFT one to be the Ctx.ValidityEnd projection; this
@@ -1458,6 +1704,25 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     check_mints_own_asset_present check source arguments
   else if is_mints_own_assets_exactly callee then
     check_mints_own_assets_exactly check source arguments
+  else if is_cert_at_index callee then
+    check_cert_at_index check source arguments
+  else if is_cert_credential_is callee then
+    check_cert_credential_is check source arguments
+  else if is_voter_is_committee callee then
+    check_voter_role "VOTER_IS_COMMITTEE" source arguments (fun () ->
+        Core.Voter_is_committee)
+  else if is_voter_is_drep callee then
+    check_voter_role "VOTER_IS_DREP" source arguments (fun () ->
+        Core.Voter_is_drep)
+  else if is_voter_is_stake_pool callee then
+    check_voter_role "VOTER_IS_STAKE_POOL" source arguments (fun () ->
+        Core.Voter_is_stake_pool)
+  else if is_voter_credential_is callee then
+    check_voter_credential_is check source arguments
+  else if is_proposal_deposit_at_least callee then
+    check_proposal_deposit_at_least check source arguments
+  else if is_proposal_action_is callee then
+    check_proposal_action_is check source arguments
   else
     error_at source.span output_paid_to_arity
       (Printf.sprintf "unknown AdaBasic intrinsic %S" callee.spelling)

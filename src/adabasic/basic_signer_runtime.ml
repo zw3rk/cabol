@@ -482,6 +482,10 @@ let rec first_signer_present_expression (expression : Core.expr) =
   | Core.Reward_withdrawn_present | Core.Reward_withdrawn_at_least _
   | Core.Mints_own_asset_at_least _ | Core.Mints_own_asset_present _
   | Core.Mints_own_assets_exactly _
+  | Core.Cert_at_index _ | Core.Cert_credential_is _
+  | Core.Voter_is_committee | Core.Voter_is_drep | Core.Voter_is_stake_pool
+  | Core.Voter_credential_is _
+  | Core.Proposal_deposit_at_least _ | Core.Proposal_action_is _
   | Core.Transaction_outputs _ -> None
   | Core.Bool _ | Core.Int _ | Core.Bytes_literal _ | Core.Name _
   | Core.Enum_constructor _

@@ -73,6 +73,9 @@ let precedence (node : Basic_core.expr_node) =
   | Reward_withdrawn_present | Reward_withdrawn_at_least _
   | Mints_own_asset_at_least _ | Mints_own_asset_present _
   | Mints_own_assets_exactly _
+  | Cert_at_index _ | Cert_credential_is _ | Voter_is_committee
+  | Voter_is_drep | Voter_is_stake_pool | Voter_credential_is _
+  | Proposal_deposit_at_least _ | Proposal_action_is _
   | Transaction_outputs _ | Call _ | Field_projection _ | Parenthesized _ ->
       6
   | Unary _ -> 5
@@ -188,6 +191,26 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
         Printf.sprintf "MINTS_OWN_ASSET_PRESENT(%s)" (expression name)
     | Mints_own_assets_exactly { count } ->
         Printf.sprintf "MINTS_OWN_ASSETS_EXACTLY(%s)" (expression count)
+    | Cert_at_index { index } ->
+        Printf.sprintf "CERT_AT_INDEX(%s)" (expression index)
+    | Cert_credential_is { credential } ->
+        Printf.sprintf "CERT_CREDENTIAL_IS(%s)" (expression credential)
+    | Voter_is_committee -> "VOTER_IS_COMMITTEE"
+    | Voter_is_drep -> "VOTER_IS_DREP"
+    | Voter_is_stake_pool -> "VOTER_IS_STAKE_POOL"
+    | Voter_credential_is { credential } ->
+        Printf.sprintf "VOTER_CREDENTIAL_IS(%s)" (expression credential)
+    | Proposal_deposit_at_least { bound } ->
+        Printf.sprintf "PROPOSAL_DEPOSIT_AT_LEAST(%s)" (expression bound)
+    | Proposal_action_is { kind } ->
+        let kind_name =
+          List.assoc
+            (Basic_core.governance_action_kind_tag kind)
+            [ (0, "PARAMETER_CHANGE"); (1, "HARD_FORK_INITIATION");
+              (2, "TREASURY_WITHDRAWALS"); (3, "NO_CONFIDENCE");
+              (4, "UPDATE_COMMITTEE"); (5, "NEW_CONSTITUTION"); (6, "INFO") ]
+        in
+        Printf.sprintf "PROPOSAL_ACTION_IS(%s)" kind_name
     | Transaction_outputs { max_outputs; _ } ->
         Printf.sprintf "TRANSACTION OUTPUTS UP TO %s" (Z.to_string max_outputs)
     | Call (signature, arguments) ->

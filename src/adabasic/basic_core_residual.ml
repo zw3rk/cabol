@@ -908,6 +908,17 @@ let map_expr f (expression : Core.expr) =
         Core.Mints_own_asset_present { name = f name }
     | Core.Mints_own_assets_exactly { count } ->
         Core.Mints_own_assets_exactly { count = f count }
+    | Core.Cert_at_index { index } -> Core.Cert_at_index { index = f index }
+    | Core.Cert_credential_is { credential } ->
+        Core.Cert_credential_is { credential = f credential }
+    | Core.Voter_is_committee -> Core.Voter_is_committee
+    | Core.Voter_is_drep -> Core.Voter_is_drep
+    | Core.Voter_is_stake_pool -> Core.Voter_is_stake_pool
+    | Core.Voter_credential_is { credential } ->
+        Core.Voter_credential_is { credential = f credential }
+    | Core.Proposal_deposit_at_least { bound } ->
+        Core.Proposal_deposit_at_least { bound = f bound }
+    | Core.Proposal_action_is { kind } -> Core.Proposal_action_is { kind }
     | Core.Call (signature, arguments) ->
         Core.Call (signature, List.map f arguments)
     | Core.Field_projection (receiver, field) ->

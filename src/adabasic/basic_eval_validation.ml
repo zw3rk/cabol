@@ -627,6 +627,42 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
              Ok ()
          | Ok () ->
              bad expression.span "MINTS_OWN_ASSETS_EXACTLY type is inconsistent")
+    | Basic_core.Cert_at_index { index } ->
+        (match check index with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal index.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () -> bad expression.span "CERT_AT_INDEX type is inconsistent")
+    | Basic_core.Cert_credential_is { credential }
+    | Basic_core.Voter_credential_is { credential } ->
+        (match check credential with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal credential.typ Basic_core.Credential
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () ->
+             bad expression.span
+               "governance credential REQUIRE type is inconsistent")
+    | Basic_core.Voter_is_committee | Basic_core.Voter_is_drep
+    | Basic_core.Voter_is_stake_pool ->
+        if typ_equal expression.typ Basic_core.Boolean then Ok ()
+        else bad expression.span "VOTER_IS_* type is inconsistent"
+    | Basic_core.Proposal_deposit_at_least { bound } ->
+        (match check bound with
+         | Error error -> Error error
+         | Ok ()
+           when typ_equal bound.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok () ->
+             bad expression.span
+               "PROPOSAL_DEPOSIT_AT_LEAST type is inconsistent")
+    | Basic_core.Proposal_action_is _ ->
+        if typ_equal expression.typ Basic_core.Boolean then Ok ()
+        else bad expression.span "PROPOSAL_ACTION_IS type is inconsistent"
     | Basic_core.Field_projection (receiver, field) ->
         (match check receiver, receiver.typ with
         | Error error, _ -> Error error

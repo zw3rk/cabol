@@ -407,7 +407,15 @@ let execute ?context declarations function_index (validator : Basic_core.validat
         | Basic_core.Reward_withdrawn_at_least _
         | Basic_core.Mints_own_asset_at_least _
         | Basic_core.Mints_own_asset_present _
-        | Basic_core.Mints_own_assets_exactly _ ->
+        | Basic_core.Mints_own_assets_exactly _
+        | Basic_core.Cert_at_index _
+        | Basic_core.Cert_credential_is _
+        | Basic_core.Voter_is_committee
+        | Basic_core.Voter_is_drep
+        | Basic_core.Voter_is_stake_pool
+        | Basic_core.Voter_credential_is _
+        | Basic_core.Proposal_deposit_at_least _
+        | Basic_core.Proposal_action_is _ ->
             fail trace e.span malformed_core
               "CONTEXT residual intrinsics are not evaluated by Basic_eval"
         (* Gap-closure 2026-10-03 lane T-A: the validity-end projection and
