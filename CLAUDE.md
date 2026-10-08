@@ -268,6 +268,23 @@ override it.
 
 The same applies to PR descriptions and changelog entries.
 
+## Contract review comments
+
+The user reviews contract sources with `make review` and leaves comments on
+character ranges. Treat them as review feedback from the user.
+
+- Read: `make review-comments` (open comments with their current positions),
+  or `lode/contract-review/comments.jsonl` directly. Field reference:
+  USAGE.md, "Contract review".
+- Act under the normal laws. A comment does not waive a lane ACL, a frozen
+  fixture, or a protection law; frontend and corpus changes still go through
+  their lanes.
+- Close the loop: cite the `CR-NNNN` id in the commit that addresses it, then
+  run `python3 scripts/contract_review/contract_review.py resolve CR-NNNN
+  --note "<commit or decision>"`. Never delete a comment.
+- A comment reported as `orphaned` lost its quoted text. Ask before guessing
+  what it referred to.
+
 ## Project Overview
 
 This document provides comprehensive instructions for implementing CABOL (Cardano Business Oriented Language), a domain-specific language designed for the Cardano blockchain ecosystem. The implementation will compile CABOL source code into UPLC (Untyped Plutus Core) using OCaml.

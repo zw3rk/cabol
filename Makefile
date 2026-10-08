@@ -1352,3 +1352,16 @@ test-host-evidence-reproducibility: ## Test sealed host-evidence reproduction (i
 
 host-evidence-seal: ## Seal host-evidence hashes (implemented in Milestone F)
 	@echo "host-evidence sealing is intentionally unavailable before Milestone F" >&2; exit 2
+
+##@ Contract review
+.PHONY: review review-comments test-contract-review
+REVIEW_PORT ?= 8765
+
+review: ## Open the contract review page: comment on character ranges of any contract (Ctrl-C stops)
+	@python3 -B scripts/contract_review/contract_review.py serve --port $(REVIEW_PORT)
+
+review-comments: ## Print the open contract review comments with their current positions
+	@python3 -B scripts/contract_review/contract_review.py list
+
+test-contract-review: ## Test the contract review tool (anchors, store, HTTP API, CLI)
+	@timeout --kill-after=10s 120 python3 -B -m unittest -q scripts/test/contract_review/test_contract_review.py

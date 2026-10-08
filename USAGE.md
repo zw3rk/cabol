@@ -606,3 +606,48 @@ Private input and orchestration controls are available without running full40:
 make test-family-source-sidecar test-family-qualification-inputs \
   test-family-qualification-sequence test-family-qualification-envelope
 ```
+
+## Contract review
+
+Review the contract sources of all five languages in a browser and attach
+comments to character ranges. An agent can then read the comments and act on
+them.
+
+```sh
+make review              # serve http://127.0.0.1:8765/ and open it (REVIEW_PORT=… to change)
+make review-comments     # print the open comments
+make test-contract-review
+```
+
+The page lists every tracked `.cabol`, `.pascard`, `.abas`, `.karda` and
+`.clog` file. Filter by folder, language, path and review state. Select text
+and press `c` (or click **Comment**) to comment on that range. `j`/`k` move to
+the next and previous file, `r` toggles the reviewed mark, `Shift+R` marks the
+file reviewed and opens the next one, `/` focuses the path filter. Contracts
+of the same unit in other languages appear as links above the source.
+
+Comments live in `lode/contract-review/comments.jsonl`, one JSON object per
+line. Reviewed marks live in `lode/contract-review/reviewed.jsonl`.
+
+| Field | Meaning |
+|-------|---------|
+| `id` | `CR-0001`, never reused |
+| `status` | `open`, `resolved` or `deleted` |
+| `file`, `language` | repository path and language id |
+| `start`, `end` | Unicode code-point offsets into the UTF-8 decoded file, end exclusive |
+| `start_line`, `start_col`, `end_line`, `end_col` | the same range, 1-based |
+| `quote`, `prefix`, `suffix` | the commented text and 40 characters of context on each side |
+| `body`, `resolution` | the comment, and what was done about it |
+| `file_sha256` | hash of the file when the comment was made |
+
+A comment follows its quote when the file changes. `list` and the page report
+each comment as `exact`, `moved` or `orphaned` (the quote is gone).
+
+```sh
+python3 scripts/contract_review/contract_review.py list --all --json
+python3 scripts/contract_review/contract_review.py list --file examples/karda/shared_signer.karda
+python3 scripts/contract_review/contract_review.py resolve CR-0001 --note "Fixed in abc1234"
+python3 scripts/contract_review/contract_review.py reopen CR-0001
+```
+
+The server binds to `127.0.0.1` only and serves only tracked contract files.
