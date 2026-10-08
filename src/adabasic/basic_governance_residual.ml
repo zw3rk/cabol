@@ -239,18 +239,18 @@ let decode_script_context supply span ~context_var ~redeemer_var
              (Builder.letcont sp sc_fields_k [ sc_fields ]
                 (exact_list supply span ~label:"ScriptContext"
                    ~from_var:sc_fields
+                   (* The ScriptContext arity is still checked exactly; the
+                      TxInfo projection itself is omitted — no governance
+                      leg walks into TxInfo. *)
                    ~expected:(Layout.ScriptContext.script_info_idx + 1)
-                   (list_field supply span ~label:"txinfo" ~from_var:sc_fields
-                      ~index:Layout.ScriptContext.txinfo_idx
-                      ~field_var:"governance_unused_txinfo"
-                      (list_field supply span ~label:"redeemer"
+                   (list_field supply span ~label:"redeemer"
                          ~from_var:sc_fields
                          ~index:Layout.ScriptContext.redeemer_idx
                          ~field_var:redeemer_var
                          (list_field supply span ~label:"script-info"
                             ~from_var:sc_fields
                             ~index:Layout.ScriptContext.script_info_idx
-                            ~field_var:script_info_var body))))
+                            ~field_var:script_info_var body)))
                 (Builder.prim sp C.PSndPair [ v sp sc_pair ] sc_fields_k))
              (Builder.error sp "ScriptContext constructor tag mismatch"))
           (Builder.prim sp C.PEq
