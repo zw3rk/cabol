@@ -442,6 +442,46 @@ type v2_requirement =
       span : span;
     }
 
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): the governance
+     boundaries over the CERTIFYING / VOTING / PROPOSING ScriptInfo.
+     [V2_cert_kind_is] / [V2_voter_kind_is] / [V2_proposal_action_is]
+     demand the ledger constructor named by the kind identifier (resolved
+     against the fixed ledger spelling tables at resolve time; an unknown
+     name is a located refusal); [V2_cert_cred_is] / [V2_voter_cred_is]
+     are bytewise equality of the head key payload (wrapped Credential or
+     raw pool pubkey); [V2_proposal_deposit_at_least] demands the
+     proposal deposit be at least the bound. *)
+  | V2_cert_kind_is of {
+      context : ident;
+      kind : ident;
+      span : span;
+    }
+  | V2_cert_cred_is of {
+      context : ident;
+      expected : expr;
+      span : span;
+    }
+  | V2_voter_kind_is of {
+      context : ident;
+      kind : ident;
+      span : span;
+    }
+  | V2_voter_cred_is of {
+      context : ident;
+      expected : expr;
+      span : span;
+    }
+  | V2_proposal_action_is of {
+      context : ident;
+      kind : ident;
+      span : span;
+    }
+  | V2_proposal_deposit_at_least of {
+      context : ident;
+      minimum : expr;
+      span : span;
+    }
+
 type v2_case_arm = {
   label : ident;
   body : v2_statement list;

@@ -144,6 +144,21 @@ let requirement_text = function
   | S.V2_withdraws_at_least { context; tx; cred; minimum; _ } ->
       path2 context tx "WithdrawsAtLeast" ^ "(" ^ expr_text cred ^ ", "
       ^ expr_text minimum ^ ")"
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): governance boundary
+     spans. *)
+  | S.V2_cert_kind_is { context; kind; _ } ->
+      context.S.spelling ^ ".CertKindIs(" ^ kind.S.spelling ^ ")"
+  | S.V2_cert_cred_is { context; expected; _ } ->
+      context.S.spelling ^ ".CertCredIs(" ^ expr_text expected ^ ")"
+  | S.V2_voter_kind_is { context; kind; _ } ->
+      context.S.spelling ^ ".VoterKindIs(" ^ kind.S.spelling ^ ")"
+  | S.V2_voter_cred_is { context; expected; _ } ->
+      context.S.spelling ^ ".VoterCredIs(" ^ expr_text expected ^ ")"
+  | S.V2_proposal_action_is { context; kind; _ } ->
+      context.S.spelling ^ ".ProposalActionIs(" ^ kind.S.spelling ^ ")"
+  | S.V2_proposal_deposit_at_least { context; minimum; _ } ->
+      context.S.spelling ^ ".ProposalDepositAtLeast(" ^ expr_text minimum
+      ^ ")"
 
 let pretty (program : S.v2_program) =
   let type_lines =
@@ -910,6 +925,15 @@ let v2_predicate_spans = function
   | P.V2_reward_cred_is_pub_key { context; span; _ }
   | P.V2_withdraws_from { context; span; _ }
   | P.V2_withdraws_at_least { context; span; _ } ->
+      binding_spans context @ [ span ]
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): governance boundary
+     spans. *)
+  | P.V2_cert_kind_is { context; span; _ }
+  | P.V2_cert_cred_is { context; span; _ }
+  | P.V2_voter_kind_is { context; span; _ }
+  | P.V2_voter_cred_is { context; span; _ }
+  | P.V2_proposal_action_is { context; span; _ }
+  | P.V2_proposal_deposit_at_least { context; span; _ } ->
       binding_spans context @ [ span ]
 
 let rec v2_statement_spans = function
@@ -2020,6 +2044,30 @@ let arith_legacy_refusal ~filename span what =
 let check_typed_without_fences
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): programs carrying
+     the governance boundary guards route to [Gov_boundary] — the scan
+     runs first so a certifying / voting / proposing program gets this
+     lane's located refusals instead of the teaching route's generic
+     downstream failure. *)
+  match Gov_boundary.scan_program program with
+  | Gov_boundary.Route_gov ->
+      Gov_boundary.check_program ~purpose ~filename ?output_file ~source
+        program
+  | Gov_boundary.Refuse (span, message) ->
+      [
+        B.Diagnostic.error
+          ~code:Gov_boundary.placement_code ~message
+          ~primary:
+            {
+              B.Diagnostic.filename = span.S.filename;
+              line_start = span.S.start_pos.line;
+              line_end = span.S.end_pos.line;
+              col_start = span.S.start_pos.column;
+              col_end = span.S.end_pos.column;
+            }
+          ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+      ]
+  | Gov_boundary.No_gov_guards ->
   (* XR lane (gap-closure 2026-10-03): programs carrying the rewarding
      boundary guards route to [Reward_cred] — the scan runs first so a
      rewarding program gets this lane's located refusals instead of the
@@ -2139,6 +2187,34 @@ let check_source ?purpose ?(filename = "<input>") ?output_file source =
 let compile_typed_without_fences ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): governance-boundary
+     programs lower through the pascard-side [Gov_boundary] residual
+     builder — the scan runs first so a certifying / voting / proposing
+     program gets this lane's located refusals instead of the teaching
+     route's generic downstream failure. *)
+  match Gov_boundary.scan_program program with
+  | Gov_boundary.Route_gov ->
+      Gov_boundary.compile_program ?config ~purpose ~filename ?output_file
+        ~source program
+  | Gov_boundary.Refuse (span, message) ->
+      {
+        artifacts = None;
+        diagnostics =
+          [
+            B.Diagnostic.error
+              ~code:Gov_boundary.placement_code ~message
+              ~primary:
+                {
+                  B.Diagnostic.filename = span.S.filename;
+                  line_start = span.S.start_pos.line;
+                  line_end = span.S.end_pos.line;
+                  col_start = span.S.start_pos.column;
+                  col_end = span.S.end_pos.column;
+                }
+              ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ();
+          ];
+      }
+  | Gov_boundary.No_gov_guards ->
   (* XR lane (gap-closure 2026-10-03): rewarding-boundary programs lower
      through the pascard-side [Reward_cred] residual builder — the scan
      runs first so a rewarding program gets this lane's located refusals

@@ -1637,6 +1637,15 @@ let pretty_predicate_name = function
   | P.V2_reward_cred_is_pub_key _ -> "RewardCredIsPubKey"
   | P.V2_withdraws_from _ -> "WithdrawsFrom"
   | P.V2_withdraws_at_least _ -> "WithdrawsAtLeast"
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): the governance
+     boundaries (the route owns its own names; this shared pretty-printer
+     names them honestly). *)
+  | P.V2_cert_kind_is _ -> "CertKindIs"
+  | P.V2_cert_cred_is _ -> "CertCredIs"
+  | P.V2_voter_kind_is _ -> "VoterKindIs"
+  | P.V2_voter_cred_is _ -> "VoterCredIs"
+  | P.V2_proposal_action_is _ -> "ProposalActionIs"
+  | P.V2_proposal_deposit_at_least _ -> "ProposalDepositAtLeast"
 
 exception Leg_error of B.Diagnostic.t
 

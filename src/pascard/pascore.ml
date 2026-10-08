@@ -412,6 +412,48 @@ type v2_predicate =
       minimum : int_operand;
       span : Surface_ast.span;
     }
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): the governance
+     boundaries — CERTIFYING / VOTING / PROPOSING policy legs over the
+     ScriptInfo each purpose carries. The kind legs demand the ledger
+     constructor the source names: [kind] is the ledger Constr tag and
+     [kind_name] the canonical spelling it resolved from (display only;
+     semantic equality is the tag). The credential legs are bytewise
+     equality of the head key payload (pubkey credential, script
+     credential, or raw pool pubkey — the three ledger encodings).
+     Lowering lives in [Gov_boundary]. *)
+  | V2_cert_kind_is of {
+      context : binding;
+      kind : int;
+      kind_name : string;
+      span : Surface_ast.span;
+    }
+  | V2_cert_cred_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_voter_kind_is of {
+      context : binding;
+      kind : int;
+      kind_name : string;
+      span : Surface_ast.span;
+    }
+  | V2_voter_cred_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_proposal_action_is of {
+      context : binding;
+      kind : int;
+      kind_name : string;
+      span : Surface_ast.span;
+    }
+  | V2_proposal_deposit_at_least of {
+      context : binding;
+      minimum : int_operand;
+      span : Surface_ast.span;
+    }
 
 let equal_bytes_operand a b =
   match a, b with
@@ -631,6 +673,21 @@ let rec equal_v2_semantic a b =
                  a.context.id = b.context.id
                  && equal_bytes_operand a.cred b.cred
                  && equal_int_operand a.minimum b.minimum
+             | V2_cert_kind_is a, V2_cert_kind_is b ->
+                 a.context.id = b.context.id && a.kind = b.kind
+             | V2_cert_cred_is a, V2_cert_cred_is b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.expected b.expected
+             | V2_voter_kind_is a, V2_voter_kind_is b ->
+                 a.context.id = b.context.id && a.kind = b.kind
+             | V2_voter_cred_is a, V2_voter_cred_is b ->
+                 a.context.id = b.context.id
+                 && equal_bytes_operand a.expected b.expected
+             | V2_proposal_action_is a, V2_proposal_action_is b ->
+                 a.context.id = b.context.id && a.kind = b.kind
+             | V2_proposal_deposit_at_least a, V2_proposal_deposit_at_least b ->
+                 a.context.id = b.context.id
+                 && equal_int_operand a.minimum b.minimum
              | _ -> false)
          | V2_case a, V2_case b ->
              equal_expr a.scrutinee b.scrutinee
@@ -720,6 +777,21 @@ and equal_v2_statement a b =
       | V2_withdraws_at_least a, V2_withdraws_at_least b ->
           a.context.id = b.context.id
           && equal_bytes_operand a.cred b.cred
+          && equal_int_operand a.minimum b.minimum
+      | V2_cert_kind_is a, V2_cert_kind_is b ->
+          a.context.id = b.context.id && a.kind = b.kind
+      | V2_cert_cred_is a, V2_cert_cred_is b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.expected b.expected
+      | V2_voter_kind_is a, V2_voter_kind_is b ->
+          a.context.id = b.context.id && a.kind = b.kind
+      | V2_voter_cred_is a, V2_voter_cred_is b ->
+          a.context.id = b.context.id
+          && equal_bytes_operand a.expected b.expected
+      | V2_proposal_action_is a, V2_proposal_action_is b ->
+          a.context.id = b.context.id && a.kind = b.kind
+      | V2_proposal_deposit_at_least a, V2_proposal_deposit_at_least b ->
+          a.context.id = b.context.id
           && equal_int_operand a.minimum b.minimum
       | _ -> false)
   | V2_case a, V2_case b ->

@@ -342,6 +342,61 @@ type v2_predicate =
       minimum : int_operand;
       span : Surface_ast.span;
     }
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): the governance
+     boundaries over the ScriptInfo the CERTIFYING / VOTING / PROPOSING
+     purposes carry:
+     - CertifyingScript = Constr 3 [Integer, TxCert]:
+       [V2_cert_kind_is] demands the certificate's ledger constructor (the
+       kind name resolved to its Constr tag at resolve time), and
+       [V2_cert_cred_is] is bytewise equality of the certificate's head
+       key payload (a wrapped Credential's bytes, or the raw pool
+       pubkey) against a declared key operand;
+     - VotingScript = Constr 4 [Voter]: [V2_voter_kind_is] demands the
+       voter role (Committee / DRep / StakePool), [V2_voter_cred_is] the
+       voter credential's payload bytes;
+     - ProposingScript = Constr 5 [Integer, ProposalProcedure]:
+       [V2_proposal_action_is] demands the governance action kind,
+       [V2_proposal_deposit_at_least] demands the proposal deposit be at
+       least the non-negative bound.
+     Kind legs carry the resolved ledger tag ([kind]) plus the canonical
+     spelling it resolved from ([kind_name], display only — semantic
+     equality is the tag). Identity stays context-derived (FAM-2): the
+     guards' subjects are read from ScriptInfo at run time, only the
+     EXPECTED key may be a literal or const. Lowering lives in
+     [Gov_boundary]. *)
+  | V2_cert_kind_is of {
+      context : binding;
+      kind : int;
+      kind_name : string;
+      span : Surface_ast.span;
+    }
+  | V2_cert_cred_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_voter_kind_is of {
+      context : binding;
+      kind : int;
+      kind_name : string;
+      span : Surface_ast.span;
+    }
+  | V2_voter_cred_is of {
+      context : binding;
+      expected : bytes_operand;
+      span : Surface_ast.span;
+    }
+  | V2_proposal_action_is of {
+      context : binding;
+      kind : int;
+      kind_name : string;
+      span : Surface_ast.span;
+    }
+  | V2_proposal_deposit_at_least of {
+      context : binding;
+      minimum : int_operand;
+      span : Surface_ast.span;
+    }
 
 val equal_bytes_operand : bytes_operand -> bytes_operand -> bool
 val equal_int_operand : int_operand -> int_operand -> bool

@@ -278,6 +278,17 @@ let leg_of_predicate = function
     | P.V2_withdraws_from { span; _ }
     | P.V2_withdraws_at_least { span; _ } ) ->
       Error (Unsupported span)
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): the governance
+     boundary guards never reach the teaching route — [Canonical_v2]
+     routes them to [Gov_boundary] first. This arm keeps the match total
+     with a located refusal. *)
+  | ( P.V2_cert_kind_is { span; _ }
+    | P.V2_cert_cred_is { span; _ }
+    | P.V2_voter_kind_is { span; _ }
+    | P.V2_voter_cred_is { span; _ }
+    | P.V2_proposal_action_is { span; _ }
+    | P.V2_proposal_deposit_at_least { span; _ } ) ->
+      Error (Unsupported span)
 
 let extract_legs (body : P.v2_statement list) :
     (located_leg list, extract_error) result =

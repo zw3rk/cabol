@@ -127,6 +127,14 @@ let leg_of_predicate = function
   | P.V2_reward_cred_is _ | P.V2_reward_cred_is_pub_key _
   | P.V2_withdraws_from _ | P.V2_withdraws_at_least _ ->
       Error "rewarding boundary guards use the Reward_cred route"
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): the governance
+     boundary guards never reach the teaching leg extraction —
+     Canonical_v2 routes them to Gov_boundary first. Kept total with a
+     located-free refusal. *)
+  | P.V2_cert_kind_is _ | P.V2_cert_cred_is _ | P.V2_voter_kind_is _
+  | P.V2_voter_cred_is _ | P.V2_proposal_action_is _
+  | P.V2_proposal_deposit_at_least _ ->
+      Error "governance boundary guards use the Gov_boundary route"
 
 let extract_legs (body : P.v2_statement list) : (leg list, string) result =
   let rec go acc = function
