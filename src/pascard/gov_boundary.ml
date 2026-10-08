@@ -507,6 +507,15 @@ let proposal_procedure_of b ~context_var ~reject (k : string -> C.term) :
         ~tag:0 (* ProposalProcedure = Constr 0 [I; Credential; GovAction] *)
         ~reject (fun proc_fields -> k proc_fields))
 
+(** [k head_d] — the boundary subject's head field: the certificate's /
+    voter's governing key (a wrapped Credential constr, or the raw pool
+    pubkey bytestring). A non-Constr subject, or an empty field list,
+    errors the builtin (fail closed). *)
+let subject_head_key b ~(subject_d : string) (k : string -> C.term) : C.term
+    =
+  Vp.un_constr b ~scrut:subject_d (fun _tag fields ->
+    Vp.proj_field b ~fields ~index:0 k)
+
 (** [key_payload_match b ~head_d ~expected ~reject ~success] — the head key
     Data equals [expected] under ANY of the three ledger encodings of a
     governing key: Constr 0 [B payload] (pubkey credential), Constr 1
@@ -637,8 +646,9 @@ let guard_leg b ~context_var ~(operands : operands) ~span
       | Ok expected_term ->
           located
             (cert_of b ~context_var ~reject (fun cert_d ->
-                 key_payload_match b ~head_d:cert_d ~expected:expected_term
-                   ~reject ~success)))
+                 subject_head_key b ~subject_d:cert_d (fun head_d ->
+                   key_payload_match b ~head_d ~expected:expected_term
+                     ~reject ~success))))
   | P.V2_voter_kind_is { kind; kind_name; _ } ->
       let reject =
         Vp.reject_t b
@@ -662,8 +672,9 @@ let guard_leg b ~context_var ~(operands : operands) ~span
       | Ok expected_term ->
           located
             (voter_of b ~context_var ~reject (fun voter_d ->
-                 key_payload_match b ~head_d:voter_d ~expected:expected_term
-                   ~reject ~success)))
+                 subject_head_key b ~subject_d:voter_d (fun head_d ->
+                   key_payload_match b ~head_d ~expected:expected_term
+                     ~reject ~success))))
   | P.V2_proposal_action_is { kind; kind_name; _ } ->
       let reject =
         Vp.reject_t b
