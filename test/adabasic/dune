@@ -909,6 +909,15 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.uplc zarith
    ounit2 adabasic_test_support))
 
+; Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+; boundaries (CERTIFYING / VOTING / PROPOSING).
+(test
+ (name test_xa_governance)
+ (modules test_xa_governance)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 adabasic_test_support)
+ (deps ../../src/adabasic/adabasic_main.exe))
+
 ; Gap-closure 2026-10-03 lane QR-A: route landing — the base parse route
 ; accepts the locked FC01 surface (fixture frozen; the route flip is the lane).
 (test

@@ -353,7 +353,7 @@ let cert_at_index_leg supply span ~index_var ~index_term ~reject ~success =
    stake Credential: a well-formed "no" — the predicate is false and the
    policy rejects. An unknown or negative cert tag fails closed (the lane
    X-R F4 membership test: no bare upper bound admits malformed negatives). *)
-let cert_credential_is_leg supply span ~cert_data_var ~cred_operand
+let cert_credential_is_leg supply span ~cert_data_var ~operand_var
     ~reject ~success =
   let sp = sp_of span in
   let pair_k = fresh supply "cert_pair_k" span in
@@ -370,17 +370,52 @@ let cert_credential_is_leg supply span ~cert_data_var ~cred_operand
   let fields = fresh supply "cert_fields" span in
   let cred_data_k = fresh supply "cert_cred_data_k" span in
   let cred_data = fresh supply "cert_cred_data" span in
+  let cred_tag = fresh supply "cert_cred_tag" span in
+  let cred_fields = fresh supply "cert_cred_fields" span in
+  let cred_negative_k = fresh supply "cert_cred_tag_negative_k" span in
+  let cred_negative = fresh supply "cert_cred_tag_negative" span in
+  let cred_le1_k = fresh supply "cert_cred_tag_le1_k" span in
+  let cred_le1 = fresh supply "cert_cred_tag_le1" span in
+  let payload_data_k = fresh supply "cert_cred_payload_data_k" span in
+  let payload_data = fresh supply "cert_cred_payload_data" span in
+  let bytes_k = fresh supply "cert_cred_bytes_k" span in
+  let cert_bytes = fresh supply "cert_cred_bytes" span in
   let pool_body =
     Builder.error sp
       "AdaBasic certifying certificate is a pool registration and carries no stake credential"
   in
+  (* The certificate's own Credential decodes once (tag-sensitively,
+     fail closed) to its payload bytes; the shared equality chain then
+     decodes the operand Credential and compares the two payloads
+     bytewise — the lane I-A/X-R equality law. *)
   let credential_body =
     Builder.letcont sp fields_k [ fields ]
       (Builder.letcont sp cred_data_k [ cred_data ]
-         (credential_payload_eq supply span ~label:"cert-cred" ~cred_data
-            ~expected_term:cred_operand ~reject ~success)
-         (Builder.prim sp C.PHeadList [ v sp fields ] cred_data_k))
-      (Builder.prim sp C.PSndPair [ v sp pair ] fields_k)
+         (constr_unwrapped supply span ~label:"cert-cred"
+            ~from_data:cred_data ~tag_var:cred_tag ~fields_var:cred_fields
+            (Builder.letcont sp cred_negative_k [ cred_negative ]
+               (Builder.if_ sp (v sp cred_negative)
+                  (Builder.error sp reject)
+                  (Builder.letcont sp cred_le1_k [ cred_le1 ]
+                     (Builder.if_ sp (v sp cred_le1)
+                        (Builder.letcont sp payload_data_k [ payload_data ]
+                           (Builder.letcont sp bytes_k [ cert_bytes ]
+                              (credential_payload_eq supply span
+                                 ~label:"cert-cred-operand"
+                                 ~cred_data:operand_var
+                                 ~expected_term:(v sp cert_bytes) ~reject
+                                 ~success)
+                              (Builder.prim sp C.PUnBData
+                                 [ v sp payload_data ] bytes_k))
+                           (Builder.prim sp C.PHeadList
+                              [ v sp cred_fields ] payload_data_k))
+                        (Builder.error sp reject))
+                     (Builder.prim sp C.PLte [ v sp cred_tag; i sp 1 ]
+                        cred_le1_k)))
+               (Builder.prim sp C.PLt [ v sp cred_tag; i sp 0 ]
+                  cred_negative_k)))
+      (Builder.prim sp C.PHeadList [ v sp fields ] cred_data_k))
+    (Builder.prim sp C.PSndPair [ v sp pair ] fields_k)
   in
   Builder.letcont sp pair_k [ pair ]
     (Builder.letcont sp tag_k [ tag ]
@@ -394,8 +429,8 @@ let cert_credential_is_leg supply span ~cert_data_var ~cred_operand
                          (Builder.error sp reject))
                       (Builder.prim sp C.PLte [ v sp tag; i sp 9 ] le_cred_k)))
                 (Builder.prim sp C.PLte [ v sp tag; i sp 1 ] le_pool_k)))
-          (Builder.prim sp C.PLt [ v sp tag; i sp 0 ] negative_k))
-       (Builder.prim sp C.PFstPair [ v sp pair ] tag_k))
+       (Builder.prim sp C.PLt [ v sp tag; i sp 0 ] negative_k))
+     (Builder.prim sp C.PFstPair [ v sp pair ] tag_k))
     (Builder.prim sp C.PUnConstrData [ v sp cert_data_var ] pair_k)
 
 (* VOTER_IS_COMMITTEE / VOTER_IS_DREP / VOTER_IS_STAKE_POOL: the decoded
@@ -412,14 +447,14 @@ let voter_role_leg supply span ~voter_tag_var ~role_tag ~reject ~success =
    equals the operand; a stake-pool voter (2) carries no Credential — a
    well-formed "no". The decode already rejected any other voter tag. *)
 let voter_credential_is_leg supply span ~voter_tag_var ~voter_cred_var
-    ~cred_operand ~reject ~success =
+    ~operand_var ~reject ~success =
   let sp = sp_of span in
   let le_drep_k = fresh supply "voter_cred_le_drep_k" span in
   let le_drep = fresh supply "voter_cred_le_drep" span in
   Builder.letcont sp le_drep_k [ le_drep ]
     (Builder.if_ sp (v sp le_drep)
        (credential_payload_eq supply span ~label:"voter-cred"
-          ~cred_data:voter_cred_var ~expected_term:cred_operand ~reject
+          ~cred_data:operand_var ~expected_term:(v sp voter_cred_var) ~reject
           ~success)
        (Builder.error sp
           "AdaBasic voting voter is a stake pool and carries no credential"))
@@ -657,8 +692,6 @@ let resolve_leg _supply _span ~binders (expression : Core.expr) =
 
 let int_term sp = function Int_const n -> i sp n | Int_var name -> v sp name
 
-let cred_term sp = function Cred_var name -> v sp name
-
 type family = [ `Certifying | `Voting | `Proposing ]
 
 (* Build one resolved leg wrapping [success]. A payload-field deposit bound
@@ -682,11 +715,11 @@ let build_leg supply span ~(family : family) ~(index_var : string option)
           cert_at_index_leg supply span ~index_var
             ~index_term:(int_term sp bound) ~reject:cert_reject ~success
       | None -> invalid_arg "lane XA cert leg without the index binding")
-  | `Certifying, GCert_credential_is operand -> (
+  | `Certifying, GCert_credential_is (Cred_var operand_var) -> (
       match cert_data_var with
       | Some cert_data_var ->
           cert_credential_is_leg supply span ~cert_data_var
-            ~cred_operand:(cred_term sp operand) ~reject:cert_reject ~success
+            ~operand_var ~reject:cert_reject ~success
       | None -> invalid_arg "lane XA cert leg without the certificate binding")
   | `Voting, GVoter_is_committee -> (
       match voter_tag_var with
@@ -706,11 +739,11 @@ let build_leg supply span ~(family : family) ~(index_var : string option)
           voter_role_leg supply span ~voter_tag_var ~role_tag:2
             ~reject:voting_reject ~success
       | None -> invalid_arg "lane XA voting leg without the voter binding")
-  | `Voting, GVoter_credential_is operand -> (
+  | `Voting, GVoter_credential_is (Cred_var operand_var) -> (
       match (voter_tag_var, voter_cred_var) with
       | Some voter_tag_var, Some voter_cred_var ->
           voter_credential_is_leg supply span ~voter_tag_var ~voter_cred_var
-            ~cred_operand:(cred_term sp operand) ~reject:voting_reject ~success
+            ~operand_var ~reject:voting_reject ~success
       | _ -> invalid_arg "lane XA voting leg without the voter bindings")
   | `Proposing, GProposal_deposit_at_least bound -> (
       match deposit_var with
@@ -805,27 +838,66 @@ let payload_and_legs supply span ~(family : family) ~script_info_var
       let is_drep = fresh supply "voter_is_drep" span in
       let is_pool_k = fresh supply "voter_is_pool_k" span in
       let is_pool = fresh supply "voter_is_pool" span in
+      (* A committee/DRep voter's Credential decodes once (tag ∈ {0,1},
+         fail closed) to its payload bytes — the lane X-R
+         decode_reward_credential shape. *)
       let cred_branch () =
-        let cred_data = fresh supply "voter_cred_data" span in
-        let tag_k = fresh supply "voter_bind_tag_k" span in
-        let cred_k = fresh supply "voter_bind_cred_k" span in
+        let cred_constr = fresh supply "voter_cred_constr" span in
+        let cred_tag = fresh supply "voter_cred_tag" span in
+        let cred_fields = fresh supply "voter_cred_fields" span in
+        let negative_k = fresh supply "voter_cred_negative_k" span in
+        let negative = fresh supply "voter_cred_negative" span in
+        let le1_k = fresh supply "voter_cred_le1_k" span in
+        let le1 = fresh supply "voter_cred_le1" span in
+        let payload_data_k = fresh supply "voter_cred_payload_data_k" span in
+        let payload_data = fresh supply "voter_cred_payload_data" span in
+        let bytes_k = fresh supply "voter_cred_bytes_k" span in
+        let bind_tag_k = fresh supply "voter_bind_tag_k" span in
+        let bind_cred_k = fresh supply "voter_bind_cred_k" span in
         list_field supply span ~label:"Voter" ~from_var:voter_fields ~index:0
-          ~field_var:cred_data
-          (Builder.letcont sp tag_k [ voter_tag_var ]
-             (Builder.letcont sp cred_k [ voter_cred_var ] payload_decode
-                (Builder.cont_app sp cred_k [ v sp cred_data ]))
-             (Builder.cont_app sp tag_k [ v sp raw_tag ]))
+          ~field_var:cred_constr
+          (constr_unwrapped supply span ~label:"voter-cred"
+             ~from_data:cred_constr ~tag_var:cred_tag ~fields_var:cred_fields
+             (Builder.letcont sp negative_k [ negative ]
+                (Builder.if_ sp (v sp negative)
+                   (Builder.error sp voting_malformed)
+                   (Builder.letcont sp le1_k [ le1 ]
+                      (Builder.if_ sp (v sp le1)
+                         (Builder.letcont sp payload_data_k [ payload_data ]
+                            (Builder.letcont sp bytes_k [ voter_cred_var ]
+                               (Builder.letcont sp bind_tag_k [ voter_tag_var ]
+                                  (Builder.letcont sp bind_cred_k
+                                     [ voter_cred_var ] payload_decode
+                                     (Builder.cont_app sp bind_cred_k
+                                        [ v sp voter_cred_var ]))
+                                  (Builder.cont_app sp bind_tag_k
+                                     [ v sp raw_tag ]))
+                               (Builder.prim sp C.PUnBData
+                                  [ v sp payload_data ] bytes_k))
+                            (Builder.prim sp C.PHeadList
+                               [ v sp cred_fields ] payload_data_k))
+                         (Builder.error sp voting_malformed))
+                      (Builder.prim sp C.PLte [ v sp cred_tag; i sp 1 ]
+                         le1_k)))
+                (Builder.prim sp C.PLt [ v sp cred_tag; i sp 0 ] negative_k)))
       in
+      (* A stake-pool voter's identity is the raw PubKeyHash bytes; the
+         bytes are bound in the credential slot (the equality leg rejects
+         on tag <= 1 before that binding is ever compared). *)
       let pool_branch () =
         let pool_data = fresh supply "voter_pool_data" span in
-        let tag_k = fresh supply "voter_pool_bind_tag_k" span in
-        let cred_k = fresh supply "voter_pool_bind_cred_k" span in
+        let bytes_k = fresh supply "voter_pool_bytes_k" span in
+        let bind_tag_k = fresh supply "voter_pool_bind_tag_k" span in
+        let bind_cred_k = fresh supply "voter_pool_bind_cred_k" span in
         list_field supply span ~label:"Voter" ~from_var:voter_fields ~index:0
           ~field_var:pool_data
-          (Builder.letcont sp tag_k [ voter_tag_var ]
-             (Builder.letcont sp cred_k [ voter_cred_var ] payload_decode
-                (Builder.cont_app sp cred_k [ v sp pool_data ]))
-             (Builder.cont_app sp tag_k [ i sp 2 ]))
+          (Builder.letcont sp bytes_k [ voter_cred_var ]
+             (Builder.letcont sp bind_tag_k [ voter_tag_var ]
+                (Builder.letcont sp bind_cred_k [ voter_cred_var ]
+                   payload_decode
+                   (Builder.cont_app sp bind_cred_k [ v sp voter_cred_var ]))
+                (Builder.cont_app sp bind_tag_k [ i sp 2 ]))
+             (Builder.prim sp C.PUnBData [ v sp pool_data ] bytes_k))
       in
       constr_tagged supply span ~label:"script-info"
         ~from_data:script_info_var ~tag:P.ScriptInfo.voting_tag
