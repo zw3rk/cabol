@@ -53,10 +53,35 @@
    Exactly one purpose combinator per artifact (KRD-05); the backend
    purpose stamps Script_context.Minting.
 
+   Certifying / Voting / Proposing boundaries (residual-closure R3 lane XK,
+   2026-10-08): the purpose combinator family gains the certifyingValidator
+   / votingValidator / proposingValidator spellings — the same four-part
+   module form, each combinator fixing ITS purpose's ScriptInfo shape
+   (certifying: Constr 3 [Integer; TxCert], exact arity 2; voting: Constr 4
+   [Voter], exact arity 1; proposing: Constr 5 [Integer;
+   ProposalProcedure], exact arity 2 — src/common/plutus_v3.ml
+   ScriptInfo.certifying_tag/voting_tag/proposing_tag) and declaring the
+   ScriptInfo's SUBJECT CELL with the imported record: the declared
+   record's Constr tag + exact arity are fixed at runtime against the
+   certifying TxCert (field 1), the voting Voter (field 0), and the
+   proposing ProposalProcedure (field 1) — a wrong-purpose ScriptInfo, a
+   wrong ScriptInfo arity, or a subject shape the declared record cannot
+   have all reject fail-closed (the declared shape IS the runtime
+   predicate, the rewarding credential law).  The policy's second
+   parameter reads the subject cell's declared fields through the
+   datum-field machinery (the certifying pool keys / retirement epoch and
+   DRep deposit; the voting voter key — the context-only signatory
+   membership leg; the proposing deposit, return-address key, and the
+   unchecked governance-action slot whose concrete use fails the CEK
+   fail-closed).  Wrong-purpose and FAM-2 laws are unchanged: the mint
+   view under these purposes still derives no own policy id (fail-closed
+   CEK), and no identity literal is fabricated.
+
    Ownership is PER-FORM (the WO's method constraint 2): [owns] gates on the
    locked spellings themselves — an [imports:] line, the
-   PlutusV3.spendingValidator / rewardingValidator / exportValidator
-   combinator spellings, or a
+   PlutusV3.spendingValidator / rewardingValidator / mintingValidator /
+   certifyingValidator / votingValidator / proposingValidator /
+   exportValidator combinator spellings, or a
    top-level q lambda definition [name:{[…].  A canonical (pre-lock)
    program carries none of these, so dispatch is additive: every program
    that parsed before keeps its exact route; a program rejected before
@@ -108,7 +133,10 @@
    decode, the ScriptInfo shape the combinator fixed (spending: Constr 1
    with the required-Just datum, Nothing/wrong shape = CEK failure,
    fail-closed; rewarding: Constr 2 [Credential] with the declared
-   record's tag + arity), then the policy statements in order (require
+   record's tag + arity; certifying/voting/proposing (R3-XK): the
+   purpose's ScriptInfo Constr shape + the declared record's tag + arity
+   on the purpose's subject cell — the TxCert, the Voter, the
+   ProposalProcedure), then the policy statements in order (require
    aborts = error with the message) and the Boolean→Unit boundary (1b
    accepts, 0b rejects).  Membership walks the complete signatory list with
    every element validated (KRD-10, no numeric cap); the validity endpoint
@@ -442,13 +470,30 @@ type lambda = {
     (Constr 0 [CurrencySymbol] under a tag-0 single-bytes-field record), the
     combinator fixes its Constr tag + exact arity at runtime, and the
     policy's second parameter reads the declared fields off the ScriptInfo's
-    own field list (field 0 = the context-derived own policy id, FAM-2). *)
-type kind = KSpending | KRewarding | KMinting
+    own field list (field 0 = the context-derived own policy id, FAM-2).
+    certifyingValidator / votingValidator / proposingValidator (R3-XK) are
+    the three governance-purpose extensions: each combinator fixes its
+    ScriptInfo shape (certifying Constr 3 [Integer; TxCert], voting
+    Constr 4 [Voter], proposing Constr 5 [Integer; ProposalProcedure]) and
+    the declared record types the ScriptInfo's SUBJECT CELL (the TxCert,
+    the Voter, the ProposalProcedure) — its Constr tag + exact arity are
+    the runtime predicate, and the policy's second parameter reads the
+    subject's declared fields. *)
+type kind =
+  | KSpending
+  | KRewarding
+  | KMinting
+  | KCertifying
+  | KVoting
+  | KProposing
 
 let kind_name = function
   | KSpending -> "spendingValidator"
   | KRewarding -> "rewardingValidator"
   | KMinting -> "mintingValidator"
+  | KCertifying -> "certifyingValidator"
+  | KVoting -> "votingValidator"
+  | KProposing -> "proposingValidator"
 
 (** The checked-subject noun: what the policy's second parameter IS.  The
     datum/credential wordings of the symbol-key refusals follow it. *)
@@ -456,6 +501,9 @@ let kind_noun = function
   | KSpending -> "datum"
   | KRewarding -> "credential"
   | KMinting -> "policy"
+  | KCertifying -> "certificate"
+  | KVoting -> "voter"
+  | KProposing -> "proposal"
 
 type combinator = {
   cbind : string;             (* binding name *)
@@ -994,6 +1042,9 @@ let parse_program (p : parser_state) : program =
               | "spendingValidator" -> Some KSpending
               | "rewardingValidator" -> Some KRewarding
               | "mintingValidator" -> Some KMinting
+              | "certifyingValidator" -> Some KCertifying
+              | "votingValidator" -> Some KVoting
+              | "proposingValidator" -> Some KProposing
               | _ -> None
             in
             match ppeek p with
@@ -1040,10 +1091,10 @@ let parse_program (p : parser_state) : program =
                 loop ()
             | Some _ ->
                 pfail (tok_span (Option.get (pcurrent p)))
-                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, or `exportValidator` after `PlutusV3.`"
+                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, or `exportValidator` after `PlutusV3.`"
             | None ->
                 pfail kw_span
-                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, or `exportValidator` after `PlutusV3.`")
+                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, or `exportValidator` after `PlutusV3.`")
         | Some _ ->
             pfail (tok_span (Option.get (pcurrent p)))
               "expected `{[` (a lambda definition) or `PlutusV3.` (a combinator) after `:`"
@@ -1067,7 +1118,8 @@ let parse_program (p : parser_state) : program =
 
 (** [true] when the source uses a locked-surface spelling OUTSIDE comments:
     an [imports:] line start, the PlutusV3.spendingValidator /
-    rewardingValidator / mintingValidator / exportValidator combinator
+    rewardingValidator / mintingValidator / certifyingValidator /
+    votingValidator / proposingValidator / exportValidator combinator
     spellings, or a top-level q lambda definition ([name:{[…).
     Canonical (pre-lock) programs carry none of these spellings (verified
     over every canonical example and every test source in this lane), so
@@ -1122,6 +1174,9 @@ let owns (src : string) : bool =
           || prefix_matches "PlutusV3.spendingValidator[" i
           || prefix_matches "PlutusV3.rewardingValidator[" i
           || prefix_matches "PlutusV3.mintingValidator[" i
+          || prefix_matches "PlutusV3.certifyingValidator[" i
+          || prefix_matches "PlutusV3.votingValidator[" i
+          || prefix_matches "PlutusV3.proposingValidator[" i
           || prefix_matches "PlutusV3.exportValidator[" i then true
       else if prefix_matches ":{[" i && lambda_def_at i then true
       else scan (i + 1)
@@ -1308,9 +1363,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                "key lookup on the locked surface reads the checked tx and \
                 datum parameters (KRD-06); this subject is not one of them"
              else
-               "key lookup on the locked surface reads the checked tx and \
-                credential parameters (KRD-06); this subject is not one of \
-                them")
+               Printf.sprintf
+                 "key lookup on the locked surface reads the checked tx and \
+                  %s parameters (KRD-06); this subject is not one of them"
+                 noun)
       | _ ->
           refuse code_tx_view span
             (Printf.sprintf
@@ -1671,7 +1727,10 @@ let check_program (prog : program) : checked_program =
          "the locked module form applies a purpose combinator (KRD-03): \
           name:PlutusV3.spendingValidator[Module.Type; policy]; or \
           name:PlutusV3.rewardingValidator[Module.Type; policy]; or \
-          name:PlutusV3.mintingValidator[Module.Type; policy]; — this \
+          name:PlutusV3.mintingValidator[Module.Type; policy]; or \
+          name:PlutusV3.certifyingValidator[Module.Type; policy]; or \
+          name:PlutusV3.votingValidator[Module.Type; policy]; or \
+          name:PlutusV3.proposingValidator[Module.Type; policy]; — this \
           artifact applies none"
    | [ _ ] -> ()
    | second :: _ ->
@@ -1740,7 +1799,10 @@ let check_program (prog : program) : checked_program =
          (match kind with
           | KSpending -> "datum"
           | KRewarding -> "cred"
-          | KMinting -> "policy")
+          | KMinting -> "policy"
+          | KCertifying -> "cert"
+          | KVoting -> "voter"
+          | KProposing -> "proposal")
          ctor.FD.cname (List.length policy.lparams));
   (* Helper lambdas: structural records (closed names), no type discipline. *)
   List.iter
@@ -2935,12 +2997,230 @@ let decode_minting ~(declared_tag : int) ~(declared_arity : int)
   C.TLetCont (k_body, [ si_fields ], body ~flds:si_fields,
     H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair tag_read)
 
+(** The certifying combinator's certificate decode (R3-XK): ScriptInfo must
+    be the certifying shape — Constr 3 [Integer; TxCert], exact arity 2,
+    the purpose the combinator fixes — and the certificate (field 1) must
+    match the DATUM-DECLARED record (the declared Constr tag + exact arity:
+    "which cert kind" — the declared shape IS the runtime predicate, the
+    rewarding credential law).  The policy's second parameter reads the
+    TxCert's declared fields.  A wrong-purpose ScriptInfo, a wrong
+    ScriptInfo arity, or a certificate shape the declared record cannot
+    have rejects fail-closed with a located CEK error.  Same continuation
+    discipline as [decode_datum]/[decode_credential]/[decode_minting]. *)
+let decode_certifying ~(declared_tag : int) ~(declared_arity : int)
+    ~(declared_spelling : string) ~(scriptinfo : C.var)
+    ~(body : flds:C.var -> C.term) : C.term =
+  let wrong_shape_message =
+    "karda certifyingValidator: the ScriptInfo is not the certifying shape \
+     (Constr 3 [Integer; TxCert]) — the combinator fixes the purpose at \
+     its call site"
+  in
+  let wrong_type_message =
+    Printf.sprintf
+      "karda certifyingValidator: the certificate does not have the \
+       declared record %s (expected Constr tag %d with exactly %d fields) \
+       — the combinator fixes certificate type"
+      declared_spelling declared_tag declared_arity
+  in
+  let k_body = H.fresh_cont "lk_k_body" in
+  let c_flds = H.fresh_var "lk_c_flds" in
+  let c_pair = H.fresh_var "lk_c_pair" in
+  let c_tag = H.fresh_var "lk_c_tag" in
+  let tag_ok = H.fresh_var "lk_c_tag_ok" in
+  let k_tag = H.fresh_cont "lk_k_tag" in
+  let certificate = H.fresh_var "lk_certificate" in
+  let si_pair = H.fresh_var "lk_si_pair" in
+  let si_tag = H.fresh_var "lk_si_tag" in
+  let is_certifying = H.fresh_var "lk_si_cert" in
+  let k_cert = H.fresh_cont "lk_k_cert" in
+  let si_fields = H.fresh_var "lk_si_fields" in
+  (* Certificate tag + exact arity, then jump to the policy body. *)
+  let certificate_check =
+    H.bind_primop C.PUnConstrData [ C.TVar certificate ] c_pair
+      (H.bind_primop C.PFstPair [ C.TVar c_pair ] c_tag
+         (C.TLetCont (k_tag, [ tag_ok ],
+             C.TIf (C.TVar tag_ok,
+               H.bind_primop C.PSndPair [ C.TVar c_pair ] c_flds
+                 (H.validate_exact_list ~from_var:c_flds
+                    ~expected:declared_arity ~reject:wrong_type_message
+                    (C.TContApp (k_body, [ C.TVar c_flds ]))),
+               C.TError wrong_type_message),
+             C.TPrimApp
+               ( C.PEq,
+                 [ C.TVar c_tag; C.TValue (C.VInt declared_tag) ],
+                 k_tag ))))
+  in
+  let certifying_check =
+    C.TLetCont (k_cert, [ is_certifying ],
+      C.TIf (C.TVar is_certifying,
+        H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+          (H.validate_exact_list ~from_var:si_fields
+             ~expected:2 ~reject:wrong_shape_message
+             (H.access_field_at si_fields P.ScriptInfo.Certifying.certificate_idx
+                certificate certificate_check)),
+        C.TError wrong_shape_message),
+      C.TPrimApp
+        ( C.PEq,
+          [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.certifying_tag) ],
+          k_cert ))
+  in
+  C.TLetCont (k_body, [ c_flds ], body ~flds:c_flds,
+    H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
+      (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag certifying_check))
+
+(** The voting combinator's voter decode (R3-XK): ScriptInfo must be the
+    voting shape — Constr 4 [Voter], exact arity 1, the purpose the
+    combinator fixes — and the voter (field 0) must match the
+    DATUM-DECLARED record (the declared Constr tag + exact arity: "which
+    role voted" — committee member Constr 0 [PubKeyHash], DRep Constr 1
+    [ScriptHash], stake pool Constr 2 [PubKeyHash]; the declared shape IS
+    the runtime predicate, the rewarding credential law).  The policy's
+    second parameter reads the Voter's declared fields (the voter's key
+    hash — the context-only signatory-membership leg).  A wrong-purpose
+    ScriptInfo, a wrong ScriptInfo arity, or a voter shape the declared
+    record cannot have rejects fail-closed with a located CEK error. *)
+let decode_voting ~(declared_tag : int) ~(declared_arity : int)
+    ~(declared_spelling : string) ~(scriptinfo : C.var)
+    ~(body : flds:C.var -> C.term) : C.term =
+  let wrong_shape_message =
+    "karda votingValidator: the ScriptInfo is not the voting shape \
+     (Constr 4 [Voter]) — the combinator fixes the purpose at its call site"
+  in
+  let wrong_type_message =
+    Printf.sprintf
+      "karda votingValidator: the voter does not have the declared record \
+       %s (expected Constr tag %d with exactly %d fields) — the combinator \
+       fixes voter type"
+      declared_spelling declared_tag declared_arity
+  in
+  let k_body = H.fresh_cont "lk_k_body" in
+  let v_flds = H.fresh_var "lk_v_flds" in
+  let v_pair = H.fresh_var "lk_v_pair" in
+  let v_tag = H.fresh_var "lk_v_tag" in
+  let tag_ok = H.fresh_var "lk_v_tag_ok" in
+  let k_tag = H.fresh_cont "lk_k_tag" in
+  let voter = H.fresh_var "lk_voter" in
+  let si_pair = H.fresh_var "lk_si_pair" in
+  let si_tag = H.fresh_var "lk_si_tag" in
+  let is_voting = H.fresh_var "lk_si_vote" in
+  let k_vote = H.fresh_cont "lk_k_vote" in
+  let si_fields = H.fresh_var "lk_si_fields" in
+  (* Voter tag + exact arity, then jump to the policy body. *)
+  let voter_check =
+    H.bind_primop C.PUnConstrData [ C.TVar voter ] v_pair
+      (H.bind_primop C.PFstPair [ C.TVar v_pair ] v_tag
+         (C.TLetCont (k_tag, [ tag_ok ],
+             C.TIf (C.TVar tag_ok,
+               H.bind_primop C.PSndPair [ C.TVar v_pair ] v_flds
+                 (H.validate_exact_list ~from_var:v_flds
+                    ~expected:declared_arity ~reject:wrong_type_message
+                    (C.TContApp (k_body, [ C.TVar v_flds ]))),
+               C.TError wrong_type_message),
+             C.TPrimApp
+               ( C.PEq,
+                 [ C.TVar v_tag; C.TValue (C.VInt declared_tag) ],
+                 k_tag ))))
+  in
+  let voting_check =
+    C.TLetCont (k_vote, [ is_voting ],
+      C.TIf (C.TVar is_voting,
+        H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+          (H.validate_exact_list ~from_var:si_fields
+             ~expected:1 ~reject:wrong_shape_message
+             (H.access_field_at si_fields P.ScriptInfo.Voting.voter_idx
+                voter voter_check)),
+        C.TError wrong_shape_message),
+      C.TPrimApp
+        ( C.PEq, [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.voting_tag) ],
+          k_vote ))
+  in
+  C.TLetCont (k_body, [ v_flds ], body ~flds:v_flds,
+    H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
+      (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag voting_check))
+
+(** The proposing combinator's procedure decode (R3-XK): ScriptInfo must be
+    the proposing shape — Constr 5 [Integer; ProposalProcedure], exact
+    arity 2, the purpose the combinator fixes — and the proposal procedure
+    (field 1) must match the DATUM-DECLARED record (the declared Constr
+    tag + exact arity: the ProposalProcedure is itself Constr 0 [deposit;
+    returnAddr; governanceAction], so a tag-0 three-field record declares
+    exactly the procedure shape).  The policy's second parameter reads the
+    procedure's declared fields (the deposit Integer and the return
+    address key hash; the governance action is an opaque nested Constr —
+    a concrete use of it fails the CEK, fail-closed).  A wrong-purpose
+    ScriptInfo, a wrong ScriptInfo arity, or a procedure shape the
+    declared record cannot have rejects fail-closed with a located CEK
+    error. *)
+let decode_proposing ~(declared_tag : int) ~(declared_arity : int)
+    ~(declared_spelling : string) ~(scriptinfo : C.var)
+    ~(body : flds:C.var -> C.term) : C.term =
+  let wrong_shape_message =
+    "karda proposingValidator: the ScriptInfo is not the proposing shape \
+     (Constr 5 [Integer; ProposalProcedure]) — the combinator fixes the \
+     purpose at its call site"
+  in
+  let wrong_type_message =
+    Printf.sprintf
+      "karda proposingValidator: the proposal procedure does not have the \
+       declared record %s (expected Constr tag %d with exactly %d fields) \
+       — the combinator fixes procedure type"
+      declared_spelling declared_tag declared_arity
+  in
+  let k_body = H.fresh_cont "lk_k_body" in
+  let p_flds = H.fresh_var "lk_p_flds" in
+  let p_pair = H.fresh_var "lk_p_pair" in
+  let p_tag = H.fresh_var "lk_p_tag" in
+  let tag_ok = H.fresh_var "lk_p_tag_ok" in
+  let k_tag = H.fresh_cont "lk_k_tag" in
+  let procedure = H.fresh_var "lk_procedure" in
+  let si_pair = H.fresh_var "lk_si_pair" in
+  let si_tag = H.fresh_var "lk_si_tag" in
+  let is_proposing = H.fresh_var "lk_si_prop" in
+  let k_prop = H.fresh_cont "lk_k_prop" in
+  let si_fields = H.fresh_var "lk_si_fields" in
+  (* Procedure tag + exact arity, then jump to the policy body. *)
+  let procedure_check =
+    H.bind_primop C.PUnConstrData [ C.TVar procedure ] p_pair
+      (H.bind_primop C.PFstPair [ C.TVar p_pair ] p_tag
+         (C.TLetCont (k_tag, [ tag_ok ],
+             C.TIf (C.TVar tag_ok,
+               H.bind_primop C.PSndPair [ C.TVar p_pair ] p_flds
+                 (H.validate_exact_list ~from_var:p_flds
+                    ~expected:declared_arity ~reject:wrong_type_message
+                    (C.TContApp (k_body, [ C.TVar p_flds ]))),
+               C.TError wrong_type_message),
+             C.TPrimApp
+               ( C.PEq,
+                 [ C.TVar p_tag; C.TValue (C.VInt declared_tag) ],
+                 k_tag ))))
+  in
+  let proposing_check =
+    C.TLetCont (k_prop, [ is_proposing ],
+      C.TIf (C.TVar is_proposing,
+        H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+          (H.validate_exact_list ~from_var:si_fields
+             ~expected:2 ~reject:wrong_shape_message
+             (H.access_field_at si_fields P.ScriptInfo.Proposing.procedure_idx
+                procedure procedure_check)),
+        C.TError wrong_shape_message),
+      C.TPrimApp
+        ( C.PEq,
+          [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.proposing_tag) ],
+          k_prop ))
+  in
+  C.TLetCont (k_body, [ p_flds ], body ~flds:p_flds,
+    H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
+      (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag proposing_check))
+
 (** The whole exported policy: ScriptContext decode → the purpose shape the
     combinator fixed (spending: Constr 1 + required-Just datum of the
     declared type; rewarding: Constr 2 [Credential] with the declared
     record's tag + arity; minting: the ScriptInfo's own Constr shape as the
-    declared record fixes it) → the policy statements → the Boolean→Unit
-    boundary. *)
+    declared record fixes it; certifying: Constr 3 [Integer; TxCert] with
+    the declared record's tag + arity on the TxCert; voting: Constr 4
+    [Voter] likewise on the Voter; proposing: Constr 5 [Integer;
+    ProposalProcedure] likewise on the ProposalProcedure) → the policy
+    statements → the Boolean→Unit boundary. *)
 let build_policy ~(path : string) ~(source : string) (checked : checked_program)
     : Compile.compile_outcome =
   let stmts = checked.cp_stmts in
@@ -2965,6 +3245,15 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
       | KMinting -> decode_minting ~declared_tag:checked.cp_tag
             ~declared_arity:checked.cp_arity ~declared_spelling:declared
             ~scriptinfo
+      | KCertifying -> decode_certifying ~declared_tag:checked.cp_tag
+            ~declared_arity:checked.cp_arity ~declared_spelling:declared
+            ~scriptinfo
+      | KVoting -> decode_voting ~declared_tag:checked.cp_tag
+            ~declared_arity:checked.cp_arity ~declared_spelling:declared
+            ~scriptinfo
+      | KProposing -> decode_proposing ~declared_tag:checked.cp_tag
+            ~declared_arity:checked.cp_arity ~declared_spelling:declared
+            ~scriptinfo
     in
     let policy_body ~flds ~own_policy =
       emit_stmts ~path ~env:[] ~datum_flds:flds ~txinfo ~own_policy stmts
@@ -2987,7 +3276,7 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
                H.access_field_at flds
                  P.ScriptInfo.Minting.currency_symbol_idx own
                  (policy_body ~flds ~own_policy:(Some own)))
-       | KSpending | KRewarding ->
+       | KSpending | KRewarding | KCertifying | KVoting | KProposing ->
            decode ~body:(fun ~flds ->
                derive_own_policy ~txinfo ~scriptinfo ~found:(fun own ->
                    policy_body ~flds ~own_policy:(Some own))))
@@ -3001,6 +3290,9 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
       | KSpending -> "karda-locked-surface"
       | KRewarding -> "karda-locked-rewarding"
       | KMinting -> "karda-locked-minting"
+      | KCertifying -> "karda-locked-certifying"
+      | KVoting -> "karda-locked-voting"
+      | KProposing -> "karda-locked-proposing"
     in
     Cps_builder.program ~name:program_name ~params:[ "ctx" ]
       ~body:(bind_context ~path ~body) ()
@@ -3010,6 +3302,9 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
     | KSpending -> Cabol_kernel.Script_context.Spending
     | KRewarding -> Cabol_kernel.Script_context.Rewarding
     | KMinting -> Cabol_kernel.Script_context.Minting
+    | KCertifying -> Cabol_kernel.Script_context.Certifying
+    | KVoting -> Cabol_kernel.Script_context.Voting
+    | KProposing -> Cabol_kernel.Script_context.Proposing
   in
   let input : Backend_input.t =
     { Backend_input.program = cps_program;
