@@ -403,6 +403,38 @@ let build_relations cardano =
       String.equal name "mint_asset_count" && declaration_is_reserved name
     then
       Some (Cardano_relations.Typed_table cardano.mint_asset_count)
+    (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
+       and proposing purpose-boundary tables — the certificate's kind tag
+       and credential views, the voter's role tag and key views, and the
+       proposal's action and deposit views. *)
+    else if String.equal name "cert_kind" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.cert_kind)
+    else if
+      String.equal name "cert_pubkey_credential" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.cert_pubkey_credential)
+    else if
+      String.equal name "cert_script_credential" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.cert_script_credential)
+    else if String.equal name "voter_role" && declaration_is_reserved name then
+      Some (Cardano_relations.Typed_table cardano.voter_role)
+    else if
+      String.equal name "voter_pubkey_credential" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.voter_pubkey_credential)
+    else if
+      String.equal name "voter_script_credential" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.voter_script_credential)
+    else if
+      String.equal name "proposal_action" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.proposal_action)
+    else if
+      String.equal name "proposal_deposit" && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.proposal_deposit)
     else None
   in
   let rec loop acc = function

@@ -129,6 +129,23 @@
         (setenv OUNIT_RUNNER sequential
          (run %{test}))))
 
+; XL (residual-closure R3 wave 2, 2026-10-08): certifying, voting, and
+; proposing purpose boundaries — the three purpose-head families
+; (certificate kind + credential, voter role + key, proposal action +
+; deposit), fail-closed wrong-purpose/wrong-kind accept/reject on concrete
+; fixtures, and located diagnostics. The final group runs the GEN-10
+; residual route: purpose(certifying/voting/proposing). gated against
+; concrete V3 ScriptContext data.
+(test
+       (name test_governance_boundary)
+       (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2
+         str zarith)
+       (modules test_governance_boundary)
+       (package cabol)
+       (action
+        (setenv OUNIT_RUNNER sequential
+         (run %{test}))))
+
 (test
        (name test_c4g_extensional)
        (libraries cabol.cardalog ounit2 str)

@@ -218,7 +218,19 @@ let baseline_interfaces =
        md5 of the installed
        _build/install/default/lib/cabol/cardalog/cardano_relations.mli,
        which equals the source src/cardalog/cardano_relations.mli. *)
-    ("cardano_relations.mli", "4c3cc750fe1002f1a0651de3d38d32d5");
+    (* XL (residual-closure R3 wave 2, 2026-10-08) merged: re-pinned for the
+       certifying, voting, and proposing purpose boundaries — the eight
+       purpose-head views (cert_kind / cert_pubkey_credential /
+       cert_script_credential, voter_role / voter_pubkey_credential /
+       voter_script_credential, proposal_action / proposal_deposit), the
+       ?certifying_cert / ?voter / ?proposal_procedure fixture parameters,
+       and the new registry/t/limitations fields. Assertion strength
+       unchanged (the same exact-digest pin). Digest derived through this
+       test's own pipeline: fresh `dune build @install`, md5 of the
+       installed
+       _build/install/default/lib/cabol/cardalog/cardano_relations.mli,
+       which equals the source src/cardalog/cardano_relations.mli. *)
+    ("cardano_relations.mli", "a9ad58d56f1bf01464eb17415a685288");
     (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
        mul/div/mod evaluation builtins — the arithmetic marker on the syntax
        and checked goal records, the planner arithmetic evidence + scheduler

@@ -49,6 +49,24 @@ type relation_kind =
   | Mint_policy_id
   | Tx_mint_asset
   | Mint_asset_count
+  (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
+     and proposing purpose boundaries. The CERTIFYING purpose head reads the
+     TxCert the CertifyingScript carries (which certificate kind, and its
+     credential payload — identity-from-context only, FAM-2); the VOTING
+     purpose head reads the Voter (which role voted, and its key payload);
+     the PROPOSING purpose head reads the ProposalProcedure (which
+     governance action, and the deposit). Every view is semidet Out: at most
+     one certificate / voter / proposal per ScriptInfo, and an absent
+     fixture materializes zero rows — fail-closed, never a fabricated
+     identity. *)
+  | Cert_kind
+  | Cert_pubkey_credential
+  | Cert_script_credential
+  | Voter_role
+  | Voter_pubkey_credential
+  | Voter_script_credential
+  | Proposal_action
+  | Proposal_deposit
 
 let relation_name = function
   | Tx_signatory -> "tx_signatory"
@@ -81,6 +99,14 @@ let relation_name = function
   | Mint_policy_id -> "mint_policy_id"
   | Tx_mint_asset -> "tx_mint_asset"
   | Mint_asset_count -> "mint_asset_count"
+  | Cert_kind -> "cert_kind"
+  | Cert_pubkey_credential -> "cert_pubkey_credential"
+  | Cert_script_credential -> "cert_script_credential"
+  | Voter_role -> "voter_role"
+  | Voter_pubkey_credential -> "voter_pubkey_credential"
+  | Voter_script_credential -> "voter_script_credential"
+  | Proposal_action -> "proposal_action"
+  | Proposal_deposit -> "proposal_deposit"
 
 type error = {
   code : string;
@@ -214,6 +240,28 @@ type limitations = {
      (currency symbol, token name) map size) and zero rows when the fixture
      is absent — no default count. *)
   minting_boundary_fixture_row_identity : semantic_status;
+  (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying purpose
+     head reads the CertifyingScript's TxCert from the context fixture only
+     (the certificate's kind tag and its credential payload — one row per
+     declared view for a certifying context carrying a matching payload
+     kind, zero rows for the other kind or a non-certifying context —
+     fail-closed, never a fabricated certificate). *)
+  certifying_boundary_fixture_row_identity : semantic_status;
+  (* XL: the voting purpose head reads the VotingScript's Voter from the
+     context fixture only (the voter's role tag and its key payload — one
+     row per declared view for a voting context carrying a matching payload
+     kind, zero rows for the other kind or a non-voting context —
+     fail-closed, never a fabricated voter). A stake-pool voter's payload is
+     the bare pool key hash; it rides the pubkey payload domain because at
+     the ScriptInfo data level that is the same 28-byte pubkey-domain
+     bytestring a pubkey credential carries. *)
+  voting_boundary_fixture_row_identity : semantic_status;
+  (* XL: the proposing purpose head reads the ProposingScript's
+     ProposalProcedure from the context fixture only (the governance
+     action's constructor tag and the deposit — one row per declared view
+     for a proposing context, zero rows for a non-proposing context —
+     fail-closed, never a fabricated proposal). *)
+  proposing_boundary_fixture_row_identity : semantic_status;
   (* The reference model materializes tx_output with SET semantics (declared
      multiplicity is Set; duplicate identical tuples collapse to one row and
      keep duplicate provenance). Since the S1 migration's distinct-pair sum
@@ -280,6 +328,19 @@ type t = {
   mint_policy_id : typed_external_relation;
   mint_assets : typed_external_relation;
   mint_asset_count : typed_external_relation;
+  (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
+     and proposing purpose boundaries. Each purpose-head view carries at
+     most one context-derived row (the certificate's kind / credential, the
+     voter's role / key payload, the proposal's action / deposit); an
+     absent fixture materializes zero rows — fail-closed. *)
+  cert_kind : typed_external_relation;
+  cert_pubkey_credential : typed_external_relation;
+  cert_script_credential : typed_external_relation;
+  voter_role : typed_external_relation;
+  voter_pubkey_credential : typed_external_relation;
+  voter_script_credential : typed_external_relation;
+  proposal_action : typed_external_relation;
+  proposal_deposit : typed_external_relation;
   limitations : limitations;
 }
 
@@ -314,6 +375,14 @@ type reserved_registry = {
   mint_policy_id : reserved_declaration option;
   mint_asset : reserved_declaration option;
   mint_asset_count : reserved_declaration option;
+  cert_kind : reserved_declaration option;
+  cert_pubkey_credential : reserved_declaration option;
+  cert_script_credential : reserved_declaration option;
+  voter_role : reserved_declaration option;
+  voter_pubkey_credential : reserved_declaration option;
+  voter_script_credential : reserved_declaration option;
+  proposal_action : reserved_declaration option;
+  proposal_deposit : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -373,6 +442,18 @@ let reserved_kind name =
   else if String.equal name "mint_policy_id" then Some Mint_policy_id
   else if String.equal name "tx_mint_asset" then Some Tx_mint_asset
   else if String.equal name "mint_asset_count" then Some Mint_asset_count
+  else if String.equal name "cert_kind" then Some Cert_kind
+  else if String.equal name "cert_pubkey_credential" then
+    Some Cert_pubkey_credential
+  else if String.equal name "cert_script_credential" then
+    Some Cert_script_credential
+  else if String.equal name "voter_role" then Some Voter_role
+  else if String.equal name "voter_pubkey_credential" then
+    Some Voter_pubkey_credential
+  else if String.equal name "voter_script_credential" then
+    Some Voter_script_credential
+  else if String.equal name "proposal_action" then Some Proposal_action
+  else if String.equal name "proposal_deposit" then Some Proposal_deposit
   else None
 
 let find_declarations program =
@@ -629,6 +710,24 @@ let expected_signature = function
         (Checked.Named "token_name", Checked.Out);
         (Checked.Integer, Checked.Out) ]
   | Mint_asset_count -> [ (Checked.Integer, Checked.Out) ]
+  (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
+     and proposing purpose heads. Every view is a single Out column — the
+     certificate's kind tag or its credential payload, the voter's role tag
+     or its key payload, the proposal's action tag or deposit. A TxCert /
+     Voter / ProposalProcedure carries exactly one credential payload, so
+     the pubkey and script views are the XR kind-split (the wrong-kind case
+     has no row and the policy fails closed); the kind/role/action/deposit
+     tags and the deposit are integers. *)
+  | Cert_kind -> [ (Checked.Integer, Checked.Out) ]
+  | Cert_pubkey_credential ->
+      [ (Checked.Named "payment_key_hash", Checked.Out) ]
+  | Cert_script_credential -> [ (Checked.Named "script_hash", Checked.Out) ]
+  | Voter_role -> [ (Checked.Integer, Checked.Out) ]
+  | Voter_pubkey_credential ->
+      [ (Checked.Named "payment_key_hash", Checked.Out) ]
+  | Voter_script_credential -> [ (Checked.Named "script_hash", Checked.Out) ]
+  | Proposal_action -> [ (Checked.Integer, Checked.Out) ]
+  | Proposal_deposit -> [ (Checked.Integer, Checked.Out) ]
 
 let expected_determinism = function
   | Tx_validity_lower | Tx_redeemer_int | Own_script_hash -> Checked.Semidet
@@ -660,6 +759,15 @@ let expected_determinism = function
      under one policy. *)
   | Mint_policy_id | Mint_asset_count -> Checked.Semidet
   | Tx_mint_asset -> Checked.Nondet
+  (* XL: every certifying/voting/proposing view holds at most one row per
+     context (one TxCert per CertifyingScript, one Voter per VotingScript,
+     one ProposalProcedure per ProposingScript). An absent fixture
+     materializes zero rows for every view — the policy fails closed,
+     never a default certificate, voter, or proposal. *)
+  | Cert_kind | Cert_pubkey_credential | Cert_script_credential
+  | Voter_role | Voter_pubkey_credential | Voter_script_credential
+  | Proposal_action | Proposal_deposit ->
+      Checked.Semidet
 
 let validation_codes = function
   | Tx_signatory -> ("CLOG-E2503", "CLOG-E2504", "CLOG-E2505", "CLOG-E2506", "CLOG-E2507")
@@ -719,6 +827,28 @@ let validation_codes = function
       ("CLOG-E2967", "CLOG-E2968", "CLOG-E2969", "CLOG-E2970", "CLOG-E2971")
   | Mint_asset_count ->
       ("CLOG-E2973", "CLOG-E2974", "CLOG-E2975", "CLOG-E2976", "CLOG-E2977")
+  (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
+     and proposing purpose boundaries. Five-code signature blocks (arity,
+     type, mode, determinism, bag) in the free E3022..E3076 range
+     (E3022..E3104 verified unused repo-wide, including lode/, before
+     assignment; the scan gap walk found E3022..E3104 free at this lane's
+     fork). *)
+  | Cert_kind ->
+      ("CLOG-E3022", "CLOG-E3023", "CLOG-E3024", "CLOG-E3025", "CLOG-E3026")
+  | Cert_pubkey_credential ->
+      ("CLOG-E3028", "CLOG-E3029", "CLOG-E3030", "CLOG-E3031", "CLOG-E3032")
+  | Cert_script_credential ->
+      ("CLOG-E3034", "CLOG-E3035", "CLOG-E3036", "CLOG-E3037", "CLOG-E3038")
+  | Voter_role ->
+      ("CLOG-E3041", "CLOG-E3042", "CLOG-E3043", "CLOG-E3044", "CLOG-E3045")
+  | Voter_pubkey_credential ->
+      ("CLOG-E3047", "CLOG-E3048", "CLOG-E3049", "CLOG-E3050", "CLOG-E3051")
+  | Voter_script_credential ->
+      ("CLOG-E3053", "CLOG-E3054", "CLOG-E3055", "CLOG-E3056", "CLOG-E3057")
+  | Proposal_action ->
+      ("CLOG-E3060", "CLOG-E3061", "CLOG-E3062", "CLOG-E3063", "CLOG-E3064")
+  | Proposal_deposit ->
+      ("CLOG-E3066", "CLOG-E3067", "CLOG-E3068", "CLOG-E3069", "CLOG-E3070")
 
 let validate_declaration kind (declaration : Checked.declaration) =
   match validate_source_consistency kind declaration with
@@ -840,6 +970,14 @@ let duplicate_code = function
   | Mint_policy_id -> "CLOG-E2966"
   | Tx_mint_asset -> "CLOG-E2972"
   | Mint_asset_count -> "CLOG-E2978"
+  | Cert_kind -> "CLOG-E3027"
+  | Cert_pubkey_credential -> "CLOG-E3033"
+  | Cert_script_credential -> "CLOG-E3039"
+  | Voter_role -> "CLOG-E3046"
+  | Voter_pubkey_credential -> "CLOG-E3052"
+  | Voter_script_credential -> "CLOG-E3058"
+  | Proposal_action -> "CLOG-E3065"
+  | Proposal_deposit -> "CLOG-E3071"
 
 let validate_registry (program : Checked.program) =
   match source_defines_reserved program with
@@ -954,6 +1092,14 @@ let validate_registry (program : Checked.program) =
               mint_policy_id = find Mint_policy_id;
               mint_asset = find Tx_mint_asset;
               mint_asset_count = find Mint_asset_count;
+              cert_kind = find Cert_kind;
+              cert_pubkey_credential = find Cert_pubkey_credential;
+              cert_script_credential = find Cert_script_credential;
+              voter_role = find Voter_role;
+              voter_pubkey_credential = find Voter_pubkey_credential;
+              voter_script_credential = find Voter_script_credential;
+              proposal_action = find Proposal_action;
+              proposal_deposit = find Proposal_deposit;
               all = List.map (fun (kind, declaration) -> { kind; declaration }) declarations;
             }
 
@@ -1243,6 +1389,76 @@ let withdrawals_fixture_rows ~span fixtures =
   in
   let* pubkey_rows, script_rows = loop [] [] validated in
   Ok (validated, pubkey_rows, script_rows)
+
+(* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting, and
+   proposing purpose-boundary fixtures. The CERTIFYING ScriptInfo carries
+   [Constr 3 [Integer index; TxCert]] — the fixture is (cert kind tag,
+   credential payload); the VOTING ScriptInfo carries [Constr 4 [Voter]] —
+   (role tag, key payload); the PROPOSING ScriptInfo carries
+   [Constr 5 [Integer index; ProposalProcedure]] — (governance-action tag,
+   deposit). Fail-closed fixture laws: a negative tag or deposit is a
+   located analyze error (an index/role/action position is non-negative by
+   construction; a deposit is a Coin), and a credential payload rides the
+   shared 56-hex width law (CLOG-E2513) — never a silently-enumerable wrong
+   row. A stake-pool voter's payload is the bare pool key hash; at the
+   ScriptInfo data level it is the same 28-byte pubkey-domain bytestring a
+   pubkey credential carries, so it rides the pubkey payload type
+   (disclosed in the registry limitation and the lane report). *)
+
+let cert_kind_negative_error =
+  "certifying certificate fixture kind tag must be non-negative; an index \
+   into the TxCert constructor family is non-negative by construction"
+
+let voter_role_negative_error =
+  "voter fixture role tag must be non-negative; an index into the Voter \
+   constructor family is non-negative by construction"
+
+let proposal_action_negative_error =
+  "proposal fixture governance-action tag must be non-negative; an index \
+   into the GovAction constructor family is non-negative by construction"
+
+let proposal_deposit_negative_error =
+  "proposal fixture deposit must be non-negative; a deposit is a Coin and a \
+   negative Coin is malformed value structure"
+
+(* One certificate / voter / proposal per ScriptInfo: the fixture is a
+   single payload, and each purpose head view materializes exactly one row
+   when the payload matches the view's kind. *)
+let credential_fixture_rows ~span (tag, credential) ~tag_code ~tag_error
+    ~pubkey_relation ~script_relation =
+  if Z.sign tag < 0 then error tag_code span tag_error
+  else
+    match credential with
+    | Pubkey_stake pkh ->
+        let* value =
+          pubkey_hash_fixture_value ~relation_name:pubkey_relation pkh
+        in
+        Ok (tag, Some [ value ], None)
+    | Script_stake sh ->
+        let* value =
+          script_hash_fixture_value ~relation_name:script_relation sh
+        in
+        Ok (tag, None, Some [ value ])
+
+let certifying_cert_fixture_rows ~span ((kind, credential) : int * stake_credential)
+    =
+  credential_fixture_rows ~span (Z.of_int kind, credential)
+    ~tag_code:"CLOG-E3073" ~tag_error:cert_kind_negative_error
+    ~pubkey_relation:"cert_pubkey_credential"
+    ~script_relation:"cert_script_credential"
+
+let voter_fixture_rows ~span ((role, credential) : int * stake_credential) =
+  credential_fixture_rows ~span (Z.of_int role, credential)
+    ~tag_code:"CLOG-E3074" ~tag_error:voter_role_negative_error
+    ~pubkey_relation:"voter_pubkey_credential"
+    ~script_relation:"voter_script_credential"
+
+let proposal_fixture_rows ~span ((action, deposit) : int * Z.t) =
+  if Z.sign (Z.of_int action) < 0 then
+    error "CLOG-E3075" span proposal_action_negative_error
+  else if Z.sign deposit < 0 then
+    error "CLOG-E3076" span proposal_deposit_negative_error
+  else Ok ([ Fact_catalog.Integer (Z.of_int action) ], deposit)
 
 (* D-L (gap-closure 2026-10-03) output-datum fixtures. One fixture row is
    (party, constructor tag, fields): the raw Constr datum the tx output at
@@ -1610,7 +1826,8 @@ let planner_predicate (planner : Planner.t) kind span =
 let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_upper ?outputs
     ?redeemer_int ?output_assets ?input_assets ?mint ?minting_policy ?own_script_hash
     ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-    ?output_datums ?reward_credential ?withdrawals checked_program =
+    ?output_datums ?reward_credential ?withdrawals ?certifying_cert ?voter
+    ?proposal_procedure checked_program =
           let* registry = validate_registry checked_program in
           let* () = validate_datum_read_goals checked_program in
           let* () =
@@ -1685,6 +1902,53 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                 error "CLOG-E2979" (declaration_span checked_program)
                   "provided minting policy fixture has no exact \
                    mint_policy_id declaration"
+          in
+          (* XL: fixture/declaration pairing guards for the certifying,
+             voting, and proposing purpose boundaries, mirroring the ML
+             minting-policy guard. A fixture supplied without its family's
+             exact declaration is a located error, never a silently-ignored
+             purpose. *)
+          let* () =
+            match certifying_cert, registry.cert_kind,
+                  registry.cert_pubkey_credential,
+                  registry.cert_script_credential
+            with
+            | None, _, _, _ -> Ok ()
+            | ( Some _, Some _, _, _
+              | Some _, _, Some _, _
+              | Some _, _, _, Some _ ) ->
+                Ok ()
+            | Some _, None, None, None ->
+                error "CLOG-E3040" (declaration_span checked_program)
+                  "provided certifying certificate fixture has no exact \
+                   cert_kind / cert_pubkey_credential / \
+                   cert_script_credential declaration"
+          in
+          let* () =
+            match voter, registry.voter_role, registry.voter_pubkey_credential,
+                  registry.voter_script_credential
+            with
+            | None, _, _, _ -> Ok ()
+            | ( Some _, Some _, _, _
+              | Some _, _, Some _, _
+              | Some _, _, _, Some _ ) ->
+                Ok ()
+            | Some _, None, None, None ->
+                error "CLOG-E3059" (declaration_span checked_program)
+                  "provided voter fixture has no exact voter_role / \
+                   voter_pubkey_credential / voter_script_credential \
+                   declaration"
+          in
+          let* () =
+            match proposal_procedure, registry.proposal_action,
+                  registry.proposal_deposit
+            with
+            | None, _, _ -> Ok ()
+            | Some _, Some _, _ | Some _, _, Some _ -> Ok ()
+            | Some _, None, None ->
+                error "CLOG-E3072" (declaration_span checked_program)
+                  "provided proposal fixture has no exact proposal_action / \
+                   proposal_deposit declaration"
           in
           (* I-L: fixture/declaration pairing guards for the own-script
              identity relations, mirroring the V-L value-relation guards. A
@@ -2146,6 +2410,50 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                     declaration_span = registry.signatory.declaration.span;
                   }
           in
+          (* XL: planner plans for the certifying, voting, and proposing
+             purpose boundaries; the stubs mirror the ML fallback shape for
+             undeclared relations (zero bound, no rows can be admitted
+             against them). *)
+          let governance_plan kind registry_field =
+            match registry_field with
+            | Some declaration -> planner_predicate planner kind declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name kind;
+                    determinism = Checked.Semidet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
+          let* cert_kind_plan =
+            governance_plan Cert_kind registry.cert_kind
+          in
+          let* cert_pubkey_credential_plan =
+            governance_plan Cert_pubkey_credential registry.cert_pubkey_credential
+          in
+          let* cert_script_credential_plan =
+            governance_plan Cert_script_credential registry.cert_script_credential
+          in
+          let* voter_role_plan = governance_plan Voter_role registry.voter_role in
+          let* voter_pubkey_credential_plan =
+            governance_plan Voter_pubkey_credential registry.voter_pubkey_credential
+          in
+          let* voter_script_credential_plan =
+            governance_plan Voter_script_credential registry.voter_script_credential
+          in
+          let* proposal_action_plan =
+            governance_plan Proposal_action registry.proposal_action
+          in
+          let* proposal_deposit_plan =
+            governance_plan Proposal_deposit registry.proposal_deposit
+          in
           let validity_values =
             match validity_lower with
             | None -> []
@@ -2270,6 +2578,104 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                         (Z.of_int (List.length (distinct [] keys))) ]
                   ]
             | _ -> Ok []
+          in
+          (* XL: certifying, voting, and proposing purpose-boundary rows. The
+             purpose head carries the certificate's kind tag and its
+             credential payload (the wrong-kind view materializes zero rows),
+             the voter's role tag and its key payload, and the proposal's
+             governance-action tag and deposit. An absent fixture
+             materializes zero rows — the policy fails closed, never a
+             fabricated certificate, voter, or proposal. *)
+          let fixture_span_of registry_first registry_second registry_third =
+            match registry_first with
+            | Some declaration -> declaration.declaration.span
+            | None -> (
+                match registry_second with
+                | Some declaration -> declaration.declaration.span
+                | None -> (
+                    match registry_third with
+                    | Some declaration -> declaration.declaration.span
+                    | None -> default_span))
+          in
+          let* cert_kind_values, cert_pubkey_values, cert_script_values =
+            match certifying_cert with
+            | None -> Ok ([], [], [])
+            | Some fixture ->
+                let span =
+                  fixture_span_of registry.cert_kind
+                    registry.cert_pubkey_credential registry.cert_script_credential
+                in
+                let* kind, pubkey_row, script_row =
+                  certifying_cert_fixture_rows ~span fixture
+                in
+                let kind_row =
+                  match registry.cert_kind with
+                  | Some _ -> [ [ Fact_catalog.Integer kind ] ]
+                  | None -> []
+                in
+                let pubkey_rows =
+                  match registry.cert_pubkey_credential, pubkey_row with
+                  | Some _, Some row -> [ row ]
+                  | _ -> []
+                in
+                let script_rows =
+                  match registry.cert_script_credential, script_row with
+                  | Some _, Some row -> [ row ]
+                  | _ -> []
+                in
+                Ok (kind_row, pubkey_rows, script_rows)
+          in
+          let* voter_role_values, voter_pubkey_values, voter_script_values =
+            match voter with
+            | None -> Ok ([], [], [])
+            | Some fixture ->
+                let span =
+                  fixture_span_of registry.voter_role
+                    registry.voter_pubkey_credential
+                    registry.voter_script_credential
+                in
+                let* role, pubkey_row, script_row =
+                  voter_fixture_rows ~span fixture
+                in
+                let role_row =
+                  match registry.voter_role with
+                  | Some _ -> [ [ Fact_catalog.Integer role ] ]
+                  | None -> []
+                in
+                let pubkey_rows =
+                  match registry.voter_pubkey_credential, pubkey_row with
+                  | Some _, Some row -> [ row ]
+                  | _ -> []
+                in
+                let script_rows =
+                  match registry.voter_script_credential, script_row with
+                  | Some _, Some row -> [ row ]
+                  | _ -> []
+                in
+                Ok (role_row, pubkey_rows, script_rows)
+          in
+          let* proposal_action_values, proposal_deposit_values =
+            match proposal_procedure with
+            | None -> Ok ([], [])
+            | Some fixture ->
+                let span =
+                  fixture_span_of registry.proposal_action
+                    registry.proposal_deposit registry.proposal_deposit
+                in
+                let* action_row, deposit =
+                  proposal_fixture_rows ~span fixture
+                in
+                let action_rows =
+                  match registry.proposal_action with
+                  | Some _ -> [ action_row ]
+                  | None -> []
+                in
+                let deposit_rows =
+                  match registry.proposal_deposit with
+                  | Some _ -> [ [ Fact_catalog.Integer deposit ] ]
+                  | None -> []
+                in
+                Ok (action_rows, deposit_rows)
           in
           (* I-L: own-script identity fixture rows. The own credential is a
              single context-derived row; the at-script output tables share
@@ -2601,6 +3007,80 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   ~finite_bound:mint_asset_count_plan.finite_bound
                   mint_asset_count_values
           in
+          let* cert_kind =
+            match registry.cert_kind with
+            | None -> Ok (empty_typed_external_relation Cert_kind Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Cert_kind ~finite_bound:cert_kind_plan.finite_bound
+                  cert_kind_values
+          in
+          let* cert_pubkey_credential =
+            match registry.cert_pubkey_credential with
+            | None ->
+                Ok (empty_typed_external_relation Cert_pubkey_credential Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Cert_pubkey_credential
+                  ~finite_bound:cert_pubkey_credential_plan.finite_bound
+                  cert_pubkey_values
+          in
+          let* cert_script_credential =
+            match registry.cert_script_credential with
+            | None ->
+                Ok (empty_typed_external_relation Cert_script_credential Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Cert_script_credential
+                  ~finite_bound:cert_script_credential_plan.finite_bound
+                  cert_script_values
+          in
+          let* voter_role =
+            match registry.voter_role with
+            | None -> Ok (empty_typed_external_relation Voter_role Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Voter_role ~finite_bound:voter_role_plan.finite_bound
+                  voter_role_values
+          in
+          let* voter_pubkey_credential =
+            match registry.voter_pubkey_credential with
+            | None ->
+                Ok (empty_typed_external_relation Voter_pubkey_credential Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Voter_pubkey_credential
+                  ~finite_bound:voter_pubkey_credential_plan.finite_bound
+                  voter_pubkey_values
+          in
+          let* voter_script_credential =
+            match registry.voter_script_credential with
+            | None ->
+                Ok (empty_typed_external_relation Voter_script_credential Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Voter_script_credential
+                  ~finite_bound:voter_script_credential_plan.finite_bound
+                  voter_script_values
+          in
+          let* proposal_action =
+            match registry.proposal_action with
+            | None -> Ok (empty_typed_external_relation Proposal_action Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Proposal_action
+                  ~finite_bound:proposal_action_plan.finite_bound
+                  proposal_action_values
+          in
+          let* proposal_deposit =
+            match registry.proposal_deposit with
+            | None -> Ok (empty_typed_external_relation Proposal_deposit Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Proposal_deposit
+                  ~finite_bound:proposal_deposit_plan.finite_bound
+                  proposal_deposit_values
+          in
           Ok
             {
               checked_program;
@@ -2634,6 +3114,14 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
               mint_policy_id;
               mint_assets;
               mint_asset_count;
+              cert_kind;
+              cert_pubkey_credential;
+              cert_script_credential;
+              voter_role;
+              voter_pubkey_credential;
+              voter_script_credential;
+              proposal_action;
+              proposal_deposit;
               limitations =
                 {
                   tx_signatory_fixture_row_identity = Supported;
@@ -2646,6 +3134,9 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   output_datum_fixture_row_identity = Supported;
                   rewarding_boundary_fixture_row_identity = Supported;
                   minting_boundary_fixture_row_identity = Supported;
+                  certifying_boundary_fixture_row_identity = Supported;
+                  voting_boundary_fixture_row_identity = Supported;
+                  proposing_boundary_fixture_row_identity = Supported;
                   summed_asset_computed_semantics = Supported;
                   own_script_hash_fixture_row_identity = Supported;
                   script_party_enumerated_fixture_row_identity = Supported;
@@ -2664,13 +3155,15 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
 let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
     ?validity_lower ?validity_upper ?outputs ?redeemer_int ?output_assets ?input_assets ?mint
     ?minting_policy ?own_script_hash ?outputs_at_script ?output_assets_at_script
-    ?input_assets_at_script ?output_datums ?reward_credential ?withdrawals source =
+    ?input_assets_at_script ?output_datums ?reward_credential ?withdrawals
+    ?certifying_cert ?voter ?proposal_procedure source =
   match Cardalog_public_private.current () with
   | Some context ->
       analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper ?outputs
         ?redeemer_int ?output_assets ?input_assets ?mint ?minting_policy ?own_script_hash
         ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-        ?output_datums ?reward_credential ?withdrawals context.checked
+        ?output_datums ?reward_credential ?withdrawals ?certifying_cert ?voter
+        ?proposal_procedure context.checked
   | None -> (
       match Syntax.parse ~filename source with
       | Error parse_error ->
@@ -2691,7 +3184,8 @@ let analyze_source ?(filename = "<string>") ~bounds ?(signatories = [])
           analyze_checked_impl ~bounds ~signatories ?validity_lower ?validity_upper ?outputs
             ?redeemer_int ?output_assets ?input_assets ?mint ?minting_policy ?own_script_hash
             ?outputs_at_script ?output_assets_at_script ?input_assets_at_script
-            ?output_datums ?reward_credential ?withdrawals checked_program)
+            ?output_datums ?reward_credential ?withdrawals ?certifying_cert ?voter
+            ?proposal_procedure checked_program)
 
 let ordered_raw ~span ~name ~source_occurrence_count entries =
   let entries = List.sort (fun (left, _) (right, _) -> Z.compare left right) entries in
@@ -2796,6 +3290,22 @@ let typed_tuple_matches kind = function
       Fact_catalog.Integer _ ] when kind = Tx_mint_asset ->
       String.equal cs "currency_symbol" && String.equal tn "token_name"
   | [ Fact_catalog.Integer _ ] when kind = Mint_asset_count -> true
+  (* XL: the certifying, voting, and proposing purpose-boundary rows. The
+     kind/role/action/deposit views carry the transaction-level integer; the
+     credential views carry the decoded 28-byte payload under their kind's
+     nominal. *)
+  | [ Fact_catalog.Integer _ ] when kind = Cert_kind -> true
+  | [ Fact_catalog.Named { type_name; _ } ] when kind = Cert_pubkey_credential ->
+      String.equal type_name "payment_key_hash"
+  | [ Fact_catalog.Named { type_name; _ } ] when kind = Cert_script_credential ->
+      String.equal type_name "script_hash"
+  | [ Fact_catalog.Integer _ ] when kind = Voter_role -> true
+  | [ Fact_catalog.Named { type_name; _ } ] when kind = Voter_pubkey_credential ->
+      String.equal type_name "payment_key_hash"
+  | [ Fact_catalog.Named { type_name; _ } ] when kind = Voter_script_credential ->
+      String.equal type_name "script_hash"
+  | [ Fact_catalog.Integer _ ] when kind = Proposal_action -> true
+  | [ Fact_catalog.Integer _ ] when kind = Proposal_deposit -> true
   | _ -> false
 
 let validate_external_tables analysis =
@@ -3038,6 +3548,37 @@ let validate_external_tables analysis =
     validate_typed Mint_asset_count registry.mint_asset_count
       analysis.mint_asset_count
   in
+  (* XL: the certifying, voting, and proposing purpose-boundary tables
+     re-verify under the same fail-closed raw-origin replay as every other
+     typed external table. *)
+  let* () = validate_typed Cert_kind registry.cert_kind analysis.cert_kind in
+  let* () =
+    validate_typed Cert_pubkey_credential registry.cert_pubkey_credential
+      analysis.cert_pubkey_credential
+  in
+  let* () =
+    validate_typed Cert_script_credential registry.cert_script_credential
+      analysis.cert_script_credential
+  in
+  let* () =
+    validate_typed Voter_role registry.voter_role analysis.voter_role
+  in
+  let* () =
+    validate_typed Voter_pubkey_credential registry.voter_pubkey_credential
+      analysis.voter_pubkey_credential
+  in
+  let* () =
+    validate_typed Voter_script_credential registry.voter_script_credential
+      analysis.voter_script_credential
+  in
+  let* () =
+    validate_typed Proposal_action registry.proposal_action
+      analysis.proposal_action
+  in
+  let* () =
+    validate_typed Proposal_deposit registry.proposal_deposit
+      analysis.proposal_deposit
+  in
   (* V-L: the mint field is an on-chain map keyed by (currency symbol,
      token name); a fixture carrying the same key twice with different
      quantities is malformed value structure and fails closed. *)
@@ -3223,6 +3764,32 @@ let explain relation =
                        size) and zero rows when the fixture is absent — no \
                        default count)"
          (status_name relation.limitations.minting_boundary_fixture_row_identity);
+       Printf.sprintf "limitation certifying_boundary_fixture_row_identity=%s \
+                       (cert_kind/cert_pubkey_credential/\
+                        cert_script_credential read the CERTIFYING ScriptInfo's \
+                        TxCert from the context fixture only — the kind tag and \
+                        the credential payload; one row for a certifying context \
+                        carrying a matching payload kind, zero rows for the other \
+                        kind or a non-certifying context, never a fabricated \
+                        certificate)"
+         (status_name relation.limitations.certifying_boundary_fixture_row_identity);
+       Printf.sprintf "limitation voting_boundary_fixture_row_identity=%s \
+                       (voter_role/voter_pubkey_credential/\
+                        voter_script_credential read the VOTING ScriptInfo's \
+                        Voter from the context fixture only — the role tag and \
+                        the key payload; one row for a voting context carrying a \
+                        matching payload kind, zero rows for the other kind or a \
+                        non-voting context, never a fabricated voter; a \
+                        stake-pool voter's payload is the bare pool key hash and \
+                        rides the pubkey payload domain)"
+         (status_name relation.limitations.voting_boundary_fixture_row_identity);
+       Printf.sprintf "limitation proposing_boundary_fixture_row_identity=%s \
+                       (proposal_action/proposal_deposit read the PROPOSING \
+                        ScriptInfo's ProposalProcedure from the context fixture \
+                        only — the governance-action tag and the deposit; one row \
+                        for a proposing context, zero rows for a non-proposing \
+                        context, never a fabricated proposal)"
+         (status_name relation.limitations.proposing_boundary_fixture_row_identity);
        Printf.sprintf "limitation duplicate_rule_derivation_analysis=%s"
          (status_name relation.limitations.duplicate_rule_derivation_analysis);
        Printf.sprintf "limitation script_context_data_decoding=%s"
@@ -3368,6 +3935,46 @@ let explain relation =
         (List.find_opt
            (fun (r : reserved_declaration) -> r.kind = Mint_asset_count)
            relation.reserved_relations))
-        relation.mint_asset_count)
+        relation.mint_asset_count
+    @ typed_explain Cert_kind (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Cert_kind)
+           relation.reserved_relations))
+        relation.cert_kind
+    @ typed_explain Cert_pubkey_credential (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Cert_pubkey_credential)
+           relation.reserved_relations))
+        relation.cert_pubkey_credential
+    @ typed_explain Cert_script_credential (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Cert_script_credential)
+           relation.reserved_relations))
+        relation.cert_script_credential
+    @ typed_explain Voter_role (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Voter_role)
+           relation.reserved_relations))
+        relation.voter_role
+    @ typed_explain Voter_pubkey_credential (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Voter_pubkey_credential)
+           relation.reserved_relations))
+        relation.voter_pubkey_credential
+    @ typed_explain Voter_script_credential (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Voter_script_credential)
+           relation.reserved_relations))
+        relation.voter_script_credential
+    @ typed_explain Proposal_action (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Proposal_action)
+           relation.reserved_relations))
+        relation.proposal_action
+    @ typed_explain Proposal_deposit (Option.is_some
+        (List.find_opt
+           (fun (r : reserved_declaration) -> r.kind = Proposal_deposit)
+           relation.reserved_relations))
+        relation.proposal_deposit)
 
 let string_of_error = format_error
