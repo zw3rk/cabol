@@ -73,8 +73,8 @@
         "PlutusV3 as a source module",
         "format keeps what the author wrote"
       ],
-      "review": "Second run reviewed by Claude Opus 5.5: the two earlier findings are fixed and milestone 4 holds. Milestone 5 is partial: format drops blank lines, changes the indent and loses 9 of 13 comments in a probe. Claude Sonnet 5.5 fixes five small findings now.",
-      "phase": "fix-up"
+      "review": "Reviewed twice by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: all five milestones hold. The general lowering serves all six purposes, the library file drives the compiler, and format gives the locked fixture back byte for byte and loses no comment. Suite green except one failure that predates the lane (1,083 tests). Ready for your word on a merge.",
+      "phase": "ready"
     },
     {
       "name": "PasCard",
