@@ -1,524 +1,532 @@
 (program 1.1.0
 (lam ctx_0
-  [(lam nil_180_5740
-     [(lam idx_d_181_5741
-        [(lam ref_list_182_5742
-           [(lam hash_d_183_5743
-              [(lam ref_fields_184_5744
-                 [(lam MINT_AUTHORITY_UTXO_5745
-                    [(lam v3_ctx_pair_5746
-                       [(lam v3_ctx_tag_5747
-                          [(lam v3_shape_tag_equal_175_5748
+  [(lam nil_182_5867
+     [(lam idx_d_183_5868
+        [(lam ref_list_184_5869
+           [(lam hash_d_185_5870
+              [(lam ref_fields_186_5871
+                 [(lam MINT_AUTHORITY_UTXO_5872
+                    [(lam v3_ctx_pair_5873
+                       [(lam v3_ctx_tag_5874
+                          [(lam v3_shape_tag_equal_177_5875
                              (force
                                [(force (builtin ifThenElse))
-                                 v3_shape_tag_equal_175_5748
+                                 v3_shape_tag_equal_177_5875
                                  (delay
-                                   [(lam v3_ctx_fields_5749
-                                      [(lam v3_shape_tail_164_5750
-                                         [(lam NFT_TRANSACTION_5751
-                                            [(lam v3_shape_tail_165_5752
-                                               [(lam v3_shape_tail_166_5754
-                                                  [(lam v3_scriptInfo_5755
-                                                     [(lam v3_shape_is_null_167_5756
-                                                        (force
-                                                          [(force
-                                                             (builtin ifThenElse))
-                                                            v3_shape_is_null_167_5756
-                                                            (delay
-                                                              [(lam v3_txinfo_pair_5757
-                                                                 [(lam v3_txinfo_tag_5758
-                                                                    [(lam v3_shape_tag_equal_159_5759
+                                   [(lam v3_ctx_fields_5876
+                                      [(lam v3_shape_tail_166_5877
+                                         [(lam NFT_TRANSACTION_5878
+                                            [(lam v3_shape_tail_167_5879
+                                               [(lam MINT_REDEEMER_5880
+                                                  [(lam v3_shape_tail_168_5881
+                                                     [(lam v3_scriptInfo_5882
+                                                        [(lam v3_shape_is_null_169_5883
+                                                           (force
+                                                             [(force
+                                                                (builtin ifThenElse))
+                                                               v3_shape_is_null_169_5883
+                                                               (delay
+                                                                 [(lam v3_txinfo_pair_5884
+                                                                    [(lam v3_txinfo_tag_5885
+                                                                    [(lam v3_shape_tag_equal_161_5886
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    v3_shape_tag_equal_159_5759
+                                                                    v3_shape_tag_equal_161_5886
                                                                     (delay
-                                                                    [(lam v3_txinfo_fields_5760
-                                                                    [(lam v3_shape_tail_125_5761
-                                                                    [(lam v3_shape_tail_126_5762
-                                                                    [(lam v3_shape_tail_127_5763
-                                                                    [(lam v3_shape_tail_128_5764
-                                                                    [(lam v3_shape_tail_129_5765
-                                                                    [(lam v3_shape_tail_130_5766
-                                                                    [(lam v3_shape_tail_131_5767
-                                                                    [(lam v3_shape_tail_132_5768
-                                                                    [(lam v3_shape_tail_133_5769
-                                                                    [(lam v3_shape_tail_134_5770
-                                                                    [(lam v3_shape_tail_135_5771
-                                                                    [(lam v3_shape_tail_136_5772
-                                                                    [(lam v3_shape_tail_137_5773
-                                                                    [(lam v3_shape_tail_138_5774
-                                                                    [(lam v3_shape_tail_139_5775
-                                                                    [(lam v3_shape_tail_140_5776
-                                                                    [(lam v3_shape_is_null_141_5777
+                                                                    [(lam v3_txinfo_fields_5887
+                                                                    [(lam v3_shape_tail_127_5888
+                                                                    [(lam v3_shape_tail_128_5889
+                                                                    [(lam v3_shape_tail_129_5890
+                                                                    [(lam v3_shape_tail_130_5891
+                                                                    [(lam v3_shape_tail_131_5892
+                                                                    [(lam v3_shape_tail_132_5893
+                                                                    [(lam v3_shape_tail_133_5894
+                                                                    [(lam v3_shape_tail_134_5895
+                                                                    [(lam v3_shape_tail_135_5896
+                                                                    [(lam v3_shape_tail_136_5897
+                                                                    [(lam v3_shape_tail_137_5898
+                                                                    [(lam v3_shape_tail_138_5899
+                                                                    [(lam v3_shape_tail_139_5900
+                                                                    [(lam v3_shape_tail_140_5901
+                                                                    [(lam v3_shape_tail_141_5902
+                                                                    [(lam v3_shape_tail_142_5903
+                                                                    [(lam v3_shape_is_null_143_5904
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    v3_shape_is_null_141_5777
+                                                                    v3_shape_is_null_143_5904
                                                                     (delay
-                                                                    [(lam v3_mint_pair_5778
-                                                                    [(lam v3_mint_tag_5779
-                                                                    [(lam v3_shape_tag_equal_120_5780
+                                                                    [(lam v3_mint_pair_5905
+                                                                    [(lam v3_mint_tag_5906
+                                                                    [(lam v3_shape_tag_equal_122_5907
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    v3_shape_tag_equal_120_5780
+                                                                    v3_shape_tag_equal_122_5907
                                                                     (delay
-                                                                    [(lam v3_mint_fields_5781
-                                                                    [(lam v3_shape_tail_115_5782
-                                                                    [(lam v3_mint_currency_data_5783
-                                                                    [(lam v3_shape_is_null_116_5784
+                                                                    [(lam v3_mint_fields_5908
+                                                                    [(lam v3_shape_tail_117_5909
+                                                                    [(lam v3_mint_currency_data_5910
+                                                                    [(lam v3_shape_is_null_118_5911
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    v3_shape_is_null_116_5784
+                                                                    v3_shape_is_null_118_5911
                                                                     (delay
-                                                                    [(lam v3_mint_currency_bytes_5785
-                                                                    [(lam v3_mint_currency_roundtrip_5786
-                                                                    [(lam v3_mint_currency_valid_5787
+                                                                    [(lam v3_mint_currency_bytes_5912
+                                                                    [(lam v3_mint_currency_roundtrip_5913
+                                                                    [(lam v3_mint_currency_valid_5914
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    v3_mint_currency_valid_5787
+                                                                    v3_mint_currency_valid_5914
                                                                     (delay
-                                                                    [(lam link_fields_cached_nft_transaction_1_5790
-                                                                    [(lam count_items_6_5807
-                                                                    [(lam pair_30_5808
-                                                                    [(lam txfields_28_5809
-                                                                    [(lam fld_25_5810
-                                                                    [(lam fld_list_26_5811
-                                                                    [(lam WS_MINTED_ASSET_COUNT_5812
+                                                                    [(lam v3datum_5915
+                                                                    [(lam link_fields_cached_nft_transaction_1_5918
+                                                                    [(lam count_items_6_5935
+                                                                    [(lam pair_31_5936
+                                                                    [(lam txfields_29_5937
+                                                                    [(lam fld_26_5938
+                                                                    [(lam fld_list_27_5939
+                                                                    [(lam WS_MINTED_ASSET_COUNT_5940
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
                                                                     [(builtin equalsInteger)
-                                                                    WS_MINTED_ASSET_COUNT_5812
+                                                                    WS_MINTED_ASSET_COUNT_5940
                                                                     (con integer 1)]
                                                                     (delay
-                                                                    [(lam pair_77_5813
-                                                                    [(lam txfields_67_5814
-                                                                    [(lam tl_68_5815
-                                                                    [(lam tl_69_5816
-                                                                    [(lam tl_70_5817
-                                                                    [(lam tl_71_5818
-                                                                    [(lam mint_37_5819
-                                                                    [(lam mentries_38_5820
-                                                                    [(lam count_assets_39_5849
-                                                                    [(lam WS_MINTED_ASSET_COUNT_5850
+                                                                    [(lam pair_78_5941
+                                                                    [(lam txfields_68_5942
+                                                                    [(lam tl_69_5943
+                                                                    [(lam tl_70_5944
+                                                                    [(lam tl_71_5945
+                                                                    [(lam tl_72_5946
+                                                                    [(lam mint_38_5947
+                                                                    [(lam mentries_39_5948
+                                                                    [(lam count_assets_40_5977
+                                                                    [(lam WS_MINTED_ASSET_COUNT_5978
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
                                                                     [(builtin equalsInteger)
-                                                                    WS_MINTED_ASSET_COUNT_5850
+                                                                    WS_MINTED_ASSET_COUNT_5978
                                                                     (con integer 1)]
                                                                     (delay
-                                                                    [(lam WS_MINTED_ASSET_QTY_uw_106_5862
+                                                                    [(lam WS_MINTED_ASSET_QTY_uw_107_5990
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
                                                                     [(builtin equalsInteger)
-                                                                    WS_MINTED_ASSET_QTY_uw_106_5862
+                                                                    WS_MINTED_ASSET_QTY_uw_107_5990
                                                                     (con integer 1)]
                                                                     (delay
                                                                     (con unit ()))
                                                                     (delay
                                                                     (error))]))
                                                                     [(builtin unIData)
-                                                                    [(lam mentries_94_5856
-                                                                    [(lam elem_96_5857
-                                                                    [(lam inner_map_98_5858
-                                                                    [(lam inner_entries_99_5859
-                                                                    [(lam inner_head_100_5860
+                                                                    [(lam mentries_95_5984
+                                                                    [(lam elem_97_5985
+                                                                    [(lam inner_map_99_5986
+                                                                    [(lam inner_entries_100_5987
+                                                                    [(lam inner_head_101_5988
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    inner_head_100_5860])
+                                                                    inner_head_101_5988])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    inner_entries_99_5859]])
+                                                                    inner_entries_100_5987]])
                                                                     [(builtin unMapData)
-                                                                    inner_map_98_5858]])
+                                                                    inner_map_99_5986]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    elem_96_5857]])
+                                                                    elem_97_5985]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    mentries_94_5856]])
+                                                                    mentries_95_5984]])
                                                                     [(builtin unMapData)
-                                                                    [(lam link_record_tail_84_5851
-                                                                    [(lam link_record_tail_85_5852
-                                                                    [(lam link_record_tail_86_5853
-                                                                    [(lam link_record_tail_87_5854
+                                                                    [(lam link_record_tail_85_5979
+                                                                    [(lam link_record_tail_86_5980
+                                                                    [(lam link_record_tail_87_5981
+                                                                    [(lam link_record_tail_88_5982
                                                                     [(force
                                                                     (builtin headList))
-                                                                    link_record_tail_87_5854])
+                                                                    link_record_tail_88_5982])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    link_record_tail_86_5853]])
+                                                                    link_record_tail_87_5981]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    link_record_tail_85_5852]])
+                                                                    link_record_tail_86_5980]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    link_record_tail_84_5851]])
+                                                                    link_record_tail_85_5979]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    link_fields_cached_nft_transaction_1_5790]]]]]])
+                                                                    link_fields_cached_nft_transaction_1_5918]]]]]])
                                                                     (delay
                                                                     (error))]))
-                                                                    [count_assets_39_5849
-                                                                    mentries_38_5820
+                                                                    [count_assets_40_5977
+                                                                    mentries_39_5948
                                                                     (con integer 0)]])
-                                                                    [(lam f_5844
-                                                                    [(lam x_5847
-                                                                    [f_5844
-                                                                    (lam v_5848
-                                                                    [x_5847
-                                                                    x_5847
-                                                                    v_5848])])
-                                                                    (lam x_5845
-                                                                    [f_5844
-                                                                    (lam v_5846
-                                                                    [x_5845
-                                                                    x_5845
-                                                                    v_5846])])])
-                                                                    (lam self_5821
-                                                                    (lam entries_40_5822
-                                                                    (lam acc_41_5823
-                                                                    [(lam empty_42_5824
+                                                                    [(lam f_5972
+                                                                    [(lam x_5975
+                                                                    [f_5972
+                                                                    (lam v_5976
+                                                                    [x_5975
+                                                                    x_5975
+                                                                    v_5976])])
+                                                                    (lam x_5973
+                                                                    [f_5972
+                                                                    (lam v_5974
+                                                                    [x_5973
+                                                                    x_5973
+                                                                    v_5974])])])
+                                                                    (lam self_5949
+                                                                    (lam entries_41_5950
+                                                                    (lam acc_42_5951
+                                                                    [(lam empty_43_5952
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    empty_42_5824
+                                                                    empty_43_5952
                                                                     (delay
-                                                                    acc_41_5823)
+                                                                    acc_42_5951)
                                                                     (delay
-                                                                    [(lam entry_44_5825
-                                                                    [(lam epol_46_5826
-                                                                    [(lam rest_48_5827
-                                                                    [(lam match_50_5828
+                                                                    [(lam entry_45_5953
+                                                                    [(lam epol_47_5954
+                                                                    [(lam rest_49_5955
+                                                                    [(lam match_51_5956
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    match_50_5828
+                                                                    match_51_5956
                                                                     (delay
-                                                                    [(lam imap_52_5829
-                                                                    [(lam ientries_54_5830
-                                                                    [(lam count_inner_56_5842
-                                                                    [(lam nacc_65_5843
-                                                                    [self_5821
-                                                                    rest_48_5827
-                                                                    nacc_65_5843])
-                                                                    [count_inner_56_5842
-                                                                    ientries_54_5830
-                                                                    acc_41_5823]])
-                                                                    [(lam f_5837
-                                                                    [(lam x_5840
-                                                                    [f_5837
-                                                                    (lam v_5841
-                                                                    [x_5840
-                                                                    x_5840
-                                                                    v_5841])])
-                                                                    (lam x_5838
-                                                                    [f_5837
-                                                                    (lam v_5839
-                                                                    [x_5838
-                                                                    x_5838
-                                                                    v_5839])])])
-                                                                    (lam inner_self_5831
-                                                                    (lam ilist_57_5832
-                                                                    (lam iacc_58_5833
-                                                                    [(lam iempty_59_5834
+                                                                    [(lam imap_53_5957
+                                                                    [(lam ientries_55_5958
+                                                                    [(lam count_inner_57_5970
+                                                                    [(lam nacc_66_5971
+                                                                    [self_5949
+                                                                    rest_49_5955
+                                                                    nacc_66_5971])
+                                                                    [count_inner_57_5970
+                                                                    ientries_55_5958
+                                                                    acc_42_5951]])
+                                                                    [(lam f_5965
+                                                                    [(lam x_5968
+                                                                    [f_5965
+                                                                    (lam v_5969
+                                                                    [x_5968
+                                                                    x_5968
+                                                                    v_5969])])
+                                                                    (lam x_5966
+                                                                    [f_5965
+                                                                    (lam v_5967
+                                                                    [x_5966
+                                                                    x_5966
+                                                                    v_5967])])])
+                                                                    (lam inner_self_5959
+                                                                    (lam ilist_58_5960
+                                                                    (lam iacc_59_5961
+                                                                    [(lam iempty_60_5962
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    iempty_59_5834
+                                                                    iempty_60_5962
                                                                     (delay
-                                                                    iacc_58_5833)
+                                                                    iacc_59_5961)
                                                                     (delay
-                                                                    [(lam itail_61_5835
-                                                                    [(lam niacc_64_5836
-                                                                    [inner_self_5831
-                                                                    itail_61_5835
-                                                                    niacc_64_5836])
+                                                                    [(lam itail_62_5963
+                                                                    [(lam niacc_65_5964
+                                                                    [inner_self_5959
+                                                                    itail_62_5963
+                                                                    niacc_65_5964])
                                                                     [(builtin addInteger)
-                                                                    iacc_58_5833
+                                                                    iacc_59_5961
                                                                     (con integer 1)]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    ilist_57_5832]])]))
+                                                                    ilist_58_5960]])]))
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    ilist_57_5832]])))]])
+                                                                    ilist_58_5960]])))]])
                                                                     [(builtin unMapData)
-                                                                    imap_52_5829]])
+                                                                    imap_53_5957]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    entry_44_5825]])
+                                                                    entry_45_5953]])
                                                                     (delay
-                                                                    [self_5821
-                                                                    rest_48_5827
-                                                                    acc_41_5823])]))
+                                                                    [self_5949
+                                                                    rest_49_5955
+                                                                    acc_42_5951])]))
                                                                     [(builtin equalsData)
-                                                                    epol_46_5826
-                                                                    v3_mint_currency_roundtrip_5786]])
+                                                                    epol_47_5954
+                                                                    v3_mint_currency_roundtrip_5913]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    entries_40_5822]])
+                                                                    entries_41_5950]])
                                                                     [(force
                                                                     (force
                                                                     (builtin fstPair)))
-                                                                    entry_44_5825]])
+                                                                    entry_45_5953]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    entries_40_5822]])]))
+                                                                    entries_41_5950]])]))
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    entries_40_5822]])))]])
+                                                                    entries_41_5950]])))]])
                                                                     [(builtin unMapData)
-                                                                    mint_37_5819]])
+                                                                    mint_38_5947]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    tl_71_5818]])
+                                                                    tl_72_5946]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    tl_70_5817]])
+                                                                    tl_71_5945]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    tl_69_5816]])
+                                                                    tl_70_5944]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    tl_68_5815]])
+                                                                    tl_69_5943]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    txfields_67_5814]])
+                                                                    txfields_68_5942]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    pair_77_5813]])
+                                                                    pair_78_5941]])
                                                                     [(builtin unConstrData)
-                                                                    NFT_TRANSACTION_5751]])
+                                                                    NFT_TRANSACTION_5878]])
                                                                     (delay
                                                                     (error))]))
-                                                                    [count_items_6_5807
-                                                                    fld_list_26_5811
+                                                                    [count_items_6_5935
+                                                                    fld_list_27_5939
                                                                     (con integer 0)]])
                                                                     [(builtin unListData)
-                                                                    fld_25_5810]])
+                                                                    fld_26_5938]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    txfields_28_5809]])
+                                                                    txfields_29_5937]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    pair_30_5808]])
+                                                                    pair_31_5936]])
                                                                     [(builtin unConstrData)
-                                                                    NFT_TRANSACTION_5751]])
-                                                                    [(lam f_5802
-                                                                    [(lam x_5805
-                                                                    [f_5802
-                                                                    (lam v_5806
-                                                                    [x_5805
-                                                                    x_5805
-                                                                    v_5806])])
-                                                                    (lam x_5803
-                                                                    [f_5802
-                                                                    (lam v_5804
-                                                                    [x_5803
-                                                                    x_5803
-                                                                    v_5804])])])
-                                                                    (lam self_5791
-                                                                    (lam lst_7_5792
-                                                                    (lam acc_8_5793
-                                                                    [(lam is_null_14_5794
+                                                                    NFT_TRANSACTION_5878]])
+                                                                    [(lam f_5930
+                                                                    [(lam x_5933
+                                                                    [f_5930
+                                                                    (lam v_5934
+                                                                    [x_5933
+                                                                    x_5933
+                                                                    v_5934])])
+                                                                    (lam x_5931
+                                                                    [f_5930
+                                                                    (lam v_5932
+                                                                    [x_5931
+                                                                    x_5931
+                                                                    v_5932])])])
+                                                                    (lam self_25_5919
+                                                                    (lam lst_7_5920
+                                                                    (lam acc_8_5921
+                                                                    [(lam is_null_14_5922
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    is_null_14_5794
+                                                                    is_null_14_5922
                                                                     (delay
-                                                                    acc_8_5793)
+                                                                    acc_8_5921)
                                                                     (delay
-                                                                    [(lam head_15_5795
-                                                                    [(lam ii_pair_19_5796
-                                                                    [(lam ii_fields_20_5797
-                                                                    [(lam ii_ref_21_5798
-                                                                    [(lam is_eq_16_5799
-                                                                    [(lam tail_17_5800
+                                                                    [(lam head_15_5923
+                                                                    [(lam ii_pair_19_5924
+                                                                    [(lam ii_fields_20_5925
+                                                                    [(lam ii_ref_21_5926
+                                                                    [(lam is_eq_16_5927
+                                                                    [(lam tail_17_5928
                                                                     (force
                                                                     [(force
                                                                     (builtin ifThenElse))
-                                                                    is_eq_16_5799
+                                                                    is_eq_16_5927
                                                                     (delay
-                                                                    [(lam new_acc_18_5801
-                                                                    [self_5791
-                                                                    tail_17_5800
-                                                                    new_acc_18_5801])
+                                                                    [(lam new_acc_18_5929
+                                                                    [self_25_5919
+                                                                    tail_17_5928
+                                                                    new_acc_18_5929])
                                                                     [(builtin addInteger)
-                                                                    acc_8_5793
+                                                                    acc_8_5921
                                                                     (con integer 1)]])
                                                                     (delay
-                                                                    [self_5791
-                                                                    tail_17_5800
-                                                                    acc_8_5793])]))
+                                                                    [self_25_5919
+                                                                    tail_17_5928
+                                                                    acc_8_5921])]))
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    lst_7_5792]])
+                                                                    lst_7_5920]])
                                                                     [(builtin equalsData)
-                                                                    ii_ref_21_5798
-                                                                    MINT_AUTHORITY_UTXO_5745]])
+                                                                    ii_ref_21_5926
+                                                                    MINT_AUTHORITY_UTXO_5872]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    ii_fields_20_5797]])
+                                                                    ii_fields_20_5925]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    ii_pair_19_5796]])
+                                                                    ii_pair_19_5924]])
                                                                     [(builtin unConstrData)
-                                                                    head_15_5795]])
+                                                                    head_15_5923]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    lst_7_5792]])]))
+                                                                    lst_7_5920]])]))
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    lst_7_5792]])))]])
-                                                                    [(lam link_record_pair_2_5788
+                                                                    lst_7_5920]])))]])
+                                                                    [(lam link_record_pair_2_5916
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    link_record_pair_2_5788])
+                                                                    link_record_pair_2_5916])
                                                                     [(builtin unConstrData)
-                                                                    NFT_TRANSACTION_5751]]])
+                                                                    NFT_TRANSACTION_5878]]])
+                                                                    [(force
+                                                                    (builtin headList))
+                                                                    v3_mint_fields_5908]])
                                                                     (delay
                                                                     (error))]))
                                                                     [(builtin equalsData)
-                                                                    v3_mint_currency_data_5783
-                                                                    v3_mint_currency_roundtrip_5786]])
+                                                                    v3_mint_currency_data_5910
+                                                                    v3_mint_currency_roundtrip_5913]])
                                                                     [(builtin bData)
-                                                                    v3_mint_currency_bytes_5785]])
+                                                                    v3_mint_currency_bytes_5912]])
                                                                     [(builtin unBData)
-                                                                    v3_mint_currency_data_5783]])
+                                                                    v3_mint_currency_data_5910]])
                                                                     (delay
                                                                     (error))]))
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    v3_shape_tail_115_5782]])
+                                                                    v3_shape_tail_117_5909]])
                                                                     [(force
                                                                     (builtin headList))
-                                                                    v3_mint_fields_5781]])
+                                                                    v3_mint_fields_5908]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_mint_fields_5781]])
+                                                                    v3_mint_fields_5908]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    v3_mint_pair_5778]])
+                                                                    v3_mint_pair_5905]])
                                                                     (delay
                                                                     (error))]))
                                                                     [(builtin equalsInteger)
-                                                                    v3_mint_tag_5779
+                                                                    v3_mint_tag_5906
                                                                     (con integer 0)]])
                                                                     [(force
                                                                     (force
                                                                     (builtin fstPair)))
-                                                                    v3_mint_pair_5778]])
+                                                                    v3_mint_pair_5905]])
                                                                     [(builtin unConstrData)
-                                                                    v3_scriptInfo_5755]])
+                                                                    v3_scriptInfo_5882]])
                                                                     (delay
                                                                     (error))]))
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    v3_shape_tail_140_5776]])
+                                                                    v3_shape_tail_142_5903]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_139_5775]])
+                                                                    v3_shape_tail_141_5902]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_138_5774]])
+                                                                    v3_shape_tail_140_5901]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_137_5773]])
+                                                                    v3_shape_tail_139_5900]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_136_5772]])
+                                                                    v3_shape_tail_138_5899]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_135_5771]])
+                                                                    v3_shape_tail_137_5898]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_134_5770]])
+                                                                    v3_shape_tail_136_5897]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_133_5769]])
+                                                                    v3_shape_tail_135_5896]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_132_5768]])
+                                                                    v3_shape_tail_134_5895]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_131_5767]])
+                                                                    v3_shape_tail_133_5894]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_130_5766]])
+                                                                    v3_shape_tail_132_5893]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_129_5765]])
+                                                                    v3_shape_tail_131_5892]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_128_5764]])
+                                                                    v3_shape_tail_130_5891]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_127_5763]])
+                                                                    v3_shape_tail_129_5890]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_126_5762]])
+                                                                    v3_shape_tail_128_5889]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_shape_tail_125_5761]])
+                                                                    v3_shape_tail_127_5888]])
                                                                     [(force
                                                                     (builtin tailList))
-                                                                    v3_txinfo_fields_5760]])
+                                                                    v3_txinfo_fields_5887]])
                                                                     [(force
                                                                     (force
                                                                     (builtin sndPair)))
-                                                                    v3_txinfo_pair_5757]])
+                                                                    v3_txinfo_pair_5884]])
                                                                     (delay
                                                                     (error))]))
                                                                     [(builtin equalsInteger)
-                                                                    v3_txinfo_tag_5758
+                                                                    v3_txinfo_tag_5885
                                                                     (con integer 0)]])
-                                                                   [(force
+                                                                    [(force
                                                                     (force
                                                                     (builtin fstPair)))
-                                                                    v3_txinfo_pair_5757]])
-                                                                [(builtin unConstrData)
-                                                                  NFT_TRANSACTION_5751]])
-                                                            (delay (error))]))
+                                                                    v3_txinfo_pair_5884]])
+                                                                   [(builtin unConstrData)
+                                                                    NFT_TRANSACTION_5878]])
+                                                               (delay (error))]))
+                                                          [(force
+                                                             (builtin nullList))
+                                                            v3_shape_tail_168_5881]])
                                                        [(force
-                                                          (builtin nullList))
-                                                         v3_shape_tail_166_5754]])
-                                                    [(force (builtin headList))
-                                                      v3_shape_tail_165_5752]])
-                                                 [(force (builtin tailList))
-                                                   v3_shape_tail_165_5752]])
+                                                          (builtin headList))
+                                                         v3_shape_tail_167_5879]])
+                                                    [(force (builtin tailList))
+                                                      v3_shape_tail_167_5879]])
+                                                 [(force (builtin headList))
+                                                   v3_shape_tail_166_5877]])
                                               [(force (builtin tailList))
-                                                v3_shape_tail_164_5750]])
+                                                v3_shape_tail_166_5877]])
                                            [(force (builtin headList))
-                                             v3_ctx_fields_5749]])
+                                             v3_ctx_fields_5876]])
                                         [(force (builtin tailList))
-                                          v3_ctx_fields_5749]])
+                                          v3_ctx_fields_5876]])
                                      [(force (force (builtin sndPair)))
-                                       v3_ctx_pair_5746]])
+                                       v3_ctx_pair_5873]])
                                  (delay (error))]))
                             [(builtin equalsInteger)
-                              v3_ctx_tag_5747
+                              v3_ctx_tag_5874
                               (con integer 0)]])
-                         [(force (force (builtin fstPair))) v3_ctx_pair_5746]])
+                         [(force (force (builtin fstPair))) v3_ctx_pair_5873]])
                       [(builtin unConstrData) ctx_0]])
-                   [(builtin constrData) (con integer 0) ref_fields_184_5744]])
-                [(force (builtin mkCons)) hash_d_183_5743 ref_list_182_5742]])
+                   [(builtin constrData) (con integer 0) ref_fields_186_5871]])
+                [(force (builtin mkCons)) hash_d_185_5870 ref_list_184_5869]])
              [(builtin bData)
                (con bytestring #b4a3c2d1e5f6789012345678901234567890123456789012345678901234)]])
-          [(force (builtin mkCons)) idx_d_181_5741 nil_180_5740]])
+          [(force (builtin mkCons)) idx_d_183_5868 nil_182_5867]])
        [(builtin iData) (con integer 0)]])
     [(builtin mkNilData) (con unit ())]]))
