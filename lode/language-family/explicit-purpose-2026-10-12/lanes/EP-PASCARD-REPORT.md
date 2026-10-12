@@ -2,9 +2,9 @@
 
 Status: IN PROGRESS
 - Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
-- M4 s0-s4b2 done: 24 M4 tests (1 red: swap); names resolve
-  from the unit; gates carry schema tags; neighbors + pc03 green.
-- Next: s5 parameterized lower (option/ref/ctx/tx/interval).
+- M4 s0-s5 done: 24 M4 tests green; P3 gone from ep_*; UPLC
+  after: fixture 177547 (-32), claim/artifact-A same; pc03 green.
+- Next: s6 lane suite; s7 deletion assessment.
 
 ## M1 — locked fixture compiles, real casts
 
@@ -60,17 +60,18 @@ verdicts; tmpdir unit works; bad field -> E012; wrong ctor rejects
 at run time. Units: `<sourcedir>/X.pasunit`, then embedded (V1);
 PlutusV3 stays a table; unknown is E003.
 
-## M4 — PlutusV3 as PasCard unit (IN PROGRESS; s0)
+## M4 — PlutusV3 as PasCard unit (IN PROGRESS; s5)
 
 Schema-as-data (WO deviation: no case/traversal in programs; the WO
 guessed decode-in-Pascal but the checks only fix where schema lives).
 The unit declares every V3 name, tag, arity, index, signature and
 prim linkage; OCaml keeps generic Data validators + named prims fed
-from the unit. Bar: no V3 literal in ep_* outside schema-from-unit;
-Plutus_v3 import gone from ep_*. Before UPLC (CLI compile, wc -c):
-fixture 177579, claim 119481, artifact-A 34757. Deletions deferred
-to s7: parser.mly surgery risks the 16-state conflicts pin
-(test_pascard.ml:10730+) and the E2320/E2321 parse pins (qr).
+from the unit. Bar met: no Plutus_v3 import in ep_* (grep-clean);
+validated-fixed arities (context 3, option 0/1, range/bound 2) are
+assumed in lowering, everything else is a parameter. UPLC (CLI
+compile, wc -c): fixture 177579 -> 177547, claim 119481, A 34757.
+Deletions deferred to s7: parser.mly surgery risks the 16-state
+conflicts pin (test_pascard.ml:10730+) and E2320/E2321 parse pins.
 
 ## Diagnostics
 

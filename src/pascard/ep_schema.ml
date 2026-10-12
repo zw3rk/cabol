@@ -38,7 +38,7 @@ type interval = {
 }
 
 type leg =
-  | Signed_by of { sigs_field : int }
+  | Signed_by of { sigs_field : int; sigs_field_name : string }
   | Starts_after of {
       range_field : int;
       range_field_name : string;
@@ -50,6 +50,7 @@ type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
 type t = {
   unit_name : string;
   variant_name : string;
+  ctx_name : string;
   ctx_tag : int;
   tx_field : int;
   tx_field_name : string;
@@ -210,6 +211,7 @@ let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)
                     {
                       unit_name = unit.unit_name;
                       variant_name = si.variant_name;
+                      ctx_name = ctx.record_name;
                       ctx_tag = ctx.constr_tag;
                       tx_field = 0;
                       tx_field_name = tx_name;
@@ -315,7 +317,7 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
             (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
                unit.unit_name routine.routine_name field tx.record_name)
       | Some (index, Ep_units.F_list (Ep_units.F_scalar Ep_units.Bytes28)) ->
-          Ok (Signed_by { sigs_field = index })
+          Ok (Signed_by { sigs_field = index; sigs_field_name = field })
       | Some _ ->
           unit_error (field_at field)
             (Printf.sprintf
@@ -460,12 +462,14 @@ let predicate_names (schema : t) : string list =
    validated every shape. *)
 type datum_check =
   | Check_scalar of scalar_kind
-  | Check_record of { tag : int; kinds : scalar_kind list }
+  | Check_record of { name : string; tag : int; kinds : scalar_kind list }
 
 type datum_open = {
   opt_index : int;
   opt_nothing_tag : int;
+  opt_nothing_name : string;
   opt_just_tag : int;
+  opt_just_name : string;
   checks : (int * datum_check) list;
 }
 
@@ -490,7 +494,8 @@ let datum_open (case : case_shape) ~(opt_field : string) : datum_open =
                   (fun (_, f) -> scalar_kind_of_field f)
                   record.fields
               in
-              Check_record { tag = record.constr_tag; kinds }
+              Check_record
+                { name = record.record_name; tag = record.constr_tag; kinds }
           | _ -> failwith "ep_schema: payload shapes checked at resolve"
         in
         checks := (index, check) :: !checks)
@@ -500,25 +505,24 @@ let datum_open (case : case_shape) ~(opt_field : string) : datum_open =
     | Some variant -> variant
     | None -> failwith "ep_schema: datum option checked at cast"
   in
-  let tags =
+  let shapes =
     List.map
       (fun (c : Ep_units.variant_case_shape) ->
-        (c.case_tag, List.length c.case_fields))
+        (c.case_name, c.case_tag, List.length c.case_fields))
       variant.cases
   in
-  let nothing_tag =
-    match List.find_opt (fun (_, arity) -> arity = 0) tags with
-    | Some (tag, _) -> tag
+  let find_arity arity =
+    match List.find_opt (fun (_, _, a) -> a = arity) shapes with
+    | Some (name, tag, _) -> (name, tag)
     | None -> failwith "ep_schema: option shapes checked at resolve"
   in
-  let just_tag =
-    match List.find_opt (fun (_, arity) -> arity = 1) tags with
-    | Some (tag, _) -> tag
-    | None -> failwith "ep_schema: option shapes checked at resolve"
-  in
+  let nothing_name, nothing_tag = find_arity 0 in
+  let just_name, just_tag = find_arity 1 in
   {
     opt_index = !opt_index;
     opt_nothing_tag = nothing_tag;
+    opt_nothing_name = nothing_name;
     opt_just_tag = just_tag;
+    opt_just_name = just_name;
     checks = List.rev !checks;
   }

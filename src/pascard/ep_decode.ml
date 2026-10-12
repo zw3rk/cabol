@@ -1,8 +1,9 @@
-(* EP-PASCARD — CPS context-decode builders (M1).
+(* EP-PASCARD — CPS context-decode builders (M4).
 
    The generic builders below ([builder] through [un_list_data]) moved
    here from [Value_predicates] (which aliases them back); the strict
-   Plutus V3 walks after them are new. All names are builder-fresh, so
+   walks after them take every tag and position as parameters, fed
+   from the unit ([Ep_schema]). All names are builder-fresh, so
    spliced fragments cannot collide.
 
    Fail-closed law: every shape check is explicit. Data-constructor
@@ -14,7 +15,6 @@
 
 module C = Cabol_cps.Cps_ast
 module B = Cabol_backend
-module P3 = Cabol_common.Plutus_v3
 
 (* ------------------------------------------------------------------ *)
 (* Moved from [Value_predicates] (verbatim).                           *)
@@ -279,43 +279,58 @@ let expect_bytes28 b ~d ~reject (k : string -> C.term) : C.term =
 let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
   expect_data_tag b ~d ~want:2 ~reject (fun () -> un_list_data b ~d k)
 
-(** ScriptContext = Constr 0 [TxInfo; Redeemer; ScriptInfo]:
-    [k txinfo_d scriptinfo_d]. The redeemer is accepted as any Data. *)
-let with_scriptcontext b ~ctx ~reject
+(** ScriptContext shape: [Constr tag] with the transaction value at
+    [tx_idx] and the script-info value at [si_idx]: [k txinfo_d
+    scriptinfo_d]. Every other field is accepted as any Data. All
+    three numbers resolve from the unit ([Ep_schema]). *)
+let with_scriptcontext b ~ctx ~tag ~tx_idx ~si_idx ~reject
     (k : string -> string -> C.term) : C.term =
-  expect_constr_exact b ~d:ctx ~tag:P3.ScriptContext.constr_tag ~arity:3
-    ~reject (fun fields ->
-      proj_field b ~fields ~index:0 (fun txinfo ->
-          proj_field b ~fields ~index:2 (fun scriptinfo ->
+  expect_constr_exact b ~d:ctx ~tag ~arity:3 ~reject (fun fields ->
+      proj_field b ~fields ~index:tx_idx (fun txinfo ->
+          proj_field b ~fields ~index:si_idx (fun scriptinfo ->
               k txinfo scriptinfo)))
 
-(** TxInfo = Constr 0 with 16 fields: [k fields]. *)
-let with_txinfo b ~txinfo_d ~reject (k : string -> C.term) : C.term =
-  expect_constr_exact b ~d:txinfo_d ~tag:P3.TxInfo.constr_tag ~arity:16
-    ~reject k
+(** Transaction shape: [Constr tag] with [arity] fields: [k fields]. *)
+let with_txinfo b ~txinfo_d ~tag ~arity ~reject (k : string -> C.term) :
+    C.term =
+  expect_constr_exact b ~d:txinfo_d ~tag ~arity ~reject k
 
 (** ScriptInfo purpose shape: [Constr tag] with [arity] fields. *)
 let with_scriptinfo b ~scriptinfo_d ~tag ~arity ~reject
     (k : string -> C.term) : C.term =
   expect_constr_exact b ~d:scriptinfo_d ~tag ~arity ~reject k
 
-(** TxOutRef = Constr 0 [TxId bytes; index int]: validated, bindings
-    ignored (the reference is checked but unused). *)
-let with_txoutref b ~ref_d ~reject (body : unit -> C.term) : C.term =
-  expect_constr_exact b ~d:ref_d ~tag:0 ~arity:2 ~reject (fun fields ->
-      proj_field b ~fields ~index:0 (fun txid ->
-          proj_field b ~fields ~index:1 (fun index ->
-              expect_bytes b ~d:txid ~reject (fun _ ->
-                  expect_int b ~d:index ~reject (fun _ -> body ())))))
+(** A record of scalar fields: [Constr tag] with one field per kind,
+    each validated ([K_data] needs no check). Bindings ignored. *)
+let expect_record b ~d ~tag ~(kinds : Ep_schema.scalar_kind list) ~reject
+    (body : unit -> C.term) : C.term =
+  expect_constr_exact b ~d ~tag ~arity:(List.length kinds) ~reject
+    (fun fields ->
+      let rec check index = function
+        | [] -> body ()
+        | kind :: rest ->
+            proj_field b ~fields ~index (fun field_d ->
+                match kind with
+                | Ep_schema.K_bytes ->
+                    expect_bytes b ~d:field_d ~reject (fun _ ->
+                        check (index + 1) rest)
+                | Ep_schema.K_int ->
+                    expect_int b ~d:field_d ~reject (fun _ ->
+                        check (index + 1) rest)
+                | Ep_schema.K_bytes28 ->
+                    expect_bytes28 b ~d:field_d ~reject (fun _ ->
+                        check (index + 1) rest)
+                | Ep_schema.K_data -> check (index + 1) rest)
+      in
+      check 0 kinds)
 
-(** Spending datum envelope: [Just payload] runs [k payload];
-    [Nothing] runs [reject_nothing]; anything else runs
+(** Datum envelope: the present tag (one field) runs [k payload]; the
+   absent tag (no fields) runs [reject_nothing]; anything else runs
     [reject_malformed]. *)
-let with_datum_envelope b ~maybe_d ~reject_nothing ~reject_malformed
-    (k : string -> C.term) : C.term =
+let with_datum_envelope b ~maybe_d ~nothing_tag ~just_tag ~reject_nothing
+    ~reject_malformed (k : string -> C.term) : C.term =
   expect_data_tag b ~d:maybe_d ~want:0 ~reject:reject_malformed (fun () ->
       un_constr b ~scrut:maybe_d (fun tag_var fields ->
-          (* Just = tag 0 with 1 field; Nothing = tag 1 with 0 fields. *)
           let eq0_k = fresh b "mje" in
           let is_just = fresh b "mjv" in
           let eq1_k = fresh b "mne" in
@@ -337,11 +352,8 @@ let with_datum_envelope b ~maybe_d ~reject_nothing ~reject_malformed
                               reject_nothing),
                           reject_malformed ),
                       C.TPrimApp
-                        ( C.PEq,
-                          [ v b tag_var; i b P3.Maybe.nothing_tag ],
-                          eq1_k ) ) ),
-              C.TPrimApp
-                (C.PEq, [ v b tag_var; i b P3.Maybe.just_tag ], eq0_k) )))
+                        (C.PEq, [ v b tag_var; i b nothing_tag ], eq1_k) ) ),
+              C.TPrimApp (C.PEq, [ v b tag_var; i b just_tag ], eq0_k) )))
 
 (** Datum record = Constr [tag] with [arity] fields: [k fields]. The
     caller projects the checker-resolved field indices and decodes each
@@ -410,22 +422,20 @@ let signatories_member b ~sigs_list ~key ~reject_malformed ~reject_absent
    [t], open [t] yields [t+1]; infinite or malformed bounds run
    [reject_malformed]. [k eff]. The extended/closure decodes follow in
    the same [let]/[and] chain. *)
-let rec with_effective_lower b ~range_d ~reject_malformed
-    (k : string -> C.term) : C.term =
-  expect_constr_exact b ~d:range_d
-    ~tag:P3.Interval.constr_tag ~arity:2 ~reject:reject_malformed
-    (fun range_fields ->
+let rec with_effective_lower b ~range_d ~range_tag ~bound_tag ~finite_tag
+    ~closed_tag ~reject_malformed (k : string -> C.term) : C.term =
+  expect_constr_exact b ~d:range_d ~tag:range_tag ~arity:2
+    ~reject:reject_malformed (fun range_fields ->
       proj_field b ~fields:range_fields ~index:0 (fun lower_d ->
-          expect_constr_exact b ~d:lower_d
-            ~tag:P3.Interval.Bound.constr_tag ~arity:2
+          expect_constr_exact b ~d:lower_d ~tag:bound_tag ~arity:2
             ~reject:reject_malformed (fun lb_fields ->
               proj_field b ~fields:lb_fields ~index:0 (fun ext_d ->
                   proj_field b ~fields:lb_fields ~index:1 (fun clos_d ->
-                      with_finite_lower b ~ext_d ~clos_d ~reject_malformed
-                        k)))))
+                      with_finite_lower b ~ext_d ~clos_d ~finite_tag
+                        ~closed_tag ~reject_malformed k)))))
 
-and with_finite_lower b ~ext_d ~clos_d ~reject_malformed
-    (k : string -> C.term) : C.term =
+and with_finite_lower b ~ext_d ~clos_d ~finite_tag ~closed_tag
+    ~reject_malformed (k : string -> C.term) : C.term =
   expect_data_tag b ~d:ext_d ~want:0 ~reject:reject_malformed (fun () ->
       un_constr b ~scrut:ext_d (fun ext_tag ext_fields ->
           let fin_k = fresh b "vfe" in
@@ -440,21 +450,21 @@ and with_finite_lower b ~ext_d ~clos_d ~reject_malformed
                       proj_field b ~fields:ext_fields ~index:0 (fun t_d ->
                           expect_int b ~d:t_d ~reject:reject_malformed
                             (fun t ->
-                              with_closure b ~clos_d ~t ~reject_malformed k))),
-                  (* NegInf, PosInf and unknown tags reject. *)
+                              with_closure b ~clos_d ~t ~closed_tag
+                                ~reject_malformed k))),
+                  (* Infinite and unknown points reject. *)
                   reject_malformed ),
               C.TPrimApp
-                ( C.PEq,
-                  [ v b ext_tag; i b P3.Interval.Extended.finite_tag ],
-                  fin_k ) )))
+                (C.PEq, [ v b ext_tag; i b finite_tag ], fin_k) )))
 
-and with_closure b ~clos_d ~t ~reject_malformed
+and with_closure b ~clos_d ~t ~closed_tag ~reject_malformed
     (k : string -> C.term) : C.term =
   expect_data_tag b ~d:clos_d ~want:0 ~reject:reject_malformed (fun () ->
       un_constr b ~scrut:clos_d (fun clos_tag clos_fields ->
           check_list_len b ~xs:clos_fields ~n:0 ~reject:reject_malformed
             (fun () ->
-              (* True (tag 1) is the closed bound. *)
+              (* The closed tag yields [t]; anything else yields [t+1],
+                 as in M1. *)
               let one = fresh b "vo" in
               C.TLet
                 ( one,
@@ -469,4 +479,4 @@ and with_closure b ~clos_d ~t ~reject_malformed
                            k t,
                            prim_add b ~left:t ~right:one k ),
                        C.TPrimApp
-                         (C.PEq, [ v b clos_tag; i b 1 ], cl_k) )) ))))
+                         (C.PEq, [ v b clos_tag; i b closed_tag ], cl_k) )) ))))

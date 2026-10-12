@@ -36,8 +36,19 @@ type operand =
 type cmp = Cmp_eq | Cmp_ne | Cmp_lt | Cmp_le | Cmp_gt | Cmp_ge
 
 type bool_expr =
-  | E_signed_by of { signer : operand; at : span }
-  | E_starts_after of { deadline : operand; at : span }
+  | E_signed_by of {
+      signer : operand;
+      sigs_field : int;
+      sigs_name : string;
+      at : span;
+    }
+  | E_starts_after of {
+      deadline : operand;
+      range_field : int;
+      range_name : string;
+      interval : Ep_schema.interval;
+      at : span;
+    }
   | E_and of { left : bool_expr; right : bool_expr; at : span }
   | E_or of { left : bool_expr; right : bool_expr; at : span }
   | E_not of { inner : bool_expr; at : span }
@@ -60,7 +71,9 @@ type datum_need = {
   at : span;
   opt_index : int;
   opt_nothing_tag : int;
+  opt_nothing_name : string;
   opt_just_tag : int;
+  opt_just_name : string;
   checks : (int * Ep_schema.datum_check) list;
 }
 
@@ -319,17 +332,32 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                     | Error _ as e -> e
                     | Ok operand -> (
                         match predicate.Ep_schema.leg with
-                        | Ep_schema.Signed_by _ ->
+                        | Ep_schema.Signed_by leg ->
                             if operand_is_bytes operand then
-                              Ok (E_signed_by { signer = operand; at })
+                              Ok
+                                (E_signed_by
+                                   {
+                                     signer = operand;
+                                     sigs_field = leg.sigs_field;
+                                     sigs_name = leg.sigs_field_name;
+                                     at;
+                                   })
                             else
                               err "PASC-EP-E008" (expr_at a1)
                                 (Printf.sprintf
                                    "'%s' needs a payment-key-hash operand"
                                    name.text)
-                        | Ep_schema.Starts_after _ ->
+                        | Ep_schema.Starts_after leg ->
                             if operand_is_int operand then
-                              Ok (E_starts_after { deadline = operand; at })
+                              Ok
+                                (E_starts_after
+                                   {
+                                     deadline = operand;
+                                     range_field = leg.range_field;
+                                     range_name = leg.range_field_name;
+                                     interval = leg.interval;
+                                     at;
+                                   })
                             else
                               err "PASC-EP-E008" (expr_at a1)
                                 (Printf.sprintf
@@ -903,7 +931,9 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                         at = datum_cast_at prog scope;
                         opt_index = opening.Ep_schema.opt_index;
                         opt_nothing_tag = opening.Ep_schema.opt_nothing_tag;
+                        opt_nothing_name = opening.Ep_schema.opt_nothing_name;
                         opt_just_tag = opening.Ep_schema.opt_just_tag;
+                        opt_just_name = opening.Ep_schema.opt_just_name;
                         checks = opening.Ep_schema.checks;
                       };
                   needs_tx = true;
