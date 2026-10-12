@@ -817,6 +817,118 @@ run(script_context(_TxInfo, _Redeemer, _)) :-
   in
   expect_check_refusal "CLOG-E3021" source
 
+(* {1 Own-script identity} *)
+
+let own_ref = constr 0 [ b (Bytes.of_string "own-tx-0123456789abcdef01234567"); i 1 ]
+
+let own_input =
+  constr 0
+    [ own_ref;
+      txout ~address:(script_address script_h) ~value:(ada_only 500) ~datum:no_datum ]
+
+let spending_world =
+  context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+    ~outputs:[ at_script_output ] ~inputs:[ default_input; own_input ]
+    (constr 1 [ own_ref; constr 1 [] ])
+
+let purpose_source head body =
+  skeleton "run/1" ^ Printf.sprintf "\nrun(%s) :-\n    %s.\n" head body
+
+let run_head world head body =
+  verdict_of_eval
+    (Eval.evaluate_validator_with_data
+       (compile_source (purpose_source head body))
+       world)
+
+(* `own_script_hash` requires a narrowed purpose (M1 contract). *)
+let spending_head = "script_context(_TxInfo, _Redeemer, spending_script(_, _))"
+let minting_head = "script_context(_TxInfo, _Redeemer, minting_script(_))"
+let rewarding_head = "script_context(_TxInfo, _Redeemer, rewarding_script(_))"
+let voting_head = "script_context(_TxInfo, _Redeemer, voting_script(_))"
+
+let own_case label world body expected =
+  assert_equal ~msg:label expected
+    (run_head world spending_head body)
+    ~printer:string_of_verdict
+
+let test_own_script_hash_spending _ =
+  own_case "own hash reads off own input" spending_world
+    (Printf.sprintf "own_script_hash(\"%s\")" script_h_hex)
+    Accept;
+  own_case "wrong hash rejects" spending_world
+    (Printf.sprintf "own_script_hash(\"%s\")" policy_a_hex)
+    Reject
+
+let test_own_script_hash_joins_at_script _ =
+  (* The credential-equality join: the derived hash selects rows. *)
+  own_case "join finds script output" spending_world
+    "own_script_hash(H), tx_output_at_script(H, 500)" Accept;
+  own_case "join misses wrong amount" spending_world
+    "own_script_hash(H), tx_output_at_script(H, 501)" Reject
+
+let test_own_script_hash_pubkey_own_input _ =
+  (* The own input resolves to a pubkey output: no script hash row. *)
+  let pubkey_own =
+    context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+      ~outputs:[ default_output ] ~inputs:[ default_input ]
+      (constr 1
+         [ constr 0 [ b (Bytes.of_string "in-tx-0123456789abcdef"); i 0 ];
+           constr 1 [] ])
+  in
+  own_case "pubkey own input fails closed" pubkey_own
+    (Printf.sprintf "own_script_hash(\"%s\")" script_h_hex)
+    Reject
+
+let test_own_script_hash_minting _ =
+  let minting_world =
+    context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+      ~outputs:[] ~inputs:[] (constr 0 [ b policy_a ])
+  in
+  let minting_case label body expected =
+    assert_equal ~msg:label expected
+      (run_head minting_world minting_head body)
+      ~printer:string_of_verdict
+  in
+  minting_case "policy is own hash"
+    (Printf.sprintf "own_script_hash(\"%s\")" policy_a_hex)
+    Accept;
+  minting_case "other policy rejects"
+    (Printf.sprintf "own_script_hash(\"%s\")" script_h_hex)
+    Reject
+
+let test_own_script_hash_rewarding _ =
+  let rewarding_world cred =
+    context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+      ~outputs:[] ~inputs:[] (constr 2 [ cred ])
+  in
+  let rewarding_case label world body expected =
+    assert_equal ~msg:label expected
+      (run_head world rewarding_head body)
+      ~printer:string_of_verdict
+  in
+  rewarding_case "script credential" (rewarding_world (constr 1 [ b script_h ]))
+    (Printf.sprintf "own_script_hash(\"%s\")" script_h_hex)
+    Accept;
+  rewarding_case "pubkey credential fails closed"
+    (rewarding_world (constr 0 [ b alice ]))
+    (Printf.sprintf "own_script_hash(\"%s\")" script_h_hex)
+    Reject
+
+let test_own_script_hash_other_purposes_closed _ =
+  let voting_world =
+    context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+      ~outputs:[] ~inputs:[] (constr 4 [ constr 0 [] ])
+  in
+  assert_equal ~msg:"voting has no row" Reject
+    (run_head voting_world voting_head
+       (Printf.sprintf "own_script_hash(\"%s\")" script_h_hex))
+    ~printer:string_of_verdict
+
+let test_own_script_hash_open_purpose_refused _ =
+  (* The M1 contract: an open head cannot call `own_script_hash`. *)
+  expect_check_refusal "CLOG-E3101"
+    (value_source (Printf.sprintf "own_script_hash(\"%s\")" script_h_hex))
+
 let suite =
   "epf1-m3" >::: [
       "signers search present" >:: test_signers_search_present;
@@ -855,6 +967,13 @@ let suite =
       "sum at script" >:: test_sum_at_script;
       "sum over helper" >:: test_sum_over_helper;
       "sum over sum refused" >:: test_sum_over_sum_refused;
+      "own hash spending" >:: test_own_script_hash_spending;
+      "own hash joins at script" >:: test_own_script_hash_joins_at_script;
+      "own hash pubkey own input" >:: test_own_script_hash_pubkey_own_input;
+      "own hash minting" >:: test_own_script_hash_minting;
+      "own hash rewarding" >:: test_own_script_hash_rewarding;
+      "own hash other purposes closed" >:: test_own_script_hash_other_purposes_closed;
+      "own hash open purpose refused" >:: test_own_script_hash_open_purpose_refused;
     ]
 
 let () = run_test_tt_main suite

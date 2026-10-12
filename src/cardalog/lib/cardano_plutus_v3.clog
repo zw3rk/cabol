@@ -557,3 +557,71 @@ sum_output_asset_at_script(Hash, Cs, Tn, Total) :-
 
 sum_input_asset_at_script(Hash, Cs, Tn, Total) :-
     sum(tx_input_value_at_script(Hash, Cs, Tn, Qty), Qty, Total).
+
+% Own-script identity: the running validator's own hash. A spending
+% validator reads it off the resolved own input (the input whose
+% outref the spending script info names); a minting policy is its own
+% currency symbol; a rewarding script carries its credential. Other
+% purposes have no row here (fail closed).
+:- predicate(context_script_info/2).
+:- argument(context_script_info/2, 1, script_context, in).
+:- argument(context_script_info/2, 2, script_info, out).
+:- determinism(context_script_info/2, semidet).
+
+context_script_info(script_context(_, _, Info), Info).
+
+:- predicate(spending_outref/2).
+:- argument(spending_outref/2, 1, script_info, in).
+:- argument(spending_outref/2, 2, tx_out_ref, out).
+:- determinism(spending_outref/2, semidet).
+
+spending_outref(spending_script(Ref, _), Ref).
+
+:- predicate(input_at_ref/3).
+:- argument(input_at_ref/3, 1, tx_in_info, in).
+:- argument(input_at_ref/3, 2, tx_out_ref, in).
+:- argument(input_at_ref/3, 3, tx_out, out).
+:- determinism(input_at_ref/3, semidet).
+
+input_at_ref(tx_in_info(Ref, Out), Ref, Out).
+
+own_script_hash(Hash) :-
+    context(Ctx),
+    context_script_info(Ctx, Info),
+    spending_outref(Info, Ref),
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    inputs_member(Ins, In),
+    input_at_ref(In, Ref, Out),
+    output_script(Out, Hash).
+
+:- predicate(policy_as_script_hash/2).
+:- argument(policy_as_script_hash/2, 1, currency_symbol, in).
+:- argument(policy_as_script_hash/2, 2, script_hash, out).
+:- determinism(policy_as_script_hash/2, det).
+:- primitive(policy_as_script_hash/2, bytes_identity).
+
+own_script_hash(Hash) :-
+    context(Ctx),
+    minting_policy(Ctx, Policy),
+    policy_as_script_hash(Policy, Hash).
+
+:- predicate(rewarding_credential/2).
+:- argument(rewarding_credential/2, 1, script_info, in).
+:- argument(rewarding_credential/2, 2, credential, out).
+:- determinism(rewarding_credential/2, semidet).
+
+rewarding_credential(rewarding_script(Cred), Cred).
+
+:- predicate(credential_script_hash/2).
+:- argument(credential_script_hash/2, 1, credential, in).
+:- argument(credential_script_hash/2, 2, script_hash, out).
+:- determinism(credential_script_hash/2, semidet).
+
+credential_script_hash(script_credential(Hash), Hash).
+
+own_script_hash(Hash) :-
+    context(Ctx),
+    context_script_info(Ctx, Info),
+    rewarding_credential(Info, Cred),
+    credential_script_hash(Cred, Hash).

@@ -259,6 +259,9 @@ and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
   | Locked_primitive.Bytes_is_empty when arity = 1 ->
       lower_bytes_is_empty scope ~mode span loc bound name args (fun bound' ->
           fk mode bound')
+  | Locked_primitive.Bytes_identity when arity = 2 ->
+      lower_bytes_identity scope ~mode span loc bound name args signature
+        (fun bound' -> fk mode bound')
   | _ ->
       lower_error loc
         (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"

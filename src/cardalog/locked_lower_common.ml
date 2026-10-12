@@ -428,6 +428,32 @@ let lower_data_constr_tag scope ?(mode = Bool) (span : Builder.span) (loc : Synt
         (Printf.sprintf
            "cannot lower: primitive `%s/2` needs (data in, integer out)" name)
 
+(* EP-F1 M3: the `bytes_identity` builtin retypes a byte string
+   across the nominal bytes scalars (a minting policy is its own
+   script hash). Both sides are bytes; anything else refuses. *)
+let lower_bytes_identity scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let both_bytes =
+    match signature.Locked_core.sargs with
+    | [ (_, Locked_core.LIn); (_, Locked_core.LOut) ] ->
+        List.for_all
+          (fun (typ, _mode) -> rep_of_typ scope.env typ = RBytes)
+          signature.Locked_core.sargs
+    | _ -> false
+  in
+  match args with
+  | [ in_arg; out_arg ] when both_bytes ->
+      let* rep, term = arg_term scope span loc bound in_arg in
+      if rep <> RBytes then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` retypes a byte string" name)
+      else out_unify scope ~mode span loc bound out_arg RBytes term k
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (bytes in, bytes out)" name)
+
 let lower_compare scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
     (left : T.call_arg) op (right : T.call_arg) k =
   let* left_term = int_operand scope span loc bound left in

@@ -143,6 +143,8 @@ let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
       lower_map_member scope span loc bound name args signature k
   | Locked_primitive.Bytes_is_empty when arity = 1 ->
       lower_bytes_is_empty scope span loc bound name args k
+  | Locked_primitive.Bytes_identity when arity = 2 ->
+      lower_bytes_identity scope span loc bound name args signature k
   | _ ->
       lower_error loc
         (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"
