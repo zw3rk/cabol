@@ -806,3 +806,42 @@ touched wire facts change; per-wave cost is O(remaining × touched-set). Fine
 at 27K instructions (both twins converge: 437s/445s CPU), but a ~10x bigger
 program with fat touch sets would need a coarser generation scheme. Recorded
 for the next scaling wall; no action until profiled.
+
+## Explicit-purpose lanes: cost follow-ups (2026-10-13)
+
+### DEBT-EP-PASCARD-COST: the new PasCard compiler's output is larger and dearer than the retired state machine's
+
+Requested by the user on 2026-10-13, with the approval to delete the old
+state machine: look at UPLC size, CPU and memory and get back to the old
+values eventually.
+
+Measured 2026-10-13 by the controller with `pluc`, lane `family/ep-pascard`
+at `287036620`, the locked vesting program, one accepting spending context
+(signed by the beneficiary, lower validity bound after the deadline):
+
+| Route | UPLC text | CPU | Memory |
+|---|---|---|---|
+| new compiler (`ep_*`), the fixture as locked | 177,547 bytes | 55,800,042 | 222,339 |
+| old state machine, same program plus the one-line in-file record | 34,757 bytes | 22,923,076 | 63,153 |
+
+The two rows are not like for like:
+
+- The old route skipped checks. Of 13 malformed datum and reference shapes
+  it accepted 7; the new route rejects all 13. The target is the old size
+  and cost with every check kept.
+- The old route's artifact was compiled at O3 (`[BE-OPT-FORCE] residual
+  artifact without source map forces optimization O3 (requested O1)`); the
+  new route printed no such line. The new route at O3 is not measured.
+
+To reproduce the old row after the deletion: build the compiler at
+`287036620` and compile the source `locked_declared_record` from
+`test/pascard/test_qr_locked_route.ml` at that commit.
+
+Method: follow the performance loop of the shared rules. First measure the
+split (context and TxInfo envelope checks, the two casts, the two library
+functions, optimization level); change code only from that measurement.
+
+Same class, smaller: the CABOL declared-record walk costs 13.3% more CPU and
+14.9% more memory on the tagged fixture copy (25,030,723 CPU, 89,504 memory
+at `47b808f44`); the Karda fixture grew from 50,583 to 63,184 bytes when the
+library lambdas started to run (`e2be3685a`).
