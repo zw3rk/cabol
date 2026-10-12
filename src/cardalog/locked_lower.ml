@@ -157,6 +157,9 @@ and lower_goal scope (goal : T.goal) bound k =
   match goal with
   | T.G_compare { left; op; right; span } ->
       lower_compare scope (loc_of_span span) span bound left op right k
+  | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
+      Locked_fold.lower_sum scope (loc_of_span span) span bound ~inner ~value
+        ~result k
   | T.G_aggregate { aggregate; span; _ } ->
       lower_error span
         (Printf.sprintf
@@ -211,154 +214,18 @@ and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
 
 and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
     (clause : T.clause) actuals k =
-  (* Freshen every body and pattern variable that is not a formal. *)
-  let formals =
-    List.filter_map
-      (function T.P_var { name; _ } -> Some name | _ -> None)
-      clause.T.head
-  in
-  let freshen_names =
-    vars_in_goals clause.T.body
-    @ List.concat_map vars_in_pattern clause.T.head
-  in
-  let fresh_body =
-    List.fold_left
-      (fun rename name ->
-        if List.mem name formals || String.equal name "_" then rename
-        else StringMap.add name (T.A_var (fresh_src scope "h")) rename)
-      StringMap.empty freshen_names
-  in
-  (* Unify the head with the actuals: formals substitute, literals
-     test-or-bind, patterns destructure a bound scrutinee. *)
-  let* subst, bound, prefix, suffix, patterns =
-    List.fold_left
-      (fun result (formal, actual) ->
-        let* subst, bound, prefix, suffix, patterns = result in
-        let* actual_entity = entity_of_actual loc actual in
-        match formal with
-        | T.P_ignore -> Ok (subst, bound, prefix, suffix, patterns)
-        | T.P_var { name = formal; _ } -> (
-            match StringMap.find_opt formal subst with
-            | None ->
-                Ok (StringMap.add formal actual_entity subst, bound, prefix, suffix, patterns)
-            | Some earlier ->
-                let* bound, tests =
-                  unify_entities scope span loc bound earlier actual_entity (fun bound tests ->
-                      Ok (bound, tests))
-                in
-                Ok (subst, bound, tests @ prefix, suffix, patterns))
-        | T.P_int { value; span = formal_span } ->
-            let* bound, tests =
-              unify_entities scope span formal_span bound
-                (ELit (T.A_int value))
-                actual_entity
-                (fun bound tests -> Ok (bound, tests))
-            in
-            Ok (subst, bound, tests @ prefix, suffix, patterns)
-        | T.P_string { value; span = formal_span } ->
-            let* bound, tests =
-              unify_entities scope span formal_span bound
-                (ELit (T.A_string value))
-                actual_entity
-                (fun bound tests -> Ok (bound, tests))
-            in
-            Ok (subst, bound, tests @ prefix, suffix, patterns)
-        | T.P_pkh { value; span = formal_span } ->
-            let* bound, tests =
-              unify_entities scope span formal_span bound
-                (ELit (T.A_pkh value))
-                actual_entity
-                (fun bound tests -> Ok (bound, tests))
-            in
-            Ok (subst, bound, tests @ prefix, suffix, patterns)
-        | T.P_atom { value; span = formal_span } ->
-            lower_error formal_span
-              (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
-        | T.P_constr { ctor; span = formal_span; _ } as formal -> (
-            let* scrutinee =
-              match actual_entity with
-              | EVar name -> (
-                  match resolve_binding bound name with
-                  | None ->
-                      lower_error formal_span
-                        (Printf.sprintf
-                           "cannot lower: the `%s` pattern matches `%s`, which the caller has not bound"
-                           ctor name)
-                  | Some (_rep, term) -> Ok term)
-              | ELit literal ->
-                  let* _rep, term = term_of_literal scope span loc literal in
-                  Ok term
-            in
-            Ok (subst, bound, prefix, suffix, (formal, scrutinee) :: patterns))
-        | T.P_unresolved { ctor; span = formal_span; _ } ->
-            lower_error formal_span
-              (Printf.sprintf
-                 "cannot lower: `%s` is not declared in the resolved schema modules" ctor))
-      (Ok (StringMap.empty, bound, [], [], []))
-      (List.combine clause.T.head actuals)
-  in
-  (* Apply the substitution: formals become actuals, other body
-     variables their freshened names. A literal substitute for an
-     aggregate result becomes a suffix test instead. *)
-  let rename =
-    StringMap.fold
-      (fun formal entity rename ->
-        match entity with
-        | EVar name -> StringMap.add formal (T.A_var name) rename
-        | ELit literal -> StringMap.add formal literal rename)
-      subst fresh_body
-  in
-  let renamed = List.map (rewrite_goal rename) clause.T.body in
-  (* Suffix tests: aggregate results that substituted to a literal. *)
-  let* renamed, suffix =
-    List.fold_left
-      (fun result goal ->
-        let* goals, suffix = result in
-        match goal with
-        | T.G_aggregate aggregate -> (
-            match StringMap.find_opt aggregate.result rename with
-            | Some (T.A_var _) | None ->
-                Ok (goal :: goals, suffix)
-            | Some literal ->
-                let wild = fresh_src scope "agg" in
-                Ok
-                  ( T.G_aggregate { aggregate with result = wild } :: goals,
-                    (wild, literal) :: suffix ))
-        | _ -> Ok (goal :: goals, suffix))
-      (Ok ([], suffix)) renamed
-  in
-  let renamed = List.rev renamed in
-  let k' bound' =
-    List.fold_left
-      (fun result (name, literal) ->
-        let* rest = result in
-        let* rep, lit_term = term_of_literal scope span loc literal in
-        match resolve_binding bound' name with
-        | None ->
-            lower_error loc
-              (Printf.sprintf "cannot lower: `%s` is not bound by the aggregate" name)
-        | Some (binding_rep, binding_term) ->
-            if binding_rep <> rep then
-              lower_error loc "cannot lower: aggregate result has the wrong shape"
-            else
-              if_eq scope span rep binding_term lit_term ~then_:rest
-                ~else_:(false_term span))
-      (k bound') suffix
-  in
+  let* prefix = inline_prefix scope span loc bound clause actuals in
+  let k' bound' = apply_suffix scope span loc Bool prefix.suffix k bound' in
   (* Destructure the pattern formals outside-in; the body runs with
      every pattern variable bound. *)
   let rec wrap bound = function
-    | [] -> lower_goals scope renamed bound k'
+    | [] -> lower_goals scope prefix.renamed bound k'
     | (formal, scrutinee) :: rest ->
-        lower_pattern scope (rewrite_pattern rename formal) ~scrutinee bound
-          (fun bound' -> wrap bound' rest)
+        lower_pattern scope (rewrite_pattern prefix.rename formal) ~scrutinee
+          bound (fun bound' -> wrap bound' rest)
   in
-  let* body = wrap bound (List.rev patterns) in
-  List.fold_left
-    (fun result (rep, left, right) ->
-      let* rest = result in
-      if_eq scope span rep left right ~then_:rest ~else_:(false_term span))
-    (Ok body) prefix
+  let* body = wrap prefix.bound prefix.patterns in
+  wrap_prefix scope span Bool prefix.prefix body
 
 (* {1 Assembly} *)
 

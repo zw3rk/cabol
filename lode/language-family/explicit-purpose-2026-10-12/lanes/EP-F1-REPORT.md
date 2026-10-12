@@ -1,11 +1,11 @@
 ## Progress
 
 Status: IN PROGRESS
-Done: M1; M2 (lane green, baseline 140/14). M3.1-5. M3.6prep: lowerer
-split (common 599 + spine 505, green). Table at 8 (sums, own-hash,
-datums remain). 30 M3 tests green.
-In work: M3.6: mode threading + fold spine + sum clauses.
-Next: own-hash, datums; M4.
+Done: M1; M2 (lane green, baseline 140/14). M3.1-6: sums lower as
+folds (mode-threaded common layer, Locked_fold spine, 4 sum relations
+as library clauses). 36 M3 tests green. Table at 8 minus sums.
+In work: M3.7: own_script_hash family.
+Next: datums; count/negation/fingerprint (M4); lane suite.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
 

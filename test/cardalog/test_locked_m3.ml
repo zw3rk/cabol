@@ -642,6 +642,181 @@ let test_at_script_rows _ =
     (Printf.sprintf "tx_input_value_at_script(\"%s\", Cs, Tn, Qty)" script_h_hex)
     Reject
 
+(* {1 Sums} *)
+
+let carol_hex = "64646464646464646464646464646464646464646464646464646464"
+
+let sum_world =
+  context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+    ~outputs:
+      [ txout
+          ~address:(pubkey_address alice)
+          ~value:
+            (U.Map
+               [ (b (Bytes.of_string ""), U.Map [ (b (Bytes.of_string ""), i 1000) ]);
+                 (b cs_a, U.Map [ (b tn_x, i 5) ]);
+               ])
+          ~datum:no_datum;
+        txout
+          ~address:(pubkey_address alice)
+          ~value:
+            (U.Map
+               [ (b (Bytes.of_string ""), U.Map [ (b (Bytes.of_string ""), i 2000) ]);
+                 (b cs_a, U.Map [ (b tn_x, i 7) ]);
+               ])
+          ~datum:no_datum;
+        txout ~address:(pubkey_address bob) ~value:(ada_only 500) ~datum:no_datum ]
+    ~inputs:[] (constr 1 [])
+
+let twin_world =
+  context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+    ~outputs:
+      [ txout
+          ~address:(pubkey_address alice)
+          ~value:(U.Map [ (b cs_a, U.Map [ (b tn_x, i 5) ]) ])
+          ~datum:no_datum;
+        txout
+          ~address:(pubkey_address alice)
+          ~value:(U.Map [ (b cs_a, U.Map [ (b tn_x, i 5) ]) ])
+          ~datum:no_datum ]
+    ~inputs:[] (constr 1 [])
+
+let run_on world body =
+  verdict_of_eval
+    (Eval.evaluate_validator_with_data (compile_source (value_source body)) world)
+
+let sum_case label world body expected =
+  assert_equal ~msg:label expected (run_on world body) ~printer:string_of_verdict
+
+let test_sum_output_asset _ =
+  sum_case "alice token totals 12" sum_world
+    (Printf.sprintf
+       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 12" alice_hex
+       cs_a_hex tn_x_hex)
+    Accept;
+  sum_case "alice token totals no more" sum_world
+    (Printf.sprintf
+       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 13" alice_hex
+       cs_a_hex tn_x_hex)
+    Reject;
+  (* The Ada symbol has no literal spelling: a witness row binds it. *)
+  sum_case "alice ada totals 3000" sum_world
+    (Printf.sprintf
+       "tx_output_value(pkh('%s'), Cs, \"\", _), empty_currency_symbol(Cs), \
+        sum_output_asset(pkh('%s'), Cs, \"\", Total), Total >= 3000"
+       alice_hex alice_hex)
+    Accept;
+  sum_case "alice ada totals no more" sum_world
+    (Printf.sprintf
+       "tx_output_value(pkh('%s'), Cs, \"\", _), empty_currency_symbol(Cs), \
+        sum_output_asset(pkh('%s'), Cs, \"\", Total), Total >= 3001"
+       alice_hex alice_hex)
+    Reject;
+  sum_case "absent rows total zero" sum_world
+    (Printf.sprintf
+       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 0" carol_hex
+       cs_a_hex tn_x_hex)
+    Accept;
+  sum_case "absent rows total no more" sum_world
+    (Printf.sprintf
+       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 1" carol_hex
+       cs_a_hex tn_x_hex)
+    Reject
+
+let test_sum_set_semantics _ =
+  (* Two identical rows contribute once: the total is 5, not 10. *)
+  sum_case "twin rows count once" twin_world
+    (Printf.sprintf
+       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 5" alice_hex
+       cs_a_hex tn_x_hex)
+    Accept;
+  sum_case "twin rows total no more" twin_world
+    (Printf.sprintf
+       "sum_output_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 6" alice_hex
+       cs_a_hex tn_x_hex)
+    Reject
+
+let test_sum_input_asset _ =
+  (* value_world's one input resolves to rich_alice: 5 FairCoin. *)
+  assert_equal ~msg:"input token total" Accept
+    (verdict_of_eval
+       (Eval.evaluate_validator_with_data
+          (compile_source
+             (value_source
+                (Printf.sprintf
+                   "sum_input_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 5"
+                   alice_hex cs_a_hex tn_x_hex)))
+          value_world))
+    ~printer:string_of_verdict;
+  assert_equal ~msg:"input token total no more" Reject
+    (verdict_of_eval
+       (Eval.evaluate_validator_with_data
+          (compile_source
+             (value_source
+                (Printf.sprintf
+                   "sum_input_asset(pkh('%s'), \"%s\", \"%s\", Total), Total >= 6"
+                   alice_hex cs_a_hex tn_x_hex)))
+          value_world))
+    ~printer:string_of_verdict
+
+let test_sum_at_script _ =
+  (* value_world's script output holds 500 Ada; a witness row binds Cs. *)
+  let script_case label bound expected =
+    assert_equal ~msg:label expected
+      (verdict_of_eval
+         (Eval.evaluate_validator_with_data
+            (compile_source
+               (value_source
+                  (Printf.sprintf
+                     "tx_output_value_at_script(\"%s\", Cs, \"\", _), \
+                      empty_currency_symbol(Cs), \
+                      sum_output_asset_at_script(\"%s\", Cs, \"\", Total), \
+                      Total >= %d"
+                     script_h_hex script_h_hex bound)))
+            value_world))
+      ~printer:string_of_verdict
+  in
+  script_case "script total 500" 500 Accept;
+  script_case "script total no more" 501 Reject
+
+let test_sum_over_helper _ =
+  (* A user sum over a user helper folds through the helper's clauses. *)
+  let source =
+    skeleton "run/1"
+    ^ Printf.sprintf
+        {|
+:- predicate(out_amt/1).
+:- argument(out_amt/1, 1, integer, out).
+:- determinism(out_amt/1, nondet).
+
+out_amt(Amt) :-
+    tx_output(pkh('%s'), Amt).
+
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    sum(out_amt(Amt), Amt, Total),
+    Total >= 3000.
+|}
+        alice_hex
+  in
+  check_ok source;
+  assert_equal ~msg:"helper sum 3000" Accept
+    (verdict_of_eval
+       (Eval.evaluate_validator_with_data (compile_source source) sum_world))
+    ~printer:string_of_verdict
+
+let test_sum_over_sum_refused _ =
+  (* A sum over a sum-defined library relation is a nested aggregate. *)
+  let source =
+    skeleton "run/1"
+    ^ Printf.sprintf
+        {|
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    sum(sum_output_asset(pkh('%s'), "%s", "%s", T), T, Grand).
+|}
+        alice_hex cs_a_hex tn_x_hex
+  in
+  expect_check_refusal "CLOG-E3021" source
+
 let suite =
   "epf1-m3" >::: [
       "signers search present" >:: test_signers_search_present;
@@ -674,6 +849,12 @@ let suite =
       "input value rows" >:: test_input_value_rows;
       "mint rows" >:: test_mint_rows;
       "at script rows" >:: test_at_script_rows;
+      "sum output asset" >:: test_sum_output_asset;
+      "sum set semantics" >:: test_sum_set_semantics;
+      "sum input asset" >:: test_sum_input_asset;
+      "sum at script" >:: test_sum_at_script;
+      "sum over helper" >:: test_sum_over_helper;
+      "sum over sum refused" >:: test_sum_over_sum_refused;
     ]
 
 let () = run_test_tt_main suite

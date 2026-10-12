@@ -114,6 +114,17 @@ let if_eq scope (span : Builder.span) rep left right ~then_ ~else_ =
 
 (* Decode a Data scrutinee to [rep]. Data that is not of the decoded
    shape fails the builtin and the validator rejects (fail-closed). *)
+let false_term (span : Builder.span) = Builder.bool span false
+let true_term (span : Builder.span) = Builder.bool span true
+
+(* The lowering mode: boolean goals fail to false, fold rows fail to
+   the running seen-list. Scalar flows default to boolean; the fold
+   spine passes its mode explicitly. *)
+type mode = Bool | Fold of { acc : C.term; value : string }
+
+let fail_term mode (span : Builder.span) =
+  match mode with Bool -> false_term span | Fold { acc; _ } -> acc
+
 let decode_to scope (span : Builder.span) rep scrutinee f =
   match rep with
   | RData -> f scrutinee
@@ -122,8 +133,8 @@ let decode_to scope (span : Builder.span) rep scrutinee f =
 
 (* Check the scrutinee is [Constr index] with exactly [arity] fields and
    hand the field Datas to [k]; anything else is false. *)
-let decode_constr scope (span : Builder.span) ~scrutinee ~index ~arity k =
-  let false_ = Builder.bool span false in
+let decode_constr scope ?(mode = Bool) (span : Builder.span) ~scrutinee ~index ~arity k =
+  let false_ = fail_term mode span in
   with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
       with_prim scope span C.PFstPair [ pair ] (fun tag ->
           with_prim scope span C.PEq [ tag; Builder.int span index ] (fun tag_ok ->
@@ -146,14 +157,11 @@ let decode_constr scope (span : Builder.span) ~scrutinee ~index ~arity k =
 (* EP-F1 M3: context projection moved into library clauses over the
    `current_context` primitive; the M2 field projector is deleted. *)
 
-let false_term (span : Builder.span) = Builder.bool span false
-let true_term (span : Builder.span) = Builder.bool span true
-
 (* {1 Unification} *)
 
 (* Bind-or-test a pattern variable against a decoded value: a first
    occurrence binds, a repeated one tests equality. *)
-let unify_var scope (span : Builder.span) (loc : Syntax.span) bound name rep value k =
+let unify_var scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound name rep value k =
   match resolve_binding bound name with
   | None ->
       let x = fresh scope ("v_" ^ name) in
@@ -166,13 +174,13 @@ let unify_var scope (span : Builder.span) (loc : Syntax.span) bound name rep val
              (string_of_rep previous_rep) (string_of_rep rep))
       else
         let* then_ = k bound in
-        if_eq scope span rep value previous_term ~then_ ~else_:(false_term span)
+        if_eq scope span rep value previous_term ~then_ ~else_:(fail_term mode span)
 
 (* {1 Patterns} *)
 
 let hex_to_bytes = Locked_core.hex_to_bytes
 
-let rec lower_pattern scope (pattern : T.pattern) ~scrutinee bound k =
+let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
   | T.P_var { name = "_"; _ } -> k bound
@@ -185,16 +193,16 @@ let rec lower_pattern scope (pattern : T.pattern) ~scrutinee bound k =
       let rep = rep_of_typ scope.env typ in
       let loc = loc_of_span span in
       decode_to scope loc rep scrutinee (fun value ->
-          unify_var scope loc span bound name rep value k)
+          unify_var scope ~mode loc span bound name rep value k)
   | T.P_constr { index; fields; span; _ } ->
       let loc = loc_of_span span in
-      decode_constr scope loc ~scrutinee ~index ~arity:(List.length fields)
+      decode_constr scope ~mode loc ~scrutinee ~index ~arity:(List.length fields)
         (fun field_terms ->
           let rec nest bound = function
             | [] -> k bound
             | (field, field_term) :: rest ->
-                lower_pattern scope field ~scrutinee:field_term bound (fun bound' ->
-                    nest bound' rest)
+                lower_pattern scope ~mode field ~scrutinee:field_term bound
+                  (fun bound' -> nest bound' rest)
           in
           nest bound (List.combine fields field_terms))
   | T.P_int { value; span } ->
@@ -202,14 +210,14 @@ let rec lower_pattern scope (pattern : T.pattern) ~scrutinee bound k =
       decode_to scope loc RInt scrutinee (fun decoded ->
           let* then_ = k bound in
           if_eq scope loc RInt decoded (Builder.integer loc value) ~then_
-            ~else_:(false_term loc))
+            ~else_:(fail_term mode loc))
   | T.P_string { value; span } ->
       let loc = loc_of_span span in
       decode_to scope loc RBytes scrutinee (fun decoded ->
           let* then_ = k bound in
           if_eq scope loc RBytes decoded
             (Builder.value loc (C.VByteString (Bytes.of_string value)))
-            ~then_ ~else_:(false_term loc))
+            ~then_ ~else_:(fail_term mode loc))
   | T.P_atom { value; span } ->
       lower_error span
         (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
@@ -224,7 +232,7 @@ let rec lower_pattern scope (pattern : T.pattern) ~scrutinee bound k =
               let* then_ = k bound in
               if_eq scope loc RBytes decoded
                 (Builder.value loc (C.VByteString bytes))
-                ~then_ ~else_:(false_term loc)))
+                ~then_ ~else_:(fail_term mode loc)))
   | T.P_unresolved { ctor; fields; span } ->
       ignore fields;
       lower_error span
@@ -259,20 +267,20 @@ let arg_term _scope (span : Builder.span) (loc : Syntax.span) bound
       | Some bytes -> Ok (RBytes, Builder.value span (C.VByteString bytes)))
 
 (* Bind-or-test an Out argument against a decoded value. *)
-let out_unify scope (span : Builder.span) (loc : Syntax.span) bound
+let out_unify scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
     (argument : T.call_arg) rep value k =
   match argument with
   | T.A_var "_" ->
       let wild = fresh_src scope "wild" in
-      unify_var scope span loc bound wild rep value k
-  | T.A_var name -> unify_var scope span loc bound name rep value k
+      unify_var scope ~mode span loc bound wild rep value k
+  | T.A_var name -> unify_var scope ~mode span loc bound name rep value k
   | T.A_int literal ->
       if rep <> RInt then
         lower_error loc "cannot lower: integer literal unified with non-integer"
       else
         let* then_ = k bound in
         if_eq scope span RInt value (Builder.integer span literal) ~then_
-          ~else_:(false_term span)
+          ~else_:(fail_term mode span)
   | T.A_string literal ->
       if rep <> RBytes then
         lower_error loc "cannot lower: string literal unified with non-bytes"
@@ -280,7 +288,7 @@ let out_unify scope (span : Builder.span) (loc : Syntax.span) bound
         let* then_ = k bound in
         if_eq scope span RBytes value
           (Builder.value span (C.VByteString (Bytes.of_string literal)))
-          ~then_ ~else_:(false_term span)
+          ~then_ ~else_:(fail_term mode span)
   | T.A_atom value ->
       lower_error loc
         (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
@@ -296,7 +304,7 @@ let out_unify scope (span : Builder.span) (loc : Syntax.span) bound
             let* then_ = k bound in
             if_eq scope span RBytes value
               (Builder.value span (C.VByteString bytes))
-              ~then_ ~else_:(false_term span))
+              ~then_ ~else_:(fail_term mode span))
 
 (* The context parameter. Primitives that read the redeemer, the
    script info, or the transaction (rather than a head-bound variable)
@@ -334,8 +342,8 @@ let bind_or_test_member scope (span : Builder.span) (loc : Syntax.span) bound
 (* EP-F1 M3: the `list_member` builtin. The collection is Data; elements
    strict-decode to the declared element representation: membership when
    the element is bound, bounded search when it is not. *)
-let lower_bytes_is_empty scope (span : Builder.span) (loc : Syntax.span) bound
-    name args k =
+let lower_bytes_is_empty scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span)
+    bound name args k =
   match args with
   | [ bytes_arg ] ->
       let* rep, term = arg_term scope span loc bound bytes_arg in
@@ -347,7 +355,7 @@ let lower_bytes_is_empty scope (span : Builder.span) (loc : Syntax.span) bound
           [ term; Builder.value span (C.VByteString Bytes.empty) ]
           (fun holds ->
             let* then_ = k bound in
-            Ok (Builder.if_ span holds then_ (false_term span)))
+            Ok (Builder.if_ span holds then_ (fail_term mode span)))
   | _ ->
       lower_error loc
         (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
@@ -363,7 +371,7 @@ let int_operand scope (span : Builder.span) (loc : Syntax.span) bound
 
 (* EP-F1 M3: integer addition and subtraction. Operands are bound
    integers or integer literals; the result unifies as an integer. *)
-let lower_int_add scope (span : Builder.span) (loc : Syntax.span) bound
+let lower_int_add scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
     name args (signature : Locked_core.signature) op k =
   let integers =
     List.for_all
@@ -375,7 +383,7 @@ let lower_int_add scope (span : Builder.span) (loc : Syntax.span) bound
       let* left_term = int_operand scope span loc bound left in
       let* right_term = int_operand scope span loc bound right in
       with_prim scope span op [ left_term; right_term ] (fun total ->
-          out_unify scope span loc bound result RInt total k)
+          out_unify scope ~mode span loc bound result RInt total k)
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -384,11 +392,11 @@ let lower_int_add scope (span : Builder.span) (loc : Syntax.span) bound
 
 (* EP-F1 M3: the `current_context` builtin binds the validator's own
    ScriptContext argument. *)
-let lower_current_context scope (span : Builder.span) (loc : Syntax.span) bound
-    name args k =
+let lower_current_context scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span)
+    bound name args k =
   match args with
   | [ ctx_arg ] ->
-      out_unify scope span loc bound ctx_arg RData
+      out_unify scope ~mode span loc bound ctx_arg RData
         (Builder.var span context_var) k
   | _ ->
       lower_error loc
@@ -397,8 +405,8 @@ let lower_current_context scope (span : Builder.span) (loc : Syntax.span) bound
 (* EP-F1 M3: the `data_constr_tag` builtin reads a Constr tag. The data
    argument is Data; the tag unifies as an integer. (The tag comes out
    of `unConstrData` an integer already; no second decode.) *)
-let lower_data_constr_tag scope (span : Builder.span) (loc : Syntax.span) bound
-    name args (signature : Locked_core.signature) k =
+let lower_data_constr_tag scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span)
+    bound name args (signature : Locked_core.signature) k =
   let tag_is_integer =
     match signature.Locked_core.sargs with
     | [ (_, Locked_core.LIn); (tag, Locked_core.LOut) ] ->
@@ -414,13 +422,13 @@ let lower_data_constr_tag scope (span : Builder.span) (loc : Syntax.span) bound
       else
         with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
             with_prim scope span C.PFstPair [ pair ] (fun tag_term ->
-                out_unify scope span loc bound tag_arg RInt tag_term k))
+                out_unify scope ~mode span loc bound tag_arg RInt tag_term k))
   | _ ->
       lower_error loc
         (Printf.sprintf
            "cannot lower: primitive `%s/2` needs (data in, integer out)" name)
 
-let lower_compare scope (span : Builder.span) (loc : Syntax.span) bound
+let lower_compare scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
     (left : T.call_arg) op (right : T.call_arg) k =
   let* left_term = int_operand scope span loc bound left in
   let* right_term = int_operand scope span loc bound right in
@@ -433,7 +441,7 @@ let lower_compare scope (span : Builder.span) (loc : Syntax.span) bound
   in
   with_prim scope span op args (fun holds ->
       let* then_ = k bound in
-      Ok (Builder.if_ span holds then_ (false_term span)))
+      Ok (Builder.if_ span holds then_ (fail_term mode span)))
 (* EP-F1 M3: the redeemer and minting lowerings moved into library
    clauses; the M2 arms are deleted. (The M2 redeemer arm decoded the
    tag twice — `unIData` over the integer `unConstrData` already
@@ -595,5 +603,173 @@ let unify_entities scope (span : Builder.span) (loc : Syntax.span) bound left
   | (Some _, None, Some _, Some _) | (Some _, Some _, _, _) | (_, _, Some _, Some _) ->
       (* [resolve] never returns both a name and a term. *)
       assert false
+
+(* {1 Inline prefix} *)
+
+(* The head/actuals work shared by the boolean spine and the fold
+   spine: freshening, substitution, the rewritten body, suffix tests
+   for aggregate results that substituted to literals, pattern
+   destructures, and prefix equality tests. *)
+type inline_prefix = {
+  rename : T.call_arg StringMap.t;
+  renamed : T.goal list;
+  suffix : (string * T.call_arg) list;
+  patterns : (T.pattern * C.term) list;
+  prefix : (rep * C.term * C.term) list;
+  bound : bound;
+}
+
+let inline_prefix scope (span : Builder.span) (loc : Syntax.span) bound
+    (clause : T.clause) actuals : (inline_prefix, error) result =
+  (* Freshen every body and pattern variable that is not a formal. *)
+  let formals =
+    List.filter_map
+      (function T.P_var { name; _ } -> Some name | _ -> None)
+      clause.T.head
+  in
+  let freshen_names =
+    vars_in_goals clause.T.body
+    @ List.concat_map vars_in_pattern clause.T.head
+  in
+  let fresh_body =
+    List.fold_left
+      (fun rename name ->
+        if List.mem name formals || String.equal name "_" then rename
+        else StringMap.add name (T.A_var (fresh_src scope "h")) rename)
+      StringMap.empty freshen_names
+  in
+  (* Unify the head with the actuals: formals substitute, literals
+     test-or-bind, patterns destructure a bound scrutinee. *)
+  let* subst, bound, prefix, suffix, patterns =
+    List.fold_left
+      (fun result (formal, actual) ->
+        let* subst, bound, prefix, suffix, patterns = result in
+        let* actual_entity = entity_of_actual loc actual in
+        match formal with
+        | T.P_ignore -> Ok (subst, bound, prefix, suffix, patterns)
+        | T.P_var { name = formal; _ } -> (
+            match StringMap.find_opt formal subst with
+            | None ->
+                Ok (StringMap.add formal actual_entity subst, bound, prefix, suffix, patterns)
+            | Some earlier ->
+                let* bound, tests =
+                  unify_entities scope span loc bound earlier actual_entity (fun bound tests ->
+                      Ok (bound, tests))
+                in
+                Ok (subst, bound, tests @ prefix, suffix, patterns))
+        | T.P_int { value; span = formal_span } ->
+            let* bound, tests =
+              unify_entities scope span formal_span bound
+                (ELit (T.A_int value))
+                actual_entity
+                (fun bound tests -> Ok (bound, tests))
+            in
+            Ok (subst, bound, tests @ prefix, suffix, patterns)
+        | T.P_string { value; span = formal_span } ->
+            let* bound, tests =
+              unify_entities scope span formal_span bound
+                (ELit (T.A_string value))
+                actual_entity
+                (fun bound tests -> Ok (bound, tests))
+            in
+            Ok (subst, bound, tests @ prefix, suffix, patterns)
+        | T.P_pkh { value; span = formal_span } ->
+            let* bound, tests =
+              unify_entities scope span formal_span bound
+                (ELit (T.A_pkh value))
+                actual_entity
+                (fun bound tests -> Ok (bound, tests))
+            in
+            Ok (subst, bound, tests @ prefix, suffix, patterns)
+        | T.P_atom { value; span = formal_span } ->
+            lower_error formal_span
+              (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
+        | T.P_constr { ctor; span = formal_span; _ } as formal -> (
+            let* scrutinee =
+              match actual_entity with
+              | EVar name -> (
+                  match resolve_binding bound name with
+                  | None ->
+                      lower_error formal_span
+                        (Printf.sprintf
+                           "cannot lower: the `%s` pattern matches `%s`, which the caller has not bound"
+                           ctor name)
+                  | Some (_rep, term) -> Ok term)
+              | ELit literal ->
+                  let* _rep, term = term_of_literal scope span loc literal in
+                  Ok term
+            in
+            Ok (subst, bound, prefix, suffix, (formal, scrutinee) :: patterns))
+        | T.P_unresolved { ctor; span = formal_span; _ } ->
+            lower_error formal_span
+              (Printf.sprintf
+                 "cannot lower: `%s` is not declared in the resolved schema modules" ctor))
+      (Ok (StringMap.empty, bound, [], [], []))
+      (List.combine clause.T.head actuals)
+  in
+  (* Apply the substitution: formals become actuals, other body
+     variables their freshened names. A literal substitute for an
+     aggregate result becomes a suffix test instead. *)
+  let rename =
+    StringMap.fold
+      (fun formal entity rename ->
+        match entity with
+        | EVar name -> StringMap.add formal (T.A_var name) rename
+        | ELit literal -> StringMap.add formal literal rename)
+      subst fresh_body
+  in
+  let renamed = List.map (rewrite_goal rename) clause.T.body in
+  (* Suffix tests: aggregate results that substituted to a literal. *)
+  let* renamed, suffix =
+    List.fold_left
+      (fun result goal ->
+        let* goals, suffix = result in
+        match goal with
+        | T.G_aggregate aggregate -> (
+            match StringMap.find_opt aggregate.result rename with
+            | Some (T.A_var _) | None ->
+                Ok (goal :: goals, suffix)
+            | Some literal ->
+                let wild = fresh_src scope "agg" in
+                Ok
+                  ( T.G_aggregate { aggregate with result = wild } :: goals,
+                    (wild, literal) :: suffix ))
+        | _ -> Ok (goal :: goals, suffix))
+      (Ok ([], suffix)) renamed
+  in
+  Ok
+    { rename;
+      renamed = List.rev renamed;
+      suffix;
+      patterns = List.rev patterns;
+      prefix;
+      bound;
+    }
+
+(* Wrap a lowered body in the suffix tests, then the prefix tests. *)
+let apply_suffix scope (span : Builder.span) (loc : Syntax.span) mode
+    suffix (k : bound -> (C.term, error) result) bound' : (C.term, error) result =
+  List.fold_left
+    (fun result (name, literal) ->
+      let* rest = result in
+      let* rep, lit_term = term_of_literal scope span loc literal in
+      match resolve_binding bound' name with
+      | None ->
+          lower_error loc
+            (Printf.sprintf "cannot lower: `%s` is not bound by the aggregate" name)
+      | Some (binding_rep, binding_term) ->
+          if binding_rep <> rep then
+            lower_error loc "cannot lower: aggregate result has the wrong shape"
+          else
+            if_eq scope span rep binding_term lit_term ~then_:rest
+              ~else_:(fail_term mode span))
+    (k bound') suffix
+
+let wrap_prefix scope (span : Builder.span) mode prefix body =
+  List.fold_left
+    (fun result (rep, left, right) ->
+      let* rest = result in
+      if_eq scope span rep left right ~then_:rest ~else_:(fail_term mode span))
+    (Ok body) prefix
 
 (* Lower one goal, then continue. *)
