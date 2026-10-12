@@ -1,9 +1,10 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: baseline (36 check / 0 compile); M1 implemented, 24 M1 tests green.
-- In work: full lane suite running; then digest re-pins + baseline re-diff.
-- Next: M2 general lowering; M3 modules; M4/M5 if time.
+- Done: M1 complete (suite green except pre-existing fc05; baseline
+  identical 36/0). M2 research done (datum/validity decode mirrored).
+- In work: M2 tests first, then context decoders + general lowering.
+- Next: M3 modules; M4/M5 if time.
 
 ## Baseline
 
@@ -17,7 +18,20 @@ Status: IN PROGRESS
 
 ## M1 — The purpose is a checked property
 
-Done, pending suite + re-pins.
+DONE.
+
+- Lane suite: green except `test_a4g_fc05_residual` "source map
+  references", which fails identically at base (verified in a clean
+  worktree at HEAD~1: same extra `signer_redeemer_0` name). Pre-existing,
+  out of scope, not touched.
+- Installed-API pins re-pinned (only these two changed):
+  `basic_core.mli` fe92192a… → 2493666e…, `syntax_ast.mli` 955e2066… →
+  0c95a20c….
+- Flipped pins (work order made them false): qr "missing purpose line"
+  (now R1-valid); ox always_accept purpose-gate (now any-role); ma + xa
+  datum-DIM E2279 → E2312; xr datum-decode XR-CORE → E2312 (now 8:10);
+  xa mixed-family XA-CORE → E2312 (now 11:17).
+- Baseline re-diff: identical (36 check / 0 compile).
 
 - Optional purpose in `Syntax_ast` and `Basic_core` (`purpose option`,
   `None` = R1); new `Any` constructor (R2) in both.

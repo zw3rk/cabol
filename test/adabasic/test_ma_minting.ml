@@ -655,9 +655,11 @@ let test_route_refusals_located _ =
     (compile_error ~label:"payload without legs" empty_src)
 
 (* The minting-context datum gate (WO-R3-MA mission item 3): a datum-module
-   DIM under a MINTING CONTEXT line keeps the located ABAS-E2279 refusal —
-   the sanctioned datum form is SPENDING-only (datum is a spending
-   concept). *)
+   DIM under a MINTING CONTEXT line is refused — the sanctioned datum form
+   is SPENDING-only (datum is a spending concept). EP-ADABASIC M1: the
+   refusal moved from the ABAS-E2279 shape gate to the ABAS-E2312 purpose
+   table (a purpose-specific read under the wrong named purpose is a
+   located check error). This pin flipped on purpose. *)
 let test_datum_dim_refused_under_minting _ =
   let dim_src =
     String.concat "\n"
@@ -671,11 +673,11 @@ let test_datum_dim_refused_under_minting _ =
   let (diagnostic, text) =
     compile_error ~label:"DIM under minting" dim_src in
   assert_bool
-    ("DIM under minting names ABAS-E2279: " ^ text)
-    (contains ~needle:"ABAS-E2279" text);
+    ("DIM under minting names ABAS-E2312: " ^ text)
+    (contains ~needle:"ABAS-E2312" text);
   assert_bool
     ("DIM under minting names the SPENDING-only sanctioned form: " ^ text)
-    (contains ~needle:"SPENDING validator" text);
+    (contains ~needle:"SPENDING purpose" text);
   match diagnostic.Diagnostic.primary with
   | None -> assert_failure "DIM under minting: expected a located diagnostic"
   | Some loc ->

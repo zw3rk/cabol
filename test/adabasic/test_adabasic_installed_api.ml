@@ -117,7 +117,10 @@ let baseline_interfaces =
        Voter_credential_is, Proposal_deposit_at_least, Proposal_action_is)
        plus the governance_action_kind type extend Basic_core.expr; digest
        re-pinned. Additive only. *)
-    ("basic_core.mli", "fe92192a83e2a0609109a80a9acb393b");
+    (* EP-ADABASIC M1: the purpose is optional (R1) and ANY (R2) joins
+       the purpose type; validator.purpose is a purpose option.
+       Digest re-pinned on purpose. *)
+    ("basic_core.mli", "2493666e7f12f3b1ba3cf394842e38c6");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are
@@ -134,7 +137,9 @@ let baseline_interfaces =
     ("syntax.mli", "60c2128dda849d59dfadd5d9fe9340fb");
     (* R-A redeemer payload binds: case_arm gains the 'binds' list plus the
        case_bind record. Additive only; digest updated 2026-10-03. *)
-    ("syntax_ast.mli", "955e20668c45f7c389d924b111295e78");
+    (* EP-ADABASIC M1: AST purpose gains Any; validator.purpose is a
+       purpose option (R1). Digest re-pinned on purpose. *)
+    ("syntax_ast.mli", "0c95a20c26c0ac82d4b8d8fa18217ce3");
     ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
     ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
     ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");

@@ -399,13 +399,15 @@ and lower_stmt info env (statement : Core.statement)
       lower_block info env rest
   | Core.Bind (binding, value) | Core.Assign (binding, value) ->
       let var = fresh info.supply "bind" span in
-      let env =
+      (* The initializer lowers in the outer environment (a self
+         reference is a check-time error, never a lowering). *)
+      let bound_env =
         { env with
           vars =
             String_map.add (key binding.Core.declared_name) (Assigned var)
               env.vars }
       in
-      let env_after, falls, mk_rest = lower_block info env rest in
+      let env_after, falls, mk_rest = lower_block info bound_env rest in
       ( env_after,
         falls,
         fun success ->

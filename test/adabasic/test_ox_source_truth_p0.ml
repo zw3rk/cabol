@@ -655,13 +655,15 @@ let test_shared_product_layout _ =
     [ ("legacy shared_paid_to", legacy_shared_paid_to_path ());
       ("legacy shared_signer_count", legacy_shared_signer_count_path ()) ]
 
-let test_always_accept_purpose_gate _ =
+(* EP-ADABASIC M1: always_accept migrated to the R1 form — it accepts
+   in any role. This pin flipped on purpose. *)
+let test_always_accept_accepts_any_role _ =
   let arts = compile_example_path (always_accept_path ()) in
   assert_bool "always-accept accepts Spending"
     (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts (spending_ctx ())));
-  assert_bool "always-accept rejects Minting"
-    (Eval_reference.is_failure
+  assert_bool "always-accept accepts Minting (R1: no purpose, no context)"
+    (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts (minting_ctx ())))
 
 let test_shared_signer_enforces_literal _ =
@@ -755,8 +757,8 @@ let suite =
          >:: test_malformed_context_owned_lowering;
          "shared product layout is source-truthful"
          >:: test_shared_product_layout;
-         "always_accept purpose-gates"
-         >:: test_always_accept_purpose_gate;
+         "always_accept accepts in any role (R1)"
+         >:: test_always_accept_accepts_any_role;
          "shared_signer enforces teaching keyhash"
          >:: test_shared_signer_enforces_literal;
          "shared_signer MAX 8 bounds live signatory walk"
