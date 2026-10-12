@@ -1,0 +1,16 @@
+[
+  {
+    "unit_id": "CU-201-nft-mint",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard",
+    "disposition": "recorded-gap",
+    "note": "R4-P2 re-expression check (2026-10-13): the pinned-input parameter does not parameterize onto the landed PAS-26/SUB-PARAM-1 channel. The pinned TxOutRef is the one-shot policy's identity anchor — identity-literal material, FAM-2 unchanged, SUB-PARAM-1 forbids a parameter standing in for what the script IS — and the channel is mechanically unreachable here besides: the PAS-26 params line refuses every non-Spending purpose (PASC-E2303; probe-measured this session: typed params + `purpose minting` -> `2:8: error: [PASC-E2303] the locked surface reads the spending datum, but the declared purpose is Minting`), the Canonical_v2 route this artifact parses on admits no parameters at all (typed params items demand the era-clause surface; probe-measured PASC-P5-E010 at 2:17 on a bare-context typed item), and the authority-spent leg has no parameter-consuming form (the PAS-26 consuming legs are SignedBy over PaymentKeyHash and StartsAtOrAfter over Integer only). Both R1 blockers stand unchanged; route re-measured this session: PASC-P5-E010 quoted-authority-TxId-length at 37:37 (R1 recorded 36:39 — same refusal class, site drift noted). Recorded-gap stands.",
+    "provenance": "no artifact change — correct posture; LIMITATIONS.md pascard TxId-literal bullet refreshed with the R4-P2 check; provenance under '## R4-P2 R4P2P provenance' in the unit VERIFICATION.md"
+  },
+  {
+    "unit_id": "CU-012-cardano-foundation-template-crowdfund-sc",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard",
+    "disposition": "recorded-gap",
+    "note": "R4-P2 re-expression check (2026-10-13): the unit's parameterization bullet (campaign-id script parameter, no surface form, PAS-21 — contract-param-remainder home, not a direct beneficiary by the SS1 derivation) does not parameterize onto the landed PAS-26/SUB-PARAM-1 channel: the campaign-id parameterizes the DonationMintingPolicy, which is not in this artifact (one program per file, PAS-01 — R1 note unchanged); the PAS-26 consuming legs (SignedBy over PaymentKeyHash, StartsAtOrAfter over Integer) have no campaign-id consumer in the mapped spending validator; and a raw `Data` parameter would be sidecar-applied yet has no consuming leg (PASC-E2323; probe-measured this session: `require(SignedBy(ctx.TxInfo, campaignId));` over `campaignId: Data;` -> `6:32: error: [PASC-E2323] parameter campaignId is raw Data: no locked-surface leg reads a Data parameter yet`). The row's blocking form is unchanged and orthogonal: the bare two-datum-field comparison — route re-measured this session: PASC-P5-E010 `unknown v2 requirement \"Datum\"` at 123:13, exactly the R1-recorded diagnostic. Recorded-gap stands.",
+    "provenance": "no artifact change — correct posture; LIMITATIONS.md pascard DonationMintingPolicy bullet refreshed with the R4-P2 check; provenance under '## R4-P2 R4P2P provenance' in the unit VERIFICATION.md"
+  }
+]
