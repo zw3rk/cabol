@@ -192,3 +192,30 @@ For the user, not for the fix-up:
 - M4 is schema as data: `SignedBy` and `StartsAtOrAfter` are linkages to
   two primitives, not PasCard bodies, and the new grammar has no `case` and
   no list traversal.
+
+## Fix-up (Claude Sonnet 5.5, 2026-10-12)
+
+- P-1: removed `StartsAfter` from `src/pascard/lib/PlutusV3.pasunit` (the
+  embedded copy is now generated from it, P-3). A call is refused at the call
+  (PASC-EP-E008). Test: `check: StartsAfter refused (P-1)` in
+  `test/pascard/test_ep_locked_units.ml`. The older surface is untouched.
+- P-2: `Product_compile.parse_source` sends locked sources to the new
+  `Ep_compile.parse_source` (Ep_lex + Ep_parse, syntax only) through a new
+  `Parsed_locked` variant; `pascard_main.ml` prints the same three summary
+  lines (assignments are not listed, as before). Tests in
+  `test/pascard/test_qr_locked_route.ml`: three programs exit 0; a locked
+  syntax error gives PASC-EP-E002 from `parse`. Menhir grammar untouched.
+- P-3: `src/pascard/dune` rule generates `ep_units_text.ml` from the two
+  `.pasunit` files; `ep_units.ml` keeps its functions and reads the text.
+- P-4: `Ep_compile.is_locked_surface`: `uses` + context `params` + no legacy
+  marker is locked, whatever the cast count. Test:
+  `dispatch: single cast is locked (P-4)` (refusal located, PASC-EP-E0xx).
+- Changed pins (each forced by P-4 or the new private module):
+  * test_ep_locked_units: the "single cast keeps the legacy route" entry was
+    removed from `legacy_sources`.
+  * test_qr_locked_route `spot: as-type mismatch`: its source has one cast
+    naming no purpose, so it is now locked; same location 8:3, code
+    PASC-E2321 -> PASC-EP-E006.
+  * test_pc03_installed_api: the three CMI digests re-pinned, comment added.
+- Open: the two known failures (flagship-envelope:5, threshold-v2:15).
+  `pascard parse` skips the routine/predicate checks by design (syntax only).
