@@ -47,6 +47,8 @@ let success_artifacts ~(config : Backend_config.t) ~(input : Backend_input.t) :
     residual_mode = config.residual_mode;
     (* Mock runs no optimizer; stamp the requested level. *)
     effective_optimization = config.optimization;
+    (* The mock never applies script parameters. *)
+    script_params_info = None;
   }
 
 (** Collect [TSelect] field names (same walk shape as [Compile]). *)

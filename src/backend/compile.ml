@@ -105,7 +105,6 @@ let admit_field_strategy ~(language_id : string option)
 (* ------------------------------------------------------------------ *)
 (* Diagnostic mapping helpers                                          *)
 (* ------------------------------------------------------------------ *)
-
 let language_id_of (input : Backend_input.t) : string option =
   match input.language_id with
   | "" -> None
@@ -317,6 +316,45 @@ let compile_from_cps_body (config : Backend_config.t)
   in
   if field_diags <> [] then outcome_error field_diags
   else
+    (* 3b. R4-P0 script parameters — binder-order law (design review §2a
+       option i-a): declared script parameters must equal the LEADING
+       entries of the program's entry binders. With no declaration this
+       compiles exactly as before R4-P0. *)
+    let declared = config.Backend_config.script_params in
+    let binder_diags =
+      if declared = [] then []
+      else
+        Apply_params.check_declared_binders ?language_id ~declared
+          ~entry_binders:input.program.params
+          ()
+    in
+    if binder_diags <> [] then outcome_error binder_diags
+    else
+      (* 3c. Audit-mode honesty: a declared-but-unvalued parameter keeps
+         the full curried form, which is NOT deployable — warn with the
+         unvalued names before any compilation work. *)
+      let audit_warning =
+        if declared = [] || Apply_params.all_valued declared then []
+        else
+          [
+            Diagnostic.warning ~code:"BE-PARAM-AUDIT"
+              ~message:
+                (Printf.sprintf
+                   "declared-unvalued script parameter(s) %s: emitting the \
+                    curried audit form, which is not deployable — apply all \
+                    parameters from the deployment sidecar; the applied \
+                    instance is the only deployable artifact"
+                   (String.concat ", " (Apply_params.unvalued_names declared)))
+              ~notes:
+                [
+                  "Parameter values are deployment configuration (sidecar), \
+                   never source text; the applied instance's hash is the \
+                   deployment hash (hash-after-apply).";
+                ]
+              ~origin:Diagnostic.Backend ?language_id ();
+          ]
+      in
+      add audit_warning;
     (* 4. CPS optimize at configured level.
 
        Residual artifacts that ship WITHOUT a source map are force-raised
@@ -392,7 +430,35 @@ let compile_from_cps_body (config : Backend_config.t)
       match uplc_prog_or_err with
       | Error diags -> outcome_error diags
       | Ok uplc_prog ->
-          (* 7. Structural validate pre-opt. *)
+          (* 6b. R4-P0 parameter application — substitute the declared
+             leading binders with the sidecar's raw Data values as
+             constants, PRE-optimize, so constant folding treats the
+             parameters as constants and the emitted instance is the
+             deployable artifact (hash-after-apply). The binder-order law
+             was checked at 3b, so the leading binders are exactly the
+             declared parameters; arity is defence-in-depth here. *)
+          let uplc_prog_or_applied =
+            if declared = [] || not (Apply_params.all_valued declared) then
+              Ok uplc_prog (* audit form: full curried shape *)
+            else
+              let values =
+                List.filter_map
+                  (fun (p : Backend_config.script_param) -> p.sp_data)
+                  declared
+              in
+              match Apply_params.apply_leading uplc_prog ~values with
+              | Ok applied -> Ok applied
+              | Error message ->
+                  Error
+                    [
+                      Diagnostic.error ~code:"BE-PARAM-ARITY" ~message
+                        ~origin:Diagnostic.Backend ?language_id ();
+                    ]
+          in
+          match uplc_prog_or_applied with
+          | Error diags -> outcome_error diags
+          | Ok uplc_prog ->
+              (* 7. Structural validate pre-opt. *)
           let pre =
             Cabol_uplc.Structural_validator.validate_program_structure
               uplc_prog
@@ -472,6 +538,21 @@ let compile_from_cps_body (config : Backend_config.t)
                                !diags_acc);
                       }
                     in
+                    let script_params_info =
+                      if declared = [] then None
+                      else
+                        Some
+                          {
+                            Backend_artifacts.params_digest =
+                              Apply_params.digest declared;
+                            params_names =
+                              Apply_params.declared_names declared;
+                            params_mode =
+                              if Apply_params.all_valued declared then
+                                Backend_artifacts.Params_applied
+                              else Backend_artifacts.Params_audit;
+                          }
+                    in
                     let artifacts : Backend_artifacts.t =
                       {
                         uplc_program = uplc_prog;
@@ -482,6 +563,7 @@ let compile_from_cps_body (config : Backend_config.t)
                         build_fingerprint = fingerprint_of uplc_text;
                         residual_mode = config.residual_mode;
                         effective_optimization = optimization;
+                        script_params_info;
                       }
                     in
                     outcome_ok ~artifacts !diags_acc)

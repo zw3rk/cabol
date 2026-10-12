@@ -10,6 +10,11 @@ let string_of_target = function
   | Cardano_uplc_v2 -> "Plutus V2"
   | Cardano_uplc_v3 -> "Plutus V3"
 
+type script_param = {
+  sp_name : string;
+  sp_data : Cabol_uplc.Uplc_ast.data option;
+}
+
 type t = {
   target : target;
   optimization : Cabol_common.Optimization_level.t;
@@ -23,6 +28,7 @@ type t = {
   compiler_version : string;
   deterministic_seed : string;
   residual_mode : Backend_artifacts.residual_mode option;
+  script_params : script_param list;
 }
 
 let default () =
@@ -39,4 +45,5 @@ let default () =
     compiler_version = "dev";
     deterministic_seed = "";
     residual_mode = None;
+    script_params = [];
   }

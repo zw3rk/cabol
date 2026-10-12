@@ -25,6 +25,29 @@ val cli_stamp_of_residual_mode : residual_mode -> string
 (** [None] → [HOST-FOLD] (legacy unstamped host fold). *)
 val cli_stamp_of_option : residual_mode option -> string
 
+(** R4-P0 compile-time parameter application mode (design-review option
+    i-a). [Params_applied] — every declared parameter carried a sidecar
+    value; the emitted instance is the deployable artifact and the
+    deployment hash is ITS hash (hash-after-apply; never hash the unapplied
+    form). [Params_audit] — at least one declared parameter was unvalued;
+    the artifact is the curried audit form and is NOT deployable. *)
+type params_mode = Params_applied | Params_audit
+
+val string_of_params_mode : params_mode -> string
+
+(** Compile-time parameter stamp next to [build_fingerprint]. Present iff
+    the compile declared script parameters. [params_digest] is the sha256
+    hex over the canonical params rendering ([Apply_params.digest]):
+    declaration order, canonical lowercase CBOR-hex values, so identical
+    (declaration, values) produce identical digests regardless of sidecar
+    formatting. [params_names] is the declared binder names in order
+    (the list a deployment sidecar must match exactly). *)
+type params_info = {
+  params_digest : string;
+  params_names : string list;
+  params_mode : params_mode;
+}
+
 type t = {
   uplc_program : Cabol_uplc.Uplc_ast.program;
   uplc_text : string;
@@ -41,4 +64,6 @@ type t = {
       O3; mapped routes are exempt). When this differs from the request,
       Compile also emits a [BE-OPT-FORCE] info diagnostic. *)
   effective_optimization : Cabol_common.Optimization_level.t;
+  script_params_info : params_info option;
+  (** R4-P0: [Some _] iff the compile declared script parameters. *)
 }

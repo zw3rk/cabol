@@ -179,3 +179,14 @@
  (modules test_sc_gap_combinators)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
             ounit2))
+
+; R4-P0: compile-time script-parameter application (design review option
+; i-a). Value-level tests through the real pipeline + committed byte
+; goldens under test/golden/params/ (regenerate with
+; `make update-r4p0-params-golden`).
+(test
+ (name test_apply_params)
+ (modules test_apply_params)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            ounit2)
+ (deps (glob_files ../golden/params/*)))

@@ -1390,3 +1390,18 @@ test-contract-review: ## Test the contract review tool (anchors, revisions, thre
 	  echo "node is not on PATH; running the highlighter tests through nix run nixpkgs#nodejs"; \
 	  timeout --kill-after=10s 600 nix run nixpkgs#nodejs -- --test --test-reporter dot scripts/test/contract_review/test_highlight.js; \
 	fi
+
+.PHONY: test-r4p0-params-golden update-r4p0-params-golden
+# R4-P0: compile-time script-parameter application — determinism goldens
+# (applied instance byte golden; test/golden/params/).
+test-r4p0-params-golden: ## Run the R4-P0 params suite against the committed goldens
+	@echo "Checking R4-P0 applied-instance goldens..."
+	@DUNE_CACHE=enabled direnv exec . dune build -j 1 test/backend/test_apply_params.exe
+	@CABOL_R4P0_GOLDEN_DIR=$(CURDIR)/test/golden/params \
+		DUNE_CACHE=enabled direnv exec . dune exec -- ./test/backend/test_apply_params.exe
+
+update-r4p0-params-golden: ## Regenerate the R4-P0 applied-instance golden bytes
+	@echo "Regenerating R4-P0 applied-instance goldens..."
+	@DUNE_CACHE=enabled direnv exec . dune build -j 1 test/backend/test_apply_params.exe
+	@CABOL_R4P0_GOLDEN_UPDATE=1 CABOL_R4P0_GOLDEN_DIR=$(CURDIR)/test/golden/params \
+		DUNE_CACHE=enabled direnv exec . dune exec -- ./test/backend/test_apply_params.exe
