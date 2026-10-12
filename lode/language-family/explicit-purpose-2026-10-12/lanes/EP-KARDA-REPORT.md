@@ -55,3 +55,56 @@ Status: DONE
 - karda check / karda compile over fixture + 154 corpus files -> recorded above.
 - M1 suite: 29 tests OK.
 - M4-final: OUNIT_RUNNER=sequential timeout 3600 dune build -j 1 @test/karda/runtest --force -> exit 0 (whole lane green). EP suites: M1 29, M2 16, M3 12, M4 54 OK; 7 route suites OK. Baseline regen diff: identical (310 runs).
+
+## Review (controller: Claude Opus 5.5, 2026-10-12, at 9c304af0b)
+
+Result: M1 to M3 hold. M4 is half done: the library's type, view and
+combinator declarations drive the compiler, but the library's lambdas do not
+run. Two defects (R-1, R-2) need a fix before this lane can merge.
+
+Checked by the reviewer (not taken from the report above):
+- Lane test command: exit 0, 83 suites, 1,389 tests, 7 min 23 s.
+- Baseline: `check` and `compile` exit codes identical over 310 runs.
+- Write list respected (29 files). No locked fixture or authority file changed.
+- `lib/PlutusV3.karda:78-97` equals AUTH:909-928; `lib/VestingDatumV1.karda`
+  equals AUTH:943-955.
+- R1 compiles to a script that ignores its argument (123 bytes). R2 has no
+  purpose compare; a read below `scriptInfo` is `KARD-E2903`.
+- Nine malformed sibling libraries: located errors, no crash.
+- Older tests changed: three parser diagnostics (`E2801` to `E2830`) and
+  `E2829` to `E2905`. All remain refusals. No assertion is weaker.
+
+Findings:
+- **R-1 (M4 not met): the library lambdas do not run.** `llambdas` is filled
+  by `locked_lib.ml:676` and read nowhere. Probe: a sibling `PlutusV3.karda`
+  with `0=constrTag scriptInfo` in `spendingValidatorApply` and
+  `1=constrTag maybeData` in `unwrapJust` gives byte-identical UPLC for the
+  fixture. The behavior comes from the `combinator …[…]` line, the OCaml
+  `decode_subject` (`locked_decode.ml:20`), and the OCaml Boolean boundary
+  (`locked_decode.ml:176`). A custom combinator's lambda can say one thing
+  while its declaration does another.
+- **R-2 (defect, purpose): `mintingValidator` takes its purpose from the
+  user's record.** The `self` subject compares the script info with the
+  declared record's tag and arity; the library's `MintingScript` is unused
+  (changing its tag changes no byte). Evaluated: with a user module whose
+  record has tag 1 and two fields, the script ACCEPTS a spending context and
+  rejects a minting one. Tag 3 accepts certifying, tag 5 accepts proposing.
+  The rule predates the lane (R3 lane MK); M3 lets any user module reach it.
+  Probe: `test/karda/review_probe/` (untracked).
+- **R-3: `karda eval` and `karda cost` classify a locked file by text search**
+  over a second hard-coded list of the eight combinators
+  (`karda_cli_honesty.ml`, `locked_combinators`, `locked_declared_type`).
+  A combinator declared in a sibling library is not seen. Use the checked
+  program.
+- **R-4 (small):** module-level mutable state: `current_lib`, `fresh_id`.
+- **R-5 (small):** the library text exists twice (`lib/*.karda` and the hand
+  copy in `locked_lib_text.ml`, kept equal by a pin test).
+
+Not defects; for the controller or the user:
+- A sibling `PlutusV3.karda` replaces the shipped library, tags included.
+- A `combinator` line may name a purpose that its subject contradicts
+  (`[minting; …; SpendingScript.maybeDatum.just]` checks). Goes away with R-1.
+- `PlutusV3.x` without `imports:` still compiles; corpus file CU-229 needs it.
+- Provisional syntax to rule on: `combinator`, `view`, `opaqueType`,
+  arity-only `constrType[0; 16]`, the extension `.karda`.
+- The KRD-22 register edit is owed by the controller.
