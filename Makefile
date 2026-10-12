@@ -1353,6 +1353,25 @@ test-host-evidence-reproducibility: ## Test sealed host-evidence reproduction (i
 host-evidence-seal: ## Seal host-evidence hashes (implemented in Milestone F)
 	@echo "host-evidence sealing is intentionally unavailable before Milestone F" >&2; exit 2
 
+##@ Lane dashboard
+.PHONY: lanes test-lane-dashboard
+LANES_PORT ?= 8766
+LANES_CONFIG ?= lode/language-family/explicit-purpose-2026-10-12/lanes.json
+# Directory of the loop logs named in the lanes file. Empty: no loop state.
+LANES_LOG_DIR ?=
+
+lanes: ## Open the live dashboard of the parallel lanes: progress and commit graph (Ctrl-C stops)
+	@python3 -B scripts/lane_dashboard/lane_dashboard.py serve --config $(LANES_CONFIG) --port $(LANES_PORT) $(if $(LANES_LOG_DIR),--log-dir $(LANES_LOG_DIR),)
+
+test-lane-dashboard: ## Test the lane dashboard (progress and loop-log readings, HTTP surface, page script)
+	@timeout --kill-after=10s 120 python3 -B -m unittest -q scripts/test/lane_dashboard/test_lane_dashboard.py
+	@if command -v node >/dev/null 2>&1; then \
+	  timeout --kill-after=10s 60 node --test --test-reporter dot scripts/test/lane_dashboard/test_page.js; \
+	else \
+	  echo "node is not on PATH; running the page tests through nix run nixpkgs#nodejs"; \
+	  timeout --kill-after=10s 600 nix run nixpkgs#nodejs -- --test --test-reporter dot scripts/test/lane_dashboard/test_page.js; \
+	fi
+
 ##@ Contract review
 .PHONY: review review-comments test-contract-review
 REVIEW_PORT ?= 8765

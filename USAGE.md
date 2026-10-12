@@ -607,6 +607,28 @@ make test-family-source-sidecar test-family-qualification-inputs \
   test-family-qualification-sequence test-family-qualification-envelope
 ```
 
+## Lane dashboard
+
+`make lanes` serves a read-only page on `http://127.0.0.1:8766/` and opens it.
+The page polls every 5 seconds and shows, for each parallel implementation
+lane: its milestones, commits, current loop round, provider timeouts,
+uncommitted files, and the Done / In work / Next lines of its report. Below
+is a commit graph of the integration branch and the lane branches; a new
+commit is highlighted for two minutes.
+
+- The lanes come from a JSON file: `LANES_CONFIG`
+  (default `lode/language-family/explicit-purpose-2026-10-12/lanes.json`).
+  Each lane names its worktree, branch, base commit, report file, loop log
+  and milestone titles.
+- `LANES_LOG_DIR=<dir>` is the directory of the loop logs named there.
+  Without it the page shows no round or timeout counts.
+- `LANES_PORT=<n>` changes the port.
+- The milestone position is read from the free text of each report. It is
+  the lane's own claim, not a review result.
+- `python3 scripts/lane_dashboard/lane_dashboard.py state --config <file>`
+  prints the same state once, as JSON.
+- `make test-lane-dashboard` runs its tests.
+
 ## Contract review
 
 Review the contract sources of all five languages in a browser and attach
