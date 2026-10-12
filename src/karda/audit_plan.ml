@@ -121,6 +121,9 @@ let rec checked_expr_text (checked : T.checked_expr) =
         match op with T.Mul -> " * " | T.Div -> " / " | T.Mod -> " mod "
       in
       "(" ^ checked_expr_text left ^ spelling ^ checked_expr_text right ^ ")"
+  | T.Checked_param name ->
+      (* The source spelling: the parameter name it is referenced by. *)
+      name
   | T.Checked_value_view _ ->
       (* The source spelling, so audit rows stay paste-back-able. *)
       (match checked.T.source.Syntax.node with
@@ -168,6 +171,7 @@ let constructor = function
   | I.Arith (T.Div, _, _) -> "div"
   | I.Arith (T.Mod, _, _) -> "mod"
   | I.Value_view _ -> "value-view"
+  | I.Param _ -> "param"
   | I.Boolean_and _ -> "boolean-and"
   | I.Boolean_or _ -> "boolean-or"
   | I.Require _ -> "require"
@@ -177,6 +181,7 @@ let rec operation_text operation =
   | I.Constant checked -> checked_expr_text checked
   | I.Projection path -> String.concat "." path
   | I.Reference name -> name
+  | I.Param name -> name
   | I.Let (name, body) -> "let " ^ name ^ " = " ^ operation_text body
   | I.Membership_each (left, right) ->
       "(" ^ operation_text left ^ " in " ^ operation_text right ^ ")"
@@ -415,6 +420,7 @@ let operation_children operation =
   | I.Boolean_and (left, right)
   | I.Boolean_or (left, right) -> [ left; right ]
   | I.Value_view _ -> []
+  | I.Param _ -> []
   | I.Require (_, predicate) -> [ predicate ]
   | I.Constant _ | I.Projection _ | I.Reference _ -> []
 

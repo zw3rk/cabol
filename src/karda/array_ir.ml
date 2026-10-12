@@ -30,6 +30,13 @@ and node =
   | Value_view of Typed.resolved_view
       (** A checked TxInfo value view. Lowered only by the value-view route;
           the host IR evaluator refuses it. *)
+  | Param of string
+      (** KRD-29: a declared script parameter (its [params:`name] block).
+          Lowered only by the value-view route, as the program's LEADING
+          entry binder: the compile-time sidecar application (SUB-PARAM-1)
+          substitutes it with the deployment Data and the comparison reads
+          it through unIData. Never a source literal — the route refuses a
+          parameter that no sidecar declared-unvalued audit carries. *)
   | Boolean_and of operation * operation
   | Boolean_or of operation * operation
   | Require of string * operation
@@ -124,6 +131,10 @@ let rec lower_expr (checked : Typed.checked_expr) =
       (* Carried into the IR for the value-view route; every other route
          refuses it in {!audit_lowerable} before reaching here. *)
       Ok (make (Value_view resolved) checked.typ span)
+  | Typed.Checked_param name ->
+      (* KRD-29: the parameter rides to the value-view route as the entry
+         binder it becomes; the fuse layer emits the unIData read. *)
+      Ok (make (Param name) checked.typ span)
   | Typed.Checked_boolean_and (left, right) ->
       (match lower_expr left, lower_expr right with
        | Ok left, Ok right ->
@@ -169,6 +180,9 @@ let rec audit_expr (checked : Typed.checked_expr) : (unit, Typed.error) result =
   | Typed.Checked_value_view _ ->
       not_lowerable checked "tx[...] value views"
         "compile through the value-view route (a require whose predicate compares a view with a literal)"
+  | Typed.Checked_param _ ->
+      not_lowerable checked "a declared script parameter"
+        "compile through the value-view route (`karda compile --params <sidecar>`)"
   | Typed.Checked_int_each value
   | Typed.Checked_credential_each value
   | Typed.Checked_lovelace_of value
@@ -204,20 +218,21 @@ let rec audit_expr (checked : Typed.checked_expr) : (unit, Typed.error) result =
     diagnostic at the form's own span (M36). *)
 let audit_lowerable (checked : Typed.checked_program) :
     (unit, Typed.error) result =
-  let rec loop = function
-    | [] -> Ok ()
-    | statement :: rest -> (
-        let audit_expr_result =
-          match statement with
-          | Typed.Checked_binding binding -> audit_expr binding.Typed.value
-          | Typed.Checked_require require -> audit_expr require.Typed.predicate
-          | Typed.Checked_require_always_accept _ -> Ok ()
-        in
-        match audit_expr_result with
-        | Error _ as error -> error
-        | Ok () -> loop rest)
-  in
-  loop checked
+      let rec loop = function
+        | [] -> Ok ()
+        | statement :: rest -> (
+            let audit_expr_result =
+              match statement with
+              | Typed.Checked_binding binding -> audit_expr binding.Typed.value
+              | Typed.Checked_require require -> audit_expr require.Typed.predicate
+              | Typed.Checked_require_always_accept _ -> Ok ()
+              | Typed.Checked_params _ -> Ok ()
+            in
+            match audit_expr_result with
+            | Error _ as error -> error
+            | Ok () -> loop rest)
+      in
+      loop checked
 
 let error code span message = Error { Typed.code; span; message }
 
@@ -226,7 +241,9 @@ let binding_by_name name bindings =
     (function
       | Typed.Checked_binding binding ->
           binding.source_binding.node.name.node = name
-      | Typed.Checked_require _ | Typed.Checked_require_always_accept _ -> false)
+      | Typed.Checked_require _
+      | Typed.Checked_require_always_accept _
+      | Typed.Checked_params _ -> false)
     bindings
 
 let find_binding name bindings =
@@ -344,8 +361,9 @@ let lower_program (checked : Typed.checked_program) =
             List.filter_map
               (function
                 | Typed.Checked_binding binding -> Some binding
-                | Typed.Checked_require _ | Typed.Checked_require_always_accept _
-                  -> None)
+                | Typed.Checked_require _
+                | Typed.Checked_require_always_accept _
+                | Typed.Checked_params _ -> None)
               (List.rev prefix_rev)
           in
           let rec lower_definitions acc = function
@@ -421,6 +439,7 @@ let operation_sequence plan =
              | Arith (Typed.Div, _, _) -> "div"
              | Arith (Typed.Mod, _, _) -> "mod"
              | Value_view _ -> "value-view"
+             | Param _ -> "param"
              | Boolean_and _ -> "boolean-and"
              | Boolean_or _ -> "boolean-or"
              | Require _ -> "require")
@@ -441,6 +460,7 @@ let operation_sequence plan =
       | Arith (Typed.Div, _, _) -> "div"
       | Arith (Typed.Mod, _, _) -> "mod"
       | Value_view _ -> "value-view"
+      | Param _ -> "param"
       | Boolean_and _ -> "boolean-and"
       | Boolean_or _ -> "boolean-or"
       | Require _ -> "require")
@@ -488,6 +508,7 @@ let rec string_of_operation operation =
       ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
   | Value_view _ -> "value-view" ^ suffix
+  | Param name -> "param:" ^ name ^ suffix
   | Boolean_and (left, right) ->
       "boolean-and(" ^ string_of_operation left ^ ","
       ^ string_of_operation right ^ ")" ^ suffix
@@ -513,7 +534,8 @@ let checked_leaf plan operation =
                 | Typed.Checked_binding binding ->
                     binding.source_binding.node.name.node = name
                 | Typed.Checked_require _
-                | Typed.Checked_require_always_accept _ -> false)
+                | Typed.Checked_require_always_accept _
+                | Typed.Checked_params _ -> false)
                plan.checked with
        | Some (Typed.Checked_binding binding) ->
            Some { Typed.source = { binding.value.source with
@@ -759,6 +781,9 @@ let evaluate environment plan =
     | Value_view _ ->
         ir_error operation "KARD-E2213"
           "value views are lowered by the value-view route, not evaluated on the host IR"
+    | Param _ ->
+        ir_error operation "KARD-E2213"
+          "declared script parameters are lowered by the value-view route (the sidecar substitutes them at compile time), not evaluated on the host IR"
     | Equality (left, right) ->
         (match eval_value local left, eval_value local right with
          | Error error, _ | _, Error error -> Error error

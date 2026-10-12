@@ -203,6 +203,12 @@ and checked_form =
   | Checked_boolean_or of checked_expr * checked_expr
   | Checked_value_view of resolved_view
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
+  | Checked_param of string
+      (** KRD-29: a declared script parameter referenced by name, typed
+          Integer (sidecar Data consumed through unIData at the comparison,
+          fail-closed on any other Data). Lowered only by the value-view
+          route as the leading entry binder; the applied value substitutes it
+          at compile time (SUB-PARAM-1). *)
 
 type checked_binding = {
   source_binding : Syntax.binding Syntax.located;
@@ -222,6 +228,11 @@ type checked_statement =
           so the checker records the message and demands nothing of the
           schema. Whether it may sit beside other statements is the canonical
           route's decision. *)
+  | Checked_params of string Syntax.located list
+      (** The KRD-29 parameter block, name-law validated (at most one block;
+          unique names; [ctx] reserved; no binding collisions — all
+          KARD-E2007 at the offending name). Produces no operation; the
+          declaration rides the checked program. *)
 
 type checked_program = checked_statement list
 

@@ -2190,7 +2190,8 @@ let program_mentions_minting_array (program : Syntax.program) =
       match statement.Syntax.node with
       | Syntax.Binding b -> expr_mentions_minting_array b.value
       | Syntax.Require r -> expr_mentions_minting_array r.predicate
-      | Syntax.Purpose _ | Syntax.Require_always_accept _ -> false)
+      | Syntax.Purpose _ | Syntax.Params _ | Syntax.Require_always_accept _ ->
+          false)
     program
 
 (** M37: the located route carries the result of its one Array semantic pass
@@ -2217,6 +2218,13 @@ type canonical_route_located =
 
 let canonical_route_unguarded ?(path = "") ?(source = "")
     (program : Syntax.program) : canonical_route_located =
+  (* KRD-29 ownership law: a parameter block lowers ONLY through the
+     parameter-aware route. Without this, a params program shaped like a
+     flagship/family/minting program could be owned by a route that cannot
+     carry the declaration and would compile with the parameters silently
+     dropped — the FL-W2 "silently ignored" defect class. *)
+  if Syntax.declared_params program <> None then `Value_view
+  else
   match Semantic_specialization.classify program with
   | Some Semantic_specialization.Fc01 -> `Fc01
   | Some Semantic_specialization.Fc03 -> `Fc03
@@ -2234,6 +2242,10 @@ let canonical_route_unguarded ?(path = "") ?(source = "")
             | Error default_error -> raise_typed default_error))
 
 let canonical_route_raw (program : Syntax.program) : canonical_route =
+  (* KRD-29 ownership law, as {!canonical_route_unguarded}: a parameter
+     block claims the value-view route. *)
+  if Syntax.declared_params program <> None then `Value_view
+  else
   match Semantic_specialization.classify program with
   | Some Semantic_specialization.Fc01 -> `Fc01
   | Some Semantic_specialization.Fc03 -> `Fc03
@@ -2302,7 +2314,8 @@ let resolve_vector_mode ~refuse ?residual_mode
 let compile_without_header_impl ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto)
-    ?(located_diagnostics = false) ?output_file ?program (src : string) :
+    ?(located_diagnostics = false) ?output_file
+    ?(params_sidecar : (string * string) option) ?program (src : string) :
     Compile.compile_outcome =
   let output_file = Option.value output_file ~default:(path ^ ".uplc") in
   let core_spec_fc01 (specialization : Fc01_live.specialization) :
@@ -2528,7 +2541,16 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
            [attempt_hinted_*], and exact FC01/FC05 graphs are not family
            (datum paid-fold / datum dispatch). Skipping family here used
            to turn a renamed signer threshold into KARD-E2213. *)
-        match family_policy_recognition_of program with
+        (* KRD-29: a parameter block is never a family policy — the family
+           recogniser cannot carry the declaration, so recognizing one would
+           compile with the parameters silently dropped. Params programs fall
+           straight to the canonical dispatch below, whose route law sends
+           them to the parameter-aware value-view route. *)
+        let recognized_family =
+          if Syntax.declared_params program <> None then None
+          else family_policy_recognition_of program
+        in
+        match recognized_family with
          | Some ({ legs; _ } as family) when legs.Family_policy.dispatch <> None -> (
              (* FC05: the two-arm redeemer-action dispatch. The recogniser owns
                 this shape alone (every other leg field is empty when the
@@ -2910,8 +2932,10 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
          | `Value_view ->
           (* WO-VK: checked TxInfo value views fuse to one residual of
              no-cap ledger walks. Views read TxInfo only, so there is no
-             declared-purpose leg to mismatch here. *)
-          (match Value_view.compile ~path ~source:src program with
+             declared-purpose leg to mismatch here. KRD-29: the parameter
+             block (when present) becomes the program's leading entry
+             binders, valued from the deployment sidecar per SUB-PARAM-1. *)
+          (match Value_view.compile ?params_sidecar ~path ~source:src program with
            | Error error ->
                if located_diagnostics then
                  raise_typed ~origin:Diagnostic.Lowering error
@@ -2931,20 +2955,36 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
          ownership. *)
       (match route_control with
        | Expected `Fc01 ->
+           if Syntax.declared_params program <> None then
+             (* KRD-29: the flagship plans cannot carry a parameter block —
+                refuse rather than lower one with the declaration dropped. *)
+             refuse (route_miss ~first_statement)
+           else
            (match fc01_specialization with
             | None -> refuse (route_miss ~first_statement)
             | Some specialization ->
                 compile_owned_fc01 ~first_statement:first_statement program
                   specialization)
        | Expected `Fc03 ->
-           compile_owned_fc03 ~first_statement:first_statement program
+           if Syntax.declared_params program <> None then
+             refuse (route_miss ~first_statement)
+           else compile_owned_fc03 ~first_statement:first_statement program
        | Expected `Fc05 ->
+           if Syntax.declared_params program <> None then
+             refuse (route_miss ~first_statement)
+           else
            (match fc05_specialization with
             | None -> refuse (route_miss ~first_statement)
             | Some specialization ->
                 compile_owned_fc05 ~first_statement:first_statement program
                   specialization)
        | Auto ->
+           if Syntax.declared_params program <> None then
+             (* KRD-29: the coarse flagship hints cannot carry a parameter
+                block either; the fallback's route law sends the program to
+                the parameter-aware route. *)
+             compile_fallback ()
+           else
            (match Semantic_specialization.classify_coarse program with
             | Some Semantic_specialization.Fc01 ->
                 (match fc01_specialization with
@@ -3005,10 +3045,11 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
 (** Public headerless compile — unchanged signature. *)
 let compile_without_header ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode (src : string) :
+    ?fc05_specialization ?residual_mode
+    ?(params_sidecar : (string * string) option) (src : string) :
     Compile.compile_outcome =
   compile_without_header_impl ~name ~path ?fc01_specialization
-    ?fc05_specialization ?residual_mode ~route_control:Auto src
+    ?fc05_specialization ?residual_mode ?params_sidecar ~route_control:Auto src
 
 (** Shared compilation body. Owned parse/check/lowering failures raise
     {!Typed.Refuse} with a structural {!Typed.error}. [compile_auto] rewrites
@@ -3023,7 +3064,7 @@ let compile_without_header ?(name = "Karda-surface-residual")
 let compile_body ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto) ?output_file
-    (src : string) : Compile.compile_outcome =
+    ?params_sidecar (src : string) : Compile.compile_outcome =
   let expected = match route_control with Expected _ -> true | Auto -> false in
   (* WO-QR-karda route landing: a source using the locked-surface spellings
      (the q-shaped module form) owns the locked route.  The gate is per-form
@@ -3064,18 +3105,20 @@ let compile_body ?(name = "Karda-surface-residual")
               Script_argument.compile ~path split)
       | Ok None ->
           compile_without_header_impl ~name ~path ?fc01_specialization
-            ?fc05_specialization ?residual_mode ?output_file ~route_control src)
+            ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
+            ~route_control src)
 
 let compile_auto ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
-    ?fc05_specialization ?residual_mode (src : string) :
+    ?fc05_specialization ?residual_mode
+    ?(params_sidecar : (string * string) option) (src : string) :
     Compile.compile_outcome =
   match Migration.detect src with
   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
   | None -> (
       try
         compile_body ~name ~path ?fc01_specialization ?fc05_specialization
-          ?residual_mode ~route_control:Auto src
+          ?residual_mode ?params_sidecar ~route_control:Auto src
       with
       | Typed.Refuse error ->
           let legacy =
@@ -3087,6 +3130,15 @@ let compile_auto ?(name = "Karda-surface-residual")
           raise (Invalid_argument legacy)
       | Structured_refuse.Controlled error ->
           Structured_refuse.raise_invalid_argument error)
+
+(** Whether the source declares a KRD-29 parameter block. Route-honesty helper
+    for the CLI verbs that cannot value parameters ([eval] / [cost] / the
+    public compile profile): a parse failure is [false] — the source's own
+    error surfaces on its normal route. *)
+let source_declares_params (src : string) : bool =
+  match Syntax.parse src with
+  | Ok program -> Syntax.declared_params program <> None
+  | Error _ -> false
 
 (** Bridge the private located narrowing value into Constr_case's public API. *)
 let narrowing_split_of_impl (split : Narrowing_impl.split) : Narrowing.split =
@@ -3142,12 +3194,13 @@ let located_typed_outcome ~path ?(origin = Diagnostic.Typing)
     stay native; canonical refusals retain their structural Typed error. *)
 let compile_without_header_located ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
-    ?residual_mode ?output_file (src : string) : Compile.compile_outcome =
+    ?residual_mode ?output_file ?(params_sidecar : (string * string) option)
+    (src : string) : Compile.compile_outcome =
   let canonical program =
     try
       compile_without_header_impl ~name ~path ?fc01_specialization
-        ?fc05_specialization ?residual_mode ?output_file ~route_control:Auto
-        ~located_diagnostics:true ~program src
+        ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
+        ~route_control:Auto ~located_diagnostics:true ~program src
     with
     | Typed.Refuse error -> located_typed_outcome ~path error
     | Structured_refuse.Controlled error ->
@@ -3230,7 +3283,8 @@ let empty_assert_hit (src : string) (hit : Migration.hit) : bool =
     error is projected through the legacy Invalid_argument API. *)
 let compile_located_common ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
-    ?residual_mode ?output_file (src : string) : Compile.compile_outcome =
+    ?residual_mode ?output_file ?(params_sidecar : (string * string) option)
+    (src : string) : Compile.compile_outcome =
   try
     (match Migration.detect src with
      | Some hit when empty_assert_hit src hit -> ()
@@ -3269,7 +3323,8 @@ let compile_located_common ?(name = "Karda-surface-residual")
             Script_argument_impl.compile_from_structured ~path structured
         | None ->
             compile_without_header_located ~name ~path ?fc01_specialization
-              ?fc05_specialization ?residual_mode ?output_file src)
+              ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
+              src)
   with Structured_refuse.Controlled error ->
     Structured_refuse.outcome ~path error
 

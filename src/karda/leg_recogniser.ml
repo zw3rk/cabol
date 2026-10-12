@@ -46,7 +46,8 @@ let collect_bindings (program : S.program) =
     (fun (statement : S.statement S.located) ->
       match statement.S.node with
       | S.Binding binding -> Some (binding.S.name.S.node, binding.S.value)
-      | S.Purpose _ | S.Require _ | S.Require_always_accept _ -> None)
+      | S.Purpose _ | S.Params _ | S.Require _ | S.Require_always_accept _ ->
+        None)
     program
 
 (* The route's one terminal require: exactly one require statement, and it
@@ -60,7 +61,8 @@ let terminal_require ~(refuse : Typed.error -> 'a) ~code
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Require _ -> true
-        | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> false)
+        | S.Purpose _ | S.Params _ | S.Binding _
+        | S.Require_always_accept _ -> false)
       program
   in
   match requires with
@@ -85,7 +87,8 @@ let terminal_require ~(refuse : Typed.error -> 'a) ~code
       then
         match terminal.S.node with
         | S.Require require -> require.S.predicate
-        | S.Purpose _ | S.Binding _ | S.Require_always_accept _ ->
+        | S.Purpose _ | S.Params _ | S.Binding _
+        | S.Require_always_accept _ ->
             (* Unreachable: the filter above only keeps [Require]. *)
             refuse
               (error ~code:"KARD-E2019" ~span:terminal.S.span

@@ -1093,7 +1093,9 @@ let eval_checked_program_result environment program =
            Some
              (binding.Typed.source_binding.Syntax.node.name.Syntax.node,
               binding.Typed.value)
-       | Typed.Checked_require _ | Typed.Checked_require_always_accept _ -> None)
+       | Typed.Checked_require _
+       | Typed.Checked_require_always_accept _
+       | Typed.Checked_params _ -> None)
       program
   in
   let memo = { entries = [] } in
@@ -1124,6 +1126,16 @@ let eval_checked_program_result environment program =
         else
           (* the policy imposes nothing, so every environment satisfies it *)
           Ok { bindings = List.rev results; decision = Accepted }
+    | Typed.Checked_params names :: _ ->
+        (* The host teaching evaluator has no sidecar: a declared parameter
+           has no host value, so the program is not host-evaluable. The
+           value-view route refuses it earlier; this arm keeps the matcher
+           total and the refusal named. *)
+        Error
+          { code = "KARD-E2213";
+            span = (List.hd names).Syntax.span;
+            message =
+              "declared script parameters have no host-evaluator value; the                value-view route lowers them through the deployment sidecar" }
     | Typed.Checked_require require :: rest ->
         if rest <> [] then
           fail_at require.predicate.source "KARD-E2205"

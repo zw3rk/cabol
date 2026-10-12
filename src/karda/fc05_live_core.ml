@@ -189,6 +189,7 @@ let extract_action_tags checked =
     | T.Checked_binding binding :: _ -> binding.source_binding.S.span
     | T.Checked_require require :: _ -> require.source_require.S.span
     | T.Checked_require_always_accept message :: _ -> message.S.span
+    | T.Checked_params names :: _ -> (List.hd names).S.span
     | [] -> point
   in
   match extract_action_literal ~span ~name:"claim_action" ~expected:"CLAIM"

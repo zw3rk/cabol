@@ -71,8 +71,8 @@ let first_span = function
   | first :: rest ->
       let statement_span statement =
         match statement.S.node with
-        | S.Purpose _ | S.Binding _ | S.Require _ | S.Require_always_accept _ ->
-            statement.S.span
+        | S.Purpose _ | S.Params _ | S.Binding _ | S.Require _
+        | S.Require_always_accept _ -> statement.S.span
       in
       let first_span = statement_span first in
       List.fold_left
@@ -247,6 +247,7 @@ let source_map_locs ~path (checked : checked_plan) =
           | T.Checked_binding binding -> binding.source_binding.S.span
           | T.Checked_require require -> require.source_require.S.span
           | T.Checked_require_always_accept message -> message.S.span
+          | T.Checked_params names -> (List.hd names).S.span
         in
         locations ((name, full_source_loc ~path span) :: acc) names statements
   in

@@ -166,6 +166,7 @@ let validate_checked_plan (checked : T.checked_program) =
         | T.Checked_binding binding -> binding.source_binding.span
         | T.Checked_require require -> require.source_require.span
         | T.Checked_require_always_accept message -> message.span
+        | T.Checked_params names -> (List.hd names).span
       in
       bad span "output mask plan requires exactly four bindings in canonical order"
   | [] ->

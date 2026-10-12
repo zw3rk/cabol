@@ -27,6 +27,11 @@ type node =
   | Value_view of Typed.resolved_view
       (** A checked TxInfo value view. Lowered only by the value-view route;
           the host IR evaluator refuses it. *)
+  | Param of string
+      (** KRD-29: a declared script parameter. Lowered only by the value-view
+          route, as the program's LEADING entry binder (the compile-time
+          sidecar application substitutes it); the host IR evaluator refuses
+          it. *)
   | Boolean_and of operation * operation
   | Boolean_or of operation * operation
   | Require of string * operation

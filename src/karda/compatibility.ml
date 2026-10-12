@@ -224,6 +224,7 @@ let rec visit_expr state (checked : Typed.checked_expr) =
   | Typed.Checked_boolean_or (left, right) ->
       visit_expr (visit_expr state left) right
   | Typed.Checked_value_view _ -> state
+  | Typed.Checked_param _ -> state
   | Typed.Checked_string_literal _
   | Typed.Checked_integer_literal _
   | Typed.Checked_name _
@@ -239,6 +240,9 @@ let of_checked_program checked =
         | Typed.Checked_require require -> visit_expr state require.Typed.predicate
         | Typed.Checked_require_always_accept _ ->
             (* the enrolled policy states no expression to visit *)
+            state
+        | Typed.Checked_params _ ->
+            (* the parameter block declares; it states no expression *)
             state)
       state checked
   in

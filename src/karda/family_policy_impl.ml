@@ -365,7 +365,7 @@ let program_datum_fields (program : S.program) =
       match statement.S.node with
       | S.Binding { value; _ } -> collect_expr_datum_fields acc value
       | S.Require { predicate; _ } -> collect_expr_datum_fields acc predicate
-      | S.Purpose _ | S.Require_always_accept _ -> acc)
+      | S.Purpose _ | S.Params _ | S.Require_always_accept _ -> acc)
     [] program
 
 (** [datum.<field> in tx.signatories] -- scalar membership with the needle
@@ -573,7 +573,8 @@ let recognise_located (program : S.program) : recognition option =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Binding { name; value } -> Some (name.S.node, value)
-        | S.Purpose _ | S.Require _ | S.Require_always_accept _ -> None)
+        | S.Purpose _ | S.Params _ | S.Require _ | S.Require_always_accept _ ->
+          None)
       program
   in
   let fuel = List.length env + 1 in
@@ -595,7 +596,7 @@ let recognise_located (program : S.program) : recognition option =
     when List.for_all
            (fun (s : S.statement S.located) ->
              match s.S.node with
-             | S.Binding _ | S.Purpose _ -> true
+             | S.Binding _ | S.Purpose _ | S.Params _ -> true
              | S.Require _ | S.Require_always_accept _ -> false)
            earlier -> (
       (* The FC05 shape first: a two-arm redeemer-action dispatch. Tried

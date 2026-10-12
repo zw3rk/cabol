@@ -182,6 +182,7 @@ let validate_checked_plan (checked : T.checked_program) =
         | T.Checked_binding binding -> binding.source_binding.S.span
         | T.Checked_require require -> require.source_require.S.span
         | T.Checked_require_always_accept message -> message.S.span
+        | T.Checked_params names -> (List.hd names).S.span
       in
       fail span "FC01 plan requires exactly eight bindings and one terminal require"
   | [] ->

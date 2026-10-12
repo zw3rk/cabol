@@ -164,6 +164,14 @@ type atom = {
 and arith =
   | ALit of Z.t
   | AView of T.resolved_view * S.span
+  | AParam of string * S.span
+      (** KRD-29: a declared script parameter (its [params:`name] entry) — a
+          RUNTIME value, the applied sidecar Data read through unIData at
+          emission. Never folded, never a source literal: the deployment
+          sidecar substitutes the binder at compile time (SUB-PARAM-1), so
+          the same source compiles to different instances per sidecar. A
+          sidecar value that is not integer Data fails the read fail-closed
+          at the CEK. *)
   | AMul of arith * arith * S.span
   | ADiv of arith * arith * S.span
   | AMod of arith * arith * S.span
@@ -225,7 +233,7 @@ let mentions (program : S.program) =
       match statement.S.node with
       | S.Binding binding -> expr_mentions_view binding.value
       | S.Require require -> expr_mentions_view require.predicate
-      | S.Purpose _ | S.Require_always_accept _ -> false)
+      | S.Purpose _ | S.Params _ | S.Require_always_accept _ -> false)
     program
 
 (* ------------------------------------------------------------------ *)
@@ -264,6 +272,7 @@ let rec arith_of env (op : I.operation) : (arith, T.error) result =
           make_error code_not_comparison (I.span op)
             "a tx[...] view compares against an integer literal (or a name bound to one); this bound is neither")
   | I.Value_view view -> Ok (AView (view, I.span op))
+  | I.Param name -> Ok (AParam (name, I.span op))
   | I.Arith (T.Mul, left, right) ->
       (match arith_of env left, arith_of env right with
        | Ok left, Ok right -> Ok (AMul (left, right, I.span op))
@@ -305,6 +314,7 @@ let rec fold_arith (a : arith) : arith =
 let rec arith_mentions_view = function
   | ALit _ -> false
   | AView _ -> true
+  | AParam _ -> false
   | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) ->
       arith_mentions_view x || arith_mentions_view y
 
@@ -313,6 +323,7 @@ let rec arith_views (a : arith) : T.resolved_view list =
   match a with
   | ALit _ -> []
   | AView (view, _) -> [ view ]
+  | AParam _ -> []
   | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) ->
       arith_views x @ arith_views y
 
@@ -348,7 +359,7 @@ let rec domain_refusal (span : S.span) (a : arith) : T.error option =
                outside the host integer domain; a view comparison's \
                constant bounds narrow to host ints, so it is refused here"
               (Z.to_string n) }
-  | ALit _ | AView _ -> None
+  | ALit _ | AView _ | AParam _ -> None
   | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) -> (
       match domain_refusal span x with
       | Some _ as refusal -> refusal
@@ -1514,6 +1525,15 @@ let build_program ~(path : string) ~(require_message : string)
            out-of-domain constants, so this emits a narrowed constant. *)
         let v = H.fresh_var "vv_arith_lit" in
         C.TLet (v, C.TValue (C.VInteger n), k v)
+    | AParam (name, param_span) ->
+        (* KRD-29: the parameter IS the leading entry binder of the CPS
+           program (the applied sidecar Data substitutes it pre-optimize,
+           SUB-PARAM-1); the comparison reads it through unIData. A sidecar
+           value that is not integer Data fails the read at the CEK — the
+           transaction rejects, it never guesses (fail-closed). *)
+        let v = H.fresh_var "vv_param_int" in
+        locate param_span
+          (H.bind_primop C.PUnIData [ C.TVar name ] v (k v))
     | AView (view, view_span) ->
         locate view_span (view_amount ~own view ~bind:k)
     | AMul (x, y, span) ->
@@ -1696,6 +1716,7 @@ let build_program ~(path : string) ~(require_message : string)
     match a with
     | ALit _ -> false
     | AView (view, _) -> view_mentions_own view
+    | AParam _ -> false
     | AMul (x, y, _) | ADiv (x, y, _) | AMod (x, y, _) ->
         arith_mentions_own x || arith_mentions_own y
   in
@@ -1720,8 +1741,78 @@ let build_program ~(path : string) ~(require_message : string)
 (* Compile                                                             *)
 (* ------------------------------------------------------------------ *)
 
-let compile ~(path : string) ~(source : string) (program : S.program) :
+(** Compile a fused value-view program.
+
+    Without a parameter block this is the pre-KRD-29 route byte-for-byte
+    ([params ["ctx"]], no [script_params] in the config). With a block, the
+    declared names become the program's LEADING entry binders (the instance
+    keeps exactly [ctx] after application — SUB-PARAM-1's binder-order law)
+    and the deployment sidecar supplies their values:
+
+    - [params_sidecar] given — [Apply_params.parse_and_bind] matches the
+      sidecar against the declaration (unknown/missing/duplicate/
+      out-of-order names and count mismatches are the P0 BE-PARAM located
+      errors, carried as the outcome's diagnostics with their sidecar
+      positions); a bound sidecar emits the APPLIED instance, the only
+      deployable artifact, hash-after-apply.
+    - no sidecar — the declared-unvalued AUDIT posture: the full curried
+      form plus the backend's [BE-PARAM-AUDIT] warning that it is not
+      deployable. Never a silent plain compile. *)
+let compile ?(params_sidecar : (string * string) option)
+    ~(path : string) ~(source : string) (program : S.program) :
     (Compile.compile_outcome, T.error) result =
+  let declared_params =
+    match S.declared_params program with
+    | None -> []
+    | Some names -> List.map (fun (n : string S.located) -> n.node) names
+  in
+  let finish ~(script_params : Backend_config.script_param list) pred message
+      require_span =
+    let body =
+      build_program ~path ~require_message:message ~require_span pred
+    in
+    let cps_program =
+      Cps_builder.program ~name:"karda-value-view"
+        ~params:(declared_params @ [ "ctx" ]) ~body ()
+    in
+    let purpose =
+      match S.declared_purpose program with
+      | Some (purpose, _) -> Some purpose
+      | None -> Some Cabol_kernel.Script_context.Spending
+    in
+    let input : Backend_input.t =
+      { Backend_input.program = cps_program;
+        source_files = [ { Backend_input.path; content = Some source } ];
+        field_strategy = Backend_input.No_fields;
+        language_id = "karda";
+        language_version = "0.0.0";
+        purpose;
+        source_map_locs = None }
+    in
+    let config =
+      let c = Backend_config.default () in
+      { c with
+        Backend_config.language_id = "karda";
+        language_version = "0.0.0";
+        compiler_version = "karda-value-view";
+        deterministic_seed = "karda-value-view";
+        residual_mode = Some Arts.Residual;
+        emit_source_map = true;
+        script_params }
+    in
+    let outcome = Compile.compile_from_cps config input in
+    match outcome.artifacts with
+    | None ->
+        let backend_message =
+          String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics)
+        in
+        make_error code_backend require_span
+          (if backend_message = "" then
+             "value-view backend produced no artifact"
+           else backend_message)
+    | Some _ -> Ok outcome
+  in
   match T.check_program program with
   | Error _ as e -> e
   | Ok checked -> (
@@ -1731,49 +1822,38 @@ let compile ~(path : string) ~(source : string) (program : S.program) :
           match fuse_plan plan with
           | Error _ as e -> e
           | Ok (pred, message, require_span) ->
-              let body =
-                build_program ~path ~require_message:message
-                  ~require_span pred
-              in
-              let cps_program =
-                Cps_builder.program ~name:"karda-value-view"
-                  ~params:[ "ctx" ] ~body ()
-              in
-              let purpose =
-                match S.declared_purpose program with
-                | Some (purpose, _) -> Some purpose
-                | None -> Some Cabol_kernel.Script_context.Spending
-              in
-              let input : Backend_input.t =
-                { Backend_input.program = cps_program;
-                  source_files = [ { Backend_input.path; content = Some source } ];
-                  field_strategy = Backend_input.No_fields;
-                  language_id = "karda";
-                  language_version = "0.0.0";
-                  purpose;
-                  source_map_locs = None }
-              in
-              let config =
-                let c = Backend_config.default () in
-                { c with
-                  Backend_config.language_id = "karda";
-                  language_version = "0.0.0";
-                  compiler_version = "karda-value-view";
-                  deterministic_seed = "karda-value-view";
-                  residual_mode = Some Arts.Residual;
-                  emit_source_map = true }
-              in
-              let outcome = Compile.compile_from_cps config input in
-              match outcome.artifacts with
-              | None ->
-                  let backend_message =
-                    String.concat "; "
-                      (List.map Cabol_backend.Diagnostic.to_string
-                         outcome.diagnostics)
-                  in
-                  make_error code_backend require_span
-                    (if backend_message = "" then
-                       "value-view backend produced no artifact"
-                     else backend_message)
-              | Some _ -> Ok outcome))
+              if declared_params = [] then
+                (* No declaration: the pre-KRD-29 route, byte-identical
+                   (script_params = [] is the substrate's plain-compile
+                   identity). *)
+                finish
+                  ~script_params:(Backend_config.default ()).script_params
+                  pred message require_span
+              else
+                match params_sidecar with
+                | Some (sidecar_path, sidecar_text) -> (
+                    match
+                      Cabol_backend.Apply_params.parse_and_bind
+                        ~declared:declared_params
+                        ~path:sidecar_path ~text:sidecar_text
+                    with
+                    | Error diags ->
+                        (* Sidecar refusal: the P0 BE-PARAM codes with their
+                           own sidecar locations, as the outcome's
+                           diagnostics. No artifact — a mismatched deployment
+                           file never compiles to anything. *)
+                        Ok { Compile.artifacts = None; diagnostics = diags }
+                    | Ok script_params ->
+                        finish ~script_params pred message require_span)
+                | None ->
+                    (* Declared but unvalued: the curried AUDIT form plus the
+                       backend's BE-PARAM-AUDIT warning (not deployable) —
+                       SUB-PARAM-1's declared-unvalued posture. *)
+                    let script_params =
+                      List.map
+                        (fun name ->
+                          { Backend_config.sp_name = name; sp_data = None })
+                        declared_params
+                    in
+                    finish ~script_params pred message require_span))
 
