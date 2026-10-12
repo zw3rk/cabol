@@ -5520,7 +5520,10 @@ let generate_v3_preamble ctx (purpose : program_purpose)
   in
 
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
-     selected purpose tag and exact field count before decoding its fields. *)
+     selected purpose tag and exact field count before decoding its fields.
+     Every arm also binds [datum_var] — the declared payload child — to the
+     positional payload, so declared grandchildren resolve under every
+     purpose (M3; the M4 walker generalizes this to all children). *)
   let with_scriptinfo body =
     match lowering with
     | Spending ->
@@ -5565,7 +5568,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                    "v3_mint_currency_valid"
                    (TIf (TVar "v3_mint_currency_valid",
                       (TLet ("CURRENT-POLICY-ID",
-                         TVar "v3_mint_currency_roundtrip", body)),
+                         TVar "v3_mint_currency_roundtrip",
+                         (* Positional payload: re-extract field 0
+                            structurally (an alias would inline into
+                            TSelect roots the backend cannot resolve). *)
+                         bind_primop PHeadList
+                           [TVar "v3_mint_fields"] datum_var body)),
                       TError "S-02A: invalid Minting currency symbol payload"))))))
     | Certifying ->
       (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
@@ -5592,7 +5600,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                    "v3_cert_idx_valid"
                    (TIf (TVar "v3_cert_idx_valid",
                       (TLet ("CURRENT-CERT-INDEX",
-                         TVar "v3_cert_idx", body)),
+                         TVar "v3_cert_idx",
+                         (* Positional payload: field 1, structurally. *)
+                         bind_primop PTailList [TVar "v3_cert_fields"]
+                           "v3_cert_datum_tail"
+                           (bind_primop PHeadList
+                              [TVar "v3_cert_datum_tail"] datum_var body))),
                       TError "S-02A: invalid Certifying certificate index payload"))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
@@ -5606,7 +5619,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~body:(H.validate_exact_list_with_fields
           ~from_var:"v3_rew_fields" ~expected:1
           ~fields:[(0, "CURRENT-STAKE-CRED")]
-          ~reject:"S-02A: invalid Rewarding ScriptInfo arity" body)
+          ~reject:"S-02A: invalid Rewarding ScriptInfo arity"
+          (bind_primop PHeadList [TVar "v3_rew_fields"] datum_var body))
     | Voting ->
       (* VotingScript = Constr 4 [Voter]
          Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
@@ -5619,7 +5633,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~body:(H.validate_exact_list_with_fields
           ~from_var:"v3_vote_fields" ~expected:1
           ~fields:[(0, "CURRENT-VOTER")]
-          ~reject:"S-02A: invalid Voting ScriptInfo arity" body)
+          ~reject:"S-02A: invalid Voting ScriptInfo arity"
+          (bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body))
     | Proposing ->
       (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
          Validate the index's integer Data roundtrip, then bind
@@ -5645,7 +5660,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                    "v3_prop_idx_valid"
                    (TIf (TVar "v3_prop_idx_valid",
                       (TLet ("CURRENT-PROPOSAL-INDEX",
-                         TVar "v3_prop_idx", body)),
+                         TVar "v3_prop_idx",
+                         (* Positional payload: field 1, structurally. *)
+                         bind_primop PTailList [TVar "v3_prop_fields"]
+                           "v3_prop_datum_tail"
+                           (bind_primop PHeadList
+                              [TVar "v3_prop_datum_tail"] datum_var body))),
                       TError "S-02A: invalid Proposing proposal index payload"))))))
   in
 
