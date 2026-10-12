@@ -357,3 +357,67 @@ C-5 `ebde17cd4`). Eight tests added to `test/test_ep_purpose.ml` (32 to 40).
   ambiguous (same rule as the bare name); no ambiguity diagnostic.
 - Not touched: exact arity below the script-info group, leaf length checks,
   and the `IS NOT OMITTED` dominance rule (listed by the controller).
+
+## Fix-up verified (controller: Claude Opus 5.5, 2026-10-13, at `e982fe014`)
+
+Mode: HARDEN for this review. Result: all five defects are fixed. I found no
+new defect. The branch has 42 commits on `5fe1d6bcd`, all signed; the
+worktree is clean. Not merged.
+
+Evidence is mine unless marked. Compiler: the lane build at `ebde17cd4` (the
+last code commit). Verdicts: the `pluc` evaluator.
+
+| Defect | Check | Result |
+|---|---|---|
+| C-1 | `TX-ID` / `TX-INDEX` qualified by `SPENDING-REF`, `SPENDING-INFO`, `SCRIPT-CONTEXT` or the full chain | same bytes as the bare name; accept on a match, reject on no match |
+| C-1 | `TX-ID OF VESTING-DATUM`, `DEADLINE OF SPENDING-REF` | compile error with file, line and column |
+| C-2 | 116 older-text non-spending programs against the base compiler | 116 same bytes, 0 differ |
+| C-2 | 23 example pairs, `git diff 5fe1d6bcd` | empty |
+| C-3 | one or three children under `TAG SPENDING`; two under `TAG MINTING` | `PURP006` at the tag |
+| C-3 | `FILLER` + optional datum; one child under `TAG MINTING`; no children | compile; verdicts as the design states |
+| C-4 | `Constr 1 [I 0]` as the datum Maybe, at `-O 0`, default and `-O 3`, item read or not read | reject (before: accept) |
+| C-5 | `ctx`, `CTX`, `v3txInfo`, `v3redeemer` in a no-purpose program | compile error with file, line and column |
+| C-5 | a no-purpose program that declares its own `CTX` and `V3-LIMIT` | compiles; verdict follows its own values |
+
+No regression found:
+
+- Fixture copy: all verdict rows (6 purposes, 13 malformed envelopes per
+  purpose, 14 datum and reference shapes) equal the rows before the fix-up.
+  Cost on the accepting path is unchanged (25,030,723 CPU, 89,504 mem).
+- 375 programs that had base bytes at the lane head: 373 still have them. The
+  other two are `test/contracts/nested_fields_test.cabol` and
+  `optimization_test.cabol` (see below). The 6 no-purpose programs: same
+  bytes as at the lane head.
+- Corpus (153 files; CU-229 not run): no file went from compiling to failing.
+  137 compile (134 before): CU-050, CU-056 and CU-132 are new. 96 files
+  changed bytes: 95 have `OPTIONAL` under a purpose tag (C-4), and CU-063 has
+  qualified reads (C-1). On 18 contexts per changed file, lane head against
+  fix: 1,726 of 1,728 pairs are equal in verdict and in cost. The two that
+  differ are CU-011 on a malformed Nothing (accept to reject, as C-4 wants)
+  and its cost on a valid Nothing (+390,482 CPU, +1,533 mem). Limit: the
+  standard context reaches an accepting path in only 7 of the 96 files.
+- Golden UPLC gate: 9 pass, 88 fail, 18 skip; the same result per file as at
+  the lane head. Locked fixture: `cabol parse` exit 0, `cabol compile` gives
+  `PURP001` and `PURP002` as before.
+- Tests: I ran `test_ep_purpose` (40 tests), `test_features` (44) and
+  `test_qr_route_landing` (26): all OK. The two edited existing tests gained
+  one `FILLER` line each; no assertion changed. Full suite: from the agent's
+  dune log of 02:40, after the last code commit: 62 suites OK, 1 FAILED (the
+  Blaster Lean source pin, which predates the lane), 2,337 tests. I did not
+  run the full suite again.
+
+For the user (new with the fix-up):
+
+- **C-1 also corrects older text.** A read such as `AMOUNT OF BACKUP`, where
+  `BACKUP` is a group below the 01 level, did not resolve at base.
+  `nested_fields_test.cabol` from the base compiler rejects every datum; from
+  the fixed compiler it gives the right verdict on four datums. I did not
+  evaluate `optimization_test.cabol`. CU-063 rejects every input by design.
+- **`PURP006` is a new diagnostic code** (child count of a purpose-tagged
+  script-info group). It follows the locked design; no corpus file triggers it.
+- CU-050, CU-056 and CU-132 compile now. Nobody evaluated their scripts.
+- An ambiguous qualification takes the first matching declaration without a
+  diagnostic. The bare name has the same rule.
+- An undeclared name in a no-purpose program that is not ledger-shaped gives
+  `[BE-CPS-WF] Free variable in CPS (compiler bug)`. The base compiler gives
+  the same message.
