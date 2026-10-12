@@ -166,3 +166,75 @@ Findings:
 
 The probe is `test/adabasic/review_probe/` (untracked). Turn its cases into
 tests when you fix A-1 and A-2, then delete the directory.
+
+## Review of the second run (controller: Claude Opus 5.5, 2026-10-12, at 049d1eba8)
+
+This section does not count toward the report's line limit.
+
+Result: A-1, A-2 and A-5 are fixed. M4 holds as the work order defines it,
+with two small gaps (B-3, B-4). M5 keeps the locked spelling and some
+comments; its check is not met (B-1) and it drops comments silently (B-2).
+
+Checked by the reviewer (not taken from the report above):
+- Lane test command on the signed head: exit 1, 82 suites OK, 1 FAILED,
+  1,075 tests. The one failure is still
+  `a4g-fc05-residual:12:source map references` (predates the lane).
+- Corpus and fixture, 155 files: the `check` and `compile` rows are
+  identical to the rows of the first review (47 and 47).
+- The 33 other `.abas` files under `examples/` and `test/`, lane head
+  against the integration build: 31 have the same exit codes, and the 17
+  that compile on both give identical UPLC. The two differences are
+  intended: `examples/adabasic/always_accept.abas` (migrated to no purpose)
+  and the locked fixture (compiles now).
+- Write list respected. No locked fixture changed.
+- A-1, by evaluation: the time lock under each of the six named purposes
+  accepts only its own purpose and only when the bound is met; under ANY it
+  accepts all six. A script info with one more field rejects.
+- A-2, by evaluation: the time lock (all seven forms), the lone ACCEPT under
+  SPENDING, MINTING and ANY, and the fixture reject a context with four or
+  two fields, a context with tag 1, and a TxInfo with 17 fields, 15 fields
+  or tag 1. The older port gives the same ten verdicts as the fixture.
+- Changed assertions in older tests: one pin flipped on request (an empty
+  `MINTING CONTEXT` ACCEPT compiles and is gated; it was `ABAS-E2402`), and
+  two interface digests were re-pinned for additive fields.
+- M4, by reading: the checker finds intrinsics and fields through
+  `Basic_plutus_v3.find_intrinsic` / `find_field`, and
+  `Basic_purpose_read` takes each requirement from the same table. The
+  name lists are gone from `basic_check.ml` and `basic_check_intrinsic.ml`.
+- M5, by `adabasic format`: a formatted source compiles to the same UPLC as
+  its source, and formatting twice gives the same text.
+
+Findings:
+- **B-1 (M5 check not met):** `format` of the locked fixture is not the
+  fixture. It drops the three blank lines and prints two spaces where the
+  fixture has four. The check is "formatting the locked fixture gives back
+  the fixture", byte for byte.
+- **B-2 (M5, text is lost):** `format` exits 0 and drops comments. A probe
+  with 13 comments keeps 4. Dropped: the file header comment, a comment
+  after `TARGET`, before `VALIDATOR`, on the purpose line, before `ELSE`,
+  before `END IF`, before `END VALIDATOR`, before `END CONTRACT`, and after
+  `END CONTRACT`. Keep every comment. Where a comment cannot be placed,
+  refuse with a located diagnostic. Never drop one silently.
+- **B-3 (M4, the library text exists twice):** `basic_embedded_lib.ml`
+  holds a hand copy of `src/adabasic/lib/*.abas`. The build does not read
+  the `.abas` files, and nothing compares the two. Generate the embedded
+  text from the files with a dune rule.
+- **B-4 (M4, small):** nothing reads the declared parameter lists and
+  types. A wrong declaration goes unnoticed. Make the parameter count a
+  checked claim: for each declared intrinsic, a call with the declared
+  number of arguments does not get that intrinsic's arity error, and a call
+  with one more does.
+- **B-5 (small):** `adabasic format` on a `MODULE` file answers
+  `ABAS-CLI-LEGACY-RETIRE` ("legacy PROGRAM surface is retired"). The
+  message is wrong for a module. Say that `format` does not take a module.
+
+Recorded for the user, not for the fix-up:
+- A lone ACCEPT under REWARDING, CERTIFYING, VOTING or PROPOSING compiles
+  through the older route. Its UPLC is byte-identical to the integration
+  build, as the work order requires. That route checks the purpose, but it
+  accepts a context with four fields, a context with tag 1, and a TxInfo
+  with a wrong tag or field count. The same program under SPENDING and
+  MINTING is strict. A fix changes existing artifacts.
+- `format` prints a bare `REJECT` as `REJECT "reject"` (older behaviour).
+- A sibling `PlutusV3.abas` does not replace the shipped one. A `USES`
+  module does take a sibling file first.
