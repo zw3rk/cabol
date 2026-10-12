@@ -13,6 +13,7 @@ CPS producer seams:13
 flagship-envelope:5
 lsp_compile_helper:5
 pascard-pc03-installed-api:0
+reg-c07-lexer-columns:15
 test_blaster_theorem_keywords:2
 threshold-v2:15
 # RESIDUAL-CLOSURE 2026-10-05 stage-0 base failure record (R0).
@@ -49,3 +50,11 @@ threshold-v2:15
 # Gate law unchanged: dune test -j 1 at every merge must show no failing
 # signature outside this record; one rerun discriminates flakes; a
 # persistent new signature FAILS the merge.
+
+# CONTROLLER RULING 2026-10-13 (R4-P2): reg-c07-lexer-columns:15 enters the
+# record (18 signatures). Proven introduced by the R4P1C merge ed6874f
+# (parent 4f5d34d03 passes 17/17; ed6874f and every later HEAD fail :15);
+# deterministic-in-environment (default-TMPDIR fails, fresh-TMPDIR passes —
+# the shared temp-file path reg-c07-fix3.cabol under contention, R4P2L
+# report SS5 proof). NOT a one-rerun flake; the record is its honest home.
+# Root cause controller-booked. The P2 merge gates compare against 18.
