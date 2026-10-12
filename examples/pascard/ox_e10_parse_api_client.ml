@@ -110,10 +110,14 @@ let (_ :
       Cabol_backend.Compile.compile_outcome) =
   Pascard.compile_program_with_source_located
 
-(* Public compile remains the product surface. Parse is not installed. *)
+(* Public compile remains the product surface. Parse is not installed.
+   ?params_sidecar is the PAS-26 deployment sidecar (SUB-PARAM-1): values
+   ride Backend_config.script_params; the applied instance is the only
+   deployable artifact. *)
 let (_ :
       ?config:Cabol_backend.Backend_config.t ->
       ?purpose:Cabol_kernel.Script_context.purpose option ->
+      ?params_sidecar:string * string ->
       string ->
       Cabol_backend.Compile.compile_outcome) =
   Pascard.compile_source
