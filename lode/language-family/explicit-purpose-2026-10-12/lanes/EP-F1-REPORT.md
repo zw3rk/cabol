@@ -1,11 +1,11 @@
 ## Progress
 
 Status: IN PROGRESS
-Done: M1 (lib, schema checker, purposes); core+heads split (surface 1971);
-M2 typed program + lowering + compile/cost/map; 8 lower + 10 fixture
-tests green (older-port agreement on all); baseline unchanged; lane suite next.
-In work: M2 full lane suite + commit.
-Next: M3 primitives/lists/maps/library-clause families; M4 completeness.
+Done: M1; M2 typed program + lowering + compile/cost/map. M2 verified this
+run: lane suite green (exit 0), fixture check exit 0, corpus 140/14
+(CLOG-LC2-E-PARSE, same CU list). M3 design settled (see report).
+In work: M3 step 1: Locked_parse move + Locked_primitive + :- primitive.
+Next: list/map types; library clauses per family + tests; UPLC sizes; M4.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
 
