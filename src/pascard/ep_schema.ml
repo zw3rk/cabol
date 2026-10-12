@@ -1,0 +1,517 @@
+(* EP-PASCARD — the M4 context schema.
+
+   A unit environment becomes the context schema when the program's
+   context parameter names one of its records and that record has the
+   context shape: three fields whose first is a transaction record and
+   whose third is a script-info variant. [resolve] validates the whole
+   schema up front and resolves every name, tag, arity and index the
+   checker and lowering need; the numbers in the PlutusV3 unit text
+   are the single source of truth.
+
+   Two faults: [`Program] (the program's context member does not
+   resolve to a context shape; the checker reports E010) and [`Unit]
+   (the unit's schema content is broken; the checker reports E012).
+   Unit faults point into the unit file; program faults point at the
+   program's params. The M4 completion bar: no Plutus V3 tag, arity,
+   index or member name in OCaml outside this resolution. What stays
+   hardcoded is the locked vocabulary (PaymentKeyHash, PosixTime,
+   Data, Bytes, Integer, Boolean), the six purpose names (the kernel
+   ontology bridge in [Ep_units]), and the prim table ([Ep_prim]). *)
+
+type error_kind = [ `Program | `Unit ]
+
+type error = { kind : error_kind; message : string; at : Ep_syntax.span }
+
+type case_shape = {
+  case_name : string;
+  case_tag : int;
+  case_fields : (string * Ep_units.field_type) list;
+}
+
+type scalar_kind = K_bytes | K_int | K_bytes28 | K_data
+
+type interval = {
+  range_tag : int;
+  bound_tag : int;
+  finite_tag : int;
+  closed_tag : int;
+}
+
+type leg =
+  | Signed_by of { sigs_field : int }
+  | Starts_after of { range_field : int; interval : interval }
+
+type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
+
+type t = {
+  unit_name : string;
+  variant_name : string;
+  ctx_tag : int;
+  tx_field : int;
+  tx_field_name : string;
+  si_field : int;
+  si_field_name : string;
+  tx_name : string;
+  tx_tag : int;
+  tx_arity : int;
+  cases : case_shape list;
+  predicates : (string * predicate) list;
+}
+
+let canon = String.lowercase_ascii
+
+let find_named get_name xs name =
+  List.find_opt
+    (fun x -> String.equal (canon (get_name x)) (canon name))
+    xs
+
+let program_error at member what =
+  Error
+    {
+      kind = `Program;
+      message =
+        Printf.sprintf
+          "the context parameter must be a context record, not '%s' (%s)"
+          member what;
+      at;
+    }
+
+let unit_error at message = Error { kind = `Unit; message; at }
+
+let scalar_kind_of_scalar : Ep_units.scalar -> scalar_kind = function
+  | Ep_units.Bytes -> K_bytes
+  | Ep_units.Integer -> K_int
+  | Ep_units.Bytes28 -> K_bytes28
+  | Ep_units.Int -> K_int
+  | Ep_units.Data -> K_data
+
+let scalar_kind_of_field : Ep_units.field_type -> scalar_kind option =
+  function
+  | Ep_units.F_scalar s -> Some (scalar_kind_of_scalar s)
+  | _ -> None
+
+(* --- Payload rules (checked for every script-info case). --- *)
+
+(* An option-typed payload field: exactly two cases, one empty (the
+   absent shape) and one with a single opaque payload (the present
+   shape). Structural: no case names are assumed. *)
+let check_option_payload (variant : Ep_units.variant_shape) :
+    (unit, string) result =
+  match variant.cases with
+  | [ c0; c1 ] ->
+      let arities =
+        List.sort compare
+          (List.map
+             (fun (c : Ep_units.variant_case_shape) ->
+               List.length c.case_fields)
+             [ c0; c1 ])
+      in
+      if arities <> [ 0; 1 ] then
+        Error
+          (Printf.sprintf
+             "variant '%s' opens no datum: want one empty case and one \
+              single-payload case"
+             variant.variant_name)
+      else
+        let present =
+          List.find
+            (fun (c : Ep_units.variant_case_shape) ->
+              List.length c.case_fields = 1)
+            [ c0; c1 ]
+        in
+        (match present.case_fields with
+        | [ (_, Ep_units.F_scalar Ep_units.Data) ] -> Ok ()
+        | _ ->
+            Error
+              (Printf.sprintf
+                 "variant '%s' opens no datum: the present case must \
+                  carry one Data payload"
+                 variant.variant_name))
+  | _ ->
+      Error
+        (Printf.sprintf "variant '%s' opens no datum: want exactly two cases"
+           variant.variant_name)
+
+let check_payload_field case_name
+    (fname, ftype : string * Ep_units.field_type) : (unit, string) result =
+  match ftype with
+  | Ep_units.F_scalar _ -> Ok ()
+  | Ep_units.F_record record ->
+      let bad =
+        List.find_opt
+          (fun (_, f) -> scalar_kind_of_field f = None)
+          record.fields
+      in
+      (match bad with
+      | None -> Ok ()
+      | Some (n, _) ->
+          Error
+            (Printf.sprintf "case '%s' field '%s': record '%s' holds '%s', \
+                             which the legs cannot read"
+               case_name fname record.record_name n))
+  | Ep_units.F_variant variant -> (
+      match check_option_payload variant with
+      | Ok () -> Ok ()
+      | Error detail ->
+          Error (Printf.sprintf "case '%s' field '%s': %s" case_name fname
+                   detail))
+  | _ ->
+      Error
+        (Printf.sprintf
+           "case '%s' field '%s' has a type the legs cannot read" case_name
+           fname)
+
+(* --- Resolution. --- *)
+
+let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)
+    ~(unit : Ep_units.unit_env) : (t, error) result =
+  let not_context what = program_error params_at context what in
+  match Ep_units.find_record unit context with
+  | None -> not_context "it names no record here"
+  | Some ctx -> (
+      match ctx.fields with
+      | [ (tx_name, Ep_units.F_record tx); _; (si_name, Ep_units.F_variant si) ]
+        -> (
+          match check_routines ~params_at ~unit ~tx with
+          | Error _ as e -> e
+          | Ok predicates -> (
+              match check_cases ~unit si with
+              | Error _ as e -> e
+              | Ok cases ->
+                  Ok
+                    {
+                      unit_name = unit.unit_name;
+                      variant_name = si.variant_name;
+                      ctx_tag = ctx.constr_tag;
+                      tx_field = 0;
+                      tx_field_name = tx_name;
+                      si_field = 2;
+                      si_field_name = si_name;
+                      tx_name = tx.record_name;
+                      tx_tag = tx.constr_tag;
+                      tx_arity = List.length tx.fields;
+                      cases;
+                      predicates;
+                    }))
+      | _ -> not_context "want three fields (transaction, redeemer, info)")
+
+and check_routines ~params_at ~unit
+    ~(tx : Ep_units.record_shape) :
+    ((string * predicate) list, error) result =
+  let seen_prim = ref [] in
+  let predicates = ref [] in
+  let rec go = function
+    | [] -> Ok (List.rev !predicates)
+    | (routine : Ep_units.unit_routine_env) :: rest -> (
+        match Ep_prim.of_name routine.prim_name with
+        | None ->
+            unit_error routine.at
+              (Printf.sprintf
+                 "unit '%s' routine '%s' links unknown primitive '%s' \
+                  (the locked surface knows %s)"
+                 unit.unit_name routine.routine_name routine.prim_name
+                 (String.concat " and " Ep_prim.known_names))
+        | Some prim ->
+            let want_link = Ep_prim.linkage_arity prim in
+            let got_link = List.length routine.prim_args in
+            if got_link <> want_link then
+              unit_error routine.at
+                (Printf.sprintf
+                   "unit '%s' routine '%s': primitive '%s' takes %d \
+                    linkage argument(s), got %d"
+                   unit.unit_name routine.routine_name
+                   (Ep_prim.name prim) want_link got_link)
+            else if
+              List.exists
+                (fun (p, _) -> p = prim)
+                !seen_prim
+            then
+              unit_error routine.at
+                (Printf.sprintf
+                   "unit '%s' routine '%s': primitive '%s' is already \
+                    linked"
+                   unit.unit_name routine.routine_name
+                   (Ep_prim.name prim))
+            else
+              let want_call = Ep_prim.call_arity prim in
+              let got_call = List.length routine.routine_params in
+              if got_call <> want_call then
+                unit_error routine.at
+                  (Printf.sprintf
+                     "unit '%s' routine '%s' takes %d parameter(s), got %d"
+                     unit.unit_name routine.routine_name want_call got_call)
+              else (
+                seen_prim := (prim, routine.routine_name) :: !seen_prim;
+                match
+                  check_linkage ~unit ~tx routine prim
+                with
+                | Error _ as e -> e
+                | Ok leg ->
+                    predicates :=
+                      ( routine.routine_name,
+                        { prim; arity = got_call; leg } )
+                      :: !predicates;
+                    go rest))
+  in
+  match go unit.routines with
+  | Error _ as e -> e
+  | Ok predicates -> (
+      let has prim =
+        List.exists (fun (_, p) -> p.prim = prim) predicates
+      in
+      if not (has Ep_prim.Signatories_member) then
+        unit_error params_at
+          (Printf.sprintf "unit '%s' links no 'signatories_member' primitive"
+             unit.unit_name)
+      else if not (has Ep_prim.Interval_lower) then
+        unit_error params_at
+          (Printf.sprintf "unit '%s' links no 'interval_lower' primitive"
+             unit.unit_name)
+      else Ok predicates)
+
+and check_linkage ~unit ~(tx : Ep_units.record_shape)
+    (routine : Ep_units.unit_routine_env) (prim : Ep_prim.prim) :
+    (leg, error) result =
+  let field_at name =
+    match
+      List.find_opt
+        (fun (a, _) -> String.equal (canon a) (canon name))
+        routine.prim_args
+    with
+    | Some (_, at) -> at
+    | None -> routine.at
+  in
+  let tx_field_index name =
+    let rec go i = function
+      | [] -> None
+      | (n, f) :: rest ->
+          if String.equal (canon n) (canon name) then Some (i, f)
+          else go (i + 1) rest
+    in
+    go 0 tx.fields
+  in
+  match (prim, routine.prim_args) with
+  | Ep_prim.Signatories_member, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_list (Ep_units.F_scalar Ep_units.Bytes28)) ->
+          Ok (Signed_by { sigs_field = index })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be a list of \
+                PaymentKeyHash"
+               unit.unit_name routine.routine_name field))
+  | Ep_prim.Interval_lower, [ (field, _); (closed, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_record range) -> (
+          match range.fields with
+          | [ (_, Ep_units.F_record bound); _ ] -> (
+              match bound.fields with
+              | [ (_, Ep_units.F_variant ext); (_, Ep_units.F_variant closure) ]
+                -> (
+                  let finites =
+                    List.filter
+                      (fun (c : Ep_units.variant_case_shape) ->
+                        List.length c.case_fields = 1)
+                      ext.cases
+                  in
+                  match finites with
+                  | [ finite ] -> (
+                      match finite.case_fields with
+                      | [ (_, Ep_units.F_scalar Ep_units.Int) ] -> (
+                          match
+                            find_named
+                              (fun
+                                (c : Ep_units.variant_case_shape) ->
+                                c.case_name)
+                              closure.cases closed
+                          with
+                          | None ->
+                              unit_error (field_at closed)
+                                (Printf.sprintf
+                                   "unit '%s' routine '%s': '%s' names no \
+                                    '%s' case"
+                                   unit.unit_name routine.routine_name closed
+                                   closure.variant_name)
+                          | Some closed_case ->
+                              if List.length closed_case.case_fields <> 0 then
+                                unit_error (field_at closed)
+                                  (Printf.sprintf
+                                     "unit '%s' routine '%s': closed case \
+                                      '%s' takes no payload"
+                                     unit.unit_name routine.routine_name
+                                     closed)
+                              else
+                                Ok
+                                  (Starts_after
+                                     {
+                                       range_field = index;
+                                       interval =
+                                         {
+                                           range_tag = range.constr_tag;
+                                           bound_tag = bound.constr_tag;
+                                           finite_tag = finite.case_tag;
+                                           closed_tag = closed_case.case_tag;
+                                         };
+                                     }))
+                      | _ ->
+                          unit_error routine.at
+                            (Printf.sprintf
+                               "unit '%s' routine '%s': the finite '%s' case \
+                                must carry one PosixTime"
+                               unit.unit_name routine.routine_name
+                               ext.variant_name))
+                  | _ ->
+                      unit_error routine.at
+                        (Printf.sprintf
+                           "unit '%s' routine '%s': variant '%s' must have \
+                            exactly one single-payload case"
+                           unit.unit_name routine.routine_name
+                           ext.variant_name))
+              | _ ->
+                  unit_error routine.at
+                    (Printf.sprintf
+                       "unit '%s' routine '%s': bound '%s' must have two \
+                        fields (point, closure)"
+                       unit.unit_name routine.routine_name bound.record_name))
+          | _ ->
+              unit_error routine.at
+                (Printf.sprintf
+                   "unit '%s' routine '%s': range '%s' must have two fields \
+                    (lower, upper)"
+                   unit.unit_name routine.routine_name range.record_name))
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be a validity range record"
+               unit.unit_name routine.routine_name field))
+  | _ -> failwith "ep_schema: linkage arity checked above"
+
+and check_cases ~unit (si : Ep_units.variant_shape) :
+    (case_shape list, error) result =
+  let rec go xs acc =
+    match xs with
+    | [] -> Ok (List.rev acc)
+    | (case : Ep_units.variant_case_shape) :: rest ->
+        let rec check_fields = function
+          | [] -> Ok ()
+          | field :: fields -> (
+              match check_payload_field case.case_name field with
+              | Error detail -> Error detail
+              | Ok () -> check_fields fields)
+        in
+        (match check_fields case.case_fields with
+        | Error detail ->
+            unit_error case.at
+              (Printf.sprintf "unit '%s': %s" unit.unit_name detail)
+        | Ok () ->
+            go rest
+              (( {
+                   case_name = case.case_name;
+                   case_tag = case.case_tag;
+                   case_fields = case.case_fields;
+                 }
+                 : case_shape )
+              :: acc))
+  in
+  go si.cases []
+
+(* --- Lookups. --- *)
+
+let find_case (schema : t) name =
+  find_named (fun (c : case_shape) -> c.case_name) schema.cases name
+
+let find_predicate (schema : t) name =
+  match find_named (fun (n, _) -> n) schema.predicates name with
+  | None -> None
+  | Some (_, predicate) -> Some predicate
+
+let predicate_names (schema : t) : string list =
+  List.map (fun (n, _) -> n) schema.predicates
+
+(* The named gate validates the scalar payload fields (Data needs no
+   check); record and variant fields are the locked stage's business
+   and stay unchecked here, as in M1. *)
+let gate_payload (case : case_shape) : (int * scalar_kind) list =
+  List.filter_map
+    (fun (index, (_, ftype)) ->
+      match scalar_kind_of_field ftype with
+      | None | Some K_data -> None
+      | Some kind -> Some (index, kind))
+    (List.mapi (fun index field -> (index, field)) case.case_fields)
+
+(* The datum opening: the selector-named option field plus every other
+   payload field checked in place. Total: the payload rules above
+   validated every shape. *)
+type datum_check =
+  | Check_scalar of scalar_kind
+  | Check_record of { tag : int; kinds : scalar_kind list }
+
+type datum_open = {
+  opt_index : int;
+  opt_nothing_tag : int;
+  opt_just_tag : int;
+  checks : (int * datum_check) list;
+}
+
+let datum_open (case : case_shape) ~(opt_field : string) : datum_open =
+  let opt_index = ref 0 in
+  let opt_variant = ref None in
+  let checks = ref [] in
+  List.iteri
+    (fun index (fname, ftype) ->
+      if String.equal (canon fname) (canon opt_field) then (
+        opt_index := index;
+        match ftype with
+        | Ep_units.F_variant variant -> opt_variant := Some variant
+        | _ -> failwith "ep_schema: datum option checked at cast")
+      else
+        let check =
+          match ftype with
+          | Ep_units.F_scalar s -> Check_scalar (scalar_kind_of_scalar s)
+          | Ep_units.F_record record ->
+              let kinds =
+                List.filter_map
+                  (fun (_, f) -> scalar_kind_of_field f)
+                  record.fields
+              in
+              Check_record { tag = record.constr_tag; kinds }
+          | _ -> failwith "ep_schema: payload shapes checked at resolve"
+        in
+        checks := (index, check) :: !checks)
+    case.case_fields;
+  let variant =
+    match !opt_variant with
+    | Some variant -> variant
+    | None -> failwith "ep_schema: datum option checked at cast"
+  in
+  let tags =
+    List.map
+      (fun (c : Ep_units.variant_case_shape) ->
+        (c.case_tag, List.length c.case_fields))
+      variant.cases
+  in
+  let nothing_tag =
+    match List.find_opt (fun (_, arity) -> arity = 0) tags with
+    | Some (tag, _) -> tag
+    | None -> failwith "ep_schema: option shapes checked at resolve"
+  in
+  let just_tag =
+    match List.find_opt (fun (_, arity) -> arity = 1) tags with
+    | Some (tag, _) -> tag
+    | None -> failwith "ep_schema: option shapes checked at resolve"
+  in
+  {
+    opt_index = !opt_index;
+    opt_nothing_tag = nothing_tag;
+    opt_just_tag = just_tag;
+    checks = List.rev !checks;
+  }

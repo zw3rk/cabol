@@ -185,6 +185,7 @@ and variant_case_shape = {
   case_name : string;
   case_tag : int;
   case_fields : (string * field_type) list;
+  at : span;
 }
 
 type array_shape = {
@@ -200,7 +201,8 @@ type unit_routine_env = {
   routine_params : (string * string list) list;
   routine_return : string list;
   prim_name : string;
-  prim_args : string list;
+  prim_args : (string * span) list;
+  at : span;
 }
 
 type unit_env = {
@@ -347,7 +349,10 @@ let convert_routines (routines : unit_routine list) :
                          routine_return = r.routine_return.segments;
                          prim_name = r.prim_name.text;
                          prim_args =
-                           List.map (fun (a : ident) -> a.text) r.prim_args;
+                           List.map
+                             (fun (a : ident) -> (a.text, a.at))
+                             r.prim_args;
+                         at = r.at;
                        }
                        : unit_routine_env )
                     :: acc)
@@ -452,6 +457,7 @@ let env_of_unit_source (u : unit_source) : (unit_env, error) result =
                                    case_name = case.case_name.text;
                                    case_tag = case.constr_tag;
                                    case_fields = fs;
+                                   at = case.at;
                                  }
                                  : variant_case_shape )
                               :: cases_acc))))

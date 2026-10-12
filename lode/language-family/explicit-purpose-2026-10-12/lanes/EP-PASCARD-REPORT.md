@@ -2,9 +2,9 @@
 
 Status: IN PROGRESS
 - Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
-- M4 s0-s4a done: 23 M4 tests (6 red shadows); prim/case
-  shadow pins added (extra-case green).
-- Next: s4-b schema resolve in check; s5 parameterized lower.
+- M4 s0-s4b1 done: 24 M4 tests (7 red shadows); ep_prim +
+  ep_schema land (unused); swap pin red.
+- Next: s4-b2 checker rewire; s5 parameterized lower.
 
 ## M1 — locked fixture compiles, real casts
 

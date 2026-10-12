@@ -469,6 +469,27 @@ let test_m4_shadow_renamed_validity _test_ctxt =
       reject artifact "early"
         (Ctx.spending_data ~validity_lower:(Ctx.deadline - 1) ()))
 
+(* A shadow PlutusV3 swapping the spending payload order: the program
+   still checks (positions come from the unit) but the real spending
+   payload no longer matches the declared layout. *)
+let test_m4_shadow_swapped_payload _test_ctxt =
+  let shipped = shipped_plutus_or_fail () in
+  let shadow =
+    replace_all
+      ~needle:"case SpendingScript: constr 1 (outRef: TxOutRef; datum: DatumOption);"
+      ~replacement:
+        "case SpendingScript: constr 1 (datum: DatumOption; outRef: TxOutRef);"
+      shipped
+  in
+  assert_bool "surgery swapped the payload" (shadow <> shipped);
+  with_tmpdir_plutus ~plutus_src:shadow ~prog_src:(fixture_src ())
+    (fun prog ->
+      let artifact =
+        compile_file_artifact_or_fail ~label:"swapped payload" prog
+      in
+      reject artifact "spending context under swapped payload"
+        (Ctx.spending_data ()))
+
 (* ------------------------------------------------------------------ *)
 (* s3: the embedded PlutusV3 environment.                         *)
 (* ------------------------------------------------------------------ *)
@@ -608,7 +629,7 @@ let test_m4_plutus_env_routines _test_ctxt =
   assert_equal ~msg:"SignedBy prim" "signatories_member"
     signed_by.Ep_units.prim_name;
   assert_equal ~msg:"SignedBy linkage" [ "signatories" ]
-    signed_by.Ep_units.prim_args;
+    (List.map fst signed_by.Ep_units.prim_args);
   assert_equal ~msg:"SignedBy arity" 2
     (List.length signed_by.Ep_units.routine_params);
   let starts =
@@ -619,7 +640,7 @@ let test_m4_plutus_env_routines _test_ctxt =
   assert_equal ~msg:"StartsAtOrAfter prim" "interval_lower"
     starts.Ep_units.prim_name;
   assert_equal ~msg:"StartsAtOrAfter linkage" [ "validity"; "Closed" ]
-    starts.Ep_units.prim_args
+    (List.map fst starts.Ep_units.prim_args)
 
 let suite =
   "ep_locked_m4"
@@ -647,6 +668,7 @@ let suite =
          "shadow_dropped_case_is_e005" >:: test_m4_shadow_dropped_case_is_e005;
          "shadow_extra_case_is_e005" >:: test_m4_shadow_extra_case_is_e005;
          "shadow_renamed_validity" >:: test_m4_shadow_renamed_validity;
+         "shadow_swapped_payload" >:: test_m4_shadow_swapped_payload;
        ]
 
 let () = run_test_tt_main suite

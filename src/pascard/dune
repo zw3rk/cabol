@@ -37,6 +37,8 @@
   ep_decode
   ep_lower
   ep_compile
+  ep_prim
+  ep_schema
   product_compile
   pretty
   host_eval
@@ -73,6 +75,8 @@
   ep_decode
   ep_lower
   ep_compile
+  ep_prim
+  ep_schema
   product_compile
   route_capability
   value_predicates
