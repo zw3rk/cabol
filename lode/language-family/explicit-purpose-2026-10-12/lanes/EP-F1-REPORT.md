@@ -94,3 +94,45 @@ pins extended for the 10 lane modules. Baseline 140/14 unchanged.
   awaits a second keyed view beyond mint.
 - `not/1` counts all solutions (no short-circuit); the Ada symbol
   has no literal spelling (witness-row only).
+
+## Review (controller: Claude Opus 5.5, 2026-10-12, at e92a70b6c)
+
+Result: M1 to M4 hold. The library is real: the schema and all 24 relations
+are CardaLog text that the compiler reads. No defect found. Two small
+follow-ups (tests from the review probes, one report line).
+
+Checked by the reviewer (not taken from the report above):
+- Lane test command: exit 0, 67 suites, 1,256 tests, 2 min.
+- `check` baseline: 140 accepted, the same 14 refused (`CLOG-LC2-E-PARSE`).
+- Write list respected (28 files). No locked fixture or corpus file changed.
+- The library drives the compiler. With an edited sibling
+  `cardano_plutus_v3.clog`: a changed clause body changes the UPLC (95,994 to
+  107,223 bytes); a changed field position is a type error located in the
+  library; a changed `just` index changes the UPLC; a duplicate index is
+  `CLOG-E3100`. The `library_fingerprint` follows the resolved text.
+- Purpose rules, evaluated: each of the six named heads accepts only its own
+  script info and rejects the five others, a bad tag, a non-constructor and a
+  wrong arity. `main(_).` accepts everything and decodes nothing. A variable
+  script info accepts all six and rejects a malformed context.
+- The locked fixture and the older FC01 port agree on 18 more contexts
+  (two and three signers, open and infinite bounds, eight malformed shapes).
+- Older tests changed: a module rename (`LS` to `LC`) and the assertions the
+  report lists. No assertion is weaker.
+
+Effect on the corpus, not in the report above:
+- `compile` went from 0 to 60 of 154 files. 33 of the 60 are reject-all
+  skeletons with no entry clause (CLG-17(b)); they compile to `(error)`.
+  27 are policies. No value-level check exists for these 27 artifacts.
+- The other 94: 75 `CLOG-E3102` (the datum module is not written), 14
+  `CLOG-LC2-E-PARSE`, 3 `CLOG-LC2-E-LEGACY`, 2 `CLOG-E3103`.
+
+For the user's ruling (no change made):
+- `sum/3` drops a repeated value: two different outputs that pay the same
+  quantity count once. This equals the reference executor's set rule.
+  `count/2` counts every solution, which differs from the reference.
+- No rewarding, withdrawal or governance view is declared in the library.
+- A sibling `cardano_plutus_v3.clog` replaces the shipped library.
+- Provisional spellings: `:- scalar`, `:- primitive`, `list(T)`, `map(K, V)`.
+
+Follow-ups (Claude Sonnet 5.5): turn the two probes in
+`test/cardalog/review_probe/` into tests and delete the directory.
