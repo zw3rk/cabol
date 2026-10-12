@@ -781,3 +781,29 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; EP-PASCARD lane (explicit-purpose 2026-10-12): six-purpose context
+; helpers shared by the lane's milestone tests. Not installed.
+(library
+ (name ep_test_support)
+ (wrapped false)
+ (modules ep_test_context)
+ (libraries cabol.backend cabol.kernel cabol.uplc))
+
+; EP-PASCARD M1: locked fixture compiles with real casts. Dedicated
+; stanza so the focused executable runs sequentially (host-load law).
+(test
+ (name test_ep_locked_m1)
+ (modules test_ep_locked_m1)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../test/family/locked_fc01/family_vesting_claim.pascard
+  ../../examples/family/contracts/FC01-vesting/pascard/claim.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))

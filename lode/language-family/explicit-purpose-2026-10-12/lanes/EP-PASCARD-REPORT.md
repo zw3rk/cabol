@@ -5,7 +5,8 @@ Status: IN PROGRESS
   fixture check/compile=1 [PC-LOWER], corpus 116 pass/38 refused); sources
   surveyed; M1 dispatch designed (token shape: uses+params-ScriptContext+2 as,
   no type/purpose/with; keeps all pinned routes).
-- In work: M1 tests-first (test_ep_locked_m1.ml), then Ep_* compiler modules.
+- In work: M1 tests red (10/10 fail on PC-LOWER as expected); now Ep_*
+  compiler modules (syntax/lex/parse/check/units/decode/lower/compile).
 - Next: wire dispatch in product_compile; flip fixture to compile; corpus
   re-sweep; M2 purpose forms; M3 units/functions; M4 PlutusV3 unit.
 

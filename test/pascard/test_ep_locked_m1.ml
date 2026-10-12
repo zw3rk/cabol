@@ -1,0 +1,402 @@
+(* EP-PASCARD M1 — the locked fixture compiles, with real casts.
+
+   Characterization through the public entries ([Pascard.compile_source]
+   and the shipped CLI), evaluated with
+   [Cabol_backend.Eval_reference.evaluate_validator_with_data] on the
+   six-purpose matrix from [Ep_test_context]. *)
+
+open OUnit2
+
+module Diag = Cabol_backend.Diagnostic
+module Ctx = Ep_test_context
+module U = Cabol_uplc.Uplc_ast
+module Pv3 = Cabol_common.Plutus_v3
+
+let cli_path =
+  match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
+  | Some p when Sys.file_exists p -> p
+  | Some p -> failwith ("PASCARD_PUBLIC_CLI set but missing: " ^ p)
+  | None ->
+      failwith
+        "PASCARD_PUBLIC_CLI unset — run via the dune test stanza (injected \
+         test path)"
+
+let workspace_root =
+  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
+  | Some r when r <> "" -> r
+  | _ -> Sys.getcwd ()
+
+let repo_path rel = Filename.concat workspace_root rel
+let locked_fixture_path =
+  repo_path "test/family/locked_fc01/family_vesting_claim.pascard"
+let claim_port_path =
+  repo_path "examples/family/contracts/FC01-vesting/pascard/claim.pascard"
+
+let read_text path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
+let run_cli args =
+  let out_p = Filename.temp_file "ep_m1_out" ".txt" in
+  let err_p = Filename.temp_file "ep_m1_err" ".txt" in
+  let status =
+    Sys.command
+      (Printf.sprintf "%s %s >%s 2>%s" (Filename.quote cli_path) args
+         (Filename.quote out_p) (Filename.quote err_p))
+  in
+  let stdout = read_text out_p and stderr = read_text err_p in
+  List.iter (fun p -> try Sys.remove p with _ -> ()) [ out_p; err_p ];
+  (status, stdout, stderr)
+
+let errors_of out =
+  List.filter
+    (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+    out.Cabol_backend.Compile.diagnostics
+
+let compile_artifact_or_fail ~label src =
+  let out = Cabol_pascard.Pascard.compile_source src in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ " did not compile: "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+
+let accept artifact label data =
+  try Ctx.require_accept artifact label data
+  with Ctx.Verdict_mismatch msg -> assert_failure msg
+
+let reject artifact label data =
+  try Ctx.require_reject artifact label data
+  with Ctx.Verdict_mismatch msg -> assert_failure msg
+
+let reject_matching artifact label ~sub data =
+  try Ctx.require_reject_matching artifact label ~sub data
+  with Ctx.Verdict_mismatch msg -> assert_failure msg
+
+(* The in-file-declared locked body (older artifact A): stays on the
+   legacy Menhir route because of its in-file [type] section. *)
+let locked_declared_record =
+  {|program LockedDeclared;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type VestingDatum record beneficiary:PubKeyHash deadline:Integer
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
+end.
+|}
+
+(* ------------------------------------------------------------------ *)
+(* M1 check: the exact fixture gives [check] 0 and [compile] 0.       *)
+(* ------------------------------------------------------------------ *)
+
+let test_fixture_check_exit_0 _test_ctxt =
+  assert_bool "locked fixture exists" (Sys.file_exists locked_fixture_path);
+  let status, stdout, stderr =
+    run_cli ("check " ^ Filename.quote locked_fixture_path)
+  in
+  assert_equal ~msg:("check exit 0; stderr: " ^ stderr) 0 status;
+  assert_bool ("check stdout names the file: " ^ stdout)
+    (let prefix = "ok: " in
+     String.length stdout >= String.length prefix
+     && String.sub stdout 0 (String.length prefix) = prefix)
+
+let test_fixture_compile_exit_0 _test_ctxt =
+  let out_p = Filename.temp_file "ep_m1_fixture" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_p with _ -> ())
+    (fun () ->
+      let status, _stdout, stderr =
+        run_cli
+          ("compile " ^ Filename.quote locked_fixture_path ^ " -o "
+         ^ Filename.quote out_p)
+      in
+      assert_equal ~msg:("compile exit 0; stderr: " ^ stderr) 0 status;
+      assert_bool "compile wrote UPLC" (Sys.file_exists out_p))
+
+let test_fixture_compiles_via_api _test_ctxt =
+  let src = read_text locked_fixture_path in
+  let out = Cabol_pascard.Pascard.compile_source src in
+  (match out.Cabol_backend.Compile.artifacts with
+  | Some _ -> ()
+  | None ->
+      assert_failure
+        ("fixture did not compile: "
+        ^ String.concat "; "
+            (List.map Diag.to_string
+               out.Cabol_backend.Compile.diagnostics)));
+  assert_equal ~msg:"fixture compile: no errors" [] (errors_of out);
+  let diags = Cabol_pascard.Pascard.check_source src in
+  let errs =
+    List.filter (fun (d : Diag.t) -> d.Diag.severity = Diag.Error) diags
+  in
+  assert_equal ~msg:"fixture check: no errors" [] errs
+
+(* ------------------------------------------------------------------ *)
+(* M1 verdicts on the six-purpose matrix.                             *)
+(* ------------------------------------------------------------------ *)
+
+let fixture_artifact_lazy = lazy (
+  compile_artifact_or_fail ~label:"locked fixture"
+    (read_text locked_fixture_path))
+
+let test_m1_accept_signed_timely _test_ctxt =
+  let artifact = Lazy.force fixture_artifact_lazy in
+  accept artifact "signed at deadline" (Ctx.spending_data ());
+  accept artifact "signed after deadline"
+    (Ctx.spending_data ~validity_lower:(Ctx.deadline + 500) ())
+
+let test_m1_reject_unsigned_and_early _test_ctxt =
+  let artifact = Lazy.force fixture_artifact_lazy in
+  reject artifact "unsigned" (Ctx.spending_data ~signatories:[] ());
+  reject artifact "wrong signer"
+    (Ctx.spending_data ~signatories:[ Ctx.other28 ] ());
+  reject artifact "early"
+    (Ctx.spending_data ~validity_lower:(Ctx.deadline - 1) ())
+
+let test_m1_reject_datum_absent_and_malformed _test_ctxt =
+  let artifact = Lazy.force fixture_artifact_lazy in
+  let base = Ctx.spending_data () in
+  (* Datum absent: Nothing follows the declared failure path. *)
+  reject_matching artifact "datum Nothing" ~sub:"Nothing"
+    (Ctx.with_spending_datum Ctx.nothing base);
+  (* Malformed datum: distinct diagnostic from Nothing. *)
+  let malformed =
+    [
+      ("wrong-tag", U.Constr (Z.of_int 7, [ Ctx.bstr Ctx.ben28; Ctx.int Ctx.deadline ]));
+      ( "arity-1",
+        U.Constr (Z.zero, [ Ctx.bstr Ctx.ben28 ]) );
+      ( "arity-3",
+        U.Constr
+          (Z.zero, [ Ctx.bstr Ctx.ben28; Ctx.int Ctx.deadline; Ctx.int 0 ]) );
+      ("non-constr", Ctx.bstr "junk");
+      ("short-pkh", Ctx.vesting_datum ~beneficiary:"short" ());
+      ( "non-bytes-pkh",
+        U.Constr (Z.zero, [ Ctx.int 42; Ctx.int Ctx.deadline ]) );
+      ( "non-int-deadline",
+        U.Constr (Z.zero, [ Ctx.bstr Ctx.ben28; Ctx.bstr "late" ]) );
+    ]
+  in
+  List.iter
+    (fun (label, datum) ->
+      reject_matching artifact ("malformed datum: " ^ label)
+        ~sub:"malformed"
+        (Ctx.with_spending_datum (Ctx.just datum) base))
+    malformed
+
+let test_m1_reject_other_purposes_and_malformed_info _test_ctxt =
+  let artifact = Lazy.force fixture_artifact_lazy in
+  List.iter
+    (fun purpose ->
+      match purpose with
+      | Ctx.Purpose.Spending -> ()
+      | _ ->
+          reject artifact
+            ("purpose " ^ Ctx.purpose_name purpose)
+            (Ctx.context_of_purpose purpose))
+    Ctx.known_purposes;
+  List.iter
+    (fun (label, script_info) ->
+      reject artifact ("malformed script info: " ^ label)
+        (Ctx.with_script_info script_info))
+    Ctx.malformed_script_infos
+
+let test_m1_reject_malformed_context_shapes _test_ctxt =
+  let artifact = Lazy.force fixture_artifact_lazy in
+  let base = Ctx.spending_data () in
+  (* ScriptContext tag/arity. *)
+  (match base with
+  | U.Constr (_, [ txinfo; redeemer; script_info ]) ->
+      reject artifact "scriptcontext tag 1"
+        (U.Constr (Z.one, [ txinfo; redeemer; script_info ]));
+      reject artifact "scriptcontext arity 4"
+        (U.Constr (Z.zero, [ txinfo; redeemer; script_info; Ctx.int 0 ]))
+  | _ -> assert_failure "base is not a ScriptContext");
+  (* TxInfo tag/arity. *)
+  let ti_tag, fields =
+    match Ctx.txinfo_field 0 base with
+    | _ -> (
+        match base with
+        | U.Constr (_, [ U.Constr (t, fs); _; _ ]) -> (t, fs)
+        | _ -> assert_failure "base TxInfo is not a Constr")
+  in
+  (match base with
+  | U.Constr (tag, [ _; redeemer; script_info ]) ->
+      reject artifact "txinfo tag 1"
+        (U.Constr (tag, [ U.Constr (Z.one, fields); redeemer; script_info ]));
+      reject artifact "txinfo arity 17"
+        (U.Constr
+           (tag, [ U.Constr (ti_tag, fields @ [ Ctx.int 0 ]); redeemer; script_info ]))
+  | _ -> assert_failure "base is not a ScriptContext");
+  (* TxOutRef: tag 0 with byte-string TxId and integer index. *)
+  let good_ref = Ctx.spending_out_ref base in
+  let txid, index =
+    match good_ref with
+    | U.Constr (_, [ t; i ]) -> (t, i)
+    | _ -> assert_failure "base out-ref is not a 2-field Constr"
+  in
+  List.iter
+    (fun (label, out_ref) ->
+      reject artifact ("malformed out-ref: " ^ label)
+        (Ctx.with_spending_out_ref out_ref base))
+    [
+      ("tag-1", U.Constr (Z.one, [ txid; index ]));
+      ("arity-1", U.Constr (Z.zero, [ txid ]));
+      ("non-bytes-txid", U.Constr (Z.zero, [ Ctx.int 7; index ]));
+      ("non-int-index", U.Constr (Z.zero, [ txid; Ctx.bstr "x" ]));
+    ];
+  (* Every signatory is validated, including after a match. *)
+  let bad_tail =
+    U.DataList [ Ctx.bstr Ctx.ben28; U.Constr (Z.zero, []) ]
+  in
+  reject artifact "non-bytes signatory after match"
+    (Ctx.with_signatories_data bad_tail base);
+  let short_tail = U.DataList [ Ctx.bstr Ctx.ben28; Ctx.bstr "short" ] in
+  reject artifact "short signatory after match"
+    (Ctx.with_signatories_data short_tail base);
+  (* Validity: open lower bound is t+1; infinite/malformed reject. *)
+  accept artifact "open lower at deadline-1 (eff deadline)"
+    (Ctx.with_lower_bound
+       (Ctx.bound (Ctx.finite (Ctx.deadline - 1)) false)
+       base);
+  reject artifact "open lower at deadline-2 (eff deadline-1)"
+    (Ctx.with_lower_bound
+       (Ctx.bound (Ctx.finite (Ctx.deadline - 2)) false)
+       base);
+  let neg_inf =
+    U.Constr (Z.of_int Pv3.Interval.Extended.neg_inf_tag, [])
+  in
+  reject artifact "infinite lower bound"
+    (Ctx.with_lower_bound (Ctx.bound neg_inf true) base);
+  reject artifact "non-constr lower bound"
+    (Ctx.with_lower_bound (Ctx.bstr "junk") base)
+
+(* ------------------------------------------------------------------ *)
+(* Parity with the two older artifacts on well-formed contexts.       *)
+(* ------------------------------------------------------------------ *)
+
+let test_m1_parity_with_older_artifacts _test_ctxt =
+  let new_artifact = Lazy.force fixture_artifact_lazy in
+  let old_a =
+    compile_artifact_or_fail ~label:"declared-record body"
+      locked_declared_record
+  in
+  let old_b =
+    compile_artifact_or_fail ~label:"FC01 claim port"
+      (read_text claim_port_path)
+  in
+  let well_formed =
+    [
+      ("signed at deadline", Ctx.spending_data ());
+      ("signed after deadline", Ctx.spending_data ~validity_lower:(Ctx.deadline + 1) ());
+      ("unsigned", Ctx.spending_data ~signatories:[] ());
+      ("wrong signer", Ctx.spending_data ~signatories:[ Ctx.other28 ] ());
+      ("early", Ctx.spending_data ~validity_lower:(Ctx.deadline - 1) ());
+    ]
+  in
+  let verdict artifact data =
+    match Ctx.eval_outcome artifact data with
+    | `Accept -> "accept"
+    | `Non_unit -> "NON-UNIT"
+    | `Reject _ -> "reject"
+    | `Unsupported _ -> "UNSUPPORTED"
+  in
+  List.iter
+    (fun (label, data) ->
+      let expected = verdict old_a data in
+      let got_b = verdict old_b data in
+      let got_new = verdict new_artifact data in
+      assert_equal ~msg:("A==B verdict: " ^ label) expected got_b;
+      assert_equal ~msg:("new==A verdict: " ^ label) expected got_new)
+    well_formed
+
+(* ------------------------------------------------------------------ *)
+(* Documented strictness diffs vs the older artifacts.                *)
+(* ------------------------------------------------------------------ *)
+
+let test_m1_documented_malformed_diffs _test_ctxt =
+  let new_artifact = Lazy.force fixture_artifact_lazy in
+  let old_a =
+    compile_artifact_or_fail ~label:"declared-record body"
+      locked_declared_record
+  in
+  let base = Ctx.spending_data () in
+  let verdict artifact data =
+    match Ctx.eval_outcome artifact data with
+    | `Accept -> "accept"
+    | `Non_unit -> "NON-UNIT"
+    | `Reject _ -> "reject"
+    | `Unsupported _ -> "UNSUPPORTED"
+  in
+  (* Each entry: old artifact verdict, new artifact verdict. The new
+     compiler is stricter on every row by design (see report). *)
+  let diffs =
+    [
+      ( "non-bytes signatory after match",
+        Ctx.with_signatories_data
+          (U.DataList [ Ctx.bstr Ctx.ben28; U.Constr (Z.zero, []) ])
+          base );
+      ( "short signatory after match",
+        Ctx.with_signatories_data
+          (U.DataList [ Ctx.bstr Ctx.ben28; Ctx.bstr "short" ])
+          base );
+      ("short datum pkh", Ctx.with_spending_datum
+         (Ctx.just (Ctx.vesting_datum ~beneficiary:"short" ())) base);
+      ( "extra datum field",
+        Ctx.with_spending_datum
+          (Ctx.just
+             (U.Constr
+                (Z.zero, [ Ctx.bstr Ctx.ben28; Ctx.int Ctx.deadline; Ctx.int 0 ])))
+          base );
+    ]
+  in
+  List.iter
+    (fun (label, data) ->
+      assert_equal ~msg:("old accepts (lax): " ^ label) "accept"
+        (verdict old_a data);
+      assert_equal ~msg:("new rejects (strict): " ^ label) "reject"
+        (verdict new_artifact data))
+    diffs;
+  (* TxOutRef contents: old ignores them, new checks them. The old
+     verdict depends on how much the legacy walk projects; assert only
+     that the new artifact rejects and record the old verdict in the
+     report. *)
+  let bad_ref =
+    U.Constr (Z.one, [ Ctx.bstr "tx"; Ctx.int 0 ])
+  in
+  reject new_artifact "new rejects bad out-ref tag"
+    (Ctx.with_spending_out_ref bad_ref base)
+
+let () =
+  run_test_tt_main
+    ("ep-locked-m1"
+    >::: [
+           "fixture check exit 0" >:: test_fixture_check_exit_0;
+           "fixture compile exit 0" >:: test_fixture_compile_exit_0;
+           "fixture compiles via API" >:: test_fixture_compiles_via_api;
+           "accept signed timely" >:: test_m1_accept_signed_timely;
+           "reject unsigned and early" >:: test_m1_reject_unsigned_and_early;
+           "reject datum absent and malformed"
+           >:: test_m1_reject_datum_absent_and_malformed;
+           "reject other purposes and malformed info"
+           >:: test_m1_reject_other_purposes_and_malformed_info;
+           "reject malformed context shapes"
+           >:: test_m1_reject_malformed_context_shapes;
+           "parity with older artifacts"
+           >:: test_m1_parity_with_older_artifacts;
+           "documented malformed diffs"
+           >:: test_m1_documented_malformed_diffs;
+         ])
