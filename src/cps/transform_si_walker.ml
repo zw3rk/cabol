@@ -41,15 +41,26 @@ let alloc_omitted_flags records pieces =
         else None)
       (Linkage_role.si_child_descs records pieces)
 
-(** Children with their script-info field positions. *)
+(** Children with their script-info field positions. A group that
+    carries a purpose-word tag follows the locked rule: child [i] is
+    field [i], FILLER holds a place, and PURP006 makes the child count
+    equal the purpose's field count. A group with a numeric tag (older
+    text) keeps its rule: a lone child is the payload, which sits at
+    field 1 under spending/certifying/proposing and at field 0
+    elsewhere. *)
 let positioned_children ~lowering records pieces =
   let payload_pos =
     match lowering with
     | Spending | Certifying | Proposing -> 1
     | Minting | Rewarding | Voting -> 0
   in
+  let word_tagged =
+    match Linkage_role.script_info_desc records pieces with
+    | Some { tag = Some (TagPurpose _, _); _ } -> true
+    | _ -> false
+  in
   match Linkage_role.si_child_descs records pieces with
-  | [ single ] -> [ (payload_pos, single) ]
+  | [ single ] when not word_tagged -> [ (payload_pos, single) ]
   | descs -> List.mapi (fun i d -> (i, d)) descs
 
 (** Under ANY the walker never runs, so a tagged record's allocated

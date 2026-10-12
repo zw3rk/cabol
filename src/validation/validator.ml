@@ -673,8 +673,37 @@ let validate_purpose collector program =
                     "The tag on the script-info group %s must be a purpose \
                      word, not TAG %d: write %s."
                     si_desc.name n want)
-           | Some (TagPurpose purpose, tag_loc) -> (
-               match id.script_purpose with
+           | Some (TagPurpose purpose, tag_loc) ->
+               (* PURP006: the children state the exact arity. A
+                  tagged group that declares children must declare one
+                  per field of its purpose (FILLER holds the place of
+                  a field the program does not read). *)
+               let needed =
+                 match purpose with
+                 | Spending | Certifying | Proposing -> 2
+                 | Minting | Rewarding | Voting -> 1
+               in
+               let declared_children =
+                 List.length
+                   (List.filter
+                      (fun (entry : data_entry node) ->
+                        match entry.node with
+                        | DataDescription _ -> true
+                        | ConditionName _ -> false)
+                      si_desc.subordinates)
+               in
+               if declared_children > 0 && declared_children <> needed then
+                 ErrorCollector.add_error collector tag_loc "PURP006"
+                   (Printf.sprintf
+                      "The script-info group %s (TAG %s) declares %d \
+                       child item(s), but a %s script info has %d fields. \
+                       The children state the exact arity, one item per \
+                       field in order: write FILLER USAGE DATA. for a \
+                       field the program does not read."
+                      si_desc.name (Purpose.word purpose) declared_children
+                      (String.lowercase_ascii (Purpose.word purpose))
+                      needed);
+               (match id.script_purpose with
                | Named declared when declared = purpose -> ()
                | Named declared ->
                    ErrorCollector.add_error collector tag_loc "PURP003"

@@ -1134,6 +1134,133 @@ let test_c4_malformed_nothing_rejects _ =
     (with_maybe (U.Constr (Z.one, [ U.I Z.zero; U.I Z.zero ])));
   assert_accept ~label:"just still accepted" fc01 base
 
+(* ------------------------------------------------------------------ *)
+(* C-3: children state the exact arity; child i is field i            *)
+(* ------------------------------------------------------------------ *)
+
+(** The fixture with its SPENDING-INFO children and procedure replaced. *)
+let fc01_with_spending_block ~children ~procedure =
+  let src = fc01_spending_src () in
+  let find needle =
+    let n = String.length needle in
+    let rec go i = if String.sub src i n = needle then i else go (i + 1) in
+    go 0
+  in
+  let head = String.sub src 0 (find "          02 SPENDING-INFO") in
+  head ^ "          02 SPENDING-INFO     USAGE DATA TAG SPENDING.\n" ^ children
+  ^ "       PROCEDURE DIVISION USING SCRIPT-CONTEXT.\n       CLAIM.\n"
+  ^ procedure ^ "\n       END CONTRACT FAMILY-VESTING-CLAIM.\n"
+
+let ref_child =
+  "             03 SPENDING-REF   USAGE DATA TAG 0.\n"
+let datum_child =
+  "             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.\n\
+  \                04 BENEFICIARY\n\
+  \                   PIC X(28) USAGE PAYMENT-KEY-HASH.\n\
+  \                04 DEADLINE    USAGE POSIX-TIME.\n"
+let filler_child = "             03 FILLER         USAGE DATA.\n"
+
+let purp006_message ~label program =
+  match
+    List.filter
+      (fun (e : Cabol_validation.Validator.validation_error) ->
+        e.code = "PURP006")
+      (validation_errors program)
+  with
+  | [ e ] -> e.message
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected one PURP006, got %d" label
+           (List.length other))
+
+let test_c3_child_count_is_arity _ =
+  let accept_proc = "           ACCEPT." in
+  let check ?(group = "SPENDING-INFO") ~label ~needed_text source =
+    let program = parse_ok ~label source in
+    let message = purp006_message ~label program in
+    List.iter
+      (fun needle ->
+        assert_bool
+          (Printf.sprintf "%s: message must contain %S, got: %s" label needle
+             message)
+          (contains message needle))
+      [ group; needed_text; "FILLER USAGE DATA." ]
+  in
+  (* A lone child, three children: not the two spending fields. *)
+  check ~label:"lone child" ~needed_text:"declares 1 child"
+    (fc01_with_spending_block ~children:ref_child ~procedure:accept_proc);
+  check ~label:"three children" ~needed_text:"declares 3 child"
+    (fc01_with_spending_block
+       ~children:(ref_child ^ datum_child ^ filler_child)
+       ~procedure:accept_proc);
+  (* Minting has one field: two children are refused, one is legal. *)
+  let symbol = cu201_symbol_src () in
+  let two =
+    replace_all symbol "             03 POLICY-SYMBOL  USAGE DATA.\n"
+      "             03 POLICY-SYMBOL  USAGE DATA.\n\
+      \             03 FILLER         USAGE DATA.\n"
+  in
+  assert_bool "two-child minting differs from source" (two <> symbol);
+  check ~group:"MINTING-INFO" ~label:"minting two children" ~needed_text:"has 1 fields" two;
+  assert_valid ~label:"minting one child" (parse_ok ~label:"cu201" symbol);
+  (* A tagged group with no children stays legal. *)
+  assert_valid ~label:"no children"
+    (parse_ok ~label:"no-children"
+       (fc01_with_spending_block ~children:"" ~procedure:accept_proc));
+  (* Two children, FILLER included, are legal. *)
+  assert_valid ~label:"filler pair"
+    (parse_ok ~label:"filler-pair"
+       (fc01_with_spending_block ~children:(ref_child ^ filler_child)
+          ~procedure:accept_proc));
+  (* The locked fixture still parses. *)
+  ignore (parse_ok ~label:"locked" (locked_fc01_src ()))
+
+let test_c3_child_i_is_field_i _ =
+  let base = spending_base_ctx () in
+  let with_ref f = match base with
+    | U.Constr (t, [ a; b; U.Constr (st, [ r; m ]) ]) ->
+        U.Constr (t, [ a; b; U.Constr (st, [ f r; m ]) ])
+    | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
+  in
+  let with_maybe m = match base with
+    | U.Constr (t, [ a; b; U.Constr (st, [ r; _ ]) ]) ->
+        U.Constr (t, [ a; b; U.Constr (st, [ r; m ]) ])
+    | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
+  in
+  let retag n = function
+    | U.Constr (_, fields) -> U.Constr (Z.of_int n, fields)
+    | other -> other
+  in
+  (* [SPENDING-REF TAG 0, FILLER]: position 0 is checked, position 1
+     (the datum) is only required to be present. *)
+  let ref_first =
+    compile_cli ~label:"ref-first"
+      (fc01_with_spending_block ~children:(ref_child ^ filler_child)
+         ~procedure:"           ACCEPT.")
+  in
+  assert_accept ~label:"ref-first, good ref" ref_first base;
+  assert_reject ~label:"ref-first, ref tag 1" ref_first
+    (with_ref (retag 1));
+  assert_accept ~label:"ref-first, datum Nothing is only a filler" ref_first
+    (with_maybe (U.Constr (Z.one, [])));
+  (* [FILLER, VESTING-DATUM]: the datum is field 1. *)
+  let datum_second =
+    compile_cli ~label:"datum-second"
+      (fc01_with_spending_block ~children:(filler_child ^ datum_child)
+         ~procedure:
+           "           IF VESTING-DATUM IS NOT OMITTED\n\
+           \               ACCEPT\n\
+           \           ELSE\n\
+           \               REJECT BECAUSE \"NO DATUM\"\n\
+           \           END-IF.")
+  in
+  assert_accept ~label:"datum-second, just" datum_second base;
+  assert_reject ~label:"datum-second, nothing" datum_second
+    (with_maybe (U.Constr (Z.one, [])));
+  (* The ref position is a filler here: a wrong ref still passes. *)
+  assert_accept ~label:"datum-second, ref tag 1 unchecked" datum_second
+    (with_ref (retag 1))
+
 let suite =
   "EP-CABOL purpose"
   >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
@@ -1169,6 +1296,8 @@ let suite =
          "m4-fc01-wrong-datum-tag-rejects" >:: test_m4_fc01_wrong_datum_tag_rejects;
          "m4-cu201-symbol-twin" >:: test_m4_cu201_symbol_twin;
          "c2-untagged-payload-read" >:: test_c2_untagged_payload_read;
+         "c3-child-count-is-arity" >:: test_c3_child_count_is_arity;
+         "c3-child-i-is-field-i" >:: test_c3_child_i_is_field_i;
          "c4-malformed-nothing" >:: test_c4_malformed_nothing_rejects;
          "c1-qualified-leaf-reads" >:: test_c1_qualified_leaf_reads;
          "c1-unresolved-qualification" >::
