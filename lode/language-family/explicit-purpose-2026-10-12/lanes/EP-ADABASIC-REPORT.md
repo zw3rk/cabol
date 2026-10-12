@@ -1,13 +1,13 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: M1, M2 (incl. review A-1, A-2, A-5), M3. Probe converted
-  to tests, probe dir deleted. Lane gate: all suites green except
-  pre-existing fc05; corpus 47/47, zero flips from A-1/A-2.
+- Done: M1, M2 (incl. review A-1, A-2, A-5), M3, M4. Lane gate:
+  all suites green except pre-existing fc05; corpus 47/47, zero
+  flips from A-1/A-2 and M4.
 - Order (controller): A-1/A-2 first, then M4 (as sized below), then
   M5 (comments + locked spelling; list what still differs if the
   byte-identical check is out of reach).
-- Next: M4, then M5.
+- Next: M5.
 
 ## Baseline
 
@@ -78,13 +78,14 @@ VALIDATOR.
 
 ## M4 — PlutusV3 as a source module
 
-DEFERRED (sized, needs its own run): new DECLARE-ish syntax +
-parser, ~50 declarations matching bespoke checkers exactly, table-
-driven purpose_read + is_* dispatch, TARGET-import. Risk: whole-lane
-regressions. Proposal: ship `PlutusV3.abas` with (name, types,
-primitive, purpose) per decl; keep bespoke checking in OCaml behind
-one name→(primitive, purpose) table built from the parsed module;
-test = table dumps equal + fixture verdicts.
+DONE. Suite green-modulo-fc05; corpus 47/47, zero flips. 6 new tests
+(`test_ep_m4_plutusv3.ml`): 36 intrinsics dispatch + gate per class,
+6 fields resolve + gate, unknown names refused, fixture verdicts.
+- Shipped + embedded `PlutusV3.abas`: 42 provisional DECLAREs (name,
+  types, PRIMITIVE, READS). `Basic_plutus_v3` (new): parser + one
+  name→(primitive, purpose) table, forced at check entry (TARGET
+  import). is_*/gates/field branch match primitives; bespoke
+  checkers stay. ABAS-E2313 (M1 reservation) = shipped-module defect.
 
 ## M5 — format keeps comments
 
@@ -104,18 +105,20 @@ clarification.
   `WITH <ctx>.SCRIPT AS <PURPOSE>` narrowing inside ANY, reusing
   Match_as + the purpose-tag guard per arm; un-narrowed purpose-
   specific reads stay errors.
-- No new diagnostic codes this lane (M1's E2310..14 stand; M2/M3
-  reuse E2401/E2218/E2207/E2285/E2101).
+- New code ABAS-E2313 (M4; the M1 reservation): the shipped-module
+  defect. Otherwise M1's E2310..12 stand; M2/M3/A-1/A-2 reuse
+  E2401/E2218/E2207/E2285/E2101/E2402.
 - Provisional spellings (each in one place): MODULE wrapper + USES
-  order (`Basic_module`); R2 header (`Syntax_parser`, M1).
-- Rules tensions: `dune -j 8` used (shared host; `-j 1` builds
-  exceeded timeouts; one heavy command at a time honored); +~160
-  lines to `basic_check.ml` (+~40 CLI) although >1000 lines — the WO
-  mandates checker/cascade behavior, so hooks stay minimal and
-  local while new machinery lives in new modules.
-- Commands: lane `dune test test/adabasic` green-modulo-fc05 at
-  M1/M2/M3; corpus sweeps 36/0 → 47/47 → 47/47; builds `dune build
-  -j 8 …` (see -j note).
+  order (`Basic_module`); R2 header (`Syntax_parser`, M1); DECLARE
+  form (`Basic_plutus_v3`, M4).
+- Rules tensions: earlier runs used `dune -j 8` (shared host; this
+  run honored `-j 1` throughout); +~160 lines to `basic_check.ml`
+  (+~40 CLI) although >1000 lines — the WO mandates checker/cascade
+  behavior, so hooks stay minimal and local while new machinery
+  lives in new modules.
+- Commands: lane gate green-modulo-fc05 at M1/M2/M3/A-1/A-2/M4;
+  corpus sweeps 36/0 → 47/47 (M2) → 47/47 (M3, A-1/A-2, M4);
+  builds `dune build -j 1 …` (this run; earlier `-j 8`, see note).
 
 ## Review (controller: Claude Opus 5.5, 2026-10-12, at c549d54e4)
 

@@ -954,3 +954,11 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (deps ../../src/adabasic/adabasic_main.exe
        ../../test/family/locked_fc01/family_vesting_claim.abas
        ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.abas))
+
+; EP-ADABASIC M4: PlutusV3 as a source module.
+(test
+ (name test_ep_m4_plutusv3)
+ (modules test_ep_m4_plutusv3 ep_purpose_context)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 zarith)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.abas))

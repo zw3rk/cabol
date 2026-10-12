@@ -3,60 +3,13 @@ open Syntax_ast
 
 module Core = Basic_core
 
+(* EP-ADABASIC M4: the intrinsic names live in the shipped PlutusV3
+   module alone; the predicates below match its primitives. *)
+module Plutus_v3 = Basic_plutus_v3
+
 type error = Syntax.error
 
-let key name = String.lowercase_ascii name
-
 let ( let* ) = Result.bind
-
-let signer_present_name = "signer_present"
-let has_signer_name = "has_signer"
-let validity_starts_at_or_after_name = "validity_starts_at_or_after"
-let output_paid_to_name = "output_paid_to"
-let transaction_signed_by_name = "transaction_signed_by"
-let transaction_redeemer_message_name = "transaction_redeemer_message"
-let transaction_authority_spent_name = "transaction_authority_spent"
-let transaction_mints_exactly_one_name = "transaction_mints_exactly_one"
-let transaction_validity_starts_at_or_after_name =
-  "transaction_validity_starts_at_or_after"
-let transaction_validity_starts_after_name =
-  "transaction_validity_starts_after"
-let value_paid_to_at_least_name = "value_paid_to_at_least"
-let sha2_256_eq_name = "sha2_256_eq"
-(* Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates. *)
-let outputs_pay_asset_at_least_name = "outputs_pay_asset_at_least"
-let inputs_pay_asset_at_least_name = "inputs_pay_asset_at_least"
-let mints_asset_at_least_name = "mints_asset_at_least"
-let output_paid_any_asset_name = "output_paid_any_asset"
-(* Gap-closure 2026-10-03 lane D-A: output-datum / continuation reads. *)
-let continuation_datum_int_at_least_name = "continuation_datum_int_at_least"
-let continuation_datum_bytes_equal_name = "continuation_datum_bytes_equal"
-(* Gap-closure 2026-10-03 lane I-A: own-script identity + credential
-   equality. *)
-let own_script_credential_eq_name = "own_script_credential_eq"
-let outputs_pay_asset_at_least_own_script_name =
-  "outputs_pay_asset_at_least_to_own_script"
-let output_paid_any_asset_own_script_name =
-  "output_paid_any_asset_to_own_script"
-(* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. *)
-let reward_credential_eq_name = "reward_credential_eq"
-let reward_pays_to_key_name = "reward_pays_to_key"
-let reward_withdrawn_present_name = "reward_withdrawn_present"
-let reward_withdrawn_at_least_name = "reward_withdrawn_at_least"
-(* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary. *)
-let mints_own_asset_at_least_name = "mints_own_asset_at_least"
-let mints_own_asset_present_name = "mints_own_asset_present"
-let mints_own_assets_exactly_name = "mints_own_assets_exactly"
-(* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
-   boundaries (certifying / voting / proposing). *)
-let cert_at_index_name = "cert_at_index"
-let cert_credential_is_name = "cert_credential_is"
-let voter_is_committee_name = "voter_is_committee"
-let voter_is_drep_name = "voter_is_drep"
-let voter_is_stake_pool_name = "voter_is_stake_pool"
-let voter_credential_is_name = "voter_credential_is"
-let proposal_deposit_at_least_name = "proposal_deposit_at_least"
-let proposal_action_is_name = "proposal_action_is"
 
 let signer_present_arity = "ABAS-E2231"
 let signer_present_list_type = "ABAS-E2232"
@@ -133,12 +86,6 @@ let output_paid_any_asset_own_script_arity = "ABAS-E2275"
    continue the ABAS-E2xxx register (next free after V-A's E2261). *)
 let validity_end_fence_operator = "ABAS-E2276"
 let validity_end_bound_type = "ABAS-E2277"
-let validity_end_field_name = "validityend"
-
-(* EP-ADABASIC M2: the general context reads. *)
-let signers_field_name = "signers"
-
-let validity_start_field_name = "validitystart"
 
 (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. ABAS-E2281.. are
    the next free codes in the register (checked against src/adabasic before
@@ -189,117 +136,109 @@ let governance_bound_type = outputs_pay_asset_at_least_bound_type
 
 let error_at span code message = Error { code; message; span }
 
-let is_signer_present (callee : identifier) =
-  String.equal (key callee.spelling) signer_present_name
+(* EP-ADABASIC M4: each predicate matches one shipped primitive. *)
+let is_primitive primitive (callee : identifier) =
+  match Plutus_v3.find_intrinsic callee.spelling with
+  | Some entry -> entry.Plutus_v3.primitive = Plutus_v3.Intrinsic primitive
+  | None -> false
 
-let is_has_signer (callee : identifier) =
-  String.equal (key callee.spelling) has_signer_name
+let is_signer_present = is_primitive Plutus_v3.Signer_present
+let is_has_signer = is_primitive Plutus_v3.Has_signer
 
-let is_validity_starts_at_or_after (callee : identifier) =
-  String.equal (key callee.spelling) validity_starts_at_or_after_name
+let is_validity_starts_at_or_after =
+  is_primitive Plutus_v3.Validity_starts_at_or_after
 
-let is_output_paid_to (callee : identifier) =
-  String.equal (key callee.spelling) output_paid_to_name
+let is_output_paid_to = is_primitive Plutus_v3.Output_paid_to
 
-let is_transaction_signed_by (callee : identifier) =
-  String.equal (key callee.spelling) transaction_signed_by_name
+let is_transaction_signed_by =
+  is_primitive Plutus_v3.Transaction_signed_by
 
-let is_transaction_redeemer_message (callee : identifier) =
-  String.equal (key callee.spelling) transaction_redeemer_message_name
+let is_transaction_redeemer_message =
+  is_primitive Plutus_v3.Transaction_redeemer_message
 
-let is_transaction_authority_spent (callee : identifier) =
-  String.equal (key callee.spelling) transaction_authority_spent_name
+let is_transaction_authority_spent =
+  is_primitive Plutus_v3.Transaction_authority_spent
 
-let is_transaction_mints_exactly_one (callee : identifier) =
-  String.equal (key callee.spelling) transaction_mints_exactly_one_name
+let is_transaction_mints_exactly_one =
+  is_primitive Plutus_v3.Transaction_mints_exactly_one
 
-let is_transaction_validity_starts_at_or_after (callee : identifier) =
-  String.equal (key callee.spelling) transaction_validity_starts_at_or_after_name
+let is_transaction_validity_starts_at_or_after =
+  is_primitive Plutus_v3.Transaction_validity_starts_at_or_after
 
-let is_transaction_validity_starts_after (callee : identifier) =
-  String.equal (key callee.spelling) transaction_validity_starts_after_name
+let is_transaction_validity_starts_after =
+  is_primitive Plutus_v3.Transaction_validity_starts_after
 
-let is_value_paid_to_at_least (callee : identifier) =
-  String.equal (key callee.spelling) value_paid_to_at_least_name
+let is_value_paid_to_at_least =
+  is_primitive Plutus_v3.Value_paid_to_at_least
 
-let is_sha2_256_eq (callee : identifier) =
-  String.equal (key callee.spelling) sha2_256_eq_name
+let is_sha2_256_eq = is_primitive Plutus_v3.Sha2_256_eq
 
-let is_outputs_pay_asset_at_least (callee : identifier) =
-  String.equal (key callee.spelling) outputs_pay_asset_at_least_name
+let is_outputs_pay_asset_at_least =
+  is_primitive Plutus_v3.Outputs_pay_asset_at_least
 
-let is_inputs_pay_asset_at_least (callee : identifier) =
-  String.equal (key callee.spelling) inputs_pay_asset_at_least_name
+let is_inputs_pay_asset_at_least =
+  is_primitive Plutus_v3.Inputs_pay_asset_at_least
 
-let is_mints_asset_at_least (callee : identifier) =
-  String.equal (key callee.spelling) mints_asset_at_least_name
+let is_mints_asset_at_least =
+  is_primitive Plutus_v3.Mints_asset_at_least
 
-let is_output_paid_any_asset (callee : identifier) =
-  String.equal (key callee.spelling) output_paid_any_asset_name
+let is_output_paid_any_asset =
+  is_primitive Plutus_v3.Output_paid_any_asset
 
-let is_continuation_datum_int_at_least (callee : identifier) =
-  String.equal (key callee.spelling) continuation_datum_int_at_least_name
+let is_continuation_datum_int_at_least =
+  is_primitive Plutus_v3.Continuation_datum_int_at_least
 
-let is_continuation_datum_bytes_equal (callee : identifier) =
-  String.equal (key callee.spelling) continuation_datum_bytes_equal_name
+let is_continuation_datum_bytes_equal =
+  is_primitive Plutus_v3.Continuation_datum_bytes_equal
 
-let is_own_script_credential_eq (callee : identifier) =
-  String.equal (key callee.spelling) own_script_credential_eq_name
+let is_own_script_credential_eq =
+  is_primitive Plutus_v3.Own_script_credential_eq
 
-let is_outputs_pay_asset_at_least_own_script (callee : identifier) =
-  String.equal (key callee.spelling) outputs_pay_asset_at_least_own_script_name
+let is_outputs_pay_asset_at_least_own_script =
+  is_primitive Plutus_v3.Outputs_pay_asset_at_least_own_script
 
-let is_output_paid_any_asset_own_script (callee : identifier) =
-  String.equal (key callee.spelling) output_paid_any_asset_own_script_name
+let is_output_paid_any_asset_own_script =
+  is_primitive Plutus_v3.Output_paid_any_asset_own_script
 
 (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. *)
-let is_reward_credential_eq (callee : identifier) =
-  String.equal (key callee.spelling) reward_credential_eq_name
+let is_reward_credential_eq =
+  is_primitive Plutus_v3.Reward_credential_eq
 
-let is_reward_pays_to_key (callee : identifier) =
-  String.equal (key callee.spelling) reward_pays_to_key_name
+let is_reward_pays_to_key = is_primitive Plutus_v3.Reward_pays_to_key
 
-let is_reward_withdrawn_present (callee : identifier) =
-  String.equal (key callee.spelling) reward_withdrawn_present_name
+let is_reward_withdrawn_present =
+  is_primitive Plutus_v3.Reward_withdrawn_present
 
-let is_reward_withdrawn_at_least (callee : identifier) =
-  String.equal (key callee.spelling) reward_withdrawn_at_least_name
+let is_reward_withdrawn_at_least =
+  is_primitive Plutus_v3.Reward_withdrawn_at_least
 
 (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary. *)
-let is_mints_own_asset_at_least (callee : identifier) =
-  String.equal (key callee.spelling) mints_own_asset_at_least_name
+let is_mints_own_asset_at_least =
+  is_primitive Plutus_v3.Mints_own_asset_at_least
 
-let is_mints_own_asset_present (callee : identifier) =
-  String.equal (key callee.spelling) mints_own_asset_present_name
+let is_mints_own_asset_present =
+  is_primitive Plutus_v3.Mints_own_asset_present
 
-let is_mints_own_assets_exactly (callee : identifier) =
-  String.equal (key callee.spelling) mints_own_assets_exactly_name
+let is_mints_own_assets_exactly =
+  is_primitive Plutus_v3.Mints_own_assets_exactly
 
 (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
    boundaries. *)
-let is_cert_at_index (callee : identifier) =
-  String.equal (key callee.spelling) cert_at_index_name
+let is_cert_at_index = is_primitive Plutus_v3.Cert_at_index
 
-let is_cert_credential_is (callee : identifier) =
-  String.equal (key callee.spelling) cert_credential_is_name
+let is_cert_credential_is = is_primitive Plutus_v3.Cert_credential_is
 
-let is_voter_is_committee (callee : identifier) =
-  String.equal (key callee.spelling) voter_is_committee_name
+let is_voter_is_committee = is_primitive Plutus_v3.Voter_is_committee
+let is_voter_is_drep = is_primitive Plutus_v3.Voter_is_drep
 
-let is_voter_is_drep (callee : identifier) =
-  String.equal (key callee.spelling) voter_is_drep_name
+let is_voter_is_stake_pool = is_primitive Plutus_v3.Voter_is_stake_pool
 
-let is_voter_is_stake_pool (callee : identifier) =
-  String.equal (key callee.spelling) voter_is_stake_pool_name
+let is_voter_credential_is = is_primitive Plutus_v3.Voter_credential_is
 
-let is_voter_credential_is (callee : identifier) =
-  String.equal (key callee.spelling) voter_credential_is_name
+let is_proposal_deposit_at_least =
+  is_primitive Plutus_v3.Proposal_deposit_at_least
 
-let is_proposal_deposit_at_least (callee : identifier) =
-  String.equal (key callee.spelling) proposal_deposit_at_least_name
-
-let is_proposal_action_is (callee : identifier) =
-  String.equal (key callee.spelling) proposal_action_is_name
+let is_proposal_action_is = is_primitive Plutus_v3.Proposal_action_is
 
 let is_governance_boundary_intrinsic callee =
   is_cert_at_index callee || is_cert_credential_is callee

@@ -15,9 +15,12 @@
     reserved for M2/M3. *)
 
 module Core = Basic_core
-module Intrinsic = Basic_check_intrinsic
+module Plutus_v3 = Basic_plutus_v3
 
+(* EP-ADABASIC M4: the requirement lives with the shipped primitive
+   surface; aliased here so every existing [Named]/gate use stands. *)
 type requirement =
+  Basic_plutus_v3.requirement =
   | No_context
   | Transaction
   | Redeemer
@@ -37,88 +40,22 @@ let wrong_purpose = "ABAS-E2312"
 
 let key = String.lowercase_ascii
 
-(* The 36 intrinsic names (28 pre-governance plus the 8 governance
-   boundary names). SIGNER_PRESENT and VALIDITY_STARTS_AT_OR_AFTER take
-   their operands explicitly and are pure functions of them; SHA2_256_EQ
-   is pure; the own-script family reads the running script's own
-   credential, which the I-A lowering resolves on the spending leg. *)
+(* EP-ADABASIC M4: the names and their requirements come from the
+   shipped PlutusV3 module alone. SIGNER_PRESENT and
+   VALIDITY_STARTS_AT_OR_AFTER take their operands explicitly and are
+   pure functions of them; SHA2_256_EQ is pure; the own-script family
+   reads the running script's own credential; [Script] is the
+   unnarrowed script-info root that travels with the context decode
+   (R2 allows it) while WITH narrowing enforces the named purpose. *)
 let of_intrinsic (name : string) : requirement option =
-  let name = key name in
-  let ( = ) = String.equal in
-  if name = Intrinsic.signer_present_name then Some No_context
-  else if name = Intrinsic.validity_starts_at_or_after_name then
-    Some No_context
-  else if name = Intrinsic.sha2_256_eq_name then Some No_context
-  else if name = Intrinsic.has_signer_name then Some Transaction
-  else if name = Intrinsic.output_paid_to_name then Some Transaction
-  else if name = Intrinsic.transaction_signed_by_name then Some Transaction
-  else if name = Intrinsic.transaction_authority_spent_name then
-    Some Transaction
-  else if name = Intrinsic.transaction_mints_exactly_one_name then
-    Some Transaction
-  else if name = Intrinsic.transaction_validity_starts_at_or_after_name then
-    Some Transaction
-  else if name = Intrinsic.transaction_validity_starts_after_name then
-    Some Transaction
-  else if name = Intrinsic.value_paid_to_at_least_name then Some Transaction
-  else if name = Intrinsic.outputs_pay_asset_at_least_name then
-    Some Transaction
-  else if name = Intrinsic.inputs_pay_asset_at_least_name then
-    Some Transaction
-  else if name = Intrinsic.mints_asset_at_least_name then Some Transaction
-  else if name = Intrinsic.output_paid_any_asset_name then Some Transaction
-  else if name = Intrinsic.continuation_datum_int_at_least_name then
-    Some Transaction
-  else if name = Intrinsic.continuation_datum_bytes_equal_name then
-    Some Transaction
-  else if name = Intrinsic.transaction_redeemer_message_name then
-    Some Redeemer
-  else if name = Intrinsic.own_script_credential_eq_name then
-    Some (Named Core.Spending)
-  else if name = Intrinsic.outputs_pay_asset_at_least_own_script_name then
-    Some (Named Core.Spending)
-  else if name = Intrinsic.output_paid_any_asset_own_script_name then
-    Some (Named Core.Spending)
-  else if
-    name = Intrinsic.reward_credential_eq_name
-    || name = Intrinsic.reward_pays_to_key_name
-    || name = Intrinsic.reward_withdrawn_present_name
-    || name = Intrinsic.reward_withdrawn_at_least_name
-  then Some (Named Core.Rewarding)
-  else if
-    name = Intrinsic.mints_own_asset_at_least_name
-    || name = Intrinsic.mints_own_asset_present_name
-    || name = Intrinsic.mints_own_assets_exactly_name
-  then Some (Named Core.Minting)
-  else if
-    name = Intrinsic.cert_at_index_name
-    || name = Intrinsic.cert_credential_is_name
-  then Some (Named Core.Certifying)
-  else if
-    name = Intrinsic.voter_is_committee_name
-    || name = Intrinsic.voter_is_drep_name
-    || name = Intrinsic.voter_is_stake_pool_name
-    || name = Intrinsic.voter_credential_is_name
-  then Some (Named Core.Voting)
-  else if
-    name = Intrinsic.proposal_deposit_at_least_name
-    || name = Intrinsic.proposal_action_is_name
-  then Some (Named Core.Proposing)
-  else None
+  match Plutus_v3.find_intrinsic name with
+  | None -> None
+  | Some entry -> Some entry.Plutus_v3.requirement
 
-(* The context fields. [Script] is the unnarrowed script-info root: it
-   travels with the context decode (so R2 allows it) and the WITH
-   narrowing enforces the named purpose. [Signers] and [ValidityStart]
-   land in the checker in M2; the table already classes them. *)
 let of_context_field (name : string) : requirement option =
-  match key name with
-  | "script" -> Some Transaction
-  | "redeemer" -> Some Redeemer
-  | "validityend" -> Some Transaction
-  | "signers" -> Some Transaction
-  | "validitystart" -> Some Transaction
-  | "datum" -> Some (Named Core.Spending)
-  | _ -> None
+  match Plutus_v3.find_field name with
+  | None -> None
+  | Some entry -> Some entry.Plutus_v3.requirement
 
 let requirement_name = function
   | No_context -> "no context"

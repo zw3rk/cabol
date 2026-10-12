@@ -328,8 +328,9 @@ let rec check_expr resolver
                   error_at field.span unknown_field
                     (Printf.sprintf "unknown TxOutput field %S" field.spelling)
             | Basic_core.ScriptContext -> (
-                (* EP-ADABASIC M1: the read table gates every context
-                   field. Unknown fields keep their existing refusal. *)
+                (* EP-ADABASIC M4: the field names and their requirements
+                   come from the shipped PlutusV3 module. Unknown fields
+                   keep their existing refusal. *)
                 let read =
                   match checked_receiver.node with
                   | Basic_core.Name binding ->
@@ -344,63 +345,62 @@ let rec check_expr resolver
                   | Error error -> Error error
                   | Ok () -> Ok (make ())
                 in
-                if
-                  String.equal (key field.spelling) "script"
-                  || String.equal (key field.spelling) "redeemer"
-                then
-                  let requirement =
-                    match Basic_purpose_read.of_context_field field.spelling with
-                    | Some requirement -> requirement
-                    | None -> Basic_purpose_read.Transaction
-                  in
-                  gated requirement (fun () ->
-                      expr source.span Basic_core.ScriptContext
-                        (Basic_core.Field_projection
-                           (checked_receiver,
-                            { Basic_core.record_name = "ScriptContext";
-                              field_name = field.spelling;
-                              typ = Basic_core.ScriptContext;
-                              span = field.span })))
-                else if
-                  String.equal (key field.spelling)
-                    Basic_check_intrinsic.validity_end_field_name
-                then
-                  (* Gap-closure 2026-10-03 lane T-A: the readable
-                     validity-interval UPPER bound (finite case), typed
-                     PosixTime. Only the fence shapes can decide the
-                     infinite-upper corner fail-closed; a bare read is
-                     refused by the LD-A2 post-pass (ABAS-E2401). *)
-                  gated Basic_purpose_read.Transaction (fun () ->
-                      expr source.span Basic_core.PosixTime
-                        Basic_core.Context_validity_end)
-                else if
-                  String.equal (key field.spelling)
-                    Basic_check_intrinsic.signers_field_name
-                then
-                  (* EP-ADABASIC M2: the readable signatories list. The
-                     lowering validates every element and enforces the
-                     approved MAX 8 (LD-A3), so 8 is the checked MAX. *)
-                  gated Basic_purpose_read.Transaction (fun () ->
-                      expr source.span
-                        (Basic_core.List
-                           ( { Basic_core.name = "Signers";
-                               span = field.span },
-                             Basic_core.PaymentKeyHash, Z.of_int 8 ))
-                        Basic_core.Context_signers)
-                else if
-                  String.equal (key field.spelling)
-                    Basic_check_intrinsic.validity_start_field_name
-                then
-                  (* EP-ADABASIC M2: the readable effective validity
-                     lower bound (closed t reads t, open t reads t + 1;
-                     infinite or malformed rejects). *)
-                  gated Basic_purpose_read.Transaction (fun () ->
-                      expr source.span Basic_core.PosixTime
-                        Basic_core.Context_validity_start)
-                else
+                let unknown () =
                   error_at field.span unknown_field
                     (Printf.sprintf "unknown ScriptContext field %S"
-                       field.spelling))
+                       field.spelling)
+                in
+                match Basic_plutus_v3.find_field field.spelling with
+                | None -> unknown ()
+                | Some entry -> (
+                    match entry.Basic_plutus_v3.primitive with
+                    | Basic_plutus_v3.Intrinsic _ -> unknown ()
+                    | Basic_plutus_v3.Field field_primitive -> (
+                        match field_primitive with
+                        | Basic_plutus_v3.Script | Basic_plutus_v3.Redeemer ->
+                            gated entry.Basic_plutus_v3.requirement (fun () ->
+                                expr source.span Basic_core.ScriptContext
+                                  (Basic_core.Field_projection
+                                     (checked_receiver,
+                                      { Basic_core.record_name = "ScriptContext";
+                                        field_name = field.spelling;
+                                        typ = Basic_core.ScriptContext;
+                                        span = field.span })))
+                        | Basic_plutus_v3.Validity_end ->
+                            (* Gap-closure 2026-10-03 lane T-A: the
+                               readable validity-interval UPPER bound
+                               (finite case), typed PosixTime. Only the
+                               fence shapes can decide the infinite-upper
+                               corner fail-closed; a bare read is refused
+                               by the LD-A2 post-pass (ABAS-E2401). *)
+                            gated entry.Basic_plutus_v3.requirement (fun () ->
+                                expr source.span Basic_core.PosixTime
+                                  Basic_core.Context_validity_end)
+                        | Basic_plutus_v3.Signers ->
+                            (* EP-ADABASIC M2: the readable signatories
+                               list. The lowering validates every element
+                               and enforces the approved MAX 8 (LD-A3), so
+                               8 is the checked MAX. *)
+                            gated entry.Basic_plutus_v3.requirement (fun () ->
+                                expr source.span
+                                  (Basic_core.List
+                                     ( { Basic_core.name = "Signers";
+                                         span = field.span },
+                                       Basic_core.PaymentKeyHash, Z.of_int 8 ))
+                                  Basic_core.Context_signers)
+                        | Basic_plutus_v3.Validity_start ->
+                            (* EP-ADABASIC M2: the readable effective
+                               validity lower bound (closed t reads t,
+                               open t reads t + 1; infinite or malformed
+                               rejects). *)
+                            gated entry.Basic_plutus_v3.requirement (fun () ->
+                                expr source.span Basic_core.PosixTime
+                                  Basic_core.Context_validity_start)
+                        | Basic_plutus_v3.Datum ->
+                            (* Datum is DIM-only sugar, never a bare
+                               projection; it keeps the unknown-field
+                               refusal. *)
+                            unknown ())))
             | _ ->
                 error_at source.span invalid_projection_receiver
                   "record projection requires a record receiver"))
@@ -911,12 +911,19 @@ and check_item resolver
                  String.equal (key field.spelling) "datum"
              | _ -> false
            in
+           (* EP-ADABASIC M4: the Datum requirement comes from the
+              shipped module (the shape match above stays: it detects
+              the sanctioned DIM form). *)
+           let datum_requirement =
+             match Basic_purpose_read.of_context_field "datum" with
+             | Some requirement -> requirement
+             | None -> Basic_purpose_read.Named Basic_core.Spending
+           in
            let gated =
              if not is_datum_read then Ok ()
              else
                Basic_purpose_read.require_gate gate ~span:declaration.span
-                 ~read:"DIM … = … .Datum"
-                 (Basic_purpose_read.Named Basic_core.Spending)
+                 ~read:"DIM … = … .Datum" datum_requirement
            in
            (match gated with
             | Error error -> Error error
@@ -2280,6 +2287,9 @@ and check_expanded program =
       (match target with
        | Error error -> Error error
        | Ok target ->
+           (* EP-ADABASIC M4: TARGET PlutusV3 imports the shipped
+              primitive module. *)
+           Basic_plutus_v3.require_target ();
            let validators = source_validator program in
            let type_names = source_type_names program in
            let validator_names = source_validator_names validators in

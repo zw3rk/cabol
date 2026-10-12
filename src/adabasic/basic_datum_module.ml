@@ -450,12 +450,18 @@ let expand_validator ~uses ~(loaded_modules : Basic_module.loaded list)
               | Some Syntax_ast.Proposing -> Some (Some Basic_core.Proposing)
               | Some (Syntax_ast.Unsupported_purpose _) -> None
             in
+            (* EP-ADABASIC M4: the Datum requirement comes from the
+               shipped module. *)
+            let datum_requirement =
+              match Basic_purpose_read.of_context_field "datum" with
+              | Some requirement -> requirement
+              | None -> Basic_purpose_read.Named Basic_core.Spending
+            in
             match core_purpose with
             | Some validator_purpose ->
                 Error
                   (Basic_purpose_read.refuse dim_span ~validator_purpose
-                     ~read:"DIM … = … .Datum"
-                     (Basic_purpose_read.Named Basic_core.Spending))
+                     ~read:"DIM … = … .Datum" datum_requirement)
             | None ->
             let sanctioned_shape =
               validator.purpose = Some Spending
