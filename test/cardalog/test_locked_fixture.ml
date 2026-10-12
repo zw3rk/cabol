@@ -221,6 +221,67 @@ let test_reject_other_purposes _ =
         Reject)
     other_purposes
 
+(* {1 Wider contexts}
+
+   Contexts with a well-formed address in the TxOut, so only the varied
+   part (signers, bounds, datum, arities) decides the verdict. *)
+
+let ben_s = Bytes.to_string beneficiary
+let other_s = "zzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+let by s = Bytes.of_string s
+let fin ?(closed = true) t = constr 0 [ constr 1 [ i t ]; constr (if closed then 1 else 0) [] ]
+let neg_inf = constr 0 [ constr 0 []; constr 1 [] ]
+let pos_inf = constr 0 [ constr 2 []; constr 1 [] ]
+
+let wide_txinfo ?(extra = []) ~signers ~lower ~upper () =
+  let out =
+    constr 0
+      [ constr 0 [ constr 0 [ b beneficiary ]; constr 1 [] ];
+        U.Map [ (b (by ""), U.Map [ (b (by ""), i 1000) ]) ]; constr 0 []; constr 1 [] ]
+  in
+  constr 0
+    ([ list [ constr 0 [ txoutref; out ] ]; list []; list [ out ]; i 200; U.Map []; list [];
+       U.Map []; constr 0 [ lower; upper ]; list (List.map (fun s -> b (by s)) signers);
+       U.Map []; U.Map []; b (by "synthetic-current-tx"); U.Map []; list []; constr 1 []; constr 1 [] ]
+     @ extra)
+
+let default_datum = vesting_datum beneficiary deadline
+
+let wide ?(tx_extra = []) ?(ctx_extra = []) ?(signers = [ ben_s ]) ?(lower = fin 1000)
+    ?(upper = fin 2000000) ?(info = spending_info (just default_datum)) () =
+  constr 0 ([ wide_txinfo ~extra:tx_extra ~signers ~lower ~upper (); i 0; info ] @ ctx_extra)
+
+let datum_info fields = spending_info (just (constr 0 fields))
+
+let b27 = "012345678901234567890123456"
+
+let wide_cases =
+  [ ("signed at the deadline", wide (), Accept);
+    ("two signers, beneficiary first", wide ~signers:[ ben_s; other_s ] (), Accept);
+    ("two signers, beneficiary second", wide ~signers:[ other_s; ben_s ] (), Accept);
+    ("three signers, beneficiary last",
+     wide ~signers:[ other_s; "yyyyyyyyyyyyyyyyyyyyyyyyyyyy"; ben_s ] (), Accept);
+    ("open lower bound at deadline - 1", wide ~lower:(fin ~closed:false 999) (), Accept);
+    ("upper bound +inf", wide ~upper:pos_inf (), Accept);
+    ("beneficiary of 27 bytes, signed by it",
+     wide ~signers:[ b27 ] ~info:(datum_info [ b (by b27); i deadline ]) (), Accept);
+    ("open lower bound at deadline - 2", wide ~lower:(fin ~closed:false 998) (), Reject);
+    ("closed lower bound at deadline - 1", wide ~lower:(fin 999) (), Reject);
+    ("lower bound -inf", wide ~lower:neg_inf (), Reject);
+    ("lower bound +inf", wide ~lower:pos_inf (), Reject);
+    ("datum with a third field", wide ~info:(datum_info [ b beneficiary; i deadline; i 0 ]) (), Reject);
+    ("datum with one field", wide ~info:(datum_info [ b beneficiary ]) (), Reject);
+    ("deadline is bytes", wide ~info:(datum_info [ b beneficiary; b (by "x") ]) (), Reject);
+    ("Just with two fields",
+     wide ~info:(spending_info (constr 0 [ default_datum; i 0 ])) (), Reject);
+    ("spending info with three fields",
+     wide ~info:(constr 1 [ txoutref; just default_datum; i 0 ]) (), Reject);
+    ("TxInfo with 17 fields", wide ~tx_extra:[ i 0 ] (), Reject);
+    ("context with four fields", wide ~ctx_extra:[ i 0 ] (), Reject) ]
+
+let test_wide_contexts _ =
+  List.iter (fun (label, ctx, expected) -> check_case label ctx expected) wide_cases
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -239,6 +300,7 @@ let suite =
       "reject datum other index" >:: test_reject_datum_other_index;
       "reject malformed script info" >:: test_reject_malformed_script_info;
       "reject other purposes" >:: test_reject_other_purposes;
+      "wider contexts (18)" >:: test_wide_contexts;
     ]
 
 let () = run_test_tt_main suite

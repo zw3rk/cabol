@@ -136,3 +136,11 @@ For the user's ruling (no change made):
 
 Follow-ups (Claude Sonnet 5.5): turn the two probes in
 `test/cardalog/review_probe/` into tests and delete the directory.
+
+## Follow-ups (Claude Sonnet 5.5, 2026-10-12)
+
+- Added `test/cardalog/test_locked_purpose.ml` (new dune stanza): 8 cases, the purpose matrix (no purpose, variable script info, six named heads) on 9 script infos and 3 malformed contexts; TxInfo-15/17 pinned only for the spending head (ACCEPT).
+- Added 1 case, "wider contexts (18)", to `test_locked_fixture.ml` (11 cases now): 18 contexts, each asserting the locked verdict and agreement with the older port.
+- Removed `test/cardalog/review_probe/`.
+- `OUNIT_RUNNER=sequential timeout 3600 dune build -j 1 @test/cardalog/runtest --force`: exit 0.
+- No verdict differed from the controller's lists.
