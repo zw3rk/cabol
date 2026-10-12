@@ -580,6 +580,7 @@ type parsed_arguments = {
   source_map : bool;
   flagship : flagship option;
   native : native option;
+  params_sidecar : string option;
 }
 
 let parse_args config args =
@@ -595,23 +596,30 @@ let parse_args config args =
     if indexed_errors then Error (Printf.sprintf "%s (argument %d)" message index)
     else Error message
   in
-  let rec loop index file output_file source_map selected native = function
+  let rec loop index file output_file source_map selected native params_sidecar = function
     | [] ->
         (match file, selected, config.require_flagship with
          | None, _, _ -> error index "missing FILE"
          | Some _, None, true -> error index "missing --flagship"
          | Some input_file, flagship, false ->
-             Ok { input_file = Some input_file; output_file; source_map; flagship; native }
+             Ok { input_file = Some input_file; output_file; source_map; flagship; native; params_sidecar }
          | Some input_file, Some flagship, true ->
-             Ok { input_file = Some input_file; output_file; source_map; flagship = Some flagship; native })
+             Ok { input_file = Some input_file; output_file; source_map; flagship = Some flagship; native; params_sidecar })
     | "-o" :: [] when config.allow_compile_options ->
         error index "-o requires an argument"
     | "-o" :: output :: rest when config.allow_compile_options ->
         if output_file <> None then error index "duplicate -o"
-        else loop (index + 2) file (Some output) source_map selected native rest
+        else loop (index + 2) file (Some output) source_map selected native params_sidecar rest
     | "--source-map" :: rest when config.allow_compile_options ->
         if source_map then error index "duplicate --source-map"
-        else loop (index + 1) file output_file true selected native rest
+        else loop (index + 1) file output_file true selected native params_sidecar rest
+    | "--params" :: [] when config.allow_compile_options ->
+        error index "--params requires an argument"
+    | "--params" :: value :: rest when config.allow_compile_options ->
+        (* R4-P1 (CLG-28): the deployment sidecar — the ONLY source of
+           parameter values (SUB-PARAM-1: never source text). *)
+        if params_sidecar <> None then error index "duplicate --params"
+        else loop (index + 2) file output_file source_map selected native (Some value) rest
     | "--flagship" :: [] ->
         error index "--flagship requires a value"
     | "--flagship" :: value :: rest ->
@@ -619,16 +627,16 @@ let parse_args config args =
         else
           (match flagship_of_string value with
            | None -> error (index + 1) (Printf.sprintf "unknown --flagship value %S" value)
-           | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) native rest)
+           | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) native params_sidecar rest)
     | "--native" :: _ when config.allow_compile_options ->
         error index "retired option --native (bounded-auth is the default route)"
     | token :: _ when String.length token > 0 && token.[0] = '-' ->
         error index (Printf.sprintf "%s %S" config.unknown_option_label token)
     | path :: rest ->
         if file <> None then error index config.multiple_file_message
-        else loop (index + 1) (Some path) output_file source_map selected native rest
+        else loop (index + 1) (Some path) output_file source_map selected native params_sidecar rest
   in
-  loop 1 None None false None None args
+  loop 1 None None false None None None args
 
 let parse_flagship_args args =
   let config =
@@ -646,6 +654,9 @@ type compile_options = {
   source_map : bool;
   flagship : flagship option;
   native : native option;
+  (* R4-P1 (CLG-28): the deployment sidecar path ([--params FILE]); values
+     come ONLY from this file (SUB-PARAM-1). *)
+  params_sidecar : string option;
 }
 
 let parse_compile_args args =
@@ -655,10 +666,10 @@ let parse_compile_args args =
   in
   match parse_args config args with
   | Error message -> Error message
-  | Ok { input_file = Some input_file; output_file; source_map; flagship; native } ->
+  | Ok { input_file = Some input_file; output_file; source_map; flagship; native; params_sidecar } ->
       (match flagship, native with
        | Some _, Some _ -> Error "cannot combine --flagship with --native"
-       | _ -> Ok { input_file; output_file; source_map; flagship; native })
+       | _ -> Ok { input_file; output_file; source_map; flagship; native; params_sidecar })
   | Ok _ -> Error "missing FILE"
 
 let read_file path : (string, string) result =
@@ -1346,18 +1357,64 @@ let prepare_bounded_auth_structured ~input_file =
   | Ok source -> (
       match Syntax.parse ~filename:input_file source with
       | Error parse_error ->
-          (* Mirror Bounded_auth_plan.parse_error_result without double work. *)
-          (match Bounded_auth_plan.build_structured ~filename:input_file source with
-           | Error error -> Error (failure_of_structured_error error)
-           | Ok _ ->
-               (* build should not succeed if parse failed; keep parse envelope. *)
-               Error
-                 {
-                   phase = Phase_parse;
-                   code = "CLOG-LC2-E-PARSE";
-                   span = parse_error.span;
-                   message = parse_error.message;
-                 })
+          (* R4-P1 (CLG-28): a canonical source declaring PARAM binders is
+             not a typed-grammar file. Without this branch it would die in
+             the typed parser with a misleading lower_snake_case complaint;
+             it gets its own located route-boundary refusal instead: the
+             default compile route does not lower the canonical parameter
+             surface yet (accepted-pending-route, A6), the carrier itself is
+             proven at the compile invocation (Surface.compile
+             ~script_params), and the applied instance is the only
+             deployable artifact (SUB-PARAM-1). *)
+          (match Surface.parse source with
+           | Ok prog when List.exists (function Surface.Param _ -> true | _ -> false) prog -> (
+               match
+                 List.find_map
+                   (function Surface.Param { name; line } -> Some (name, line) | _ -> None)
+                   prog
+               with
+               | Some (_name, line) ->
+                   Error
+                     {
+                       phase = Phase_parse;
+                       code = "CLOG-CANONICAL-PARAM";
+                       span =
+                         { Syntax.start_pos =
+                             { filename = input_file; line; column = 1 };
+                           end_pos = { filename = input_file; line; column = 1 };
+                         };
+                       message =
+                         Printf.sprintf
+                           "canonical PARAM declaration at line %d: cardalog \
+                            compile does not lower the canonical parameter \
+                            surface yet (accepted-pending-route, A6); the \
+                            declared deployment fact compiles through the \
+                            compile invocation with its bound script_params, \
+                            and the applied instance is the only deployable \
+                            artifact (SUB-PARAM-1)"
+                           line;
+                     }
+               | None ->
+                   Error
+                     {
+                       phase = Phase_parse;
+                       code = "CLOG-LC2-E-PARSE";
+                       span = parse_error.Syntax.span;
+                       message = parse_error.Syntax.message;
+                     })
+           | _ ->
+               (* Mirror Bounded_auth_plan.parse_error_result without double work. *)
+               (match Bounded_auth_plan.build_structured ~filename:input_file source with
+                | Error error -> Error (failure_of_structured_error error)
+                | Ok _ ->
+                    (* build should not succeed if parse failed; keep parse envelope. *)
+                    Error
+                      {
+                        phase = Phase_parse;
+                        code = "CLOG-LC2-E-PARSE";
+                        span = parse_error.span;
+                        message = parse_error.message;
+                      }))
       | Ok syntax -> (
           let formatted_source = Syntax.pretty syntax in
           match Bounded_auth_plan.build_structured ~filename:input_file source with
@@ -1775,7 +1832,77 @@ let failure_of_surface_outcome ~input_file ~fallback_span outcome =
             input_file;
       }
 
-let compile_surface ~input_file source =
+(** {1 R4-P1 — deployment sidecar binding (CLG-28, SUB-PARAM-1)}
+
+    The canonical surface's [PARAM name/1.] declarations name the leading
+    binders; the VALUES come only from the deployment sidecar referenced by
+    [cardalog compile FILE --params SIDECAR]. This section binds that file
+    against the source's declared names through the substrate contract
+    ([Apply_params.parse_and_bind]: exact names, declaration order, Plutus
+    Data CBOR values, fail-closed) and maps the substrate's located
+    [BE-PARAM-*] diagnostics onto the CLI failure envelope with the
+    sidecar's own primary location. *)
+
+(** The canonical [PARAM name/1.] declarations of a source, in declaration
+    order. Programs the canonical grammar cannot parse (typed, locked,
+    residual-sc) declare no parameters on this route. *)
+let declared_param_names (source : string) : string list =
+  match Surface.parse source with
+  | Ok prog ->
+      List.filter_map
+        (function Surface.Param { name; _ } -> Some name | _ -> None)
+        prog
+  | Error _ -> []
+
+let failure_of_param_diagnostics ~fallback (diagnostics : Cabol_backend.Diagnostic.t list)
+    : compile_failure =
+  (* The sidecar is deployment input: a refusal here is FINAL (the compile
+     must never silently proceed without the values it was handed). Phase
+     [Phase_parse] is the ownership class for "an input failed to
+     parse/validate" — parse and IO failures are final through the whole
+     compile pipeline. *)
+  let diagnostic =
+    match List.find_opt (fun (d : Cabol_backend.Diagnostic.t) -> d.severity = Cabol_backend.Diagnostic.Error) diagnostics with
+    | Some d -> d
+    | None ->
+        Cabol_backend.Diagnostic.error ~code:"BE-PARAM-SIDECAR"
+          ~message:"sidecar refused (no diagnostic)" () 
+  in
+  let span =
+    match diagnostic.Cabol_backend.Diagnostic.primary with
+    | Some loc -> loc_to_syntax_span loc
+    | None -> fallback
+  in
+  { phase = Phase_parse;
+    code = diagnostic.Cabol_backend.Diagnostic.code;
+    span;
+    message = diagnostic.Cabol_backend.Diagnostic.message }
+
+(* Read + bind a sidecar against the source's declared parameter names.
+   [Ok []] for an empty sidecar and no declarations. *)
+let bind_sidecar ~input_file ~source ~path :
+    (Cabol_backend.Backend_config.script_param list, compile_failure) result =
+  match read_file path with
+  | Error message ->
+      Error
+        { phase = Phase_io;
+          code = "CLOG-E-IO";
+          span = default_failure_span input_file;
+          message = Printf.sprintf "cannot read params sidecar %S: %s" path message;
+        }
+  | Ok text -> (
+      match
+        Cabol_backend.Apply_params.parse_and_bind
+          ~declared:(declared_param_names source) ~path ~text
+      with
+      | Ok params -> Ok params
+      | Error diagnostics ->
+          Error
+            (failure_of_param_diagnostics ~fallback:(default_failure_span input_file)
+               diagnostics))
+
+let compile_surface ?(script_params : Cabol_backend.Backend_config.script_param list = [])
+    ~input_file source =
   (* [Surface.compile] reports located boundary and shape errors by raising
      [Invalid_argument] (the surface's long-standing diagnostic contract).
      Letting that escape the default compile route printed an OCaml "Fatal
@@ -1783,7 +1910,7 @@ let compile_surface ~input_file source =
      which obscured the FE boundary the user actually hit. Catch it here so
      the wrapper reports the same text as the surface. *)
   let outcome =
-    try Ok (Surface.compile ~name:input_file source)
+    try Ok (Surface.compile ~name:input_file ~script_params source)
     with Invalid_argument message -> Error message
   in
   match outcome with
@@ -1829,7 +1956,8 @@ let compile_surface ~input_file source =
                       residual_mode = arts.residual_mode;
                     })))
 
-let compile_bounded_auth_structured ~input_file =
+let compile_bounded_auth_structured ~(params_sidecar : string option)
+    ~input_file =
   match read_file input_file with
   | Error message ->
       Error
@@ -1853,7 +1981,28 @@ let compile_bounded_auth_structured ~input_file =
           }
       else
         match prepare_bounded_auth_structured ~input_file with
-        | Ok prepared -> compile_artifact_of_prepared prepared
+        | Ok prepared -> (
+            (* R4-P1: a bounded-auth (typed-surface) program declares no
+               canonical PARAM binders. A non-empty sidecar would silently
+               deploy nothing, so it is refused (count mismatch) instead of
+               being ignored; an empty sidecar is a no-op. *)
+            match params_sidecar with
+            | None -> compile_artifact_of_prepared prepared
+            | Some path -> (
+                match bind_sidecar ~input_file ~source ~path with
+                | Error failure -> Error failure
+                | Ok [] -> compile_artifact_of_prepared prepared
+                | Ok _ ->
+                    Error
+                      {
+                        phase = Phase_parse;
+                        code = "BE-PARAM-ARITY";
+                        span = default_failure_span input_file;
+                        message =
+                          "this program declares no deployment parameters; the \
+                           sidecar supplies values for none of them (SUB-PARAM-1: \
+                           values bind declared leading binders only)";
+                      }))
         | Error failure -> (
             (* Ownership invariant: parse and IO failures are final. A
                bounded-auth miss that is not parse/IO may reach Family_ports
@@ -1865,7 +2014,20 @@ let compile_bounded_auth_structured ~input_file =
             | Phase_parse | Phase_io -> Error failure
             | Phase_checked | Phase_planner | Phase_recursion
             | Phase_bounded_auth | Phase_surface | Phase_specialization -> (
-                match compile_surface ~input_file source with
+                match
+                  match params_sidecar with
+                  | None ->
+                      (* No sidecar: the compile invocation carries no values.
+                         A source that declares PARAM binders compiles to the
+                         declared-unvalued AUDIT form (Surface's compile
+                         policy self-declares it; the CLI prints the audit
+                         warning). *)
+                      Ok []
+                  | Some path -> bind_sidecar ~input_file ~source ~path
+                with
+                | Error sidecar_failure -> Error sidecar_failure
+                | Ok script_params -> (
+                match compile_surface ~script_params ~input_file source with
                 | Ok artifact -> Ok artifact
                 | Error surface_failure ->
                     (* Prefer Surface FE-boundary codes (E277x/E278x) with their
@@ -1887,10 +2049,10 @@ let compile_bounded_auth_structured ~input_file =
                     in
                     if is_family_fe surface_failure.code then
                       Error surface_failure
-                    else Error failure))
+                    else Error failure)))
 
 let compile_bounded_auth ~input_file =
-  match compile_bounded_auth_structured ~input_file with
+  match compile_bounded_auth_structured ~params_sidecar:None ~input_file with
   | Ok artifact -> Ok artifact
   | Error failure -> Error (format_compile_failure failure)
 

@@ -148,6 +148,15 @@ type stmt =
   (** Typed family/shared port accepted by [Syntax.parse]; compiled via
       [Family_ports]. *)
   | Typed_family_port of { line : int }
+  (** [R4-P1 (CLG-28)] — [PARAM name/1.] declares a deployment parameter: a
+      unary relation whose single value is fixed AT DEPLOYMENT and supplied
+      ONLY by the deployment sidecar at compile time (SUB-PARAM-1; never
+      from source text). On the residual sum-threshold route the declared
+      parameter's value is the policy's comparison bound, consumed as a
+      LEADING CPS binder ([Relcore.compile_residual_param_threshold]). The
+      declaration carries NO value — a literal value in source would be the
+      FAM-2 placeholder-mutation failure the shared law forbids. *)
+  | Param of { name : string; line : int }
 
 (** A parsed surface program: statements in source order. *)
 type program = stmt list
@@ -196,6 +205,7 @@ let stmt_to_string (s : stmt) : string =
     Printf.sprintf ":- %s(%s)" pred
       (String.concat ", " (List.map string_of_int args))
   | Typed_family_port { line } -> Printf.sprintf "typed-family-port(line %d)" line
+  | Param { name; _ } -> Printf.sprintf "PARAM %s/1" name
 
 (** {1 Per-line scanning helpers} *)
 
@@ -336,6 +346,30 @@ let parse_forbid ~line ~raw (after : string) : (stmt, parse_error) result =
   if not (is_valid_ident s) then
     err ~line ~raw (Printf.sprintf "FORBID: expected identifier, found %S" s)
   else Ok (Forbid { name = s; line })
+
+(** Parse [PARAM <name>/<arity>.] (R4-P1, CLG-28) — the deployment-parameter
+    declaration. The indicator form [name/1] matches the dossier sketch
+    (`param name/1` deployment facts); the arity must be exactly 1 (one
+    parameter carries ONE Plutus Data value from the sidecar) and the name a
+    valid surface identifier. The statement declares the relation only — any
+    value spelled here would be a source-side parameter value, which
+    SUB-PARAM-1 forbids (values ride the deployment sidecar alone). *)
+let parse_param ~line ~raw (after : string) : (stmt, parse_error) result =
+  let s = String.trim after in
+  match String.index_opt s '/' with
+  | None ->
+    err ~line ~raw "PARAM: expected name/arity (form: PARAM name/1.)"
+  | Some slash ->
+    let name = String.trim (String.sub s 0 slash) in
+    let arity_str = String.trim (String.sub s (slash + 1) (String.length s - slash - 1)) in
+    if not (is_valid_ident name) then
+      err ~line ~raw (Printf.sprintf "PARAM: invalid parameter name %S" name)
+    else if arity_str <> "1" then
+      err ~line ~raw
+        (Printf.sprintf
+           "PARAM: the deployment fact is unary (one parameter carries one \
+            Plutus Data value), found arity %S" arity_str)
+    else Ok (Param { name; line })
 
 (** Parse [MODE HOST-FOLD] (the text after the [MODE] keyword) — the
     explicit compile-mode pragma. This is a REAL parsed statement: the
@@ -712,6 +746,7 @@ let parse_statement ~line ~raw (trimmed : string) : (stmt, parse_error) result =
     | "MODE" -> parse_mode ~line ~raw after
     | "RULE" -> parse_rule ~line ~raw after
     | "EXPLAIN" -> parse_explain ~line ~raw after
+    | "PARAM" -> parse_param ~line ~raw after
     | _ -> (
       (* W6-030 — bare Horn dual-parse. When the leading token is NOT a known
          directive keyword, the line is re-read as bare Horn syntax (Prolog /
@@ -906,11 +941,20 @@ let diagnose_parse_error (src : string) (line_error : parse_error) :
 
 (** {1 Resolve} *)
 
-(** A resolved residual-sum-threshold policy ready for the on-chain fold. *)
+(** A resolved residual-sum-threshold policy ready for the on-chain fold.
+
+    [threshold_param] is the R4-P1 (CLG-28) deployment-parameter form: when
+    [Some name], the program declared [PARAM name/1.] and the comparison
+    bound is that deployment parameter (a LEADING CPS binder valued by the
+    sidecar; SUB-PARAM-1). [threshold] is then unused (0); when [None] the
+    policy is the classic fixed-[THRESHOLD] form and [threshold] is the
+    bound. Exactly one of the two forms resolves per program (a program
+    carrying both is a conflict; carrying neither is a resolve error). *)
 type policy = {
   pred : string;
   col : int;
   threshold : int;
+  threshold_param : string option;
   base : Relcore.fact_base;
 }
 
@@ -919,8 +963,13 @@ let policy_to_string (p : policy) : string =
   let n =
     List.length (Relcore.pred_atoms p.base p.pred)
   in
-  Printf.sprintf "surface policy: pred=%s col=%d threshold=%d facts=%d" p.pred
-    p.col p.threshold n
+  match p.threshold_param with
+  | Some name ->
+    Printf.sprintf "surface policy: pred=%s col=%d threshold=param(%s) facts=%d"
+      p.pred p.col name n
+  | None ->
+    Printf.sprintf "surface policy: pred=%s col=%d threshold=%d facts=%d" p.pred
+      p.col p.threshold n
 
 (** Last occurrence of a directive statement, if any. *)
 let last_directive (prog : program) (pick : stmt -> 'a option) : 'a option =
@@ -967,6 +1016,7 @@ let validate_program (prog : program) : (unit, parse_error) result =
         | Predicate { line; _ } when String.equal kind "PREDICATE" -> Some line
         | Threshold { line; _ } when String.equal kind "THRESHOLD" -> Some line
         | Mode { line; _ } when String.equal kind "MODE" -> Some line
+        | Param { line; _ } when String.equal kind "PARAM" -> Some line
         | Goal { pred; args = [ _ ]; line }
           when String.equal kind "goal threshold"
                && String.equal pred goal_threshold_pred -> Some line
@@ -995,7 +1045,11 @@ let validate_program (prog : program) : (unit, parse_error) result =
      changes only which later declaration is located, never the meaning of
      the validation. [MODE] applies to the plain W8 sum-threshold path only;
      paired with another route selector it would be silently ignored, so it
-     is a conflict like the rest. *)
+     is a conflict like the rest. [PARAM] (R4-P1, CLG-28) IS the comparison
+     bound of the plain residual sum-threshold route, so it conflicts with
+     [THRESHOLD] (two bounds) and with every other route selector
+     ([FORBID]/[RULE]/goal/[MODE] — the host-fold decides host-side, where a
+     deployment parameter would be silently ignored). *)
   let route_conflicts =
     [
       ("FORBID", "RULE");
@@ -1006,6 +1060,11 @@ let validate_program (prog : program) : (unit, parse_error) result =
       ("MODE", "FORBID");
       ("MODE", "RULE");
       ("MODE", "goal threshold");
+      ("PARAM", "THRESHOLD");
+      ("PARAM", "FORBID");
+      ("PARAM", "RULE");
+      ("PARAM", "goal threshold");
+      ("PARAM", "MODE");
     ]
   in
   let conflict_candidates =
@@ -1068,6 +1127,22 @@ let validate_program (prog : program) : (unit, parse_error) result =
   match check_singletons singleton_checks with
   | Error _ as error -> error
   | Ok () ->
+      (* R4-P1 (CLG-28): the residual sum-threshold route consumes exactly
+         ONE declared deployment parameter (the comparison bound). A second
+         PARAM declaration has no slot to bind and is a located refusal, not
+         a silently ignored second binder. *)
+      (match
+         List.filter_map
+           (function Param { name; line } -> Some (name, line) | _ -> None)
+           prog
+       with
+       | first :: second :: _ ->
+           prog_err (snd second)
+             (Printf.sprintf
+                "the residual sum-threshold route consumes exactly one \
+                 declared parameter (found %S on line %d after %S on line %d)"
+                (fst second) (snd second) (fst first) (snd first))
+       | _ ->
       (match earliest_error conflict_candidates with
        | Some error -> Error error
        | None ->
@@ -1081,7 +1156,7 @@ let validate_program (prog : program) : (unit, parse_error) result =
                prog
            with
            | Some (Error _ as error) -> error
-           | Some (Ok ()) | None -> check_goals None prog)
+           | Some (Ok ()) | None -> check_goals None prog))
 
 (** Build a fact base from every [FACT] statement (SET semantics via
     [Relcore.assert_fact], so duplicate tuples collapse). Shared by
@@ -1098,14 +1173,18 @@ let build_base (prog : program) : Relcore.fact_base =
 
 (** Resolve a parsed program into a residual-sum-threshold policy.
 
-    Requires a [THRESHOLD] and a predicate (a [PREDICATE] directive or at
-    least one [FACT]); [COLUMN] defaults to 0. The fact base is built from
-    every [FACT] statement (SET semantics via [Relcore.assert_fact], so
-    duplicate tuples collapse). *)
+    Requires a bound — a [THRESHOLD] statement or, since R4-P1 (CLG-28), a
+    [PARAM name/1.] deployment-parameter declaration — plus a predicate (a
+    [PREDICATE] directive or at least one [FACT]); [COLUMN] defaults to 0.
+    The fact base is built from every [FACT] statement (SET semantics via
+    [Relcore.assert_fact], so duplicate tuples collapse). *)
 let resolve_unchecked (prog : program) : (policy, parse_error) result =
   let prog_err line msg = Error { line; msg; raw = "<program>" } in
   let threshold =
     last_directive prog (function Threshold { value; _ } -> Some value | _ -> None)
+  in
+  let param =
+    last_directive prog (function Param { name; _ } -> Some name | _ -> None)
   in
   let pred_opt =
     match
@@ -1114,10 +1193,19 @@ let resolve_unchecked (prog : program) : (policy, parse_error) result =
     | Some _ as some -> some
     | None -> List.find_map (function Fact { pred; _ } -> Some pred | _ -> None) prog
   in
-  match (threshold, pred_opt) with
-  | None, _ -> prog_err 0 "no THRESHOLD statement in program"
+  let bound =
+    match (threshold, param) with
+    (* [validate_program] refuses both-bounds programs; the pair match keeps
+       the unchecked resolver honest if a caller skips validation. *)
+    | Some _, Some _ -> Error "both THRESHOLD and PARAM declared (exactly one bound)"
+    | None, None -> Error "no THRESHOLD statement in program"
+    | Some t, None -> Ok (`Fixed t)
+    | None, Some p -> Ok (`Param p)
+  in
+  match (bound, pred_opt) with
+  | Error msg, _ -> prog_err 0 msg
   | _, None -> prog_err 0 "no predicate (add a FACT or PREDICATE statement)"
-  | Some threshold, Some pred ->
+  | Ok bound, Some pred ->
     let base = build_base prog in
     let col =
       match
@@ -1126,7 +1214,10 @@ let resolve_unchecked (prog : program) : (policy, parse_error) result =
       | Some c -> c
       | None -> 0
     in
-    Ok { pred; col; threshold; base }
+    (match bound with
+     | `Fixed threshold -> Ok { pred; col; threshold; threshold_param = None; base }
+     | `Param name ->
+       Ok { pred; col; threshold = 0; threshold_param = Some name; base })
 
 let resolve (prog : program) : (policy, parse_error) result =
   match validate_program prog with
@@ -1135,22 +1226,73 @@ let resolve (prog : program) : (policy, parse_error) result =
 
 (** {1 Compile to residual UPLC} *)
 
-(** Compile a resolved policy to residual UPLC via
-    [Relcore.compile_residual_sum_threshold].
+(** Compile a resolved policy to residual UPLC.
 
-    The accept/reject outcome is decided ON-CHAIN by a [List Data] fold +
-    [PLte threshold sum]; the host only projected the amount column during
-    [resolve]. Longer amount lists (N > [Relcore.max_residual_sum_n], 8)
-    raise [Invalid_argument] (from the residual builder) rather than
-    silently truncating — consistent with the W6 bound. *)
+    Fixed-[THRESHOLD] policies go through
+    [Relcore.compile_residual_sum_threshold]: the accept/reject outcome is
+    decided ON-CHAIN by a [List Data] fold + [PLte threshold sum]; the host
+    only projected the amount column during [resolve]. Longer amount lists
+    (N > [Relcore.max_residual_sum_n], 8) raise [Invalid_argument] (from the
+    residual builder) rather than silently truncating — consistent with the
+    W6 bound.
+
+    [PARAM]-bound policies (R4-P1, CLG-28) go through
+    [Relcore.compile_residual_param_threshold]: the bound is a LEADING CPS
+    binder and [script_params] — the sidecar-bound values this compile call
+    carries (SUB-PARAM-1) — must declare exactly that parameter.
+
+    SUB-PARAM-1 invariant (enforced HERE, so no call path can dodge it): a
+    param-bearing program NEVER compiles without a config declaration. A
+    caller that supplies no [script_params] entry for the parameter gets the
+    declared-unvalued AUDIT compile — the full curried form
+    ([λparam. λctx. …]) plus [Compile]'s [BE-PARAM-AUDIT] not-deployable
+    warning — never a plain, deployable, declaration-free artifact. A
+    caller-supplied entry for a DIFFERENT name reaches [Compile]'s
+    binder-order law and is refused [BE-PARAM-BINDER]. *)
 let compile_policy ?(name = "CardaLog-surface-residual") ?config
-    (p : policy) : Compile.compile_outcome =
-  Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
-    ~col:p.col ~threshold:p.threshold ()
+    ?(script_params : Backend_config.script_param list = []) (p : policy) :
+    Compile.compile_outcome =
+  match p.threshold_param with
+  | None ->
+    Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
+      ~col:p.col ~threshold:p.threshold ()
+  | Some param_name ->
+    let script_params =
+      match script_params with
+      | [] ->
+        (* The caller supplied no values: the declared-unvalued AUDIT
+           declaration. The artifact is the curried form, flagged
+           not-deployable by [BE-PARAM-AUDIT]. *)
+        [ { Backend_config.sp_name = param_name; sp_data = None } ]
+      | caller_supplied ->
+        (* The caller bound SOMETHING. Pass the caller's declarations
+           through untouched: if none of them names this program's
+           parameter, [Compile]'s binder-order law refuses with
+           [BE-PARAM-BINDER] — a caller-supplied binding is never silently
+           dropped or replaced. *)
+        caller_supplied
+    in
+    let config =
+      match config with
+      | Some config ->
+        { config with Backend_config.script_params }
+      | None ->
+        { (Relcore.cardalog_residual_config ()) with Backend_config.script_params }
+    in
+    Relcore.compile_residual_param_threshold ~config ~name p.base ~pred:p.pred
+      ~col:p.col ~param_name ()
 
-(** S1 teaching host-fold: sum facts on host, emit residual_mode Host_fold. *)
+(** S1 teaching host-fold: sum facts on host, emit residual_mode Host_fold.
+    (A [PARAM]-bound policy never reaches here — [PARAM] conflicts with
+    [MODE] in [validate_program]; the guard keeps the invariant loud if a
+    caller resolves without validation.) *)
 let compile_policy_host_fold ?(name = "CardaLog-surface-host-fold") (p : policy)
     : Compile.compile_outcome =
+  if p.threshold_param <> None then
+    invalid_arg
+      "cardalog surface: a declared deployment parameter cannot ride the \
+       host-fold route (the host decides host-side; PARAM needs the residual \
+       route)";
   let atoms = Relcore.pred_atoms p.base p.pred in
   let amounts =
     List.filter_map
@@ -1357,7 +1499,9 @@ let resolve_rule_unchecked (prog : program) : (policy, parse_error) result =
       | Some c -> c
       | None -> 0
     in
-      Ok { pred = r.r_head; col; threshold; base = saturated })
+      Ok
+        { pred = r.r_head; col; threshold; threshold_param = None;
+          base = saturated })
 
 let resolve_rule (prog : program) : (policy, parse_error) result =
   match validate_program prog with
@@ -1446,7 +1590,7 @@ let resolve_goal_threshold_unchecked (prog : program) : (policy, parse_error) re
         | Some c -> c
         | None -> 0
       in
-      Ok { pred; col; threshold; base })
+      Ok { pred; col; threshold; threshold_param = None; base })
 
 let resolve_goal_threshold (prog : program) : (policy, parse_error) result =
   match validate_program prog with
@@ -1689,7 +1833,8 @@ let has_narrowing_header (src : string) : bool =
   String.split_on_char '\n' src
   |> List.exists Residual_sc_narrowing.is_marker
 
-let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
+let compile ?(name = "CardaLog-surface-residual") ?config
+    ?(script_params : Backend_config.script_param list = []) (src : string) :
     Compile.compile_outcome =
   if has_narrowing_header src then
     match Syntax.parse ~filename:name src with
@@ -1832,7 +1977,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config (src : string) :
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p ->
            if has_mode_host_fold prog then compile_policy_host_fold ~name p
-           else compile_policy ~name ?config p)))
+           else compile_policy ~name ?config ~script_params p)))
 
 (** {1 W6-033 — context-fact inject (host facts before residual)}
 
@@ -1999,9 +2144,14 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
         compile_sum ~pred:p.pred ~col:p.col ~threshold:p.threshold base
           goal_name)
     else
+      (* R4-P1 (CLG-28): resolved through [compile_policy] (not the bare
+         [compile_sum]) so a [PARAM]-bound policy rides the leading-binder
+         carrier with the same SUB-PARAM-1 audit invariant as [compile]; for
+         a fixed-[THRESHOLD] policy this is the same W6 fold as before, over
+         the enriched base. *)
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
-       | Ok p -> compile_sum ~pred:p.pred ~col:p.col ~threshold:p.threshold base name)
+       | Ok p -> compile_policy ?config ~name { p with base })
     ))
 
 (** {1 W11 — minimal EXPLAIN planner surface (host)}

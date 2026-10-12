@@ -1182,6 +1182,147 @@ let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
   in
   Compile.compile_from_cps config input
 
+(** {1 R4-P1 — deployment-parameter threshold (CLG-28 carrier, SUB-PARAM-1)}
+
+    A declared deployment parameter ([Surface] [PARAM name/1.]) supplies the
+    comparison bound as a LEADING CPS binder, per the shared compile-model
+    law SUB-PARAM-1 (STYLE-GUIDE.md): the program's entry binders are
+    [param; ctx]; the compile call's [Backend_config.script_params] must
+    declare exactly [param] —
+      - valued: [Compile] substitutes the binder PRE-optimize
+        ([Apply_params.apply_leading]) and the APPLIED INSTANCE (leading
+        binder removed, [λctx. …]) is the only deployable artifact, hashed
+        after apply;
+      - declared-unvalued: the full curried audit form ([λparam. λctx. …])
+        is emitted with a [BE-PARAM-AUDIT] warning — not deployable.
+
+    The walker is shape-identical to the frozen W6 walker above but the
+    threshold operand is the leading binder variable, so after application
+    the sidecar value genuinely decides the verdict (anti-theater: the
+    value reaches the [PLte] as the applied constant; no host boolean).
+
+    This module does NOT construct the [script_params] declaration — the
+    surface's compile policy does (audit-default when the caller supplies
+    none), so a param-bearing program can never compile as a plain,
+    declaration-free artifact. *)
+
+(** Parameter threshold test continuation: [PLte (unIData <param>) sum →
+    unit | error].
+
+    The bound operand is the leading binder [param_name]; after
+    [Apply_params.apply_leading] it is the applied [con data (i N)] value.
+    Deployment fact values are DATA (SUB-PARAM-1), so the comparison
+    unwraps the integer with [PUnIData] — the same read every fact row gets
+    in the walk above. A non-integer deployment value fails the [unIData]
+    at evaluation (the policy's type expectation, not the channel's). *)
+let residual_param_threshold_check (sp : Cps_builder.span)
+    ~(reject_message : string) ~(param_name : string) (acc_var : string) :
+    Cps_ast.term =
+  let k_uni = "k_p_uni" in
+  let k_lte = "k_lte" in
+  Cps_builder.letcont sp k_uni [ "p_int" ]
+    (Cps_builder.letcont sp k_lte [ "ok" ]
+       (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+          (Cps_builder.halt sp (Cps_builder.unit sp))
+          (Cps_builder.error sp reject_message))
+       (Cps_builder.prim sp Cps_ast.PLte
+          [ Cps_builder.var sp "p_int"; Cps_builder.var sp acc_var ]
+          k_lte))
+    (Cps_builder.prim sp Cps_ast.PUnIData
+       [ Cps_builder.var sp param_name ] k_uni)
+
+(** Unrolled residual walk ending in the parameter threshold check.
+
+    Mirrors [residual_walk_sum] (head/tail/unIData/add unroll, N ≤
+    [max_residual_sum_n]) but terminates in
+    [residual_param_threshold_check]. The W6 walker itself stays frozen. *)
+let rec residual_param_walk_sum (sp : Cps_builder.span)
+    ~(reject_message : string) ~(param_name : string) (lst_var : string)
+    (acc_var : string) (remain : int) : Cps_ast.term =
+  if remain = 0 then
+    residual_param_threshold_check sp ~reject_message ~param_name acc_var
+  else
+    let k_head = Printf.sprintf "k_h_%d" remain in
+    let k_tail = Printf.sprintf "k_t_%d" remain in
+    let k_uni = Printf.sprintf "k_u_%d" remain in
+    let k_add = Printf.sprintf "k_a_%d" remain in
+    let hd = Printf.sprintf "hd_%d" remain in
+    let tl = Printf.sprintf "tl_%d" remain in
+    let i = Printf.sprintf "i_%d" remain in
+    let acc2 = Printf.sprintf "acc_%d" remain in
+    Cps_builder.letcont sp k_head [ hd ]
+      (Cps_builder.letcont sp k_tail [ tl ]
+         (Cps_builder.letcont sp k_uni [ i ]
+            (Cps_builder.letcont sp k_add [ acc2 ]
+               (residual_param_walk_sum sp ~reject_message ~param_name tl acc2
+                  (remain - 1))
+               (Cps_builder.prim sp Cps_ast.PAdd
+                  [ Cps_builder.var sp acc_var; Cps_builder.var sp i ]
+                  k_add))
+            (Cps_builder.prim sp Cps_ast.PUnIData
+               [ Cps_builder.var sp hd ] k_uni))
+         (Cps_builder.prim sp Cps_ast.PTailList
+            [ Cps_builder.var sp lst_var ] k_tail))
+      (Cps_builder.prim sp Cps_ast.PHeadList
+         [ Cps_builder.var sp lst_var ] k_head)
+
+(** Residual sum-threshold policy whose comparison bound is a declared
+    deployment parameter (CLG-28 carrier; see the section header above).
+
+    [param_name] must be a valid leading binder name (the surface parser
+    only admits valid identifiers). The entry binders are exactly
+    [[param_name; "ctx"]], so [Compile]'s binder-order law
+    ([BE-PARAM-BINDER]) checks the caller's [config.script_params] against
+    this shape: same sidecar → byte-identical applied instance (SUB-PARAM-1
+    determinism); unvalued declaration → curried audit form.
+
+    Same N ≤ [max_residual_sum_n] bound as the frozen W6 walker; longer
+    amount lists raise [Invalid_argument] rather than truncating. *)
+let compile_residual_param_threshold ?config ~(name : string)
+    (base : fact_base) ~(pred : pred) ~(col : int) ~(param_name : string) () :
+    Compile.compile_outcome =
+  let amounts = amounts_of_column base pred ~col in
+  let n = List.length amounts in
+  if n > max_residual_sum_n then
+    invalid_arg
+      (Printf.sprintf
+         "CardaLog.RelCore.compile_residual_param_threshold: N=%d exceeds \
+          residual bound %d (pred %s col %d)"
+         n max_residual_sum_n pred col);
+  let sp = span_for name in
+  let reject_message =
+    Printf.sprintf "residual sum-threshold %s/%d: sum < parameter %s" pred col
+      param_name
+  in
+  let body =
+    match amounts with
+    | [] ->
+        Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
+          (residual_param_threshold_check sp ~reject_message ~param_name
+             "acc0")
+    | _ ->
+        residual_build_list sp amounts 0 (fun list_var ->
+            Cps_builder.let_ sp "acc0" (Cps_builder.int sp 0)
+              (residual_param_walk_sum sp ~reject_message ~param_name list_var
+                 "acc0" n))
+  in
+  let program = Cps_builder.program ~name ~params:[ param_name; "ctx" ] ~body () in
+  let config = Option.value config ~default:(cardalog_residual_config ()) in
+  let input : Backend_input.t =
+    {
+      program;
+      source_files = [];
+      field_strategy = No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some Cabol_kernel.Script_context.Spending;
+      (* DEF-012, unchanged: the param residual is hand-built (synthetic
+         spans), so there is no Class-A source map to emit. *)
+      source_map_locs = None;
+    }
+  in
+  Compile.compile_from_cps config input
+
 (** {1 DEF-009 — N>8 residual sum via recursive X6 (Tier-12 product-hard)}
 
     [compile_residual_sum_threshold] walks a host-built [List Data] with an

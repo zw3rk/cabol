@@ -37,13 +37,17 @@ let usage () =
     \  cardalog eval FILE [--tx-signer KEY ...]\n\
     \  cardalog cost FILE [--tx-signer KEY ...]\n\
     \  cardalog map FILE\n\
-    \  cardalog compile FILE [-o OUT.uplc] [--source-map]\n\
+    \  cardalog compile FILE [-o OUT.uplc] [--source-map] [--params SIDECAR.json]\n\
     \  cardalog compile --family-diagnostic --source FILE.clog --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT\n\
     \  cardalog version\n\
     \  cardalog help\n\
     \n\
     \  --flagship fc01|fc03|fc05 is an optional catalog overlay on compile and plan\n\
     \  (not required; ignored for lowering)\n\
+    \  --params SIDECAR.json supplies the deployment values for the source's\n\
+    \  declared PARAM name/1 binders (SUB-PARAM-1: values come only from the\n\
+    \  sidecar, never from source text; unknown/missing/out-of-order names\n\
+    \  and non-Data values are hard errors)\n\
     \  --family-diagnostic switches the failure output to the machine-readable\n\
     \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE"
 
@@ -558,12 +562,36 @@ let cmd_version () =
   0
 
 let cmd_compile_native (path : string) (out_opt : string option)
-    ~(source_map : bool) ~family_diagnostic : int =
-  match Cardalog_tooling.compile_bounded_auth_structured ~input_file:path with
+    ~(source_map : bool) ~(params_sidecar : string option) ~family_diagnostic : int =
+  match
+    Cardalog_tooling.compile_bounded_auth_structured ~params_sidecar
+      ~input_file:path
+  with
   | Error failure ->
       emit_structured_failure ~command:"compile" failure ~family_diagnostic;
       1
   | Ok artifact ->
+      (* R4-P1 (CLG-28): a source that declares [PARAM name/1.] binders but
+          got no [--params] sidecar compiled to the declared-unvalued AUDIT
+          form — the curried artifact is NOT deployable (SUB-PARAM-1). The
+          compile succeeds (the audit artifact is the honest evidence of the
+          declaration) and the CLI says so loudly here. *)
+      if params_sidecar = None then
+        let audit_names =
+          match Cardalog_tooling.read_file path with
+          | Ok source -> Cardalog_tooling.declared_param_names source
+          | Error _ -> []
+        in
+        if audit_names <> [] then
+          prerr_endline
+            (Printf.sprintf
+               "cardalog compile: warning: BE-PARAM-AUDIT: declared deployment \
+                parameter(s) %s have no sidecar value; the compiled artifact is \
+                the curried audit form and is NOT deployable (SUB-PARAM-1: \
+                hash-after-apply or nothing)"
+               (String.concat ", " audit_names))
+        else ()
+      else ();
       let uplc_path =
         match out_opt with
         | Some p -> Some p
@@ -580,7 +608,7 @@ let flagship_name = function
 
 let cmd_compile_flagship (path : string) (out_opt : string option)
     ~(source_map : bool) (flagship : Cardalog_tooling.flagship)
-    ~family_diagnostic : int =
+    ~(params_sidecar : string option) ~family_diagnostic : int =
   (* GEN-8: [--flagship] stays in argv as an optional overlay. It is not a
      second lowerer and must not pin compile to retained canonical bytes.
      Lowering is the same general path as [cardalog compile FILE].
@@ -594,7 +622,8 @@ let cmd_compile_flagship (path : string) (out_opt : string option)
         compile lowers %s through the same general route as plain \
         'cardalog compile FILE' (GEN-8)"
        (flagship_name flagship) path);
-  cmd_compile_native path out_opt ~source_map ~family_diagnostic
+  cmd_compile_native path out_opt ~source_map ~params_sidecar
+    ~family_diagnostic
 
 let parse_public_compile_args args =
   let duplicate flag = Error ("cardalog compile: duplicate " ^ flag) in
@@ -744,7 +773,7 @@ let cmd_plan args ~family_diagnostic =
           | Cardalog_tooling.Phase_bounded_auth -> (
               match
                 Cardalog_tooling.compile_bounded_auth_structured
-                  ~input_file:path
+                  ~params_sidecar:None ~input_file:path
               with
               | Error surface_failure ->
                   emit_structured_failure ~command:"plan" surface_failure
@@ -871,8 +900,10 @@ let main () =
               source_map;
               flagship = None;
               native = None;
+              params_sidecar;
             } ->
-            cmd_compile_native path out_opt ~source_map ~family_diagnostic
+            cmd_compile_native path out_opt ~source_map ~params_sidecar
+              ~family_diagnostic
         | Ok
             {
               input_file = path;
@@ -880,9 +911,10 @@ let main () =
               source_map;
               flagship = Some flagship;
               native = None;
+              params_sidecar;
             } ->
             cmd_compile_flagship path out_opt ~source_map flagship
-              ~family_diagnostic
+              ~params_sidecar ~family_diagnostic
         | Ok
             {
               input_file = path;
@@ -890,8 +922,10 @@ let main () =
               source_map;
               flagship = None;
               native = Some Cardalog_tooling.Bounded_auth;
+              params_sidecar;
             } ->
-            cmd_compile_native path out_opt ~source_map ~family_diagnostic
+            cmd_compile_native path out_opt ~source_map ~params_sidecar
+              ~family_diagnostic
         | Ok { flagship = Some _; native = Some _; _ } ->
             prerr_endline
               "cardalog compile: cannot combine --flagship with --native";

@@ -193,7 +193,7 @@ let test_extra_signatory_mutant_public_tooling_no_artifacts _ =
       let uplc = Filename.chop_extension path ^ ".uplc" in
       let map = uplc ^ ".map" in
       List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-      (match Tooling.compile_bounded_auth_structured ~input_file:path with
+      (match Tooling.compile_bounded_auth_structured ~params_sidecar:None ~input_file:path with
        | Ok _ -> assert_failure "mutant must not compile"
        | Error failure ->
            assert_equal ~printer:Fun.id "CLOG-E2815" failure.code;
