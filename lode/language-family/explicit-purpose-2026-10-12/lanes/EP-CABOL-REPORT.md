@@ -2,14 +2,14 @@
 
 Status: IN PROGRESS
 
-Steps done: M1, M2, M3; M4 code verified (purpose suite
-32/32; runtest: only 2 known reds — M4 deps gap now fixed,
-blaster pin pre-existing; ./src green).
-Step in work: M4 pluc before/after. Worktree WILL BE at
-detached c57bcc421 (M3 tip) for the before-compile; recovery
-is `git checkout family/ep-cabol` then rebuild.
-Next: before-compile; back to tip; pluc numbers + M4
-report; delete scratch; goldens; M5 COPY; final report.
+Steps done: M1, M2, M3; M4 code + pluc before/after
+(refs byte-identical, copy +13.3% cpu; ELSE evidence);
+M5 COPY (3/3 new tests, CLI check green).
+Step in work: golden attribution (96 red: harness
+early-exit masked them since M1; classifying lane vs
+pre-existing before selective re-pin).
+Next: base-compare; re-pin lane-moved goldens; sourcemap
+gate; compile-examples count; condense report <=120; DONE.
 
 ## Baseline (spec: parse/compile locked fixture + 154 corpus)
 

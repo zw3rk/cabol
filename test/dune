@@ -549,11 +549,14 @@
  (libraries cabol_parser cabol_common cabol_cps cabol_backend ounit2 str)
  (modules test_gb_bitwise))
 
-; TEMPORARY EP-CABOL M4 scratch (deleted after the measurement).
 (test
- (name epcabol_measure)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation zarith unix)
- (modules epcabol_measure)
+ (name test_copy_origin)
+ (libraries cabol_parser cabol_preprocessor ounit2 unix)
+ (modules test_copy_origin)
+ (deps
+  fixtures/source_origin/collision.cabol
+  fixtures/source_origin/origin_collision.cpy)
  (action
   (chdir %{workspace_root}
    (run %{test}))))
+
