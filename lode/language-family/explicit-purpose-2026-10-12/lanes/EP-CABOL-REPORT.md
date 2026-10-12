@@ -73,9 +73,20 @@ pluc output format, untouched by me).
 
 ## M2 — R1/R2
 
-Tests written (8, failing as designed). Impl next: R1 no-preamble,
-R2 raw preamble + Constr check, find_txinfo_var + CURRENT-* +
-identifier gates, in-arm flag.
+Done, 25/25 (R1 matrix incl non-Constr arg; R2 time-lock matrix;
+CU-161 TransferAct accepts only rewarding).
+
+- R1: no preamble (body only); R2: ctx+tx checks, redeemer bind,
+  script-info raw + Constr roundtrip (rejects malformed info).
+- Gates: find_txinfo_var, CURRENT-* (R1 always; ANY only outside
+  MATCHING arms on the script-info item via ctx flag), identifier
+  fallback + qualified/linkage resolution — all located, "(R1"/ANY.
+- Required fixes: script-info group is now an exploded root (bare
+  item/child reads previously BE-CODEGEN under every purpose);
+  MOVE from a group/USAGE-DATA leaf binds raw into DATA dests,
+  unwraps by dest PIC into scalars, refuses group-to-scalar.
+- Corpus: parse 155/155; compile 0/155 all PURP001 (same as M1;
+  M3 migrates).
 
 ## M3 — Migration
 
