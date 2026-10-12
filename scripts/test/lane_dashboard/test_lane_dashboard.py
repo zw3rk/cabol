@@ -87,6 +87,20 @@ class LoopLogTest(unittest.TestCase):
         self.assertEqual(state["stop_reason"], "stop on status")
 
 
+    def test_a_loop_that_was_started_again(self):
+        log = "\n".join([
+            "loop[ep-x]: round 1, session 992a94c6-f7cd-4d2a-9feb-a285773d2770, start 2026-10-12 14:03:48, head eb5d97d07, prompt a.txt",
+            "loop[ep-x]: round 1 ended 2026-10-12 17:50:09, muse exit 0, head d3c79fb19, new commits 6, status 'BLOCKED'",
+            "loop[ep-x]: stop on status",
+            "loop[ep-x]: finished 2026-10-12 17:50:09, head d3c79fb19, lane commits 6",
+            "loop[ep-x]: start 2026-10-12 18:12:00, base eb5d97d07, head 19ebae1d6",
+            "loop[ep-x]: round 1, session 11111111-f7cd-4d2a-9feb-a285773d2770, start 2026-10-12 18:12:00, head 19ebae1d6, prompt b.txt",
+        ])
+        state = ld.parse_loop_log(log)
+        self.assertEqual((state["round_open"], state["finished"], state["stop_reason"]), (True, False, None))
+        self.assertEqual(state["round_started"], "2026-10-12 18:12:00")
+
+
 class ServerTest(unittest.TestCase):
     """One real repository with one lane worktree, served over HTTP."""
 

@@ -18,10 +18,10 @@ the review finds. Nothing is merged without the user's word.
 
 | Lane | Work order | Branch | State on 2026-10-12 |
 |---|---|---|---|
-| CardaLog | `WO-EP-F1-CARDALOG-LIBRARY.md` | `family/ep-cardalog-lib` | running since 12:39 |
+| CardaLog | `WO-EP-F1-CARDALOG-LIBRARY.md` | `family/ep-cardalog-lib` | lane ended 17:46 with status DONE (22 commits, signed by the controller). Reviewed by Claude Opus 5.5: all four milestones hold, no defect found; the library text drives the compiler. Corpus `compile` went from 0 to 60 of 154 (33 are reject-all skeletons; the 27 policies have no value-level check yet). A Claude Sonnet 5.5 subagent turned the review probes into tests (head `243e68083`). Ready for the user's word on a merge. |
 | Karda | `WO-EP-KARDA.md` | `family/ep-karda` | lane ended 17:15 with status DONE (15 commits, signed by the controller). Reviewed by Claude Opus 5.5: M1 to M3 hold; M4 is half done (the library lambdas do not run) and `mintingValidator` takes its purpose from the user's record. Findings are in the `## Review` section of the lane report. Fix-up by a Claude Sonnet 5.5 subagent started 17:35. |
 | CABOL | `WO-EP-CABOL.md` | `family/ep-cabol` | running since 13:50 |
-| AdaBasic | `WO-EP-ADABASIC.md` | `family/ep-adabasic` | running since 14:03, on the base that holds the merged wave-2 lane XA |
+| AdaBasic | `WO-EP-ADABASIC.md` | `family/ep-adabasic` | the first loop stopped 17:50 with status BLOCKED after milestone 3 (6 commits, signed by the controller); milestones 4 and 5 were sized and deferred. Reviewed by Claude Opus 5.5: milestones 1 and 3 hold; the general lowering of milestone 2 misses five named purposes and its decoder accepts two malformed contexts that the older port rejects. Corpus `check` 36 to 47 and `compile` 0 to 47 (36 reject-all skeletons). The lane runs again since 18:12: the two findings, then milestones 4 and 5. |
 | PasCard | `WO-EP-PASCARD.md` | `family/ep-pascard` | started after its review, about 15:20 |
 
 Worktrees are `/Users/angerman/Projects/zw3rk/cabol-ep-<name>`. Each lane

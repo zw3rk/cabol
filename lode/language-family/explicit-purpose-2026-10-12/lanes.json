@@ -13,8 +13,8 @@
       "report": "EP-F1-REPORT.md",
       "work_order": "WO-EP-F1-CARDALOG-LIBRARY.md",
       "log": "muse-ep-f1.log",
-      "phase": "review",
-      "review": "The lane ended 17:46 with status DONE (22 commits). Review by Claude Opus 5.5 is in work.",
+      "phase": "ready",
+      "review": "Reviewed by Claude Opus 5.5: all four milestones hold and no defect was found. The library text drives the compiler; 60 of 154 corpus files now compile (33 are reject-all skeletons). Claude Sonnet 5.5 turned the review probes into tests; the suite is green. Ready for your word on a merge.",
       "milestones": [
         "Library files and declarations",
         "General lowering: the fixture compiles",
@@ -72,7 +72,8 @@
         "Modules as files",
         "PlutusV3 as a source module",
         "format keeps what the author wrote"
-      ]
+      ],
+      "review": "Reviewed after milestone 3 by Claude Opus 5.5: milestones 1 and 3 hold; milestone 2 misses five named purposes and its decoder accepts two malformed contexts. The lane runs again since 18:12: these two findings first, then milestones 4 and 5."
     },
     {
       "name": "PasCard",

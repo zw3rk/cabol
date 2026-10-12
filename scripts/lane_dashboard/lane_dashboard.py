@@ -141,6 +141,8 @@ def parse_loop_log(text):
             state["round"] = int(start.group(1))
             state["round_started"] = start.group(3)
             state["round_open"] = True
+            # A round after a stop is a loop that was started again.
+            state["finished"], state["stop_reason"] = False, None
             continue
         end = _ROUND_END.match(line)
         if end:
