@@ -1013,6 +1013,33 @@ let test_m4_cu201_symbol_twin _ =
     (List.map (eval_verdict orig) contexts)
     (List.map (eval_verdict twin) contexts)
 
+(** C-2: an older-text (untagged) non-spending program that reads its
+    declared payload must still bind it. The cu201 symbol twin with the
+    purpose tag removed takes the untagged route; it must give the
+    tagged verdicts. *)
+let test_c2_untagged_payload_read _ =
+  let src =
+    replace_all (cu201_symbol_src ()) "USAGE DATA TAG MINTING." "USAGE DATA."
+  in
+  assert_bool "untagged variant differs from the tagged text"
+    (src <> cu201_symbol_src ());
+  let untagged = compile_cli ~label:"cu201-untagged" src in
+  let orig = compile_cli ~label:"cu201" (cu201_mint_src ()) in
+  let qty2 =
+    Fx.to_script_context_data
+      ~mint:(Fx.data_mint_value [ (policy28, [ ("", 2) ]) ])
+      ~input_refs:[ ("\xab\xc1\x23", 0) ]
+      (Fx.Minting
+         { currency_symbol = policy28; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  assert_accept ~label:"c2 untagged accept" untagged (cu201_accept_ctx ());
+  List.iter
+    (fun (label, ctx) ->
+      assert_reject ~label:("c2 untagged " ^ label) untagged ctx;
+      assert_reject ~label:("c2 tagged " ^ label) orig ctx)
+    [ ("spending", cu201_spending_ctx ()); ("qty2", qty2) ]
+
 let suite =
   "EP-CABOL purpose"
   >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
@@ -1046,6 +1073,7 @@ let suite =
          "m3-cu115-rewarding" >:: test_m3_cu115_rewarding;
          "m4-fc01-no-datum-reaches-else" >:: test_m4_fc01_no_datum_reaches_else;
          "m4-fc01-wrong-datum-tag-rejects" >:: test_m4_fc01_wrong_datum_tag_rejects;
-         "m4-cu201-symbol-twin" >:: test_m4_cu201_symbol_twin ]
+         "m4-cu201-symbol-twin" >:: test_m4_cu201_symbol_twin;
+         "c2-untagged-payload-read" >:: test_c2_untagged_payload_read ]
 
 let () = run_test_tt_main suite

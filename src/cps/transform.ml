@@ -5507,6 +5507,15 @@ let generate_v3_preamble ctx (purpose : program_purpose)
   let datum_var = Option.value pieces.datum ~default:"v3datum" in
   let si_var = Option.value pieces.script_info ~default:"v3_scriptInfo" in
 
+  (* Older-text (untagged) payload bind: emitted only when [body] reads
+     the name, so a program that never reads the payload keeps the
+     bytes it had before the M3 bind (work order: no tagged record,
+     behaves as today). *)
+  let bind_payload_if_read body mk =
+    if Optimize.SSet.mem datum_var (Optimize.free_vars_cps body)
+    then mk body else body
+  in
+
   let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
       ~tag_error ~body =
     bind_primop PUnConstrData [TVar data_var] pair_var (
@@ -5595,8 +5604,9 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                             (* Positional payload: re-extract field 0
                                structurally (an alias would inline into
                                TSelect roots the backend cannot resolve). *)
-                            bind_primop PHeadList
-                              [TVar "v3_mint_fields"] datum_var body))),
+                            bind_payload_if_read body (fun body ->
+                              bind_primop PHeadList
+                                [TVar "v3_mint_fields"] datum_var body)))),
                       TError "S-02A: invalid Minting currency symbol payload"))))))
     | Certifying ->
       (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
@@ -5629,10 +5639,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                               ~fields_var:"v3_cert_fields" body
                           else
                             (* Positional payload: field 1, structurally. *)
-                            bind_primop PTailList [TVar "v3_cert_fields"]
-                              "v3_cert_datum_tail"
-                              (bind_primop PHeadList
-                                 [TVar "v3_cert_datum_tail"] datum_var body)))),
+                            bind_payload_if_read body (fun body ->
+                              bind_primop PTailList [TVar "v3_cert_fields"]
+                                "v3_cert_datum_tail"
+                                (bind_primop PHeadList
+                                   [TVar "v3_cert_datum_tail"] datum_var body))))),
                       TError "S-02A: invalid Certifying certificate index payload"))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
@@ -5651,7 +5662,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              walk_si_children ~purpose_name:"Rewarding"
                ~fields_var:"v3_rew_fields" body
            else
-             bind_primop PHeadList [TVar "v3_rew_fields"] datum_var body))
+             bind_payload_if_read body (fun body ->
+               bind_primop PHeadList [TVar "v3_rew_fields"] datum_var body)))
     | Voting ->
       (* VotingScript = Constr 4 [Voter]
          Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
@@ -5669,7 +5681,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              walk_si_children ~purpose_name:"Voting"
                ~fields_var:"v3_vote_fields" body
            else
-             bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body))
+             bind_payload_if_read body (fun body ->
+               bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body)))
     | Proposing ->
       (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
          Validate the index's integer Data roundtrip, then bind
@@ -5701,10 +5714,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                               ~fields_var:"v3_prop_fields" body
                           else
                             (* Positional payload: field 1, structurally. *)
-                            bind_primop PTailList [TVar "v3_prop_fields"]
-                              "v3_prop_datum_tail"
-                              (bind_primop PHeadList
-                                 [TVar "v3_prop_datum_tail"] datum_var body)))),
+                            bind_payload_if_read body (fun body ->
+                              bind_primop PTailList [TVar "v3_prop_fields"]
+                                "v3_prop_datum_tail"
+                                (bind_primop PHeadList
+                                   [TVar "v3_prop_datum_tail"] datum_var body))))),
                       TError "S-02A: invalid Proposing proposal index payload"))))))
   in
 
