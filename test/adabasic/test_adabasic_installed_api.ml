@@ -95,11 +95,20 @@ let compile ?(compiler = "ocamlopt") source output =
 
 let baseline_interfaces =
   [ ("adabasic.mli", "33f5c1f6a6442b39db7a0118dddd7dac");
-    ("adabasic_canonical_cli.mli", "ed740dc1c59e35f03c421929a5acdb69");
+    (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
+       compile/eval entries gain the optional deployment-sidecar path
+       (?script_params_path — the PARAMETER section's SUB-PARAM-1 values).
+       Additive only; digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "4fb558e8aa0bec64ab5c97be1f819811");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     ("basic_check.mli", "a83d2e15f8460886cdbdcf70d2bd2dd8");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
-    ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
+    (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
+       sanctioned PARAMETER section — compile_source/compile_source_for_
+       output gain the optional deployment-sidecar path and
+       Basic_context_residual threads the bound Backend_config.script_params
+       (SUB-PARAM-1). Additive only; digest re-pinned. *)
+    ("basic_context_residual.mli", "4c562c4de8756043345ff03f38b46b10");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
        constructors and R-A's match_arm positional binds both extend
        Basic_core.expr; digest re-pinned for the merged interface.
