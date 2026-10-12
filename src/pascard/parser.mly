@@ -92,6 +92,9 @@ type hdr =
       * Lexing.position
   | HPlutus of Ast.target_version * Lexing.position * Lexing.position
       (** [plutus v1|v2|v3] plus its span. *)
+  | HUses of Lexing.position * Lexing.position
+      (** [uses <Module>, …;] — parsed and dropped; the locked shape never
+          reaches this grammar (dispatch sends it to the Ep compiler). *)
   | HRedeemer of redeemer_decl * Lexing.position * Lexing.position
   | HSchema of schema_decl * Lexing.position * Lexing.position
   | HType of type_decl
@@ -840,6 +843,7 @@ let apply_headers (hs : hdr list) : header_prep =
           plutus_seen := true;
           Parse_type_meta.set_plutus_loc ~start_p ~end_p;
           target := Some v
+      | HUses (_, _) -> ()
       | HRedeemer (r, start_p, end_p) ->
           if !redeemer_seen then
             script_fail ~start_p ~end_p "PC-PARSE" "duplicate redeemer line";
@@ -2247,6 +2251,16 @@ header:
       unchanged. *)
   | PLUTUS v = plutus_version SEMI
     { HPlutus (v, $startpos, $endpos) }
+  (** [uses <Module>, <Module>;] is dropped. Any other IDENT-led header is
+      a located unknown-header error. *)
+  | id = IDENT names = separated_nonempty_list(COMMA, IDENT) SEMI
+    { ignore names;
+      if not (String.equal (canon id) "uses") then
+        script_fail ~start_p:$startpos(id) ~end_p:$endpos "PASC-E2320"
+          (Printf.sprintf
+             "unknown header %S (expected 'uses <Module>, …;', 'params', \
+              'plutus', 'purpose', 'redeemer' or 'type')" id)
+      else HUses ($startpos, $endpos) }
   | PURPOSE p = purpose_tok {
       (* R3 mint wave: recorded eagerly so body mint-view requires can gate
          on the declared purpose during the scan (the sanctioned shells

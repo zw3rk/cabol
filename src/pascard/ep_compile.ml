@@ -1,14 +1,16 @@
 (* EP-PASCARD — locked-surface compiler entry.
 
-   [is_locked_surface] is the dispatch predicate. The new compiler owns
-   every source that has a [uses] clause or the locked header
-   [params <name>: <Module>.<Type>;], whatever else the file holds: a
-   source the compiler cannot take (the retired one-line record
-   spelling, a wrong header) gets a located diagnostic from it. It also
-   owns R1 ([plutus vN], no params, no uses, no casts, no old-spelling
-   [type] section, [purpose] line or [with…as…do]). Every other source
-   keeps its route. [check_source]/[compile_source]/[parse_source] run
-   the new lexer/parser/checker/lowering. *)
+   [is_locked_surface] is the dispatch predicate. The new compiler owns a
+   source that has a locked spelling (a module-qualified binding
+   [name : Module.Type ;], a cast to a qualified type, or a two-operand
+   [require(Name(a.b, …]), whatever else the file holds: a retired
+   spelling or a wrong header gets a located diagnostic here. It also
+   owns [uses] plus a context [params] with no old-spelling marker (the
+   R2 shape), and R1 ([plutus vN], no params, no uses, no casts, no
+   old-spelling marker). A source with a [uses] line and none of these
+   keeps its older route; Menhir parses and drops the [uses] names.
+   [check_source]/[compile_source]/[parse_source] run the new lexer/
+   parser/checker/lowering. *)
 
 module Diag = Cabol_backend.Diagnostic
 module B = Cabol_backend
@@ -51,6 +53,32 @@ let is_locked_surface (src : string) : bool =
         in
         go kinds
       in
+      (* [uses] plus [params <name> : <dotted>.<member> ;] naming the
+         embedded context record, with no old-spelling marker: the
+         locked/named and R2 programs. The checker re-validates against
+         the resolved unit. *)
+      let is_context_member seg =
+        match Ep_units.embedded_context_names () with
+        | None -> false
+        | Some (ctx, _) ->
+            String.equal (String.lowercase_ascii seg)
+              (String.lowercase_ascii ctx)
+      in
+      let has_params_context =
+        let rec go = function
+          | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon :: rest ->
+              let rec dotted = function
+                | Ep_lex.K_ident _ :: Ep_lex.K_dot :: tail -> dotted tail
+                | Ep_lex.K_ident seg :: Ep_lex.K_semi :: _ ->
+                    is_context_member seg
+                | _ -> false
+              in
+              dotted rest || go rest
+          | _ :: rest -> go rest
+          | [] -> false
+        in
+        go kinds
+      in
       (* R1 has no params, uses or casts and none of the old-spelling
          markers: a [type X] section without [=], a [purpose] line or
          [with…as…do] narrowing. *)
@@ -76,7 +104,10 @@ let is_locked_surface (src : string) : bool =
         && (not (List.mem Ep_lex.K_as kinds))
         && not legacy_markers
       in
-      has_locked_header || has_uses || r1
+      let locked_or_named =
+        has_uses && has_params_context && not legacy_markers
+      in
+      has_locked_header || locked_or_named || r1
 
 (* --- Diagnostics. --- *)
 
