@@ -160,9 +160,15 @@ def parse_loop_log(text):
 
 # --- git and processes ----------------------------------------------------
 
+# The dashboard only reads. Without this, `git status` takes the index lock
+# of a lane worktree to refresh it, and a commit or rebase that the lane runs
+# in the same moment fails with "index.lock: File exists".
+READ_ONLY_GIT = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+
+
 def run(args, cwd=None, timeout=10):
     try:
-        done = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=READ_ONLY_GIT)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return done.stdout if done.returncode == 0 else ""

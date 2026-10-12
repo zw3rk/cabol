@@ -166,6 +166,11 @@ class ServerTest(unittest.TestCase):
         self.assertIn("broken lanes file", errors.getvalue())
         self.assertEqual(json.loads(cache.get())["lanes"][0]["activity"], "fix-up")
 
+    def test_git_takes_no_lock(self):
+        """Reading a lane must not take its index lock: the lane commits there."""
+        script = "import os, sys; sys.stdout.write(os.environ.get('GIT_OPTIONAL_LOCKS', 'unset'))"
+        self.assertEqual(ld.run([sys.executable, "-c", script]), "0")
+
     def test_page_and_refusals(self):
         self.assertIn(b"Lane dashboard", self.get("/").read())
         with self.assertRaises(urllib.error.HTTPError) as missing:

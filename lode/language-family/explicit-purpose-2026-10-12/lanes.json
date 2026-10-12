@@ -13,6 +13,8 @@
       "report": "EP-F1-REPORT.md",
       "work_order": "WO-EP-F1-CARDALOG-LIBRARY.md",
       "log": "muse-ep-f1.log",
+      "phase": "review",
+      "review": "The lane ended 17:46 with status DONE (22 commits). Review by Claude Opus 5.5 is in work.",
       "milestones": [
         "Library files and declarations",
         "General lowering: the fixture compiles",
