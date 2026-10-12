@@ -69,6 +69,15 @@ let rec function_calls (expression : Basic_core.expr) =
       function_calls name @ function_calls bound
   | Basic_core.Mints_own_asset_present { name } -> function_calls name
   | Basic_core.Mints_own_assets_exactly { count } -> function_calls count
+  | Basic_core.Cert_at_index { index } -> function_calls index
+  | Basic_core.Cert_credential_is { credential } ->
+      function_calls credential
+  | Basic_core.Voter_is_committee | Basic_core.Voter_is_drep
+  | Basic_core.Voter_is_stake_pool -> []
+  | Basic_core.Voter_credential_is { credential } ->
+      function_calls credential
+  | Basic_core.Proposal_deposit_at_least { bound } -> function_calls bound
+  | Basic_core.Proposal_action_is _ -> []
   | Basic_core.Transaction_outputs _ -> []
   | Basic_core.Field_projection (receiver, _) ->
       function_calls receiver

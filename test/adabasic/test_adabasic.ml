@@ -7115,6 +7115,17 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Mints_own_asset_at_least _
   | Basic_core.Mints_own_asset_present _
   | Basic_core.Mints_own_assets_exactly _
+  (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+     residual predicates — live residual intrinsics like the X-R/MA forms
+     above, lowered by Basic_governance_residual, never host-evaluated. *)
+  | Basic_core.Cert_at_index _
+  | Basic_core.Cert_credential_is _
+  | Basic_core.Voter_is_committee
+  | Basic_core.Voter_is_drep
+  | Basic_core.Voter_is_stake_pool
+  | Basic_core.Voter_credential_is _
+  | Basic_core.Proposal_deposit_at_least _
+  | Basic_core.Proposal_action_is _
   | Basic_core.Transaction_outputs _ -> "LIVE"
   | Basic_core.Call (signature, arguments) ->
       "CALL:" ^ signature.Basic_core.name ^ "("

@@ -19,7 +19,8 @@
      message).
    - located diagnostics: exact error code + parser position (1-based
      line/column) for wrong arity, wrong operand types, credential and
-     key literals, negative literal bounds, the CERTIFYING/VOTING
+     key literals, negative literal bounds, the (pre-wave-2, now
+   superseded) CERTIFYING/VOTING
      purpose-line rejections (ABAS-E2280 stands; MINTING left with the
      R3 minting wave), the malformed purpose-line shapes,
      and the route's fail-closed refusals (a REWARDING CONTEXT body that
@@ -514,27 +515,36 @@ let test_payload_fail_closed _ =
    parse-positive), so the still-refused purpose word pinned here is
    CERTIFYING. *)
 let test_parse_diagnostics _ =
-  let certifying_src =
+  (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: CERTIFYING
+     CONTEXT and VOTING CONTEXT are no longer refusals — the governance
+     wave sanctioned them (their E2280 pins moved to the lane XA suite as
+     parse-positives); the same purpose-line shapes pinned here parse with
+     the right purpose and context. *)
+  let sanctioned_src purpose =
     String.concat "\n"
       [ "CONTRACT XrReward"; "TARGET PlutusV3"; "TYPE RewardPayload AS RECORD";
         "  PayTo AS Credential"; "END TYPE"; "VALIDATOR Claim";
-        "    CERTIFYING CONTEXT Ctx"; "    ACCEPT"; "END VALIDATOR";
+        "    " ^ purpose ^ " CONTEXT Ctx"; "    ACCEPT"; "END VALIDATOR";
         "END CONTRACT"; "" ]
   in
-  let certifying = parse_error ~filename:"xr.abas" certifying_src in
-  assert_equal ~msg:"CERTIFYING CONTEXT: code" "ABAS-E2280" certifying.code;
-  assert_equal ~msg:"CERTIFYING CONTEXT: line" 7 certifying.span.start.line;
-  assert_equal ~msg:"CERTIFYING CONTEXT: column" 5
-    certifying.span.start.column;
-  let voting_src =
-    String.concat "\n"
-      [ "CONTRACT XrReward"; "TARGET PlutusV3"; "TYPE RewardPayload AS RECORD";
-        "  PayTo AS Credential"; "END TYPE"; "VALIDATOR Claim";
-        "    VOTING CONTEXT Ctx"; "    ACCEPT"; "END VALIDATOR";
-        "END CONTRACT"; "" ]
-  in
-  let voting = parse_error ~filename:"xr.abas" voting_src in
-  assert_equal ~msg:"VOTING CONTEXT: code" "ABAS-E2280" voting.code;
+  List.iter
+    (fun (purpose, expected) ->
+      match Parser.parse ~filename:"xr.abas" (sanctioned_src purpose) with
+      | Error error ->
+          assert_failure
+            (Printf.sprintf "%s CONTEXT must parse: %s" purpose
+               (Syntax.error_to_string error))
+      | Ok program -> (
+          match program.validators with
+          | [ validator ] ->
+              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") expected
+                validator.Ast.purpose;
+              assert_equal ~msg:(purpose ^ " CONTEXT: context") "Ctx"
+                (match validator.Ast.context with
+                 | Some ctx -> ctx.Ast.spelling
+                 | None -> "<none>")
+          | _ -> assert_failure (purpose ^ " CONTEXT: validator lost")))
+    [ ("CERTIFYING", Ast.Certifying); ("VOTING", Ast.Voting) ];
   (* A dangling purpose word (no CONTEXT <name>) keeps the located
      malformed-shape rejection, now naming both sanctioned spellings. *)
   let dangling_src =

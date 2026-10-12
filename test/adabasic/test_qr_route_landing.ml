@@ -335,26 +335,45 @@ let test_purpose_context_line _ =
     ~filename:"purpose.abas" ~line:4 ~column:3 ~code:"ABAS-E2101"
     "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
-(* ABA-20 (amended by the residual-closure R3 minting wave, lane MA): the
-   sanctioned purpose lines are SPENDING CONTEXT, MINTING CONTEXT, and
-   REWARDING CONTEXT; CERTIFYING/VOTING/PROPOSING still reject with the
-   dedicated ABAS-E2280, never accepted by analogy. (The MINTING pin this
-   test carried at the QR route landing was superseded by WO-R3-MA — the
-   minting boundary's value-level suite is test_ma_minting.) *)
+(* ABA-20 (amended through the residual-closure R3 waves: lane MA minting,
+   lane XA governance): all six script-purpose lines are sanctioned —
+   SPENDING/MINTING/CERTIFYING/REWARDING/VOTING/PROPOSING CONTEXT <name> —
+   each pinning its purpose and context name. (The CERTIFYING/VOTING E2280
+   pins this test carried were superseded by WO-R3-XA — the governance
+   boundaries' value-level suite is test_xa_governance.) The still-located
+   refusal on this line is the dangling shape (a purpose word with no
+   CONTEXT <name>), ABAS-E2101 naming the sanctioned spellings. *)
 let test_purpose_line_spending_only _ =
-  let certifying =
-    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  CERTIFYING CONTEXT Ctx\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
-  in
-  let error = parse_error ~filename:"mint.abas" certifying in
-  assert_equal ~msg:"CERTIFYING CONTEXT: code" "ABAS-E2280" error.code;
-  assert_equal ~msg:"CERTIFYING CONTEXT: line" 4 error.span.start.line;
-  assert_equal ~msg:"CERTIFYING CONTEXT: column" 3 error.span.start.column;
-  assert_bool
-    ("CERTIFYING CONTEXT names the purpose: " ^ error.message)
-    (contains ~needle:"CERTIFYING" error.message);
-  expect_located_parse_error ~label:"VOTING CONTEXT" ~filename:"mint.abas"
-    ~line:4 ~column:3 ~code:"ABAS-E2280"
-    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  VOTING CONTEXT Ctx\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  List.iter
+    (fun (purpose, expected) ->
+      let src =
+        "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  " ^ purpose
+        ^ " CONTEXT Ctx\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+      in
+      match Parser.parse ~filename:"mint.abas" src with
+      | Error error ->
+          assert_failure
+            (Printf.sprintf "%s CONTEXT must parse: %s" purpose
+               (Syntax.error_to_string error))
+      | Ok program -> (
+          match program.validators with
+          | [ validator ] ->
+              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") expected
+                validator.Ast.purpose;
+              assert_equal ~msg:(purpose ^ " CONTEXT: context") "Ctx"
+                (match validator.Ast.context with
+                 | Some ctx -> ctx.Ast.spelling
+                 | None -> "<none>")
+          | _ -> assert_failure (purpose ^ " CONTEXT: validator lost")))
+    [ ("SPENDING", Ast.Spending);
+      ("MINTING", Ast.Minting);
+      ("CERTIFYING", Ast.Certifying);
+      ("REWARDING", Ast.Rewarding);
+      ("VOTING", Ast.Voting);
+      ("PROPOSING", Ast.Proposing) ];
+  expect_located_parse_error ~label:"dangling CERTIFYING purpose line"
+    ~filename:"mint.abas" ~line:4 ~column:3 ~code:"ABAS-E2101"
+    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  CERTIFYING CONTEXT\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
 let test_dim_init_minimal _ =
   let program =

@@ -90,6 +90,21 @@ type purpose =
 
 type target = PlutusV3
 
+(* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the sanctioned
+   Conway governance-action kinds (see basic_core.ml for the tag table). *)
+type governance_action_kind =
+  | Parameter_change
+  | Hard_fork_initiation
+  | Treasury_withdrawals
+  | No_confidence
+  | Update_committee
+  | New_constitution
+  | Info_action
+
+val governance_action_kind_tag : governance_action_kind -> int
+
+val governance_action_kind_names : string list
+
 type binding_kind =
   | Parameter
   | Dim
@@ -244,6 +259,21 @@ and expr_node =
   | Mints_own_asset_at_least of { name : expr; bound : expr }
   | Mints_own_asset_present of { name : expr }
   | Mints_own_assets_exactly of { count : expr }
+  (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+     boundaries in REQUIRE position (see basic_core.ml for the lowering
+     contract). Each purpose's policy view is its ScriptInfo payload —
+     CertifyingScript Constr 3 [Integer, TxCert], VotingScript Constr 4
+     [Voter], ProposingScript Constr 5 [Integer, ProposalProcedure] — read
+     from the transaction context only; no identity operand exists on any
+     leg (FAM-2). *)
+  | Cert_at_index of { index : expr }
+  | Cert_credential_is of { credential : expr }
+  | Voter_is_committee
+  | Voter_is_drep
+  | Voter_is_stake_pool
+  | Voter_credential_is of { credential : expr }
+  | Proposal_deposit_at_least of { bound : expr }
+  | Proposal_action_is of { kind : governance_action_kind }
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field

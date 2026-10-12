@@ -75,6 +75,42 @@ type type_declaration =
 
 type ty = typ
 
+(* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the sanctioned
+   Conway governance-action kinds (PlutusLedgerApi.V3.Contexts.hs,
+   GovernanceAction): ParameterChange (0), HardForkInitiation (1),
+   TreasuryWithdrawals (2), NoConfidence (3), UpdateCommittee (4),
+   NewConstitution (5), InfoAction (6). The check layer resolves the
+   surface keyword to one of these; the lowering compares the constructor
+   tag. *)
+type governance_action_kind =
+  | Parameter_change
+  | Hard_fork_initiation
+  | Treasury_withdrawals
+  | No_confidence
+  | Update_committee
+  | New_constitution
+  | Info_action
+
+let governance_action_kind_tag = function
+  | Parameter_change -> 0
+  | Hard_fork_initiation -> 1
+  | Treasury_withdrawals -> 2
+  | No_confidence -> 3
+  | Update_committee -> 4
+  | New_constitution -> 5
+  | Info_action -> 6
+
+let governance_action_kind_names =
+  [
+    "PARAMETER_CHANGE";
+    "HARD_FORK_INITIATION";
+    "TREASURY_WITHDRAWALS";
+    "NO_CONFIDENCE";
+    "UPDATE_COMMITTEE";
+    "NEW_CONSTITUTION";
+    "INFO";
+  ]
+
 type purpose =
   | Spending
   | Minting
@@ -275,6 +311,47 @@ and expr_node =
       (** The number of distinct token names minted under the own policy
           with a nonzero quantity equals the count exactly (the one-shot
           probe; count 1 is the FC04 one-shot law). *)
+  (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+     boundaries (WO-R3-XA). Each purpose's policy view is its ScriptInfo
+     payload, read from the transaction context only — CertifyingScript
+     Constr 3 [Integer index, TxCert], VotingScript Constr 4 [Voter],
+     ProposingScript Constr 5 [Integer deposit, ProposalProcedure] — never
+     a literal and never a fabricated identity (FAM-2). The operands are
+     typed payload-field reads / sanctioned keywords enforced at check
+     (Basic_check_intrinsic); lowering resolves them against the live
+     payload bindings (Basic_governance_residual) and fails closed on a
+     malformed purpose-payload shape. *)
+  | Cert_at_index of { index : expr }
+      (** The certificate this script certifies at is the one at
+          ScriptInfo's Integer index (equality: an exact match; a
+          negative field operand is a well-formed "no"). *)
+  | Cert_credential_is of { credential : expr }
+      (** The certificate carries a Credential (the Conway
+          credential-carrying cert kinds — tags 0–6 and 9–10; field 0 is
+          a Credential for each) equal to the Credential-typed payload
+          field — bytewise payload equality, tag-sensitive; the pool
+          kinds (TxCertPoolRegister 7, TxCertPoolRetire 8) carry no
+          Credential and are well-formed "no"s; an unknown cert tag
+          fails closed. *)
+  | Voter_is_committee
+      (** The voter is a committee voter (Voter tag 0). *)
+  | Voter_is_drep
+      (** The voter is a DRep voter (Voter tag 1). *)
+  | Voter_is_stake_pool
+      (** The voter is a stake-pool voter (Voter tag 2). *)
+  | Voter_credential_is of { credential : expr }
+      (** The voter is a committee or DRep voter (Voter tags 0–1) whose
+          Credential equals the Credential-typed payload field; a
+          stake-pool voter (tag 2) carries no Credential and is a
+          well-formed "no"; an unknown voter tag fails closed. *)
+  | Proposal_deposit_at_least of { bound : expr }
+      (** The proposal's deposit (ScriptInfo's Integer, field 0) is >= the
+          bound; a field bound carries the runtime non-negative guard, a
+          negative literal is refused at check. *)
+  | Proposal_action_is of { kind : governance_action_kind }
+      (** The proposal procedure's governance action has the named Conway
+          kind (ParameterChange 0 … Info 6); a malformed procedure or
+          action shape fails closed. *)
   | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field

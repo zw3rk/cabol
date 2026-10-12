@@ -110,8 +110,14 @@ let baseline_interfaces =
        Residual-closure 2026-10-05 stage R3 lane MA: the three
        minting-boundary constructors (Mints_own_asset_at_least,
        Mints_own_asset_present, Mints_own_assets_exactly) extend
-       Basic_core.expr; digest re-pinned. Additive only. *)
-    ("basic_core.mli", "416665d4442d74336a447bea45869bb6");
+       Basic_core.expr; digest re-pinned. Additive only.
+       Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the eight
+       governance-boundary constructors (Cert_at_index, Cert_credential_is,
+       Voter_is_committee, Voter_is_drep, Voter_is_stake_pool,
+       Voter_credential_is, Proposal_deposit_at_least, Proposal_action_is)
+       plus the governance_action_kind type extend Basic_core.expr; digest
+       re-pinned. Additive only. *)
+    ("basic_core.mli", "fe92192a83e2a0609109a80a9acb393b");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are

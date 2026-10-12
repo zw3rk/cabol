@@ -539,22 +539,38 @@ let test_payload_fail_closed _ =
    eight-line-header sources; the purpose token starts at column 5
    (four-space indent). *)
 let test_parse_diagnostics _ =
-  let refused_src purpose =
+  (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: CERTIFYING
+     CONTEXT and VOTING CONTEXT are no longer refusals — the governance
+     wave sanctioned them (their E2280 pins moved to the lane XA suite as
+     parse-positives); the same purpose-line shape pinned here parses with
+     the right purpose and context. *)
+  let sanctioned_src purpose =
     String.concat "\n"
       [ "CONTRACT MaMint"; "TARGET PlutusV3"; "TYPE MintPayload AS RECORD";
         "  TokenName AS ByteString"; "END TYPE"; "VALIDATOR Mint";
         "    " ^ purpose ^ " CONTEXT Ctx"; "    ACCEPT"; "END VALIDATOR";
         "END CONTRACT"; "" ]
   in
-  let certifying = parse_error ~filename:"ma.abas" (refused_src "CERTIFYING") in
-  assert_equal ~msg:"CERTIFYING CONTEXT: code" "ABAS-E2280" certifying.code;
-  assert_equal ~msg:"CERTIFYING CONTEXT: line" 7 certifying.span.start.line;
-  assert_equal ~msg:"CERTIFYING CONTEXT: column" 5
-    certifying.span.start.column;
-  let voting = parse_error ~filename:"ma.abas" (refused_src "VOTING") in
-  assert_equal ~msg:"VOTING CONTEXT: code" "ABAS-E2280" voting.code;
+  List.iter
+    (fun (purpose, expected) ->
+      match Parser.parse ~filename:"ma.abas" (sanctioned_src purpose) with
+      | Error error ->
+          assert_failure
+            (Printf.sprintf "%s CONTEXT must parse: %s" purpose
+               (Syntax.error_to_string error))
+      | Ok program -> (
+          match program.validators with
+          | [ validator ] ->
+              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") expected
+                validator.Ast.purpose;
+              assert_equal ~msg:(purpose ^ " CONTEXT: context") "Ctx"
+                (match validator.Ast.context with
+                 | Some ctx -> ctx.Ast.spelling
+                 | None -> "<none>")
+          | _ -> assert_failure (purpose ^ " CONTEXT: validator lost")))
+    [ ("CERTIFYING", Ast.Certifying); ("VOTING", Ast.Voting) ];
   (* A dangling purpose word (no CONTEXT <name>) keeps the located
-     malformed-shape rejection, naming all three sanctioned spellings. *)
+     malformed-shape rejection, naming all six sanctioned spellings. *)
   let dangling_src =
     String.concat "\n"
       [ "CONTRACT MaMint"; "TARGET PlutusV3"; "TYPE MintPayload AS RECORD";
