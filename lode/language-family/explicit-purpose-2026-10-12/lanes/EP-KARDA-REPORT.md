@@ -1,8 +1,8 @@
 ## Progress
 Status: IN PROGRESS
-- Done: baseline; M1 done (R1/R2, matrix, wrong-name fixes, locked eval; suite green, baseline unchanged).
-- In work: M2 tests-first (helper calls via static inlining).
-- Next: M2 impl + LS split; M3 (modules/constrType); M4 (PlutusV3 in Karda).
+- Done: baseline; M1 done; M2 calls done (16 tests green, suite pending, baseline unchanged).
+- In work: M2 LS split into <=1000-line modules.
+- Next: M2 lane suite + commit; M3 (modules/constrType); M4 (PlutusV3 in Karda).
 
 ## Baseline (base 5fe1d6bcd, branch family/ep-karda)
 - Full per-file list: test/karda/ep_karda_baseline.txt (155 files x check+compile; the two commands agree everywhere).
@@ -18,7 +18,11 @@ Status: IN PROGRESS
 - Lane suite: green (OUNIT_RUNNER=sequential dune build -j 1 @test/karda/runtest --force, exit 0). Baseline diff: unchanged (all 310 runs). Fixture UPLC 30435 -> 31395 bytes (redeemer cell in bind_context); verdicts unchanged.
 
 ## M2 — Lambdas that can be called, and smaller modules
-- Pending.
+- Calls inline statically (no recursion/closures; typed where applied; args evaluated once into $aN). Static args: lambdas (indirect calls), types (resolved KRD-14, forwarded), projections f[a;] reopenable, prefix `f x` (one postfix-level arg, right-nested). Bare expr statements added (SExpr). Unapplied helpers stay name-checked.
+- Changed on purpose: KRD-22 (register edit is the controller's — outside write list); test_karda_locked_route 523 now expects KARD-E2905 unknown-function; KARD-E2829 retired (all call misuse is KARD-E2905).
+- New tests: test/karda/test_ep_karda_m2.ml (16 tests incl. WO check: helper-require fixture matches fixture verdicts on 9 contexts).
+- Choices: value bindings shadow lambdas; types/lambdas bindable but never computed with; projection must leave >=1 open; `f x y` = f[x[y]]; only trailing elision; checked values cannot be passed (E2905).
+- Split: pending (LS at 4012 lines; fixture UPLC 31395 bytes pre-split).
 
 ## M3 — Modules in source and constrType
 - Pending.
@@ -27,7 +31,7 @@ Status: IN PROGRESS
 - Pending.
 
 ## Diagnostic codes (new range KARD-E29xx)
-- KARD-E2900 R1 policy takes parameters; KARD-E2901 R2 policy arity; KARD-E2902 context path (unknown ctx key, bad path, redeemer subread, mint view without context); KARD-E2903 unnarrowed scriptInfo read; KARD-E2904 binding a checked value.
+- KARD-E2900 R1 policy takes parameters; KARD-E2901 R2 policy arity; KARD-E2902 context path (unknown ctx key, bad path, redeemer subread, mint view without context); KARD-E2903 unnarrowed scriptInfo read; KARD-E2904 binding a checked value; KARD-E2905 call misuse (unknown/not-a-function/arity/recursion/projection). KARD-E2829 retired.
 
 ## Commands run
 - timeout 1200 dune build -j 1 src/karda/karda_main.exe -> exit 0.

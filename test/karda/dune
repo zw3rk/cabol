@@ -510,3 +510,11 @@
   (setenv KARDA_EP_M1_CLI %{dep:../../src/karda/karda_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; EP-KARDA M2: callable lambdas (static inlining).
+(test
+ (name test_ep_karda_m2)
+ (modules test_ep_karda_m2)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 ep_karda_purpose)
+ (package cabol))
