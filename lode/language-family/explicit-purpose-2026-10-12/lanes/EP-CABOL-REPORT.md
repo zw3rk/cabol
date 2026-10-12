@@ -59,9 +59,23 @@ malformed + ref.cabol verdict parity).
   after line 2, and line 34 `TAG 1` -> `TAG SPENDING` (plus a
   trailing newline the locked file lacks).
 
+## M1 gates
+
+runtest: green except 8 M2-designed fails + blaster lean pin
+(pre-existing, byte-identical output at base). unit/integration:
+pass. lsp: parity fixed; 1 pre-existing (midnight evidence
+blockedRowCount, same fail at base; src/midnight not mine).
+golden-uplc: amm_demo + always_accept stale at base (preamble +
+quotientInteger predate goldens). golden-sourcemaps: 22 sources
+PURP001 (M3 migrates), 42 differs pre-existing (preamble
+evolution). pluc: 682/686, 4 pre-existing (checked-in .uplc +
+pluc output format, untouched by me).
+
 ## M2 — R1/R2
 
-TBD.
+Tests written (8, failing as designed). Impl next: R1 no-preamble,
+R2 raw preamble + Constr check, find_txinfo_var + CURRENT-* +
+identifier gates, in-arm flag.
 
 ## M3 — Migration
 
