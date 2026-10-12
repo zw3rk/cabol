@@ -35,7 +35,7 @@
   ],
   "digests": {
     "array_core.mli": "8f7e8459677d6a931bbedbd75832e32f",
-    "array_ir.mli": "55ca209f9dce1f61407e20cfd55c8c77",
+    "array_ir.mli": "494307f2b4458883710b2bd1c5db7659",
     "array_live.mli": "67525c57829bd0d2a59d09bd2f5fb9bb",
     "audit_plan.mli": "fba4e7c37f79194ddef648a7574de8c4",
     "compatibility.mli": "810d635bf26e251f2fcf5b7a5741c02f",
@@ -61,10 +61,10 @@
     "reference.mli": "eb40d79d6344d0decdbd27d18af92826",
     "script_argument.mli": "28388204afbf33624096afef5195351f",
     "semantic_specialization.mli": "99dc30d9b1370033a9227c81e6c4ee9b",
-    "surface.mli": "81243950f504c1d7dbf05bc0032c2152",
-    "syntax.mli": "b9836623756080f089f6d6c8b6f6c548",
-    "typed.mli": "5c01b8515c24c0d202622a35241bfc1f",
-    "value_view.mli": "8d368de4660db4840183545c78ed49bf"
+    "surface.mli": "25e95bf90774eb975accefd6db9cd97c",
+    "syntax.mli": "5be1d7a92aea0a0bbbf95890d77a3f7b",
+    "typed.mli": "81e6f5a3e3866c1612f340e30b3304bb",
+    "value_view.mli": "160a9fd41de8786347a88cce8d57cd77"
   },
   "surface": {
     "baseline_vals": [
@@ -98,7 +98,8 @@
     ],
     "allowed_additive_vals": [
       "compile_located",
-      "compile_located_for_output"
+      "compile_located_for_output",
+      "source_declares_params"
     ]
   }
 }
