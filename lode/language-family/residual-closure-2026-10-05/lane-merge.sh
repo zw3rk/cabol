@@ -38,8 +38,9 @@ case "$slug" in
   xp) lang=pascard ;; xa) lang=adabasic ;; xk) lang=karda ;;
   xl) lang=cardalog ;; xc) lang=cabol ;;
   x-*|mk-*) lang=all ;;  # cross-language purpose waves: full corpus
-  # R4 census-class lanes and RC corpus lanes get explicit slugs here as
-  # they are defined (controller extends this map before dispatch)
+  # R4 lanes (design-review-first per goal §5)
+  r4p0) lang=all ;;  # substrate parameterization core: full-corpus sweep (S-C precedent)
+  # RC corpus lanes get explicit slugs here as they are defined
   res-all) lang=all ;;
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
 esac
