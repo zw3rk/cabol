@@ -53,6 +53,7 @@ def main() -> int:
     ap.add_argument("--verify", action="store_true",
                     help="run the route on every accepted artifact (exit 0 required)")
     ap.add_argument("--date", default=None, help="stamp date (default: today)")
+    ap.add_argument("--wave", default="R1", help="wave stamp for notes/revisions (e.g. R1, R4P2C)")
     args = ap.parse_args()
 
     import datetime
@@ -71,10 +72,9 @@ def main() -> int:
               file=sys.stderr)
         return 2
     residual = {a for a, r in by_artifact.items()
-                if "honest residual" in r.get("note", "")}
-    if len(residual) != 102:
-        print(f"NOTE: ledger carries {len(residual)} honest-residual rows "
-              "(previous stage flips applied)", file=sys.stderr)
+                if "honest residual" in r.get("note", "") or r.get("state") == "recorded-gap"}
+    print(f"NOTE: {len(residual)} flippable rows (recorded-gap state or "
+          f"honest-residual marker)", file=sys.stderr)
 
     flips = {}
     for name in args.dispositions:
@@ -111,8 +111,8 @@ def main() -> int:
                       f"({by_artifact[art]['unit_id']!r})", file=sys.stderr)
                 return 2
             if art not in residual:
-                print(f"ERROR: {p}: {art} is not a residual row "
-                      "(protection law: only the 102 flip)", file=sys.stderr)
+                print(f"ERROR: {p}: {art} is not a flippable row "
+                      "(recorded-gap state required)", file=sys.stderr)
                 return 2
             if art in flips:
                 print(f"ERROR: duplicate disposition for {art}", file=sys.stderr)
@@ -142,9 +142,9 @@ def main() -> int:
     for art, (slug, e) in flips.items():
         r = by_artifact[art]
         r["state"] = e["disposition"]
-        r["note"] = (f"R1 {slug} ({stamp}): {e['disposition']} — {e['note']} "
+        r["note"] = (f"{args.wave} ({stamp}): {e['disposition']} — {e['note']} "
                      f"| provenance: {e['provenance']}")
-        r["revision"] = f"{r.get('revision', '')} r1-{slug.lower()} ({stamp})".strip()
+        r["revision"] = f"{r.get('revision', '')} {args.wave.lower().replace('r4p2','r4-p2-')} ({stamp})".strip()
         r["date"] = stamp
         if e["disposition"] == "accepted":
             r["parse_state"] = "parsed-clean"
