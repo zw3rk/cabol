@@ -8,13 +8,10 @@ module Schema = Locked_prim.Schema
 (* CPS lowering: the validity endpoints and the membership walks       *)
 (* ------------------------------------------------------------------ *)
 
-(** The effective validity endpoint (KRD-06/KRD-09/T-K): TxInfo.valid_range
-    (field 7) → Interval (Constr 0, exactly two fields) → the lower/upper
-    Bound (Constr 0 [Extended; Closure]) → Extended Finite (Constr 1 [t]) →
-    the closure flag (closed t→t, open t→t+1 lower / t−1 upper).  The lower
-    endpoint REJECTS an infinite or malformed bound on access (KRD-06); the
-    upper endpoint routes every infinite bound to [infinite] (the T-K
-    fail-closed fence law).  Mirrors value_view.ml's documented walk. *)
+(** The effective validity endpoint (KRD-06/KRD-09/T-K): valid_range →
+    Interval → Bound → Extended Finite, with the closure adjustment
+    (closed t→t, open t→t+1 lower / t−1 upper). Lower bad bounds reject;
+    upper infinite bounds fence. Mirrors value_view.ml. *)
 let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : C.term) : C.term =
   let malformed_msg =
@@ -359,9 +356,8 @@ let fence_infinite ~(upper : bool) ~(k : C.var -> C.term) : C.term =
   else
     C.TError "karda locked surface: the validity lower bound is infinite"
 
-(** The length of an untagged Data list (the M4 [count] prim): a complete
-    no-cap walk; the empty list counts 0. The null check lives inside the
-    walker body (the fold_list discipline). *)
+(** The [count] prim: length of an untagged Data list (empty counts 0;
+    the null check lives inside the walker body). *)
 let list_length ~(lst : C.var) ~(k : C.var -> C.term) : C.term =
   let k_out = H.fresh_cont "lk_len_k_out" in
   let result = H.fresh_var "lk_len_result" in
@@ -400,13 +396,10 @@ let list_length ~(lst : C.var) ~(k : C.var -> C.term) : C.term =
     C.TLet (walker, fix,
       C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VInt 0) ])))
 
-(** The effective validity endpoint walk (KRD-06/KRD-09/T-K), mirroring
-    value_view.ml: TxInfo.valid_range (field 7) → Interval (Constr 0, two
-    fields) → Bound (Constr 0 [Extended; Closure]) → Extended Finite
-    (Constr 1 [t]) with the closure adjustment (closed t→t, open t→t+1
-    lower / t−1 upper).  Lower-view infinite/malformed bounds reject on
-    access; the upper view routes every infinite bound (PosInf AND the
-    degenerate NegInf) to [infinite]. *)
+(** Expression lowering (CPS): each node takes its value to [k]. The
+    validity endpoints walk TxInfo.valid_range → Interval → Bound →
+    Extended Finite with the closure adjustment (KRD-06/KRD-09/T-K);
+    lower-view bad bounds reject, upper-view infinite bounds fence. *)
 let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(k : C.var -> C.term)
     (e : lexpr) : C.term =

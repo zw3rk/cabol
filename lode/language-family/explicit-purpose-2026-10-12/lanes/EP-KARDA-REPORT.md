@@ -1,8 +1,8 @@
 ## Progress
-Status: IN PROGRESS
-- Done: baseline; M1-M3; M4-step0/1/2; M4-step3a-e (M4 54 tests OK; 7 route + M1/M2/M3 green).
-- In work: M4-final: full lane suite; baseline diff; UPLC sizes.
-- Next: DONE.
+Status: DONE
+- Done: baseline; M1; M2; M3; M4 (strictness, PlutusV3.karda, prim table, prims, nominals, generic views, decl combinators, generic decoder, deletes).
+- Evidence: lane suite exit 0; EP suites M1 29 / M2 16 / M3 12 / M4 54 OK; baseline identical (310 runs); fixture UPLC 50606 bytes.
+- Open problems: none in scope. Out-of-scope proposal recorded: R2 role-branch via cast (see M4).
 
 ## Baseline (base 5fe1d6bcd, branch family/ep-karda)
 - Full per-file list: test/karda/ep_karda_baseline.txt (155 files x check+compile; the two commands agree everywhere).
@@ -33,9 +33,9 @@ Status: IN PROGRESS
 
 ## M4 — The PlutusV3 adapter in Karda
 - Plan: (1) strictness in today's tables; (2) PlutusV3.karda + prim table; (3) generic views; (4) executable adapters, delete tables/decoders/views.
-- Fixture UPLC before: 31395 bytes (`karda compile` stdout). After strictness: 50604 (mostly pretty-printer re-indentation; non-ws 8072 -> 10794). Final after: TBD (measure only).
-- Strictness (AUTH:932-936): context exactly 3 fields + TxInfo tag 0 arity 16 in bind_context; spending SI exactly 2 fields; Just exactly 1 (empty keeps absent message). Rewarding SI arity still unchecked (WO names spending only).
-- Verdict changes: none in any existing suite (all accept-cases well-formed). 7 new M4 probes fail-before/pass-after.
+- Fixture UPLC before: 31395 bytes (`karda compile` stdout). After strictness: 50604 (mostly pretty-printer re-indentation; non-ws 8072 -> 10794). Final after: 50606 (non-ws 10796; +2 from the generic decoder — measure only, untuned).
+- Strictness (AUTH:932-936): context exactly 3 fields + TxInfo tag 0 arity 16 in bind_context; spending SI exactly 2 fields; Just exactly 1 (empty keeps absent message). Rewarding SI arity unchecked until step3e (WO names spending only), then unified.
+- Verdict changes: one intended (step3e unification): 2-field Constr-2 rewarding SI now rejects (was: field 0 read, extras ignored; no suite covered it). All other verdicts equal the M1 artifacts on well-formed contexts.
 - Changed assertions (3, M1-missed): diag-reward-parser, diag-mint-parser, diag-cert-parser now expect the 8-name message (M1 added validator/anyValidator; the pins still listed 6).
 - Step2: src/karda/lib/PlutusV3.karda (AUTH:909-928 verbatim + 7 provisional adapters + 9 types + 5 views + 8 combinator decls), embedded + pinned; lib parses lambdas/views/combinators/opaque/arity-only (E2906); Locked_prim is the only Karda-side PlutusV3 holder (grep-proof; older surfaces untouched); M4 tests use the -I objs pattern for Locked_lib unit tests.
 - Provisional (kept in one place each): `.karda` (Locked_lib.source_extension); 7 unwritten combinator texts; view-decl syntax; context-type decl shapes; R2 role-branch form (out of scope, proposal only — see below).
@@ -44,6 +44,8 @@ Status: IN PROGRESS
 - Step3c: TxInfo views resolve via lib view decls + Locked_prim registry (aliases work; unimplemented views refuse; mint availability declared, arg syntax stays grammar; bare [mint;asset] now E2827 not E2801). TTx=TxInfo link stays one literal. No verdict changes.
 - Step3d: parser combinator table deleted (generic PlutusV3.name[...] + lookahead); checker resolves via decls (purpose/noun/arity/subject); custom spending combinator E2E. kind_noun/is_named_kind deleted. Changed (WO-mandated): r1-no-datum-type E2801->E2830; 3 diag-*-parser pins E2801 8-name->E2830 decl wording. No verdict changes.
 - Step3e: six decoders deleted, one decl-driven decode_subject; kind_name deleted. Grep-proof: Plutus_v3 only in Locked_prim; closure/credential tags + ctx counts moved in. Verdict change (intended unification): 2-field Constr-2 rewarding SI now rejects (was: field-0 read, extras ignored).
+- Split: locked_check (1415) -> check 916 + resolve 128 + program 384; all locked_* <= 1000 lines. Lane suite green; baseline diff unchanged (all 310 runs).
+- R2 role-branch proposal (out of scope, not built): allow TScriptInfo-typed subjects to cast[SI-Nominal;.] (e.g. cast[PlutusV3.SpendingScript;ctx`scriptInfo]) — the cell lowers through the already-bound scriptinfo var; reads below the narrowed nominal work, reads below raw scriptInfo still refuse E2903. Multi-role branching (per-purpose if/else) stays out: require conditions cannot branch on runtime tags.
 
 ## Diagnostic codes (new range KARD-E29xx)
 - KARD-E2900 R1 arity; KARD-E2901 R2 arity; KARD-E2902 context path; KARD-E2903 unnarrowed scriptInfo; KARD-E2904 checked-value misuse; KARD-E2905 call misuse; KARD-E2906 library shape. KARD-E2829 retired.
@@ -52,3 +54,4 @@ Status: IN PROGRESS
 - timeout 1200 dune build -j 1 src/karda/karda_main.exe -> exit 0.
 - karda check / karda compile over fixture + 154 corpus files -> recorded above.
 - M1 suite: 29 tests OK.
+- M4-final: OUNIT_RUNNER=sequential timeout 3600 dune build -j 1 @test/karda/runtest --force -> exit 0 (whole lane green). EP suites: M1 29, M2 16, M3 12, M4 54 OK; 7 route suites OK. Baseline regen diff: identical (310 runs).
