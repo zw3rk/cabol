@@ -2,10 +2,10 @@
 
 Status: IN PROGRESS
 - Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
-- M4 s0 done: before UPLC (fixture 177579, claim 119481, artifact-A
-  34757); schema-as-data design; deletion pins surveyed.
-- Next: s1 tests-first (red); s2 provisional unit-grammar forms;
-  s3 PlutusV3.pasunit + env; s4-5 source-driven check/lower.
+- M4 s0-s1 done: before UPLC; schema-as-data; 14 M4 tests (11 red,
+  3 green: the 2 refusal pins + fixture guard).
+- Next: s2 provisional unit-grammar forms; s3 PlutusV3.pasunit +
+  env; s4-5 source-driven check/lower.
 
 ## M1 — locked fixture compiles, real casts
 

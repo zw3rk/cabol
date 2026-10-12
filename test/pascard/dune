@@ -858,3 +858,19 @@
    (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+; EP-PASCARD M4: PlutusV3 as a PasCard unit. White-box over the private
+; Ep_* CMIs (units-stanza pattern); the shipped PlutusV3.pasunit is read
+; through the workspace root, not a dep edge, so the suite builds
+; before the file ships.
+(test
+ (name test_ep_locked_m4)
+ (modules test_ep_locked_m4)
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (package cabol)
+ (action
+  (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
