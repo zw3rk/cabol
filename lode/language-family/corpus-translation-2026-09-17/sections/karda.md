@@ -1204,3 +1204,58 @@ constructor dispatch, data traversal, identity literals — are the
 R4/queued classes, not purpose-hosting gaps).
 
 ---
+
+residual-closure R4-P1 lane R4P1K (2026-10-13), reviewed ACCEPT, merged; KRD-29 as drafted.
+
+**KRD-29 — Script parameters (deployment sidecar; applied instance).**
+
+> **KRD-29 — A karda script parameter is declared in a `params:` block
+> (`params:`fee`minimum`) and valued ONLY from the deployment sidecar at
+> compile time (SUB-PARAM-1: `karda compile file.karda --params
+> deployment.json`); the applied instance is the only deployable
+> artifact.** The block is a backtick symbol vector of names in
+> declaration order — the locked surface's own name-vector idiom
+> (`imports:`PlutusV3`VestingDatumV1;`); ``params:[a; b]`` is an ordinary
+> binding and stays one. Declared names are LEADING entry binders: the
+> compiler substitutes the sidecar's raw-Plutus-Data values before
+> optimization and emits the instance whose only remaining binder is
+> `ctx`; its own hash (hash-after-apply) is the deployment hash — never
+> hash the curried form. A declared-but-unvalued block compiles as the
+> curried AUDIT form with the `BE-PARAM-AUDIT` warning: not deployable.
+> A declared name consumes as a unit-free integer bound (read through
+> `unIData`; any other Data rejects fail-closed) — the parameter channel
+> is DATA ONLY: it must not carry functions (CC-0238 posture) and must
+> never derive identity — policy ids, key hashes, script hashes still
+> arrive only from the script context (FAM-2 unchanged); identity
+> literals remain unsanctioned in source AND sidecars (KRD-12). A
+> constrType-typed parameter spelling is NOT sanctioned until a
+> parameter-consuming expression form exists (parameter datum
+> destructuring); an annotation without a consumer is documentation-only
+> surface (the KRD-19(3) gap class).
+
+DO (a deployment-parameterized threshold; `dune exec karda -- compile
+claim.karda --params claim.sidecar.json`):
+
+```karda
+purpose: spending
+params:`minimum
+paid: tx[`outputs;`lovelace_at("aaaa…56-hex…")]
+require["too little"] paid >= minimum
+```
+
+```json
+{"params": [{"name": "minimum", "data": "1864"}]}
+```
+
+→ applied instance `λctx. … (unIData (con data (i 100))) …`, deployed BY
+ITS OWN HASH; the same source with `"data":"18c8"` is a different
+instance that rejects what the first accepts.
+
+DON'T: inline a parameter value into source or a comment (that is the
+FAM-2 placeholder-mutation failure; KRD-19(3) relocation stays the
+default where a parameter would change the policy); deploy or hash the
+curried audit form; spell the block `params:[a; b]` (an array-literal
+binding, not the block); name a parameter `ctx` (the entry binder) or
+collide it with a binding; apply out of declaration order (binder-order
+law); or use a sidecar value as a policy id / key hash / script hash — a
+sidecar configures what the policy checks, never what the script IS.

@@ -1323,3 +1323,58 @@ with the purpose line dropped) refuse `PASC-P5-E013` at the program
 span; `CertKindIs(UnDeleg)` refuses `PASC-P5-E005` at the identifier —
 both recorded, never written around.
 
+---
+
+residual-closure R4-P1 lane R4P1P (2026-10-13), reviewed ACCEPT, merged; PAS-26 as drafted.
+
+**PAS-26 — Script parameters: the typed `params` header declares LEADING
+binders; values come only from the deployment sidecar (SUB-PARAM-1).**
+
+DO — declare script parameters after the locked context binding, one
+typed item per parameter, each with its own trailing `;` — the context
+first (it is the script's one V3 argument, never a sidecar entry), then
+the parameters in declaration order:
+
+```pascard
+program FeeGate;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; deadline: Integer;
+plutus v3;
+begin
+  require(SignedBy(ctx.TxInfo, fee));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
+  accept
+end.
+```
+
+Compile with the deployment sidecar — `pascard compile FILE --params
+sidecar.json`, the sidecar JSON carrying `{"params":[{"name":"fee",
+"data":"<plutus-data cbor hex>"}]}` in declaration order — and deploy the
+emitted APPLIED INSTANCE by its own hash (hash-after-apply): `ctx` is the
+only remaining binder; the sidecar values are substituted constants.
+Parameter types are `PaymentKeyHash` (bytes — the `SignedBy` operand),
+`Integer` (the `StartsAtOrAfter` operand), and raw `Data` (the (c)
+config carrier; values apply, consuming legs arrive with R4-P2).
+Parameter legs compose with each other only. Kind/type spellings resolve
+case-insensitively. Without a sidecar the program compiles as the full
+curried audit form (`BE-PARAM-AUDIT`), which is NOT deployable.
+
+DON'T — put a value in the source (parameters are sidecar-only, never
+inline, never comments — FAM-2); put the context binding in the sidecar
+or a parameter before the context (`params fee: PaymentKeyHash; ctx:
+PlutusV3.ScriptContext;` and `params ctx: M.ScriptContext; extra;` both
+refuse); invent a parameter type outside `PaymentKeyHash`/`Integer`/
+`Data` (`fee: Voltage;` refuses `PASC-E2322` naming the set); duplicate a
+parameter name or reuse the context's name (`PASC-E2102`); consume an
+unknown parameter, an `Integer` parameter through `SignedBy`, or a raw
+`Data` parameter through any leg (`PASC-E2323`, located at the use); mix
+a parameter leg with a datum-bound, literal, threshold, redeemer,
+minting, or always-accept leg (lower refusal — one residual route per
+plan); deploy or hash the curried audit form; or let a parameter stand in
+for owning-policy identity — a sidecar can configure what a policy
+checks, never what the script IS (SUB-PARAM-1).
+
+DON'T counter-example: `params ctx: PlutusV3.ScriptContext; fee:
+Voltage;` refuses `PASC-E2322` at the item; `require(SignedBy(ctx.TxInfo,
+owner));` with no `owner` declared on the params line refuses
+`PASC-E2323` at the operand — both recorded, never written around.
+

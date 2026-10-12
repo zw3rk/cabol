@@ -1421,3 +1421,79 @@ cert_kind(2).                              % reserved — CLOG-E2508
 clash :- cert_kind(P), tx_signatory(P).    % integer ≠ payment_key_hash — CLOG-E2004
 ```
 
+---
+
+residual-closure R4-P1 lane R4P1L (2026-10-13), reviewed ACCEPT, merged; CLG-28 as drafted, with the reviewer's application-time correction applied: the `BE-PARAM-AUDIT` warning fires at the compile invocation — through the CLI a canonical PARAM-declaring source is refused earlier and finally (`CLOG-CANONICAL-PARAM`, fail-closed), not printed for sidecar-less param sources as the report's §1 wording had it.
+
+### CLG-28 — Deployment parameters: `:- param(name/1).` facts and the
+canonical `PARAM name/1.` carrier; values ride the sidecar, never source
+
+**DO** declare a compile-time script parameter as a unary deployment
+fact — in a locked module the directive `:- param(fee_pkh/1).` (the
+CU-111 deployment-extended clauseless-relation pattern, CLG-19.3
+lineage), in a canonical program the statement `PARAM min_total/1.`
+The declaration carries the NAME ONLY: the value is deployment
+configuration supplied at compile time from the sidecar referenced by
+`cardalog compile FILE --params deployment.json`
+(`{"params":[{"name":"…","data":"<plutus-data cbor hex>"}]}`,
+SUB-PARAM-1), applied to the LEADING binder pre-optimize; the APPLIED
+INSTANCE (leading binder removed, `ctx` last) is the only deployable
+artifact and its hash is the deployment hash. A declaration without a
+sidecar value compiles the curried audit form with a `BE-PARAM-AUDIT`
+warning at the compile invocation — not deployable (hash-after-apply
+or nothing); through the CLI a canonical PARAM-declaring source is
+refused earlier and finally (`CLOG-CANONICAL-PARAM`), fail-closed.
+Body calls type by use (`fee_pkh(Required)` binds `Required` to the
+deployed value). On the canonical residual sum-threshold route the
+declared parameter's value is the comparison bound; exactly one
+parameter per program, and `PARAM` conflicts with `THRESHOLD`, `FORBID`,
+`RULE`, `:- threshold(N).`, and `MODE HOST-FOLD`. Locked modules with
+params check (`declared_params` in the manifest) and stay
+accepted-pending-route for lowering (CLG-25 unchanged). DON'T: spell a
+parameter VALUE in source or comments (that fabricates a constant —
+the CLOG-19.3 DON'T and the FAM-2 placeholder-mutation failure; a
+source clause for a param relation is the located `CLOG-E3023`
+refusal); declare a non-unary param (one parameter carries ONE Data
+value); declare a reserved/imported relation as a param
+(`CLOG-E3022`); pass a key hash, policy id, or script hash as a
+parameter value (identity literals are unsanctioned in source AND
+sidecars — FAM-2: identity still arrives only from the script context
+at runtime, CU-225); deploy or hash the curried audit form; or bind
+parameters in non-declaration order.
+
+Minimal DO (locked module, `cardalog check`):
+
+```prolog
+:- module(cu111_opshin_example_simple_script, [validate_script/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(validate_script/1).
+:- param(deployed_require_after/1).
+validate_script(
+    script_context(TxInfo, _Redeemer, _ScriptInfo)
+) :-
+    tx_validity_start(TxInfo, From),
+    deployed_require_after(Before),
+    From >= Before.
+```
+
+(= CU-111's artifact with its two clauseless deployment relations
+declared as the param they already were; deployment supplies
+`deployed_require_after`'s timestamp through the sidecar instead of an
+out-of-band extension.)
+
+DON'T counter-examples:
+
+```prolog
+:- param(fee/2).              % non-unary — one parameter carries one Data value (parse refusal)
+:- param(fee_pkh/1).
+fee_pkh('ba79...56hex').      % source clause for a deployment fact — CLOG-E3023 (SUB-PARAM-1)
+                              % and a fabricated identity literal — FAM-2
+```
+
+```prolog
+payment(10).
+THRESHOLD 25.
+PARAM min_total/1.            % two bounds — conflict refusal (drop THRESHOLD or drop PARAM)
+```
+

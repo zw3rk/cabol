@@ -1296,3 +1296,58 @@ the seven (ABAS-E2299); a payload body with no proposal legs
 (ABAS-XA-CORE).
 
 ---
+
+residual-closure R4-P1 lane R4P1A (2026-10-13), reviewed ACCEPT, merged; ABA-35 as drafted.
+
+**ABA-35 — Script parameters are a LEADING `PARAMETER` section whose
+values come only from the deployment sidecar at compile time.**
+
+> **ABA-35 — A `PARAMETER <Name> AS <Type>` line in a validator's
+> leading section (after the `<PURPOSE> CONTEXT <name>` line, before
+> the body) declares one script parameter; the declaration order is the
+> binder order, `Ctx` stays the final binder.** Parameter values are
+> deployment configuration supplied through the compile invocation's
+> `--params` sidecar (`{"params":[{"name":…,"data":"<plutus-data cbor
+> hex>"}]}`, names matching the declared section exactly and in
+> order) — never source text, never comments, never a literal
+> (SUB-PARAM-1; FAM-2 unchanged: a parameter configures what the policy
+> checks, identity still arrives only from the script context). The
+> declared parameter types are the decode-surface scalars
+> (Integer, ByteString, PaymentKeyHash, PosixTime, Lovelace, TxId); the
+> applied instance (all sidecar entries bound, `λctx. …`) is the only
+> deployable artifact and its hash is the deployment hash — a
+> declared-but-unvalued section keeps the curried audit form, which is
+> not deployable.
+>
+> DO (one sidecar, two parameters, both consumed):
+>
+> ```basic
+> VALIDATOR Claim
+>     SPENDING CONTEXT Ctx
+>     PARAMETER Owner AS PaymentKeyHash
+>     PARAMETER Floor AS PosixTime
+>     WITH DATUM AS VestingParam
+>         REQUIRE TRANSACTION_SIGNED_BY(Owner)
+>         REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Floor)
+>         ACCEPT
+>     END WITH
+> END VALIDATOR
+> ```
+>
+> ```json
+> {"params":[{"name":"Owner","data":"486f776e65722d6b31"},
+>            {"name":"Floor","data":"1903e8"}]}
+> ```
+>
+> → `adabasic compile claim.abas --params claim.deployment.json` emits
+> the applied instance `λctx. … (unBData (con data (b "owner-k1"))) …`,
+> deployed by its own hash.
+>
+> DON'T: write the value into the source (a `CONST`-style identity
+> literal stays unsanctioned — ABA-16; the sidecar is not a literal
+> channel either: it must never carry a policy id, key hash, or script
+> hash); deploy or hash the curried audit form; put a `PARAMETER` line
+> inside the body or after a non-`SPENDING`-context pre-lock header
+> (both stay refused); apply parameters out of declaration order; or
+> name a parameter in the generated-binder space (`a4g_…`, refused
+> ABAS-E2307).
