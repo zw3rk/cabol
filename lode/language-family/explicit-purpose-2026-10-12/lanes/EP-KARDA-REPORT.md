@@ -125,3 +125,19 @@ Not defects; for the controller or the user:
 - Fixture UPLC text (`karda compile family_vesting_claim.karda`): 50,583 bytes before, 63,184 after (measured, not tuned; every datum read now re-extracts from the cast cell).
 - Baseline: 310 runs, exit codes identical to `ep_karda_baseline.txt`.
 - Left: library bodies are not hygienic against user lambdas of the same name only for the library's own lambdas (user names win in program code, library names win in library code). `pluc`-spawn flakes ("No such process") hit `public-compile-profile` and `tooling-cli` once each under load; both pass alone and in the final run.
+
+## Fix-up verified (controller: Claude Opus 5.5, 2026-10-12, at 310002fb9)
+
+- Lane test command: exit 0, 84 suites, 1,394 tests.
+- R-1: with `0=constrTag scriptInfo` in `spendingValidatorApply`, or with
+  `1=constrTag maybeData` in `unwrapJust`, the fixture's UPLC now differs
+  from the shipped library's. No combinator or type name is left as an OCaml
+  literal; a cast target with a TxInfo-typed field is the context, by the
+  library's declaration.
+- R-2: evaluated again. `mintingValidator` accepts only a minting context,
+  and only with a record of tag 0 and one field; records of tag 1, 3, 5 (two
+  fields) and 2, 4 (one field) reject all six purposes.
+- Baseline: exit codes identical over 310 runs. The design text in
+  `lib/PlutusV3.karda` is still verbatim.
+- Left in OCaml by design: the purpose word of a `combinator` line (backend
+  metadata), the four TxInfo view primitives, the final Boolean-to-Unit step.
