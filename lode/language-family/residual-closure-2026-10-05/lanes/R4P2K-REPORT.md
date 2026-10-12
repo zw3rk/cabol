@@ -12,6 +12,30 @@ SS4 R4-P2 mandate; shared law SUB-PARAM-1
 KRD-29 (`R4P1K-REPORT.md`); WO `work-orders/WO-R4P2K.md`; common laws
 `work-orders/COMMON-LAWS.md`.
 
+Review fix round (2026-10-13, responder to the REVISE review at
+`lode/critical-review/residual-closure-r4/r4p2k/REVIEW.md`): both
+findings are documentation-accuracy fixes inside the round-1 record;
+the round-1 text below is kept as history, with the corrections named
+here and marked in place.
+
+- **F1 (medium): §2a's exclusion partition reconciled only 34 of the 37
+  recorded-gap rows (9 + 2 + 23); CU-083/CU-085/CU-088 carried their
+  exclusion reason only in §6.4.** FIXED: the "(b)-class R4-P3 posture
+  lane (3)" exclusion bullet is added to §2a and the partition states
+  9 + 2 + 3 + 23 = 37. Substantively nothing moves — the review
+  verified the exclusion itself correct (the three are (b)-class
+  function-typed-parameter rows, R4-P3's posture lane); this is an
+  accounting-completion fix.
+- **F2 (minor): the CU-010 sharpening clause called AmmParams wholesale
+  "integer/time-valued — exactly the class the channel now carries";
+  the artifact's own banner (CU-010…constant-pro.karda:75-78) types
+  t0/t1 as (PolicyId, TokenName) — non-integer and identity-blocked.**
+  FIXED: the clause now reads MIXED (feeNumerator/feeDenominator
+  integer-served; t0/t1 identity-blocked per KRD-12/SUB-PARAM-1,
+  FAM-2), with the dated correction marker in the bullet. The review's
+  8-sharpening sample otherwise verified (7/8 correct); no ledger row,
+  disposition note, or artifact byte moves.
+
 ---
 
 ## 1. Summary
@@ -90,6 +114,19 @@ are untouched and remain terminal):
   datum-home 130 are already terminal by relocation and need nothing");
   their real blockers are the K4 datum-record mismatches, precisely
   recorded.
+- **(b)-class rows — R4-P3's posture lane (3):** CU-083, CU-085, CU-088
+  — their gated (b)-class bullets are function-typed-parameter records
+  (CU-083: higher-order callbacks `fn(Redeemer)->Bool`;
+  CU-085: first-class function parameters `input_data_coercer`, …;
+  CU-088: callbacks/reader aliases/finalizers — no function-valued
+  parameters), the same (b) class as CU-084/CU-086 above, whose posture
+  lane is R4-P3 (CC-0238); excluded here, not dispositioned — their
+  standing K1/K2 notes remain terminal. (Added at review 2026-10-13:
+  round 1 carried these three only in §6 finding 4; §2a now carries the
+  reason so the partition reconciles.)
+
+The partition reconciles all 37 recorded-gap ledger rows:
+**9 + 2 + 3 excluded + 23 dispositioned = 37.**
 
 **Dispositioned with refreshed notes (23)** — every one keeps
 `recorded-gap`; none flips:
