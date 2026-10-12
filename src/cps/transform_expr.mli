@@ -42,6 +42,13 @@ val redefines_splice_write :
 val find_pic :
   Transform_context.context ->
   string -> Cabol_common.Ast.picture_string option
+val find_data_desc :
+  Transform_context.context ->
+  string -> Cabol_common.Ast.data_description option
+val find_datum_description :
+  (Cabol_common.Ast.identifier * Cabol_common.Ast.loc
+   * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  string -> Cabol_common.Ast.data_description option
 val transform_identifier :
   Transform_context.context ->
   Cabol_common.Ast.identifier -> Cps_ast.term

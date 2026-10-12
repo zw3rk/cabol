@@ -165,6 +165,7 @@ type context = {
       Nested PERFORMs override this with their own flag (innermost
       wins), so EXIT PERFORM only escapes the closest enclosing
       loop — matching COBOL semantics. *)
+  in_scriptinfo_match : bool;
 }
 
 (** Empty context for initialization *)
@@ -197,6 +198,7 @@ let empty_context =
     proven_output_script_hashes = [];
     proven_output_script_count_ones = [];
     current_loop_exit_flag = None;
+    in_scriptinfo_match = false;
   }
 
 (** {2 LINKAGE ScriptContext pieces}
@@ -220,3 +222,8 @@ let lowering_purpose ctx =
   match ctx.script_purpose with
   | Named purpose -> purpose
   | No_context | Any_purpose -> Spending
+
+let is_r1 ctx =
+  match ctx.script_purpose with
+  | No_context -> ctx.linkage_pieces.context = None
+  | Named _ | Any_purpose -> false

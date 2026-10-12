@@ -118,7 +118,15 @@ let find_group name records =
 (** Field resolution still keys off 01-shaped records. After nesting,
     TxInfo / Redeemer / datum are 05/10 groups; expose them as extra
     records so [BENEFICIARY OF VESTING-DATUM] binds to the datum Data,
-    not a TSelect through ScriptContext. *)
+    not a TSelect through ScriptContext.
+
+    EP-CABOL M2: the script-info group itself is a root too, bound to
+    the preamble's script-info variable (narrowed under a named
+    purpose, raw under ANY), so the declared item and its children
+    (e.g. SPENDING-REF) resolve. It sorts after the datum root, so
+    every name that resolved before keeps its resolution; only names
+    that fell through to the context record (and failed in the
+    backend) are newly captured. *)
 let explode_field_roots records pieces =
   let add opt acc =
     match opt with
@@ -131,5 +139,6 @@ let explode_field_roots records pieces =
   add pieces.txinfo []
   |> add pieces.redeemer
   |> add pieces.datum
+  |> add pieces.script_info
   |> List.rev
   |> fun extra -> extra @ records

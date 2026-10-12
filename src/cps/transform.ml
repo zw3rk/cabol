@@ -2058,15 +2058,75 @@ and transform_stmt_body ctx stmt =
         | Some splice -> splice
         | None -> TLet (id, value, mk_value VUnit)
       in
+      let unwrap_with primop id =
+        let unwrapped = Utils.fresh_var (id ^ "_uw") in
+        let k = Utils.fresh_cont (id ^ "_unwrap") in
+        TLetCont (k, [unwrapped],
+          bind_scalar id (TVar unwrapped),
+          TPrimApp (primop, [src_term], k))
+      in
+      (* M2: a linkage group (a Constr) or a USAGE DATA leaf holds raw
+         Data, so the default integer unwrap is wrong for it. Bind raw
+         when the destination keeps Data; unwrap by the destination's
+         PIC when a raw leaf flows into a scalar; refuse a group into
+         a scalar. PIC-leaf sources keep the source-PIC unwrap. *)
+      let has_data_children (desc : data_description) =
+        List.exists (fun (entry : data_entry node) ->
+          match entry.node with
+          | DataDescription d -> d.level <> Level88
+          | ConditionName _ -> false)
+          desc.subordinates
+      in
+      let src_raw_data_desc =
+        let src_name =
+          match src.node with
+          | OpIdentifier src_id -> Some src_id
+          | OpQualified (field, _) -> Some field
+          | _ -> None
+        in
+        match src_name with
+        | None -> None
+        | Some name -> (
+            match Transform_expr.find_datum_description ctx.linkage_records name with
+            | Some desc
+              when desc.usage = Some Data || has_data_children desc ->
+                Some desc
+            | _ -> None)
+      in
       let bind_src id =
-        if src_needs_unwrap then
-          let unwrapped = Utils.fresh_var (id ^ "_uw") in
-          let k = Utils.fresh_cont (id ^ "_unwrap") in
-          TLetCont (k, [unwrapped],
-            bind_scalar id (TVar unwrapped),
-            TPrimApp (src_unwrap_primop, [src_term], k))
-        else
-          bind_scalar id src_term
+        match src_raw_data_desc with
+        | None ->
+            if src_needs_unwrap then unwrap_with src_unwrap_primop id
+            else bind_scalar id src_term
+        | Some src_desc -> (
+            let dest_desc = Transform_expr.find_data_desc ctx id in
+            let dest_keeps_data =
+              match dest_desc with
+              | Some d -> d.usage = Some Data || has_data_children d
+              | None -> false
+            in
+            if dest_keeps_data then bind_scalar id src_term
+            else if has_data_children src_desc then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "Cannot MOVE group item %s to scalar %s: a group holds a \
+                    Data constructor, not an integer or bytestring. MOVE a \
+                    leaf field instead, or move the group into a USAGE DATA \
+                    item."
+                   src_desc.name id)
+            else
+              let dest_pic_is_alphanumeric =
+                match dest_desc with
+                | Some d -> (
+                    match d.picture with
+                    | Some pic ->
+                        String.contains pic 'X' || String.contains pic 'A'
+                    | None -> false)
+                | None -> false
+              in
+              unwrap_with
+                (if dest_pic_is_alphanumeric then PUnBData else PUnIData)
+                id)
       in
       (* Handle different destination types *)
       (match dest with
@@ -4554,6 +4614,16 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
   let pair_var   = fresh_var "em_pair"  in
   let tag_var    = fresh_var "em_tag"   in
   let fields_var = fresh_var "em_flds"  in
+  (* M2 R2: inside the arms of an EVALUATE MATCHING on the
+     script-info item, purpose-specific CURRENT-* names are allowed
+     (they resolve through the arm binds). WHEN OTHER keeps the
+     caller's context. *)
+  let arm_ctx =
+    match ctx.script_purpose, ctx.linkage_pieces.script_info with
+    | Any_purpose, Some si when same_ident scrutinee si ->
+        { ctx with in_scriptinfo_match = true }
+    | _ -> ctx
+  in
 
   (* Pick the right unwrap op for a bind based on its declared PIC,
      or default to no-unwrap (raw Data) + mark_data_bound when the
@@ -4584,9 +4654,9 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
   let build_arm_body binds stmts =
     let rec walk current_var binds =
       match binds with
-      | [] -> transform_stmts ctx stmts
+      | [] -> transform_stmts arm_ctx stmts
       | "_" :: rest ->
-        if rest = [] then transform_stmts ctx stmts
+        if rest = [] then transform_stmts arm_ctx stmts
         else
           let tail_var = fresh_var "em_tail" in
           bind_primop PTailList [TVar current_var] tail_var
@@ -4598,13 +4668,13 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
           (match unwrap_for_bind name with
            | None ->
                TLet (name, TVar head_var,
-                 (if rest = [] then transform_stmts ctx stmts
+                 (if rest = [] then transform_stmts arm_ctx stmts
                   else
                     bind_primop PTailList [TVar current_var] tail_var
                       (walk tail_var rest)))
            | Some op ->
                bind_primop op [TVar head_var] name
-                 (if rest = [] then transform_stmts ctx stmts
+                 (if rest = [] then transform_stmts arm_ctx stmts
                   else
                     bind_primop PTailList [TVar current_var] tail_var
                       (walk tail_var rest))))
@@ -5422,16 +5492,14 @@ let wrap_txinfo_field_caches ctx ~txinfo_fields_var body =
 let generate_v3_preamble ctx (purpose : program_purpose)
                           ?(ref_input_bindings = []) body =
   let module P = Cabol_common.Plutus_v3 in
-  (* M1: Any_purpose lowering lands in M2; fail closed until then. A
-     context without a paragraph is rejected by validation (PURP001);
-     direct transform callers get the legacy spending preamble. *)
+  (* A context without a paragraph is rejected by validation
+     (PURP001); direct transform callers get the legacy spending
+     preamble. R1 (No_context with no context record) skips the
+     preamble below; R2 (Any_purpose) skips the purpose check. *)
   let lowering =
     match purpose with
     | Named lowering -> lowering
-    | No_context -> Spending
-    | Any_purpose ->
-        Error.raise_located !Utils.current_stmt_loc
-          "SCRIPT-PURPOSE. ANY. is not supported by this build."
+    | No_context | Any_purpose -> Spending
   in
   let pieces = ctx.linkage_pieces in
   let ctx_var = Option.value pieces.txinfo ~default:"v3txInfo" in
@@ -5581,6 +5649,25 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                       TError "S-02A: invalid Proposing proposal index payload"))))))
   in
 
+  (* R2 tail: the script-info item is bound raw, but the position
+     must still hold a constructor — the roundtrip through
+     UnConstrData/ConstrData fails closed on any other Data while
+     binding the value unchanged, so a malformed script info
+     rejects. Any tag and any arity passes. *)
+  let si_tail body =
+    match purpose with
+    | Any_purpose ->
+        let pair_var = fresh_var "v3_any_si_pair" in
+        let tag_var = fresh_var "v3_any_si_tag" in
+        let fields_var = fresh_var "v3_any_si_fields" in
+        bind_primop PUnConstrData [TVar si_var] pair_var
+          (bind_primop PFstPair [TVar pair_var] tag_var
+             (bind_primop PSndPair [TVar pair_var] fields_var
+                (bind_primop PConstrData [TVar tag_var; TVar fields_var]
+                   si_var body)))
+    | Named _ | No_context -> with_scriptinfo body
+  in
+
   (* ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)]. *)
   let term =
   validate_constr ~data_var:"ctx" ~pair_var:"v3_ctx_pair"
@@ -5601,7 +5688,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
            ~from_var:"v3_txinfo_fields"
            ~expected:(P.TxInfo.treasury_donation + 1)
            ~reject:"S-02A: invalid TxInfo arity"
-           (with_scriptinfo
+           (si_tail
              (let body =
                 wrap_reference_input_lookups ctx
                   ~txinfo_fields_var:"v3_txinfo_fields"
@@ -5610,8 +5697,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
               wrap_txinfo_field_caches ctx
                 ~txinfo_fields_var:"v3_txinfo_fields" body)))))
   in
-  match pieces.context with
-  | Some name when not (same_ident name "ctx") ->
+  match purpose, pieces.context with
+  (* R1: no paragraph and no context record — no preamble at all.
+     The compiled script ignores its argument. *)
+  | No_context, None -> body
+  | _, Some name when not (same_ident name "ctx") ->
       TLet (name, TVar "ctx", term)
   | _ -> term
 

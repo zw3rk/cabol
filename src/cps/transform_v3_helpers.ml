@@ -76,6 +76,17 @@ let rec access_field_at list_var idx result_var body =
 (** Find the LINKAGE name bound to txInfo Data by the V3 preamble.
     That is the first 05 of the ScriptContext 01. *)
 let find_txinfo_var ctx =
+  (* M2 R1: a program with no paragraph and no LINKAGE context reads
+     nothing; every ledger read through this choke point is a
+     located error. (A paragraph-less program WITH a context is
+     rejected by validation; direct transform callers keep the
+     legacy binding.) *)
+  if is_r1 ctx then
+    Transform_error.raise_located !Utils.current_stmt_loc
+      "This program declares no SCRIPT-PURPOSE and no LINKAGE context \
+       (R1), so it cannot read the transaction. Add a SCRIPT-PURPOSE \
+       paragraph (a purpose word, or ANY) and a LINKAGE context record \
+       to read ledger data.";
   match ctx.linkage_pieces.txinfo with
   | Some name -> name
   | None -> "v3txInfo"

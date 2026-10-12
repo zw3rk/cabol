@@ -522,7 +522,7 @@ COMPILER-TARGET. CARDANO-UPLC-V3.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
-01 WS-H PIC X(56) VALUE "00".
+01 WS-H PIC X(56).
 PROCEDURE DIVISION.
 MAIN.
     CALL "count-tx-inputs-at-script" USING WS-H RETURNING WS-N.
@@ -773,6 +773,7 @@ let test_cu161_transfer_act _ =
       | Purpose.Rewarding -> assert_accept ~label artifact data
       | _ -> assert_reject ~label artifact data)
     known_purposes
+
 
 let suite =
   "EP-CABOL purpose"

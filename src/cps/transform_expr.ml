@@ -205,6 +205,23 @@ let find_pic ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** M2: full description lookup, working-storage first (MOVE
+    destinations usually live there). *)
+let find_data_desc ctx name =
+  let same n = String.uppercase_ascii n = String.uppercase_ascii name in
+  let rec scan entries =
+    List.find_map (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same d.name -> Some d
+      | DataDescription d -> scan d.subordinates
+      | ConditionName _ -> None
+    ) entries
+  in
+  match scan ctx.working_storage_entries with
+  | Some _ as found -> found
+  | None ->
+      List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
+
 (** Transform an identifier that might be a field access or REDEFINES.
 
     Resolution order:
@@ -275,15 +292,84 @@ let require_scriptinfo_name_purpose ctx id =
          if want = name then Some (owner, desc) else None)
       scriptinfo_name_purposes
   with
-  | Some (owner, desc) when owner <> lowering_purpose ctx ->
-      Error.raise_located !Utils.current_stmt_loc
-        (Printf.sprintf
-           "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
-            ScriptInfo); %s ScriptInfo carries no %s"
-           want (purpose_spelling owner) desc
-           (purpose_spelling_title owner)
-           (purpose_spelling (lowering_purpose ctx)) desc)
-  | _ -> ()
+  | None -> ()
+  | Some (owner, desc) -> (
+      match ctx.script_purpose with
+      | Named _ when owner = lowering_purpose ctx -> ()
+      | Named _ ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); %s ScriptInfo carries no %s"
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)
+               (purpose_spelling (lowering_purpose ctx))
+               desc)
+      | No_context when is_r1 ctx ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s is a purpose-specific ScriptInfo name, but this program \
+                declares no SCRIPT-PURPOSE and no LINKAGE context (R1), so \
+                it cannot read the script info."
+               want)
+      | No_context when owner = Spending -> ()
+      | No_context ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); Spending ScriptInfo carries no %s"
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)
+               desc)
+      | Any_purpose when ctx.in_scriptinfo_match -> ()
+      | Any_purpose ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); under SCRIPT-PURPOSE. ANY. a purpose-specific \
+                name is allowed only inside an EVALUATE MATCHING \
+                <script-info item> WHEN CONSTR arm."
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)))
+
+(** M2 R1: names an R1 program (no paragraph, no LINKAGE context)
+    may still read: working-storage items (any nesting), condition
+    names, transform-local bindings, SELECT constants, and paragraph
+    names. Anything else is a ledger read (or a typo for one) and
+    fails closed with a located error instead of a backend free
+    variable. *)
+let r1_known_names ctx =
+  let names = Hashtbl.create 64 in
+  let add name = Hashtbl.replace names (String.uppercase_ascii name) () in
+  let rec walk_entries entries =
+    List.iter
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc ->
+            add desc.name;
+            walk_entries desc.subordinates
+        | ConditionName cn -> add cn.cn_name)
+      entries
+  in
+  walk_entries ctx.working_storage_entries;
+  List.iter (fun (name, _) -> add name) ctx.condition_values;
+  List.iter (fun (name, _) -> add name) ctx.local_overrides;
+  List.iter (fun (name, _) -> add name) ctx.redefines;
+  List.iter (fun (name, _) -> add name) ctx.vars;
+  List.iter add ctx.select_utxo_names;
+  List.iter add ctx.select_script_names;
+  List.iter add ctx.paragraph_names;
+  names
+
+(** M2 R1: a resolved LINKAGE read under R1 is a located error. *)
+let r1_reject_linkage_read ctx what =
+  if is_r1 ctx then
+    Error.raise_located !Utils.current_stmt_loc
+      (Printf.sprintf
+         "%s is a LINKAGE field, but this program declares no \
+          SCRIPT-PURPOSE and no LINKAGE context (R1), so it cannot read \
+          the ledger."
+         what)
 
 let rec transform_identifier ctx id =
   require_scriptinfo_name_purpose ctx id;
@@ -298,8 +384,20 @@ let rec transform_identifier ctx id =
         redef_info.offset redef_info.length
   | None ->
       match Field_resolver.find_field_hierarchical ctx.linkage_records ctx.linkage_param_names id with
-      | Some result -> field_access_from_result ctx result
-      | None -> mk_var (lookup_var ctx id)
+      | Some result ->
+          r1_reject_linkage_read ctx id;
+          field_access_from_result ctx result
+      | None ->
+          if is_r1 ctx
+          && not (Hashtbl.mem (r1_known_names ctx) (String.uppercase_ascii id))
+          then
+            Error.raise_located !Utils.current_stmt_loc
+              (Printf.sprintf
+                 "%s is not declared, and this program declares no \
+                  SCRIPT-PURPOSE and no LINKAGE context (R1), so it cannot \
+                  read the ledger (transaction, redeemer or script info)."
+                 id);
+          mk_var (lookup_var ctx id)
 
 
 (** Transform operand to CPS term *)
@@ -801,7 +899,9 @@ and transform_operand ctx = function
                 arr_term indices)
   | OpQualified (field, record) ->
       (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [record] with
-      | Some result -> field_access_from_result ctx result
+      | Some result ->
+          r1_reject_linkage_read ctx (field ^ " OF " ^ record);
+          field_access_from_result ctx result
        | None ->
            (* Not a LINKAGE field. Check whether [record] is a WS
               level-01 group whose subordinates include [field]; if so,
@@ -833,7 +933,10 @@ and transform_operand ctx = function
              transform_identifier ctx field)
   | OpQualifiedMulti (field, records) -> (
       match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
-      | Some result -> field_access_from_result ctx result
+      | Some result ->
+          r1_reject_linkage_read ctx
+            (field ^ " OF " ^ String.concat " OF " records);
+          field_access_from_result ctx result
       | None -> transform_identifier ctx field)
   | OpQualifiedArray (field, record, indices) -> (
       (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
