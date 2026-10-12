@@ -1559,3 +1559,87 @@ numbering law); or rely on DCE to drop a wrong-purpose spelling in dead
 code (the spelling is the refusal, CBL-39).
 
 ---
+
+### R4P1C-cabol proposal (CBL-41 as drafted)
+
+residual-closure R4-P1 lane R4P1C (2026-10-13), reviewed ACCEPT after fix
+round (round-2 re-review), merged; cites SUB-PARAM-1. Application-time
+corrections from the fix-round reviews, folded here and into the DON'T
+below: (1) the write-law is the round-2-verified state — INSPECT
+REPLACING, INSPECT TALLYING counters, and CALL RETURNING into a
+parameter are refused located exactly like MOVE/COMPUTE (the round-1
+write guard's catch-all exempted the INSPECT/CALL forms; the fix closed
+all three and the round-2 re-review verified the never-write law true at
+the fix HEAD); (2) the parser's parameter carrier table is reset per
+parse, so a parameterized program cannot contaminate a later
+same-process parse — a section-less program compiles byte-identical to
+its alone-compile (the round-1 "zero behavior change for any program
+without the section" claim was FALSE until that fix; the round-2
+re-review proved both defects absent by A/B `cabol batch` probes);
+(3) batch compilation does not thread `--params`: a parameterized
+program batch-compiled today still emits the curried form WITHOUT the
+audit warning (disclosed — the controller refuse-or-audit one-liners
+remain to be applied at merge; only compile-verb artifacts carry the
+audit-honesty warning).
+
+---
+
+**CBL-41 — The SCRIPT-PARAMETERS SECTION (first section of the DATA
+DIVISION) declares one leading binder per entry, spelled `LEVEL NAME
+USAGE DATA.` (05 canonical; 02–06/77 accepted), in declaration
+order.** Parameter binders lead the compiled entry: the remaining
+final binder is the script context the LINKAGE SECTION names. A
+parameter is a compile-time constant: procedures read it as raw
+Plutus Data through the data-constr family (`data-equals`,
+`data-constr-tag`, `data-constr-field-{int,bytes,data}`, `EVALUATE
+MATCHING`) and never write it. Its value comes ONLY from the
+deployment sidecar at compile time (`cabol compile --params
+<sidecar.json>`, SUB-PARAM-1): unknown, missing, duplicate,
+out-of-order names and count mismatches are hard errors; with no
+sidecar the compile emits the curried audit form, which is NOT
+deployable — the APPLIED instance is the only deployable artifact and
+its hash (hash-after-apply) is the deployment hash. Parameter names
+must be fresh (no WORKING-STORAGE/LINKAGE/condition-name collision,
+no CTX/FILLER/CURRENT-*); VALUE, PIC, OCCURS, REDEFINES,
+FIELD-INDEX, MAP-OF, subordinates, and condition-name entries have no
+parameter spelling. Parameters are deployment configuration only:
+the channel carries Data only, never functions, and never stands in
+for owning-policy identity — policy ids, key hashes, and script
+hashes still arrive only from the script context (FAM-2 unchanged;
+identity literals remain unsanctioned in source AND sidecars).
+
+DO:
+
+```cobol
+DATA DIVISION.
+SCRIPT-PARAMETERS SECTION.
+05 FEE-THRESHOLD USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.  *> …
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+CLAIM.
+    CALL "data-equals" USING FEE-THRESHOLD 42 RETURNING FEE-OK.
+    IF FEE-OK IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF.
+```
+
+```json
+{"params": [{"name": "FEE-THRESHOLD", "data": "182a"}]}
+```
+
+→ `cabol compile contract.cabol --params fee.json` emits the applied
+instance `λctx. … (con data (i 42)) …`, deployed BY ITS OWN HASH,
+`params_digest` recorded in the envelope.
+
+DON'T: spell a value into the declaration (`VALUE` is refused — that
+is the FAM-2 placeholder mutation); deploy or hash the curried audit
+form; write into a parameter in any statement form — MOVE/COMPUTE and,
+equally, the INSPECT REPLACING target, the INSPECT TALLYING counter,
+and the CALL RETURNING target (all refused, located at the statement —
+a parameter is a compile-time constant; the INSPECT/CALL forms were
+round-1 guard holes, closed by the fix round and verified at the
+round-2 re-review); name a parameter CURRENT-* / CTX or after an
+existing data name; apply the sidecar out of declaration order
+(BE-PARAM-NAME); or let a parameter configure what the script IS
+rather than what it checks.
+
+---
