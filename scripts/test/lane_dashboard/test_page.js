@@ -106,6 +106,18 @@ test("builds a card per lane and a row and a dot per commit", async () => {
   assert.match(document.getElementById("totals").textContent, /1 of 2 lanes running/);
 });
 
+test("moves the stripes of the open milestone only while a session runs", async () => {
+  const lanes = [lane("Alpha", "i1", []), lane("Beta", "i1", [], {activity: "ready", session_running: false})];
+  const {document, tick} = page([state(lanes)]);
+  await tick();
+  const steps = (card) => card.all((node) => node.className.startsWith("step ")).map((node) => node.className);
+  const cards = document.getElementById("cards").children;
+  assert.deepEqual(steps(cards[0]), ["step done", "step done", "step work", "step todo"]);
+  assert.deepEqual(steps(cards[1]), ["step done", "step done", "step open", "step todo"]);
+  assert.match(cards[0].text(), /M2 of 3: two/);
+  assert.match(cards[1].text(), /M2 of 3, open: two/);
+});
+
 test("draws the fork of a lane that has no commit yet", async () => {
   const {document, tick} = page([state([lane("Gamma", "i2", [], {activity: "between rounds", position: 0})])]);
   await tick();

@@ -50,6 +50,9 @@
   .step.work b { background: repeating-linear-gradient(45deg, var(--work) 0 6px, transparent 6px 10px), var(--todo);
                  background-size: 28px 28px, auto; animation: slide 1.2s linear infinite; }
   .step.work { color: var(--ink); }
+  /* The open milestone of a lane that no session works on: same stripes, no motion. */
+  .step.open b { background: repeating-linear-gradient(45deg, var(--work) 0 6px, transparent 6px 10px), var(--todo); }
+  .step.open { color: var(--ink); }
   @keyframes slide { to { background-position: 28px 0, 0 0; } }
   .now { font-weight: 600; margin: 2px 0 8px; }
   .stats { color: var(--soft); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 8px; }
@@ -125,8 +128,11 @@ function card(lane, index, now) {
 
   const steps = el("div", "steps");
   const all = [{id: "Setup", title: "Reading and baseline", state: lane.position >= 1 ? "done" : "work"}, ...lane.milestones];
+  // The stripes move only while a session runs in the lane. The open
+  // milestone of a stopped lane (blocked, in review, ready) stands still.
+  const live = lane.activity === "running";
   for (const step of all) {
-    const cell = el("div", "step " + step.state);
+    const cell = el("div", "step " + (step.state === "work" && !live ? "open" : step.state));
     cell.title = step.title;
     cell.append(el("b"), document.createTextNode(step.id));
     steps.append(cell);
@@ -136,7 +142,7 @@ function card(lane, index, now) {
   const count = lane.milestones.length;
   let now_text = "Setup: reading and baseline";
   if (lane.position > count) now_text = "All milestones done";
-  else if (lane.position >= 1) now_text = `M${lane.position} of ${count}: ${lane.milestones[lane.position - 1].title}`;
+  else if (lane.position >= 1) now_text = `M${lane.position} of ${count}${live ? "" : ", open"}: ${lane.milestones[lane.position - 1].title}`;
   if (!lane.exists) now_text = "Not started";
   node.append(el("div", "now", now_text));
 
