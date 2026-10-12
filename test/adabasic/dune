@@ -925,3 +925,13 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (modules test_qr_route_landing)
  (libraries cabol.adabasic cabol.backend zarith ounit2)
  (deps ../../src/adabasic/adabasic_main.exe))
+
+; Residual-closure 2026-10-05 stage R4 wave 1 lane A: the adabasic
+; PARAMETER section (ABA-35) on the SUB-PARAM-1 seam — applied-instance
+; semantics, determinism, hash-after-apply, audit form, sidecar laws.
+(test
+ (name test_r4p1a_params)
+ (modules test_r4p1a_params)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (deps ../../src/adabasic/adabasic_main.exe))
