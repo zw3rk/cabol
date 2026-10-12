@@ -33,6 +33,7 @@ type summary = {
   clauses : int;
   entry_clauses : int;
   source_fingerprint : string;
+  library_fingerprint : string;
 }
 
 (** Parse and check a locked module source. [Error] carries either a

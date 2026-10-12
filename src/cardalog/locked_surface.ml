@@ -432,6 +432,9 @@ type summary = {
   clauses : int;
   entry_clauses : int;
   source_fingerprint : string;
+  (* EP-F1 M4: the digest over the resolved library texts — the build
+     fingerprint covers the library, not just the importing file. *)
+  library_fingerprint : string;
 }
 
 type check_state = {
@@ -2057,6 +2060,8 @@ let check ~filename (source : string) : (summary * Locked_typed.program, locked_
               clauses = clause_count;
               entry_clauses;
               source_fingerprint = Digest.to_hex (Digest.string source);
+              library_fingerprint =
+                Locked_schema.library_fingerprint st.schema_env.modules;
             },
             typed_program ))
 
@@ -2082,6 +2087,7 @@ let manifest_json ~input_file ~(source : string) (summary : summary) : string =
         ("input_file", `String input_file);
         ("source_bytes", `Int (String.length source));
         ("source_fingerprint", `String summary.source_fingerprint);
+        ("library_fingerprint", `String summary.library_fingerprint);
         ("language_id", `String Smoke.language_id);
         ( "module",
           `Assoc

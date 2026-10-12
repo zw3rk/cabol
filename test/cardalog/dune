@@ -675,5 +675,5 @@
 (test
  (name test_locked_m4)
  (modules test_locked_m4)
- (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith str)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))

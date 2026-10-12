@@ -343,6 +343,46 @@ let test_not_purpose_gated _ =
   (* The inner call passes the purpose gate. *)
   expect_check_refusal "CLOG-E3101" (value_source "not(mint_policy_id(_))")
 
+(* {1 Library fingerprint} *)
+
+module Schema = Cabol_cardalog.Locked_schema
+
+let test_library_fingerprint_pinned _ =
+  (* Any library edit changes this (that is the point). *)
+  let source = tx_source "tx_signer(TxInfo, _Who)" in
+  let summary =
+    match LS.check_program ~filename:"epf1-m4.clog" source with
+    | Ok summary -> summary
+    | Error error ->
+        assert_failure ("expected check acceptance: " ^ LS.format_error error)
+  in
+  assert_equal ~msg:"library fingerprint" "f4eab64a088dcd024d7be489f77eddaf"
+    summary.LS.library_fingerprint;
+  let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
+  assert_bool "manifest carries the library fingerprint"
+    (try
+       ignore
+         (Str.search_forward
+            (Str.regexp_string "\"library_fingerprint\":\"f4eab64a088dcd024d7be489f77eddaf\"")
+            manifest 0);
+       true
+     with Not_found -> false)
+
+let test_library_fingerprint_properties _ =
+  let file name =
+    match Schema.embedded name with
+    | Ok file -> file
+    | Error error ->
+        assert_failure ("embedded library must load: " ^ error.Schema.message)
+  in
+  let v3 = file "cardano_plutus_v3" in
+  let vesting = file "vesting_datum_v1" in
+  assert_equal ~msg:"empty env" "d41d8cd98f00b204e9800998ecf8427e"
+    (Schema.library_fingerprint []);
+  assert_bool "import order matters"
+    (Schema.library_fingerprint [ v3; vesting ]
+    <> Schema.library_fingerprint [ vesting; v3 ])
+
 let suite =
   "epf1-m4" >::: [
       "count signers" >:: test_count_signers;
@@ -360,6 +400,8 @@ let suite =
       "not aggregate refused" >:: test_not_aggregate_refused;
       "not over sum refused" >:: test_not_over_sum_refused;
       "not purpose gated" >:: test_not_purpose_gated;
+      "library fingerprint pinned" >:: test_library_fingerprint_pinned;
+      "library fingerprint properties" >:: test_library_fingerprint_properties;
     ]
 
 let () = run_test_tt_main suite

@@ -52,6 +52,9 @@ let schema_error span message = Error { code = "CLOG-E3100"; span; message }
 
 type schema_file = {
   module_name : string;
+  (* EP-F1 M4: the module's source text, retained so the artifact
+     fingerprint covers the library (not just the importing file). *)
+  text : string;
   scalars : (string * scalar_repr) list;
   constructors : constructor_decl list;
   relations : (string * relation_sig) list;
@@ -61,6 +64,17 @@ type schema_file = {
   primitives : (string * Locked_primitive.builtin) list;
   clauses : Locked_parse.clause list;
 }
+
+(* EP-F1 M4: the library fingerprint — the digest over the resolved
+   modules' framed texts, in import order. Any library edit changes
+   it; import order matters. *)
+let library_fingerprint modules =
+  let framed =
+    List.map
+      (fun (file : schema_file) -> file.module_name ^ "\000" ^ file.text)
+      modules
+  in
+  Digest.to_hex (Digest.string (String.concat "" framed))
 
 let find_constructor_in (file : schema_file) name arity =
   List.find_opt
@@ -476,7 +490,7 @@ let rec type_shape_problem = function
       | None ->
           List.find_map type_shape_problem arguments)
 
-let build_file ~filename:_ ~module_name (directives : raw_directive list)
+let build_file ~filename:_ ~module_name ~source (directives : raw_directive list)
     (clauses : Locked_parse.clause list) : (schema_file, error) result =
   let errors = ref [] in
   let record span message =
@@ -686,6 +700,7 @@ let build_file ~filename:_ ~module_name (directives : raw_directive list)
           in
           Ok
             { module_name;
+              text = source;
               scalars = List.rev !scalars;
               constructors = List.rev !constructors;
               relations = List.rev !relations;
@@ -695,7 +710,8 @@ let build_file ~filename:_ ~module_name (directives : raw_directive list)
 let parse_schema ~filename ~module_name source =
   match parse_directives ~filename source with
   | Error _ as error -> error
-  | Ok (directives, clauses) -> build_file ~filename ~module_name directives clauses
+  | Ok (directives, clauses) ->
+      build_file ~filename ~module_name ~source directives clauses
 
 (* {1 Resolution} *)
 
