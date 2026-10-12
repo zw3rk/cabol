@@ -59,7 +59,7 @@ function promptFor(lane: LaneSpec): string {
   ].join("\n");
 }
 
-artifact.board("r3-lanes", {
+artifact.board("r4p1-lanes", {
   title: "R4-P1 lanes",
   key: "lane",
   status: "status",
@@ -106,7 +106,7 @@ phase("Run the five parameter-spelling lanes in parallel");
 
 const settled = await Promise.allSettled(
   LANES.map(async (lane) => {
-    report({ lane: lane.id, status: "working", summary: lane.mission, commits: 0, outcome: "" }, "r3-lanes");
+    report({ lane: lane.id, status: "working", summary: lane.mission, commits: 0, outcome: "" }, "r4p1-lanes");
     const result = await agent(`${lane.id} parameter lane worker`, {
       system:
         "You are an expert OCaml compiler engineer implementing one parameter-spelling lane in an isolated worktree. " +
@@ -122,7 +122,7 @@ const settled = await Promise.allSettled(
     const laneCommits = count.exitCode === 0 ? parseInt(count.stdout.trim(), 10) || 0 : 0;
     report(
       { lane: lane.id, status: result.status, summary: result.summary, commits: laneCommits, outcome: result.outcome },
-      "r3-lanes",
+      "r4p1-lanes",
     );
     return { result, laneCommits, tipEvidence: tip.stdout.trim() };
   }),
@@ -150,7 +150,7 @@ const outcomes = settled.map((s, i) => {
 const done = outcomes.filter((o) => o.status === "done").length;
 
 await artifact.markdown(
-  "r3-summary",
+  "r4p1-summary",
   [
     `# R4-P1 authoring batch — ${done}/${LANES.length} lanes done`,
     "",
