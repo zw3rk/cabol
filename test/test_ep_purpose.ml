@@ -1040,6 +1040,71 @@ let test_c2_untagged_payload_read _ =
       assert_reject ~label:("c2 tagged " ^ label) orig ctx)
     [ ("spending", cu201_spending_ctx ()); ("qty2", qty2) ]
 
+(* ------------------------------------------------------------------ *)
+(* C-1: qualified reads of script-info descendants                    *)
+(* ------------------------------------------------------------------ *)
+
+(** The fixture's declarations with a one-test procedure. *)
+let fc01_with_procedure procedure =
+  let src = fc01_spending_src () in
+  let marker = "       PROCEDURE DIVISION USING SCRIPT-CONTEXT." in
+  let n = String.length marker in
+  let rec find i =
+    if String.sub src i n = marker then i else find (i + 1)
+  in
+  String.sub src 0 (find 0)
+  ^ marker ^ "\n       CLAIM.\n" ^ procedure
+  ^ "\n       END CONTRACT FAMILY-VESTING-CLAIM.\n"
+
+let compare_proc ~name ~literal =
+  Printf.sprintf
+    "           IF %s IS NOT EQUAL TO %s\n\
+    \               REJECT BECAUSE \"NO MATCH\"\n\
+    \           END-IF.\n           ACCEPT." name literal
+
+(** The fixture context carries TxOutRef (b"c01tx", 0). *)
+let txid_match = "X\"6330317478\""
+let txid_other = "X\"6330317479\""
+
+let qualified_forms leaf =
+  [ leaf;
+    leaf ^ " OF SPENDING-REF";
+    leaf ^ " OF SPENDING-INFO";
+    leaf ^ " OF SPENDING-REF OF SPENDING-INFO";
+    leaf ^ " OF SCRIPT-CONTEXT";
+    leaf ^ " OF SPENDING-INFO OF SCRIPT-CONTEXT";
+    leaf ^ " OF SPENDING-REF OF SPENDING-INFO OF SCRIPT-CONTEXT" ]
+
+let test_c1_qualified_leaf_reads _ =
+  let ctx = spending_base_ctx () in
+  List.iter
+    (fun (leaf, good, bad) ->
+      List.iter
+        (fun form ->
+          let accepts =
+            compile_cli ~label:form
+              (fc01_with_procedure (compare_proc ~name:form ~literal:good))
+          in
+          let rejects =
+            compile_cli ~label:(form ^ " (no match)")
+              (fc01_with_procedure (compare_proc ~name:form ~literal:bad))
+          in
+          assert_accept ~label:(form ^ " matches") accepts ctx;
+          assert_reject ~label:(form ^ " does not match") rejects ctx)
+        (qualified_forms leaf))
+    [ ("TX-ID", txid_match, txid_other); ("TX-INDEX", "0", "1") ]
+
+let test_c1_unresolved_qualification_is_error _ =
+  List.iter
+    (fun form ->
+      assert_cli_rejected ~label:form ~needle:"Field not found in linkage records"
+        (fc01_with_procedure
+           (compare_proc ~name:form ~literal:txid_match)))
+    [ "TX-ID OF VESTING-DATUM";
+      "TX-ID OF TX-INFO";
+      "TX-ID OF TX-INFO OF SCRIPT-CONTEXT";
+      "TX-ID OF SPENDING-REF OF VESTING-DATUM" ]
+
 let suite =
   "EP-CABOL purpose"
   >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
@@ -1074,6 +1139,9 @@ let suite =
          "m4-fc01-no-datum-reaches-else" >:: test_m4_fc01_no_datum_reaches_else;
          "m4-fc01-wrong-datum-tag-rejects" >:: test_m4_fc01_wrong_datum_tag_rejects;
          "m4-cu201-symbol-twin" >:: test_m4_cu201_symbol_twin;
-         "c2-untagged-payload-read" >:: test_c2_untagged_payload_read ]
+         "c2-untagged-payload-read" >:: test_c2_untagged_payload_read;
+         "c1-qualified-leaf-reads" >:: test_c1_qualified_leaf_reads;
+         "c1-unresolved-qualification" >::
+           test_c1_unresolved_qualification_is_error ]
 
 let () = run_test_tt_main suite

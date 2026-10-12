@@ -381,6 +381,28 @@ let r1_reject_linkage_read ctx what =
           the ledger."
          what)
 
+(** C-1: a qualified LINKAGE name that cannot resolve is a located
+    error, never a read of some other declaration. *)
+let qualification_unresolved what =
+  Error.raise_located !Utils.current_stmt_loc
+    (Printf.sprintf
+       "Field not found in linkage records: %s (no declaration of the \
+        field has the qualifying LINKAGE item(s) as ancestors)"
+       what)
+
+(** The same refusal for a name that resolves to a LINKAGE record: the
+    typed [FieldNotFound] (pinned by reg_WOB_hygiene) with the source
+    position appended, so the diagnostic is located. *)
+let field_not_found_located what =
+  let where =
+    match !Utils.current_stmt_loc with
+    | Some (loc : Cabol_common.Ast.loc) ->
+        Printf.sprintf " (at %s:%d:%d)" loc.filename loc.line_start
+          loc.col_start
+    | None -> ""
+  in
+  Error.raise (FieldNotFound (what ^ where))
+
 let rec transform_identifier ctx id =
   require_scriptinfo_name_purpose ctx id;
   match List.assoc_opt id ctx.local_overrides with
@@ -938,7 +960,13 @@ and transform_operand ctx = function
              (* DEF-B-12: the record exists but has no such field — a
                 located diagnostic instead of a confusing downstream
                 free-variable failure. *)
-             Error.raise (FieldNotFound (field ^ " OF " ^ record))
+             field_not_found_located (field ^ " OF " ^ record)
+           else if Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names record then
+             (* C-1: [record] is a LINKAGE item below the 01 level and
+                no declaration of [field] sits under it. Falling back
+                to the bare name would read some other declaration. *)
+             qualification_unresolved (field ^ " OF " ^ record)
            else
              transform_identifier ctx field)
   | OpQualifiedMulti (field, records) -> (
@@ -947,7 +975,17 @@ and transform_operand ctx = function
           r1_reject_linkage_read ctx
             (field ^ " OF " ^ String.concat " OF " records);
           field_access_from_result ctx result
-      | None -> transform_identifier ctx field)
+      | None ->
+          if List.exists
+               (Field_resolver.linkage_name_exists
+                  ctx.linkage_records ctx.linkage_param_names)
+               records
+             && Field_resolver.linkage_name_exists
+                  ctx.linkage_records ctx.linkage_param_names field
+          then
+            qualification_unresolved
+              (field ^ " OF " ^ String.concat " OF " records)
+          else transform_identifier ctx field)
   | OpQualifiedArray (field, record, indices) -> (
       (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
          idx], fresh_cont "array") with the continuation never bound —
