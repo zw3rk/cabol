@@ -9,6 +9,22 @@ landed surface ground truth `lanes/R4P1P-REPORT.md` (PAS-26 typed `params`
 header, SUB-PARAM-1 substrate — both LANDED at this base; this lane
 introduces NO new surface).
 
+Revise round (2026-10-13, responding to the REVISE review at
+`lode/critical-review/residual-closure-r4/r4p2p/REVIEW.md`): F1 — the
+CU-201 refreshed note's blocker history corrected at every site
+(dispositions JSON, §2a, finding 4, the unit LIMITATIONS bullet +
+VERIFICATION provenance): ONE standing R1 blocker (the TxId decoder), the
+mint-view blocker retired at R3 per the ledger's own R3-exit update, and
+the first-error class honestly stated as changed (E2001@36:39 →
+P5-E010@37:37), with inline correction markers where round-1 text is
+reversed; F2 — the SS1 mesh-edge disclosure added to §1 and the item-3
+sharpening-scope question explicitly deferred to the controller.
+Documentation only (report/dispositions/LIMITATIONS/VERIFICATION text);
+zero artifact, src, or test bytes. Gates re-run at the revise HEAD: build
+exit 0, pascard sweep HOLD 154 / IMPROVE 0 / REGRESS 0, fixture pins
+byte-identical to §7 (§5a records the revise-round runs; §4-§7 round-1
+evidence stands as run then).
+
 ---
 
 ## 0. Summary
@@ -85,9 +101,12 @@ identity-bound (CU-057 external_user_chain_pubkey; CU-213
 stewardshipContractHash, which additionally lives in the reference-input
 class), and 10 are the contract-param/other remainder (the dossier's
 "contract-param-only 45" class, pascard share). **Pascard's direct
-beneficiaries are 6 bullets in 6 units, all in ACCEPTED rows — the ledger
-reality line in the WO (2 recorded-gap rows) is the complete set of
-flippable rows, and neither is in the direct-beneficiary class:**
+beneficiaries are 6 bullets in 6 units under this lane's datum-home sort
+— the narrow end of the defensible mesh; the dossier's plain
+placeholder-home reading admits ~20 units (mesh-edge disclosure below) —
+all in ACCEPTED rows either way, and the ledger reality line in the WO
+(2 recorded-gap rows) is the complete set of flippable rows, neither of
+which is in the direct-beneficiary class under ANY mesh variant:**
 
 - CU-201-nft-mint gates NO parameter-subject bullet (its pinned-TxId
   bullet is identity/instantiation material — the SS1 gate does not admit
@@ -96,6 +115,48 @@ flippable rows, and neither is in the direct-beneficiary class:**
 - CU-012-crowdfund-sc's one gated bullet (campaign-id script parameter,
   no surface form, PAS-21) is contract-param-remainder — the parameter
   belongs to a policy the artifact does not contain.
+
+**Mesh-edge disclosure (R4-P2 revise round, review F2): the home split
+above (91/10/6/2) is the narrow end of the defensible mesh, and the
+load-bearing edge is this.** The homes sort absorbs into datum-home every
+gated bullet that names the placeholder device (56-zero const, 64-hex /
+64-zero TxId) but cites PAS-21(3) in its parens form or mentions
+relocation/datum anywhere in the bullet. The dossier's homes table
+(DESIGN-REVIEW.md §1a) counts exactly these as the placeholder home —
+"WS / const placeholder (VALUE SPACES, 56-zero, 64-hex) | fail-closed
+until deployment substitutes — the class a real carrier unlocks" — and
+the design text (§0.5) states the placeholder spelling is the relocation
+law's disclosed-placeholder ALTERNATIVE branch, not datum relocation. The
+reviewer's re-derivation over the base text puts the direct-beneficiary
+class at 27 bullets / 23 units under a loose wide reading and 9 / 8 with
+a relocation-cite reading — vs this report's 6 / 6. The difference
+concentrates in ~14 further ACCEPTED units whose base bullets name the
+placeholder device with a PAS-21(3) cite or a datum/relocation mention:
+CU-021 (the clearest: "56-zero const secret: PaymentKeyHash placeholder
+(PAS-21(3)/CU-019 route) ... datum relocation was rejected"), CU-008,
+CU-051, CU-053, CU-061, CU-092, CU-103, CU-143, CU-161, CU-162, CU-165,
+CU-166, CU-203, CU-232 — all 14 verified pascard-`accepted` in the
+ledger this round. Materiality is bounded: under EVERY mesh variant the
+two recorded-gap rows (CU-201, CU-012) stay outside the class (CU-201
+gates zero parameter-subject bullets at base; CU-012's gated bullet is
+contract-param-remainder), so the outcome above — no flip possible, both
+gaps refreshed — is unaffected; the effect is confined to item-3
+sharpening coverage, where those ~14 units keep their R1-era wording.
+**Item-3 scope deferral (the lane's pick, and why):**
+the lane does NOT sharpen those ~14 bullets in this round, and records
+the question for the controller: whether WO item 3's "(the 717)" scope
+adopts the dossier's plain placeholder-home reading (sharpen ~20 units)
+or the lane's datum-home sort (sharpen the 6 derived units). Deferral
+justification: (1) the divergence is a dossier-interpretation question —
+the WO's derived per-unit row list IS the narrow reading's list — so the
+scope ruling belongs above the lane; (2) every round-1 sharpening was
+shape/probe-verified per row (review checks B4) — adding 14 more bullet
+edits in a docs-only revise round would trade verified honesty for
+coverage, with no reviewer pass over the new text; (3) the R1-era
+wording those units carry is truthful (it does not claim the landed
+channel cannot reach them), so deferral records no falsehood. If the
+controller rules the wide reading, the 14 named units are the bounded
+follow-up list.
 
 ## 2. Per-row verdicts
 
@@ -130,10 +191,25 @@ a one-shot MINT policy. R4-P2 findings, each measured this session:
 - Route re-measured at lane HEAD:
   `dune exec pascard -- parse examples/.../CU-201-nft-mint.pascard` →
   `37:37: error: [PASC-P5-E010] quoted authority TxId must be exactly 64
-  hexadecimal characters (32 bytes)` (R1 recorded 36:39 — same refusal
-  class, site drift noted). Both R1 blockers (mint-view dotted requires
-  on the locked route; the TxId decoder) are untouched by any parameter
-  spelling.
+  hexadecimal characters (32 bytes)` — the first-and-only error; line
+  36's `require Context.Tx.MintsExactlyOne();` now parses. **Correction
+  (R4-P2 revise round, mandatory):** the round-1 text here said "(R1
+  recorded 36:39 — same refusal class, site drift noted). Both R1
+  blockers (mint-view dotted requires on the locked route; the TxId
+  decoder) are untouched by any parameter spelling" — that history is
+  FALSE. The ledger's R1 record names two blocking forms, and the
+  ledger's own R3-exit update (2026-10-12) retired the first: the
+  no-operand mint-view parse refusal [PASC-E2001 — the R1-recorded
+  36:39 first error] — "this row's named R3 blocker is retired" (the R3
+  purpose wave landed the mint+governance combinators). The measured
+  first error changed class E2001@36:39 → PASC-P5-E010@37:37 precisely
+  because the parse now gets past line 36 — a different refusal class,
+  not site drift within one. ONE R1 blocker stands: the TxId decoder —
+  honest unblocking requires a controller/register decision on
+  non-64-hex source-TxId encoding (or R4 positional-I/O
+  reference-input access); padding or fabricating bytes is invented
+  value. What survives unchanged: the standing blocker is untouched by
+  any parameter spelling.
 
 **CU-012-crowdfund-sc — recorded-gap stands, note refreshed.** The unit's
 parameterization bullet is the campaign-id of the DonationMintingPolicy,
@@ -248,6 +324,41 @@ Evidence is probe + gate + sweep, all run at lane HEAD unless stated:
   discrimination.
 - Fixture pins + five route exits AFTER (lane HEAD) — see §7.
 
+### 5a. Revise-round gates (re-run at the revise HEAD, this round)
+
+Scope per the revise WO for a docs-only diff: build + the lane's sweep +
+fixture pins; the full-suite failure-set gate stands as run in round 1
+(§7) — this round's diff contains zero executable inputs (verified below),
+so the round-1 forced evidence remains the record for the identical
+binary set.
+
+- Build: `DUNE_CACHE=enabled direnv exec . dune build -j 1` — exit 0.
+- Sweep: `direnv exec . python3 scripts/test/family/route_sweep.py
+  --langs pascard --out /tmp/r4p2p-res01-sweep.jsonl` —
+  ```
+  sweep: 154 rows  HOLD 154  IMPROVE 0  REGRESS 0
+    pascard   HOLD 154  IMPROVE   0  REGRESS   0
+  ```
+- Fixture pins at the revise HEAD — byte-identical to the §7 record
+  (all five shasum-256 values reproduced exactly; diff vs the recorded
+  block empty).
+- CU-201 route re-measured this round (the F1 subject):
+  `dune exec pascard -- parse examples/.../CU-201-nft-mint.pascard` →
+  exit 1, first-and-only error `37:37: error: [PASC-P5-E010] quoted
+  authority TxId must be exactly 64 hexadecimal characters (32 bytes)`;
+  line 36 (`require Context.Tx.MintsExactlyOne();`) parses — matching
+  §2a's corrected blocker history.
+- Dispositions contract re-validated after the F1 note edit (read-only
+  replication of `apply-dispositions.py`'s validation loop): JSON array,
+  both entries carry unit_id/artifact/disposition/note/provenance,
+  terminal dispositions, no bare honest-residual marker, artifacts
+  normalize to ledger keys, unit_ids match, both rows flippable
+  recorded-gap, no duplicates — `valid dispositions: 2 (accepted 0,
+  recorded-gap 2)`.
+- ACL at the revise HEAD: the diff vs the round-1 dossier commit touches
+  only the report, the dispositions JSON, and CU-201's LIMITATIONS.md +
+  VERIFICATION.md (all .md/.json docs; zero src/test/artifact bytes).
+
 ## 6. Findings, uncertainties, disclosed limitations
 
 1. **No flip is possible inside this lane's ACL, by derivation and by
@@ -272,11 +383,26 @@ Evidence is probe + gate + sweep, all run at lane HEAD unless stated:
    the method, not the code; my classifier (regex gate + precedence +
    homes) is disclosed in §1 and the gated set is reproducible. Two
    remainder-class bullets are evident regex false-positives (CU-150,
-   CU-230) — disclosed, excluded by hand from any work.
-4. **Diagnostic-site drift on CU-201** (ledger 36:39 → measured 37:37,
-   same PASC-P5-E010 TxId-length class): the ledger's diagnostic field is
-   historical; my dispositions note cites today's measured site and says
-   so.
+   CU-230) — disclosed, excluded by hand from any work. **Revised at the
+   revise round (F2):** the divergence extends inside the (a) home split —
+   the 91/10/6/2 datum/remainder/direct/identity sort is the narrow end of
+   the defensible mesh; the placeholder-device/PAS-21(3)-cite edge moves
+   ~14 further accepted units into the direct-beneficiary class under the
+   dossier's plain placeholder-home reading, and the item-3 sharpening
+   scope is deferred to the controller with the unit list named (§1
+   mesh-edge disclosure). Round-1's "exactly 6" was this lane's sort, not
+   the unique defensible value.
+4. **CU-201 blocker history — corrected at the revise round** (reverses
+   the round-1 text, which read "Diagnostic-site drift on CU-201 (ledger
+   36:39 → measured 37:37, same PASC-P5-E010 TxId-length class)"): the
+   ledger's 36:39 record is PASC-E2001 (the mint-view parse refusal),
+   not PASC-P5-E010 — the classes differ, so "same class, site drift"
+   was false. The true history: the R1 record names two blocking forms;
+   the ledger's R3-exit update (2026-10-12) retired the first ("this
+   row's named R3 blocker is retired"); today's measured first-and-only
+   error is PASC-P5-E010 at 37:37 because line 36 now parses. ONE R1
+   blocker stands (the 64-hex TxId decoder); the dispositions note and
+   the LIMITATIONS bullet state that history.
 5. **The dispositions file carries exactly the two flippable rows.**
    `apply-dispositions.py` refuses entries for non-recorded-gap rows, so
    the seven accepted-row sharpenings are NOT in it; they live in the
