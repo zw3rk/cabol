@@ -64,6 +64,15 @@ type context = {
   (** Linkage record field mappings: record name -> (field name -> position) *)
   linkage_param_names : string list;
   (** Actual parameter names from LINKAGE SECTION in declaration order *)
+  script_params : (string * loc) list;
+  (** SCRIPT-PARAMETERS SECTION declarations (CBL-41, R4-P1), in
+      declaration order: the LEADING binders of the compiled entry,
+      above the ctx binder. Each is a compile-time constant whose value
+      arrives from the deployment sidecar through
+      [Backend_config.script_params] (SUB-PARAM-1) — never from source
+      text. References resolve to the leading lambda binder as raw
+      Plutus Data (the name is data-bound); procedures may read but
+      never write a parameter. *)
   script_purpose : script_purpose;
   (** SCRIPT-PURPOSE. LINKAGE is one ScriptContext 01; 05s are Constr fields. *)
   reference_input_names : string list;
@@ -173,6 +182,7 @@ let empty_context =
     vars = [];
     linkage_fields = [];
     linkage_param_names = [];
+    script_params = [];
     script_purpose = Spending;
     reference_input_names = [];
     linkage_pieces = Cabol_common.Linkage_role.empty;

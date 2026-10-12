@@ -15,6 +15,14 @@ type compile_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
+  params_sidecar : string option;
+  (** [Some path] — the deployment sidecar (SUB-PARAM-1) supplying the
+      SCRIPT-PARAMETERS values for this compile: JSON
+      [ {"params":[{"name":"…","data":"<plutus-data cbor hex>"}]} ],
+      one file per deployment. Values are compile-time configuration,
+      never source text; the applied instance is the only deployable
+      artifact. [None] with a program that declares SCRIPT-PARAMETERS
+      compiles the curried AUDIT form (not deployable, warning). *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
@@ -118,6 +126,7 @@ let parse_args ?(raise_errors=false) () =
   let pretty = ref false in
   let copy_dirs = ref [] in
   let validate = ref false in
+  let params_sidecar = ref None in
   let verbose = ref false in
   let watch_dirs = ref [] in
   let output_dir = ref "" in
@@ -193,6 +202,10 @@ let parse_args ?(raise_errors=false) () =
      "DIR Add DIR to copybook search path");
     ("--validate", Arg.Set validate,
      " Run validation checks on the contract");
+    ("--params", Arg.String (fun s -> params_sidecar := Some s),
+     "FILE Compile-time script parameters sidecar (SUB-PARAM-1): JSON \
+      {\"params\":[{\"name\":\"…\",\"data\":\"<cbor hex>\"}]} supplying \
+      the SCRIPT-PARAMETERS values; compile only");
     ("-v", Arg.Set verbose,
      " Enable verbose output");
     ("--verbose", Arg.Set verbose,
@@ -335,6 +348,10 @@ let parse_args ?(raise_errors=false) () =
      (!midnight_profile_path <> None || !midnight_network <> None ||
       !midnight_state_directory <> None || !midnight_timeout_seconds <> None) then
     failwith "Midnight product profile options require the compile command";
+  if cmd <> "compile" && !params_sidecar <> None then
+    failwith
+      "--params is only valid with the compile command (script parameters \
+       are applied at compile time from the deployment sidecar)";
   
   if !input_file = "" && cmd <> "batch" && cmd <> "watch" then
     failwith "No input file specified";
@@ -408,6 +425,7 @@ let parse_args ?(raise_errors=false) () =
         copy_dirs = List.rev !copy_dirs;  (* Reverse to maintain order *)
         validate = !validate;
         verbose = !verbose;
+        params_sidecar = !params_sidecar;
         midnight_backend = !midnight_backend;
         midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;

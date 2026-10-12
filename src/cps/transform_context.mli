@@ -44,6 +44,15 @@ type context = {
   vars : (Cabol_common.Ast.identifier * Cps_ast.var) list;
   linkage_fields : (string * (Cabol_common.Ast.identifier * int) list) list;
   linkage_param_names : string list;
+  script_params : (string * Cabol_common.Ast.loc) list;
+  (** SCRIPT-PARAMETERS SECTION declarations (CBL-41, R4-P1), in
+      declaration order: the LEADING binders of the compiled entry,
+      above the ctx binder. Each is a compile-time constant whose value
+      arrives from the deployment sidecar through
+      [Backend_config.script_params] (SUB-PARAM-1) — never from source
+      text. References resolve to the leading lambda binder as raw
+      Plutus Data (the name is data-bound); procedures may read but
+      never write a parameter. *)
   script_purpose : Cabol_common.Ast.script_purpose;
   reference_input_names : string list;
   linkage_pieces : Cabol_common.Linkage_role.pieces;

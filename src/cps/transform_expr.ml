@@ -297,9 +297,25 @@ let rec transform_identifier ctx id =
         (redefines_base_total_len redef_info)
         redef_info.offset redef_info.length
   | None ->
-      match Field_resolver.find_field_hierarchical ctx.linkage_records ctx.linkage_param_names id with
-      | Some result -> field_access_from_result ctx result
-      | None -> mk_var (lookup_var ctx id)
+      (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
+         leading lambda binder — its raw Plutus Data value was applied
+         at compile time from the deployment sidecar (SUB-PARAM-1), so
+         there is no ctx path to select. Resolution is case-insensitive
+         to the declared binder name; the parse refuses any collision
+         with LINKAGE/WS names, so this branch cannot shadow field
+         resolution of an existing form. *)
+      (match
+         List.find_opt (fun (name, _) -> same_ident name id)
+           ctx.script_params
+       with
+       | Some (name, _loc) -> mk_var name
+       | None ->
+           match
+             Field_resolver.find_field_hierarchical ctx.linkage_records
+               ctx.linkage_param_names id
+           with
+           | Some result -> field_access_from_result ctx result
+           | None -> mk_var (lookup_var ctx id))
 
 
 (** Transform operand to CPS term *)

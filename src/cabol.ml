@@ -270,8 +270,9 @@ let print_backend_diagnostics ~verbose
             Printf.eprintf "%s\n" (Cabol_backend.Diagnostic.to_string d))
     diags
 
-let backend_config_of_compile_opts (opts : Cli_args.compile_options) :
-    Cabol_backend.Backend_config.t =
+let backend_config_of_compile_opts
+    ~(script_params : Cabol_backend.Backend_config.script_param list)
+    (opts : Cli_args.compile_options) : Cabol_backend.Backend_config.t =
   let base = Cabol_backend.Backend_config.default () in
   {
     base with
@@ -284,7 +285,53 @@ let backend_config_of_compile_opts (opts : Cli_args.compile_options) :
     validate_semantics = opts.validate;
     emit_source_map = opts.source_map;
     language_id = "cabol";
+    script_params;
   }
+
+(** Read the --params deployment sidecar and bind it against the
+    program's SCRIPT-PARAMETERS declaration (CBL-41, SUB-PARAM-1).
+
+    - [Some path]: the file text is parsed by the R4-P0 sidecar
+      contract ([Apply_params.parse_and_bind]); any violation (JSON
+      shape, unknown/missing/duplicate/out-of-order name, count
+      mismatch, non-Data value) is a hard located BE-PARAM-* error and
+      the compile is refused — values are deployment configuration, so
+      they enter exactly through this seam and never through source.
+    - [None] with a declared parameter list: every parameter is bound
+      declared-unvalued, so the backend emits the curried AUDIT form
+      with its BE-PARAM-AUDIT warning — the artifact compiles but is
+      NOT deployable.
+    - [None] with no SCRIPT-PARAMETERS section: [[]] — the plain
+      compile, byte-identical to the pre-R4-P0 route. *)
+let script_params_of_opts (opts : Cli_args.compile_options)
+    declared : Cabol_backend.Backend_config.script_param list =
+  match opts.params_sidecar with
+  | None ->
+      List.map
+        (fun name ->
+           { Cabol_backend.Backend_config.sp_name = name; sp_data = None })
+        declared
+  | Some path ->
+      let text =
+        try
+          let ic = open_in_bin path in
+          Fun.protect
+            ~finally:(fun () -> close_in_noerr ic)
+            (fun () -> really_input_string ic (in_channel_length ic))
+        with Sys_error msg ->
+          Printf.eprintf "error: [BE-PARAM-SIDECAR] %s\n" msg;
+          exit 1
+      in
+      match
+        Cabol_backend.Apply_params.parse_and_bind ~declared ~path ~text
+      with
+      | Ok params -> params
+      | Error diagnostics ->
+          List.iter
+            (fun d ->
+               Printf.eprintf "%s\n" (Cabol_backend.Diagnostic.to_string d))
+            diagnostics;
+          exit 1
 
 let transform_to_cps program =
   try Cabol_cps.Transform.transform_program_with_locations program with
@@ -330,12 +377,31 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
       source_map_locs;
     }
   in
-  let config = backend_config_of_compile_opts opts in
+  let config =
+    backend_config_of_compile_opts
+      ~script_params:(script_params_of_opts opts
+          (List.map fst program.Cabol_common.Ast.script_parameters))
+      opts
+  in
   let outcome = Cabol_backend.Compile.compile_from_cps config input in
   print_backend_diagnostics ~verbose:opts.verbose outcome.diagnostics;
   match outcome.artifacts with
   | None -> exit 1
   | Some artifacts ->
+      (* The audit-honesty law surfaces unconditionally: an artifact
+         that is not deployable must never look like a plain success.
+         (Other backend warnings stay --verbose-gated.) *)
+      (match artifacts.script_params_info with
+       | Some info when info.Cabol_backend.Backend_artifacts.params_mode
+                         = Cabol_backend.Backend_artifacts.Params_audit ->
+           Printf.eprintf
+             "warning: [BE-PARAM-AUDIT] declared-unvalued script \
+              parameters [%s]: the emitted curried audit form is NOT \
+              deployable — supply the values with --params <sidecar> \
+              and deploy the applied instance by its own hash \
+              (SUB-PARAM-1).\n"
+             (String.concat ", " info.Cabol_backend.Backend_artifacts.params_names)
+       | _ -> ());
       if opts.validate && opts.verbose then
         Printf.eprintf "UPLC validation passed\n";
       write_output opts.output artifacts.uplc_text;
@@ -377,6 +443,19 @@ let compile_command (opts : Cli_args.compile_options) =
              compile_error_exit opts "INPUT");
 
       require_type_safe ~on_error:(fun () -> compile_error_exit opts "INPUT") program;
+
+      if
+        opts.params_sidecar <> None
+        && program.Cabol_common.Ast.environment.node.compiler_target
+           = Cabol_common.Ast.MidnightZkirV1
+      then begin
+        Printf.eprintf
+          "error: [BE-PARAM-TARGET] --params requires COMPILER-TARGET. \
+           CARDANO-UPLC-V3: script parameters are applied at compile time \
+           to the Cardano UPLC entry (SUB-PARAM-1); the Midnight target \
+           has no parameter channel.\n";
+        compile_error_exit opts "INPUT"
+      end;
 
       if
         program.Cabol_common.Ast.environment.node.compiler_target

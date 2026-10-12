@@ -154,6 +154,17 @@ let reject_zk_occurs name storage_kind count startpos endpos =
    stale keys are unreachable garbage, not state leaks. *)
 let qr_source_levels : (data_description, int) Hashtbl.t = Hashtbl.create 64
 
+(* R4-P1/cabol (CBL-41): the SCRIPT-PARAMETERS SECTION entries of the
+   data division being parsed, keyed by the physical [data_division]
+   node. Same parse-mutex discipline as [qr_source_levels]; the section
+   has no carrier in the shared [data_division] ADT, and keying by the
+   division node means a failed parse can never leak its section into a
+   later program (the key dies with the failed AST). Consumed by the
+   [program] rule into [program.script_parameters]. *)
+let r4p1c_params_by_division :
+  (data_division, (string * data_entry node) list) Hashtbl.t =
+  Hashtbl.create 8
+
 (* Record an entry's source integer level (the entry productions call
    this right after building the description; token-spelled levels
    pass None and stay absent — their ADT value is the source value). *)
@@ -303,6 +314,177 @@ let qr_check_level_shape what (entries : data_entry node list) =
               family (01/02/03/04 or 01/05/10/15) so the nesting is \
               representable." what))
     flat
+
+(* ── SCRIPT-PARAMETERS SECTION (CBL-41, residual-closure R4-P1) ──────
+
+   The sanctioned cabol parameter spelling (design dossier §2a(iv)):
+   the first DATA DIVISION section declares LEADING binders;
+
+     SCRIPT-PARAMETERS SECTION.
+     05 POOL-NFT-CS USAGE DATA.
+
+   SUB-PARAM-1 law: a script parameter is a LEADING binder whose value
+   is supplied at compile time from the deployment sidecar, NEVER from
+   source text — the source declares the NAME only. The grammar
+   therefore admits exactly `LEVEL NAME USAGE DATA.` per entry and
+   refuses every clause that would smuggle a value or a shape into the
+   declaration (VALUE / PIC / OCCURS / REDEFINES / FIELD-INDEX /
+   MAP-OF / TAG-OPTIONAL / subordinates / condition names).
+
+   Code registry additions (stable; the header registry above lists
+   codes through PARSE-042):
+   - PARSE-043  SCRIPT-PARAMETERS entry shape violation (a clause or
+     subordinate a parameter declaration cannot carry; includes
+     VALUE — values come only from the sidecar — and condition-name
+     entries)
+   - PARSE-044  SCRIPT-PARAMETERS name is a duplicate, collides with
+     an existing declared name (WORKING-STORAGE / LINKAGE / ledger /
+     witness entries and condition names), or is reserved (CTX,
+     FILLER, the CURRENT-* context-role prefix)
+   - PARSE-045  SCRIPT-PARAMETERS under COMPILER-TARGET.
+     MIDNIGHT-ZKIR-V1 (the parameter seam is the Cardano UPLC
+     compile model; Midnight has no script_params channel)
+   - PARSE-046  SCRIPT-PARAMETERS SECTION with no entries *)
+
+let r4p1c_same_name a b =
+  String.uppercase_ascii a = String.uppercase_ascii b
+
+(* Every declared name in a data-entry list, recursing into group
+   subordinates and condition names — the collision surface a
+   parameter name must be disjoint from. *)
+let r4p1c_entry_names (entries : data_entry node list) =
+  let rec walk acc = function
+    | [] -> acc
+    | (e : data_entry node) :: rest ->
+        (match e.node with
+         | DataDescription d -> walk (d.name :: walk acc d.subordinates) rest
+         | ConditionName { cn_name; _ } -> walk (cn_name :: acc) rest)
+  in
+  walk [] entries
+
+let r4p1c_pos_of_entry (e : data_entry node) ~at_start =
+  qr_pos_of_loc e.loc ~at_start
+
+let r4p1c_shape_error name e clause =
+  raise_semantic "PARSE-043"
+    (r4p1c_pos_of_entry e ~at_start:true)
+    (r4p1c_pos_of_entry e ~at_start:false)
+    (Printf.sprintf
+       "Script parameter %s: a SCRIPT-PARAMETERS entry is spelled \
+        `LEVEL NAME USAGE DATA.` and nothing else — %s. The declared \
+        binder's raw Data value is consumed through the existing \
+        data-constr family."
+       name clause)
+
+(* Validate the SCRIPT-PARAMETERS entries against the rest of the
+   program. [params] carries (name, entry) in declaration order;
+   the section's span anchors the target and empty-section refusals. *)
+let r4p1c_validate_script_parameters env data_div params section_startpos
+    section_endpos =
+  match params with
+  | [] -> ()
+  | _ ->
+      (match env.compiler_target with
+       | MidnightZkirV1 ->
+           raise_semantic "PARSE-045" section_startpos section_endpos
+             "SCRIPT-PARAMETERS requires COMPILER-TARGET. \
+              CARDANO-UPLC-V3: script parameters are a Cardano UPLC \
+              compile-model concept (compile-time application from a \
+              deployment sidecar); the Midnight target has no \
+              parameter channel."
+       | CardanoUplcV3 -> ());
+      let declared =
+        List.map (fun (name, _e) -> name) params
+      in
+      let existing =
+        r4p1c_entry_names data_div.working_storage
+        @ r4p1c_entry_names data_div.ledger_storage
+        @ r4p1c_entry_names data_div.witness_storage
+        @ List.concat_map
+            (fun (_n, _loc, entries) -> r4p1c_entry_names entries)
+            data_div.linkage_records
+      in
+      List.iter
+        (fun (name, e) ->
+           match e.node with
+           | ConditionName _ ->
+               r4p1c_shape_error name e
+                 "a condition-name (88-level) entry has no parameter \
+                  spelling"
+           | DataDescription d ->
+               let clause_error =
+               if d.usage <> Some Data then
+                 Some "USAGE DATA is required and is the only \
+                       sanctioned parameter usage (the sidecar \
+                       supplies raw Plutus Data)"
+               else if d.value <> None then
+                 Some "VALUE has no parameter spelling — parameter \
+                       values come only from the deployment sidecar \
+                       at compile time, never from source text"
+               else if d.picture <> None then
+                 Some "PICTURE/PIC has no parameter spelling (the \
+                       sidecar value is raw Plutus Data)"
+               else if d.occurs <> None then
+                 Some "OCCURS has no parameter spelling (declare one \
+                       parameter per binder; the sidecar value may \
+                       itself be a Data list)"
+               else if d.redefines <> None then
+                 Some "REDEFINES has no parameter spelling"
+               else if d.field_index <> None then
+                 Some "FIELD-INDEX has no parameter spelling (it \
+                       positions LINKAGE record fields, not \
+                       compile-time binders)"
+               else if d.map_of <> None then
+                 Some "MAP-OF has no parameter spelling (the sidecar \
+                       value may itself be a Plutus map as raw Data)"
+               else if d.subordinates <> [] then
+                 Some "a parameter is a single leaf Data binder — \
+                       subordinate entries have no parameter spelling"
+               else None
+             in
+             (match clause_error with
+              | Some clause -> r4p1c_shape_error name e clause
+              | None -> ());
+           (* Name laws: unique, disjoint from declared names, not a
+              reserved role name. *)
+           let duplicates =
+             List.filter (fun n -> r4p1c_same_name n name) declared
+           in
+           if List.length duplicates > 1 then
+             raise_semantic "PARSE-044"
+               (r4p1c_pos_of_entry e ~at_start:true)
+               (r4p1c_pos_of_entry e ~at_start:false)
+               (Printf.sprintf
+                  "Script parameter %s is declared more than once: \
+                   parameter names are unique and position pins the \
+                   sidecar entry."
+                  name);
+           if List.exists (fun n -> r4p1c_same_name n name) existing then
+             raise_semantic "PARSE-044"
+               (r4p1c_pos_of_entry e ~at_start:true)
+               (r4p1c_pos_of_entry e ~at_start:false)
+               (Printf.sprintf
+                  "Script parameter %s collides with an already-declared \
+                   data name (WORKING-STORAGE, LINKAGE, ledger or witness \
+                   entry, or condition name). A parameter binder must be \
+                   a fresh name — ambiguity would make resolution \
+                   dependent on lookup order."
+                  name);
+           if r4p1c_same_name name "CTX" || r4p1c_same_name name "FILLER"
+              || (let up = String.uppercase_ascii name in
+                  String.length up >= 8
+                  && String.sub up 0 8 = "CURRENT-")
+           then
+             raise_semantic "PARSE-044"
+               (r4p1c_pos_of_entry e ~at_start:true)
+               (r4p1c_pos_of_entry e ~at_start:false)
+               (Printf.sprintf
+                  "Script parameter %s uses a reserved name (CTX, FILLER, \
+                   or the CURRENT- context-role prefix): the entry binder \
+                   is the script context and CURRENT-* names the \
+                   purpose-bound context roles."
+                  name))
+        params
 %}
 
 (* Parser conflicts documentation (audited 2026-06-18; re-audited for
@@ -409,17 +591,39 @@ program:
                   v1.node.blaster_theorems @ v2.node.blaster_theorems
               } }
       in
+      let processed_data =
+        (match data_div with
+         | Some d ->
+             { d with node = Hierarchy_builder.process_data_division d.node }
+         | None ->
+             mk_node { working_storage = [];
+                       ledger_storage = [];
+                       witness_storage = [];
+                       linkage_records = [] }
+               Lexing.dummy_pos Lexing.dummy_pos)
+      in
+      let script_parameters =
+        match data_div with
+        | Some d ->
+            (match Hashtbl.find_opt r4p1c_params_by_division d.node with
+             | Some params when params <> [] ->
+                 r4p1c_validate_script_parameters env_div.node
+                   processed_data.node params
+                   (r4p1c_pos_of_entry (snd (List.hd params)) ~at_start:true)
+                   (r4p1c_pos_of_entry
+                      (snd (List.nth params (List.length params - 1)))
+                      ~at_start:false);
+                 List.map (fun (name, e) -> (name, e.loc)) params
+             | _ -> [])
+        | None -> []
+      in
       { identification = id_div;
         environment = env_div;
-        data = (match data_div with 
-                | Some d -> { d with node = Hierarchy_builder.process_data_division d.node }
-                | None -> mk_node { working_storage = [];
-                                    ledger_storage = [];
-                                    witness_storage = [];
-                                    linkage_records = [] } Lexing.dummy_pos Lexing.dummy_pos);
+        data = processed_data;
         verification;
         procedure = proc_div;
-        end_contract_name = end_name } }
+        end_contract_name = end_name;
+        script_parameters } }
 
 /* IDENTIFICATION DIVISION */
 identification_division:
@@ -606,14 +810,61 @@ reference_input_filter:
 /* DATA DIVISION */
 data_division:
   | DATA DIVISION DOT
+    params = option(script_parameters_section)
     ws = option(working_storage_section)
     ledger = option(ledger_storage_section)
     witness = option(witness_storage_section)
     link = option(linkage_section)
-    { mk_node { working_storage = opt_value ws;
-                ledger_storage = opt_value ledger;
-                witness_storage = opt_value witness;
-                linkage_records = opt_value link } $startpos $endpos }
+    { let node =
+        { working_storage = opt_value ws;
+          ledger_storage = opt_value ledger;
+          witness_storage = opt_value witness;
+          linkage_records = opt_value link }
+      in
+      (* The [data_division] ADT (src/common, outside this lane's ACL)
+         has no carrier for the section; the declared entries ride the
+         parse-global table keyed by this division node — the same
+         discipline as [qr_source_levels] above: grammar actions run
+         under [Parse.parse_mutex], entries never outlive one parse,
+         and keys are division-node identities, so a failed parse can
+         never leak its section into a later program (the key dies with
+         the failed AST). The program rule consumes the entry list into
+         [program.script_parameters]. *)
+      (match params with
+       | None -> ()
+       | Some entries ->
+           Hashtbl.replace r4p1c_params_by_division node entries);
+      mk_node node $startpos $endpos }
+
+(* CBL-41 (residual-closure R4-P1): the sanctioned parameter spelling.
+   First section of the DATA DIVISION — the declaration order of its
+   entries is the LEADING binder order of the compiled entry, above the
+   LINKAGE boundary (the ctx binder the LINKAGE SECTION names). Values
+   never appear here: they come from the deployment sidecar at compile
+   time (SUB-PARAM-1). The header word is matched as an IDENTIFIER and
+   keyword-checked so the form is a fresh spelling: before this lane no
+   identifier could start a data-division section, so every program this
+   accepts is one that was previously a syntax error (additive-only). *)
+script_parameters_section:
+  | id = IDENTIFIER SECTION DOT
+    { expect_keyword ~startpos:$startpos(id) ~endpos:$endpos(id)
+        "SCRIPT-PARAMETERS" id;
+      raise_semantic "PARSE-046" $startpos $endpos
+        "SCRIPT-PARAMETERS SECTION declares no parameters: either remove \
+         the empty section or declare one entry per leading binder, e.g. \
+         `05 POOL-NFT-CS USAGE DATA.`"
+    }
+  | id = IDENTIFIER SECTION DOT
+    entries = nonempty_list(data_entry_non_01)
+    { expect_keyword ~startpos:$startpos(id) ~endpos:$endpos(id)
+        "SCRIPT-PARAMETERS" id;
+      List.map
+        (fun (e : data_entry node) ->
+           match e.node with
+           | DataDescription d -> (d.name, e)
+           | ConditionName { cn_name; _ } -> (cn_name, e))
+        entries
+    }
 
 working_storage_section:
   | WORKING_STORAGE SECTION DOT

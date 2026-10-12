@@ -342,6 +342,10 @@ let run_batch opts =
     copy_dirs = opts.copy_dirs;
     validate = opts.validate;
     verbose = opts.verbose;
+    (* R4-P1 wires --params on the compile verb only; batch has no
+       sidecar wiring yet, so batch compiles of SCRIPT-PARAMETERS
+       programs receive no valued declaration (see lane report). *)
+    params_sidecar = None;
     midnight_backend = opts.midnight_backend;
     midnight_managed_reference_root = opts.midnight_managed_reference_root;
     midnight_official_serializer_pin = opts.midnight_official_serializer_pin;
