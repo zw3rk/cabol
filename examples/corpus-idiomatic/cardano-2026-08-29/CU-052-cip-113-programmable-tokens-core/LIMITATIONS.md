@@ -95,3 +95,8 @@ Lane uncertainties for the reviewer: Aiken constructor tag order for MintingRegi
   `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
   family/k1-res01); artifact bytes unchanged by lane K1. The posture is
   regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
+
+## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
+
+- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture; KRD-22 DON'T). Blocking form (unchanged): the whole-body MINTING endpoint (the source's only live arm, redeemer MintingRegistryProof): the purpose-combinator family is spending XOR rewarding (KRD-23; KRD-15(2) keeps minting recorded), and a spendingValidator registration would swap the source's declared purpose and fabricate a required-Just datum the source does not carry (KRD-03). Unblocks at R3 purposes (a minting combinator). R4-P2 parameterization finding: the four source validator parameters are identity-valued — registry_node_cs (CurrencySymbol), minting_logic_cred (credential), params_policy (PolicyId) — identity literals are unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged), so the KRD-29 channel cannot carry them; the expressible transferScopeCovers kernel takes them as lambda binders (recorded deviation), not declared script parameters.
+- Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).

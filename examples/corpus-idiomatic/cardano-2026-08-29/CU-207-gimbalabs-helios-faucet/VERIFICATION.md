@@ -44,3 +44,7 @@
 ## R4-P2 R4P2C provenance
 
 - 2026-10-13 (lane R4P2C, R2 fix round): cabol LIMITATIONS bullet derived at the R2 fix round (the round-1 SS1 mesh missed this gated (a)-home bullet; review finding 2) — the "ACCESS_TOKEN_SYMBOL/FAUCET_TOKEN_SYMBOL … unreferenced PIC X(28) VALUE SPACES parameters" bullet now carries the appended R4-P2 terminal note: the declared WS-ACCESS-TOKEN-SYMBOL/WS-FAUCET-TOKEN-SYMBOL carriers (.cabol:84-85) named as the dead-consumer residual (unreferenced; their only consumers are the recorded SPV value-lookup gap legs — a declared-but-unconsumed parameter adds sidecar obligation, not capability; the CU-031 wallet_script_hash class). Zero artifact bytes (accepted row, goal §0.7); LIMITATIONS.md and this provenance line are the only changes in this unit.
+
+## R4-P2 R4P2K provenance
+
+- 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): LIMITATIONS.md karda section only — 1 parameterization census bullet(s) sharpened in place (KRD-29 channel named; residual reason per bullet: identity values unsanctioned in source AND sidecar / non-integer Data awaiting a parameter-consuming form / integer class now served). Accepted-row protection (goal SS0.7): artifact bytes, coverage state, and all other sections untouched; route was not relied on (no artifact change).

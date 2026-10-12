@@ -58,3 +58,7 @@
 ## R4-P2 R4P2P provenance
 
 - LIMITATIONS.md pascard section only: owner-parameter bullet sharpened — PAS-26 + SUB-PARAM-1 sidecar now spell the sanctioned substitution channel for exactly this shape (PaymentKeyHash through SignedBy on the era-clause route; probe-measured applied instance carries the 28-byte sidecar constant, ctx-only binder). Artifact bytes NOT touched (accepted row, goal §0.7).
+
+## R4-P2 R4P2K provenance
+
+- 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): karda route re-run on this unit's artifact — exit 1 (KARD-E2830 line 70 col 18 (FactoryDatum not declared by shape-unrecorded FactoryDatumV1, KRD-14)); refusal confirmed as the row's terminal state (recorded-gap; artifact bytes unchanged). LIMITATIONS.md gained the 'karda — R4-P2 R4P2K residual disposition' section (note refreshed with the R4-P2 parameterization finding: why the landed KRD-29 params channel does not flip this row). No artifact, ledger, or sibling-language file was touched.

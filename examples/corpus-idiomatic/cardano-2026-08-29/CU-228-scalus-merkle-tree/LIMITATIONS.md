@@ -88,3 +88,8 @@ Lane uncertainties for the reviewer: 1. Posture judgment: the ask's precedent li
   `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
   family/k1-res01); artifact bytes unchanged by lane K1. The posture is
   regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
+
+## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
+
+- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): a LIBRARY-ONLY module (the source defines no endpoint of its own; its check lives inside consumer validators that call verifyMembership): the locked four-part module form requires exactly one purpose combinator and an explicit export (KRD-03, KRD-05); the walk additionally needs blake2b_256 and a modulo form (KRD-12/arith classes). Unblocks at a queued controller decision (a sanctioned library-module form) plus the crypto/arith classes. R4-P2 parameterization finding: the census bullets' 'relocated to a parameter' records (computed root, proof-length remainder) are lambda-binder relocations — the recorded inputs-by-parameter deviation idiom — NOT compile-time deployment parameters, so the KRD-29 channel has no subject on this row.
+- Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).

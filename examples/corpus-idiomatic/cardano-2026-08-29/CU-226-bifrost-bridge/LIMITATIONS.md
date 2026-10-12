@@ -119,3 +119,8 @@ Lane uncertainties for the reviewer: License recorded exactly as the ask gives (
   `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
   family/k1-res01); artifact bytes unchanged by lane K1. The posture is
   regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
+
+## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
+
+- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): ONE tri-purpose validator (Minting + Spending + a withdrawal-coupled spending leg): no minting combinator exists (KRD-15(2) keeps minting recorded) and KRD-05 fixes exactly one purpose combinator; the spending leg is itself a real withdrawal-coupling check needing the withdrawals view. Unblocks at R3 purposes plus the withdrawals view. R4-P2 parameterization finding: the census parameters oracle_policy_id and config_nft_policy_id are identity-valued (PolicyIds) — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the expressible kernels take relocated values as lambda binders, not declared script parameters.
+- Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).

@@ -90,3 +90,7 @@ reviewed accept sets; the capability gaps that forced the rest are
 retired by the gap-closure stages and re-expression remains follow-on
 work as recorded.
 
+## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
+
+- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused (comment-only KRD-17 gap recording; karda vector: empty at route selection). Blocking form (unchanged): minting purpose with no combinator (KRD-15(2)); the MINT-SHAPE gate (every other leg stands on it) needs the mint value's whole-map census under the own symbol; the SIGNER membership leg is the sanctioned form but its subject — the 28-byte owner key hash — has no literal spelling (KRD-12 open decision) and no datum relocation target. Unblocks at R3 purposes. R4-P2 parameterization finding: the census bullet records relocation set aside (the CU-128 posture — the source declares no datum and the artifact registers no entry that could consume a constrType record); the signer subject is identity-valued — KRD-12/SUB-PARAM-1: unsanctioned in source AND sidecar (FAM-2 unchanged) — so the KRD-29 channel cannot carry it either.
+- Route evidence: `dune exec karda -- check <artifact>` exit 1 ('karda vector: empty' (comment-only artifact; fail-closed at route selection); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
