@@ -93,8 +93,8 @@
         "Functions, procedures and units in source",
         "PlutusV3 as a PasCard unit"
       ],
-      "phase": "fix-up",
-      "review": "Reviewed by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: the cast is checked and states the purpose, and the unit file PlutusV3.pasunit drives the compiler. On 2026-10-13 you approved the last clause of milestone 4: Claude Sonnet 5.5 now deletes the old state machine, which retires the one-line in-file record spelling. The cost of the new compiler against the old route is recorded as DEBT-EP-PASCARD-COST."
+      "phase": "ready",
+      "review": "Reviewed by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: all four milestones hold. The cast is checked and states the purpose, and the unit file PlutusV3.pasunit drives the compiler. On 2026-10-13 you approved the last clause: the old state machine is deleted, and the one-line in-file record spelling is refused with a located error. All 277 PasCard sources give the same result as before the deletion. Suite green except two size pins that predate the lane (1,208 tests). The cost of the new compiler is recorded as DEBT-EP-PASCARD-COST. Ready for your word on a merge."
     }
   ]
 }
