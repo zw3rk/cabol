@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateFactory | params: [Context] | body: [require; require; accept]
+
+## R4-P2 R4P2A provenance
+
+- Row CU-019-cardano-foundation-template-factory-aike (adabasic), R4-P2 parameterization re-expression wave (2026-10-13): NO artifact change — `CU-019-cardano-foundation-template-factory-aike.abas` byte-frozen (sha256 80c839bb5b1329da0bef630a9b5b62825e68d3746e137fbc526525f2b8d86f76 before = after); state stays accepted. LIMITATIONS.md adabasic bullets 1–2 sharpened: the parameter-spelling blocker they name is lifted by the landed ABA-35 carrier (R4-P1) — owner (PaymentKeyHash scalar) declarable with the `--params` sidecar; factory_marker_policy residually blocked (PolicyId not in the six declared parameter types); the disclosed monomorphic rendering stands as history per goal §0.7. SS1 derivation (dossier R4-parameterization-design §1 method): this is the only adabasic bullet whose recorded parameter home is instantiation (one-instance rendering); adabasic owns 0 recorded-gap rows, so LIMITATIONS sharpening is the whole lane.
