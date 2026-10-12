@@ -100,6 +100,14 @@ and checked_form =
   | Checked_boolean_or of checked_expr * checked_expr
   | Checked_value_view of resolved_view
   | Checked_lookup of checked_expr * checked_expr * checked_expr option
+  | Checked_param of string
+      (** KRD-29: a declared script parameter referenced by name (its
+          [params:`name] block entry). Typed [Integer]: the untyped
+          declaration's sidecar Data is consumed through unIData at the
+          comparison (any non-integer Data fails the read fail-closed at the
+          CEK). Lowered only by the value-view route as the leading entry
+          binder; the applied value substitutes it at compile time
+          (SUB-PARAM-1) — never a source literal. *)
 
 type checked_binding = {
   source_binding : Syntax.binding Syntax.located;
@@ -115,6 +123,9 @@ type checked_statement =
   | Checked_binding of checked_binding
   | Checked_require of checked_require
   | Checked_require_always_accept of string Syntax.located
+  | Checked_params of string Syntax.located list
+      (** The KRD-29 parameter block, validated (name laws below) and carried
+          so every route sees the declaration; produces no operation. *)
 
 type checked_program = checked_statement list
 
@@ -188,7 +199,11 @@ let rec const_value ~names (checked : checked_expr) : Z.t option =
     arithmetic tree over those (`` price * qty ``) has the same property —
     its value is fixed at compile time from literals — so it carries no
     unit either. A constant zero divisor is refused by the arithmetic rule
-    before any comparison sees the tree. *)
+    before any comparison sees the tree. KRD-29: a declared script
+    parameter has the same unit-free property — it is the deployment
+    sidecar's Data read as an arbitrary-precision integer at the
+    comparison (unIData), never a source constant — so `` paid >= minimum
+    `` types exactly like `` paid >= 100 ``. *)
 let rec is_unit_literal ~names expression =
   match expression.Syntax.node with
   | Syntax.Integer_literal _ -> true
@@ -197,6 +212,7 @@ let rec is_unit_literal ~names expression =
       | Some bound -> (
           match bound.form with
           | Checked_integer_literal _ -> true
+          | Checked_param _ -> true
           | Checked_name _ -> is_unit_literal ~names bound.source
           | Checked_arith (_, left, right) ->
               is_unit_literal ~names left.source
@@ -533,7 +549,16 @@ let rec infer ?(names = []) ?resolve_name schema expression =
   | Syntax.Name name ->
       (match List.assoc_opt name names with
        | Some checked ->
-           Ok { source; typ = checked.typ; form = Checked_name name }
+           (* KRD-29: a declared parameter keeps its [Checked_param] form so
+              the value-view route lowers it as the entry binder; ordinary
+              bindings keep [Checked_name] (the IR resolves them through the
+              Let environment). *)
+           let form =
+             match checked.form with
+             | Checked_param _ -> checked.form
+             | _ -> Checked_name name
+           in
+           Ok { source; typ = checked.typ; form }
        | None ->
            (match resolve_name with
             | Some (resolve :
@@ -1174,7 +1199,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
         match statement.node with
         | Syntax.Binding binding ->
             Some (binding.name.node, statement)
-        | Syntax.Purpose _ | Syntax.Require _ | Syntax.Require_always_accept _ ->
+        | Syntax.Purpose _ | Syntax.Params _ | Syntax.Require _
+        | Syntax.Require_always_accept _ ->
             None)
       program
   in
@@ -1186,8 +1212,8 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
            | Syntax.Binding binding ->
                if List.mem binding.name.node seen then Some statement
                else find (binding.name.node :: seen) rest
-           | Syntax.Purpose _ | Syntax.Require _ | Syntax.Require_always_accept _
-             -> find seen rest)
+           | Syntax.Purpose _ | Syntax.Params _ | Syntax.Require _
+           | Syntax.Require_always_accept _ -> find seen rest)
     in
     find [] program
   in
@@ -1204,10 +1230,107 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
        | Syntax.Purpose purpose ->
           Error { code = "KARD-E2007"; span = purpose.span;
                   message = "duplicate binding check encountered a purpose header" }
+       | Syntax.Params _ ->
+          Error { code = "KARD-E2007";
+                  span = statement.span;
+                  message = "duplicate binding check encountered a params block" }
        | Syntax.Require_always_accept message ->
           Error { code = "KARD-E2007"; span = message.span;
                   message = "duplicate binding check encountered a require statement" })
   | None ->
+      (* KRD-29 parameter-block name law (SUB-PARAM-1: the block DECLARES the
+         leading binders; values come only from the deployment sidecar).
+         At most one block; names unique; [ctx] reserved (the entry context
+         binder the applied instance keeps); no collision with a binding
+         name. Everything is located at the offending name's own span. *)
+      let parameter_blocks =
+        List.filter_map
+          (fun (statement : Syntax.statement Syntax.located) ->
+            match statement.node with
+            | Syntax.Params names -> Some names
+            | _ -> None)
+          program
+      in
+      let parameter_names =
+        match parameter_blocks with names :: _ -> names | [] -> []
+      in
+      let params_error =
+        match parameter_blocks with
+        | [] -> None
+        | _ :: second :: _ ->
+            Some
+              { code = "KARD-E2007";
+                span = (List.hd second).span;
+                message = "duplicate `params:` block; a program declares at most one parameter block" }
+        | [ names ] -> (
+            let rec duplicate =
+              function
+              | [] -> None
+              | (({ node = name; span = _ } : string Syntax.located) as located_name)
+                :: tail ->
+                  if
+                    List.exists
+                      (fun (n : string Syntax.located) -> n.node = name)
+                      tail
+                  then
+                    Some
+                      (located_name,
+                       Printf.sprintf "duplicate parameter name `%s`" name)
+                  else duplicate tail
+            in
+            match duplicate names with
+            | Some (located_name, message) ->
+                Some { code = "KARD-E2007"; span = located_name.span; message }
+            | None -> (
+                let reserved =
+                  List.find_opt
+                    (fun ({ node = name; _ } : string Syntax.located) ->
+                      name = "ctx")
+                    names
+                in
+                match reserved with
+                | Some ({ node = name; span = _ } as located_name) ->
+                    Some
+                      { code = "KARD-E2007";
+                        span = located_name.span;
+                        message =
+                          Printf.sprintf
+                            "`%s` is the entry context binder: the applied \
+                             instance always ends with [ctx], so a parameter \
+                             must not take its name" name }
+                | None -> (
+                    let binding_names =
+                      List.filter_map
+                        (fun (statement : Syntax.statement Syntax.located) ->
+                          match statement.node with
+                          | Syntax.Binding binding -> Some binding.name
+                          | _ -> None)
+                        program
+                    in
+                    let collision =
+                      List.find_opt
+                        (fun ({ node = pname; span = _ } : string Syntax.located) ->
+                          List.exists
+                            (fun ({ node = bname; _ } : string Syntax.located) ->
+                              bname = pname)
+                            binding_names)
+                        names
+                    in
+                    match collision with
+                    | Some ({ node = name; span = _ } as located_name) ->
+                        Some
+                          { code = "KARD-E2007";
+                            span = located_name.span;
+                            message =
+                              Printf.sprintf
+                                "parameter `%s` collides with a binding name; \
+                                 a parameter block and a binding cannot declare \
+                                 the same name" name }
+                    | None -> None)))
+      in
+      (match params_error with
+       | Some error -> Error error
+       | None ->
       (* WO-VK: a binding named `tx` shadows the context the checked views
          read. The view itself names no `tx` dependency, so the per-view
          name check in {!check_value_view} cannot see the shadowing — this
@@ -1323,6 +1446,25 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                           message = Printf.sprintf "unknown name `%s`" name },
                         state))
         | None ->
+            (* KRD-29: a declared parameter resolves as an Integer leaf (its
+               value is sidecar Data consumed through unIData at the
+               comparison — never a source literal). Recorded in [values] so
+               [infer]'s name environment sees it; the [Checked_param] form
+               propagates through the [Name] case below. *)
+            (match
+               List.find_opt
+                 (fun ({ node = pname; _ } : string Syntax.located) ->
+                   pname = name)
+                 parameter_names
+             with
+             | Some located_param ->
+                 let value =
+                   { source = expression;
+                     typ = Scalar Integer;
+                     form = Checked_param located_param.node }
+                 in
+                 Ok (value, { state with values = (name, value) :: state.values })
+             | None ->
             (match statement_for name with
              | None ->
                  Error ({ code = "KARD-E2001"; span = expression.Syntax.span;
@@ -1338,6 +1480,12 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                       Error ({ code = "KARD-E2001"; span = purpose.span;
                                message = Printf.sprintf "unknown name `%s`" name },
                              state)
+                  | Syntax.Params parameter_names ->
+                      Error
+                        ({ code = "KARD-E2001";
+                           span = (List.hd parameter_names).span;
+                           message = Printf.sprintf "unknown name `%s`" name },
+                         state)
                   | Syntax.Require_always_accept message ->
                       Error ({ code = "KARD-E2001"; span = message.span;
                                message = Printf.sprintf "unknown name `%s`" name },
@@ -1383,7 +1531,7 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                                   List.remove_assoc name state.states
                                 in
                                 Ok (value,
-                                    { states; values = (name, value) :: state.values })))))
+                                    { states; values = (name, value) :: state.values }))))))
       in
       let resolve_binding state name =
         match statement_for name with
@@ -1394,6 +1542,10 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                      message = Printf.sprintf "unknown name `%s`" name }, state)
         | Some { node = Syntax.Purpose purpose; _ } ->
             Error ({ code = "KARD-E2001"; span = purpose.span;
+                     message = Printf.sprintf "unknown name `%s`" name }, state)
+        | Some { node = Syntax.Params parameter_names; _ } ->
+            Error ({ code = "KARD-E2001";
+                     span = (List.hd parameter_names).span;
                      message = Printf.sprintf "unknown name `%s`" name }, state)
         | Some { node = Syntax.Require_always_accept message; _ } ->
             Error ({ code = "KARD-E2001"; span = message.span;
@@ -1449,6 +1601,12 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
                     purpose gate; the checker skips it so checked programs
                     stay the enrolled binding/require shape. *)
                  check_statements state checked rest
+             | Syntax.Params parameter_names ->
+                 (* KRD-29: the block declares; it states nothing about the
+                    context. Name law was checked above; the declaration
+                    rides the checked program so every route sees it. *)
+                 check_statements state
+                   (Checked_params parameter_names :: checked) rest
              | Syntax.Require_always_accept message ->
                  (* No predicate to infer: the enrolled policy states nothing
                     about the context, so there is nothing to resolve and no
@@ -1460,7 +1618,7 @@ let check_program ?(schema = default_schema) (program : Syntax.program) =
       in
       (match check_statements initial [] program with
        | Error error -> Error error
-       | Ok checked -> Ok checked))
+       | Ok checked -> Ok checked)))
 
 let fc03_schema ~guard_id ~source ?maximum () =
   match maximum with
@@ -1721,12 +1879,13 @@ let validate_checked_program_layout (checked : checked_program) =
     | Checked_binding binding :: _ -> binding.source_binding.span
     | Checked_require require :: _ -> require.source_require.span
     | Checked_require_always_accept message :: _ -> message.span
+    | Checked_params names :: _ -> (List.hd names).span
   in
   let always =
     List.find_map
       (function
         | Checked_require_always_accept message -> Some message
-        | Checked_binding _ | Checked_require _ -> None)
+        | Checked_binding _ | Checked_require _ | Checked_params _ -> None)
       checked
   in
   match always with
@@ -1741,7 +1900,8 @@ let validate_checked_program_layout (checked : checked_program) =
         List.filter_map
           (function
             | Checked_require require -> Some require
-            | Checked_binding _ | Checked_require_always_accept _ -> None)
+            | Checked_binding _ | Checked_require_always_accept _
+            | Checked_params _ -> None)
           checked
       in
       match requires with
@@ -1795,7 +1955,8 @@ let validate_checked_plan (checked : checked_program) =
     List.filter_map
       (function
         | Checked_require require -> Some require
-        | Checked_binding _ | Checked_require_always_accept _ -> None)
+        | Checked_binding _ | Checked_require_always_accept _
+        | Checked_params _ -> None)
       checked
   in
   let first_span =
@@ -1805,6 +1966,7 @@ let validate_checked_plan (checked : checked_program) =
     | Checked_binding binding :: _ -> binding.source_binding.span
     | Checked_require require :: _ -> require.source_require.span
     | Checked_require_always_accept message :: _ -> message.span
+    | Checked_params names :: _ -> (List.hd names).span
   in
   match requires with
   | [] ->
@@ -1923,8 +2085,8 @@ let validate_plan_program ?(schema = default_schema) program =
       (fun (statement : Syntax.statement Syntax.located) ->
         match statement.node with
         | Syntax.Require _ -> true
-        | Syntax.Purpose _ | Syntax.Binding _ | Syntax.Require_always_accept _ ->
-            false)
+        | Syntax.Purpose _ | Syntax.Params _ | Syntax.Binding _
+        | Syntax.Require_always_accept _ -> false)
       program
   in
   let layout_error =

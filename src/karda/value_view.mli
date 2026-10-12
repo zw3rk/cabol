@@ -11,8 +11,16 @@
 val mentions : Syntax.program -> bool
 
 (** Check, fuse, and compile a view program to a residual outcome.
-    Refusals are structural {!Typed.error}s at the offending span. *)
+    Refusals are structural {!Typed.error}s at the offending span.
+
+    KRD-29: when the program declares a parameter block, [params_sidecar]
+    ~(path, text) values the declared leading binders from that deployment
+    sidecar (applied instance, hash-after-apply); without it the block
+    compiles as the declared-unvalued AUDIT form (curried + BE-PARAM-AUDIT
+    warning, not deployable). Sidecar law violations come back as a
+    diagnostics-only outcome carrying the P0 BE-PARAM codes. *)
 val compile :
+  ?params_sidecar:string * string ->
   path:string ->
   source:string ->
   Syntax.program ->

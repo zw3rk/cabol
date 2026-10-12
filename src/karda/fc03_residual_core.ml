@@ -332,6 +332,7 @@ let extract_from_lowered ?(guard_id = "fc03-signers")
                                      | T.Checked_binding b -> b.source_binding.span
                                      | T.Checked_require r -> r.source_require.span
                                      | T.Checked_require_always_accept m -> m.span
+                                     | T.Checked_params names -> (List.hd names).span
                                    in
                                    List.fold_left
                                      (fun span statement ->
@@ -392,7 +393,8 @@ let validate_layout (program : S.program) =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Require _ -> true
-        | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> false)
+        | S.Purpose _ | S.Params _ | S.Binding _
+        | S.Require_always_accept _ -> false)
       program
   in
   match requires with

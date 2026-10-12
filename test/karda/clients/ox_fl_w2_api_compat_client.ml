@@ -42,12 +42,15 @@ let (_ :
       Compile.compile_outcome) =
   Surface.compile_vector_sc_legs
 
+(* R4P1K capability flip (KRD-29): the deployment sidecar option joined
+       compile_auto — this pin names the new exact installed type. *)
 let (_ :
       ?name:string ->
       ?path:string ->
       ?fc01_specialization:Fc01_live.specialization ->
       ?fc05_specialization:Fc05_live.specialization ->
       ?residual_mode:Arts.residual_mode ->
+      ?params_sidecar:string * string ->
       string ->
       Compile.compile_outcome) =
   Surface.compile_auto
@@ -76,6 +79,7 @@ let (_ :
       ?fc01_specialization:Fc01_live.specialization ->
       ?fc05_specialization:Fc05_live.specialization ->
       ?residual_mode:Arts.residual_mode ->
+      ?params_sidecar:string * string ->
       string ->
       Compile.compile_outcome) =
   Surface.compile_without_header

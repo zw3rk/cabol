@@ -410,7 +410,9 @@ let checked_binding_names checked =
     (function
       | Typed.Checked_binding binding ->
           Some binding.Typed.source_binding.Syntax.node.Syntax.name.Syntax.node
-      | Typed.Checked_require _ | Typed.Checked_require_always_accept _ -> None)
+      | Typed.Checked_require _
+      | Typed.Checked_require_always_accept _
+      | Typed.Checked_params _ -> None)
     checked
 
 let check_source_checked_provenance () =

@@ -116,6 +116,14 @@ type statement =
   | Purpose of Cabol_kernel.Script_context.purpose located
       (** Optional first-line header [purpose: certifying] (GEN-10). Values
           are the six Plutus V3 purposes. Not an FC00/FC04/FC05 name. *)
+  | Params of string located list
+      (** KRD-29 parameter block, ``params:`fee`minimum``: declared
+          script-parameter names in declaration order (SUB-PARAM-1 leading
+          binders; values come only from the deployment sidecar at compile
+          time). The backtick symbol vector mirrors the locked surface's
+          [imports:] idiom; ``params:[a; b]`` keeps parsing as an ordinary
+          binding. Name law (duplicates, reserved [ctx], binding collisions,
+          at most one block) is {!Typed.check_program}'s. *)
   | Binding of binding
   | Require of require
   | Require_always_accept of string located
@@ -151,3 +159,15 @@ val source_purpose_name : Cabol_kernel.Script_context.purpose -> string
     [None]. *)
 val declared_purpose :
   program -> (Cabol_kernel.Script_context.purpose * span) option
+
+(** The KRD-29 parameter block when the program declares one: located names in
+    declaration order. Returns the FIRST block; the at-most-one law is
+    enforced by {!Typed.check_program} (and by {!declared_params_exn} for
+    routes that skip the checker). *)
+val declared_params : program -> string located list option
+
+(** [declared_params] with the duplicate-block law hard-enforced: raises
+    [Invalid_argument] naming KARD-E2007 on a second [params:] block, so a
+    route that never runs the checker cannot silently compile only the first
+    block's parameters. *)
+val declared_params_exn : program -> string located list

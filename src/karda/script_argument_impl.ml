@@ -843,7 +843,7 @@ let program_argument_projections (program : S.program) :
       match statement.S.node with
       | S.Binding binding -> argument_projections binding.S.value
       | S.Require require -> argument_projections require.S.predicate
-      | S.Purpose _ | S.Require_always_accept _ -> [])
+      | S.Purpose _ | S.Params _ | S.Require_always_accept _ -> [])
       (* the enrolled policy reads nothing, so it demands no argument field *)
     program
 
@@ -1003,7 +1003,8 @@ let recognise_legs (program : S.program) : leg list =
       (fun (statement : S.statement S.located) ->
         match statement.S.node with
         | S.Binding binding -> Some (binding.S.name.S.node, binding.S.value)
-        | S.Purpose _ | S.Require _ | S.Require_always_accept _ -> None)
+        | S.Purpose _ | S.Params _ | S.Require _
+        | S.Require_always_accept _ -> None)
       program
   in
   let fuel = List.length env + 1 in

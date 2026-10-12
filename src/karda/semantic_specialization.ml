@@ -12,7 +12,7 @@ let terminal_require checked =
   | T.Checked_require require :: rest
     when List.for_all
            (function
-             | T.Checked_binding _ -> true
+             | T.Checked_binding _ | T.Checked_params _ -> true
              | T.Checked_require _ | T.Checked_require_always_accept _ -> false)
            rest ->
       Some
@@ -431,7 +431,7 @@ let program_mentions_projection path (program : S.program) =
       match statement.S.node with
       | S.Binding binding -> expr_mentions_projection path binding.S.value
       | S.Require require -> expr_mentions_projection path require.S.predicate
-      | S.Purpose _ | S.Require_always_accept _ -> false)
+      | S.Purpose _ | S.Params _ | S.Require_always_accept _ -> false)
     program
 
 let syn_binding_count (program : S.program) =
@@ -559,6 +559,7 @@ let rec normalize_expr aliases (expression : T.checked_expr) =
         T.Checked_arith
           (op, normalize_expr aliases left, normalize_expr aliases right)
     | T.Checked_value_view _ -> expression.T.form
+    | T.Checked_param _ -> expression.T.form
     | T.Checked_boolean_and (left, right) ->
         T.Checked_boolean_and
           (normalize_expr aliases left, normalize_expr aliases right)
@@ -601,5 +602,8 @@ let normalize_checked route checked =
                           predicate = normalize_expr recognized.aliases require.T.predicate }
                   | T.Checked_require_always_accept _ as statement ->
                       (* the enrolled policy carries no expression to rename *)
+                      statement
+                  | T.Checked_params _ as statement ->
+                      (* the parameter block carries no expression to rename *)
                       statement)
                 ordered))

@@ -110,6 +110,19 @@ type require = { message : string located; predicate : expr located }
 type statement =
   | Purpose of Cabol_kernel.Script_context.purpose located
       (** Optional first-line header [purpose: certifying] (GEN-10). *)
+  | Params of string located list
+      (** KRD-29 parameter block: ``params:`fee`minimum`` — a backtick symbol
+          vector of DECLARED script-parameter names in declaration order
+          (SUB-PARAM-1: leading binders whose values come only from the
+          deployment sidecar at compile time, never from source text). The
+          backtick form is deliberate: ``params:[a; b]`` has always parsed as
+          an ordinary binding of the name [params] to an array literal, so the
+          block is spelled with the locked surface's symbol-vector idiom
+          ([imports:`PlutusV3`VestingDatumV1;]) — the one spelling that is
+          purely additive on this grammar. Untyped names: the declared value
+          is raw Plutus Data from the sidecar; the consuming route states the
+          consumption width (an integer bound reads it through unIData and
+          rejects fail-closed on any other Data). *)
   | Binding of binding
   | Require of require
   | Require_always_accept of string located
@@ -127,6 +140,19 @@ let declared_purpose (program : program) =
   match program with
   | { node = Purpose purpose; span } :: _ -> Some (purpose.node, span)
   | _ -> None
+
+(** The KRD-29 parameter block when the program declares one: the located
+    names in declaration order. At most one block is legal — the
+    duplicate-block law (KARD-E2007) is {!Typed.check_program}'s, so callers
+    here get the FIRST block and must not treat a second as absent; routes
+    that never run the checker take [declared_params_exn] instead. *)
+let declared_params (program : program) : string located list option =
+  let rec find = function
+    | [] -> None
+    | { node = Params names; _ } :: _ -> Some names
+    | _ :: rest -> find rest
+  in
+  find program
 
 (** Array literals may contain scalar literals and names for scalar bindings.
     The parser can still reject two visibly different literal kinds, but a
@@ -923,6 +949,57 @@ let parse_require_always_accept_line ~line_no line =
 let purpose_expected =
   "purpose must be spending, minting, certifying, rewarding, voting, or proposing"
 
+(* KRD-29 parameter block: one line, ``params:`fee`minimum``. The backtick
+   symbol vector is the additive spelling — ``params:[a; b]`` has always been
+   an ordinary binding (name [params], array-literal value), so the block
+   dispatches only when the character after ``params:`` is a backtick and
+   every existing binding keeps its exact parse. Shape law here; name law
+   (duplicates, the reserved [ctx], binding collisions) is typing's. *)
+let parse_params_line ~line_no line =
+  match lex ~line_no line with
+  | Error _ as e -> e
+  | Ok tokens ->
+      let p = { line_no; tokens = Array.of_list tokens; index = 0 } in
+      let () =
+        match current p with
+        | Some { kind = Ident "params"; _ } -> ignore (take p)
+        | _ -> ()
+      in
+      (match expect p Colon "expected `:` after `params`" with
+       | Error _ as e -> e
+       | Ok _ -> (
+           match expect p Backtick
+                   "expected a backtick symbol vector: params:`fee`minimum" with
+           | Error _ as e -> e
+           | Ok _ -> (
+               let rec names acc =
+                 match current p with
+                 | Some { kind = Ident name; first; last; _ } ->
+                     ignore (take p);
+                     let located_name = located p name first last in
+                     if at p Backtick then begin
+                       ignore (take p);
+                       names (located_name :: acc)
+                     end
+                     else Ok (List.rev (located_name :: acc))
+                 | Some _ ->
+                     parse_fail p
+                       "a parameter block is a backtick symbol vector of names: \
+                        params:`fee`minimum"
+                 | None ->
+                     parse_fail p
+                       "expected a parameter name after `` ` ``"
+               in
+               match names [] with
+               | Error _ as e -> e
+               | Ok [] ->
+                   parse_fail p
+                     "the parameter block must declare at least one parameter name"
+               | Ok names ->
+                   if current p <> None then
+                     parse_fail p "unexpected text after the parameter block"
+                   else Ok (Params names))))
+
 let parse_purpose_line ~line_no line =
   match lex ~line_no line with
   | Error _ as e -> e
@@ -961,6 +1038,29 @@ let starts_with_keyword ~line ~first keyword =
   && String.sub line first n = keyword
   && (first + n = String.length line || not (is_ident_char line.[first + n]))
 
+(* KRD-29: the line is the parameter BLOCK only when the token after
+   ``params:`` is a backtick — ``params:`fee`minimum``. Any other text after
+   ``params:`` (``params: [1; 2]``, ``params: xs``) keeps the binding parser's
+   exact historical behavior, including its errors. *)
+let starts_with_params_block ~line ~first =
+  starts_with_keyword ~line ~first "params"
+  && (let n = String.length line in
+      (* Skip the "params" keyword itself, whitespace, the colon, whitespace;
+         a backtick there makes it the block. *)
+      let rec skip i =
+        if i >= n then None
+        else
+          match line.[i] with
+          | ' ' | '\t' | '\r' -> skip (i + 1)
+          | c -> Some (i, c)
+      in
+      match skip (first + String.length "params") with
+      | Some (colon_i, ':') -> (
+          match skip (colon_i + 1) with
+          | Some (_, '`') -> true
+          | _ -> false)
+      | _ -> false)
+
 let parse source =
   Compile_stage_probe.emit Canonical_parse;
   let lines = String.split_on_char '\n' source in
@@ -994,6 +1094,8 @@ let parse source =
               parse_require_always_accept_line ~line_no line
             else if starts_with_keyword ~line ~first "require" then
               parse_require_line ~line_no line
+            else if starts_with_params_block ~line ~first then
+              parse_params_line ~line_no line
             else parse_binding_line ~line_no line
           in
           (match parsed with
@@ -1031,6 +1133,13 @@ let parse source =
                  | Purpose p ->
                      { start_pos = position ~line:line_no ~column:(first + 1);
                        end_pos = p.span.end_pos }
+                 | Params names ->
+                     { start_pos = position ~line:line_no ~column:(first + 1);
+                       end_pos =
+                         (match List.rev names with
+                          | last :: _ -> last.span.end_pos
+                          | [] ->
+                              position ~line:line_no ~column:(first + 1)) }
                  | Binding b -> { start_pos = b.name.span.start_pos;
                                   end_pos = b.value.span.end_pos }
                  | Require r -> { start_pos =
@@ -1042,7 +1151,8 @@ let parse source =
                loop (line_no + 1) (s :: acc)
                  (match statement with
                   | Binding b -> b.name.node :: names
-                  | Purpose _ | Require _ | Require_always_accept _ -> names) rest))
+                  | Purpose _ | Params _ | Require _ | Require_always_accept _ ->
+                      names) rest))
   in loop 1 [] [] lines
 
 let escape_string value =
@@ -1306,6 +1416,27 @@ let serialize program =
     | statement :: rest ->
         (match statement.node with
          | Purpose _ -> validate_program names rest
+         | Params parameter_names ->
+             if parameter_names = [] then
+               invalid_shape "the parameter block must declare at least one name";
+             List.iter
+               (fun ({ node = name; span = _ } : string located) ->
+                 validate_identifier "parameter names" name;
+                 if name = "ctx" then
+                   invalid_shape
+                     "`ctx` is the entry context binder: parameter names must \
+                      not be `ctx`")
+               parameter_names;
+             let rec seen = function
+               | [] -> ()
+               | { node = name; span = _ } :: tail ->
+                   if List.exists (fun ({ node = n; _ } : string located) -> n = name) tail then
+                     invalid_shape
+                       (Printf.sprintf "duplicate parameter name `%s`" name);
+                   seen tail
+             in
+             seen parameter_names;
+             validate_program names rest
          | Binding { name; value } ->
              validate_binding_name name.node;
              if List.mem name.node names then
@@ -1328,6 +1459,8 @@ let serialize program =
   List.map (fun statement ->
     match statement.node with
     | Purpose p -> "purpose: " ^ source_purpose_name p.node
+    | Params names ->
+        "params:`" ^ String.concat "`" (List.map (fun n -> n.node) names)
     | Binding b -> b.name.node ^ ": " ^ serialize_expr b.value
     | Require r -> "require[" ^ Printf.sprintf "\"%s\"" (escape_string r.message.node)
                    ^ "] " ^ serialize_expr r.predicate
@@ -1348,3 +1481,25 @@ let string_of_span s = Printf.sprintf "%s-%s" (string_of_position s.start_pos)
     (string_of_position s.end_pos)
 let string_of_parse_error e = Printf.sprintf "karda syntax %s: %s"
     (string_of_span e.span) e.message
+
+(** [declared_params] with the duplicate-block law enforced: a second
+    [params:] block is a hard [Invalid_argument] naming the law, so a route
+    that skips the checker can never silently compile only the first block. *)
+let declared_params_exn (program : program) : string located list =
+  let blocks =
+    List.filter_map
+      (fun (statement : statement located) ->
+        match statement.node with
+        | Params names -> Some names
+        | _ -> None)
+      program
+  in
+  match blocks with
+  | [] -> []
+  | [ names ] -> names
+  | _ :: second :: _ ->
+      invalid_arg
+        (Printf.sprintf
+           "karda syntax %s: duplicate `params:` block; a program declares at \
+            most one parameter block (KARD-E2007)"
+           (string_of_span (List.hd second).span))

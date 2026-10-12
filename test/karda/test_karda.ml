@@ -436,7 +436,8 @@ let semantic_program (program : KS.program) =
       match statement.node with
       | KS.Binding binding ->
           (binding.name.node, semantic_expr binding.value)
-      | KS.Purpose _ | KS.Require _ | KS.Require_always_accept _ ->
+      | KS.Purpose _ | KS.Params _ | KS.Require _
+      | KS.Require_always_accept _ ->
           assert_failure "unexpected require in legacy semantic test")
     program
 
@@ -6868,7 +6869,8 @@ let test_k1e_public_fc05_surface_and_plan _ =
       (function
         | Karda.Typed.Checked_binding binding -> binding.source_binding.node.name.node
         | Karda.Typed.Checked_require _ -> "require"
-        | Karda.Typed.Checked_require_always_accept _ -> "require-always-accept")
+        | Karda.Typed.Checked_require_always_accept _ -> "require-always-accept"
+        | Karda.Typed.Checked_params _ -> "params")
       checked
   in
   assert_equal

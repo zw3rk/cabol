@@ -29,6 +29,7 @@ let usage () =
     \    --compact-out COMPACT --map MAP --fingerprint FP --blueprint BP\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
+    \    [--params SIDECAR]\n\
     \    [--mode residual|fixture-residual]\n\
     \    [--flagship fc05]  (optional catalog overlay; not required for compile)\n\
     \  karda check FILE\n\
@@ -36,6 +37,11 @@ let usage () =
     \  (--mode selects the vector-route artifact honesty stamp; it must agree\n\
     \   with the source's own `MODE RESIDUAL|MODE FIXTURE-RESIDUAL` directive\n\
     \   line and is not accepted with --flagship)\n\
+    \  (--params values the source's declared script parameters\n\
+    \   params:`name... from the deployment sidecar JSON\n\
+    \   {\"params\":[{\"name\":\"...\",\"data\":\"<cbor hex>\"}]} at compile\n\
+    \   time (applied instance, hash-after-apply); without it a declared\n\
+    \   block compiles as the curried AUDIT form, which is not deployable)\n\
     \  karda eval FILE\n\
     \    (exit 0 = accept under teaching ScriptContext fixture,\n\
     \     1 = reject or error, 3 = no truthful fixture / unsupported)\n\
@@ -596,6 +602,13 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
       prerr_endline (Printf.sprintf "karda: cannot read %s: %s" profile.source message);
       2
   | Ok source ->
+      if Surface.source_declares_params source then (
+        prerr_endline
+          "karda: public compile cannot publish a source with declared script \
+           parameters: this profile accepts no --params sidecar, and the \
+           unapplied audit form is not deployable (SUB-PARAM-1)";
+        2)
+      else
       let outcome =
         without_compiler_chatter (fun () ->
             Surface.compile_located_for_output ~path:profile.source
@@ -691,6 +704,7 @@ let parse_and_compile ~(path : string)
     fold; the host only reads row lovelace amounts. A parse error prints a
     located message and exits non-zero. *)
 let cmd_compile ?(requested_flagship : string option)
+    ?(params_sidecar : (string * string) option)
     (path : string) (out_opt : string option)
     (map_output : string option)
     (fc01_specialization : Fc01_live.specialization option)
@@ -720,7 +734,7 @@ let cmd_compile ?(requested_flagship : string option)
      stays probe-only on FC01/FC03. *)
   let compile_for_cli () =
     Surface.compile_auto ~path ?fc01_specialization ?fc05_specialization
-      ?residual_mode src
+      ?residual_mode ?params_sidecar src
   in
   (* RT-K2: a requested flagship that the source does not own is never
      silent. compile proceeds (GEN-8 contract: the overlay is probe-only),
@@ -835,6 +849,11 @@ let cmd_check (path : string) ~family_diagnostic : int =
                     1
                 | Some _ ->
                     print_endline (Printf.sprintf "ok: %s" path);
+                    (* Warnings (e.g. the KRD-29 BE-PARAM-AUDIT
+                       not-deployable warning on a declared parameter block)
+                       are honest output, not silence material. Errors never
+                       reach here. *)
+                    print_diagnostics out.diagnostics;
                     0)
 
 (** [karda eval FILE] — compile, then evaluate with a teaching ScriptContext
@@ -848,6 +867,17 @@ let cmd_eval (path : string) : int =
   match read_file path with
   | Error message -> unreadable_file path message
   | Ok src ->
+  (* KRD-29 honesty: the teaching-fixture evaluator cannot value declared
+     script parameters (there is no sidecar input), and the unapplied audit
+     form establishes no business decision. *)
+  if Surface.source_declares_params src then begin
+    prerr_endline
+      "karda eval: the source declares script parameters (params:`...); \
+       parameters are valued only by a deployment sidecar at compile time \
+       (karda compile --params <sidecar.json>), so eval refuses (exit 3)";
+    3
+  end
+  else
   match parse_and_compile ~path src with
   | None -> 1
   | Some out ->
@@ -905,6 +935,16 @@ let cmd_cost (path : string) : int =
   match read_file path with
   | Error message -> unreadable_file path message
   | Ok src ->
+  (* KRD-29 honesty, as [cmd_eval]: no sidecar input, no valued parameters,
+     no truthful cost. *)
+  if Surface.source_declares_params src then begin
+    prerr_endline
+      "karda cost: the source declares script parameters (params:`...); \
+       parameters are valued only by a deployment sidecar at compile time \
+       (karda compile --params <sidecar.json>), so cost refuses (exit 3)";
+    3
+  end
+  else
   match parse_and_compile ~path src with
   | None -> 1
   | Some out ->
@@ -1006,7 +1046,8 @@ let cmd_general_plan command path =
 let parse_legacy_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
      Fc05_live.specialization option *
-     Cabol_backend.Backend_artifacts.residual_mode option, string) result =
+     Cabol_backend.Backend_artifacts.residual_mode option * string option,
+     string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
     | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
@@ -1028,7 +1069,7 @@ let parse_legacy_compile_args (args : string list) :
              "karda compile: --mode expects residual or fixture-residual, got %S"
              value)
   in
-  let rec loop path out map_output beneficiary minimum deadline mode = function
+  let rec loop path out map_output beneficiary minimum deadline mode sidecar = function
     | [] ->
         (match path with
          | None -> Error "karda compile: missing FILE"
@@ -1040,7 +1081,7 @@ let parse_legacy_compile_args (args : string list) :
               | Error _ as error -> error
               | Ok () ->
                   (match beneficiary, minimum, deadline with
-                   | None, None, None -> Ok (p, out, map_output, None, None, mode)
+                   | None, None, None -> Ok (p, out, map_output, None, None, mode, sidecar)
                    | Some beneficiary, Some minimum, Some deadline ->
                        if beneficiary = "" then
                          Error "karda compile: --beneficiary requires a nonempty PKH"
@@ -1048,7 +1089,7 @@ let parse_legacy_compile_args (args : string list) :
                          Ok (p, out, map_output,
                              Some { Fc01_live.beneficiary =
                                        Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
-                                   minimum; deadline }, None, mode)
+                                   minimum; deadline }, None, mode, sidecar)
                    | _ ->
                        Error
                          "karda compile: --beneficiary, --minimum, and --deadline \
@@ -1056,7 +1097,9 @@ let parse_legacy_compile_args (args : string list) :
     | "-o" :: out_path :: rest ->
         if is_flag out_path then missing_value "-o"
         else if out <> None then Error "karda compile: duplicate -o"
-        else loop path (Some out_path) map_output beneficiary minimum deadline mode rest
+        else
+          loop path (Some out_path) map_output beneficiary minimum deadline mode
+            sidecar rest
     | "-o" :: [] -> Error "karda compile: -o requires an argument"
     | "--map-output" :: [] -> missing_value "--map-output"
     | "--map-output" :: value :: rest ->
@@ -1065,7 +1108,8 @@ let parse_legacy_compile_args (args : string list) :
         else if map_output <> None then
           Error "karda compile: duplicate --map-output"
         else
-          loop path out (Some value) beneficiary minimum deadline mode rest
+          loop path out (Some value) beneficiary minimum deadline mode sidecar
+            rest
     | "--mode" :: [] -> missing_value "--mode"
     | "--mode" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
@@ -1074,14 +1118,26 @@ let parse_legacy_compile_args (args : string list) :
         else
           (match parse_mode value with
            | Error _ as error -> error
-           | Ok mode -> loop path out map_output beneficiary minimum deadline mode rest)
+           | Ok mode ->
+               loop path out map_output beneficiary minimum deadline mode
+                 sidecar rest)
+    | "--params" :: [] -> missing_value "--params"
+    | "--params" :: value :: rest ->
+        if String.length value > 0 && value.[0] = '-' then
+          missing_value "--params"
+        else if sidecar <> None then Error "karda compile: duplicate --params"
+        else if value = "" then
+          Error "karda compile: --params requires a nonempty path"
+        else loop path out map_output beneficiary minimum deadline mode (Some value) rest
     | "--beneficiary" :: [] -> missing_value "--beneficiary"
     | "--beneficiary" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
           missing_value "--beneficiary"
         else if beneficiary <> None then
           Error "karda compile: duplicate --beneficiary"
-        else loop path out map_output (Some value) minimum deadline mode rest
+        else
+          loop path out map_output (Some value) minimum deadline mode sidecar
+            rest
     | "--minimum" :: [] -> missing_value "--minimum"
     | "--minimum" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
@@ -1090,7 +1146,9 @@ let parse_legacy_compile_args (args : string list) :
         else
           (match parse_z "--minimum" value with
            | Error _ as error -> error
-           | Ok value -> loop path out map_output beneficiary (Some value) deadline mode rest)
+           | Ok value ->
+               loop path out map_output beneficiary (Some value) deadline mode
+                 sidecar rest)
     | "--deadline" :: [] -> missing_value "--deadline"
     | "--deadline" :: value :: rest ->
         if String.length value >= 2 && String.sub value 0 2 = "--" then
@@ -1099,14 +1157,18 @@ let parse_legacy_compile_args (args : string list) :
         else
           (match parse_z "--deadline" value with
            | Error _ as error -> error
-           | Ok value -> loop path out map_output beneficiary minimum (Some value) mode rest)
+           | Ok value ->
+               loop path out map_output beneficiary minimum (Some value) mode
+                 sidecar rest)
     | flag :: _ when String.length flag > 0 && flag.[0] = '-' ->
         Error (Printf.sprintf "karda compile: unknown flag %S" flag)
     | file :: rest ->
         if path <> None then Error "karda compile: unexpected extra argument"
-        else loop (Some file) out map_output beneficiary minimum deadline mode rest
+        else
+          loop (Some file) out map_output beneficiary minimum deadline mode
+            sidecar rest
   in
-  loop None None None None None None None args
+  loop None None None None None None None None args
 
 (** Parse the [--flagship] compile grammar. Called only when the exact
     [--flagship] token is present. Compile always uses public
@@ -1121,7 +1183,7 @@ let parse_legacy_compile_args (args : string list) :
 let parse_fc05_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
      Fc05_live.specialization option * Cabol_backend.Backend_artifacts.residual_mode
-     option, string) result =
+     option * string option, string) result =
   let parse_z flag value =
     try Ok (Z.of_string value) with
     | _ -> Error (Printf.sprintf "karda compile: %s expects an integer, got %S"
@@ -1153,7 +1215,7 @@ let parse_fc05_compile_args (args : string list) :
                         (* Optional overlay: --flagship fc05 without factory
                            flags compiles via Surface.compile_auto. The source
                            owns the policy. *)
-                        Ok (p, out, map_output, None, None, None)
+                        Ok (p, out, map_output, None, None, None, None)
                     | Some beneficiary, Some custodian, Some minimum, Some deadline ->
                         (* GEN-8: still compile_auto. The specialization is an
                            overlay used only when the source itself classifies
@@ -1169,7 +1231,7 @@ let parse_fc05_compile_args (args : string list) :
                                         Cabol_kernel.Types.Pub_key_hash.of_string beneficiary;
                                     custodian =
                                       Cabol_kernel.Types.Pub_key_hash.of_string custodian;
-                                    minimum; deadline }, None)
+                                    minimum; deadline }, None, None)
                     | _ ->
                         Error
                           "karda compile: --flagship fc05 requires --beneficiary, \
@@ -1188,6 +1250,10 @@ let parse_fc05_compile_args (args : string list) :
         Error
           "karda compile: --mode is not accepted with --flagship fc05; the FC05 \
            route fixes its own residual stamp"
+    | "--params" :: _ ->
+        Error
+          "karda compile: --params is not accepted with --flagship fc05; the \
+           flagship overlay route cannot carry a deployment sidecar"
     | "--flagship" :: [] -> missing_value "--flagship"
     | "--flagship" :: value :: rest ->
         if is_flag value then missing_value "--flagship"
@@ -1244,9 +1310,9 @@ let has_effective_flagship_option (args : string list) : bool =
     | [] -> false
     | "--flagship" :: _ -> true
     | ( "-o" | "--map-output" | "--beneficiary" | "--minimum" | "--deadline"
-      | "--mode" | "--custodian" ) :: [] -> false
+      | "--mode" | "--custodian" | "--params" ) :: [] -> false
     | ( "-o" | "--map-output" | "--beneficiary" | "--minimum" | "--deadline"
-      | "--mode" | "--custodian" ) :: _ :: rest ->
+      | "--mode" | "--custodian" | "--params" ) :: _ :: rest ->
         scan rest
     | _ :: rest -> scan rest
   in
@@ -1255,7 +1321,8 @@ let has_effective_flagship_option (args : string list) : bool =
 let parse_compile_args (args : string list) :
     (string * string option * string option * Fc01_live.specialization option *
      Fc05_live.specialization option *
-     Cabol_backend.Backend_artifacts.residual_mode option, string) result =
+     Cabol_backend.Backend_artifacts.residual_mode option * string option,
+     string) result =
   if has_effective_flagship_option args then
     parse_fc05_compile_args args
   else
@@ -1293,7 +1360,8 @@ let main () =
               map_output,
               fc01_specialization,
               fc05_specialization,
-              residual_mode ) ->
+              residual_mode,
+              params_sidecar ) ->
             let rec find_flagship = function
               | "--flagship" :: value :: _ -> Some value
               | _ :: rest -> find_flagship rest
@@ -1302,9 +1370,23 @@ let main () =
             let requested_flagship =
               find_flagship (List.filter (fun t -> t <> "--family-diagnostic") rest)
             in
-            cmd_compile ?requested_flagship path out_opt map_output
-              fc01_specialization fc05_specialization residual_mode
-              ~family_diagnostic)
+            (match params_sidecar with
+             | None ->
+                 cmd_compile ?requested_flagship path out_opt map_output
+                   fc01_specialization fc05_specialization residual_mode
+                   ~family_diagnostic
+             | Some sidecar_path ->
+                 (match read_file sidecar_path with
+                  | Error message ->
+                      prerr_endline
+                        (Printf.sprintf "karda compile: cannot read --params %S: %s"
+                           sidecar_path message);
+                      1
+                  | Ok sidecar_text ->
+                      cmd_compile ?requested_flagship path out_opt map_output
+                        fc01_specialization fc05_specialization residual_mode
+                        ~params_sidecar:(sidecar_path, sidecar_text)
+                        ~family_diagnostic)))
   | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
       cmd_check path ~family_diagnostic:true
   | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false

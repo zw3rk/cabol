@@ -54,10 +54,17 @@ val compile_auto :
   ?fc01_specialization:Fc01_live.specialization ->
   ?fc05_specialization:Fc05_live.specialization ->
   ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?params_sidecar:string * string ->
   string ->
   Cabol_backend.Compile.compile_outcome
 (** Established installed entry: controlled refusals raise [Invalid_argument].
-    Deprecated for new diagnostic consumers — use {!compile_located}. *)
+    Deprecated for new diagnostic consumers — use {!compile_located}.
+    [params_sidecar ~(path, text)] (KRD-29) values the source's declared
+    script parameters from that deployment sidecar through the R4-P0
+    substrate (applied instance, hash-after-apply); without it a parameter
+    block compiles as the declared-unvalued AUDIT form (curried, warning,
+    not deployable). Sidecar law violations surface as BE-PARAM-* diagnostics
+    with no artifacts. *)
 
 val compile_located :
   ?name:string ->
@@ -117,8 +124,16 @@ val compile_without_header :
   ?fc01_specialization:Fc01_live.specialization ->
   ?fc05_specialization:Fc05_live.specialization ->
   ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?params_sidecar:string * string ->
   string ->
   Cabol_backend.Compile.compile_outcome
+
+(** Whether the source declares a KRD-29 parameter block (the honesty gate the
+    CLI verbs that cannot value parameters run: [eval] / [cost] / the public
+    compile profile refuse such sources rather than mis-reporting an audit
+    form). A parse failure is [false] — the source's own error surfaces on
+    its normal route. *)
+val source_declares_params : string -> bool
 
 val compile_minting_legs :
   path:string ->

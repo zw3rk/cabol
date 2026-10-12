@@ -41,6 +41,7 @@ type sexpr =
 
 type sstatement =
   | Purpose of string
+  | Params of string list
   | Binding of string * sexpr
   | Require of string * sexpr
   | Require_always_accept of string
@@ -97,6 +98,8 @@ let semantic_statement statement =
   | S.Binding { name; value } -> Binding (name.S.node, semantic value)
   | S.Require { message; predicate } -> Require (message.S.node, semantic predicate)
   | S.Require_always_accept message -> Require_always_accept message.S.node
+  | S.Params names ->
+      Params (List.map (fun (n : string S.located) -> n.S.node) names)
 
 let semantic_program program = List.map semantic_statement program
 
