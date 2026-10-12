@@ -30,12 +30,14 @@ R4-P1):
    register law (drafted centrally in R4-P1) will pin sidecar-only
    values, context-only identity; the substrate itself must not invent
    any identity derivation from parameters.
-4. **CLI verb**: an `apply-params` (or per the design review's exact
-   naming) entry on the substrate CLI: takes the compiled form + sidecar,
-   emits the applied artifact + envelope; refuses sidecars whose arity
-   mismatches the binder count (located); refuses unapplied-form
-   deployment per the design (if a deployment verb exists, it demands the
-   applied envelope).
+4. **The seam, not a standalone verb**: thread the sidecar through the
+   substrate compile path per design §3(i-a)/§4 items 1-2 (Backend_input
+   param fields, the leading-binder substitution pass, the envelope
+   params digest; malformed-sidecar and arity-mismatch refusals located).
+   The CLI flag exposure lands WITH the FE spellings in R4-P1 (no P0
+   producer of declared parameters exists to exercise end-to-end); the
+   standalone apply-over-saved-.uplc verb is a RECORDED NON-GOAL per
+   design §4 item 5 (no textual-UPLC parser in-tree).
 
 ## Method constraints
 
