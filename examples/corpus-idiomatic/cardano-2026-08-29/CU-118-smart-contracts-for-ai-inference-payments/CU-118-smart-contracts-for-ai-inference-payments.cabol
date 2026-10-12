@@ -124,6 +124,7 @@
       * the source would reject.
       *
 
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -223,7 +224,7 @@
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
       * TAG 1 on this group is the one purpose declaration
       * (LD-C3; CBL-04).
-          05 SPENDING-INFO     USAGE DATA TAG 1.
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
              10 SPENDING-REF   USAGE DATA TAG 0.
                 15 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 15 TX-INDEX    USAGE INTEGER.

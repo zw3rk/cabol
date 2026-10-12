@@ -131,6 +131,7 @@
        AUTHOR. "W5-CU-0162-CABOL".
        DATE-WRITTEN. "2026-09-29".
       *
+       SCRIPT-PURPOSE. PROPOSING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -182,7 +183,7 @@
       * ProposalProcedure] (PHASE8 wire facts); the source
       * ignores the proposal index (the `PProposingScript _ pp`
       * pattern, ConstitutionSorted.hs 248).
-          02 PROPOSING-INFO    USAGE DATA TAG 5.
+          02 PROPOSING-INFO    USAGE DATA TAG PROPOSING.
              03 FILLER         USAGE DATA. *> proposal index
              03 PROPOSAL       USAGE DATA TAG 0.
                 04 FILLER      USAGE DATA. *> deposit (lovelace)

@@ -113,6 +113,7 @@
       *     change (every Sell, Buy and script-credential-owner
       *     Cancel the source accepts rejects here).
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -156,7 +157,7 @@
           02 REDEEMER          USAGE DATA.
       * TradeAction = Sell Constr 0 | Buy Constr 1 | Cancel Constr 2
       * SpendingScript = Constr 1 [TxOutRef, Maybe TradeDatum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
