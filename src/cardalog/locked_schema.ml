@@ -797,10 +797,9 @@ let instantiate_fields (decl : constructor_decl) (expected : styp) :
 
 (* The imported relations whose meaning stays in the compiler in M1. M3
    empties this table family by family as library clauses take over;
-   `tx_signer/2` moved first, the rest follow. *)
+   signers and validity moved, the rest follow. *)
 let primitive_relations =
-  [ ("tx_validity_start", 2); ("tx_validity_end", 2);
-    ("tx_validity_strict_after", 1); ("tx_redeemer_constr", 1);
+  [ ("tx_redeemer_constr", 1);
     ("tx_output", 2); ("tx_output_value", 4); ("tx_output_lovelace", 2);
     ("tx_input_value", 4); ("tx_mint", 3); ("sum_output_asset", 4);
     ("sum_input_asset", 4); ("own_script_hash", 1);

@@ -22,8 +22,13 @@ let constr tag fields = U.Constr (Z.of_int tag, fields)
 let list items = U.DataList items
 
 let closed_finite t = constr 0 [ constr 1 [ i t ]; constr 1 [] ]
+let opened_finite t = constr 0 [ constr 1 [ i t ]; constr 0 [] ]
+let neg_inf = constr 0 [ constr 0 []; constr 1 [] ]
+let pos_inf = constr 0 [ constr 2 []; constr 1 [] ]
 
-let txinfo_raw signatories =
+let default_range = constr 0 [ closed_finite 1000; closed_finite 2000000 ]
+
+let txinfo_parts ~signatories ~range =
   let out =
     constr 0
       [ constr 0 [ constr 0 [ b alice ]; constr 1 [] ];
@@ -43,7 +48,7 @@ let txinfo_raw signatories =
       U.Map [];
       list [];
       U.Map [];
-      constr 0 [ closed_finite 1000; closed_finite 2000000 ];
+      range;
       list (List.map b signatories);
       U.Map [];
       U.Map [];
@@ -54,8 +59,13 @@ let txinfo_raw signatories =
       constr 1 [];
     ]
 
+let txinfo_raw signatories = txinfo_parts ~signatories ~range:default_range
+
 let context_raw signatories script_info =
   constr 0 [ txinfo_raw signatories; i 0; script_info ]
+
+let context_range ~signatories ~range script_info =
+  constr 0 [ txinfo_parts ~signatories ~range; i 0; script_info ]
 
 let any_purpose = context_raw
 
@@ -222,6 +232,127 @@ run(script_context(_TxInfo, _Redeemer, _)) :-
   in
   expect_check_refusal "CLOG-E3009" source
 
+(* {1 Validity} *)
+
+let validity_after deadline =
+  skeleton "run/1"
+  ^ Printf.sprintf
+      {|
+run(script_context(TxInfo, _Redeemer, _)) :-
+    tx_validity_start(TxInfo, From),
+    From >= %d.
+|}
+      deadline
+
+let validity_before deadline =
+  skeleton "run/1"
+  ^ Printf.sprintf
+      {|
+run(script_context(TxInfo, _Redeemer, _)) :-
+    tx_validity_end(TxInfo, To),
+    To <= %d.
+|}
+      deadline
+
+let strict_after fence =
+  skeleton "run/1"
+  ^ Printf.sprintf
+      {|
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    tx_validity_strict_after(%d).
+|}
+      fence
+
+let range_case label arts range expected =
+  assert_equal ~msg:label expected
+    (verdict_of_eval
+       (Eval.evaluate_validator_with_data arts
+          (context_range ~signatories:[ alice ] ~range (constr 1 []))))
+    ~printer:string_of_verdict
+
+let test_validity_closed_lower _ =
+  let arts = compile_source (validity_after 1000) in
+  range_case "at deadline" arts (constr 0 [ closed_finite 1000; closed_finite 2000000 ]) Accept;
+  range_case "too early" arts (constr 0 [ closed_finite 500; closed_finite 2000000 ]) Reject
+
+let test_validity_open_lower_adds_one _ =
+  (* An open lower bound excludes its instant: the endpoint is +1. *)
+  let arts = compile_source (validity_after 1000) in
+  range_case "open 999 reads 1000" arts
+    (constr 0 [ opened_finite 999; closed_finite 2000000 ]) Accept;
+  range_case "open 1000 reads 1001" arts
+    (constr 0 [ opened_finite 1000; closed_finite 2000000 ]) Accept;
+  let arts = compile_source (validity_after 1001) in
+  range_case "open 999 below 1001" arts
+    (constr 0 [ opened_finite 999; closed_finite 2000000 ]) Reject
+
+let test_validity_upper _ =
+  let arts = compile_source (validity_before 2000000) in
+  range_case "through upper" arts
+    (constr 0 [ closed_finite 1000; closed_finite 2000000 ]) Accept;
+  let arts = compile_source (validity_before 1500) in
+  range_case "past upper" arts
+    (constr 0 [ closed_finite 1000; closed_finite 2000000 ]) Reject
+
+let test_validity_open_upper_subtracts_one _ =
+  let arts = compile_source (validity_before 2000) in
+  range_case "open 2001 reads 2000" arts
+    (constr 0 [ closed_finite 1000; opened_finite 2001 ]) Accept;
+  range_case "open 2000 reads 1999" arts
+    (constr 0 [ closed_finite 1000; opened_finite 2000 ]) Accept;
+  let arts = compile_source (validity_before 1999) in
+  range_case "open 2001 above 1999" arts
+    (constr 0 [ closed_finite 1000; opened_finite 2001 ]) Reject
+
+let test_validity_infinite_bounds_have_no_row _ =
+  let arts = compile_source (validity_after 0) in
+  range_case "infinite lower" arts
+    (constr 0 [ neg_inf; closed_finite 2000000 ]) Reject;
+  let arts = compile_source (validity_before 999999999) in
+  range_case "infinite upper" arts
+    (constr 0 [ closed_finite 1000; pos_inf ]) Reject
+
+let test_validity_malformed_range_rejects _ =
+  let arts = compile_source (validity_after 0) in
+  range_case "bad tag" arts (constr 99 []) Reject;
+  range_case "non-constr" arts (i 5) Reject
+
+let test_strict_after _ =
+  let arts = compile_source (strict_after 999) in
+  range_case "999 before 1000" arts default_range Accept;
+  let arts = compile_source (strict_after 1000) in
+  range_case "1000 not before 1000" arts default_range Reject;
+  range_case "1000 before open-1000 (1001)" arts
+    (constr 0 [ opened_finite 1000; closed_finite 2000000 ]) Accept;
+  range_case "infinite lower" arts (constr 0 [ neg_inf; closed_finite 2000000 ]) Reject
+
+let test_arithmetic_direct _ =
+  let source =
+    skeleton "run/1"
+    ^ {|
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    int_add(40, 2, Sum),
+    int_sub(Sum, 1, Diff),
+    Diff >= 41.
+|}
+  in
+  check_ok source;
+  let arts = compile_source source in
+  assert_equal ~msg:"40+2-1 >= 41" Accept
+    (verdict_of_eval
+       (Eval.evaluate_validator_with_data arts (any_purpose [] (constr 1 []))))
+    ~printer:string_of_verdict
+
+let test_arithmetic_needs_bound_operands _ =
+  let source =
+    skeleton "run/1"
+    ^ {|
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    int_add(A, 1, _C).
+|}
+  in
+  expect_check_refusal "CLOG-E3009" source
+
 let suite =
   "epf1-m3" >::: [
       "signers search present" >:: test_signers_search_present;
@@ -233,6 +364,15 @@ let suite =
       "signers member primitive direct" >:: test_signers_member_primitive_direct;
       "signers member wrong collection type" >:: test_signers_member_wrong_collection_type;
       "signers projector needs bound tx" >:: test_signers_projector_needs_bound_tx;
+      "validity closed lower" >:: test_validity_closed_lower;
+      "validity open lower adds one" >:: test_validity_open_lower_adds_one;
+      "validity upper" >:: test_validity_upper;
+      "validity open upper subtracts one" >:: test_validity_open_upper_subtracts_one;
+      "validity infinite bounds have no row" >:: test_validity_infinite_bounds_have_no_row;
+      "validity malformed range rejects" >:: test_validity_malformed_range_rejects;
+      "strict after" >:: test_strict_after;
+      "arithmetic direct" >:: test_arithmetic_direct;
+      "arithmetic needs bound operands" >:: test_arithmetic_needs_bound_operands;
     ]
 
 let () = run_test_tt_main suite

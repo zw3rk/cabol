@@ -338,16 +338,10 @@ let out_unify scope (span : Builder.span) (loc : Syntax.span) bound
               (Builder.value span (C.VByteString bytes))
               ~then_ ~else_:(false_term span))
 
-(* TxInfo field indices on the V3 ledger. The head binds TxInfo opaque;
-   relations that read its fields validate the envelope once, here. *)
-let txinfo_constr_tag = 0
-let txinfo_arity = 16
-let txinfo_valid_range = 7
-let txinfo_signatories = 8
-
-let with_txinfo_fields scope (span : Builder.span) tx_term k =
-  decode_constr scope span ~scrutinee:tx_term ~index:txinfo_constr_tag
-    ~arity:txinfo_arity k
+(* The context parameter. Primitives that read the redeemer, the
+   script info, or the transaction (rather than a head-bound variable)
+   project it here. *)
+let context_var = "ctx"
 
 (* Pseudo-lambda recursion (as in the residual fragments): CPS passes
    recognize the fix/lambda binding syntax structurally, so the chain
@@ -423,92 +417,6 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
            "cannot lower: primitive `%s/2` needs a (collection in, element out) signature"
            name)
 
-let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
-    (builtin : Locked_primitive.builtin) name arity args
-    (signature : Locked_core.signature) k =
-  match builtin with
-  | Locked_primitive.List_member when arity = 2 ->
-      lower_list_member scope span loc bound name args signature k
-  | _ ->
-      lower_error loc
-        (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"
-           (Locked_primitive.to_string builtin))
-
-(* Dispatch a closure boolean: Constr 1 (closed) runs [closed],
-   Constr 0 (open) runs [opened], anything else is false. Both shapes
-   are checked exact (no fields). *)
-let dispatch_closure scope (span : Builder.span) closure ~closed ~opened =
-  let false_ = false_term span in
-  with_prim scope span C.PUnConstrData [ closure ] (fun pair ->
-      with_prim scope span C.PFstPair [ pair ] (fun tag ->
-          with_prim scope span C.PEq [ tag; Builder.int span 1 ] (fun is_closed ->
-              let* closed_term =
-                decode_constr scope span ~scrutinee:closure ~index:1 ~arity:0
-                  (fun _ -> closed ())
-              in
-              let* opened_term =
-                with_prim scope span C.PEq [ tag; Builder.int span 0 ] (fun is_open ->
-                    let* opened_checked =
-                      decode_constr scope span ~scrutinee:closure ~index:0 ~arity:0
-                        (fun _ -> opened ())
-                    in
-                    Ok (Builder.if_ span is_open opened_checked false_))
-              in
-              Ok (Builder.if_ span is_closed closed_term opened_term))))
-
-(* Project the effective lower endpoint of the validity interval:
-   a closed finite bound is the bound, an open one the bound plus one
-   millisecond; an infinite lower bound has no row (false). *)
-let with_effective_lower scope (span : Builder.span) tx_term k =
-  let false_ = false_term span in
-  with_txinfo_fields scope span tx_term (fun fields ->
-      let range = List.nth fields txinfo_valid_range in
-      decode_constr scope span ~scrutinee:range ~index:0 ~arity:2 (function
-        | [ lower; _upper ] ->
-            decode_constr scope span ~scrutinee:lower ~index:0 ~arity:2 (function
-              | [ extended; closure ] ->
-                  (* Only Finite (tag 1, one field) rows; NegInf and
-                     PosInf have other tags and fail the exact check. *)
-                  decode_constr scope span ~scrutinee:extended ~index:1 ~arity:1
-                    (function
-                    | [ instant_data ] ->
-                        with_prim scope span C.PUnIData [ instant_data ]
-                          (fun instant ->
-                            dispatch_closure scope span closure
-                              ~closed:(fun () -> k instant)
-                              ~opened:(fun () ->
-                                with_prim scope span C.PAdd
-                                  [ instant; Builder.int span 1 ]
-                                  k))
-                    | _ -> Ok false_)
-              | _ -> Ok false_)
-        | _ -> Ok false_))
-
-(* The effective upper endpoint: a closed finite bound is the bound,
-   an open one the bound minus one; an infinite upper bound has no row. *)
-let with_effective_upper scope (span : Builder.span) tx_term k =
-  let false_ = false_term span in
-  with_txinfo_fields scope span tx_term (fun fields ->
-      let range = List.nth fields txinfo_valid_range in
-      decode_constr scope span ~scrutinee:range ~index:0 ~arity:2 (function
-        | [ _lower; upper ] ->
-            decode_constr scope span ~scrutinee:upper ~index:0 ~arity:2 (function
-              | [ extended; closure ] ->
-                  decode_constr scope span ~scrutinee:extended ~index:1 ~arity:1
-                    (function
-                    | [ instant_data ] ->
-                        with_prim scope span C.PUnIData [ instant_data ]
-                          (fun instant ->
-                            dispatch_closure scope span closure
-                              ~closed:(fun () -> k instant)
-                              ~opened:(fun () ->
-                                with_prim scope span C.PSub
-                                  [ instant; Builder.int span 1 ]
-                                  k))
-                    | _ -> Ok false_)
-              | _ -> Ok false_)
-        | _ -> Ok false_))
-
 (* An integer operand: a bound integer variable or an integer literal.
    The checker pins comparison operands integer; anything else refuses. *)
 let int_operand scope (span : Builder.span) (loc : Syntax.span) bound
@@ -517,6 +425,56 @@ let int_operand scope (span : Builder.span) (loc : Syntax.span) bound
   if rep <> RInt then
     lower_error loc "cannot lower: comparison operand is not an integer"
   else Ok term
+
+(* EP-F1 M3: integer addition and subtraction. Operands are bound
+   integers or integer literals; the result unifies as an integer. *)
+let lower_int_add scope (span : Builder.span) (loc : Syntax.span) bound
+    name args (signature : Locked_core.signature) op k =
+  let integers =
+    List.for_all
+      (fun (typ, _mode) -> Locked_core.ltyp_equal typ Locked_core.LInteger)
+      signature.Locked_core.sargs
+  in
+  match args with
+  | [ left; right; result ] when integers ->
+      let* left_term = int_operand scope span loc bound left in
+      let* right_term = int_operand scope span loc bound right in
+      with_prim scope span op [ left_term; right_term ] (fun total ->
+          out_unify scope span loc bound result RInt total k)
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/3` needs (integer in, integer in, integer out)"
+           name)
+
+(* EP-F1 M3: the `current_context` builtin binds the validator's own
+   ScriptContext argument. *)
+let lower_current_context scope (span : Builder.span) (loc : Syntax.span) bound
+    name args k =
+  match args with
+  | [ ctx_arg ] ->
+      out_unify scope span loc bound ctx_arg RData
+        (Builder.var span context_var) k
+  | _ ->
+      lower_error loc
+        (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
+
+let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
+    (builtin : Locked_primitive.builtin) name arity args
+    (signature : Locked_core.signature) k =
+  match builtin with
+  | Locked_primitive.List_member when arity = 2 ->
+      lower_list_member scope span loc bound name args signature k
+  | Locked_primitive.Int_add when arity = 3 ->
+      lower_int_add scope span loc bound name args signature C.PAdd k
+  | Locked_primitive.Int_sub when arity = 3 ->
+      lower_int_add scope span loc bound name args signature C.PSub k
+  | Locked_primitive.Current_context when arity = 1 ->
+      lower_current_context scope span loc bound name args k
+  | _ ->
+      lower_error loc
+        (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"
+           (Locked_primitive.to_string builtin))
 
 let lower_compare scope (span : Builder.span) (loc : Syntax.span) bound
     (left : T.call_arg) op (right : T.call_arg) k =
@@ -532,11 +490,6 @@ let lower_compare scope (span : Builder.span) (loc : Syntax.span) bound
   with_prim scope span op args (fun holds ->
       let* then_ = k bound in
       Ok (Builder.if_ span holds then_ (false_term span)))
-
-(* The context parameter. Relations that read the redeemer or the
-   script info (rather than a head-bound variable) project it here;
-   the head validated the envelope once. *)
-let context_var = "ctx"
 
 (* tx_redeemer_constr/1: unify the redeemer Constr tag. *)
 let lower_redeemer_constr scope (span : Builder.span) (loc : Syntax.span) bound
@@ -751,33 +704,6 @@ and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name ar
 and lower_legacy scope (span : Builder.span) (loc : Syntax.span) bound name arity
     args k =
   match (name, arity, args) with
-  | "tx_validity_start", 2, [ tx; instant ] -> (
-      let* rep, tx_term = arg_term scope span loc bound tx in
-      if rep <> RData then
-        lower_error loc "cannot lower: `tx_validity_start` reads its TxInfo from the head"
-      else
-        with_effective_lower scope span tx_term (fun lower ->
-            out_unify scope span loc bound instant RInt lower k))
-  | "tx_validity_end", 2, [ tx; instant ] -> (
-      let* rep, tx_term = arg_term scope span loc bound tx in
-      if rep <> RData then
-        lower_error loc "cannot lower: `tx_validity_end` reads its TxInfo from the head"
-      else
-        with_effective_upper scope span tx_term (fun upper ->
-            out_unify scope span loc bound instant RInt upper k))
-  | "tx_validity_strict_after", 1, [ fence ] -> (
-      let* rep, fence_term = arg_term scope span loc bound fence in
-      if rep <> RInt then
-        lower_error loc "cannot lower: `tx_validity_strict_after` takes an integer"
-      else
-        (* The fence reads the transaction's own interval: the head
-           bound TxInfo, but this relation takes no TxInfo argument, so
-           project the interval from the context's TxInfo. *)
-        field_of scope span (Builder.var span context_var) 0 (fun tx_term ->
-            with_effective_lower scope span tx_term (fun lower ->
-                with_prim scope span C.PLt [ fence_term; lower ] (fun holds ->
-                    let* then_ = k bound in
-                    Ok (Builder.if_ span holds then_ (false_term span))))))
   | "tx_redeemer_constr", 1, [ tag ] -> lower_redeemer_constr scope span loc bound tag k
   | "mint_policy_id", 1, [ policy ] -> lower_mint_policy scope span loc bound policy k
   | _ ->

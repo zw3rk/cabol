@@ -1,13 +1,12 @@
 ## Progress
 
 Status: IN PROGRESS
-Done: M1; M2 (lane green, baseline 140/14). M3.1 (parse/primitive/types).
-M3.2: library clauses check (same walk, isolated state) and inline
-(pattern formals destructure); signers family (tx_info/16,
-list_member) with 9 tests; fixture verdicts unchanged via library.
-Changed: primitive-coverage test tracks 22 + tx_signer-clauses.
-In work: M3.3: validity family (interval decls, int arith).
-Next: minting/redeemer, values, sums, own-hash, datums; M4.
+Done: M1; M2 (lane green, baseline 140/14). M3.1-2 (machinery, signers).
+M3.3: validity family (interval decls, lower/upper endpoints, int_add/
+sub, context/own_tx_info); M2 effective-bound code deleted; bare atoms
+resolve 0-arity ctors in patterns; 18 M3 tests + fixture green.
+In work: M3.4: redeemer + minting (data_constr_tag).
+Next: values, sums, own-hash, datums; M4.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
 

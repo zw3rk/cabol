@@ -205,3 +205,95 @@ tx_info_signatories(
 tx_signer(Tx, Key) :-
     tx_info_signatories(Tx, Sigs),
     signatories_member(Sigs, Key).
+
+% The validator's own context and transaction. Relations without a
+% TxInfo argument read the context's transaction through these.
+:- predicate(context/1).
+:- argument(context/1, 1, script_context, out).
+:- determinism(context/1, det).
+:- primitive(context/1, current_context).
+
+:- predicate(context_tx_info/2).
+:- argument(context_tx_info/2, 1, script_context, in).
+:- argument(context_tx_info/2, 2, tx_info, out).
+:- determinism(context_tx_info/2, semidet).
+
+context_tx_info(script_context(Tx, _, _), Tx).
+
+:- predicate(own_tx_info/1).
+:- argument(own_tx_info/1, 1, tx_info, out).
+:- determinism(own_tx_info/1, semidet).
+
+own_tx_info(Tx) :-
+    context(Ctx),
+    context_tx_info(Ctx, Tx).
+
+% Integer arithmetic.
+:- predicate(int_add/3).
+:- argument(int_add/3, 1, integer, in).
+:- argument(int_add/3, 2, integer, in).
+:- argument(int_add/3, 3, integer, out).
+:- determinism(int_add/3, det).
+:- primitive(int_add/3, int_add).
+
+:- predicate(int_sub/3).
+:- argument(int_sub/3, 1, integer, in).
+:- argument(int_sub/3, 2, integer, in).
+:- argument(int_sub/3, 3, integer, out).
+:- determinism(int_sub/3, det).
+:- primitive(int_sub/3, int_sub).
+
+% The validity interval (Plutus V3): Interval = Constr 0 [Lower,
+% Upper]; each bound is Constr 0 [Extended, Closure]; Extended is
+% NegInf (0), Finite (1) or PosInf (2); Closure is False/open (0) or
+% True/closed (1). An open finite bound excludes its instant, so the
+% effective lower endpoint is one millisecond after it and the
+% effective upper endpoint one millisecond before it. Infinite bounds
+% have no endpoint row: the read fails closed.
+:- constructor(validity_range, 0, interval(interval_bound, interval_bound)).
+:- constructor(interval_bound, 0, bound(extended, closure)).
+:- constructor(extended, 0, neg_inf).
+:- constructor(extended, 1, finite(integer)).
+:- constructor(extended, 2, pos_inf).
+:- constructor(closure, 0, opened).
+:- constructor(closure, 1, closed).
+
+:- predicate(tx_info_range/2).
+:- argument(tx_info_range/2, 1, tx_info, in).
+:- argument(tx_info_range/2, 2, validity_range, out).
+:- determinism(tx_info_range/2, semidet).
+
+tx_info_range(
+    tx_info(_, _, _, _, _, _, _, Range, _, _, _, _, _, _, _, _),
+    Range).
+
+:- predicate(lower_endpoint/2).
+:- argument(lower_endpoint/2, 1, validity_range, in).
+:- argument(lower_endpoint/2, 2, integer, out).
+:- determinism(lower_endpoint/2, semidet).
+
+lower_endpoint(interval(bound(finite(B), closed), _), B).
+lower_endpoint(interval(bound(finite(B), opened), _), N) :-
+    int_add(B, 1, N).
+
+:- predicate(upper_endpoint/2).
+:- argument(upper_endpoint/2, 1, validity_range, in).
+:- argument(upper_endpoint/2, 2, integer, out).
+:- determinism(upper_endpoint/2, semidet).
+
+upper_endpoint(interval(_, bound(finite(B), closed)), B).
+upper_endpoint(interval(_, bound(finite(B), opened)), P) :-
+    int_sub(B, 1, P).
+
+tx_validity_start(Tx, From) :-
+    tx_info_range(Tx, Range),
+    lower_endpoint(Range, From).
+
+tx_validity_end(Tx, To) :-
+    tx_info_range(Tx, Range),
+    upper_endpoint(Range, To).
+
+tx_validity_strict_after(Fence) :-
+    own_tx_info(Tx),
+    tx_validity_start(Tx, Lower),
+    Lower > Fence.
