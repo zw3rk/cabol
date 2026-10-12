@@ -462,6 +462,161 @@ let test_sibling_shadows_embedded_plutus _ =
       assert_equal ~msg:"sibling keeps 4 views" 4
         (List.length lib.Locked_lib.lviews))
 
+(* ------------------------------------------------------------------ *)
+(* Step 3a: expression prims in policy bodies                     *)
+(* ------------------------------------------------------------------ *)
+
+let r2_policy ~label body =
+  artifacts_of ~label
+    (compile_auto ~path:(label ^ ".karda")
+       ("imports:`PlutusV3;\n" ^ "f:{[ctx]\n" ^ "  " ^ body ^ "\n" ^ "  1b\n"
+      ^ " };\n" ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+      ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"))
+
+let six_contexts ?(redeemer = None) ?(signatories = []) ?(mint = None) () =
+  List.map
+    (fun p ->
+      ( M.purpose_name p,
+        M.context_of_purpose ~redeemer ~signatories ~mint p ))
+    M.known_purposes
+
+let assert_accept_matrix ~label arts contexts =
+  List.iter
+    (fun (name, ctx) -> assert_accept ~label:(label ^ "/" ^ name) arts ctx)
+    contexts
+
+let assert_reject_matrix ~label arts contexts =
+  List.iter
+    (fun (name, ctx) -> assert_reject ~label:(label ^ "/" ^ name) arts ctx)
+    contexts
+
+let assert_prim_refusal ~label ~code ~contains body =
+  let src =
+    "imports:`PlutusV3;\n" ^ "f:{[ctx]\n" ^ "  " ^ body ^ "\n" ^ "  1b\n"
+    ^ " };\n" ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+    ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+  in
+  (match compile_auto ~path:(label ^ ".karda") src with
+   | Ok _ -> assert_failure (label ^ ": expected refusal, compiled cleanly")
+   | Error message ->
+       assert_bool
+         (label ^ ": expected code " ^ code ^ " in: " ^ message)
+         (contains_sub ~sub:code message);
+       assert_bool
+         (label ^ ": expected " ^ contains ^ " in: " ^ message)
+         (contains_sub ~sub:contains message))
+
+let test_prim_constr_tag _ =
+  let label = "prim-tag" in
+  let arts =
+    r2_policy ~label "require[\"t\";0=constrTag[ctx`redeemer]];"
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts ~redeemer:(Some (M.constr 0 [ M.b "hi" ])) ());
+  assert_reject_matrix ~label:(label ^ "-tag1") arts
+    (six_contexts ~redeemer:(Some (M.constr 1 [ M.b "hi" ])) ());
+  assert_reject_matrix ~label:(label ^ "-bytes") arts
+    (six_contexts ~redeemer:(Some (M.b "hi")) ())
+
+let test_prim_count_signatories _ =
+  let label = "prim-count" in
+  let arts =
+    r2_policy ~label "require[\"n\";2=count[ctx[`tx;`signatories]]];"
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts ~signatories:[ M.fb M.pkh_a; M.fb M.pkh_b ] ());
+  assert_reject_matrix ~label:(label ^ "-one") arts
+    (six_contexts ~signatories:[ M.fb M.pkh_a ] ());
+  assert_reject_matrix ~label:(label ^ "-zero") arts (six_contexts ())
+
+let test_prim_first_signatory _ =
+  (* Prefix application: [first x] applies the prim to one argument. *)
+  let label = "prim-first" in
+  let arts =
+    r2_policy ~label
+      "require[\"f\";first ctx[`tx;`signatories]=ctx`redeemer];"
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts
+       ~redeemer:(Some (M.fb M.pkh_a))
+       ~signatories:[ M.fb M.pkh_a; M.fb M.pkh_b ] ());
+  assert_reject_matrix ~label:(label ^ "-other") arts
+    (six_contexts
+       ~redeemer:(Some (M.fb M.pkh_b))
+       ~signatories:[ M.fb M.pkh_a; M.fb M.pkh_b ] ())
+
+let test_prim_constr_fields_count _ =
+  let label = "prim-fields" in
+  let arts =
+    r2_policy ~label "require[\"c\";1=count constrFields ctx`redeemer];"
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts ~redeemer:(Some (M.constr 0 [ M.b "hi" ])) ());
+  assert_reject_matrix ~label:(label ^ "-two") arts
+    (six_contexts ~redeemer:(Some (M.constr 0 [ M.b "hi"; M.b "yo" ])) ())
+
+let test_prim_first_field _ =
+  let label = "prim-first-field" in
+  let arts =
+    r2_policy ~label
+      "require[\"f\";first constrFields ctx`redeemer=\"hi\"];"
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts ~redeemer:(Some (M.constr 0 [ M.b "hi" ])) ());
+  assert_reject_matrix ~label:(label ^ "-bye") arts
+    (six_contexts ~redeemer:(Some (M.constr 0 [ M.b "bye" ])) ())
+
+let test_prim_nested_first_count _ =
+  (* A first-of-fields is unknown data; count reads its length when it is
+     a list, and fails closed otherwise. *)
+  let label = "prim-nested" in
+  let arts =
+    r2_policy ~label
+      "require[\"n\";2=count[first[constrFields[ctx`redeemer]]]];"
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts
+       ~redeemer:(Some (M.constr 0 [ M.dlist [ M.i 1; M.i 2 ] ])) ());
+  assert_reject_matrix ~label:(label ^ "-bytes") arts
+    (six_contexts ~redeemer:(Some (M.constr 0 [ M.b "hi" ])) ())
+
+let test_prim_arity_refusals _ =
+  assert_prim_refusal ~label:"prim-arity-0" ~code:"KARD-E2905"
+    ~contains:"takes 1 argument"
+    "require[\"t\";0=constrTag[]];";
+  assert_prim_refusal ~label:"prim-arity-2" ~code:"KARD-E2905"
+    ~contains:"takes 1 argument"
+    "require[\"t\";0=constrTag[ctx`redeemer;ctx`redeemer]];"
+
+let test_prim_type_refusals _ =
+  assert_prim_refusal ~label:"prim-tag-int" ~code:"KARD-E2905"
+    ~contains:"reads a Constr data cell" "require[\"t\";0=constrTag[3]];";
+  assert_prim_refusal ~label:"prim-count-int" ~code:"KARD-E2905"
+    ~contains:"counts a data list" "require[\"n\";1=count[3]];";
+  assert_prim_refusal ~label:"prim-first-int" ~code:"KARD-E2905"
+    ~contains:"reads the head of a data list" "require[\"f\";first[3]=3];"
+
+let test_prim_not_a_value _ =
+  assert_prim_refusal ~label:"prim-bare" ~code:"KARD-E2821"
+    ~contains:"is not a value" "x:count; require[\"n\";1=x];";
+  assert_prim_refusal ~label:"prim-proj" ~code:"KARD-E2905"
+    ~contains:"projections project a lambda"
+    "require[\"n\";1=count[ctx[`tx;`signatories];]];"
+
+let test_prim_lambda_shadows _ =
+  (* A program lambda of the same name wins over the prim (local
+     resolution first, KRD-06): this policy inlines its own count. *)
+  let label = "prim-shadow" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda")
+         ("imports:`PlutusV3;\n" ^ "count:{[x] 1};\n" ^ "f:{[ctx]\n"
+        ^ "  require[\"n\";1=count[ctx`redeemer]];\n" ^ "  1b\n" ^ " };\n"
+        ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+        ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"))
+  in
+  assert_accept_matrix ~label arts (six_contexts ())
+
 let suite =
   "ep-karda-m4"
   >::: [ "fixture-accepts-wellformed" >:: test_fixture_accepts_wellformed;
@@ -487,6 +642,16 @@ let suite =
          "lib-unknown-field-type" >:: test_lib_unknown_field_type;
          "lib-opaque-brackets" >:: test_lib_opaque_brackets;
          "sibling-shadows-embedded-plutus"
-         >:: test_sibling_shadows_embedded_plutus ]
+         >:: test_sibling_shadows_embedded_plutus;
+         "prim-constr-tag" >:: test_prim_constr_tag;
+         "prim-count-signatories" >:: test_prim_count_signatories;
+         "prim-first-signatory" >:: test_prim_first_signatory;
+         "prim-constr-fields-count" >:: test_prim_constr_fields_count;
+         "prim-first-field" >:: test_prim_first_field;
+         "prim-nested-first-count" >:: test_prim_nested_first_count;
+         "prim-arity-refusals" >:: test_prim_arity_refusals;
+         "prim-type-refusals" >:: test_prim_type_refusals;
+         "prim-not-a-value" >:: test_prim_not_a_value;
+         "prim-lambda-shadows" >:: test_prim_lambda_shadows ]
 
 let _ = run_test_tt_main suite

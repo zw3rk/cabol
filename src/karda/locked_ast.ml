@@ -233,6 +233,7 @@ type ty =
   | TPosix
   | TBytes
   | TBytesList                (* tx`signatories / a datum's byte-list field *)
+  | TDataList                 (* M4: a Constr field list (constrFields) *)
   | TUnknown                  (* helper parameters: opaque, cannot refuse *)
   | TStatic                   (* M2: a static value (lambda/projection/type) *)
 
@@ -240,8 +241,8 @@ let ty_name = function
   | TTx -> "TxInfo" | TDatum -> "the datum" | TBool -> "Boolean"
   | TCtx -> "the raw context" | TScriptInfo -> "the unnarrowed script info"
   | TBoolVec -> "a Boolean vector" | TInt -> "Integer" | TPosix -> "PosixTime"
-  | TBytes -> "bytes" | TBytesList -> "a byte list" | TUnknown -> "an unchecked value"
-  | TStatic -> "a static value"
+  | TBytes -> "bytes" | TBytesList -> "a byte list" | TDataList -> "a data list"
+  | TUnknown -> "an unchecked value" | TStatic -> "a static value"
 
 (** Integer-width comparison operators (ordering on PosixTime/integer
     widths, plus bytewise-attested equality). *)
@@ -275,6 +276,10 @@ type lexpr =
   | LSumVec of lexpr                    (* +/ — an integer count/sum *)
   | LAllVec of lexpr                    (* &/ — all-nonzero *)
   | LNot of lexpr                       (* negation (the Ne lowerings) *)
+  | LConstrTag of lexpr                 (* M4: constrTag[x] — the Constr tag *)
+  | LConstrFields of lexpr              (* M4: constrFields[x] — the field list *)
+  | LCount of lexpr                     (* M4: count[xs] — the list length *)
+  | LFirst of lexpr                     (* M4: first[xs] — the head element *)
 
 (** Field type mapping: Family_datums.plutus_type → the checker's lattice.
     Boolean and Value datum fields type as unchecked (no sanctioned wire
@@ -310,11 +315,12 @@ let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
-  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo ->
+  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo
+  | LConstrTag _ | LCount _ ->
       RInt
-  | LTxSignatories -> RList
+  | LTxSignatories | LConstrFields _ -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _
-  | LRedeemer ->
+  | LRedeemer | LFirst _ ->
       RData
   | LCmpInt _ -> RBool
   | LInVec _ -> RBool (* a vector: consumed only through a fused reduction *)
@@ -337,6 +343,8 @@ let known_mismatch (l : ty) (r : ty) : bool =
     | TBytesList, TBytes | TBytes, TBytesList -> true
     | TBoolVec, (TInt | TPosix | TBytes | TBytesList)
     | (TInt | TPosix | TBytes | TBytesList), TBoolVec -> true
+    | TDataList, (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList)
+    | (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList), TDataList -> true
     | _ -> false
 
 type checked_stmt =
@@ -455,6 +463,8 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LOr (a, b) | LAdd (a, b) ->
       expr_mentions_mint a || expr_mentions_mint b
   | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
+  | LConstrTag a | LConstrFields a | LCount a | LFirst a ->
+      expr_mentions_mint a
 
 let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =

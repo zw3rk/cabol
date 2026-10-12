@@ -356,6 +356,47 @@ let fence_infinite ~(upper : bool) ~(k : C.var -> C.term) : C.term =
   else
     C.TError "karda locked surface: the validity lower bound is infinite"
 
+(** The length of an untagged Data list (the M4 [count] prim): a complete
+    no-cap walk; the empty list counts 0. The null check lives inside the
+    walker body (the fold_list discipline). *)
+let list_length ~(lst : C.var) ~(k : C.var -> C.term) : C.term =
+  let k_out = H.fresh_cont "lk_len_k_out" in
+  let result = H.fresh_var "lk_len_result" in
+  let self = H.fresh_var "lk_len_self" in
+  let walker = H.fresh_var "lk_len_walker" in
+  let cur = H.fresh_var "lk_len_lst" in
+  let acc = H.fresh_var "lk_len_acc" in
+  let is_empty = H.fresh_var "lk_len_empty" in
+  let k_empty = H.fresh_cont "lk_len_k_empty" in
+  let tail = H.fresh_var "lk_len_tail" in
+  let next = H.fresh_var "lk_len_next" in
+  let k_add = H.fresh_cont "lk_len_k_add" in
+  let one = H.fresh_var "lk_len_one" in
+  let step =
+    H.bind_primop C.PTailList [ C.TVar cur ] tail
+      (C.TLet (one, C.TValue (C.VInt 1),
+         C.TLetCont (k_add, [ next ],
+           C.TApp (C.TVar self, [ C.TVar tail; C.TVar next ]),
+           C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar one ], k_add))))
+  in
+  let walker_body =
+    C.TLetCont (k_empty, [ is_empty ],
+      C.TIf (C.TVar is_empty, C.TContApp (k_out, [ C.TVar acc ]), step),
+      C.TPrimApp (C.PNullList, [ C.TVar cur ], k_empty))
+  in
+  let fix =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar cur;
+                C.TApp (C.TValue (C.VBuiltin "lambda"),
+                  [ C.TVar acc; walker_body ]) ]) ]) ])
+  in
+  C.TLetCont (k_out, [ result ], k result,
+    C.TLet (walker, fix,
+      C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VInt 0) ])))
+
 (** The effective validity endpoint walk (KRD-06/KRD-09/T-K), mirroring
     value_view.ml: TxInfo.valid_range (field 7) → Interval (Constr 0, two
     fields) → Bound (Constr 0 [Extended; Closure]) → Extended Finite
@@ -483,6 +524,28 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
             ~k:(fun rv -> prim_k C.PAdd [ C.TVar lv; C.TVar rv ] ~k))
   | LCmpInt (op, left, right) ->
       emit_cmp_int ~path ~env ~datum_flds ~txinfo ~own_policy op left right ~k
+  | LConstrTag subject ->
+      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy subject
+        ~k:(fun d ->
+          let pair = H.fresh_var "lk_tag_pair" in
+          let tag = H.fresh_var "lk_tag" in
+          H.bind_primop C.PUnConstrData [ C.TVar d ] pair
+            (H.bind_primop C.PFstPair [ C.TVar pair ] tag (k tag)))
+  | LConstrFields subject ->
+      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy subject
+        ~k:(fun d ->
+          let pair = H.fresh_var "lk_flds_pair" in
+          let flds = H.fresh_var "lk_flds" in
+          H.bind_primop C.PUnConstrData [ C.TVar d ] pair
+            (H.bind_primop C.PSndPair [ C.TVar pair ] flds (k flds)))
+  | LCount subject ->
+      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy subject
+        ~k:(fun lst -> list_length ~lst ~k)
+  | LFirst subject ->
+      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy subject
+        ~k:(fun lst ->
+          let head = H.fresh_var "lk_first" in
+          H.bind_primop C.PHeadList [ C.TVar lst ] head (k head))
 
 (** Integer-width comparison emission.  A direct validity fence keeps the
     T-K corner laws: an infinite UPPER bound makes every fence FALSE (the
@@ -524,7 +587,7 @@ and emit_as_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(k : C.var -> C.term) : C.term =
   match e with
   | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
-  | LValidityTo ->
+  | LValidityTo | LConstrTag _ | LCount _ ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
@@ -541,7 +604,7 @@ and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LBytes _ | LName _ | LDatumField _ | LRedeemer ->
+  | LBytes _ | LName _ | LDatumField _ | LRedeemer | LFirst _ ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"
 
@@ -556,12 +619,13 @@ and emit_as_list ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LTxSignatories -> emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
+  | LTxSignatories | LConstrFields _ ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
         prim_k C.PUnListData [ C.TVar (env_var env name) ] ~k
       else k (env_var env name)
-  | LDatumField _ ->
+  | LDatumField _ | LFirst _ ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnListData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"

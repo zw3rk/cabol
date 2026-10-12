@@ -32,11 +32,17 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
              (it can be passed and applied, never computed with). *)
           match resolve_static ~lambdas ~statetbl name with
           | SNone ->
-              refuse code_name span
-                (Printf.sprintf
-                   "unknown name `%s`: the locked surface resolves names only \
-                    through the lambda's parameters and bindings; there is no \
-                    fallback to a global name (KRD-06)" name)
+              if Locked_prim.is_expression_prim name then
+                refuse code_name span
+                  (Printf.sprintf
+                     "primitive `%s` is not a value: call it, as in %s[...]"
+                     name name)
+              else
+                refuse code_name span
+                  (Printf.sprintf
+                     "unknown name `%s`: the locked surface resolves names only \
+                      through the lambda's parameters and bindings; there is no \
+                      fallback to a global name (KRD-06)" name)
           | _ -> (LName name, TStatic)))
   | EKey (subject, key, span) -> (
       let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl subject in
@@ -267,6 +273,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 refuse code_cmp_types span
                   "a byte list compares only through membership (KRD-10); \
                    use `in` instead"
+            | TDataList, _ | _, TDataList ->
+                refuse code_cmp_types span
+                  "a data list is not a scalar: count it or read its head \
+                   first (count[...] / first[...])"
             | TBoolVec, _ | _, TBoolVec ->
                 refuse code_cmp_types span
                   "a Boolean vector is not a scalar: reduce it first (KRD-08)"
@@ -381,33 +391,43 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
              "`%s` is bound to data, not a function: only lambdas, \
               projections and types apply" name)
       else
-        let (lam, fixed) =
+        let callee =
           match resolve_static ~lambdas ~statetbl name with
-          | SLambda lam -> (lam, [])
-          | SProj (lam, fixed) -> (lam, fixed)
+          | SLambda lam -> `Inline (lam, [])
+          | SProj (lam, fixed) -> `Inline (lam, fixed)
           | SType (_, spelling) ->
               refuse code_call_misuse span
                 (Printf.sprintf "`%s` is the type %s, not a function" name
                    spelling)
           | SNone ->
-              refuse code_call_misuse span
-                (Printf.sprintf
-                   "unknown function `%s`: calls apply a lambda defined in \
-                    this artifact (KRD-06: no fallback to a global name)"
-                   name)
+              (* M4: no lambda of that name — a primitive table entry
+                 applies (program lambdas shadow prims, KRD-06). *)
+              if Locked_prim.is_expression_prim name then `Prim
+              else
+                refuse code_call_misuse span
+                  (Printf.sprintf
+                     "unknown function `%s`: calls apply a lambda defined in \
+                      this artifact (KRD-06: no fallback to a global name)"
+                     name)
         in
-        let (lx, ty, st) =
-          check_call ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module
-            ~stack ~prefix ~statetbl ~callee:lam ~fixed ~span args
-        in
-        (match st with
-         | SNone -> (lx, ty)
-         | s ->
-             (* A static result re-enters the table under a fresh name: the
-                helper's own table is restored on return. *)
-             let c = fresh_static "c" in
-             statetbl := (c, s) :: !statetbl;
-             (LName c, ty))
+        (match callee with
+         | `Prim ->
+             check_prim_call ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+               ~find_module ~stack ~prefix ~statetbl ~span name args
+         | `Inline (lam, fixed) ->
+             let (lx, ty, st) =
+               check_call ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+                 ~find_module ~stack ~prefix ~statetbl ~callee:lam ~fixed
+                 ~span args
+             in
+             (match st with
+              | SNone -> (lx, ty)
+              | s ->
+                  (* A static result re-enters the table under a fresh name:
+                     the helper's own table is restored on return. *)
+                  let c = fresh_static "c" in
+                  statetbl := (c, s) :: !statetbl;
+                  (LName c, ty)))
   | EProj (name, fixed_exprs, span) ->
       if List.exists (fun (n, _, _) -> n = name) env then
         refuse code_call_misuse span
@@ -471,6 +491,78 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               statetbl :=
                 (t, SType (ctor, module_name ^ "." ^ type_name)) :: !statetbl;
               (LName t, TStatic)))
+
+(** M4: apply one expression prim from the primitive table
+    ([Locked_prim.is_expression_prim] gated the call): [constrTag] and
+    [constrFields] read one Constr data cell; [count] and [first] consume a
+    data list (a signatory list, Constr fields, or an unchecked list
+    field — never a scalar). A static argument refuses: lambdas,
+    projections and types never flow into a prim. *)
+and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
+    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(lambdas : lambda list)
+    ~(find_module : string -> FD.schema option) ~(stack : string list)
+    ~(prefix : checked_stmt list ref)
+    ~(statetbl : (string * static) list ref) ~(span : S.span) (name : string)
+    (arg_exprs : expr list) : lexpr * ty =
+  if name = "cast" then
+    refuse code_call_misuse span
+      "cast[Type; value] checks a Constr cell against a declared nominal \
+       type; nominal casts land with the M4 nominals and this build resolves \
+       no cast targets yet";
+  if List.length arg_exprs <> 1 then
+    refuse code_call_misuse span
+      (Printf.sprintf "`%s` takes 1 argument; this call supplies %d" name
+         (List.length arg_exprs));
+  let arg =
+    check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module
+      ~stack ~prefix ~statetbl (List.hd arg_exprs)
+  in
+  let (lx, ty) =
+    match arg with
+    | AStatic _ ->
+        refuse code_call_misuse span
+          (Printf.sprintf
+             "`%s` takes data, not a static value: lambdas, projections and \
+              types never flow into a primitive" name)
+    | AVal (lx, ty) -> (lx, ty)
+  in
+  (match name with
+   | "constrTag" -> (
+       match ty with
+       | TBytes | TUnknown -> (LConstrTag lx, TInt)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`constrTag` reads a Constr data cell; this argument is %s"
+                (ty_name other)))
+   | "constrFields" -> (
+       match ty with
+       | TBytes | TUnknown -> (LConstrFields lx, TDataList)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`constrFields` reads a Constr data cell; this argument is %s"
+                (ty_name other)))
+   | "count" -> (
+       match ty with
+       | TBytesList | TDataList | TUnknown -> (LCount lx, TInt)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`count` counts a data list (a signatory list, Constr fields, \
+                 or an unchecked list field); this argument is %s"
+                (ty_name other)))
+   | "first" -> (
+       match ty with
+       | TBytesList -> (LFirst lx, TBytes)
+       | TDataList | TUnknown -> (LFirst lx, TUnknown)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`first` reads the head of a data list; this argument is %s"
+                (ty_name other)))
+   | _ -> assert false (* the caller gates on is_expression_prim *))
 
 (** M2: check one static argument (shared by calls and projections). *)
 and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
