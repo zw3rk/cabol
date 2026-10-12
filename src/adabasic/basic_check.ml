@@ -1425,6 +1425,75 @@ and check_select_redeemer resolver ~functions ~validator_purpose environment
                   error_at stmt.span missing_terminal
                     "SELECT CASE REDEEMER requires CASE ELSE (an unmatched \
                      redeemer must reject)"
+              | Some default_arm
+                when List.for_all
+                       (fun (arm : case_arm) -> arm.binds = [])
+                       cases ->
+                  (* EP-ADABASIC M3: every arm bindless — a tag dispatch.
+                     Labels already resolved (distinct tags); each arm and
+                     ELSE must terminate (same rule as MATCH arms). The
+                     scrutinee is the synthesized redeemer Constr tag; the
+                     general lowering decodes it before the dispatch. *)
+                  let rec check_tag_arms next_id reversed = function
+                    | [] -> Ok (List.rev reversed, next_id)
+                    | (arm : case_arm) :: rest -> (
+                        match resolve_arm_label arm with
+                        | Error error -> Error error
+                        | Ok constr -> (
+                            match
+                              check_items resolver ~functions
+                                ~validator_purpose environment scope_keys
+                                assigned maybe_assigned next_id arm.body.items
+                            with
+                            | Error error -> Error error
+                            | Ok flow ->
+                                if flow.falls_through then
+                                  error_at arm.span missing_terminal
+                                    "CASE arm must terminate on every path"
+                                else
+                                  let pattern =
+                                    expr arm.span Basic_core.Integer
+                                      (Basic_core.Int constr.Basic_core.tag)
+                                  in
+                                  let checked_case =
+                                    { Basic_core.pattern;
+                                      body = flow.statements;
+                                      span = arm.span }
+                                  in
+                                  check_tag_arms flow.next_id
+                                    (checked_case :: reversed)
+                                    rest))
+                  in
+                  (match check_tag_arms body_next_id [] cases with
+                  | Error error -> Error error
+                  | Ok (checked_cases, next_id) -> (
+                      match
+                        check_items resolver ~functions ~validator_purpose
+                          environment scope_keys assigned maybe_assigned
+                          next_id default_arm.body.items
+                      with
+                      | Error error -> Error error
+                      | Ok default_flow ->
+                          if default_flow.falls_through then
+                            error_at default_arm.span missing_terminal
+                              "CASE ELSE must terminate on every path"
+                          else
+                            let scrutinee_tag =
+                              expr scrutinee.span Basic_core.Integer
+                                Basic_core.Redeemer_constr_tag
+                            in
+                            let checked =
+                              statement statement_id stmt.span
+                                (Basic_core.Select
+                                   ( scrutinee_tag, checked_cases,
+                                     Some default_flow.statements ))
+                            in
+                            Ok
+                              { statements = [ checked ]; environment;
+                                scope_keys; assigned = default_flow.assigned;
+                                maybe_assigned = default_flow.maybe_assigned;
+                                falls_through = false;
+                                next_id = default_flow.next_id }))
               | Some default_arm -> (
                   (* Positional binds of one arm: bind i reads CONSTR field i
                      (zero-based), typed as declared, scoped to the arm body.
@@ -1813,8 +1882,35 @@ and check_statement resolver
       (* R-A: an arm carrying [Name AS Type] payload binds opts the whole
          SELECT into the redeemer constr dispatch. A SELECT whose arms all
          carry no binds never takes this path — its checking is unchanged
-         below, byte for byte. *)
-      if List.exists (fun (arm : case_arm) -> arm.binds <> []) cases then
+         below, byte for byte.
+         EP-ADABASIC M3: a bindless SELECT over a bare, unbound REDEEMER
+         whose arm labels resolve to declared CONSTR types (a module's,
+         or in-file) also dispatches: labels from nowhere keep the
+         literal path (and its undefined-REDEEMER refusal), so programs
+         that meant anything before keep meaning it. *)
+      let has_binds =
+        List.exists (fun (arm : case_arm) -> arm.binds <> []) cases
+      in
+      let redeemer_labels_resolve =
+        match path_spelling scrutinee with
+        | [ "redeemer" ]
+          when not (String_map.mem "redeemer" environment) ->
+            List.exists
+              (fun (arm : case_arm) ->
+                match arm.pattern with
+                | Enum_constructor_literal identifier -> (
+                    match
+                      Basic_type_check.find_constr_declaration resolver
+                        { spelling = identifier.spelling;
+                          span = identifier.span }
+                    with
+                    | Ok _ -> true
+                    | Error _ -> false)
+                | _ -> false)
+              cases
+        | _ -> false
+      in
+      if has_binds || redeemer_labels_resolve then
         check_select_redeemer resolver ~functions ~validator_purpose
           environment scope_keys assigned maybe_assigned next_id source
           scrutinee cases default_arm
@@ -2159,8 +2255,8 @@ let reject_recursive_functions definitions =
    (the locked ABA-27 skeleton's decode) lowers through the WITH-DATUM
    shape, its record synthesized from the mined Family_datums set — see
    basic_datum_module. Programs without the form pass through unchanged. *)
-let rec check program =
-  match Basic_datum_module.expand program with
+let rec check_with_filename ?(filename : string option) program =
+  match Basic_datum_module.expand ?filename program with
   | Error error -> Error error
   | Ok program -> check_expanded program
 and check_expanded program =
@@ -2238,8 +2334,9 @@ and check_expanded program =
                       Basic_type_check.declarations resolver;
                     functions = checked_functions;
                     validators; span = program.span })))))
+let check program = check_with_filename program
 let check_program = check
 let check_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> check program
+  | Ok program -> check_with_filename ~filename program

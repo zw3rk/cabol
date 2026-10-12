@@ -134,8 +134,8 @@ let fields_of_constructor ~(declared : type_name) (schema : Family_datums.schema
    module set. [Ok None] = "not this pass's form" (source-declared type or
    nothing to resolve against: the existing spellings and gates keep it);
    [Error] = the located module-set refusals. *)
-let resolve_type ~uses ~(declared : type_name)
-    (type_declarations : type_declaration list) :
+let resolve_type ~uses ~(loaded_modules : Basic_module.loaded list)
+    ~(declared : type_name) (type_declarations : type_declaration list) :
     (resolution option, error) result =
   if datatype_is_source_declared declared type_declarations then Ok None
   else if
@@ -147,6 +147,20 @@ let resolve_type ~uses ~(declared : type_name)
          gate keeps it. *)
   else
     let declared_key = key declared.spelling in
+    (* EP-ADABASIC M3: a module file's RECORD beats the mined set (first
+       USES module wins). Only RECORDs resolve DIMs; a CONSTR-typed DIM
+       keeps the mined-or-unknown path below. *)
+    match Basic_module.find_record loaded_modules declared.spelling with
+    | Some
+        ( loaded,
+          { node = Record ((record_name : identifier), fields); _ } ) ->
+        Ok
+          (Some
+             { declared_spelling = declared.spelling;
+               module_name = loaded.Basic_module.module_name;
+               constructor_name = record_name.spelling;
+               fields })
+    | Some _ | None -> (
     let open Family_datums in
     let declared_shape =
       List.find_map
@@ -184,54 +198,54 @@ let resolve_type ~uses ~(declared : type_name)
                      constructor_name = constructor.cname;
                      fields }))
     | None -> (
-        (* Nothing resolved: name the sharpest defect the USES lines carry. *)
-        let unmined =
+        (* Nothing resolved: name the sharpest defect the USES lines
+           carry. EP-ADABASIC M3: nowhere-USES (ABAS-E2285) is reported
+           up front by module loading, so every use here is file-backed
+           or mined; file-backed uses skip the mined-only defects below. *)
+        let file_backed (use : identifier) =
+          List.exists
+            (fun loaded ->
+              String.equal
+                (key loaded.Basic_module.module_name)
+                (key use.spelling))
+            loaded_modules
+        in
+        let shapeless =
           List.find_opt
-            (fun (use : identifier) -> Option.is_none (find use.spelling))
+            (fun (use : identifier) ->
+              (not (file_backed use))
+              &&
+              match find use.spelling with
+              | Some schema -> schema.constructors = []
+              | None -> false)
             uses
         in
-        match unmined with
-        | Some use ->
-            error_at use.span "ABAS-E2285"
-              (Printf.sprintf
-                 "USES datum module %S is not in the mined module set (the \
-                  Family_datums library carries the corpus-mined modules \
-                  only; shapes are mined, never invented)"
-                 use.spelling)
-        | None -> (
-            let shapeless =
-              List.find_opt
-                (fun (use : identifier) ->
-                  match find use.spelling with
-                  | Some schema -> schema.constructors = []
-                  | None -> false)
-                uses
-            in
-            match shapeless with
-            | Some use -> (
-                match find use.spelling with
-                | Some schema ->
-                    error_at use.span "ABAS-E2286"
-                      (Printf.sprintf
-                         "USES datum module %S is mined but shape-unrecorded \
-                          (no corpus unit record pins a field list for it, so \
-                          the module set records no shape — mined, never \
-                          invented)"
-                         schema.module_name)
-                | None -> Ok None)
-            | None ->
-                if uses = [] then Ok None
-                  (* No USES lines: the type is simply unknown to the
-                     program — the pre-existing ABAS-E2201 route reports
-                     it. *)
-                else
-                  error_at declared.span "ABAS-E2287"
-                    (Printf.sprintf
-                       "type %S is not declared by the USES datum modules (a \
-                        datum-module DIM resolves its record against the \
-                        mined module set; no USES module records a \
-                        constructor of this name)"
-                       declared.spelling)))
+        match shapeless with
+        | Some use -> (
+            match find use.spelling with
+            | Some schema ->
+                error_at use.span "ABAS-E2286"
+                  (Printf.sprintf
+                     "USES datum module %S is mined but shape-unrecorded \
+                      (no corpus unit record pins a field list for it, so \
+                      the module set records no shape — mined, never \
+                      invented)"
+                     schema.module_name)
+            | None -> Ok None)
+        | None ->
+            if uses = [] then Ok None
+              (* No USES lines: the type is simply unknown to the
+                 program — the pre-existing ABAS-E2201 route reports
+                 it. *)
+            else
+              error_at declared.span "ABAS-E2287"
+                (Printf.sprintf
+                   "type %S is not declared by the USES datum modules (a \
+                    datum-module DIM resolves its record against the USES \
+                    module files, then the mined module set; no module \
+                    file declares the RECORD and no mined module records \
+                    a constructor of this name)"
+                   declared.spelling)))
 
 (* The initializer must read the purpose line's context datum:
    [<Ctx>.Datum] (the locked skeleton spelling; the language is
@@ -405,8 +419,9 @@ let first_dim_init items =
       | _ -> None)
     items
 
-let expand_validator ~uses ~type_declarations ~(validator : Syntax_ast.validator)
-    : (validator_change option, error) result =
+let expand_validator ~uses ~(loaded_modules : Basic_module.loaded list)
+    ~type_declarations ~(validator : Syntax_ast.validator) :
+    (validator_change option, error) result =
   match first_dim_init validator.items with
   | None -> Ok None
   | Some ({ node = Dim_init (name, declared, init_expr); span = dim_span; _ }
@@ -414,7 +429,9 @@ let expand_validator ~uses ~type_declarations ~(validator : Syntax_ast.validator
       if datatype_is_source_declared declared type_declarations then Ok None
       else
         let dim_key = key name.spelling in
-        match resolve_type ~uses ~declared type_declarations with
+        match
+          resolve_type ~uses ~loaded_modules ~declared type_declarations
+        with
         | Error error -> Error error
         | Ok None -> Ok None
         | Ok Some resolution -> (
@@ -556,14 +573,22 @@ let merge_injections (declarations : type_declaration list)
           | None -> Ok (declarations @ [ declaration ])))
     (Ok declarations) injections
 
-let expand (program : Syntax_ast.program) : (Syntax_ast.program, error) result =
-  let type_declarations = program.type_declarations in
-  let rec walk injections reversed = function
-    | [] -> Ok (List.rev injections, List.rev reversed)
-    | validator :: rest -> (
-        match
-          expand_validator ~uses:program.uses ~type_declarations ~validator
-        with
+let expand ?(filename : string option) (program : Syntax_ast.program) :
+    (Syntax_ast.program, error) result =
+  (* EP-ADABASIC M3: load every USES module first (nowhere names fail
+     here, at the USES line), then merge their CONSTRs/FUNCTIONs. *)
+  match Basic_module.load ~filename program.uses with
+  | Error error -> Error error
+  | Ok loaded_modules -> (
+      let program = Basic_module.merge program loaded_modules in
+      let type_declarations = program.type_declarations in
+      let rec walk injections reversed = function
+        | [] -> Ok (List.rev injections, List.rev reversed)
+        | validator :: rest -> (
+            match
+              expand_validator ~uses:program.uses ~loaded_modules ~type_declarations
+                ~validator
+            with
         | Error error -> Error error
         | Ok None -> walk injections (validator :: reversed) rest
         | Ok Some { injected; validator } ->
@@ -576,4 +601,4 @@ let expand (program : Syntax_ast.program) : (Syntax_ast.program, error) result =
       match merge_injections type_declarations injections with
       | Error error -> Error error
       | Ok type_declarations ->
-          Ok { program with type_declarations; validators })
+          Ok { program with type_declarations; validators }))

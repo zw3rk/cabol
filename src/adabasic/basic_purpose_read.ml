@@ -235,7 +235,7 @@ let of_core_node (node : Core.expr_node) : requirement option =
   | Context_signers | Context_validity_start | Validity_ends_at_or_before _
   | Validity_ends_before _ | Transaction_outputs _ ->
       Some Transaction
-  | Transaction_redeemer_message _ -> Some Redeemer
+  | Transaction_redeemer_message _ | Redeemer_constr_tag -> Some Redeemer
   | Own_script_credential_eq _ | Outputs_pay_asset_at_least_own_script _
   | Output_paid_any_asset_own_script _ ->
       Some (Named Spending)
@@ -347,6 +347,7 @@ let direct_reads (body : Core.expr) : reads * string list =
     | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
     | Core.Transaction_mints_exactly_one | Core.Context_validity_end
     | Core.Context_signers | Core.Context_validity_start
+    | Core.Redeemer_constr_tag
     | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
     | Core.Voter_is_committee | Core.Voter_is_drep
     | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
@@ -482,6 +483,7 @@ let refuse_bare_validity_end (body : Core.statement list) : error option =
     | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
     | Core.Transaction_mints_exactly_one | Core.Context_validity_end
     | Core.Context_signers | Core.Context_validity_start
+    | Core.Redeemer_constr_tag
     | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
     | Core.Voter_is_committee | Core.Voter_is_drep
     | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
@@ -627,6 +629,7 @@ let check_calls ~validator_purpose ~reads (body : Core.statement list) :
     | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
     | Core.Transaction_mints_exactly_one | Core.Context_validity_end
     | Core.Context_signers | Core.Context_validity_start
+    | Core.Redeemer_constr_tag
     | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
     | Core.Voter_is_committee | Core.Voter_is_drep
     | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->

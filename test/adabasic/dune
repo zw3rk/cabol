@@ -944,3 +944,13 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (deps ../../src/adabasic/adabasic_main.exe
        ../../test/family/locked_fc01/family_vesting_claim.abas
        ../../examples/family/contracts/FC01-vesting/adabasic/claim.abas))
+
+; EP-ADABASIC M3: modules as files.
+(test
+ (name test_ep_m3_modules)
+ (modules test_ep_m3_modules ep_purpose_context)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   cabol.family_datums ounit2 zarith unix)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.abas
+       ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.abas))

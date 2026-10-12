@@ -24,7 +24,8 @@ let rec function_calls (expression : Basic_core.expr) =
       function_calls bound
   | Basic_core.Context_validity_end
   | Basic_core.Context_signers
-  | Basic_core.Context_validity_start -> []
+  | Basic_core.Context_validity_start
+  | Basic_core.Redeemer_constr_tag -> []
   | Basic_core.Output_paid_to { output; beneficiary } ->
       function_calls output @ function_calls beneficiary
   | Basic_core.Transaction_signed_by { signer } -> function_calls signer

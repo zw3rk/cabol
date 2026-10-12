@@ -208,6 +208,12 @@ and expr_node =
      before the body runs. *)
   | Context_signers
   | Context_validity_start
+  (* EP-ADABASIC M3: the script redeemer Constr tag (Integer),
+     synthesized by the checker for bindless SELECT CASE REDEEMER
+     (labels resolve to module CONSTR tags; the general lowering
+     decodes the tag before the dispatch runs). A malformed (non-Constr)
+     redeemer rejects. *)
+  | Redeemer_constr_tag
   | Value_paid_to_at_least of { beneficiary : expr; minimum : expr }
   | Sha2_256_equals of { preimage : expr; digest : expr }
   (* Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates in

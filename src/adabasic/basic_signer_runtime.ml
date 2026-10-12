@@ -465,6 +465,7 @@ let rec first_signer_present_expression (expression : Core.expr) =
   | Core.Context_validity_end
   | Core.Context_signers
   | Core.Context_validity_start
+  | Core.Redeemer_constr_tag
   | Core.Validity_ends_at_or_before _
   | Core.Validity_ends_before _ -> None
   | Core.Output_paid_to _ | Core.Transaction_signed_by _

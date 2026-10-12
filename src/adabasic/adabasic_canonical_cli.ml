@@ -1183,7 +1183,7 @@ module RSS = Residual_sc_surface
 let check_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> Basic_check.check program
+  | Ok program -> Basic_check.check_with_filename ~filename program
 
 let format_source ~filename source =
   match Syntax_parser.parse ~filename source with
@@ -1212,7 +1212,8 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Transaction_validity_starts_at_or_after _
     | Core.Transaction_validity_starts_after _
     | Core.Context_validity_end | Core.Context_signers
-    | Core.Context_validity_start | Core.Validity_ends_at_or_before _
+    | Core.Context_validity_start | Core.Redeemer_constr_tag
+    | Core.Validity_ends_at_or_before _
     | Core.Validity_ends_before _
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
     | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
@@ -1287,6 +1288,7 @@ let normalize_compile_constants (contract : Core.contract) =
       | Core.Context_validity_end -> Core.Context_validity_end
       | Core.Context_signers -> Core.Context_signers
       | Core.Context_validity_start -> Core.Context_validity_start
+      | Core.Redeemer_constr_tag -> Core.Redeemer_constr_tag
       | Core.Value_paid_to_at_least { beneficiary; minimum } ->
           Core.Value_paid_to_at_least
             { beneficiary = expression constants beneficiary;
@@ -1708,7 +1710,7 @@ let compile_source_for_output ~output_file ~filename source =
       | Error error ->
           exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
       | Ok program -> (
-          match Basic_check.check program with
+          match Basic_check.check_with_filename ~filename program with
           | Error error ->
               exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
           | Ok contract ->

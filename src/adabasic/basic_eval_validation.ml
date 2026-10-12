@@ -454,6 +454,9 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
         match expression.typ with
         | Basic_core.List (_, Basic_core.PaymentKeyHash, _) -> Ok ()
         | _ -> bad expression.span "Ctx.Signers type is inconsistent")
+    | Basic_core.Redeemer_constr_tag ->
+        if typ_equal expression.typ Basic_core.Integer then Ok ()
+        else bad expression.span "redeemer Constr tag type is inconsistent"
     | Basic_core.Validity_ends_at_or_before { bound }
     | Basic_core.Validity_ends_before { bound } -> (
         match check bound with

@@ -692,3 +692,9 @@ and bind_datum_fields supply span datum_fields
                   (Builder.prim sp decode [ v sp field_data ] k)))
   in
   walk 0 [] fields
+
+(* Decode the script redeemer Constr tag for bindless SELECT CASE
+   dispatch. A non-Constr redeemer traps fail-closed in the builtin. *)
+let with_redeemer_tag supply span ~redeemer ~body =
+  with_unconstr supply span redeemer (fun pair ->
+      with_fst supply span pair body)

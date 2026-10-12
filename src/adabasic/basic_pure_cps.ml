@@ -357,6 +357,7 @@ and lower_expr info env (expression : Core.expr) (k : Cps.term -> Cps.term) :
   | Core.Transaction_validity_starts_at_or_after _
   | Core.Transaction_validity_starts_after _ | Core.Context_validity_end
   | Core.Context_signers | Core.Context_validity_start
+  | Core.Redeemer_constr_tag
   | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
   | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
   | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _

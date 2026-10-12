@@ -97,7 +97,10 @@ let baseline_interfaces =
   [ ("adabasic.mli", "33f5c1f6a6442b39db7a0118dddd7dac");
     ("adabasic_canonical_cli.mli", "ed740dc1c59e35f03c421929a5acdb69");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
-    ("basic_check.mli", "a83d2e15f8460886cdbdcf70d2bd2dd8");
+    (* EP-ADABASIC M3: check_with_filename joins the interface
+       (USES sibling lookup needs the importing file). Additive only;
+       digest re-pinned on purpose. *)
+    ("basic_check.mli", "fcd5e5a4aeb1e7a5a34dff10ce23c0d3");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     ("basic_context_residual.mli", "2c47de9818607c3e1f7a3fde16595c6d");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
@@ -123,7 +126,10 @@ let baseline_interfaces =
     (* EP-ADABASIC M2: Context_signers and Context_validity_start join
        expr_node (the general lowering decodes both). Additive only;
        digest re-pinned on purpose. *)
-    ("basic_core.mli", "8e2973f96005e469015cdceeb2b80106");
+    (* EP-ADABASIC M3: Redeemer_constr_tag joins expr_node (bindless
+       SELECT CASE dispatch over the synthesized tag). Additive only;
+       digest re-pinned on purpose. *)
+    ("basic_core.mli", "1cc09f4564463b9eb9bd17b6e586e4a9");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are

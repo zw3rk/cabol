@@ -47,11 +47,12 @@ type needs = {
   mutable signers : bool;
   mutable validity_start : bool;
   mutable validity_end : bool;
+  mutable redeemer : bool;
 }
 
 let fresh_needs () =
   { datum = None; signers = false; validity_start = false;
-    validity_end = false }
+    validity_end = false; redeemer = false }
 
 let find_record (contract : Core.contract) name =
   List.find_map
@@ -140,6 +141,7 @@ let rewrite_body (contract : Core.contract) taken body =
   let taken = ref taken in
   let signers_binding = ref None in
   let start_binding = ref None in
+  let tag_binding = ref None in
   let reader kind base sample target =
     match !target with
     | Some binding -> binding
@@ -149,7 +151,8 @@ let rewrite_body (contract : Core.contract) taken body =
         target := Some binding;
         (match kind with
         | `Signers -> needs.signers <- true
-        | `Start -> needs.validity_start <- true);
+        | `Start -> needs.validity_start <- true
+        | `Tag -> needs.redeemer <- true);
         binding
   in
   let rec rewrite_expr (expression : Core.expr) : Core.expr =
@@ -163,6 +166,9 @@ let rewrite_body (contract : Core.contract) taken body =
         let binding =
           reader `Start "m2_start" expression start_binding
         in
+        { expression with Core.node = Core.Name binding }
+    | Core.Redeemer_constr_tag ->
+        let binding = reader `Tag "m2_rtag" expression tag_binding in
         { expression with Core.node = Core.Name binding }
     | Core.Validity_ends_at_or_before { bound } ->
         needs.validity_end <- true;
@@ -260,7 +266,7 @@ let rewrite_body (contract : Core.contract) taken body =
                contribution = rewrite_expr reduction.contribution })
   in
   let rewritten = rewrite_block false body in
-  (needs, !signers_binding, !start_binding, rewritten)
+  (needs, !signers_binding, !start_binding, !tag_binding, rewritten)
 
 let kernel_purpose = function
   | Core.Spending -> Some Cabol_kernel.Script_context.Spending
@@ -299,7 +305,7 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
              validator.Core.body
          with
         | exception Decline -> Not_applicable
-        | needs, signers_binding, start_binding, body -> (
+        | needs, signers_binding, start_binding, tag_binding, body -> (
             try
               let supply = Pure.make_supply () in
               let info =
@@ -333,6 +339,12 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
                     ~txinfo:decoded.Decode.txinfo ~body:body_of
                 else body_of "" ""
               in
+              let with_redeemer decoded body_of =
+                if needs.redeemer then
+                  Decode.with_redeemer_tag supply span
+                    ~redeemer:decoded.Decode.redeemer ~body:body_of
+                else body_of ""
+              in
               let term =
                 Decode.with_context supply span
                   ~purpose:validator.Core.purpose ~ctx_var:"ctx"
@@ -341,6 +353,7 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
                         with_signers decoded (fun signers_var ->
                             with_lower decoded (fun start_var ->
                                 with_upper decoded (fun end_value end_infinite ->
+                                    with_redeemer decoded (fun tag_var ->
                                     let vars =
                                       List.fold_left
                                         (fun vars (field_name, var) ->
@@ -365,6 +378,14 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
                                             (key binding.Core.declared_name)
                                             (Pure.Assigned start_var) vars
                                     in
+                                    let vars =
+                                      match tag_binding with
+                                      | None -> vars
+                                      | Some binding ->
+                                          Pure.String_map.add
+                                            (key binding.Core.declared_name)
+                                            (Pure.Assigned tag_var) vars
+                                    in
                                     let env =
                                       { Pure.vars = vars;
                                         Pure.signers = signers;
@@ -381,7 +402,7 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
                                     else
                                       mk_body
                                         (Builder.unit
-                                           (Runtime.builder_span span)))))))
+                                           (Runtime.builder_span span))))))))
               in
               let program =
                 Builder.program ~name:contract.Core.name ~params:[ "ctx" ]

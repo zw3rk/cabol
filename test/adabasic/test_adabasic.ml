@@ -7097,6 +7097,7 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Transaction_validity_starts_after _
   | Basic_core.Context_validity_end
   | Basic_core.Context_signers | Basic_core.Context_validity_start
+  | Basic_core.Redeemer_constr_tag
   | Basic_core.Validity_ends_at_or_before _ | Basic_core.Validity_ends_before _
   | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _
   | Basic_core.Outputs_pay_asset_at_least _ | Basic_core.Inputs_pay_asset_at_least _

@@ -1,11 +1,10 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: M1 complete. M2 complete (fixture compiles, matrix + older-port
-  equality green; lane green except pre-existing fc05; corpus 36/0 →
-  47/47, no row regresses).
-- In work: M3 modules as files.
-- Next: M4/M5 if time.
+- Done: M1, M2, M3 complete (lane green except pre-existing fc05;
+  corpus 47/47, no row regressed across the lane).
+- In work: M4 PlutusV3 as source module (if time).
+- Next: M5 if time.
 
 ## Baseline
 
@@ -112,7 +111,52 @@ DONE.
   36 compile-only incl. CU-001 and the lone-REJECT set); zero rows
   regressed. Rows: `test/adabasic/baseline_ep_adabasic.txt` (base).
 
-## M3 (TODO)
+## M3 — Modules as files
+
+DONE.
+
+- Lane suite: green except the pre-existing fc05 source-map failure.
+  The R-A no-bind pin (undefined REDEEMER, byte-for-byte) HOLDS: the
+  new dispatch only fires when a label resolves.
+- New tests: `test_ep_m3_modules.ml` (7 tests: fixture keeps verdicts
+  incl. swapped-field order proof; vesting field types pinned by two
+  failing probes; tempdir Counter module end-to-end with wrong-index
+  and wrong-arity rejects; CU-146 + PingPong module evaluated once per
+  arm; sibling shadows embedded; nowhere USES located E2285; MODULE
+  with VALIDATOR refused at the line).
+- New private `Basic_module`: USES resolves sibling `name.abas`, then
+  embedded, then mined; nowhere is located E2285 (message now names
+  all three places). Provisional `MODULE name … END MODULE` wrapper
+  parsed with the existing TYPE/FUNCTION sub-parsers; VALIDATOR/USES/
+  trailing source refused. Loaded CONSTRs + FUNCTIONs merge into the
+  program (source first); loaded RECORDs stay out (DIM gate owns
+  source types) and resolve DIMs in `Basic_datum_module` ahead of
+  mined shapes (first USES wins). Filename threads through
+  `check_with_filename` (new, additive; `check`/`check_program`
+  unchanged); `check_source`/compile pass it.
+- Shipped `src/adabasic/lib/VestingDatumV1.abas`, embedded verbatim in
+  private `Basic_embedded_lib` (hand-synced; the M2 suite guards the
+  shape, comment-only drift invisible by construction). The fixture
+  now resolves via the embedded file and keeps every M2 verdict.
+- Bindless `SELECT CASE REDEEMER` whose labels resolve to declared
+  CONSTRs (module or in-file) checks to `Core.Select` over the
+  synthesized `Redeemer_constr_tag` (new node, Integer, Redeemer
+  requirement: R1 refuses, R2/named allow); every arm and ELSE must
+  terminate (the MATCH rule). Non-resolving labels keep the literal
+  path; a bound user variable named `redeemer` is never hijacked.
+  The general lowering decodes the tag (`with_redeemer_tag`: unconstr
+  + fst; non-Constr traps fail-closed) and reuses the tested Select
+  lowering. Bare selects WITH binds still check to MATCH (needs the
+  nest; CTX-CORE without it — noted boundary).
+- Choices, noted: sibling shadowing is by filename (a MODULE-name
+  mismatch is E2285); mined constructors do NOT resolve CASE labels
+  (DIM-only, as before); module RECORDs are invisible outside DIM
+  (no `COMPUTE x AS VestingDatum`); module files take no USES.
+- Flipped pins (on purpose): `basic_core.mli` digest 8e2973f9… →
+  1cc09f45… (+Redeemer_constr_tag), `basic_check.mli` digest
+  a83d2e15… → fcd5e5a4… (+check_with_filename), both additive only.
+- Corpus: still 47/47 — zero rows flipped (no corpus file carries a
+  file-resolvable USES or resolvable labels; no passing row dangles).
 
 ## M4 (TODO)
 
