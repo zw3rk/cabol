@@ -41,7 +41,7 @@ SUB-PARAM-1.
 
 ## ACL (write only)
 
-src/parser/, src/cps/, src/test_move_parse.ml, test/test_call_cps.ml, test/test_call_statement.ml, test/test_features.ml, your report
+src/parser/, src/cps/, src/cabol.ml, src/cli_args.ml, src/cli_support.ml, src/common/ast.ml{i} (the disclosed carrier: names+locs only), src/batch_compile.ml (the disclosed one-liner), src/test_move_parse.ml, test/test_call_cps.ml, test/test_call_statement.ml, test/test_features.ml, test/reg_M6_L3_cli_edges.ml (extend, never weaken), your report
 `lode/language-family/residual-closure-2026-10-05/lanes/R4P1C-REPORT.md`.
 
 ## Definition of done
