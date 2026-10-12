@@ -326,12 +326,13 @@ and expr_node =
           ScriptInfo's Integer index (equality: an exact match; a
           negative field operand is a well-formed "no"). *)
   | Cert_credential_is of { credential : expr }
-      (** The certificate carries a stake Credential (the Conway
-          credential-carrying cert kinds, tags 2–9) equal to the
-          Credential-typed payload field — bytewise payload equality,
-          tag-sensitive; the pool-registration kinds (tags 0–1) carry no
-          Credential and are well-formed "no"s; an unknown cert tag fails
-          closed. *)
+      (** The certificate carries a Credential (the Conway
+          credential-carrying cert kinds — tags 0–6 and 9–10; field 0 is
+          a Credential for each) equal to the Credential-typed payload
+          field — bytewise payload equality, tag-sensitive; the pool
+          kinds (TxCertPoolRegister 7, TxCertPoolRetire 8) carry no
+          Credential and are well-formed "no"s; an unknown cert tag
+          fails closed. *)
   | Voter_is_committee
       (** The voter is a committee voter (Voter tag 0). *)
   | Voter_is_drep

@@ -137,7 +137,9 @@ let validity_end_field_name = "validityend"
 
 (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. ABAS-E2281.. are
    the next free codes in the register (checked against src/adabasic before
-   assignment; ABAS-E2280 is the purpose-line rejection). Operand-type codes
+   assignment; ABAS-E2280 was then the purpose-line rejection — the R3-XA
+   fix round removed that unreachable parser branch and retired the code).
+   Operand-type codes
    reuse the register rows whose laws they mirror: the Credential operand
    follows lane I-A's ABAS-E2273, the key operand the beneficiary row
    ABAS-E2254, the bound ABAS-E2257 (negative bounds ABAS-E2261). *)

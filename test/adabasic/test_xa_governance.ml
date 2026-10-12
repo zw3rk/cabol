@@ -118,12 +118,24 @@ let d_constr tag fields = U.Constr (Z.of_int tag, fields)
 let credential pkh = d_constr 0 [ d_b pkh ]
 let script_credential sh = d_constr 1 [ d_b sh ]
 
-(* TxCert (Conway): pool registration 0, pool retire 1, RegDeleg 2,
-   RegDRep 3, UpdateDRep 4, UnRegDRep 5, StakeRegister 6,
-   StakeRegisterDeleg 7, StakeDeleg 8, StakeUnRegister 9. *)
-let tx_cert_stake_register cred = d_constr 6 [ cred ]
-let tx_cert_reg_drep cred deposit = d_constr 3 [ cred; d_i deposit ]
-let tx_cert_pool_register pkh vfr = d_constr 0 [ d_b pkh; d_b vfr ]
+(* TxCert (Conway — the PlutusLedgerApi/V3/Data/Contexts.hs declaration
+   order, which is what ToData tags follow): RegStaking 0
+   [Credential; Maybe Lovelace], UnRegStaking 1 [Credential; Maybe
+   Lovelace], DelegStaking 2 [Credential; Delegatee], RegDeleg 3
+   [Credential; Delegatee; Lovelace], RegDRep 4 [DRepCredential;
+   Lovelace], UpdateDRep 5 [DRepCredential], UnRegDRep 6
+   [DRepCredential; Lovelace], PoolRegister 7 [PubKeyHash; PubKeyHash],
+   PoolRetire 8 [PubKeyHash; Integer], AuthHotCommittee 9 [Cold; Hot],
+   ResignColdCommittee 10 [Cold]. Credential-carrying (field 0 is a
+   Credential): 0-6, 9, 10; the pool kinds: 7, 8. (The R3-XA fix round
+   replaced the round-1 inverted stand-in table.) *)
+let d_maybe_nothing = d_constr 1 []  (* Maybe Lovelace = Nothing *)
+let tx_cert_reg_staking cred = d_constr 0 [ cred; d_maybe_nothing ]
+let tx_cert_un_reg_staking cred = d_constr 1 [ cred; d_maybe_nothing ]
+let tx_cert_reg_drep cred deposit = d_constr 4 [ cred; d_i deposit ]
+let tx_cert_pool_register pkh vfr = d_constr 7 [ d_b pkh; d_b vfr ]
+let tx_cert_pool_retire pkh epochs = d_constr 8 [ d_b pkh; d_i epochs ]
+let tx_cert_resign_cold cold = d_constr 10 [ cold ]
 
 (* Voter (Conway): CommitteeVoter 0 [Credential], DRepVoter 1 [Credential],
    StakePoolVoter 2 [PubKeyHash]. *)
@@ -251,6 +263,24 @@ let assert_reject ~label arts ctx =
     | Eval.Failure m -> assert_bool (label ^ ": reject message") (m <> "")
     | _ -> ()
 
+(* A reject via the policy's own Error term: the reference CEK surfaces a
+   named well-formed "no" as the bare "error term" failure, while a
+   builtin machine fault carries its own text (the round-1 PoolRegister
+   walked its PubKeyHash into the credential decode and faulted
+   "unConstrData: expected Constr Data"). An exact match proves the pool
+   kinds take the policy's named refusal path, never a machine fault. *)
+let assert_reject_policy_error ~label arts ctx =
+  let outcome = Eval.evaluate_validator_with_data arts ctx in
+  if not (Eval.is_failure outcome) then
+    assert_failure (label ^ ": expected reject, got success")
+  else
+    match outcome with
+    | Eval.Failure m ->
+        assert_equal
+          ~msg:(label ^ ": policy Error term (not a machine fault)")
+          "error term" m
+    | _ -> assert_failure (label ^ ": expected a failure message")
+
 let assert_code_and_position ~label ~code ~line ~column (d, text) =
   assert_bool
     (Printf.sprintf "%s: expected code %s, got [%s]" label code text)
@@ -339,59 +369,77 @@ let test_cert_at_index_semantics _ =
   in
   (* The ScriptInfo Integer index equals the payload field. *)
   assert_accept ~label:"cert-index 2 = 2" arts
-    (cert_ctx ~index:2 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    (cert_ctx ~index:2 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:2 ());
   (* Equality is exact: a different index rejects. *)
   assert_reject ~label:"cert-index 1 <> 2" arts
-    (cert_ctx ~index:1 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    (cert_ctx ~index:1 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:2 ());
   (* A negative field operand is a well-formed "no" (equality has no
      trivially-true trap). *)
   assert_reject ~label:"cert-index negative field" arts
-    (cert_ctx ~index:0 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    (cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:(-1) ());
   (* Literal index operands. *)
   let zero = compile_artifacts ~label:"cert-index-0" (cert_source "CERT_AT_INDEX(0)") in
   assert_accept ~label:"cert-index literal 0" zero
-    (cert_ctx ~index:0 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    (cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:9 ());
   assert_reject ~label:"cert-index literal 0 vs 1" zero
-    (cert_ctx ~index:1 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    (cert_ctx ~index:1 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:9 ())
 
 let test_cert_credential_is_semantics _ =
   let arts =
     compile_artifacts ~label:"cert-cred" (cert_source "CERT_CREDENTIAL_IS(Who)")
   in
-  (* A credential-carrying certificate (StakeRegister, tag 6) whose
-     Credential equals the payload field accepts. *)
-  assert_accept ~label:"cert-cred stake register" arts
+  (* A REAL RegStaking certificate (tag 0, Maybe Lovelace = Nothing)
+     whose Credential equals the payload field accepts — the flagship
+     credential-carrying kind (mislabeled "pool" and rejected at round
+     1; corrected in the R3-XA fix round). *)
+  assert_accept ~label:"cert-cred reg staking" arts
     (cert_ctx ~index:0
-       ~cert:(tx_cert_stake_register (credential cred_bytes))
+       ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:0 ());
-  (* The RegDRep kind (tag 3) reads its Credential the same way. *)
+  (* UnRegStaking (tag 1) reads its Credential the same way. *)
+  assert_accept ~label:"cert-cred un-reg staking" arts
+    (cert_ctx ~index:0
+       ~cert:(tx_cert_un_reg_staking (credential cred_bytes))
+       ~who:cred_bytes ~at:0 ());
+  (* The RegDRep kind (tag 4) reads its Credential the same way. *)
   assert_accept ~label:"cert-cred reg drep" arts
     (cert_ctx ~index:0 ~cert:(tx_cert_reg_drep (credential cred_bytes) 500)
        ~who:cred_bytes ~at:0 ());
   (* A Script credential (tag 1) carries the same payload shape. *)
   assert_accept ~label:"cert-cred script credential" arts
     (cert_ctx ~index:0
-       ~cert:(tx_cert_stake_register (script_credential cred_bytes))
+       ~cert:(tx_cert_reg_staking (script_credential cred_bytes))
+       ~who:cred_bytes ~at:0 ());
+  (* ResignColdCommittee (tag 10) is credential-carrying: its Cold
+     credential matches (classified as unknown at round 1). *)
+  assert_accept ~label:"cert-cred resign cold committee" arts
+    (cert_ctx ~index:0 ~cert:(tx_cert_resign_cold (credential cred_bytes))
        ~who:cred_bytes ~at:0 ());
   (* Different credential bytes reject. *)
   assert_reject ~label:"cert-cred wrong bytes" arts
     (cert_ctx ~index:0
-       ~cert:(tx_cert_stake_register (credential other_bytes))
+       ~cert:(tx_cert_reg_staking (credential other_bytes))
        ~who:cred_bytes ~at:0 ());
-  (* A pool-registration certificate (TxCertPoolRegister, tag 0) carries no
-     stake Credential: a well-formed "no" — the policy rejects. *)
-  assert_reject ~label:"cert-cred pool registration" arts
+  (* PoolRegister (tag 7) carries no Credential: the named well-formed
+     "no" — never a machine fault on the PubKeyHash (the round-1 fault
+     the fix round closed). *)
+  assert_reject_policy_error ~label:"cert-cred pool registration" arts
     (cert_ctx ~index:0
        ~cert:(tx_cert_pool_register cred_bytes other_bytes)
        ~who:cred_bytes ~at:0 ());
-  (* An unknown cert tag fails closed. *)
+  (* PoolRetire (tag 8): the same named "no". *)
+  assert_reject_policy_error ~label:"cert-cred pool retire" arts
+    (cert_ctx ~index:0
+       ~cert:(tx_cert_pool_retire cred_bytes 42)
+       ~who:cred_bytes ~at:0 ());
+  (* An unknown cert tag (past ResignColdCommittee 10) fails closed. *)
   assert_reject ~label:"cert-cred unknown tag" arts
-    (cert_ctx ~index:0 ~cert:(d_constr 10 [ credential cred_bytes ])
+    (cert_ctx ~index:0 ~cert:(d_constr 11 [ credential cred_bytes ])
        ~who:cred_bytes ~at:0 ());
   (* A negative cert tag fails closed (the lane X-R F4 membership test). *)
   assert_reject ~label:"cert-cred negative tag" arts
@@ -541,14 +589,14 @@ let test_wrong_purpose_rejects_located _ =
     spending_ctx;
   (* A malformed ScriptInfo tag rejects. *)
   let malformed_ctx =
-    cert_ctx ~index:0 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
       ~who:cred_bytes ~at:0 ()
-    |> with_script_info (d_constr 7 [ d_i 0; tx_cert_stake_register (credential cred_bytes) ])
+    |> with_script_info (d_constr 7 [ d_i 0; tx_cert_reg_staking (credential cred_bytes) ])
   in
   assert_reject ~label:"malformed script info tag" arts malformed_ctx;
   (* A wrong-arity CertifyingScript (one field) rejects. *)
   let wrong_arity_ctx =
-    cert_ctx ~index:0 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
       ~who:cred_bytes ~at:0 ()
     |> with_script_info
          (d_constr P.ScriptInfo.certifying_tag [ d_i 0 ])
@@ -556,12 +604,12 @@ let test_wrong_purpose_rejects_located _ =
   assert_reject ~label:"certifying script info wrong arity" arts wrong_arity_ctx;
   (* A non-integer certificate index faults the decode — fail closed. *)
   let bad_index_ctx =
-    cert_ctx ~index:0 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
       ~who:cred_bytes ~at:0 ()
     |> with_script_info
          (d_constr P.ScriptInfo.certifying_tag
             [ credential cred_bytes;
-              tx_cert_stake_register (credential cred_bytes) ])
+              tx_cert_reg_staking (credential cred_bytes) ])
   in
   assert_reject ~label:"malformed certificate index" arts bad_index_ctx
 
@@ -606,12 +654,12 @@ let test_payload_fail_closed _ =
   in
   (* A non-constr payload faults the machine on the unwrap — fail closed. *)
   assert_reject ~label:"payload not a constr" arts
-    (cert_ctx ~index:0 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    (cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:0 ()
      |> with_redeemer (d_i 5));
   (* A wrong field count fails closed on the exact-arity shape check. *)
   assert_reject ~label:"payload wrong field count" arts
-    (cert_ctx ~index:0 ~cert:(tx_cert_stake_register (credential cred_bytes))
+    (cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:0 ()
      |> with_redeemer (payload_1 (d_i 0)))
 
@@ -808,7 +856,7 @@ let test_gen7_empty_accept_unchanged _ =
              (match kernel_purpose with
               | `Certifying ->
                   certifying_script_info ~index:0
-                    (tx_cert_stake_register (credential cred_bytes))
+                    (tx_cert_reg_staking (credential cred_bytes))
               | `Voting -> voting_script_info (voter_committee (credential cred_bytes))
               | `Proposing ->
                   proposing_script_info ~deposit:0

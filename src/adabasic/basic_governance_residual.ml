@@ -17,12 +17,15 @@
        well-formed "no", and a negative literal is refused at check — the
        surface bound law ABAS-E2261 keeps one uniform spelling rule).
      * CERT_CREDENTIAL_IS(credential) — the certificate is one of the
-       Conway credential-carrying cert kinds (TxCert tags 2–9) whose
-       stake Credential equals the Credential-typed payload field
-       (bytewise payload equality, tag-sensitive — the lane I-A/X-R
-       equality law). The pool-registration kinds (TxCertPoolRegister 0,
-       TxCertPoolRetire 1) carry no stake Credential and are well-formed
-       "no"s; an unknown or negative cert tag fails closed.
+       Conway credential-carrying cert kinds (TxCert tags 0–6 and 9–10;
+       field 0 is a Credential for each) whose Credential equals the
+       Credential-typed payload field (bytewise payload equality,
+       tag-sensitive — the lane I-A/X-R equality law). The pool kinds
+       (TxCertPoolRegister 7, TxCertPoolRetire 8) carry no Credential
+       and are well-formed "no"s; an unknown or negative cert tag fails
+       closed. (The R3-XA fix round corrected the round-1 classification
+       to this authoritative PlutusLedgerApi/V3/Data/Contexts.hs
+       declaration order.)
    - VOTING — VotingScript = Constr 4 [Voter] (Conway: CommitteeVoter 0
      [Credential], DRepVoter 1 [Credential], StakePoolVoter 2 [PubKeyHash]):
      * VOTER_IS_COMMITTEE / VOTER_IS_DREP / VOTER_IS_STAKE_POOL — the
@@ -345,14 +348,21 @@ let cert_at_index_leg supply span ~index_var ~index_term ~reject ~success =
     (Builder.prim sp C.PEq [ index_term; v sp index_var ] eq_k)
 
 (* CERT_CREDENTIAL_IS: the certificate is one of the Conway
-   credential-carrying kinds (TxCertRegDeleg 2, TxCertRegDRep 3,
-   TxCertUpdateDRep 4, TxCertUnRegDRep 5, TxCertStakeRegister 6,
-   TxCertStakeRegisterDeleg 7, TxCertStakeDeleg 8, TxCertStakeUnRegister 9)
-   whose stake Credential (field 0) equals the operand. The pool
-   registration kinds (TxCertPoolRegister 0, TxCertPoolRetire 1) carry no
-   stake Credential: a well-formed "no" — the predicate is false and the
-   policy rejects. An unknown or negative cert tag fails closed (the lane
-   X-R F4 membership test: no bare upper bound admits malformed negatives). *)
+   credential-carrying kinds — TxCertRegStaking 0, TxCertUnRegStaking 1,
+   TxCertDelegStaking 2, TxCertRegDeleg 3, TxCertRegDRep 4,
+   TxCertUpdateDRep 5, TxCertUnRegDRep 6, TxCertAuthHotCommittee 9,
+   TxCertResignColdCommittee 10 (the PlutusLedgerApi/V3/Data/Contexts.hs
+   TxCert declaration order, which is what ToData tags follow; DRep-,
+   Cold- and HotCommitteeCredentials are Credentials at field 0) — whose
+   Credential (field 0) equals the operand. The pool kinds
+   (TxCertPoolRegister 7 [PubKeyHash; PubKeyHash], TxCertPoolRetire 8
+   [PubKeyHash; Integer]) carry no Credential: a well-formed "no" — the
+   predicate is false and the policy rejects. An unknown or negative cert
+   tag fails closed (the lane X-R F4 membership test: no bare upper
+   bound admits malformed negatives).
+   (R3-XA fix round: the round-1 classification was inverted — it read
+   tags 0–1 as pool and 2–9 as credential-carrying, rejecting real
+   RegStaking certs and faulting on real PoolRegister.) *)
 let cert_credential_is_leg supply span ~cert_data_var ~operand_var
     ~reject ~success =
   let sp = sp_of span in
@@ -362,10 +372,12 @@ let cert_credential_is_leg supply span ~cert_data_var ~operand_var
   let tag = fresh supply "cert_tag" span in
   let negative_k = fresh supply "cert_tag_negative_k" span in
   let negative = fresh supply "cert_tag_negative" span in
+  let le_cred6_k = fresh supply "cert_tag_le_cred6_k" span in
+  let le_cred6 = fresh supply "cert_tag_le_cred6" span in
   let le_pool_k = fresh supply "cert_tag_le_pool_k" span in
   let le_pool = fresh supply "cert_tag_le_pool" span in
-  let le_cred_k = fresh supply "cert_tag_le_cred_k" span in
-  let le_cred = fresh supply "cert_tag_le_cred" span in
+  let le_cred10_k = fresh supply "cert_tag_le_cred10_k" span in
+  let le_cred10 = fresh supply "cert_tag_le_cred10" span in
   let fields_k = fresh supply "cert_fields_k" span in
   let fields = fresh supply "cert_fields" span in
   let cred_data_k = fresh supply "cert_cred_data_k" span in
@@ -422,13 +434,17 @@ let cert_credential_is_leg supply span ~cert_data_var ~operand_var
        (Builder.letcont sp negative_k [ negative ]
           (Builder.if_ sp (v sp negative)
              (Builder.error sp reject)
-             (Builder.letcont sp le_pool_k [ le_pool ]
-                (Builder.if_ sp (v sp le_pool) pool_body
-                   (Builder.letcont sp le_cred_k [ le_cred ]
-                      (Builder.if_ sp (v sp le_cred) credential_body
-                         (Builder.error sp reject))
-                      (Builder.prim sp C.PLte [ v sp tag; i sp 9 ] le_cred_k)))
-                (Builder.prim sp C.PLte [ v sp tag; i sp 1 ] le_pool_k)))
+             (Builder.letcont sp le_cred6_k [ le_cred6 ]
+                (Builder.if_ sp (v sp le_cred6) credential_body
+                   (Builder.letcont sp le_pool_k [ le_pool ]
+                      (Builder.if_ sp (v sp le_pool) pool_body
+                         (Builder.letcont sp le_cred10_k [ le_cred10 ]
+                            (Builder.if_ sp (v sp le_cred10) credential_body
+                               (Builder.error sp reject))
+                            (Builder.prim sp C.PLte [ v sp tag; i sp 10 ]
+                               le_cred10_k)))
+                      (Builder.prim sp C.PLte [ v sp tag; i sp 8 ] le_pool_k)))
+                (Builder.prim sp C.PLte [ v sp tag; i sp 6 ] le_cred6_k)))
        (Builder.prim sp C.PLt [ v sp tag; i sp 0 ] negative_k))
      (Builder.prim sp C.PFstPair [ v sp pair ] tag_k))
     (Builder.prim sp C.PUnConstrData [ v sp cert_data_var ] pair_k)

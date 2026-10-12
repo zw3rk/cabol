@@ -36,13 +36,26 @@ All three are superseded by the sanctioned boundaries:
    parser as defense in depth (it is unreachable for the six purpose
    words); its message and the two dangling-shape messages now name all
    six sanctioned spellings.
+   *[Corrected in the R3 fix round: with all six words mapping in both
+   steps the branch was unreachable on every input, so it has been
+   removed outright — the two word→purpose steps are folded into one and
+   the code no longer exists; the purpose-line refusals are the
+   malformed / dangling shapes (ABAS-E2101 and the malformed-shape
+   messages, which name all six spellings). Round-1 text kept as
+   history.]*
 2. **The governance policy legs are shipped** — eight legs across the
    three purposes in REQUIRE position over `WITH PAYLOAD AS <record>`,
    lowered end-to-end by the new `src/adabasic/basic_governance_residual.ml`
    through the real compiler (checked Core → CPS → UPLC; CLI `compile`
    exit 0; the report exemplars measure 24,821 / 45,870 / 16,694 bytes of
    residual UPLC text for the certifying / voting / proposing two-leg
-   programs). Identity is FAM-2-clean: every policy view is the purpose's
+   programs). *[Corrected in the R3 fix round: after the corrected
+   cert-kind gate the certifying exemplar measures 35,676 bytes (the
+   gate adds one comparison level); voting stays 45,870 and proposing
+   16,694 — re-measured through the same CLI, `compile` exit 0,
+   mode=residual stamp=[RESIDUAL-SC]. Round-1 figures kept as
+   history.]*
+   Identity is FAM-2-clean: every policy view is the purpose's
    own ScriptInfo payload — CertifyingScript Constr 3 [Integer, TxCert],
    VotingScript Constr 4 [Voter], ProposingScript Constr 5 [Integer,
    ProposalProcedure] (`src/common/plutus_v3.ml:65-67`,
@@ -108,16 +121,24 @@ messages. All tested at the CEK level on concrete V3 fixtures.
   in the module header.
 - **CERT_CREDENTIAL_IS decodes both sides fail-closed.** The certificate
   (ScriptInfo field 1) is unwrapped tag-sensitively: the Conway
-  credential-carrying cert kinds (TxCert tags 2–9: RegDeleg, RegDRep,
-  UpdateDRep, UnRegDRep, StakeRegister, StakeRegisterDeleg, StakeDeleg,
-  StakeUnRegister) carry their stake Credential at field 0; the
-  pool-registration kinds (tags 0–1) carry none and are well-formed
+  credential-carrying cert kinds (TxCert tags 0–6 and 9–10: RegStaking,
+  UnRegStaking, DelegStaking, RegDeleg, RegDRep, UpdateDRep, UnRegDRep,
+  AuthHotCommittee, ResignColdCommittee — the
+  `PlutusLedgerApi/V3/Data/Contexts.hs` declaration order, field 0 a
+  Credential for each) carry their Credential at field 0; the pool kinds
+  (PoolRegister 7, PoolRetire 8) carry none and are well-formed
   "no"s (a named reject, like X-R's pointer-keyed withdrawals); a
   negative or unknown tag fails closed (the X-R F4 exact-membership
-  test, never a bare `<= 9` upper bound). The certificate's Credential
-  decodes once (tag ∈ {0,1} → payload bytes), then the shared
-  `credential_payload_eq` chain (lane X-R verbatim) decodes the operand
-  and compares payloads bytewise, tag-insensitively on {PubKey, Script}.
+  test, never a bare `<= 10` upper bound). The certificate's Credential
+  decodes once (tag-sensitively, fail closed → payload bytes), then the
+  shared `credential_payload_eq` chain (lane X-R verbatim) decodes the
+  operand and compares payloads bytewise, tag-insensitively on
+  {PubKey, Script}.
+  *[Corrected in the R3 fix round: the round-1 text above stated the
+  inverted table — "tags 2–9: RegDeleg, RegDRep, UpdateDRep, UnRegDRep,
+  StakeRegister, StakeRegisterDeleg, StakeDeleg, StakeUnRegister" vs
+  "pool kinds 0–1" — with invented constructor names that do not exist
+  in Conway Plutus; kept here as history.]*
 - **VOTER_CREDENTIAL_IS mirrors the X-R decode-once shape.** The Voter
   (Committee 0 [Credential], DRep 1 [Credential], StakePool 2
   [PubKeyHash]) decodes once: committee/DRep branches unwrap their
@@ -156,7 +177,7 @@ messages. All tested at the CEK level on concrete V3 fixtures.
 | `CERTIFYING/VOTING/PROPOSING CONTEXT Ctx` (line) | — fixes purpose + context name | a dangling purpose word without a context name (ABAS-E2101, located, names all six spellings) |
 | `WITH PAYLOAD AS <record>` under a governance line | Constr 0 redeemer, exact declared field count, fields typed as declared | missing/malformed payload, wrong field count, unsupported field type (ABAS-XA-CORE at plan time); under SPENDING keeps ABAS-E-NARROW |
 | `CERT_AT_INDEX(idx)` | ScriptInfo's Integer index (field 0) equals the operand | non-integer index (machine fault), unknown/wrong-arity ScriptInfo, negative literal at check (ABAS-E2261); a negative field operand is a well-formed "no" |
-| `CERT_CREDENTIAL_IS(cred)` | the certificate is a credential-carrying Conway cert kind (tags 2–9) whose Credential payload equals the operand | pool certs (tags 0–1) = well-formed "no" (named reject); negative/unknown cert tag; Credential tag ∉ {0,1}; non-bytestring payload (machine fault); malformed ScriptInfo |
+| `CERT_CREDENTIAL_IS(cred)` | the certificate is a credential-carrying Conway cert kind (tags 0–6 and 9–10) whose Credential payload equals the operand | pool certs (PoolRegister 7 / PoolRetire 8) = well-formed "no" (named reject); negative/unknown cert tag; Credential tag ∉ {0,1}; non-bytestring payload (machine fault); malformed ScriptInfo |
 | `VOTER_IS_COMMITTEE` / `VOTER_IS_DREP` / `VOTER_IS_STAKE_POOL` | the decoded Voter tag equals the probed role | unknown Voter tag (decode error), non-constr Voter (machine fault), wrong-arity VotingScript |
 | `VOTER_CREDENTIAL_IS(cred)` | a Committee/DRep voter whose Credential payload equals the operand | stake-pool voter = well-formed "no" (named reject); credential tag ∉ {0,1}; unknown Voter tag; malformed ScriptInfo |
 | `PROPOSAL_DEPOSIT_AT_LEAST(bound)` | ScriptInfo's deposit Integer (field 0) >= bound | negative field bound (runtime guard), negative literal (ABAS-E2261), non-integer deposit (machine fault), malformed procedure (wrong Constr tag) |
@@ -176,8 +197,10 @@ refusals: `ABAS-XA-CORE` (located at the validator span).
 `test/adabasic/test_xa_governance.ml` — 20 tests, value-level through
 `Canonical.compile_source` → reference CEK on concrete V3 ScriptContext
 fixtures (Conway-exact shapes: CertifyingScript Constr 3
-[index, TxCert] with TxCert StakeRegister(6)/RegDRep(3)/
-PoolRegister(0) stand-ins; Voter Committee(0)/DRep(1)/StakePool(2);
+[index, TxCert] with real TxCert RegStaking(0)/UnRegStaking(1)/
+RegDRep(4)/PoolRegister(7)/PoolRetire(8)/ResignColdCommittee(10) —
+the `PlutusLedgerApi/V3/Data/Contexts.hs` declaration order; Voter
+Committee(0)/DRep(1)/StakePool(2);
 ProposingScript Constr 5 [deposit, ProposalProcedure Constr 0
 [deposit, addr, action]] with TreasuryWithdrawals(2)/Info(6) actions),
 ScriptInfo patched per purpose, the policy payload riding the redeemer:
@@ -188,13 +211,19 @@ Ran: 20 tests in: 0.21 seconds.
 OK
 ```
 
+*[The round-1 fixtures built the inverted stand-in table
+(StakeRegister(6)/RegDRep(3)/PoolRegister(0), invented names); the
+matrix above is the fix-round corrected one — the round-1 suite tail
+is kept as history.]*
+
 Accept/reject sides driven per leg (selection): CERT_AT_INDEX 2=2
 accepts, 1≠2 rejects, a negative field operand rejects (well-formed
 "no"), literal 0 with index 0 accepts and index 1 rejects;
-CERT_CREDENTIAL_IS accepts StakeRegister(cred) and RegDRep(cred) and a
-Script-tag credential with equal payload, rejects different bytes, a
-pool-registration certificate, an unknown tag 10, and a negative tag;
-role probes accept exactly their role and reject the other two (3×2
+CERT_CREDENTIAL_IS accepts RegStaking(0)/UnRegStaking(1)/RegDRep(4)
+and a Script-tag credential with equal payload, rejects different
+bytes, PoolRegister(7) and PoolRetire(8) as the named well-formed
+"no", an unknown tag 11, and a negative tag; role probes accept exactly
+their role and reject the other two (3×2
 matrix); VOTER_CREDENTIAL_IS accepts committee/DRep/Script-tag
 credential equality, rejects different bytes and a stake-pool voter;
 PROPOSAL_DEPOSIT_AT_LEAST accepts 100≥5 and 100≥100, rejects 4<5 and a
@@ -202,7 +231,10 @@ negative field bound (runtime guard), literal 500 accepts 2,000,000 and
 rejects 499; PROPOSAL_ACTION_IS accepts TREASURY_WITHDRAWALS on a
 treasury action and INFO on an info action, cross-rejects, and fails
 closed on a malformed procedure (wrong constructor tag) and an unknown
-action kind (tag 9).
+action kind (tag 9). *[Fixture matrix corrected in the R3 fix round to
+the real Conway kinds; the round-1 list — "accepts StakeRegister(cred)
+and RegDRep(cred) … rejects … an unknown tag 10" over the inverted
+stand-in table — is kept as history in the fix-round section below.]*
 
 Wrong purpose: `spending_script_info` under the certifying validator,
 ScriptInfo tag 7, arity-1 CertifyingScript, a non-integer certificate
@@ -342,6 +374,14 @@ gate should be re-run by the controller after contention drops.
    messages) now name all six sanctioned spellings, so the older
    "names the minting/rewarding spelling" message assertions in the
    sibling suites still hold.
+   *[Corrected in the R3 fix round (review finding 3): the branch was
+   unreachable on every input — `validator_purpose_word` recognizes
+   exactly the six words `purpose_context_purpose` maps — so "unreachable
+   for purpose words" understated it. The dead branch has been deleted
+   outright (the two steps folded into one); the sibling suites' pins
+   were already moved to parse-positives in the lane commit `7822b5c80`
+   with the located refusal kept on the dangling shape, so no assertion
+   referenced the deleted branch. Round-1 text kept as history.]*
 4. **Unread payload fields and the action field-list binding emit
    BE-UPLC-STRUCT-W "Unused binding" warnings** (e.g. a role-probe
    program never reads the payload `Who` field; PROPOSAL_ACTION_IS
@@ -358,6 +398,112 @@ gate should be re-run by the controller after contention drops.
    file is N/A per the WO; the register proposal below is the surface
    appetite.
 
+## R3 FIX ROUND — the CERT_CREDENTIAL_IS cert-kind table corrected per the round-1 review (2026-10-12)
+
+The round-1 review (`lode/critical-review/residual-closure-r3/xa/REVIEW.md`,
+verdict **REVISE**, reviewer GLM-5.3, fresh context, 2026-10-12) blocked the
+merge on one finding: the CERT_CREDENTIAL_IS cert-kind classification was
+**inverted** against the authoritative Conway `TxCert` encoding. The round-1
+text above is kept as written; the false spots are corrected in place with
+`*[Corrected in the R3 fix round: …]*` markers. Findings 2 (the report and
+ABA-32 asserting the false table with constructor names that do not exist in
+Conway Plutus) folds into this fix; finding 3 (the dead ABAS-E2280 branch) is
+fixed by deletion.
+
+**The mechanism (finding 1).** The reviewer verified (and this round
+re-verified by fetching
+`plutus-ledger-api/src/PlutusLedgerApi/V3/Data/Contexts.hs` at master) that
+the Conway `TxCert` declaration order — which is what `ToData` constructor
+tags follow and what a script receives — is: RegStaking 0
+[Credential; Maybe Lovelace], UnRegStaking 1, DelegStaking 2, RegDeleg 3,
+RegDRep 4, UpdateDRep 5, UnRegDRep 6, PoolRegister 7 [PubKeyHash;
+PubKeyHash], PoolRetire 8 [PubKeyHash; Integer], AuthHotCommittee 9,
+ResignColdCommittee 10. Credential-carrying (field 0 is a Credential):
+**0–6, 9, 10**; pool kinds: **7, 8**. The lane had it backwards: tags 0–1
+were read as pool and 2–9 as credential-carrying, so a REAL RegStaking cert
+with a matching credential was rejected as a "pool registration", a REAL
+PoolRegister machine-faulted (`unConstrData: expected Constr Data` — its
+PubKeyHash walked the credential decode), and ResignColdCommittee(10)
+rejected as unknown. The error direction was fail-closed everywhere (no
+silent accept, no wrong-purpose acceptance — the reviewer probed all three
+purposes), which is why this is a fix, not a retraction.
+
+The fix (`src/adabasic/basic_governance_residual.ml`, `cert_credential_is_leg`):
+the tag gate is now the exact membership chain `≤ 6 → credential`,
+`≤ 8 → pool "no"`, `≤ 10 → credential`, else reject (negatives still reject
+first — the X-R F4 test), and the module/leg/doc comments state the real
+table (`basic_core.ml`'s `Cert_credential_is` doc comment corrected too; the
+`.mli` carries no tag table, so the installed-API digest is unchanged). The
+fixtures (`test/adabasic/test_xa_governance.ml`) now build REAL Conway
+shapes — `tx_cert_reg_staking`/`tx_cert_un_reg_staking` (Maybe Lovelace =
+Nothing), `tx_cert_reg_drep` (tag 4), `tx_cert_pool_register` (tag 7),
+`tx_cert_pool_retire` (tag 8), `tx_cert_resign_cold` (tag 10) — replacing
+the round-1 invented stand-ins (`TxCertStakeRegister` 6 etc.). The corrected
+certifying CEK matrix: RegStaking(0)/UnRegStaking(1)/RegDRep(4)/
+ResignColdCommittee(10) with a matching credential ACCEPT; a Script-tag
+credential accepts; different bytes reject; PoolRegister(7) and PoolRetire(8)
+reject via the policy's named Error term — asserted exactly
+(`assert_reject_policy_error`: the reference CEK surfaces the policy Error as
+the bare `"error term"` failure, while a machine fault would carry its own
+builtin text, so the exact match proves the round-1 `unConstrData` fault
+class is gone); unknown tag 11 and a negative tag reject.
+
+**Finding 3 — the dead branch deleted.** `syntax_parser.ml`'s
+`validator_purpose_word` (recognizes exactly the six purpose words) and
+`purpose_context_purpose` (mapped the same six) made the `ABAS-E2280` branch
+unreachable on every input. The two steps are folded into one
+(`validator_purpose_word` now returns the `Syntax_ast.purpose` directly) and
+the branch is gone; no test asserted it (the sibling E2280 pins were already
+moved to parse-positives in round-1 commit `7822b5c80`, with the located
+refusal kept on the dangling shape ABAS-E2101). The stale E2280 mentions in
+`basic_check_intrinsic.ml` and the parser header comment are corrected.
+
+**Finding 2 — register text corrected.** The ABA-32 cert-kind list above now
+states the real table; the round-1 draft's invented constructor names are
+marked as history. The controller must apply only the corrected text.
+
+**Fix-round gates (all re-run in this worktree, serialized, DUNE_CACHE=enabled):**
+
+- `dune build -j 1` exit 0.
+- `test_xa_governance` (corrected fixtures):
+
+```
+$ DUNE_CACHE=enabled direnv exec . ./_build/default/test/adabasic/test_xa_governance.exe
+Ran: 20 tests in: 0.22 seconds.
+OK
+```
+
+- Sibling adabasic suites re-run green on the fixed tree: `test_ma_minting`
+  15 OK, `test_xr_rewarding` 14 OK, `test_qr_route_landing` 11 OK,
+  `test_adabasic` 270 OK, `test_gen7_purposes` 8 OK,
+  `test_gen10_context_purpose` 11 OK; `test_adabasic_installed_api` fails
+  exactly the 3 inherited base rows (`:0,:1,:8`, the controller-booked stale
+  `syntax_ast.mli` digest) — this round touches no `.mli`.
+- Full failure-set gate (`DUNE_CACHE=enabled direnv exec . dune test -j 1
+  --force`, full serialized capture): **exactly the 17 base signatures,
+  0 NEW** — `a4g-fc05-residual:12`; `adabasic-installed-api:{0,1,8}`;
+  `constant provenance:{6,7}`; `CPS producer seams:{0,1,10,11,12,13}`;
+  `flagship-envelope:5`; `lsp_compile_helper:5`;
+  `pascard-pc03-installed-api:0`; `test_blaster_theorem_keywords:2`;
+  `threshold-v2:15` — plus one extra, `reg-c07-lexer-columns:15`, the
+  known collision-sensitive flake (the round-1 capture and the MA record
+  both carry it). One-rerun discrimination on the same binary:
+  `./_build/default/test/reg_C07_lexer_columns.exe` → F(:15), F(:15),
+  OK, OK, OK across five runs — same identity flipping under load, no
+  assertion-broken behavior. No driver-d2/d3 failure appeared in this
+  capture at all.
+- Route sweep (`python3 scripts/test/family/route_sweep.py --langs
+  adabasic`): `sweep: 154 rows  HOLD 154  IMPROVE 0  REGRESS 0`.
+- Fixture pins byte-identical (`shasum -a 256` =
+  e04afa5e…, 3a8ae2ce…, 964b9604…, ad279f33…, a806be07…, the recorded
+  five; `git diff 320b75b9..HEAD -- test/family/locked_fc01/` empty) and
+  the five locked-fixture routes exit 0 (`cabol parse`, `pascard parse`,
+  `adabasic parse`, `karda check`, `cardalog check`).
+- Exemplars re-measured through the CLI `compile` (exit 0 ×3,
+  mode=residual stamp=[RESIDUAL-SC]): certifying **35,676** (the
+  corrected gate adds one comparison level; round-1: 24,821), voting
+  **45,870** and proposing **16,694** (unchanged).
+
 ## Commits (this branch)
 
 - `3904df992` — the governance boundaries: purpose lines + eight legs +
@@ -369,6 +515,10 @@ gate should be re-run by the controller after contention drops.
   no unused-binding warning)
 - `4d64ac702` — `basic_core.mli` installed-API digest re-pin (additive
   only)
+- (this commit) — R3 fix round: the CERT_CREDENTIAL_IS cert-kind table
+  corrected to the real Conway `TxCert` encoding, real-Conway fixtures +
+  corrected CEK matrix, the dead ABAS-E2280 branch deleted, and the
+  report/ABA-32 corrections above (round-1 text kept as history)
 
 ## REGISTER PROPOSAL
 
@@ -407,14 +557,20 @@ two sanctioned legs, one per `REQUIRE` (ABA-10), before `ACCEPT`:
   a negative literal is ABAS-E2261). `Index` is a non-negative integer
   literal or an Integer payload field.
 - `CERT_CREDENTIAL_IS(Credential)` — the certificate is one of the
-  Conway credential-carrying cert kinds (TxCertRegDeleg, TxCertRegDRep,
-  TxCertUpdateDRep, TxCertUnRegDRep, TxCertStakeRegister,
-  TxCertStakeRegisterDeleg, TxCertStakeDeleg, TxCertStakeUnRegister)
-  whose stake Credential equals the Credential-typed payload field
-  (bytewise payload equality; ABAS-E2273). A pool-registration
-  certificate (TxCertPoolRegister / TxCertPoolRetire) carries no stake
-  credential: a well-formed "no" — the policy rejects. An unknown or
+  Conway credential-carrying cert kinds (TxCert tags 0–6 and 9–10:
+  RegStaking, UnRegStaking, DelegStaking, RegDeleg, RegDRep, UpdateDRep,
+  UnRegDRep, AuthHotCommittee, ResignColdCommittee — the
+  `PlutusLedgerApi/V3/Data/Contexts.hs` declaration order; field 0 is a
+  Credential for each) whose Credential equals the Credential-typed
+  payload field (bytewise payload equality; ABAS-E2273). A pool
+  certificate (TxCertPoolRegister 7 / TxCertPoolRetire 8) carries no
+  Credential: a well-formed "no" — the policy rejects. An unknown or
   negative certificate tag fails closed.
+  *[Corrected in the R3 fix round: the round-1 draft listed the inverted
+  table with constructor names that do not exist in Conway Plutus
+  ("TxCertStakeRegister", "TxCertStakeRegisterDeleg", "TxCertStakeDeleg",
+  "TxCertStakeUnRegister", pool = "tags 0–1"); the controller must apply
+  only this corrected text.]*
 
 Every missing or malformed shape on the path (wrong-purpose ScriptInfo,
 malformed payload, malformed certificate or credential) fails closed; no
@@ -422,8 +578,9 @@ partly decoded payload reaches a leg. The initialized
 `DIM <name> AS <Type> = <Ctx>.Datum` stays SPENDING-only
 (ABA-27/ABA-30): under a `CERTIFYING CONTEXT` line it keeps the located
 ABAS-E2279 refusal — datum is a spending concept. DO (compiles
-end-to-end through the real CLI — 24,821 bytes of residual UPLC text,
-`compile` exit 0):
+end-to-end through the real CLI — 35,676 bytes of residual UPLC text,
+`compile` exit 0, mode=residual stamp=[RESIDUAL-SC]; the R3 fix round's
+corrected cert-kind gate; the round-1 figure 24,821 preceded the fix):
 
 ```basic
 CONTRACT XaCert
