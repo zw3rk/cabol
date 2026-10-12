@@ -93,6 +93,9 @@ type program = {
   entry : string * int;
   entry_clauses : clause list;
   helpers : ((string * int) * clause list) list;
+  (* EP-F1 M3: checked library clauses (one group per relation), inlined
+     at imported-relation call sites. User helpers never merge here. *)
+  libraries : ((string * int) * clause list) list;
   bounds : (string * int) list;
   imports : string list;
   missing_imports : (string * Syntax.span) list;

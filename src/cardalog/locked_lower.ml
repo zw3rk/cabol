@@ -77,6 +77,9 @@ type scope = {
   mutable counter : int;
   env : Locked_schema.env;
   helpers : ((string * int) * T.clause list) list;
+  (* EP-F1 M3: checked library clauses. Imported goals inline from here;
+     user helpers never consult it. *)
+  libraries : ((string * int) * T.clause list) list;
   filename : string;
 }
 
@@ -354,10 +357,10 @@ let lambda name body = C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar name; bo
 let fix_app (span : Builder.span) body =
   Builder.app span (Builder.value span (C.VBuiltin "fix")) [ body ]
 
-(* A bounded walk over a Data-encoded list of byte strings. The list
-   Data converts to a real list first ([unListData]); [row] sees each
-   decoded element and the recurse term; the walk is false past the end. *)
-let walk_bytes scope (span : Builder.span) list_data row =
+(* A bounded walk over a Data-encoded list. The list Data converts
+   to a real list first ([unListData]); [row] sees each element decoded
+   to [elem_rep] and the recurse term; the walk is false past the end. *)
+let walk_list scope (span : Builder.span) elem_rep list_data row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let lst = fresh scope "rows" in
@@ -366,7 +369,7 @@ let walk_bytes scope (span : Builder.span) list_data row =
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span lst ] (fun head ->
               with_prim scope span C.PTailList [ Builder.var span lst ] (fun tail ->
-                  with_prim scope span C.PUnBData [ head ] (fun element ->
+                  decode_to scope span elem_rep head (fun element ->
                       row element (Builder.app span (C.TVar self) [ tail ]))))
         in
         Ok (Builder.if_ span is_null (false_term span) nonempty))
@@ -377,31 +380,59 @@ let walk_bytes scope (span : Builder.span) list_data row =
            (fix_app span (lambda self (lambda lst body)))
            (Builder.app span (Builder.var span loop) [ converted ])))
 
-(* tx_signer/2: membership when the key is bound, bounded search when it
-   is not, over the signatories within the declared traversal bound. *)
-let lower_signer scope (span : Builder.span) (loc : Syntax.span) bound tx_term
-    key k =
-  with_txinfo_fields scope span tx_term (fun fields ->
-      let signatories = List.nth fields txinfo_signatories in
-      match key with
-      | T.A_var name when resolve_binding bound name = None ->
-          let key_name = (if name = "_" then fresh_src scope "key" else name) in
-          walk_bytes scope span signatories (fun element recurse ->
-              let x = fresh scope ("v_" ^ key_name) in
-              let bound' = bind_name bound key_name (Builder.var span x) RBytes in
-              let* rest = k bound' in
-              Ok
-                (Builder.let_ span x element
-                   (Builder.if_ span rest (true_term span) recurse)))
-      | _ ->
-          let* rep, key_term = arg_term scope span loc bound key in
-          if rep <> RBytes then
-            lower_error loc "cannot lower: the signed key is not bytes"
-          else
-            let* continue = k bound in
-            walk_bytes scope span signatories (fun element recurse ->
-                if_eq scope span RBytes element key_term ~then_:continue
-                  ~else_:recurse))
+(* EP-F1 M3: the `list_member` builtin. The collection is Data; elements
+   strict-decode to the declared element representation: membership when
+   the element is bound, bounded search when it is not. *)
+let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
+    name args (signature : Locked_core.signature) k =
+  match (args, signature.Locked_core.sargs) with
+  | ( [ list_arg; elem_arg ],
+      [ (_, Locked_core.LIn); (elem_typ, Locked_core.LOut) ] ) ->
+      let* rep, list_term = arg_term scope span loc bound list_arg in
+      if rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` walks a Data list" name)
+      else
+        let elem_rep = rep_of_typ scope.env elem_typ in
+        (match elem_arg with
+        | T.A_var elem_name when resolve_binding bound elem_name = None ->
+            let key_name =
+              if String.equal elem_name "_" then fresh_src scope "key" else elem_name
+            in
+            walk_list scope span elem_rep list_term (fun element recurse ->
+                let x = fresh scope ("v_" ^ key_name) in
+                let bound' = bind_name bound key_name (Builder.var span x) elem_rep in
+                let* rest = k bound' in
+                Ok
+                  (Builder.let_ span x element
+                     (Builder.if_ span rest (true_term span) recurse)))
+        | _ ->
+            let* rep, elem_term = arg_term scope span loc bound elem_arg in
+            if rep <> elem_rep then
+              lower_error loc
+                (Printf.sprintf "cannot lower: the `%s` element is %s" name
+                   (string_of_rep elem_rep))
+            else
+              let* continue = k bound in
+              walk_list scope span elem_rep list_term (fun element recurse ->
+                  if_eq scope span elem_rep element elem_term ~then_:continue
+                    ~else_:recurse))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs a (collection in, element out) signature"
+           name)
+
+let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
+    (builtin : Locked_primitive.builtin) name arity args
+    (signature : Locked_core.signature) k =
+  match builtin with
+  | Locked_primitive.List_member when arity = 2 ->
+      lower_list_member scope span loc bound name args signature k
+  | _ ->
+      lower_error loc
+        (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"
+           (Locked_primitive.to_string builtin))
 
 (* Dispatch a closure boolean: Constr 1 (closed) runs [closed],
    Constr 0 (open) runs [opened], anything else is false. Both shapes
@@ -578,6 +609,41 @@ let vars_in_goals (goals : T.goal list) : string list =
   List.iter add_goal goals;
   Hashtbl.fold (fun name () acc -> name :: acc) seen []
 
+(* All variable names bound inside these head patterns. *)
+let vars_in_pattern (pattern : T.pattern) : string list =
+  let rec collect acc = function
+    | T.P_var { name; _ } -> name :: acc
+    | T.P_constr { fields; _ } | T.P_unresolved { fields; _ } ->
+        List.fold_left collect acc fields
+    | T.P_ignore | T.P_int _ | T.P_string _ | T.P_atom _ | T.P_pkh _ -> acc
+  in
+  collect [] pattern
+
+(* Rewrite a head pattern under the inline renaming: variables become
+   their freshened names or actuals, literals stay. A variable the
+   substitution maps to a literal becomes that literal pattern. *)
+let rec rewrite_pattern (rename : T.call_arg StringMap.t) (pattern : T.pattern) :
+    T.pattern =
+  match pattern with
+  | T.P_var { name; typ; span } -> (
+      match StringMap.find_opt name rename with
+      | None -> pattern
+      | Some (T.A_var replacement) -> T.P_var { name = replacement; typ; span }
+      | Some (T.A_int value) -> T.P_int { value; span }
+      | Some (T.A_string value) -> T.P_string { value; span }
+      | Some (T.A_pkh value) -> T.P_pkh { value; span }
+      | Some (T.A_atom value) -> T.P_atom { value; span })
+  | T.P_constr { ctor; index; type_head; fields; span } ->
+      T.P_constr
+        { ctor; index; type_head;
+          fields = List.map (rewrite_pattern rename) fields;
+          span;
+        }
+  | T.P_unresolved { ctor; fields; span } ->
+      T.P_unresolved
+        { ctor; fields = List.map (rewrite_pattern rename) fields; span }
+  | T.P_ignore | T.P_int _ | T.P_string _ | T.P_atom _ | T.P_pkh _ -> pattern
+
 let rewrite_arg (rename : T.call_arg StringMap.t) (argument : T.call_arg) :
     T.call_arg =
   match argument with
@@ -666,17 +732,25 @@ and lower_goal scope (goal : T.goal) bound k =
   | T.G_call { name; arity; args; kind; span } -> (
       let loc = loc_of_span span in
       match kind with
-      | T.K_imported _ -> lower_imported scope loc span bound name arity args k
+      | T.K_imported signature ->
+          lower_imported scope loc span bound name arity args signature k
       | T.K_declared _ | T.K_defined -> inline_call scope loc span bound name arity args k)
 
 and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name arity
+    args signature k =
+  (* EP-F1 M3: an imported goal inlines the library's clauses when the
+     relation has them, lowers a declared primitive, and otherwise falls
+     back to the per-family arms below while the families move over. *)
+  match List.assoc_opt (name, arity) scope.libraries with
+  | Some clauses -> inline_clauses scope span loc bound clauses args k
+  | None -> (
+      match Locked_schema.find_primitive scope.env name with
+      | Some builtin -> lower_primitive scope span loc bound builtin name arity args signature k
+      | None -> lower_legacy scope span loc bound name arity args k)
+
+and lower_legacy scope (span : Builder.span) (loc : Syntax.span) bound name arity
     args k =
   match (name, arity, args) with
-  | "tx_signer", 2, [ tx; key ] -> (
-      let* rep, tx_term = arg_term scope span loc bound tx in
-      if rep <> RData then
-        lower_error loc "cannot lower: `tx_signer` reads its TxInfo from the head"
-      else lower_signer scope span loc bound tx_term key k)
   | "tx_validity_start", 2, [ tx; instant ] -> (
       let* rep, tx_term = arg_term scope span loc bound tx in
       if rep <> RData then
@@ -718,55 +792,62 @@ and inline_call scope (span : Builder.span) (loc : Syntax.span) bound name arity
   match List.assoc_opt (name, arity) scope.helpers with
   | None -> Ok (false_term span)
   | Some [] -> Ok (false_term span)
-  | Some clauses ->
-      let* disjuncts =
-        List.fold_left
-          (fun result clause ->
-            let* collected = result in
-            let* disjunct = inline_clause scope span loc bound clause actuals k in
-            Ok (disjunct :: collected))
-          (Ok []) clauses
-      in
-      Ok
-        (List.fold_left
-           (fun otherwise disjunct ->
-             Builder.if_ span disjunct (true_term span) otherwise)
-           (false_term span) (List.rev disjuncts))
+  | Some clauses -> inline_clauses scope span loc bound clauses actuals k
+
+and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
+    (clauses : T.clause list) actuals k =
+  let* disjuncts =
+    List.fold_left
+      (fun result clause ->
+        let* collected = result in
+        let* disjunct = inline_clause scope span loc bound clause actuals k in
+        Ok (disjunct :: collected))
+      (Ok []) clauses
+  in
+  Ok
+    (List.fold_left
+       (fun otherwise disjunct ->
+         Builder.if_ span disjunct (true_term span) otherwise)
+       (false_term span) (List.rev disjuncts))
 
 and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
     (clause : T.clause) actuals k =
-  (* Freshen every body variable that is not a formal. *)
+  (* Freshen every body and pattern variable that is not a formal. *)
   let formals =
     List.filter_map
       (function T.P_var { name; _ } -> Some name | _ -> None)
       clause.T.head
+  in
+  let freshen_names =
+    vars_in_goals clause.T.body
+    @ List.concat_map vars_in_pattern clause.T.head
   in
   let fresh_body =
     List.fold_left
       (fun rename name ->
         if List.mem name formals || String.equal name "_" then rename
         else StringMap.add name (T.A_var (fresh_src scope "h")) rename)
-      StringMap.empty
-      (vars_in_goals clause.T.body)
+      StringMap.empty freshen_names
   in
   (* Unify the head with the actuals: formals substitute, literals
-     test-or-bind, anything else refuses. *)
-  let* subst, bound, prefix, suffix =
+     test-or-bind, patterns destructure a bound scrutinee. *)
+  let* subst, bound, prefix, suffix, patterns =
     List.fold_left
       (fun result (formal, actual) ->
-        let* subst, bound, prefix, suffix = result in
+        let* subst, bound, prefix, suffix, patterns = result in
         let* actual_entity = entity_of_actual loc actual in
         match formal with
-        | T.P_ignore -> Ok (subst, bound, prefix, suffix)
+        | T.P_ignore -> Ok (subst, bound, prefix, suffix, patterns)
         | T.P_var { name = formal; _ } -> (
             match StringMap.find_opt formal subst with
-            | None -> Ok (StringMap.add formal actual_entity subst, bound, prefix, suffix)
+            | None ->
+                Ok (StringMap.add formal actual_entity subst, bound, prefix, suffix, patterns)
             | Some earlier ->
                 let* bound, tests =
                   unify_entities scope span loc bound earlier actual_entity (fun bound tests ->
                       Ok (bound, tests))
                 in
-                Ok (subst, bound, tests @ prefix, suffix))
+                Ok (subst, bound, tests @ prefix, suffix, patterns))
         | T.P_int { value; span = formal_span } ->
             let* bound, tests =
               unify_entities scope span formal_span bound
@@ -774,7 +855,7 @@ and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
                 actual_entity
                 (fun bound tests -> Ok (bound, tests))
             in
-            Ok (subst, bound, tests @ prefix, suffix)
+            Ok (subst, bound, tests @ prefix, suffix, patterns)
         | T.P_string { value; span = formal_span } ->
             let* bound, tests =
               unify_entities scope span formal_span bound
@@ -782,7 +863,7 @@ and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
                 actual_entity
                 (fun bound tests -> Ok (bound, tests))
             in
-            Ok (subst, bound, tests @ prefix, suffix)
+            Ok (subst, bound, tests @ prefix, suffix, patterns)
         | T.P_pkh { value; span = formal_span } ->
             let* bound, tests =
               unify_entities scope span formal_span bound
@@ -790,17 +871,31 @@ and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
                 actual_entity
                 (fun bound tests -> Ok (bound, tests))
             in
-            Ok (subst, bound, tests @ prefix, suffix)
+            Ok (subst, bound, tests @ prefix, suffix, patterns)
         | T.P_atom { value; span = formal_span } ->
             lower_error formal_span
               (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
-        | T.P_constr { span = formal_span; _ } ->
+        | T.P_constr { ctor; span = formal_span; _ } as formal -> (
+            let* scrutinee =
+              match actual_entity with
+              | EVar name -> (
+                  match resolve_binding bound name with
+                  | None ->
+                      lower_error formal_span
+                        (Printf.sprintf
+                           "cannot lower: the `%s` pattern matches `%s`, which the caller has not bound"
+                           ctor name)
+                  | Some (_rep, term) -> Ok term)
+              | ELit literal ->
+                  let* _rep, term = term_of_literal scope span loc literal in
+                  Ok term
+            in
+            Ok (subst, bound, prefix, suffix, (formal, scrutinee) :: patterns))
+        | T.P_unresolved { ctor; span = formal_span; _ } ->
             lower_error formal_span
-              "cannot lower: helper heads match variables and literals only"
-        | T.P_unresolved { span = formal_span; _ } ->
-            lower_error formal_span
-              "cannot lower: helper heads match variables and literals only")
-      (Ok (StringMap.empty, bound, [], []))
+              (Printf.sprintf
+                 "cannot lower: `%s` is not declared in the resolved schema modules" ctor))
+      (Ok (StringMap.empty, bound, [], [], []))
       (List.combine clause.T.head actuals)
   in
   (* Apply the substitution: formals become actuals, other body
@@ -851,7 +946,15 @@ and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
                 ~else_:(false_term span))
       (k bound') suffix
   in
-  let* body = lower_goals scope renamed bound k' in
+  (* Destructure the pattern formals outside-in; the body runs with
+     every pattern variable bound. *)
+  let rec wrap bound = function
+    | [] -> lower_goals scope renamed bound k'
+    | (formal, scrutinee) :: rest ->
+        lower_pattern scope (rewrite_pattern rename formal) ~scrutinee bound
+          (fun bound' -> wrap bound' rest)
+  in
+  let* body = wrap bound (List.rev patterns) in
   List.fold_left
     (fun result (rep, left, right) ->
       let* rest = result in
@@ -921,7 +1024,14 @@ let compile_program ~filename (program : T.program) =
                 message = error.Locked_schema.message;
               }
       in
-      let scope = { counter = 0; env = schema_env; helpers = program.T.helpers; filename } in
+      let scope =
+        { counter = 0;
+          env = schema_env;
+          helpers = program.T.helpers;
+          libraries = program.T.libraries;
+          filename;
+        }
+      in
       let* clauses =
         List.fold_left
           (fun result clause ->

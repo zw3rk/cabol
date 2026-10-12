@@ -17,6 +17,7 @@
 :- scalar(currency_symbol, bytes).
 :- scalar(token_name, bytes).
 :- scalar(script_hash, bytes).
+:- scalar(datum_hash, bytes).
 
 % ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo].
 :- constructor(script_context, 0, script_context(tx_info, redeemer, script_info)).
@@ -32,6 +33,19 @@
 % Maybe = Just (Constr 0 [a]) | Nothing (Constr 1 []).
 :- constructor(maybe(T), 0, just(T)).
 :- constructor(maybe(T), 1, nothing).
+
+% TxInfo = Constr 0, the 16 V3 fields in ledger order
+% (src/common/plutus_v3.ml): inputs, reference inputs, outputs, fee,
+% mint, certificates, withdrawals, validity range, signatories,
+% redeemers, datums, tx id, votes, proposals, treasury, donation.
+:- constructor(tx_info, 0,
+    tx_info(list(tx_in_info), list(tx_out_ref), list(tx_out), integer,
+            map(currency_symbol, map(token_name, integer)), list(tx_cert),
+            map(staking_credential, integer), validity_range,
+            list(payment_key_hash), map(script_purpose, redeemer),
+            map(datum_hash, datum), tx_id,
+            map(voter, map(governance_action_id, vote)), list(proposal),
+            maybe(integer), maybe(integer))).
 
 % Imported relation signatures (M1: meanings stay compiler primitives).
 :- predicate(tx_signer/2).
@@ -167,3 +181,27 @@
 :- predicate(mint_policy_id/1).
 :- argument(mint_policy_id/1, 1, currency_symbol, out).
 :- determinism(mint_policy_id/1, semidet).
+
+% EP-F1 M3: relation meanings as library clauses over the schema and
+% the primitives. Each family declares its helpers and primitives,
+% then defines the imported relations.
+
+% Signers: tx_signer/2 is membership in the TxInfo signatories list.
+:- predicate(signatories_member/2).
+:- argument(signatories_member/2, 1, list(payment_key_hash), in).
+:- argument(signatories_member/2, 2, payment_key_hash, out).
+:- determinism(signatories_member/2, nondet).
+:- primitive(signatories_member/2, list_member).
+
+:- predicate(tx_info_signatories/2).
+:- argument(tx_info_signatories/2, 1, tx_info, in).
+:- argument(tx_info_signatories/2, 2, list(payment_key_hash), out).
+:- determinism(tx_info_signatories/2, semidet).
+
+tx_info_signatories(
+    tx_info(_, _, _, _, _, _, _, _, Sigs, _, _, _, _, _, _, _),
+    Sigs).
+
+tx_signer(Tx, Key) :-
+    tx_info_signatories(Tx, Sigs),
+    signatories_member(Sigs, Key).

@@ -134,16 +134,30 @@ let test_vesting_datum_declaration _ =
     [ Schema.SNamed "payment_key_hash"; Schema.SInteger ]
     decl.Schema.field_types
 
+(* EP-F1 M3: the compiler-primitive table empties family by family.
+   `tx_signer/2` moved first: it is library clauses now, and the table
+   holds the remaining 22. *)
 let test_primitives_cover_library_relations _ =
   let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
       (Option.get (Schema.embedded_text "cardano_plutus_v3")) in
+  assert_bool "tx_signer/2 is library clauses now"
+    (not (Schema.is_primitive "tx_signer" 2));
   List.iter
     (fun (name, arity) ->
-      assert_bool (Printf.sprintf "%s/%d is a compiler primitive" name arity)
-        (Schema.is_primitive name arity))
+      if not (String.equal name "tx_signer") then
+        assert_bool (Printf.sprintf "%s/%d is a compiler primitive" name arity)
+          (Schema.is_primitive name arity))
     imported_arities;
-  assert_equal ~msg:"primitive count" 23 (List.length Schema.primitive_relations);
-  ignore file
+  assert_equal ~msg:"primitive count" 22 (List.length Schema.primitive_relations);
+  assert_bool "tx_signer has library clauses"
+    (List.exists
+       (fun (clause : Cabol_cardalog.Locked_parse.clause) ->
+         String.equal clause.head.node.predicate.node "tx_signer")
+       file.Schema.clauses);
+  assert_equal
+    ~msg:"signatories_member is the list_member primitive"
+    (Some Cabol_cardalog.Locked_primitive.List_member)
+    (Schema.find_primitive_in file "signatories_member")
 
 let test_mint_policy_id_signature _ =
   let file = expect_schema_ok ~module_name:"cardano_plutus_v3"

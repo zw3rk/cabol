@@ -796,9 +796,10 @@ let instantiate_fields (decl : constructor_decl) (expected : styp) :
 (* {1 Compiler primitives (M1)} *)
 
 (* The imported relations whose meaning stays in the compiler in M1. M3
-   empties this table family by family as library clauses take over. *)
+   empties this table family by family as library clauses take over;
+   `tx_signer/2` moved first, the rest follow. *)
 let primitive_relations =
-  [ ("tx_signer", 2); ("tx_validity_start", 2); ("tx_validity_end", 2);
+  [ ("tx_validity_start", 2); ("tx_validity_end", 2);
     ("tx_validity_strict_after", 1); ("tx_redeemer_constr", 1);
     ("tx_output", 2); ("tx_output_value", 4); ("tx_output_lovelace", 2);
     ("tx_input_value", 4); ("tx_mint", 3); ("sum_output_asset", 4);
@@ -881,6 +882,9 @@ let constructors_named env name =
 
 let find_relation env name =
   List.find_map (fun file -> find_relation_in file name) env.modules
+
+let find_primitive env name =
+  List.find_map (fun file -> find_primitive_in file name) env.modules
 
 let find_scalar env name =
   List.find_map (fun file -> find_scalar_in file name) env.modules

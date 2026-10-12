@@ -440,6 +440,10 @@ type check_state = {
   mutable declarations : declared_relation IndicatorMap.t;
   mutable predicate_order : (indicator * Syntax.span) list;
   defined : (string * int, clause list) Hashtbl.t;
+  (* EP-F1 M3: raw library clauses by relation, for the aggregate-boundary
+     check. The library's own checking state carries the same table in
+     [defined]. *)
+  library_defined : (string * int, clause list) Hashtbl.t;
   schema : schema_state;
   mutable schema_env : Locked_schema.env;
 }
@@ -813,21 +817,33 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
   in
   let inner_name = aggregate.inner.node.predicate.node in
   let inner_arity = List.length aggregate.inner.node.arguments in
+  let has_aggregate_rule clauses =
+    List.exists
+      (fun (clause : locked_clause) ->
+        List.exists (function G_aggregate _ -> true | _ -> false) clause.body)
+      clauses
+  in
+  (* EP-F1 M3: the boundary covers library relations too — a sum over a
+     sum-defined library relation is the same nested aggregate. *)
   let* () =
-    match Hashtbl.find_opt st.defined (inner_name, inner_arity) with
-    | Some clauses
-      when List.exists
-             (fun (clause : locked_clause) ->
-                List.exists
-                  (function G_aggregate _ -> true | _ -> false)
-                  clause.body)
-             clauses ->
+    match
+      Hashtbl.find_opt st.defined (inner_name, inner_arity)
+    with
+    | Some clauses when has_aggregate_rule clauses ->
         Error
           (err "CLOG-E3021" aggregate.inner.span
              (Printf.sprintf
                 "aggregate over `%s/%d` is not a bounded helper enumeration: the relation is itself defined by an aggregate rule (CLG-11)"
                 inner_name inner_arity))
-    | _ -> Ok ()
+    | _ -> (
+        match Hashtbl.find_opt st.library_defined (inner_name, inner_arity) with
+        | Some clauses when has_aggregate_rule clauses ->
+            Error
+              (err "CLOG-E3021" aggregate.inner.span
+                 (Printf.sprintf
+                    "aggregate over `%s/%d` is not a bounded helper enumeration: the relation is itself defined by an aggregate rule (CLG-11)"
+                    inner_name inner_arity))
+        | _ -> Ok ())
   in
   let* () = pin_variable st.schema env result_name LInteger aggregate.result.span in
   env.bound <- StringSet.add result_name env.bound;
@@ -942,6 +958,16 @@ let rec pattern_of_helper_term (env : var_env) (term : Syntax.term Syntax.locate
           span = term.span;
         }
 
+(* EP-F1 M3: a head argument that is a ground CLG-10 fact literal. A
+   body-less clause over anything else is a rule with an empty body, not
+   a fact: its head patterns walk like a rule head. *)
+let ground_head_argument (argument : Syntax.term Syntax.located) =
+  let open Syntax in
+  match argument.node with
+  | Integer_literal _ | String_literal _ | Atom _ -> true
+  | Compound { name; arguments = [ _ ]; _ } when String.equal name.node "pkh" -> true
+  | _ -> false
+
 let check_non_entry_clause (st : check_state) (clause : clause)
     (calls : (string * int * Syntax.span) list ref)
     (aggregates : aggregate_goal list ref) : (Locked_typed.clause, locked_error) result =
@@ -1008,8 +1034,50 @@ let check_non_entry_clause (st : check_state) (clause : clause)
           (List.mapi (fun position argument -> (argument, position)) clause.head.node.arguments)
     | None -> StringSet.empty
   in
+  (* EP-F1 M3: a declared helper or library head walks its patterns
+     before the body, against the declared argument types: pattern
+     variables bind here so the body can consume them. Undeclared
+     compounds keep the lenient reading (no schema pinning). Inference
+     pins land in a throwaway schema: pattern types come from the
+     declarations, so nothing needs to escape this clause. *)
+  let* head =
+    match declared with
+    | None -> Ok None
+    | Some declaration ->
+        let throwaway : schema_state =
+          { datum_fields = Hashtbl.create 4; relation_params = Hashtbl.create 4 }
+        in
+        let* reversed =
+          List.fold_left
+            (fun result (position, argument) ->
+              let* patterns = result in
+              let* pattern =
+                match declaration.d_args.(position) with
+                | None -> Ok (pattern_of_helper_term env argument)
+                | Some (typ, _mode, _span) -> (
+                    let expected = Locked_schema.styp_of_ltyp typ in
+                    match argument.node with
+                    | Compound { name = ctor; arguments; _ }
+                      when (not (String.equal ctor.node "pkh"))
+                           && Locked_schema.find_constructor st.schema_env ctor.node
+                                (List.length arguments)
+                              = None ->
+                        Ok (pattern_of_helper_term env argument)
+                    | _ ->
+                        Locked_heads.walk_datum_pattern ~schema_env:st.schema_env
+                          ~schema:throwaway env (name, position) expected argument)
+              in
+              Ok (pattern :: patterns))
+            (Ok [])
+            (List.mapi
+               (fun position argument -> (position, argument))
+               clause.head.node.arguments)
+        in
+        Ok (Some (List.rev reversed))
+  in
   let* body =
-    if clause.body = [] then
+    if clause.body = [] && List.for_all ground_head_argument clause.head.node.arguments
+    then
       (* A fact: every position is a ground literal or `pkh('…')` constant
          (CLG-10). Type validation against the declaration/pinned schema
          happens once every clause has run (see [check_facts]). *)
@@ -1035,11 +1103,16 @@ let check_non_entry_clause (st : check_state) (clause : clause)
       |> Result.map (fun () -> [])
     else check_clause_body st env head_out_vars clause None calls aggregates
   in
+  let head =
+    match head with
+    | Some patterns -> patterns
+    | None -> List.map (pattern_of_helper_term env) clause.head.node.arguments
+  in
   Ok
     (Locked_typed.
        { head_name = name;
          head_arity = arity;
-         head = List.map (pattern_of_helper_term env) clause.head.node.arguments;
+         head;
          body;
          purpose = None;
          span = clause.span;
@@ -1057,7 +1130,11 @@ let check_facts (st : check_state) : (unit, locked_error) result =
       List.fold_left
         (fun result (clause : locked_clause) ->
           let* () = result in
+          (* EP-F1 M3: rules and pattern-headed clauses walk their heads
+             in [check_non_entry_clause]; only ground facts validate here. *)
           if clause.body <> [] then Ok ()
+          else if not (List.for_all ground_head_argument clause.head.node.arguments)
+          then Ok ()
           else
             List.fold_left
               (fun result (index, argument) ->
@@ -1471,7 +1548,19 @@ let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
 (* Unrestricted recursion is outside the locked surface (CLG-15): the
    user-relation call graph must be acyclic. The diagnostic lands on the
    call site that closes the cycle. *)
-let check_no_recursion (st : check_state) : (unit, locked_error) result =
+(* EP-F1 M3: [is_local] decides which callee names are graph nodes.
+   User code treats imported relations (including library-defined ones)
+   as leaves; the library's own check treats its defined relations as
+   nodes, so library recursion is caught too. *)
+let check_no_recursion ?(is_local : (check_state -> string -> int -> bool) option)
+    (st : check_state) : (unit, locked_error) result =
+  let is_local =
+    match is_local with
+    | Some test -> test
+    | None ->
+        fun st name arity ->
+          imported_signature st name = None && Hashtbl.mem st.defined (name, arity)
+  in
   let edges : (string * int, ((string * int) * Syntax.span) list) Hashtbl.t =
     Hashtbl.create 16
   in
@@ -1486,10 +1575,7 @@ let check_no_recursion (st : check_state) : (unit, locked_error) result =
                 | G_call atom ->
                     let cname = atom.node.predicate.node in
                     let carity = List.length atom.node.arguments in
-                    if
-                      imported_signature st cname = None
-                      && Hashtbl.mem st.defined (cname, carity)
-                    then Some ((cname, carity), atom.span)
+                    if is_local st cname carity then Some ((cname, carity), atom.span)
                     else None
                 | G_compare _ -> None
                 (* L2a: a counted goal is a call edge in the dependency
@@ -1498,10 +1584,8 @@ let check_no_recursion (st : check_state) : (unit, locked_error) result =
                 | G_aggregate aggregate ->
                     let cname = aggregate.inner.node.predicate.node in
                     let carity = List.length aggregate.inner.node.arguments in
-                    if
-                      imported_signature st cname = None
-                      && Hashtbl.mem st.defined (cname, carity)
-                    then Some ((cname, carity), aggregate.inner.span)
+                    if is_local st cname carity then
+                      Some ((cname, carity), aggregate.inner.span)
                     else None)
               clause.body)
           clauses
@@ -1581,6 +1665,121 @@ let check_exports_defined (st : check_state) : (unit, locked_error) result =
 
 (* {2 Entry point} *)
 
+(* EP-F1 M3: check the resolved imports' library clauses with the same
+   walk as user helpers, in an isolated state: library declarations
+   convert 1:1 from the schema, library bodies resolve only to schema
+   relations and library clauses, and pins stay inside the library.
+   Returns the typed clauses grouped by relation, and the raw clauses
+   grouped the same way (for the user's aggregate-boundary check). *)
+let check_library_clauses ~filename (schema_env : Locked_schema.env) =
+  let grouped : (string * int, clause list) Hashtbl.t = Hashtbl.create 32 in
+  List.iter
+    (fun (file : Locked_schema.schema_file) ->
+      List.iter
+        (fun (clause : clause) ->
+          let key =
+            (clause.head.node.predicate.node, List.length clause.head.node.arguments)
+          in
+          let existing =
+            match Hashtbl.find_opt grouped key with Some clauses -> clauses | None -> []
+          in
+          Hashtbl.replace grouped key (existing @ [ clause ]))
+        file.clauses)
+    schema_env.modules;
+  (* The load already proved every declaration complete. Positions carry
+     a dummy span: no walk reads declaration spans. *)
+  let dummy = Syntax.point_span filename 1 1 in
+  let declarations =
+    List.fold_left
+      (fun acc (file : Locked_schema.schema_file) ->
+        List.fold_left
+          (fun acc (name, signature) ->
+            let arity = List.length signature.Locked_schema.rargs in
+            let d_args =
+              Array.of_list
+                (List.map
+                   (fun (typ, mode) ->
+                     Some
+                       ( Locked_schema.ltyp_of_styp typ,
+                         Locked_schema.lmode_of_schema mode,
+                         dummy ))
+                   signature.Locked_schema.rargs)
+            in
+            let det = Locked_schema.ldet_of_schema signature.Locked_schema.rdet in
+            IndicatorMap.add (name, arity)
+              { d_pred_span = dummy; d_args; d_det = Some (det, dummy) }
+              acc)
+          acc file.relations)
+      IndicatorMap.empty schema_env.modules
+  in
+  let lib =
+    { filename;
+      module_name = None;
+      exports = [];
+      imports = [];
+      import_spans = [];
+      plutus_seen = true;
+      entry = None;
+      bounds = Hashtbl.create 1;
+      declarations;
+      predicate_order = [];
+      defined = grouped;
+      library_defined = grouped;
+      schema = { datum_fields = Hashtbl.create 4; relation_params = Hashtbl.create 4 };
+      schema_env;
+    }
+  in
+  let calls = ref [] in
+  let aggregates = ref [] in
+  let* typed =
+    Hashtbl.fold
+      (fun key clauses result ->
+        let* collected = result in
+        let* typed =
+          List.fold_left
+            (fun result clause ->
+              let* clauses = result in
+              let* typed = check_non_entry_clause lib clause calls aggregates in
+              Ok (typed :: clauses))
+            (Ok [])
+            clauses
+        in
+        Ok ((key, List.rev typed) :: collected))
+      grouped (Ok [])
+  in
+  let is_local _st name arity = Hashtbl.mem grouped (name, arity) in
+  let* () = check_no_recursion ~is_local lib in
+  let* () = check_facts lib in
+  (* A library pattern over an undeclared constructor is a library bug:
+     refuse loudly at load instead of failing per use at compile. *)
+  let rec unresolved_span (pattern : Locked_typed.pattern) =
+    match pattern with
+    | Locked_typed.P_unresolved { ctor; span; _ } -> Some (ctor, span)
+    | Locked_typed.P_constr { fields; _ } -> List.find_map unresolved_span fields
+    | _ -> None
+  in
+  let* () =
+    List.fold_left
+      (fun result ((name, arity), clauses) ->
+        let* () = result in
+        List.fold_left
+          (fun result (clause : Locked_typed.clause) ->
+            let* () = result in
+            match List.find_map unresolved_span clause.head with
+            | None -> Ok ()
+            | Some (ctor, span) ->
+                Error
+                  (err "CLOG-E3100" span
+                     (Printf.sprintf
+                        "library clause for `%s/%d` uses undeclared constructor `%s`: every library pattern resolves in the schema modules"
+                        name arity ctor)))
+          (Ok ())
+          clauses)
+      (Ok ())
+      typed
+  in
+  Ok (typed, grouped)
+
 let check ~filename (source : string) : (summary * Locked_typed.program, locked_error) result =
   let ( let* ) = Result.bind in
   match parse ~filename source with
@@ -1603,6 +1802,7 @@ let check ~filename (source : string) : (summary * Locked_typed.program, locked_
             declarations = IndicatorMap.empty;
             predicate_order = [];
             defined = Hashtbl.create 16;
+            library_defined = Hashtbl.create 16;
             schema =
               { datum_fields = Hashtbl.create 8; relation_params = Hashtbl.create 8 };
             schema_env = Locked_schema.empty_env;
@@ -1621,6 +1821,12 @@ let check ~filename (source : string) : (summary * Locked_typed.program, locked_
                    error.Locked_schema.span error.Locked_schema.message)
         in
         st.schema_env <- schema_env;
+        (* EP-F1 M3: check the library clauses once, up front, and make
+           them visible to the aggregate-boundary check. *)
+        let* typed_libraries, library_grouped = check_library_clauses ~filename schema_env in
+        Hashtbl.iter
+          (fun key clauses -> Hashtbl.replace st.library_defined key clauses)
+          library_grouped;
         let* () = check_deferred_predicate_names st in
         let entry = Option.get st.entry in
         let module_name = Option.get st.module_name in
@@ -1750,6 +1956,10 @@ let check ~filename (source : string) : (summary * Locked_typed.program, locked_
               List.sort
                 (fun (left, _) (right, _) -> compare left right)
                 typed_helpers;
+            libraries =
+              List.sort
+                (fun (left, _) (right, _) -> compare left right)
+                typed_libraries;
             bounds =
               Hashtbl.fold
                 (fun key _bound acc -> key :: acc)
