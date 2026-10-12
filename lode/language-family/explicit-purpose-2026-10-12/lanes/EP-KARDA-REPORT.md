@@ -1,8 +1,8 @@
 ## Progress
 Status: IN PROGRESS
-- Done: baseline; M1 done; M2 calls done (16 tests green, suite pending, baseline unchanged).
-- In work: M2 LS split into <=1000-line modules.
-- Next: M2 lane suite + commit; M3 (modules/constrType); M4 (PlutusV3 in Karda).
+- Done: baseline; M1 done; M2 done (calls + split; suite green, baseline unchanged, fixture bytes identical).
+- In work: M3 tests-first (source modules, file imports, constrType).
+- Next: M3 impl; M4 (PlutusV3 in Karda).
 
 ## Baseline (base 5fe1d6bcd, branch family/ep-karda)
 - Full per-file list: test/karda/ep_karda_baseline.txt (155 files x check+compile; the two commands agree everywhere).
@@ -22,7 +22,7 @@ Status: IN PROGRESS
 - Changed on purpose: KRD-22 (register edit is the controller's — outside write list); test_karda_locked_route 523 now expects KARD-E2905 unknown-function; KARD-E2829 retired (all call misuse is KARD-E2905).
 - New tests: test/karda/test_ep_karda_m2.ml (16 tests incl. WO check: helper-require fixture matches fixture verdicts on 9 contexts).
 - Choices: value bindings shadow lambdas; types/lambdas bindable but never computed with; projection must leave >=1 open; `f x y` = f[x[y]]; only trailing elision; checked values cannot be passed (E2905).
-- Split: pending (LS at 4012 lines; fixture UPLC 31395 bytes pre-split).
+- Split: locked_ast 472, locked_lex 198, locked_parse 756, locked_check 978, locked_emit 866, locked_decode 587, locked_surface 190 (all <=1000). Fixture UPLC bytes identical across the split; suite green; baseline unchanged.
 
 ## M3 — Modules in source and constrType
 - Pending.

@@ -1,0 +1,472 @@
+(* Karda locked surface: shared roots (M2 split of locked_surface.ml).
+
+   Diagnostic codes, spans, refusals, tokens, the surface AST, the checker
+   IR (types, shapes, statics) and the backend aliases every locked module
+   opens. *)
+module S = Syntax
+module P = Cabol_common.Plutus_v3
+module C = Cabol_cps.Cps_ast
+module H = Cabol_cps.Transform_v3_helpers
+module Arts = Cabol_backend.Backend_artifacts
+module Compile = Cabol_backend.Compile
+module Backend_input = Cabol_backend.Backend_input
+module Backend_config = Cabol_backend.Backend_config
+module Cps_builder = Cabol_backend.Cps_builder
+module Sr = Typed_schema.Structured_refuse
+module FD = Family_datums
+
+(* ------------------------------------------------------------------ *)
+(* Diagnostic codes (the free KARD-E28xx block)                        *)
+(* ------------------------------------------------------------------ *)
+
+let code_lex = "KARD-E2800"
+let code_parse = "KARD-E2801"
+let code_import = "KARD-E2810"
+let code_lambda = "KARD-E2820"
+let code_name = "KARD-E2821"
+let code_require = "KARD-E2822"
+let code_cmp_types = "KARD-E2823"
+let code_bool_result = "KARD-E2824"
+let code_membership = "KARD-E2825"
+let code_datum_key = "KARD-E2826"
+let code_tx_view = "KARD-E2827"
+let code_reduce = "KARD-E2828"
+(* KARD-E2829 (user-lambda calls refused) is retired in M2: calls lower by
+   static inlining. Its misuse cases moved to KARD-E2905. *)
+let code_combinator = "KARD-E2830"
+let code_export = "KARD-E2831"
+let code_module_form = "KARD-E2832"
+
+(* M1 (EP-KARDA): the R1/R2 code block. *)
+let code_r1_arity = "KARD-E2900"
+let code_r2_arity = "KARD-E2901"
+let code_ctx_path = "KARD-E2902"
+let code_unnarrowed = "KARD-E2903"
+let code_structural_bind = "KARD-E2904"
+let code_call_misuse = "KARD-E2905"
+
+(** Identifier character classes (the same q-name shapes Syntax lexes;
+    local to this module — syntax.mli does not export its classifiers). *)
+let is_ident_start c =
+  (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
+
+let is_ident_char c = is_ident_start c || (c >= '0' && c <= '9')
+
+let span_of ~line ~start_col ~end_col : S.span =
+  { S.start_pos = { S.line; column = start_col };
+    S.end_pos = { S.line; column = end_col } }
+
+let point_span ~line ~col = span_of ~line ~start_col:col ~end_col:col
+
+(** A located CPS term (the same provenance shape value_view stamps). *)
+let located ~(path : string) (span : S.span) (term : C.term) : C.term =
+  let loc : Cabol_common.Ast.loc =
+    { Cabol_common.Ast.filename = path;
+      line_start = span.S.start_pos.line;
+      line_end = span.S.end_pos.line;
+      col_start = span.S.start_pos.column - 1;
+      col_end = span.S.end_pos.column - 1 }
+  in
+  C.TLocated (loc, term)
+
+let located_of_span (span : S.span) : Sr.span =
+  Sr.span ~start_line:span.S.start_pos.S.line
+    ~start_col:span.S.start_pos.S.column
+    ~end_line:span.S.end_pos.S.line ~end_col:span.S.end_pos.S.column
+
+(** Raise a located structured refusal (the legacy Invalid_argument string
+    carries the same code + span rendering as every karda diagnostic). *)
+let refuse ?(origin = Cabol_backend.Diagnostic.Parser) code span message
+    : 'a =
+  let legacy =
+    Printf.sprintf "%s %s: %s" code (S.string_of_span span) message
+  in
+  raise
+    (Sr.Controlled
+       (Sr.make ~code ~span:(located_of_span span) ~message ~origin
+          ~legacy_invalid_argument:legacy ()))
+
+(* ------------------------------------------------------------------ *)
+(* AST                                                                 *)
+(* ------------------------------------------------------------------ *)
+
+type cmp_op = Ge | Gt | Le | Lt | Eq | Ne
+type red_op = RSum | RAll
+
+(** The mint view's policy-id slot (the locked minting policy leg, R3-MK):
+    identity comes from the transaction context only (FAM-2) — the symbolic
+    `` `script `` spelling.  Any other spelling (a symbol or a byte literal)
+    parses so the checker refuses it located with the FAM-2/KRD-12 wording. *)
+type mint_slot =
+  | SlotScript of S.span          (* `script — the context-derived own policy id *)
+  | SlotSym of string * S.span    (* another symbol — refused *)
+  | SlotBytes of string * S.span  (* a literal — refused *)
+
+type expr =
+  | EBool of bool * S.span
+  | EInt of Z.t * S.span
+  | EStr of string * S.span
+  | EName of string * S.span
+  | EKey of expr * string * S.span  (* x`key — symbol-key lookup *)
+  | EIndex of expr * string list * S.span
+      (* x[`k1;`k2;…] — index-at-depth with at least two keys (the validity
+         views, and the R2 context paths such as ctx[`tx;`validity;`from]) *)
+  | EMintAsset of mint_slot * string * S.span
+      (* tx[`mint;`asset(`script;"<hex tn>")] — the minted quantity of one
+         token under the context-derived own policy id (R3-MK) *)
+  | EIn of expr * expr * S.span
+  | ECmp of cmp_op * expr * expr * S.span
+  | EAnd of expr * expr * S.span
+  | EOr of expr * expr * S.span
+  | EAdd of expr * expr * S.span
+  | EReduce of red_op * expr * S.span
+  | ECall of string * expr list * S.span
+      (* f[a1;…] or prefix `f x` — inlined where applied (M2) *)
+  | EProj of string * expr list * S.span
+      (* f[a1;…;] — a projection: the trailing elided slot leaves ≥1
+         parameter open (M2) *)
+  | ETypeRef of (string * S.span) * (string * S.span)
+      (* M.T in argument position — a static type argument (M2) *)
+
+type stmt =
+  | SRequire of string * expr * S.span
+  | SBind of string * expr * S.span
+  | SExpr of expr * S.span (* a bare expression statement (M2) *)
+
+type lambda = {
+  lname : string;
+  lparams : string list;
+  lbody : (stmt * S.span) list; (* in order *)
+  lfinal : (expr * S.span) option; (* trailing expression value *)
+  lspan : S.span;
+}
+
+(** The script purpose a combinator fixes (X-R lane): spendingValidator is
+    the QR-landed boundary; rewardingValidator is the rewarding extension —
+    the same four-part module form, the declared record types the reward
+    credential (the datum-declared credential), and ScriptInfo must be the
+    rewarding shape Constr 2 [Credential].  mintingValidator (R3-MK) is the
+    minting extension: the declared record is the DATUM-DECLARED POLICY ID —
+    the minting ScriptInfo IS a Constr whose shape the record declares
+    (Constr 0 [CurrencySymbol] under a tag-0 single-bytes-field record), the
+    combinator fixes its Constr tag + exact arity at runtime, and the
+    policy's second parameter reads the declared fields off the ScriptInfo's
+    own field list (field 0 = the context-derived own policy id, FAM-2).
+    certifyingValidator / votingValidator / proposingValidator (R3-XK) are
+    the three governance-purpose extensions: each combinator fixes its
+    ScriptInfo shape (certifying Constr 3 [Integer; TxCert], voting
+    Constr 4 [Voter], proposing Constr 5 [Integer; ProposalProcedure]) and
+    the declared record types the ScriptInfo's SUBJECT CELL (the TxCert,
+    the Voter, the ProposalProcedure) — its Constr tag + exact arity are
+    the runtime predicate, and the policy's second parameter reads the
+    subject's declared fields. *)
+type kind =
+  | KSpending
+  | KRewarding
+  | KMinting
+  | KCertifying
+  | KVoting
+  | KProposing
+  | KNoPurpose  (* M1 R1: validator[f], f takes no parameters *)
+  | KAnyPurpose (* M1 R2: anyValidator[f], f takes the raw context *)
+
+let kind_name = function
+  | KSpending -> "spendingValidator"
+  | KRewarding -> "rewardingValidator"
+  | KMinting -> "mintingValidator"
+  | KCertifying -> "certifyingValidator"
+  | KVoting -> "votingValidator"
+  | KProposing -> "proposingValidator"
+  | KNoPurpose -> "validator"
+  | KAnyPurpose -> "anyValidator"
+
+(** The checked-subject noun: what the policy's second parameter IS.  The
+    datum/credential wordings of the symbol-key refusals follow it. *)
+let kind_noun = function
+  | KSpending -> "datum"
+  | KRewarding -> "credential"
+  | KMinting -> "policy"
+  | KCertifying -> "certificate"
+  | KVoting -> "voter"
+  | KProposing -> "proposal"
+  | KNoPurpose -> "datum" (* unused: R1 has no second parameter *)
+  | KAnyPurpose -> "context"
+
+(** [true] for the six named-purpose combinators (they declare a datum type
+    and narrow the script info); [false] for R1/R2. *)
+let is_named_kind = function
+  | KSpending | KRewarding | KMinting | KCertifying | KVoting | KProposing ->
+      true
+  | KNoPurpose | KAnyPurpose -> false
+
+type combinator = {
+  cbind : string;             (* binding name *)
+  ckind : kind;               (* the purpose the combinator fixes *)
+  cmodule : (string * S.span) option;  (* imported module spelling (named only) *)
+  ctype : (string * S.span) option;    (* declared type spelling (named only) *)
+  cpolicy : string * S.span;  (* policy lambda name *)
+  cspan : S.span;
+}
+
+type export = { esym : string * S.span; evalue : string * S.span; espan : S.span }
+
+type program = {
+  pimports : (string * S.span) list; (* symbol vector after imports: *)
+  pimport_span : S.span option;
+  plambdas : lambda list;            (* in definition order *)
+  pcombinators : combinator list;
+  pexports : export list;
+}
+
+(* ------------------------------------------------------------------ *)
+(* Checker IR (moved from the Checking section for the M2 split)      *)
+(* ------------------------------------------------------------------ *)
+
+type ty =
+  | TTx                       (* the checked TxInfo parameter *)
+  | TDatum                    (* the combinator's typed datum parameter *)
+  | TCtx                      (* M1 R2: the raw context parameter *)
+  | TScriptInfo               (* M1 R2: the unnarrowed script info *)
+  | TBool
+  | TBoolVec                  (* Boolean vector — needs a reduction (KRD-08) *)
+  | TInt
+  | TPosix
+  | TBytes
+  | TBytesList                (* tx`signatories / a datum's byte-list field *)
+  | TUnknown                  (* helper parameters: opaque, cannot refuse *)
+  | TStatic                   (* M2: a static value (lambda/projection/type) *)
+
+let ty_name = function
+  | TTx -> "TxInfo" | TDatum -> "the datum" | TBool -> "Boolean"
+  | TCtx -> "the raw context" | TScriptInfo -> "the unnarrowed script info"
+  | TBoolVec -> "a Boolean vector" | TInt -> "Integer" | TPosix -> "PosixTime"
+  | TBytes -> "bytes" | TBytesList -> "a byte list" | TUnknown -> "an unchecked value"
+  | TStatic -> "a static value"
+
+(** Integer-width comparison operators (ordering on PosixTime/integer
+    widths, plus bytewise-attested equality). *)
+type int_cmp = IGe | IGt | ILt | ILe | IEq
+
+(** The lowered form of an expression (post-check): every node resolved to a
+    compile-time-known shape, ready for CPS emission. *)
+type lexpr =
+  | LBool of bool
+  | LInt of Z.t
+  | LBytes of Bytes.t                   (* a string literal, as bytes *)
+  | LName of string
+  | LRedeemer                           (* M1 R2: the raw redeemer Data cell *)
+  | LTxSignatories                      (* the tx's signatory list *)
+  | LDatumField of int * FD.plutus_type * string  (* index, declared type, spelling *)
+  | LValidityFrom
+  | LValidityTo
+  | LMintAsset of Bytes.t  (* tx[`mint;`asset(`script;"<hex tn>")] — the minted
+                              quantity of one token under the context-derived
+                              own policy id (the R3-MK policy leg) *)
+  | LIn of lexpr * lexpr                (* scalar membership *)
+  | LInVec of lexpr * lexpr             (* list-left membership: a vector *)
+  | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
+  | LEqBytes of lexpr * lexpr
+  | LNeBytes of lexpr * lexpr
+  | LEqBool of lexpr * lexpr
+  | LNeBool of lexpr * lexpr
+  | LAnd of lexpr * lexpr
+  | LOr of lexpr * lexpr
+  | LAdd of lexpr * lexpr
+  | LSumVec of lexpr                    (* +/ — an integer count/sum *)
+  | LAllVec of lexpr                    (* &/ — all-nonzero *)
+  | LNot of lexpr                       (* negation (the Ne lowerings) *)
+
+(** Field type mapping: Family_datums.plutus_type → the checker's lattice.
+    Boolean and Value datum fields type as unchecked (no sanctioned wire
+    encoding is pinned for them; every use validates at runtime instead of
+    guessing a shape). *)
+let ty_of_ftype (ftype : FD.plutus_type) : ty =
+  match ftype with
+  | FD.T_int -> TInt
+  | FD.T_bytes | FD.T_string | FD.T_pub_key_hash | FD.T_script_hash -> TBytes
+  | FD.T_posix_time -> TPosix
+  | FD.T_list FD.T_bytes | FD.T_list FD.T_pub_key_hash
+  | FD.T_list FD.T_script_hash | FD.T_list FD.T_string -> TBytesList
+  | FD.T_bool | FD.T_data | FD.T_unrecorded | FD.T_value
+  | FD.T_list _ | FD.T_map _ | FD.T_pair _ | FD.T_option _ -> TUnknown
+
+(** The value representation a lexpr naturally materializes as.  RList
+    marks a value that is ALREADY the untagged list: the tx`signatories
+    view decodes TxInfo field 8 itself (signatories_list), so a binding
+    over it must not be untagged a second time by a list consumer. *)
+type repr = RBool | RInt | RData | RList
+
+(** A datum field ALWAYS materializes as the raw Data cell (access_field_at
+    reads the datum's field list): the integer decode is a use-site concern
+    (emit_as_int applies UnIData to every RData name).  Typing an
+    integer-family field RInt here would record a raw-Data binding under an
+    integer repr and skip the decode at the name's uses — feeding Data into
+    lessThanEqualsInteger, a residual that fails on every context while
+    check reports ok.  The same use-site law covers list consumers: the
+    signatories view emits the already-UNTAGGED list, so it carries RList
+    and emit_as_list must skip the UnListData for names bound over it
+    (round-2 NF1: a second untag is a CEK error on every context). *)
+let preferred_repr (e : lexpr) : repr =
+  match e with
+  | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
+      RBool
+  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo ->
+      RInt
+  | LTxSignatories -> RList
+  | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _
+  | LRedeemer ->
+      RData
+  | LCmpInt _ -> RBool
+  | LInVec _ -> RBool (* a vector: consumed only through a fused reduction *)
+  | LName _ -> RData (* a name's repr resolves through the lowering env *)
+
+let is_int_family = function TInt | TPosix -> true | _ -> false
+
+let known_mismatch (l : ty) (r : ty) : bool =
+  let known = function TUnknown -> false | _ -> true in
+  if not (known l && known r) then false
+  else
+    match l, r with
+    | TTx, _ | _, TTx | TDatum, _ | _, TDatum -> true
+    | TCtx, _ | _, TCtx | TScriptInfo, _ | _, TScriptInfo -> true
+    | TStatic, _ | _, TStatic -> true
+    | TBool, (TInt | TPosix | TBytes | TBytesList | TBoolVec)
+    | (TInt | TPosix | TBytes | TBytesList | TBoolVec), TBool -> true
+    | (TBytes | TBytesList), (TInt | TPosix)
+    | (TInt | TPosix), (TBytes | TBytesList) -> true
+    | TBytesList, TBytes | TBytes, TBytesList -> true
+    | TBoolVec, (TInt | TPosix | TBytes | TBytesList)
+    | (TInt | TPosix | TBytes | TBytesList), TBoolVec -> true
+    | _ -> false
+
+type checked_stmt =
+  | CRequire of string * lexpr * S.span
+  | CBind of string * lexpr * ty
+  | CExpr of lexpr * S.span (* M2: a bare expression statement *)
+
+type checked_program = {
+  cp_kind : kind;            (* the purpose the combinator fixed *)
+  cp_declared : string;      (* "Module.Type" as the artifact spells it *)
+  cp_tag : int;
+  cp_arity : int;
+  cp_stmts : checked_stmt list;
+  cp_final : lexpr option;   (* the Boolean result expression *)
+  cp_policy_span : S.span;
+  cp_mentions_mint : bool;   (* the body reads a mint view: the own policy id
+                                is derived (FAM-2) before the policy runs *)
+}
+
+(** M2 static values: what a call argument or a bound name can be besides
+    data. Lambdas, projections (a lambda with fixed leading arguments and
+    ≥1 parameter still open) and declared types resolve entirely at
+    checking time (static inlining: no recursion, no closures); nothing
+    static ever lowers. *)
+type static =
+  | SNone
+  | SLambda of lambda
+  | SProj of lambda * static_arg list
+  | SType of FD.constructor * string (* the ctor + its "Module.Type" spelling *)
+and static_arg = AVal of lexpr * ty | AStatic of static
+
+(** Fresh inlining names ([statetbl] keys and [$aN] argument bindings).
+    Reset per program by [check_program]; single-threaded checking makes a
+    module counter safe. *)
+let fresh_id = ref 0
+
+let fresh_static (prefix : string) : string =
+  incr fresh_id;
+  Printf.sprintf "$%s%d" prefix !fresh_id
+
+(** Resolve a name to its static value: the inlining table first, then the
+    program's lambdas. Value bindings shadow both (the caller checks the
+    value environment first). *)
+let resolve_static ~(lambdas : lambda list)
+    ~(statetbl : (string * static) list ref) (name : string) : static =
+  match List.assoc_opt name !statetbl with
+  | Some s -> s
+  | None -> (
+      match List.find_opt (fun (l : lambda) -> l.lname = name) lambdas with
+      | Some lam -> SLambda lam
+      | None -> SNone)
+
+let span_of_expr = function
+  | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+  | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp) -> sp
+  | EMintAsset (_, _, sp) -> sp
+  | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp) -> sp
+  | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
+  | ECall (_, _, sp) | EProj (_, _, sp) -> sp
+  | ETypeRef ((_, sp), _) -> sp
+
+(* ------------------------------------------------------------------ *)
+(* Structural name resolution (unapplied helpers stay records)       *)
+(* ------------------------------------------------------------------ *)
+
+(** Structural name resolution for a lambda body (helper records): every
+    name must resolve to a parameter or a binding; no type discipline.
+    Calls and projections traverse their arguments; callees resolve only
+    where applied (M2). *)
+let check_names ~(params : string list) (lambda : lambda) : unit =
+  let env = ref params in
+  let rec names_of (e : expr) =
+    match e with
+    | EBool _ | EInt _ | EStr _ -> ()
+    | EName (n, span) ->
+        if not (List.mem n !env) then
+          refuse code_name span
+            (Printf.sprintf
+               "unknown name `%s`: the locked surface resolves names only \
+                through the lambda's parameters and bindings; there is no \
+                fallback to a global name (KRD-06)" n)
+    | EKey (s, _, _) | EIndex (s, _, _) -> names_of s
+    | EMintAsset _ -> ()
+    | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
+    | EAdd (l, r, _) ->
+        names_of l;
+        names_of r
+    | EReduce (_, e, _) -> names_of e
+    | ECall (_, args, _) | EProj (_, args, _) -> List.iter names_of args
+    | ETypeRef _ -> ()
+  in
+  List.iter
+    (fun (stmt, _) ->
+      match stmt with
+      | SRequire (_, cond, _) -> names_of cond
+      | SExpr (e, _) -> names_of e
+      | SBind (name, value, _) ->
+          names_of value;
+          env := name :: !env)
+    lambda.lbody;
+  Option.iter (fun (e, _) -> names_of e) lambda.lfinal
+
+let eof_span : S.span = point_span ~line:1 ~col:1
+
+(** Structural scan: does the checked body read a mint view?  Programs
+    without one lower exactly as before (the own-policy derivation is bound
+    only when a mint view consumes it). *)
+let rec expr_mentions_mint (e : lexpr) : bool =
+  match e with
+  | LMintAsset _ -> true
+  | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories | LDatumField _
+  | LValidityFrom | LValidityTo | LRedeemer ->
+      false
+  | LIn (a, b) | LInVec (a, b) | LCmpInt (_, a, b) | LEqBytes (a, b)
+  | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
+  | LOr (a, b) | LAdd (a, b) ->
+      expr_mentions_mint a || expr_mentions_mint b
+  | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
+
+let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
+    bool =
+  List.exists
+    (function
+      | CRequire (_, cond, _) -> expr_mentions_mint cond
+      | CBind (_, value, _) -> expr_mentions_mint value
+      | CExpr (value, _) -> expr_mentions_mint value)
+    stmts
+  ||
+  match final with Some fe -> expr_mentions_mint fe | None -> false
+
+(** The hidden lowering name for the R2 redeemer cell. `$` never lexes, so
+    no user binding can shadow or spell it. *)
+let redeemer_name = "$redeemer"

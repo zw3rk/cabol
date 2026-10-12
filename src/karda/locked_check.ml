@@ -1,0 +1,978 @@
+(* Karda locked surface: checking and static-inlining calls (M2 split). *)
+open Locked_ast
+(* ------------------------------------------------------------------ *)
+(* Checking                                                            *)
+(* ------------------------------------------------------------------ *)
+
+(** [check_expr] → (lowered, type).
+    [noun] is the checked second parameter's name — "datum" under
+    spendingValidator, "credential" under rewardingValidator (the X-R
+    lane's datum-declared reward credential); the symbol-key refusals word
+    themselves after it.  [env] carries each name's type AND lowered shape
+    (so a reduction fuses through a bound vector: `count:+/signed;` with
+    signed:(datum`sigs) in tx`signatories lowers as ONE count walk — a
+    Boolean vector is only ever consumed by a reduction, KRD-08).  Every
+    refusal is a located structured error citing the register law it
+    enforces. *)
+let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
+    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(lambdas : lambda list)
+    ~(find_module : string -> FD.schema option) ~(stack : string list)
+    ~(prefix : checked_stmt list ref)
+    ~(statetbl : (string * static) list ref) (e : expr) : lexpr * ty =
+  match e with
+  | EBool (b, _) -> (LBool b, TBool)
+  | EInt (v, _) -> (LInt v, TInt)
+  | EStr (s, _) -> (LBytes (Bytes.of_string s), TBytes)
+  | EName (name, span) -> (
+      match List.find_opt (fun (n, _, _) -> n = name) env with
+      | Some (_, ty, _) -> (LName name, ty)
+      | None -> (
+          (* M2: a lambda name in value position is a static lambda value
+             (it can be passed and applied, never computed with). *)
+          match resolve_static ~lambdas ~statetbl name with
+          | SNone ->
+              refuse code_name span
+                (Printf.sprintf
+                   "unknown name `%s`: the locked surface resolves names only \
+                    through the lambda's parameters and bindings; there is no \
+                    fallback to a global name (KRD-06)" name)
+          | _ -> (LName name, TStatic)))
+  | EKey (subject, key, span) -> (
+      let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl subject in
+      ignore se;
+      match sty with
+      | TTx ->
+          if key = "signatories" then (LTxSignatories, TBytesList)
+          else
+            refuse code_tx_view span
+              (Printf.sprintf
+                 "unknown TxInfo key `%s: the locked surface's documented \
+                  TxInfo views are tx`signatories and tx[`validity;`from] / \
+                  tx[`validity;`to]; unknown keys fail checking and there \
+                  is no fallback to a global name (KRD-06)"
+                 key)
+      | TDatum -> (
+          let rec field_at index = function
+            | [] -> None
+            | (f : FD.field) :: rest ->
+                if f.FD.fname = key then Some (index, f) else field_at (index + 1) rest
+          in
+          match field_at 0 ctor_fields with
+          | Some (index, f) ->
+              (LDatumField (index, f.FD.ftype, key), ty_of_ftype f.FD.ftype)
+          | None ->
+              refuse code_datum_key span
+                (if noun = "datum" then
+                   Printf.sprintf
+                     "unknown datum key `%s`: the declared datum type %s \
+                      declares no such field (KRD-06: unknown keys fail \
+                      checking; there is no fallback)"
+                     key ctor_name
+                 else
+                   Printf.sprintf
+                     "unknown %s key `%s`: the declared %s record %s \
+                      declares no such field (KRD-06: unknown keys fail \
+                      checking; there is no fallback)"
+                     noun key noun ctor_name))
+      | TCtx -> (
+          (* M1 R2: the raw context carries exactly tx, redeemer and
+             scriptInfo. The tx/scriptInfo placeholders never lower: key
+             subjects ignore them and every value position refuses TTx /
+             TScriptInfo before lowering (see the SBind structural law). *)
+          match key with
+          | "tx" -> (LName "$ctx_tx", TTx)
+          | "redeemer" -> (LRedeemer, TBytes)
+          | "scriptInfo" -> (LName "$script_info", TScriptInfo)
+          | _ ->
+              refuse code_ctx_path span
+                (Printf.sprintf
+                   "unknown context key `%s`: the raw context carries \
+                    exactly tx, redeemer and scriptInfo (R2); unknown keys \
+                    fail checking and there is no fallback to a global name \
+                    (KRD-06)" key))
+      | TScriptInfo ->
+          refuse code_unnarrowed span
+            "the script info is unnarrowed under anyValidator (R2): narrow \
+             it to one purpose before reading below it"
+      | TUnknown ->
+          refuse code_tx_view span
+            (if noun = "datum" then
+               "key lookup on the locked surface reads the checked tx and \
+                datum parameters (KRD-06); this subject is not one of them"
+             else
+               Printf.sprintf
+                 "key lookup on the locked surface reads the checked tx and \
+                  %s parameters (KRD-06); this subject is not one of them"
+                 noun)
+      | _ ->
+          refuse code_tx_view span
+            (Printf.sprintf
+               "symbol-key lookup reads the checked tx or %s parameter; \
+                this subject is %s"
+               noun
+               (if sty = TDatum then
+                  if noun = "datum" then ty_name sty else "the " ^ noun
+                else ty_name sty)))
+  | EIndex (subject, keys, span) -> (
+      let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl subject in
+      ignore se;
+      match sty, keys with
+      | TTx, [ "validity"; "from" ] -> (LValidityFrom, TPosix)
+      | TTx, [ "validity"; "to" ] -> (LValidityTo, TPosix)
+      | TTx, [ "validity"; other ] ->
+          refuse code_tx_view span
+            (Printf.sprintf
+               "unknown validity endpoint `%s: the sanctioned index-at-depth \
+                views are tx[`validity;`from] and tx[`validity;`to] (KRD-06, \
+                KRD-20)" other)
+      | TTx, "validity" :: _ ->
+          refuse code_tx_view span
+            "the validity index-at-depth view takes exactly two keys, as in \
+             tx[`validity;`from] (KRD-06, KRD-20)"
+      | TTx, other :: _ ->
+          refuse code_tx_view span
+            (Printf.sprintf
+               "unknown index-at-depth view tx[`%s; …]: the sanctioned views \
+                are tx[`validity;`from] and tx[`validity;`to] (KRD-06, \
+                KRD-20)" other)
+      | TTx, [] -> assert false (* the parser keeps at least two keys *)
+      | TCtx, [ "tx"; "validity"; "from" ] -> (LValidityFrom, TPosix)
+      | TCtx, [ "tx"; "validity"; "to" ] -> (LValidityTo, TPosix)
+      | TCtx, [ "tx"; "signatories" ] -> (LTxSignatories, TBytesList)
+      | TCtx, [ "tx"; "validity"; other ] ->
+          refuse code_ctx_path span
+            (Printf.sprintf
+               "unknown validity endpoint `%s: the sanctioned R2 context \
+                paths are ctx[`tx;`validity;`from], \
+                ctx[`tx;`validity;`to] and ctx[`tx;`signatories]" other)
+      | TCtx, "tx" :: _ ->
+          refuse code_ctx_path span
+            "the sanctioned R2 context paths under `tx` are \
+             ctx[`tx;`validity;`from], ctx[`tx;`validity;`to] and \
+             ctx[`tx;`signatories]"
+      | TCtx, "redeemer" :: _ ->
+          refuse code_ctx_path span
+            "ctx`redeemer is raw data: it takes no sub-reads"
+      | TCtx, "scriptInfo" :: _ ->
+          refuse code_unnarrowed span
+            "the script info is unnarrowed under anyValidator (R2): narrow \
+             it to one purpose before reading below it"
+      | TCtx, other :: _ ->
+          refuse code_ctx_path span
+            (Printf.sprintf
+               "unknown context key `%s`: the raw context carries exactly \
+                tx, redeemer and scriptInfo (R2)" other)
+      | TCtx, [] -> assert false (* the parser keeps at least two keys *)
+      | TScriptInfo, _ ->
+          refuse code_unnarrowed span
+            "the script info is unnarrowed under anyValidator (R2): narrow \
+             it to one purpose before reading below it"
+      | _ ->
+          refuse code_tx_view span
+            "index-at-depth reads the checked tx parameter (KRD-06); this \
+             subject is not the TxInfo parameter")
+  | EMintAsset (slot, tn, span) -> (
+      (* R1 policies take no context, so the mint view — a transaction
+         read — refuses there. (Whether a tx/ctx parameter is in scope is
+         exact: structural values can never be bound, see the SBind law.) *)
+      let tx_in_scope =
+        List.exists (fun (_, ty, _) -> ty = TTx || ty = TCtx) env
+      in
+      if not tx_in_scope then
+        refuse code_ctx_path span
+          "the mint view reads the transaction, but this policy takes no \
+           context (an R1 validator policy takes no parameters)";
+      (* The mint view (R3-MK's policy leg).  Policy slot: identity from
+         context ONLY (FAM-2) — the symbolic `script; KRD-12 leaves identity
+         literals unspelled on this surface, so any other slot refuses. *)
+      (match slot with
+       | SlotScript _ -> ()
+       | SlotSym (spelling, sspan) | SlotBytes (spelling, sspan) ->
+           refuse code_tx_view sspan
+             (Printf.sprintf
+                "the mint view's policy slot is the symbolic `script — the \
+                 minted value is read under the transaction context's own \
+                 policy id (FAM-2: identity from context only); KRD-12 \
+                 leaves identity literals unspelled on the locked surface, \
+                 and `%s` in the policy slot would fabricate one" spelling));
+      (* Token name: even-length hex up to 32 bytes, possibly empty (the
+         KRD-20 value-view identity law; empty = the NFT's empty name). *)
+      let hex_digit = function
+        | '0' .. '9' as c -> Some (Char.code c - Char.code '0')
+        | 'a' .. 'f' as c -> Some (Char.code c - Char.code 'a' + 10)
+        | 'A' .. 'F' as c -> Some (Char.code c - Char.code 'A' + 10)
+        | _ -> None
+      in
+      let hex_bytes (text : string) : Bytes.t option =
+        let n = String.length text in
+        if n mod 2 <> 0 || n > 64 then None
+        else
+          let buffer = Bytes.create (n / 2) in
+          let rec fill i =
+            if i = n then Some buffer
+            else
+              match (hex_digit text.[i], hex_digit text.[i + 1]) with
+              | Some hi, Some lo ->
+                  Bytes.set buffer (i / 2) (Char.chr ((hi * 16) + lo));
+                  fill (i + 2)
+              | _ -> None
+          in
+          fill 0
+      in
+      (match hex_bytes tn with
+       | Some bytes -> (LMintAsset bytes, TInt)
+       | None ->
+           refuse code_tx_view span
+             (Printf.sprintf
+                "the mint view's token name is even-length hex up to 32 \
+                 bytes, possibly empty (KRD-20's value-view identity law); \
+                 `%s` is not" tn)))
+  | EIn (left, right, span) ->
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl right in
+      (match rty with
+       | TBytesList | TUnknown -> ()
+       | _ ->
+           refuse code_membership span
+             "membership's right side is the signatory list (tx`signatories, \
+              KRD-10)");
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl left in
+      (match lty with
+       | TBytes | TUnknown -> (LIn (le, re), TBool)
+       | TBytesList -> (LInVec (le, re), TBoolVec)
+       | _ ->
+           refuse code_membership span
+             "membership tests a byte key (a signatory hash) against the \
+              signatory list (KRD-10); this left side is not a byte value")
+  | ECmp (op, left, right, span) ->
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl right in
+      let subject_tyname ty =
+        if ty = TDatum && noun <> "datum" then "the " ^ noun else ty_name ty
+      in
+      if known_mismatch lty rty then
+        refuse code_cmp_types span
+          (Printf.sprintf
+             "this comparison joins %s with %s; the locked surface compares \
+              like units only — Lovelace and PosixTime are units rather than \
+              widths, and byte arrays have only bytewise equality (KRD-09)"
+             (subject_tyname lty) (subject_tyname rty))
+      else
+        (match op with
+        | Eq | Ne -> (
+            match lty, rty with
+            | TBool, TBool ->
+                ((if op = Eq then LEqBool (le, re) else LNeBool (le, re)), TBool)
+            | TBytesList, _ | _, TBytesList ->
+                refuse code_cmp_types span
+                  "a byte list compares only through membership (KRD-10); \
+                   use `in` instead"
+            | TBoolVec, _ | _, TBoolVec ->
+                refuse code_cmp_types span
+                  "a Boolean vector is not a scalar: reduce it first (KRD-08)"
+            | (TBool, TUnknown) | (TUnknown, TBool) ->
+                refuse code_cmp_types span
+                  "this comparison joins a Boolean with an unchecked datum \
+                   field; no Boolean wire encoding is pinned for unchecked \
+                   fields (T_bool/T_data/T_value), so the locked surface \
+                   refuses the equality instead of guessing a shape at \
+                   runtime (KRD-09: like units only)"
+            | (TBytes | TUnknown), (TBytes | TUnknown) ->
+                ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
+                 TBool)
+            | _ ->
+                (if op = Eq then (LCmpInt (IEq, le, re), TBool)
+                 else (LNot (LCmpInt (IEq, le, re)), TBool)))
+        | Ge | Gt | Le | Lt ->
+            if
+              not
+                ((is_int_family lty || lty = TUnknown)
+                && (is_int_family rty || rty = TUnknown))
+            then
+              refuse code_cmp_types span
+                "ordering comparisons hold between integer widths (PosixTime \
+                 and integer); byte arrays have no locked ordering comparison \
+                 — only bytewise equality is attested";
+            let node =
+              match op with
+              | Ge -> LCmpInt (IGe, le, re)
+              | Gt -> LCmpInt (IGt, le, re)
+              | Le -> LCmpInt (ILe, le, re)
+              | Lt -> LCmpInt (ILt, le, re)
+              | _ -> assert false
+            in
+            (node, TBool))
+  | EAnd (left, right, span) ->
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl right in
+      if (lty = TBool || lty = TUnknown) && (rty = TBool || rty = TUnknown)
+      then (LAnd (le, re), TBool)
+      else
+        refuse code_cmp_types span
+          "this conjunction composes Booleans; a Boolean vector is not a \
+           scalar — reduce it first (KRD-07, KRD-08)"
+  | EOr (left, right, span) ->
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl right in
+      if (lty = TBool || lty = TUnknown) && (rty = TBool || rty = TUnknown)
+      then (LOr (le, re), TBool)
+      else
+        refuse code_cmp_types span
+          "this disjunction composes Booleans; a Boolean vector is not a \
+           scalar — reduce it first (KRD-07, KRD-08)"
+  | EAdd (left, right, span) ->
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl right in
+      let addable ty = is_int_family ty || ty = TUnknown in
+      if addable lty && addable rty then
+        (LAdd (le, re), (if lty = TPosix || rty = TPosix then TPosix else TInt))
+      else
+        refuse code_cmp_types span
+          "addition holds between integer widths (PosixTime, integer; the \
+           CU-039 waitTime+lockTime fence); these operands are not integer \
+           widths"
+  | EReduce (rop, operand, span) ->
+      let (oe, oty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl operand in
+      (* Fuse through bound vectors transitively (see check_expr's env law
+         above): an alias chain (`b:a; +/b`) follows every LName link to the
+         underlying LInVec.  Every chain link materializes nothing (CBind
+         skips TBoolVec bindings), so an unfused link would leave the
+         reduction reading a name that was never bound — an unlocated
+         emission crash.  The check env is built sequentially (a binding
+         only sees earlier names), so the walk terminates. *)
+      let rec vector_of (e : lexpr) : lexpr option =
+        match e with
+        | LName n -> (
+            match List.find_opt (fun (m, _, _) -> m = n) env with
+            | Some (_, _, stored) -> vector_of stored
+            | None -> None)
+        | LInVec _ -> Some e
+        | _ -> None
+      in
+      let oe = match vector_of oe with Some v -> v | None -> oe in
+      let oty =
+        match oe with
+        | LInVec _ -> TBoolVec
+        | _ -> oty
+      in
+      (match rop, oty with
+      | RSum, (TBoolVec | TUnknown) -> (LSumVec oe, TInt)
+      | RAll, (TBoolVec | TUnknown) -> (LAllVec oe, TBool)
+      | RSum, TBool ->
+          refuse code_reduce span
+            "+/ reduces a Boolean vector (the KRD-08 threshold idiom), not a \
+             scalar Boolean; this operand is already a scalar"
+      | RAll, TBool ->
+          refuse code_reduce span
+            "&/ reduces a Boolean vector (the KRD-08 all-hold idiom), not a \
+             scalar Boolean; this operand is already a scalar"
+      | _ ->
+          refuse code_reduce span
+            (Printf.sprintf
+               "the %s reduction reduces a Boolean vector or an integer list; \
+                this operand is %s (KRD-08)"
+               (if rop = RSum then "+/" else "&/")
+               (ty_name oty)))
+  | ECall (name, args, span) ->
+      (* M2: a value binding shadows every lambda of the same name. *)
+      if List.exists (fun (n, _, _) -> n = name) env then
+        refuse code_call_misuse span
+          (Printf.sprintf
+             "`%s` is bound to data, not a function: only lambdas, \
+              projections and types apply" name)
+      else
+        let (lam, fixed) =
+          match resolve_static ~lambdas ~statetbl name with
+          | SLambda lam -> (lam, [])
+          | SProj (lam, fixed) -> (lam, fixed)
+          | SType (_, spelling) ->
+              refuse code_call_misuse span
+                (Printf.sprintf "`%s` is the type %s, not a function" name
+                   spelling)
+          | SNone ->
+              refuse code_call_misuse span
+                (Printf.sprintf
+                   "unknown function `%s`: calls apply a lambda defined in \
+                    this artifact (KRD-06: no fallback to a global name)"
+                   name)
+        in
+        let (lx, ty, st) =
+          check_call ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module
+            ~stack ~prefix ~statetbl ~callee:lam ~fixed ~span args
+        in
+        (match st with
+         | SNone -> (lx, ty)
+         | s ->
+             (* A static result re-enters the table under a fresh name: the
+                helper's own table is restored on return. *)
+             let c = fresh_static "c" in
+             statetbl := (c, s) :: !statetbl;
+             (LName c, ty))
+  | EProj (name, fixed_exprs, span) ->
+      if List.exists (fun (n, _, _) -> n = name) env then
+        refuse code_call_misuse span
+          (Printf.sprintf
+             "`%s` is bound to data, not a function: only lambdas and \
+              projections project" name)
+      else
+        let (lam, prev) =
+          match resolve_static ~lambdas ~statetbl name with
+          | SLambda lam -> (lam, [])
+          | SProj (lam, prev) -> (lam, prev)
+          | SType (_, spelling) ->
+              refuse code_call_misuse span
+                (Printf.sprintf "`%s` is the type %s, not a function" name
+                   spelling)
+          | SNone ->
+              refuse code_call_misuse span
+                (Printf.sprintf
+                   "unknown function `%s`: projections project a lambda \
+                    defined in this artifact" name)
+        in
+        let total =
+          prev
+          @ List.map
+              (check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+                 ~find_module ~stack ~prefix ~statetbl)
+              fixed_exprs
+        in
+        if List.length total >= List.length lam.lparams then
+          refuse code_call_misuse span
+            (Printf.sprintf
+               "`%s` takes %d parameters; the projection fixes %d and leaves \
+                no parameter open — apply it instead"
+               name (List.length lam.lparams) (List.length total));
+        let p = fresh_static "p" in
+        statetbl := (p, SProj (lam, total)) :: !statetbl;
+        (LName p, TStatic)
+  | ETypeRef ((module_name, module_span), (type_name, type_span)) -> (
+      (* M2: a static type argument resolves like a combinator's declared
+         type (KRD-14). *)
+      match find_module module_name with
+      | None ->
+          refuse code_import module_span
+            (Printf.sprintf
+               "unknown datum module `%s: the installed module set does not \
+                declare it; datum types come from imported modules, never \
+                inline declarations (KRD-14)" module_name)
+      | Some schema -> (
+          match
+            List.find_opt
+              (fun (c : FD.constructor) -> c.FD.cname = type_name)
+              schema.FD.constructors
+          with
+          | None ->
+              refuse code_combinator type_span
+                (Printf.sprintf
+                   "type %s is not declared by the imported module %s (%s) \
+                    (KRD-14)" type_name module_name schema.FD.module_name)
+          | Some ctor ->
+              let t = fresh_static "t" in
+              statetbl :=
+                (t, SType (ctor, module_name ^ "." ^ type_name)) :: !statetbl;
+              (LName t, TStatic)))
+
+(** M2: check one static argument (shared by calls and projections). *)
+and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
+    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(lambdas : lambda list)
+    ~(find_module : string -> FD.schema option) ~(stack : string list)
+    ~(prefix : checked_stmt list ref)
+    ~(statetbl : (string * static) list ref) (e : expr) : static_arg =
+  let (lx, ty) =
+    check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module
+      ~stack ~prefix ~statetbl e
+  in
+  match ty with
+  | TStatic -> (
+      match lx with
+      | LName m -> (
+          match resolve_static ~lambdas ~statetbl m with
+          | SNone ->
+              invalid_arg "locked_surface: a static argument without a value"
+          | s -> AStatic s)
+      | _ -> invalid_arg "locked_surface: a static argument without a name")
+  | TTx | TDatum | TCtx | TScriptInfo ->
+      let what =
+        match ty with
+        | TTx -> "the tx parameter"
+        | TDatum -> "the " ^ noun ^ " parameter"
+        | TCtx -> "the context parameter"
+        | TScriptInfo -> "the script info"
+        | _ -> assert false
+      in
+      refuse code_call_misuse (span_of_expr e)
+        (Printf.sprintf
+           "%s is a checked value, not data: it cannot be passed as a call \
+            argument — read its views first (KRD-06)" what)
+  | _ -> AVal (lx, ty)
+
+(** M2: inline one full application. Returns the result shape, type and
+    static value ([SNone] for data). *)
+and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
+    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(lambdas : lambda list)
+    ~(find_module : string -> FD.schema option) ~(stack : string list)
+    ~(prefix : checked_stmt list ref)
+    ~(statetbl : (string * static) list ref) ~(callee : lambda)
+    ~(fixed : static_arg list) ~(span : S.span) (arg_exprs : expr list) :
+    lexpr * ty * static =
+  let new_args =
+    List.map
+      (check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+         ~find_module ~stack ~prefix ~statetbl)
+      arg_exprs
+  in
+  let all = fixed @ new_args in
+  let want = List.length callee.lparams and got = List.length all in
+  if got <> want then
+    refuse code_call_misuse span
+      (Printf.sprintf "`%s` takes %d parameter%s; this call supplies %d"
+         callee.lname want
+         (if want = 1 then "" else "s")
+         got);
+  if List.mem callee.lname stack then
+    refuse code_call_misuse span
+      (Printf.sprintf
+         "recursive call of `%s`: calls lower by static inlining, so a \
+          lambda cannot apply itself, directly or through another lambda"
+         callee.lname);
+  (* Bind the parameters and inline the body (typed where applied). The
+     inlining table is restored afterwards: helper-internal static
+     bindings must not leak into the caller. *)
+  let saved = !statetbl in
+  Fun.protect
+    ~finally:(fun () -> statetbl := saved)
+    (fun () ->
+      let env = ref env in
+      List.iter2
+        (fun pname arg ->
+          match arg with
+          | AVal (lx, ty) ->
+              (* The argument evaluates once into [$aN]; the parameter
+                 name materializes over it (uses lower through [pname],
+                 so it must be bound — shadowing across calls is sound
+                 because each inline body follows its own binds). *)
+              let a = fresh_static "a" in
+              prefix := CBind (a, lx, ty) :: !prefix;
+              prefix := CBind (pname, LName a, ty) :: !prefix;
+              env := (a, ty, lx) :: (pname, ty, LName a) :: !env
+          | AStatic s -> statetbl := (pname, s) :: !statetbl)
+        callee.lparams all;
+      let stack = callee.lname :: stack in
+      let (body_env, last) =
+        check_body ~ctor_name ~ctor_fields ~noun ~lambdas ~find_module ~stack
+          ~prefix ~statetbl !env callee.lbody
+      in
+      let (flx, fty) =
+        match callee.lfinal with
+        | Some (final_expr, _) ->
+            check_expr ~ctor_name ~ctor_fields ~noun ~env:body_env ~lambdas
+              ~find_module ~stack ~prefix ~statetbl final_expr
+        | None -> (
+            match last with
+            | Some (lx, ty) -> (lx, ty)
+            | None ->
+                refuse code_call_misuse callee.lspan
+                  (Printf.sprintf
+                     "`%s` must end with a value: a final expression or a \
+                      trailing binding" callee.lname))
+      in
+      let fst =
+        if fty = TStatic then
+          match flx with
+          | LName m -> resolve_static ~lambdas ~statetbl m
+          | _ -> SNone
+        else SNone
+      in
+      (flx, fty, fst))
+
+(** M2: check one body, accumulating checked statements into [prefix] in
+    reverse (the caller reverses once). Returns the grown environment and
+    the trailing binding, if any. *)
+and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
+    ~(noun : string) ~(lambdas : lambda list)
+    ~(find_module : string -> FD.schema option) ~(stack : string list)
+    ~(prefix : checked_stmt list ref)
+    ~(statetbl : (string * static) list ref)
+    (env : (string * ty * lexpr) list) (body : (stmt * S.span) list) :
+    (string * ty * lexpr) list * (lexpr * ty) option =
+  (* The checked second parameter's rendering in type-naming refusals. *)
+  let subject_tyname ty =
+    if ty = TDatum && noun <> "datum" then "the " ^ noun else ty_name ty
+  in
+  List.fold_left
+    (fun (env, last) (stmt, span) ->
+      match stmt with
+      | SRequire (message, cond, kw_span) ->
+          let (ce, cty) =
+            check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+              ~find_module ~stack ~prefix ~statetbl cond
+          in
+          (match cty with
+           | TBool -> ()
+           | TBoolVec ->
+               refuse code_require kw_span
+                 "require takes one scalar Boolean (KRD-07); this condition \
+                  is a Boolean vector — reduce it first (KRD-08: +/ or &/)"
+           | other ->
+               refuse code_require kw_span
+                 (Printf.sprintf
+                    "require takes one scalar Boolean (KRD-07); this \
+                     condition is %s" (subject_tyname other)));
+          prefix := CRequire (message, ce, span) :: !prefix;
+          (env, last)
+      | SBind (name, value, _) ->
+          let (ve, vty) =
+            check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+              ~find_module ~stack ~prefix ~statetbl value
+          in
+          (* The SBind structural law: checked values never lower, so
+             binding one refuses located instead of reaching an unbound
+             name at lowering. Static bindings live in the inlining table
+             only (never the value environment); a data binding removes
+             any static of the same name (rebinding shadows). *)
+          let env =
+            match vty with
+            | TStatic -> (
+                let st =
+                  match ve with
+                  | LName m -> resolve_static ~lambdas ~statetbl m
+                  | _ -> SNone
+                in
+                statetbl := (name, st) :: List.remove_assoc name !statetbl;
+                env)
+            | _ ->
+                statetbl := List.remove_assoc name !statetbl;
+                let structural_noun =
+                  match vty with
+                  | TTx -> Some "the tx parameter"
+                  | TDatum -> Some ("the " ^ noun ^ " parameter")
+                  | TCtx -> Some "the context parameter"
+                  | TScriptInfo -> Some "the script info"
+                  | _ -> None
+                in
+                (match structural_noun with
+                 | Some what ->
+                     refuse code_structural_bind span
+                       (Printf.sprintf
+                          "%s is a checked value, not data: it cannot be \
+                           bound to a name — read its views directly \
+                           (KRD-06)" what)
+                 | None -> ());
+                (name, vty, ve) :: env
+          in
+          prefix := CBind (name, ve, vty) :: !prefix;
+          (env, Some (ve, vty))
+      | SExpr (value, _) ->
+          let (ve, vty) =
+            check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+              ~find_module ~stack ~prefix ~statetbl value
+          in
+          (match vty with
+           | TTx | TDatum | TCtx | TScriptInfo ->
+               let what =
+                 match vty with
+                 | TTx -> "the tx parameter"
+                 | TDatum -> "the " ^ noun ^ " parameter"
+                 | TCtx -> "the context parameter"
+                 | TScriptInfo -> "the script info"
+                 | _ -> assert false
+               in
+               refuse code_structural_bind span
+                 (Printf.sprintf
+                    "%s is a checked value, not data: it cannot stand alone \
+                     as a statement (KRD-06)" what)
+           | _ -> ());
+          prefix := CExpr (ve, span) :: !prefix;
+          (env, last))
+    (env, None) body
+
+
+
+
+(** Check the whole program; raise a located refusal on the first law
+    violation.  Returns the exported policy's checked shape. *)
+let check_program (prog : program) : checked_program =
+  (* 1. Imports resolve against the installed module set (Family_datums).
+     Exact-canonical spelling first: the mined set contains case-colliding
+     CamelCase siblings (MultiSigDatumV1/MultisigDatumV1,
+     HoloLockerStateV1/HololockerStateV1) whose shapes were mined from
+     DIFFERENT units, and the either-spelling lookup returns the data-order
+     first match — shadowing a module the installed set declares under the
+     artifact's exact spelling and refusing its declared type (KRD-14).  An
+     exact canonical CamelCase/snake match wins; the either-spelling lookup
+     stays the fallback, so every non-colliding spelling (and every
+     case-variant of a non-exact form) resolves exactly as before. *)
+  let find_schema name =
+    match
+      List.find_opt
+        (fun (s : FD.schema) ->
+          String.equal s.FD.module_name name
+          || String.equal s.FD.snake_name name)
+        (FD.load ())
+    with
+    | Some schema -> Some schema
+    | None -> FD.find name
+  in
+  let modules =
+    List.filter_map
+      (fun (name, span) ->
+        if name = "PlutusV3" then None
+        else
+          match find_schema name with
+          | Some schema -> Some (FD.normalize name, schema)
+          | None ->
+              refuse code_import span
+                (Printf.sprintf
+                   "unknown datum module `%s: the installed module set does \
+                    not declare it; datum types come from imported modules, \
+                    never inline declarations (KRD-14)" name))
+      prog.pimports
+  in
+  let find_module name = List.assoc_opt (FD.normalize name) modules in
+  (* 2. The locked four-part module form (KRD-03). *)
+  if prog.plambdas = [] then
+    refuse code_module_form eof_span
+      "the locked module form needs a policy lambda: \
+       name:{[tx;datum] require[\"msg\"; condition]; ...; 1b }; (KRD-03)";
+  (match prog.pcombinators with
+   | [] ->
+       refuse code_module_form eof_span
+         "the locked module form applies a purpose combinator (KRD-03): \
+          name:PlutusV3.spendingValidator[Module.Type; policy]; or \
+          name:PlutusV3.rewardingValidator[Module.Type; policy]; or \
+          name:PlutusV3.mintingValidator[Module.Type; policy]; or \
+          name:PlutusV3.certifyingValidator[Module.Type; policy]; or \
+          name:PlutusV3.votingValidator[Module.Type; policy]; or \
+          name:PlutusV3.proposingValidator[Module.Type; policy]; or \
+          name:PlutusV3.validator[policy]; or \
+          name:PlutusV3.anyValidator[policy]; — this artifact applies none"
+   | [ _ ] -> ()
+   | first :: second :: _ ->
+       refuse code_export second.cspan
+         (Printf.sprintf
+            "exactly one entry is selected: this artifact applies a purpose \
+             combinator more than once (%s and %s) (KRD-05)"
+            (kind_name first.ckind)
+            (kind_name second.ckind)));
+  let combinator = List.hd prog.pcombinators in
+  let kind = combinator.ckind in
+  let noun = kind_noun kind in
+  let combinator_name = kind_name kind in
+  (* R1/R2 declare no datum type; the named combinators resolve theirs
+     through the imported module (KRD-14). *)
+  let (ctor_fields, ctor_name, cp_tag, cp_arity, cp_declared) =
+    match kind with
+    | KNoPurpose | KAnyPurpose -> ([], "", 0, 0, "")
+    | KSpending | KRewarding | KMinting | KCertifying | KVoting | KProposing ->
+        let ((module_name, module_span), (type_name, type_span)) =
+          match (combinator.cmodule, combinator.ctype) with
+          | Some m, Some t -> (m, t)
+          | _ -> assert false (* the parser fills both for named kinds *)
+        in
+        let schema =
+          match find_module module_name with
+          | Some schema -> schema
+          | None ->
+              refuse code_import module_span
+                (Printf.sprintf
+                   "%s's datum module %s is not imported by this \
+                    artifact's imports: line (KRD-03: import the datum \
+                    module; KRD-14: datum types come from imported modules)"
+                   combinator_name module_name)
+        in
+        let ctor =
+          match
+            List.find_opt
+              (fun (c : FD.constructor) -> c.FD.cname = type_name)
+              schema.FD.constructors
+          with
+          | Some ctor -> ctor
+          | None ->
+              refuse code_combinator type_span
+                (Printf.sprintf
+                   "type %s is not declared by the imported module %s (%s): \
+                    the module's constrType records declare %s (KRD-14)"
+                   type_name module_name schema.FD.module_name
+                   (match schema.FD.constructors with
+                    | [] ->
+                        "no recorded shape (the module is name-resolvable, \
+                         shape-unrecorded)"
+                    | cs ->
+                        String.concat ", "
+                          (List.map
+                             (fun (c : FD.constructor) -> c.FD.cname)
+                             cs)))
+        in
+        ( ctor.FD.cfields,
+          ctor.FD.cname,
+          ctor.FD.ctag,
+          List.length ctor.FD.cfields,
+          Printf.sprintf "%s.%s" module_name type_name )
+  in
+  (* 3. The policy lambda. *)
+  let (policy_name, policy_span) = combinator.cpolicy in
+  let policy =
+    match
+      List.find_opt (fun (l : lambda) -> l.lname = policy_name) prog.plambdas
+    with
+    | Some lambda -> lambda
+    | None ->
+        refuse code_combinator policy_span
+          (Printf.sprintf
+             "%s's policy `%s` is not a lambda defined in \
+              this artifact (KRD-03: a named pure policy lambda)"
+             combinator_name policy_name)
+  in
+  (* R1 takes no parameters; R2 takes exactly [ctx]; the named
+     combinators take exactly [tx;subject]. *)
+  (match kind with
+   | KNoPurpose ->
+       if policy.lparams <> [] then
+         refuse code_r1_arity policy.lspan
+           (Printf.sprintf
+              "the validator policy takes no parameters — [] -> Bool (R1: \
+               the program cannot read the transaction); this lambda takes \
+               %d parameters" (List.length policy.lparams))
+   | KAnyPurpose ->
+       if List.length policy.lparams <> 1 then
+         refuse code_r2_arity policy.lspan
+           (Printf.sprintf
+              "the anyValidator policy takes exactly [ctx] — [Context] -> \
+               Bool (R2: the raw context with tx, redeemer and scriptInfo); \
+               this lambda takes %d parameters"
+              (List.length policy.lparams))
+   | KSpending | KRewarding | KMinting | KCertifying | KVoting | KProposing ->
+       if List.length policy.lparams <> 2 then
+         refuse code_combinator policy.lspan
+           (Printf.sprintf
+              "the policy lambda takes exactly [tx;%s] — [TxInfo; %s] -> Bool \
+               (KRD-03/KRD-04); this lambda takes %d parameters"
+              (match kind with
+               | KSpending -> "datum"
+               | KRewarding -> "cred"
+               | KMinting -> "policy"
+               | KCertifying -> "cert"
+               | KVoting -> "voter"
+               | KProposing -> "proposal"
+               | KNoPurpose | KAnyPurpose -> assert false)
+              ctor_name (List.length policy.lparams)));
+  (* Helper lambdas: structural records (closed names), no type discipline. *)
+  List.iter
+    (fun (l : lambda) ->
+      if l.lname <> policy_name then check_names ~params:l.lparams l)
+    prog.plambdas;
+  (* The checked second parameter's rendering in type-naming refusals. *)
+  let subject_tyname ty =
+    if ty = TDatum && noun <> "datum" then "the " ^ noun else ty_name ty
+  in
+  let base_env =
+    match kind, policy.lparams with
+    | KNoPurpose, [] -> []
+    | KAnyPurpose, [ ctx_param ] -> [ (ctx_param, TCtx, LName ctx_param) ]
+    | ( (KSpending | KRewarding | KMinting | KCertifying | KVoting
+        | KProposing),
+        [ tx_param; datum_param ] ) ->
+        [ (tx_param, TTx, LName tx_param);
+          (datum_param, TDatum, LName datum_param) ]
+    | _ -> assert false (* the arity checks above fix every shape *)
+  in
+  (* The policy body: statements in order; the environment grows with each
+     binding (q's sequential scope). Calls inline into [prefix] (M2). *)
+  fresh_id := 0;
+  let prefix = ref [] in
+  let statetbl = ref [] in
+  let stack = [ policy.lname ] in
+  let (body_env, _) =
+    check_body ~ctor_name ~ctor_fields ~noun ~lambdas:prog.plambdas
+      ~find_module ~stack ~prefix ~statetbl base_env policy.lbody
+  in
+  let stmts = List.rev !prefix in
+  (* 4. The policy's result must be one scalar Boolean (KRD-04). *)
+  let final =
+    match policy.lfinal with
+    | Some (final_expr, final_span) ->
+        let (fe, fty) =
+          check_expr ~ctor_name ~ctor_fields ~noun ~env:body_env
+            ~lambdas:prog.plambdas ~find_module ~stack ~prefix ~statetbl
+            final_expr
+        in
+        (match fty with
+         | TBool -> ()
+         | TBoolVec ->
+             refuse code_bool_result final_span
+               "the policy's result is a Boolean vector: reduce it first \
+                (KRD-04: the adapter statically rejects a policy function \
+                with a non-Boolean result; KRD-08 for the reduction)"
+         | other ->
+             refuse code_bool_result final_span
+               (Printf.sprintf
+                  "the policy's result must be a scalar Boolean (KRD-04: \
+                   the adapter statically rejects a policy function with a \
+                   non-Boolean result); this result is %s"
+                  (subject_tyname other)));
+        Some fe
+    | None -> (
+        (* A trailing binding is the value (q's statement-value rule). *)
+        match List.rev stmts with
+        | CBind (_, ve, vty) :: _ ->
+            (match vty with
+             | TBool -> ()
+             | TBoolVec ->
+                 refuse code_bool_result policy.lspan
+                   "the policy's trailing binding is a Boolean vector: \
+                    reduce it first (KRD-04, KRD-08)"
+             | other ->
+                 refuse code_bool_result policy.lspan
+                   (Printf.sprintf
+                      "the policy's trailing binding must be a scalar \
+                       Boolean (KRD-04); this binding is %s"
+                      (subject_tyname other)));
+            Some ve
+        | _ ->
+            refuse code_bool_result policy.lspan
+              "the policy lambda must end with a Boolean value: a require \
+               sequence followed by 1b/0b, a name, or a comparison (KRD-03, \
+               KRD-07")
+  in
+  (* 5. The export registration (KRD-05). *)
+  (match prog.pexports with
+   | [] ->
+       refuse code_module_form eof_span
+         "the locked module form registers its entry explicitly (KRD-03): \
+          PlutusV3.exportValidator[`name; value]; — this artifact registers \
+          no entry (a no-export posture records the gap in LIMITATIONS, it \
+          does not check green)"
+   | [ _ ] -> ()
+   | _ :: second :: _ ->
+       refuse code_export second.espan
+         "exactly one entry is selected (KRD-05): this artifact registers \
+          more than one exportValidator entry");
+  let export = List.hd prog.pexports in
+  let (sym_name, sym_span) = export.esym in
+  let (value_name, _value_span) = export.evalue in
+  if value_name <> combinator.cbind then
+    refuse code_export export.espan
+      (Printf.sprintf
+         "the registered value must be the %s binding `%s` \
+          (KRD-05: entry selection is explicit); this registration names `%s`"
+         combinator_name combinator.cbind value_name);
+  let sym_resolves =
+    List.exists (fun (l : lambda) -> l.lname = sym_name) prog.plambdas
+    || sym_name = combinator.cbind
+  in
+  if not sym_resolves then
+    refuse code_export sym_span
+      (Printf.sprintf
+         "the export symbol `%s` names no binding in this artifact (KRD-05)"
+         sym_name);
+  { cp_kind = kind;
+    cp_declared;
+    cp_tag;
+    cp_arity;
+    cp_stmts = stmts;
+    cp_final = final;
+    cp_policy_span = policy.lspan;
+    cp_mentions_mint = body_mentions_mint stmts final }
+

@@ -1,0 +1,866 @@
+(* Karda locked surface: CPS lowering of views and policy bodies
+   (M2 split). *)
+open Locked_ast
+(* ------------------------------------------------------------------ *)
+(* CPS lowering: the validity endpoints and the membership walks       *)
+(* ------------------------------------------------------------------ *)
+
+(** The effective validity endpoint (KRD-06/KRD-09/T-K): TxInfo.valid_range
+    (field 7) → Interval (Constr 0, exactly two fields) → the lower/upper
+    Bound (Constr 0 [Extended; Closure]) → Extended Finite (Constr 1 [t]) →
+    the closure flag (closed t→t, open t→t+1 lower / t−1 upper).  The lower
+    endpoint REJECTS an infinite or malformed bound on access (KRD-06); the
+    upper endpoint routes every infinite bound to [infinite] (the T-K
+    fail-closed fence law).  Mirrors value_view.ml's documented walk. *)
+let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
+    ~(finite : C.var -> C.term) ~(infinite : C.term) : C.term =
+  let malformed_msg =
+    "karda locked surface: the tx validity interval is not a readable \
+     Plutus V3 Interval"
+  in
+  let infinite_msg =
+    if upper then
+      "karda locked surface: the validity upper bound is infinite"
+    else
+      "karda locked surface: the validity lower bound is infinite"
+  in
+  let range_d = H.fresh_var "lk_range_d" in
+  let iv_pair = H.fresh_var "lk_iv_pair" in
+  let iv_tag = H.fresh_var "lk_iv_tag" in
+  let iv_tag_ok = H.fresh_var "lk_iv_ok" in
+  let iv_fields = H.fresh_var "lk_iv_fields" in
+  let arity_tail1 = H.fresh_var "lk_iv_ar1" in
+  let arity_tail2 = H.fresh_var "lk_iv_ar2" in
+  let arity_exact = H.fresh_var "lk_iv_exact" in
+  let bound_d = H.fresh_var "lk_bound_d" in
+  let bound_pair = H.fresh_var "lk_bound_pair" in
+  let bound_tag = H.fresh_var "lk_bound_tag" in
+  let bound_tag_ok = H.fresh_var "lk_bound_ok" in
+  let k_bound = H.fresh_cont "lk_k_bound" in
+  let bound_fields = H.fresh_var "lk_bound_flds" in
+  let ext_d = H.fresh_var "lk_ext_d" in
+  let ext_pair = H.fresh_var "lk_ext_pair" in
+  let ext_tag = H.fresh_var "lk_ext_tag" in
+  let is_finite = H.fresh_var "lk_is_finite" in
+  let is_posinf = H.fresh_var "lk_is_posinf" in
+  let k_ext = H.fresh_cont "lk_k_ext" in
+  let ext_fields = H.fresh_var "lk_ext_flds" in
+  let raw_d = H.fresh_var "lk_raw_d" in
+  let raw = H.fresh_var "lk_raw" in
+  let closure_d = H.fresh_var "lk_cl_d" in
+  let closure_pair = H.fresh_var "lk_cl_pair" in
+  let closure_tag = H.fresh_var "lk_cl_tag" in
+  let closed = H.fresh_var "lk_closed" in
+  let adjusted = H.fresh_var "lk_adjusted" in
+  let endpoint = H.fresh_var "lk_endpoint" in
+  let k_eff = H.fresh_cont "lk_k_eff" in
+  (* Closure decode: closed keeps the raw endpoint, open adjusts by one
+     (lower +1, upper −1). *)
+  let closure_then_effective =
+    H.access_field_at bound_fields P.Interval.Bound.closure_idx closure_d
+      (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
+         (H.bind_primop C.PFstPair [ C.TVar closure_pair ] closure_tag
+            (H.bind_primop
+               C.PEq [ C.TVar closure_tag; C.TValue (C.VInt 1) ] closed
+               (C.TIf (C.TVar closed,
+                  C.TContApp (k_eff, [ C.TVar raw ]),
+                  H.bind_primop
+                    (if upper then C.PSub else C.PAdd)
+                    [ C.TVar raw; C.TValue (C.VInt 1) ]
+                    adjusted
+                    (C.TContApp (k_eff, [ C.TVar adjusted ])))))))
+  in
+  let ext_dispatch =
+    H.bind_primop C.PSndPair [ C.TVar ext_pair ] ext_fields
+      (H.bind_primop C.PHeadList [ C.TVar ext_fields ] raw_d
+         (H.bind_primop C.PUnIData [ C.TVar raw_d ] raw closure_then_effective))
+  in
+  let ext_tag_test =
+    H.bind_primop
+      C.PEq [ C.TVar ext_tag; C.TValue (C.VInt P.Interval.Extended.finite_tag) ]
+      is_finite
+      (C.TIf (C.TVar is_finite, ext_dispatch,
+         H.bind_primop
+           C.PEq
+           [ C.TVar ext_tag; C.TValue (C.VInt P.Interval.Extended.pos_inf_tag) ]
+           is_posinf
+           (C.TIf (C.TVar is_posinf, infinite,
+              if upper then
+                (* Degenerate NegInf upper bound: also infinite (the T-K
+                   empty-interval law: every fence is FALSE). *)
+                let is_neginf = H.fresh_var "lk_is_neginf" in
+                H.bind_primop
+                  C.PEq
+                  [ C.TVar ext_tag;
+                    C.TValue (C.VInt P.Interval.Extended.neg_inf_tag) ]
+                  is_neginf
+                  (C.TIf (C.TVar is_neginf, infinite, C.TError infinite_msg))
+              else
+                (* `from` rejects every infinite/malformed bound on access
+                   (KRD-06). *)
+                C.TError infinite_msg))))
+  in
+  let ext_tag_read =
+    H.bind_primop C.PFstPair [ C.TVar ext_pair ] ext_tag
+      (C.TContApp (k_ext, [ C.TVar ext_tag ]))
+  in
+  let ext_unpack =
+    C.TLetCont (k_ext, [ ext_tag ], ext_tag_test, ext_tag_read)
+  in
+  let ext_unpack =
+    H.bind_primop C.PUnConstrData [ C.TVar ext_d ] ext_pair ext_unpack
+  in
+  let bound_dispatch =
+    H.bind_primop
+      C.PEq
+      [ C.TVar bound_tag; C.TValue (C.VInt P.Interval.Bound.constr_tag) ]
+      bound_tag_ok
+      (C.TIf (C.TVar bound_tag_ok,
+         H.bind_primop C.PSndPair [ C.TVar bound_pair ] bound_fields
+           (H.bind_primop C.PHeadList [ C.TVar bound_fields ] ext_d ext_unpack),
+         C.TError malformed_msg))
+  in
+  let bound_tag_read =
+    H.bind_primop C.PFstPair [ C.TVar bound_pair ] bound_tag
+      (C.TContApp (k_bound, [ C.TVar bound_tag ]))
+  in
+  let bound_unpack =
+    H.bind_primop C.PUnConstrData [ C.TVar bound_d ] bound_pair
+      (C.TLetCont (k_bound, [ bound_tag ], bound_dispatch, bound_tag_read))
+  in
+  let bound_idx =
+    if upper then P.Interval.upper_bound_idx else P.Interval.lower_bound_idx
+  in
+  let interval_fields =
+    H.bind_primop C.PSndPair [ C.TVar iv_pair ] iv_fields
+      (H.bind_primop C.PTailList [ C.TVar iv_fields ] arity_tail1
+         (H.bind_primop C.PTailList [ C.TVar arity_tail1 ] arity_tail2
+            (H.bind_primop C.PNullList [ C.TVar arity_tail2 ] arity_exact
+               (C.TIf (C.TVar arity_exact,
+                  H.access_field_at iv_fields bound_idx bound_d bound_unpack,
+                  C.TError malformed_msg)))))
+  in
+  let interval_tag_check =
+    H.bind_primop
+      C.PEq [ C.TVar iv_tag; C.TValue (C.VInt P.Interval.constr_tag) ]
+      iv_tag_ok
+      (C.TIf (C.TVar iv_tag_ok, interval_fields, C.TError malformed_msg))
+  in
+  let interval_walk =
+    H.extract_txinfo_field txinfo P.TxInfo.valid_range range_d
+      (H.bind_primop C.PUnConstrData [ C.TVar range_d ] iv_pair
+         (H.bind_primop C.PFstPair [ C.TVar iv_pair ] iv_tag interval_tag_check))
+  in
+  C.TLetCont (k_eff, [ endpoint ], finite endpoint, interval_walk)
+
+(** One complete pass over a signatory list, validating EVERY element and
+    oring the needle match into the accumulator.  The recursion always
+    continues to the tail (no early exit), so the accumulator is only used
+    after the whole list has been validated — a malformed later signer
+    fails the walk (PUnBData) even when an earlier element matched (KRD-10:
+    the complete no-cap walk; authority: "every element is validated before
+    the membership result is used").  Shape: value_view.ml's fold_list fix
+    chain — the null check lives INSIDE the walker body (the outermost
+    lambda parameter is consumed by `fix`, so the walker applies with
+    [list; accumulator]). *)
+let signatory_match_term ~(needle : C.term) ~(k_out : C.cont) ~(lst : C.var)
+    : C.term =
+  let self = H.fresh_var "lk_in_self" in
+  let walker = H.fresh_var "lk_in_walker" in
+  let walk_lst = H.fresh_var "lk_in_lst" in
+  let acc = H.fresh_var "lk_in_acc" in
+  let is_empty = H.fresh_var "lk_in_empty" in
+  let k_empty = H.fresh_cont "lk_in_k_empty" in
+  let head = H.fresh_var "lk_in_head" in
+  let validated = H.fresh_var "lk_in_valid" in
+  let matched = H.fresh_var "lk_in_match" in
+  let k_match = H.fresh_cont "lk_in_k_match" in
+  let tail = H.fresh_var "lk_in_tail" in
+  let yes = H.fresh_var "lk_in_yes" in
+  let body =
+    let inspect =
+      H.bind_primop C.PHeadList [ C.TVar walk_lst ] head
+        (H.bind_primop C.PUnBData [ C.TVar head ] validated
+           (C.TPrimApp (C.PEqualsData, [ needle; C.TVar head ], k_match)))
+    in
+    let on_match =
+      C.TIf (C.TVar matched,
+        H.bind_primop C.PTailList [ C.TVar walk_lst ] tail
+          (C.TLet (yes, C.TValue (C.VBool true),
+             C.TApp (C.TVar self, [ C.TVar tail; C.TVar yes ]))),
+        H.bind_primop C.PTailList [ C.TVar walk_lst ] tail
+          (C.TApp (C.TVar self, [ C.TVar tail; C.TVar acc ])))
+    in
+    C.TLetCont (k_match, [ matched ], on_match, inspect)
+  in
+  let walker_body =
+    C.TLetCont (k_empty, [ is_empty ],
+      C.TIf (C.TVar is_empty, C.TContApp (k_out, [ C.TVar acc ]), body),
+      C.TPrimApp (C.PNullList, [ C.TVar walk_lst ], k_empty))
+  in
+  let fix =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar walk_lst;
+                C.TApp (C.TValue (C.VBuiltin "lambda"),
+                  [ C.TVar acc; walker_body ]) ]) ]) ])
+  in
+  C.TLet (walker, fix,
+    C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VBool false) ]))
+
+(** Scalar membership: the complete validated walk's result continues. *)
+let scalar_membership ~(needle : C.term) ~(lst : C.var)
+    ~(k_found : C.var -> C.term) : C.term =
+  let k_out = H.fresh_cont "lk_in_k_out" in
+  let found = H.fresh_var "lk_in_found" in
+  C.TLetCont (k_out, [ found ], k_found found,
+    signatory_match_term ~needle ~k_out ~lst)
+
+(** The complete signatories extraction: TxInfo.signatories (field 8), an
+    untagged Data list. *)
+let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
+  let fld_d = H.fresh_var "lk_sign_fld" in
+  let lst = H.fresh_var "lk_sign_lst" in
+  H.extract_txinfo_field txinfo P.TxInfo.signatories fld_d
+    (H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst))
+
+(** The membership VECTOR fold (list-left membership, KRD-08/KRD-10): for
+    every element of [needle_list] — which ARRIVES as the untagged list,
+    the LInVec arm having normalized the needle through emit_as_list's
+    repr consult — whether it is among the signatories — every signatory
+    element validated per test (the inner walk is the complete validated
+    walk).  [sum] folds +/ (an integer count; empty vector counts 0);
+    otherwise &/ (all-hold; the empty vector vacuously holds, matching the
+    corpus's recorded list.all reading). *)
+let vector_membership_fold ~(sum : bool) ~(needle_list : C.var)
+    ~(signatories : C.var) ~(k_out : C.var -> C.term) : C.term =
+  let k_result = H.fresh_cont "lk_vec_k_out" in
+  let result = H.fresh_var "lk_vec_result" in
+  let o_self = H.fresh_var "lk_vec_self" in
+  let o_walker = H.fresh_var "lk_vec_walker" in
+  let o_lst = H.fresh_var "lk_vec_lst" in
+  let o_acc = H.fresh_var "lk_vec_acc" in
+  let o_empty = H.fresh_var "lk_vec_empty" in
+  let k_o_empty = H.fresh_cont "lk_vec_k_empty" in
+  let o_head = H.fresh_var "lk_vec_head" in
+  let o_tail = H.fresh_var "lk_vec_tail" in
+  let flag = H.fresh_var "lk_vec_flag" in
+  let k_flag = H.fresh_cont "lk_vec_k_flag" in
+  let new_acc = H.fresh_var "lk_vec_acc1" in
+  let k_add = H.fresh_cont "lk_vec_k_add" in
+  let one = H.fresh_var "lk_vec_one" in
+  let zero = H.fresh_var "lk_vec_zero" in
+  let false_v = H.fresh_var "lk_vec_false" in
+  let start = if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true) in
+  let body =
+    let inspect =
+      H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
+        (scalar_membership ~needle:(C.TVar o_head) ~lst:signatories
+           ~k_found:(fun b -> C.TContApp (k_flag, [ C.TVar b ])))
+    in
+    let update =
+      if sum then
+        C.TLetCont (k_add, [ new_acc ],
+          H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+            (C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar new_acc ])),
+          C.TIf (C.TVar flag,
+            C.TLet (one, C.TValue (C.VInt 1),
+              C.TPrimApp (C.PAdd, [ C.TVar o_acc; C.TVar one ], k_add)),
+            C.TLet (zero, C.TValue (C.VInt 0),
+              C.TPrimApp (C.PAdd, [ C.TVar o_acc; C.TVar zero ], k_add))))
+      else
+        H.bind_primop C.PTailList [ C.TVar o_lst ] o_tail
+          (C.TIf (C.TVar flag,
+             C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar o_acc ]),
+             C.TLet (false_v, C.TValue (C.VBool false),
+               C.TApp (C.TVar o_self, [ C.TVar o_tail; C.TVar false_v ]))))
+    in
+    C.TLetCont (k_flag, [ flag ], update, inspect)
+  in
+  let walker_body =
+    C.TLetCont (k_o_empty, [ o_empty ],
+      C.TIf (C.TVar o_empty, C.TContApp (k_result, [ C.TVar o_acc ]), body),
+      C.TPrimApp (C.PNullList, [ C.TVar o_lst ], k_o_empty))
+  in
+  let fix =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar o_self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar o_lst;
+                C.TApp (C.TValue (C.VBuiltin "lambda"),
+                  [ C.TVar o_acc; walker_body ]) ]) ]) ])
+  in
+  (* the needle list arrives ALREADY the untagged list (the LInVec arm
+     normalizes every needle shape through emit_as_list's repr consult,
+     round-2 ITEM11): the walk starts on it directly — a non-list needle
+     still fails the CEK at the first head/tail, fail-closed.  Keeping an
+     unconditional UnListData here re-untagged RList needles (a bound
+     tx`signatories view) into a CEK error on every context. *)
+  C.TLetCont (k_result, [ result ], k_out result,
+    C.TLet (o_walker, fix,
+      C.TApp (C.TVar o_walker, [ C.TVar needle_list; start ])))
+
+(* ------------------------------------------------------------------ *)
+(* CPS lowering: expressions                                           *)
+(* ------------------------------------------------------------------ *)
+
+(** The lowering environment: names bound to (variable, representation). *)
+type lenv = (string * C.var * repr) list
+
+let env_var (env : lenv) (name : string) : C.var =
+  match List.find_opt (fun (n, _, _) -> n = name) env with
+  | Some (_, v, _) -> v
+  | None -> invalid_arg ("locked_surface: unbound name " ^ name)
+
+let env_repr (env : lenv) (name : string) : repr =
+  match List.find_opt (fun (n, _, _) -> n = name) env with
+  | Some (_, _, r) -> r
+  | None -> invalid_arg ("locked_surface: unbound name " ^ name)
+
+(** Primitive application whose result continues through [k]. *)
+let prim_k (prim : C.primop) (args : C.term list) ~(k : C.var -> C.term) :
+    C.term =
+  let kr = H.fresh_cont "lk_prim" in
+  let result = H.fresh_var "lk_prim" in
+  C.TLetCont (kr, [ result ], k result, C.TPrimApp (prim, args, kr))
+
+let bool_const_term (b : bool) ~(k : C.var -> C.term) : C.term =
+  let v = H.fresh_var "lk_bool" in
+  C.TLet (v, C.TValue (C.VBool b), k v)
+
+(** [a OP b] over integer values, in PLt/PLte/PEq operand order. *)
+let int_cmp_k (op : int_cmp) (a : C.var) (b : C.var)
+    ~(k : C.var -> C.term) : C.term =
+  let prim, operands =
+    match op with
+    | IGe -> (C.PLte, [ C.TVar b; C.TVar a ])
+    | IGt -> (C.PLt, [ C.TVar b; C.TVar a ])
+    | ILe -> (C.PLte, [ C.TVar a; C.TVar b ])
+    | ILt -> (C.PLt, [ C.TVar a; C.TVar b ])
+    | IEq -> (C.PEq, [ C.TVar a; C.TVar b ])
+  in
+  prim_k prim operands ~k
+
+(** The infinite-bound arms of a validity fence: the UPPER endpoint makes
+    every fence FALSE (the T-K fail-closed law — the comparison result,
+    never an error and never a wall-clock read); the LOWER endpoint rejects
+    on access (KRD-06/KRD-09). *)
+let fence_infinite ~(upper : bool) ~(k : C.var -> C.term) : C.term =
+  if upper then bool_const_term false ~k
+  else
+    C.TError "karda locked surface: the validity lower bound is infinite"
+
+(** The effective validity endpoint walk (KRD-06/KRD-09/T-K), mirroring
+    value_view.ml: TxInfo.valid_range (field 7) → Interval (Constr 0, two
+    fields) → Bound (Constr 0 [Extended; Closure]) → Extended Finite
+    (Constr 1 [t]) with the closure adjustment (closed t→t, open t→t+1
+    lower / t−1 upper).  Lower-view infinite/malformed bounds reject on
+    access; the upper view routes every infinite bound (PosInf AND the
+    degenerate NegInf) to [infinite]. *)
+let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(k : C.var -> C.term)
+    (e : lexpr) : C.term =
+  match e with
+  | LBool b -> bool_const_term b ~k
+  | LInt n ->
+      let v = H.fresh_var "lk_int" in
+      C.TLet (v, C.TValue (C.VInteger n), k v)
+  | LBytes bytes ->
+      let v = H.fresh_var "lk_bytes" in
+      H.bind_primop C.PBData [ C.TValue (C.VByteString bytes) ] v (k v)
+  | LName name -> k (env_var env name)
+  | LRedeemer -> k (env_var env redeemer_name)
+  | LTxSignatories -> signatories_list ~txinfo ~k
+  | LDatumField (index, _ftype, _name) ->
+      let v = H.fresh_var "lk_field" in
+      H.access_field_at datum_flds index v (k v)
+  | LValidityFrom ->
+      validity_endpoint ~upper:false ~txinfo
+        ~finite:k
+        ~infinite:
+          (C.TError
+             "karda locked surface: the validity lower bound is infinite")
+  | LValidityTo ->
+      (* Outside a direct fence comparison the infinite-upper corner has no
+         readable value: fail closed on access (never a sentinel). *)
+      validity_endpoint ~upper:true ~txinfo
+        ~finite:k
+        ~infinite:
+          (C.TError
+             "karda locked surface: the validity upper bound is infinite")
+  | LMintAsset tn -> (
+      (* The minted quantity of one token under the context-derived own
+         policy id (FAM-2): tx.mint (TxInfo field 4) is the nested
+         Map CurrencySymbol (Map TokenName Integer); the two-level
+         value_of_asset_lookup reads the matched amount and ABSENT ASSETS
+         READ 0 (the KRD-20 value law).  own_policy arrives pre-derived
+         (a Data bytestring) whenever the checker saw a mint view. *)
+      match own_policy with
+      | None -> invalid_arg "locked_surface: mint view without the derived own policy id"
+      | Some own -> (
+          let name_d = H.fresh_var "lk_mint_name" in
+          let mint_d = H.fresh_var "lk_mint_d" in
+          let mint_pairs = H.fresh_var "lk_mint_pairs" in
+          let amt = H.fresh_var "lk_mint_amt" in
+          H.bind_primop C.PBData [ C.TValue (C.VByteString tn) ] name_d
+            (C.TLet (amt,
+                H.value_of_asset_lookup ~policy_data_term:(C.TVar own)
+                  ~name_data_term:(C.TVar name_d)
+                  (H.extract_txinfo_field txinfo P.TxInfo.mint mint_d
+                     (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
+                        (C.TVar mint_pairs))),
+                k amt))))
+  | LIn (needle, list_side) ->
+      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy needle
+        ~k:(fun nd ->
+          emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy list_side
+            ~k:(fun lst ->
+              scalar_membership ~needle:(C.TVar nd) ~lst
+                ~k_found:(fun found -> k found)))
+  | LInVec (needles, list_side) ->
+      (* The needle consults the SAME repr law as the list side (round-2
+         ITEM11): a name bound over the tx`signatories view carries RList
+         — its variable already holds the untagged list — and a datum list
+         field carries RData and untags once here.  emit_as_list is the
+         proven NF1 helper for exactly this decode-at-the-use decision;
+         routing the repr-blind emit_as_data here made the fold re-untag
+         an already-untagged list (the third unListData, a CEK error on
+         every context while check reports ok). *)
+      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy needles
+        ~k:(fun nd ->
+          emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy list_side
+            ~k:(fun lst ->
+              vector_membership_fold ~sum:true ~needle_list:nd
+                ~signatories:lst ~k_out:k))
+  | LSumVec operand ->
+      emit_reduce ~path ~env ~datum_flds ~txinfo ~own_policy ~sum:true operand ~k
+  | LAllVec operand ->
+      emit_reduce ~path ~env ~datum_flds ~txinfo ~own_policy ~sum:false operand ~k
+  | LAnd (left, right) ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          C.TIf (C.TVar lv,
+            emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k,
+            bool_const_term false ~k))
+  | LOr (left, right) ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          C.TIf (C.TVar lv,
+            bool_const_term true ~k,
+            emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k))
+  | LNot operand ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy operand ~k:(fun ov ->
+          C.TIf (C.TVar ov,
+            bool_const_term false ~k,
+            bool_const_term true ~k))
+  | LEqBool (left, right) ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k:(fun rv ->
+              C.TIf (C.TVar lv, k rv,
+                C.TIf (C.TVar rv,
+                  bool_const_term false ~k,
+                  bool_const_term true ~k))))
+  | LNeBool (left, right) ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy
+        (LNot (LEqBool (left, right)))
+        ~k
+  | LEqBytes (left, right) ->
+      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy right
+            ~k:(fun rv ->
+              prim_k C.PEqualsData [ C.TVar lv; C.TVar rv ] ~k))
+  | LNeBytes (left, right) ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy
+        (LNot (LEqBytes (left, right)))
+        ~k
+  | LAdd (left, right) ->
+      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+            ~k:(fun rv -> prim_k C.PAdd [ C.TVar lv; C.TVar rv ] ~k))
+  | LCmpInt (op, left, right) ->
+      emit_cmp_int ~path ~env ~datum_flds ~txinfo ~own_policy op left right ~k
+
+(** Integer-width comparison emission.  A direct validity fence keeps the
+    T-K corner laws: an infinite UPPER bound makes every fence FALSE (the
+    comparison result, not an error); an infinite LOWER bound rejects on
+    access (KRD-06).  Operands normalize to integer values. *)
+and emit_cmp_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+    ~(txinfo : C.var) ~(own_policy : C.var option) (op : int_cmp)
+    (left : lexpr) (right : lexpr) ~(k : C.var -> C.term) : C.term =
+  let is_validity = function
+    | LValidityFrom | LValidityTo -> true
+    | _ -> false
+  in
+  match is_validity left, is_validity right with
+  | true, false ->
+      let upper = (left = LValidityTo) in
+      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+        ~k:(fun bound ->
+          validity_endpoint ~upper ~txinfo
+            ~finite:(fun endpoint -> int_cmp_k op endpoint bound ~k)
+            ~infinite:(fence_infinite ~upper ~k))
+  | false, true ->
+      let upper = (right = LValidityTo) in
+      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left
+        ~k:(fun bound ->
+          validity_endpoint ~upper ~txinfo
+            ~finite:(fun endpoint -> int_cmp_k op bound endpoint ~k)
+            ~infinite:(fence_infinite ~upper ~k))
+  | false, false ->
+      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+            ~k:(fun rv -> int_cmp_k op lv rv ~k))
+  | true, true -> invalid_arg "locked_surface: two validity fence operands"
+
+(** Integer-value normalization: Data-carrying operands (datum fields,
+    Data-typed names) decode through UnIData — a non-integer field fails
+    the CEK, fail-closed; integer-valued operands pass through. *)
+and emit_as_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
+  match e with
+  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
+  | LValidityTo ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
+  | LName name ->
+      if env_repr env name = RData then
+        let raw = env_var env name in
+        prim_k C.PUnIData [ C.TVar raw ] ~k
+      else k (env_var env name)
+  | LDatumField _ ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
+          prim_k C.PUnIData [ C.TVar raw ] ~k)
+  | _ -> invalid_arg "locked_surface: emit_as_int on a non-integer operand"
+
+(** Data normalization: byte values, Data-typed names, and datum fields. *)
+and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
+  match e with
+  | LBytes _ | LName _ | LDatumField _ | LRedeemer ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
+  | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"
+
+(** List normalization for membership's right side: the signatories view
+    emits the untagged list; a Data list operand untags through PUnListData
+    (a non-list fails the CEK — fail-closed).  A bound name untags only
+    when its binding repr is RData (the raw tagged Data cell): a name bound
+    over the tx`signatories view carries RList and its variable already
+    holds the untagged list — the RData consult mirrors emit_as_int's
+    decode-at-the-use law (round-2 NF1). *)
+and emit_as_list ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
+  match e with
+  | LTxSignatories -> emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
+  | LName name ->
+      if env_repr env name = RData then
+        prim_k C.PUnListData [ C.TVar (env_var env name) ] ~k
+      else k (env_var env name)
+  | LDatumField _ ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
+          prim_k C.PUnListData [ C.TVar raw ] ~k)
+  | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"
+
+(** The reduce lowering: over a membership vector it is the fused count /
+    all-match fold; over an unknown-width list operand it is the integer
+    walk ([+/] sums, [&/] tests all-nonzero) — the null check lives inside
+    the walker body (the fold_list discipline). *)
+and emit_reduce ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
+    (operand : lexpr) ~(k : C.var -> C.term) : C.term =
+  match operand with
+  | LInVec _ -> emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy operand ~k
+  | (LName _ | LDatumField _) ->
+      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy operand
+        ~k:(fun lst ->
+          let k_r = H.fresh_cont "lk_red_out" in
+          let result = H.fresh_var "lk_red_result" in
+          let r_self = H.fresh_var "lk_red_self" in
+          let r_walker = H.fresh_var "lk_red_walker" in
+          let r_lst = H.fresh_var "lk_red_lst" in
+          let r_acc = H.fresh_var "lk_red_acc" in
+          let r_empty = H.fresh_var "lk_red_empty" in
+          let k_r_empty = H.fresh_cont "lk_red_k_empty" in
+          let r_head = H.fresh_var "lk_red_head" in
+          let r_tail = H.fresh_var "lk_red_tail" in
+          let r_n = H.fresh_var "lk_red_n" in
+          let r_zero = H.fresh_var "lk_red_zero" in
+          let r_new = H.fresh_var "lk_red_acc1" in
+          let k_r_add = H.fresh_cont "lk_red_k_add" in
+          let start = if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true) in
+          let step =
+            if sum then
+              H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+                (C.TLetCont (k_r_add, [ r_new ],
+                    H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                      (C.TApp (C.TVar r_self,
+                         [ C.TVar r_tail; C.TVar r_new ])),
+                    C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
+            else
+              H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+                (H.bind_primop
+                   C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
+                   (C.TIf (C.TVar r_zero,
+                      H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                        (bool_const_term false ~k:(fun f ->
+                             C.TApp (C.TVar r_self,
+                               [ C.TVar r_tail; C.TVar f ]))),
+                      H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                        (C.TApp (C.TVar r_self,
+                           [ C.TVar r_tail; C.TVar r_acc ])))))
+          in
+          let walker_body =
+            C.TLetCont (k_r_empty, [ r_empty ],
+              C.TIf (C.TVar r_empty, C.TContApp (k_r, [ C.TVar r_acc ]), step),
+              C.TPrimApp (C.PNullList, [ C.TVar r_lst ], k_r_empty))
+          in
+          let fix =
+            C.TApp (C.TValue (C.VBuiltin "fix"),
+              [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+                  [ C.TVar r_self;
+                    C.TApp (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar r_lst;
+                        C.TApp (C.TValue (C.VBuiltin "lambda"),
+                          [ C.TVar r_acc; walker_body ]) ]) ]) ])
+          in
+          C.TLetCont (k_r, [ result ], k result,
+            C.TLet (r_walker, fix,
+              C.TApp (C.TVar r_walker, [ C.TVar lst; start ]))))
+  | _ -> invalid_arg "locked_surface: reduce over a non-vector operand"
+
+(* ------------------------------------------------------------------ *)
+(* CPS lowering: the context-derived own policy id (FAM-2, R3-MK)      *)
+(* ------------------------------------------------------------------ *)
+
+(** The running script's own policy id as a Data bytestring, derived from
+    the ScriptInfo (never a literal, KRD-12/FAM-2).  The locked-route port
+    of value_view's own-identity law: under the MINTING ScriptInfo
+    (Constr 0 [CurrencySymbol]) the currency symbol IS the policy id; under
+    the SPENDING shape the own TxOutRef resolves against TxInfo.inputs — a
+    complete, no-cap walk comparing TxOutRefs as Data — and the resolved
+    output's payment credential must be the Script credential (Constr 1
+    [B hash]), whose payload continues.  Every other ScriptInfo shape, a
+    PubKey credential at the own address, or an own reference absent from
+    the inputs is a fail-closed CEK error — the boundary never fabricates
+    identity. *)
+let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
+    ~(found : C.var -> C.term) : C.term =
+  let si_pair = H.fresh_var "lk_op_si_pair" in
+  let si_tag = H.fresh_var "lk_op_si_tag" in
+  let si_fields = H.fresh_var "lk_op_si_flds" in
+  let is_spending = H.fresh_var "lk_op_is_spend" in
+  let is_minting = H.fresh_var "lk_op_is_mint" in
+  let k_found = H.fresh_cont "lk_op_k_found" in
+  (* Minting: the currency symbol at field 0 IS the script's own policy id. *)
+  let own_policy = H.fresh_var "lk_op_own" in
+  let minting_branch =
+    H.access_field_at si_fields P.ScriptInfo.Minting.currency_symbol_idx
+      own_policy (C.TContApp (k_found, [ C.TVar own_policy ]))
+  in
+  let spending_branch =
+    let own_ref = H.fresh_var "lk_op_own_ref" in
+    H.access_field_at si_fields P.ScriptInfo.Spending.tx_out_ref_idx own_ref
+      (find_own_input ~txinfo ~own_ref
+         ~with_payload:(fun payload ->
+            C.TContApp (k_found, [ C.TVar payload ])))
+  in
+  (* k_found scopes the WHOLE dispatch: both branches converge on it. *)
+  let dispatch =
+    H.bind_primop
+      C.PEq
+      [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.spending_tag) ]
+      is_spending
+      (C.TIf (C.TVar is_spending, spending_branch,
+         H.bind_primop
+           C.PEq
+           [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.minting_tag) ]
+           is_minting
+           (C.TIf (C.TVar is_minting, minting_branch,
+              C.TError
+                "karda locked surface: the ScriptInfo shape does not carry \
+                 a derivable own policy id (minting does; this purpose does \
+                 not)"))))
+  in
+  let bound = C.TLetCont (k_found, [ own_policy ], found own_policy, dispatch) in
+  let fields_dispatch =
+    H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields bound
+  in
+  let tag_of_pair =
+    H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag fields_dispatch
+  in
+  H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair tag_of_pair
+
+(** The spending branch's own-reference resolution: walk TxInfo.inputs
+    (complete, no cap — KRD-10's law) for the TxInInfo whose TxOutRef is
+    the script info's own reference (Data equality), then read the resolved
+    output's Address payment credential; it must be the Script credential
+    and its payload continues. *)
+and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
+    ~(with_payload : C.var -> C.term) : C.term =
+  let field_d = H.fresh_var "lk_op_in_fld_d" in
+  let lst = H.fresh_var "lk_op_in_lst" in
+  let self = H.fresh_var "lk_op_in_self" in
+  let walker = H.fresh_var "lk_op_in_walker" in
+  let head = H.fresh_var "lk_op_in_head" in
+  let is_empty = H.fresh_var "lk_op_in_empty" in
+  let k_empty = H.fresh_cont "lk_op_in_k_empty" in
+  let body =
+    let in_flds = H.fresh_var "lk_op_in_flds" in
+    let in_ref = H.fresh_var "lk_op_in_ref" in
+    let matched = H.fresh_var "lk_op_in_match" in
+    let k_match = H.fresh_cont "lk_op_in_k_match" in
+    let txout_d = H.fresh_var "lk_op_txout_d" in
+    let out_flds = H.fresh_var "lk_op_oflds" in
+    let addr_d = H.fresh_var "lk_op_addr_d" in
+    let addr_flds = H.fresh_var "lk_op_aflds" in
+    let cred_d = H.fresh_var "lk_op_cred" in
+    let cred_pair = H.fresh_var "lk_op_cpair" in
+    let cred_tag = H.fresh_var "lk_op_ctag" in
+    let is_script = H.fresh_var "lk_op_is_script" in
+    let k_tag = H.fresh_cont "lk_op_k_tag" in
+    let cred_flds = H.fresh_var "lk_op_cflds" in
+    let payload = H.fresh_var "lk_op_payload" in
+    let tail = H.fresh_var "lk_op_in_tail" in
+    let script_payload =
+      H.bind_primop C.PSndPair [ C.TVar cred_pair ] cred_flds
+        (H.bind_primop C.PHeadList [ C.TVar cred_flds ] payload
+           (with_payload payload))
+    in
+    let tag_test =
+      C.TLetCont (k_tag, [ is_script ],
+        C.TIf
+          ( C.TVar is_script,
+            script_payload,
+            C.TError
+              "karda locked surface: the spent output's payment credential \
+               is not a script credential" ),
+        C.TPrimApp
+          ( C.PEq, [ C.TVar cred_tag; C.TValue (C.VInt 1) ], k_tag ))
+    in
+    let cred_fields =
+      H.bind_primop C.PFstPair [ C.TVar cred_pair ] cred_tag tag_test
+    in
+    let unpack_cred =
+      H.bind_primop C.PUnConstrData [ C.TVar cred_d ] cred_pair cred_fields
+    in
+    let cred_of_addr = H.access_field_at addr_flds 0 cred_d unpack_cred in
+    let addr_fields = H.unpack_constr_fields addr_d addr_flds cred_of_addr in
+    let address_of_out =
+      H.access_field_at out_flds P.TxOut.address addr_d addr_fields
+    in
+    let on_match =
+      C.TIf (C.TVar matched,
+        (* the resolved TxOut: TxInInfo field 1 *)
+        H.access_field_at in_flds 1 txout_d
+          (H.unpack_constr_fields txout_d out_flds address_of_out),
+        H.bind_primop C.PTailList [ C.TVar lst ] tail
+          (C.TApp (C.TVar self, [ C.TVar tail ])))
+    in
+    let ref_match =
+      C.TLetCont (k_match, [ matched ], on_match,
+        C.TPrimApp (C.PEqualsData, [ C.TVar in_ref; C.TVar own_ref ], k_match))
+    in
+    let ref_of_head =
+      H.unpack_constr_fields head in_flds
+        (H.access_field_at in_flds 0 in_ref ref_match)
+    in
+    C.TLetCont (k_empty, [ is_empty ],
+      C.TIf
+        ( C.TVar is_empty,
+          C.TError
+            "karda locked surface: the spending ScriptInfo's own reference \
+             is not among the transaction inputs",
+          H.bind_primop C.PHeadList [ C.TVar lst ] head ref_of_head ),
+      C.TPrimApp (C.PNullList, [ C.TVar lst ], k_empty))
+  in
+  let fix =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar lst; body ]) ]) ])
+  in
+  H.extract_txinfo_field txinfo P.TxInfo.inputs field_d
+    (H.bind_primop C.PUnListData [ C.TVar field_d ] lst
+       (C.TLet (walker, fix, C.TApp (C.TVar walker, [ C.TVar lst ]))))
+
+(* ------------------------------------------------------------------ *)
+(* CPS lowering: the policy                                            *)
+(* ------------------------------------------------------------------ *)
+
+(** Emit the checked statements in order, then the Boolean result through
+    the policy boundary: require aborts on false with its own message
+    (KRD-07); 1b accepts as the V3 Unit, 0b rejects.  [own_policy] carries
+    the context-derived own policy id when (and only when) the policy body
+    reads a mint view — programs without one lower exactly as before. *)
+let rec emit_stmts ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+    ~(txinfo : C.var) ~(own_policy : C.var option)
+    (stmts : checked_stmt list) (final : lexpr option)
+    ~(k_result : C.var -> C.term) : C.term =
+  match stmts with
+  | [] -> (
+      match final with
+      | Some fe ->
+          emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy fe ~k:k_result
+      | None -> invalid_arg "locked_surface: policy without a Boolean result")
+  | CRequire (message, cond, span) :: rest ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy cond ~k:(fun b ->
+          located ~path span
+            (C.TIf (C.TVar b,
+               emit_stmts ~path ~env ~datum_flds ~txinfo ~own_policy rest
+                 final ~k_result,
+               C.TError message)))
+  | CExpr (value, _) :: rest ->
+      (* M2: a bare statement evaluates for effects; its value is dropped. *)
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy value ~k:(fun _ ->
+          emit_stmts ~path ~env ~datum_flds ~txinfo ~own_policy rest final
+            ~k_result)
+  | CBind (name, value, vty) :: rest ->
+      if vty = TBoolVec || vty = TStatic then
+        (* A vector binding materializes nothing: its only consumers are
+           reductions, which fused through the checker to the underlying
+           LInVec (KRD-08). A static binding (M2) likewise never lowers. *)
+        emit_stmts ~path ~env ~datum_flds ~txinfo ~own_policy rest final
+          ~k_result
+      else begin
+        let repr =
+          match value with
+          | LName n -> env_repr env n
+          | other -> preferred_repr other
+        in
+        emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy value ~k:(fun v ->
+            emit_stmts ~path ~env:((name, v, repr) :: env) ~datum_flds
+              ~txinfo ~own_policy rest final ~k_result)
+      end
+
+(** ScriptContext decode: tag check + TxInfo (field 0), redeemer (field
+    1, M1 R2) and ScriptInfo (field 2) extraction; malformed context =
+    located CEK failure.  The value_view bind_context shape with
+    locked-route variable prefixes. *)
+let bind_context ~(path : string) ~body : C.term =
+  let _path = path in
+  let pair = H.fresh_var "lk_sc_pair" in
+  let tag = H.fresh_var "lk_sc_tag" in
+  let tag_ok = H.fresh_var "lk_sc_tag_ok" in
+  let fields = H.fresh_var "lk_sc_fields" in
+  let scriptinfo = H.fresh_var "lk_sc_info" in
+  let txinfo = H.fresh_var "lk_txinfo" in
+  let redeemer = H.fresh_var "lk_redeemer" in
+  H.bind_primop C.PUnConstrData [ C.TVar "ctx" ] pair
+    (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+       (H.bind_primop
+          C.PEq [ C.TVar tag; C.TValue (C.VInt P.ScriptContext.constr_tag) ]
+          tag_ok
+          (C.TIf (C.TVar tag_ok,
+             H.bind_primop C.PSndPair [ C.TVar pair ] fields
+               (H.access_field_at fields P.ScriptContext.script_info_idx
+                  scriptinfo
+                  (H.access_field_at fields P.ScriptContext.txinfo_idx txinfo
+                     (H.access_field_at fields P.ScriptContext.redeemer_idx
+                        redeemer
+                        (body ~txinfo ~scriptinfo ~redeemer)))),
+             C.TError
+               "karda locked surface: the context is not a Plutus V3 \
+                ScriptContext"))))
