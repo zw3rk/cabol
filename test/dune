@@ -25,6 +25,19 @@
  (modules test_v3_preamble))
 
 (test
+ (name test_ep_purpose)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
+ (modules test_ep_purpose)
+ (deps
+  fixtures/ep_purpose/fc01_spending.cabol
+  fixtures/ep_purpose/cu201_mint.cabol
+  family/locked_fc01/family_vesting_claim.cabol
+  ../../examples/family/contracts/FC01-vesting/cabol/ref.cabol)
+ (action
+  (chdir %{workspace_root}
+   (run %{test}))))
+
+(test
  (name test_pic_parsing)
  (libraries cabol_parser)
  (modules test_pic_parsing))

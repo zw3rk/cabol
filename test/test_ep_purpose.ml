@@ -1,0 +1,498 @@
+(** EP-CABOL lane tests: explicit purpose (M1), R1/R2 (M2).
+
+    Evidence rule: compile through the same steps as [cabol compile]
+    (parse, [Validator.validate_program], CPS, backend), then evaluate
+    with [Eval_reference.evaluate_validator_with_data]. Context helpers
+    are copied from [test/pascard/test_gen10_context_purpose.ml]. *)
+
+open OUnit2
+
+module A = Cabol_common.Ast
+module P = Cabol_common.Plutus_v3
+module U = Cabol_uplc.Uplc_ast
+module Fx = Cabol_kernel.Sc_fixture
+module Purpose = Cabol_kernel.Script_context
+module Eval = Cabol_backend.Eval_reference
+module Backend = Cabol_backend
+
+(* ------------------------------------------------------------------ *)
+(* File helpers (tests run from the workspace root via the dune stanza) *)
+(* ------------------------------------------------------------------ *)
+
+let read_file path =
+  let channel = open_in path in
+  Fun.protect
+    ~finally:(fun () -> close_in channel)
+    (fun () -> really_input_string channel (in_channel_length channel))
+
+let fc01_spending_src () = read_file "test/fixtures/ep_purpose/fc01_spending.cabol"
+
+let cu201_mint_src () = read_file "test/fixtures/ep_purpose/cu201_mint.cabol"
+
+let locked_fc01_src () =
+  read_file "test/family/locked_fc01/family_vesting_claim.cabol"
+
+let ref_cabol_src () =
+  read_file "examples/family/contracts/FC01-vesting/cabol/ref.cabol"
+
+(* ------------------------------------------------------------------ *)
+(* CLI-steps compile                                                  *)
+(* ------------------------------------------------------------------ *)
+
+let parse_ok ~label source =
+  match Cabol_parser.Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Ok program -> program
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse failed: %s" label
+           (Cabol_parser.Parse.format_error err))
+
+let validation_errors program =
+  match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid -> []
+  | Cabol_validation.Validator.Invalid issues ->
+      List.filter
+        (fun (e : Cabol_validation.Validator.validation_error) ->
+          e.severity = Cabol_validation.Validator.Error)
+        issues
+
+let validation_codes program =
+  List.map
+    (fun (e : Cabol_validation.Validator.validation_error) -> e.code)
+    (validation_errors program)
+
+let assert_has_code ~label program code =
+  let codes = validation_codes program in
+  assert_bool
+    (Printf.sprintf "%s: expected code %s among [%s]" label code
+       (String.concat "; " codes))
+    (List.mem code codes)
+
+let assert_valid ~label program =
+  let errors = validation_errors program in
+  assert_bool
+    (Printf.sprintf "%s: expected Valid, got [%s]" label
+       (String.concat "; "
+          (List.map
+             (fun (e : Cabol_validation.Validator.validation_error) ->
+               e.code ^ ": " ^ e.message)
+             errors)))
+    (errors = [])
+
+(** Same steps as [cabol compile]: parse, validate, CPS (which runs the
+    type checker), field analysis, backend. *)
+let compile_cli ~label source =
+  let program = parse_ok ~label source in
+  assert_valid ~label program;
+  let cps = Cabol_cps.Transform.transform_program program in
+  let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
+  let input : Backend.Backend_input.t =
+    { program = cps;
+      source_files = [];
+      field_strategy = Backend.Backend_input.Cabol_fields field_info;
+      language_id = "cabol";
+      language_version = "0.0.0";
+      purpose = None;
+      source_map_locs = None }
+  in
+  let outcome =
+    Backend.Compile.compile_from_cps (Backend.Backend_config.default ()) input
+  in
+  match outcome.Backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: backend produced no artifacts: %s" label
+           (String.concat "; "
+              (List.map Backend.Diagnostic.to_string
+                 outcome.Backend.Compile.diagnostics)))
+
+type verdict = Accept | Reject of string
+
+let eval_verdict artifact data =
+  match Eval.evaluate_validator_with_data artifact data with
+  | Eval.Success _ -> Accept
+  | Eval.Failure message -> Reject message
+  | Eval.Unsupported message -> assert_failure ("unsupported eval: " ^ message)
+
+let assert_accept ~label artifact data =
+  match eval_verdict artifact data with
+  | Accept -> ()
+  | Reject message ->
+      assert_failure (Printf.sprintf "%s: expected accept, got reject: %s" label message)
+
+let assert_reject ~label artifact data =
+  match eval_verdict artifact data with
+  | Reject _ -> ()
+  | Accept -> assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+
+(* ------------------------------------------------------------------ *)
+(* Script contexts (copied from test_gen10_context_purpose.ml)        *)
+(* ------------------------------------------------------------------ *)
+
+let known_purposes =
+  [ Purpose.Spending;
+    Purpose.Minting;
+    Purpose.Rewarding;
+    Purpose.Certifying;
+    Purpose.Voting;
+    Purpose.Proposing ]
+
+let purpose_label = function
+  | Purpose.Spending -> "spending"
+  | Purpose.Minting -> "minting"
+  | Purpose.Rewarding -> "rewarding"
+  | Purpose.Certifying -> "certifying"
+  | Purpose.Voting -> "voting"
+  | Purpose.Proposing -> "proposing"
+
+let pubkey_credential pkh = U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ])
+let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
+let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
+let dummy_proposal_procedure =
+  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+
+let policy28 = String.make 28 'p'
+
+(** Must match [Sc_fixture.c01_beneficiary] (not exported). *)
+let c01_beneficiary = "c01_beneficiary_pkh"
+
+let spending_base_ctx () =
+  Fx.to_script_context_data
+    ~signatories:[ c01_beneficiary ]
+    ~validity_lower:1001 (Fx.c01_accept_fixture ())
+
+let script_info_of_purpose purpose =
+  match purpose with
+  | Purpose.Spending -> (
+      match spending_base_ctx () with
+      | U.Constr (_, [ _; _; ((U.Constr _) as script_info) ]) -> script_info
+      | _ -> assert_failure "spending fixture is not a ScriptContext Constr")
+  | Purpose.Minting ->
+      U.Constr (Z.of_int P.ScriptInfo.minting_tag, [ U.B (Bytes.of_string policy28) ])
+  | Purpose.Rewarding ->
+      U.Constr
+        (Z.of_int P.ScriptInfo.rewarding_tag, [ pubkey_credential "reward-cred" ])
+  | Purpose.Certifying ->
+      U.Constr (Z.of_int P.ScriptInfo.certifying_tag, [ U.I Z.zero; dummy_tx_cert ])
+  | Purpose.Voting ->
+      U.Constr (Z.of_int P.ScriptInfo.voting_tag, [ dummy_voter ])
+  | Purpose.Proposing ->
+      U.Constr
+        (Z.of_int P.ScriptInfo.proposing_tag,
+         [ U.I Z.zero; dummy_proposal_procedure ])
+
+let with_script_info base script_info =
+  match base with
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "base is not a ScriptContext Constr"
+
+let context_of_purpose base purpose = with_script_info base (script_info_of_purpose purpose)
+
+(** A script info that is not a constructor at all. *)
+let malformed_script_info = U.I Z.zero
+
+let malformed_ctx base = with_script_info base malformed_script_info
+
+(* ------------------------------------------------------------------ *)
+(* M1 validation tests                                                *)
+(* ------------------------------------------------------------------ *)
+
+let r1_ok_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R1-OK.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-X PIC 9(2) VALUE 0.
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+END CONTRACT R1-OK.
+|}
+
+let context_no_paragraph_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. NO-PARA-CTX.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX-INFO.
+   10 FILLER PIC X(1).
+05 REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+MAIN.
+    ACCEPT.
+END CONTRACT NO-PARA-CTX.
+|}
+
+let numeric_tag_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. NUMERIC-TAG.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+05 TX-INFO USAGE DATA TAG 0.
+05 REDEEMER USAGE DATA.
+05 SPENDING-INFO USAGE DATA TAG 1.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+MAIN.
+    ACCEPT.
+END CONTRACT NUMERIC-TAG.
+|}
+
+let mismatch_tag_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. MISMATCH-TAG.
+SCRIPT-PURPOSE. MINTING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+05 TX-INFO USAGE DATA TAG 0.
+05 REDEEMER USAGE DATA.
+05 SPENDING-INFO USAGE DATA TAG SPENDING.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+MAIN.
+    ACCEPT.
+END CONTRACT MISMATCH-TAG.
+|}
+
+let bad_using_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. BAD-USING.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX-INFO.
+   10 FILLER PIC X(1).
+05 REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+PROCEDURE DIVISION USING NOPE.
+MAIN.
+    ACCEPT.
+END CONTRACT BAD-USING.
+|}
+
+let midnight_paragraph_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. MIDNIGHT-PARA.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LINKAGE SECTION.
+01 CTX.
+   05 X PIC 9(2).
+PROCEDURE DIVISION.
+ENTRY-POINT MAIN USING CTX.
+    ACCEPT.
+END CONTRACT MIDNIGHT-PARA.
+|}
+
+let any_paragraph_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. ANY-PARA.
+SCRIPT-PURPOSE. ANY.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX-INFO.
+   10 FILLER PIC X(1).
+05 REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+MAIN.
+    ACCEPT.
+END CONTRACT ANY-PARA.
+|}
+
+let contains haystack needle =
+  try
+    ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+    true
+  with Not_found -> false
+
+let test_r1_shape_valid _ =
+  assert_valid ~label:"r1-shape" (parse_ok ~label:"r1-ok" r1_ok_src)
+
+let test_context_no_paragraph_rejected _ =
+  let program = parse_ok ~label:"no-para" context_no_paragraph_src in
+  assert_has_code ~label:"no-para" program "PURP001"
+
+let test_locked_fixture_parse_but_not_compile _ =
+  (* parse accepts (no paragraph, numeric tag); validation refuses. *)
+  let program = parse_ok ~label:"locked" (locked_fc01_src ()) in
+  assert_has_code ~label:"locked" program "PURP001"
+
+let test_numeric_tag_refused _ =
+  let program = parse_ok ~label:"numeric-tag" numeric_tag_src in
+  assert_has_code ~label:"numeric-tag" program "PURP002";
+  let errors = validation_errors program in
+  let messages =
+    String.concat "\n"
+      (List.map
+         (fun (e : Cabol_validation.Validator.validation_error) -> e.message)
+         errors)
+  in
+  assert_bool "PURP002 must name the word SPENDING" (contains messages "SPENDING")
+
+let test_mismatch_tag_refused _ =
+  let program = parse_ok ~label:"mismatch" mismatch_tag_src in
+  assert_has_code ~label:"mismatch" program "PURP003"
+
+let test_bad_using_refused _ =
+  let program = parse_ok ~label:"bad-using" bad_using_src in
+  assert_has_code ~label:"bad-using" program "PURP004"
+
+let test_fc01_copy_valid _ =
+  assert_valid ~label:"fc01-copy" (parse_ok ~label:"fc01-copy" (fc01_spending_src ()))
+
+let test_ref_cabol_valid _ =
+  assert_valid ~label:"ref" (parse_ok ~label:"ref" (ref_cabol_src ()))
+
+let test_midnight_paragraph_still_refused _ =
+  let program = parse_ok ~label:"midnight-para" midnight_paragraph_src in
+  assert_has_code ~label:"midnight-para" program "TARGET009"
+
+let test_any_paragraph_parses _ =
+  let program = parse_ok ~label:"any-para" any_paragraph_src in
+  assert_valid ~label:"any-para" program
+
+(* ------------------------------------------------------------------ *)
+(* M1 eval tests: FC01 copy, six-purpose matrix + malformed           *)
+(* ------------------------------------------------------------------ *)
+
+let fc01_accept_ctx () = spending_base_ctx ()
+
+let fc01_unsigned_ctx () =
+  Fx.to_script_context_data ~signatories:[] ~validity_lower:1001
+    (Fx.c01_accept_fixture ())
+
+let fc01_early_ctx () =
+  Fx.to_script_context_data ~signatories:[ c01_beneficiary ] ~validity_lower:0
+    (Fx.c01_accept_fixture ())
+
+let test_fc01_accept _ =
+  let artifact = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
+  assert_accept ~label:"fc01 signed+in-window" artifact (fc01_accept_ctx ())
+
+let test_fc01_reject_unsigned_early _ =
+  let artifact = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
+  assert_reject ~label:"fc01 unsigned" artifact (fc01_unsigned_ctx ());
+  assert_reject ~label:"fc01 early" artifact (fc01_early_ctx ())
+
+let test_fc01_purpose_matrix _ =
+  let artifact = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
+  let base = fc01_accept_ctx () in
+  List.iter
+    (fun purpose ->
+      let label = purpose_label purpose in
+      let data = context_of_purpose base purpose in
+      match purpose with
+      | Purpose.Spending -> assert_accept ~label artifact data
+      | _ -> assert_reject ~label artifact data)
+    known_purposes;
+  assert_reject ~label:"fc01 malformed script info" artifact (malformed_ctx base)
+
+let test_fc01_matches_ref _ =
+  let copy = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
+  let ref = compile_cli ~label:"ref" (ref_cabol_src ()) in
+  let base = fc01_accept_ctx () in
+  let verdicts artifact =
+    List.map
+      (fun purpose -> eval_verdict artifact (context_of_purpose base purpose))
+      known_purposes
+    @ [ eval_verdict artifact (malformed_ctx base);
+        eval_verdict artifact (fc01_unsigned_ctx ());
+        eval_verdict artifact (fc01_early_ctx ()) ]
+  in
+  let verdict_string = function
+    | Accept -> "accept"
+    | Reject _ -> "reject"
+  in
+  assert_equal
+    ~printer:(fun verdicts ->
+      String.concat "," (List.map verdict_string verdicts))
+    (verdicts ref) (verdicts copy)
+
+(* ------------------------------------------------------------------ *)
+(* M1 eval tests: CU-201 mint                                         *)
+(* ------------------------------------------------------------------ *)
+
+let cu201_accept_ctx () =
+  Fx.to_script_context_data
+    ~mint:(Fx.data_mint_value [ (policy28, [ ("", 1) ]) ])
+    ~input_refs:[ ("\xab\xc1\x23", 0) ]
+    (Fx.Minting
+       { currency_symbol = policy28; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
+
+let cu201_spending_ctx () =
+  with_script_info (cu201_accept_ctx ()) (script_info_of_purpose Purpose.Spending)
+
+let test_cu201_accept_mint _ =
+  let artifact = compile_cli ~label:"cu201" (cu201_mint_src ()) in
+  assert_accept ~label:"cu201 mint qty 1" artifact (cu201_accept_ctx ())
+
+let test_cu201_reject_spending _ =
+  let artifact = compile_cli ~label:"cu201" (cu201_mint_src ()) in
+  assert_reject ~label:"cu201 spending ctx" artifact (cu201_spending_ctx ())
+
+let test_cu201_reject_wrong_qty _ =
+  let artifact = compile_cli ~label:"cu201" (cu201_mint_src ()) in
+  let qty2 =
+    Fx.to_script_context_data
+      ~mint:(Fx.data_mint_value [ (policy28, [ ("", 2) ]) ])
+      ~input_refs:[ ("\xab\xc1\x23", 0) ]
+      (Fx.Minting
+         { currency_symbol = policy28; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  assert_reject ~label:"cu201 mint qty 2" artifact qty2
+
+let suite =
+  "EP-CABOL purpose"
+  >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
+         "context-no-paragraph-rejected" >:: test_context_no_paragraph_rejected;
+         "locked-parse-not-compile" >:: test_locked_fixture_parse_but_not_compile;
+         "numeric-tag-refused" >:: test_numeric_tag_refused;
+         "mismatch-tag-refused" >:: test_mismatch_tag_refused;
+         "bad-using-refused" >:: test_bad_using_refused;
+         "fc01-copy-valid" >:: test_fc01_copy_valid;
+         "ref-cabol-valid" >:: test_ref_cabol_valid;
+         "midnight-paragraph-refused" >:: test_midnight_paragraph_still_refused;
+         "any-paragraph-parses" >:: test_any_paragraph_parses;
+         "fc01-accept" >:: test_fc01_accept;
+         "fc01-reject-unsigned-early" >:: test_fc01_reject_unsigned_early;
+         "fc01-purpose-matrix" >:: test_fc01_purpose_matrix;
+         "fc01-matches-ref" >:: test_fc01_matches_ref;
+         "cu201-accept-mint" >:: test_cu201_accept_mint;
+         "cu201-reject-spending" >:: test_cu201_reject_spending;
+         "cu201-reject-wrong-qty" >:: test_cu201_reject_wrong_qty ]
+
+let () = run_test_tt_main suite
