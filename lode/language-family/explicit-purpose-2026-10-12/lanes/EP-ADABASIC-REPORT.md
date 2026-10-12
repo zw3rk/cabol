@@ -1,13 +1,10 @@
 ## Progress
 
-Status: IN PROGRESS
-- Done: M1, M2 (incl. review A-1, A-2, A-5), M3, M4. Lane gate:
-  all suites green except pre-existing fc05; corpus 47/47, zero
-  flips from A-1/A-2 and M4.
-- Order (controller): A-1/A-2 first, then M4 (as sized below), then
-  M5 (comments + locked spelling; list what still differs if the
-  byte-identical check is out of reach).
-- Next: M5.
+Status: DONE
+- Done: M1, M2 (incl. review A-1, A-2, A-5), M3, M4, M5.
+  Lane gate: all suites green except pre-existing fc05; corpus
+  47/47 check+compile, zero flips and zero diag changes from M5.
+- Next: nothing. Hand back.
 
 ## Baseline
 
@@ -18,63 +15,52 @@ Status: IN PROGRESS
 
 ## M1 — The purpose is a checked property
 
-DONE. Suite green except pre-existing fc05 (fails identically at
-base; untouched). Re-diff identical (36/0).
-- Optional purpose + `Any` in Syntax/Core; two-token R1 header,
-  `ANY CONTEXT` line; `Basic_purpose_read` table + R1/R2/named
-  gates (E2310/11/12; E2313..14 reserved); `Basic_pure_cps` R1
-  route; always_accept migrated to R1; R2 compile honestly E2401.
-- Flipped pins: qr missing-purpose (R1-valid); ox any-role gate; ma
-  +xa E2279→E2312; xr XR-CORE→E2312 (8:10); xa XA-CORE→E2312 (11:17);
-  core/syntax_ast digests fe92192a→2493666e, 955e2066→0c95a20c.
+DONE. Suite green except pre-existing fc05. Re-diff identical (36/0).
+- Optional purpose + `Any`; two-token R1 header, `ANY CONTEXT`
+  line; `Basic_purpose_read` table + gates (E2310/11/12; E2313..14
+  reserved); `Basic_pure_cps` R1 route; always_accept → R1.
+- Flipped pins: qr missing-purpose; ox any-role gate; ma+xa
+  E2279→E2312; xr/xa CORE→E2312; core/syntax_ast digests
+  fe92192a→2493666e, 955e2066→0c95a20c.
 
 ## M2 — One general lowering
 
 DONE. Suite green except pre-existing fc05. 9 new tests
-(`test_ep_m2_general.ml`): fixture checks, 17-case matrix, older-port
-equality, R2 time lock ×6 purposes ×early/late, lone REJECT, const
-IF, user FUNCTION, LD-A2, parity. Fixture compiles (accept
-signed+after incl. boundary/open-1; 10 reject shapes).
-- `Basic_ctx_decode` (new): triple + purpose guard, LD-A3 signers
-  (unListData + MAX 8), lower closed t/open t+1/infinite-rejects,
-  upper (value, flag), datum Just + Constr 0 + arity + unIData/
-  unBData. `Basic_general_cps` (new): DATUM splice + read rewrite,
-  reuses the pure driver; fallback for R2 + SPENDING CONTEXT;
-  declines unlowerable bodies (base refusals stand).
-- Checker learns Ctx.Signers/Ctx.ValidityStart; Int-literal coercion
-  vs ValidityStart; LD-A2 bare ValidityEnd → E2401 at span.
-- Flipped pins: qr fixture E2218→exit 0; core digest →8e2973f9; ta
-  ValidityStart now checks; ta VE-CORE→LD-A2 E2401 (11:32); ox lone
-  ACCEPT compiles (spending-only).
-- Corpus → 47/47: 47 rows refusal→success (11 from E2218: CU-020/
-  029/035/058/112/148/231/233/235/236 + fixture; 36 compile-only);
-  zero regressed.
-- Review A-1/A-2/A-5: general lowering serves all six named shapes
-  (cascade fallback after enrolled routes; structural keeps E2402);
-  envelope strict (exactly 3 ctx fields, TxInfo tag 0 + 16 fields);
-  older-port verdict is unit-success-only. Flipped pin: MA empty
-  CONTEXT minting ACCEPT now compiles and gates (structural E2402
-  and all XR/XA/MA-CORE fail-closed pins HOLD).
+(`test_ep_m2_general.ml`): fixture checks, 17-case matrix,
+older-port equality, R2 time lock ×6, lone REJECT, const IF, user
+FUNCTION, LD-A2, parity. Fixture compiles (accept signed+after;
+10 reject shapes).
+- `Basic_ctx_decode` (new): triple + purpose guard, LD-A3 signers,
+  lower closed t/open t+1/infinite-rejects, datum Just + Constr 0
+  + arity. `Basic_general_cps` (new): DATUM splice + read rewrite;
+  fallback; declines unlowerable bodies (base refusals stand).
+- Checker learns Signers/ValidityStart; Int-literal coercion;
+  LD-A2 bare ValidityEnd → E2401 at span.
+- Flipped pins: qr fixture E2218→exit 0; core →8e2973f9; ta
+  ValidityStart checks, VE-CORE→E2401; ox lone ACCEPT compiles.
+- Corpus → 47/47 (11 from E2218: CU-020/029/035/058/112/148/
+  231/233/235/236 + fixture; 36 compile-only); zero regressed.
+- Review A-1/A-2/A-5: lowering serves all six named shapes;
+  envelope strict (3 ctx fields, TxInfo tag 0 + 16 fields);
+  verdict is unit-success-only. Flipped pin: MA empty CONTEXT
+  minting ACCEPT compiles and gates (E2402 + fail-closed pins HOLD).
 
 ## M3 — Modules as files
 
 DONE. Suite green except pre-existing fc05; R-A no-bind pin HOLDS.
-7 new tests (`test_ep_m3_modules.ml`): fixture verdicts + order/type
-proofs, tempdir Counter module, CU-146 + PingPong per-arm evals,
-sibling-beats-embedded, nowhere-USES E2285, MODULE rejects
-VALIDATOR.
+7 new tests (`test_ep_m3_modules.ml`): fixture verdicts, tempdir
+Counter module, CU-146 + PingPong per-arm evals,
+sibling-beats-embedded, nowhere-USES E2285, MODULE rejects VALIDATOR.
 - `Basic_module` (new): USES → sibling, embedded, mined; nowhere →
-  located E2285. Provisional MODULE wrapper (existing sub-parsers).
-  CONSTRs/FUNCTIONs merge (source first); RECORDs resolve DIMs
-  ahead of mined. `check_with_filename` threads the directory.
-- Shipped + embedded `src/adabasic/lib/VestingDatumV1.abas`; fixture
-  resolves via the file, keeps all M2 verdicts.
-- Bindless SELECT CASE REDEEMER with resolving labels → Select over
-  synthesized `Redeemer_constr_tag` (R1 refuses, R2/named allow);
-  general lowering decodes the tag. Bare+binds still needs the nest
-  (noted boundary).
-- Flipped pins: core digest →1cc09f45, check digest →fcd5e5a4
-  (both additive). Corpus still 47/47, zero flips.
+  located E2285. Provisional MODULE wrapper. CONSTRs/FUNCTIONs
+  merge (source first); RECORDs resolve DIMs ahead of mined.
+- Shipped + embedded `VestingDatumV1.abas`; fixture resolves via
+  the file, keeps all M2 verdicts.
+- Bindless SELECT CASE REDEEMER → Select over synthesized
+  `Redeemer_constr_tag`; lowering decodes the tag. Bare+binds
+  still needs the nest (noted boundary).
+- Flipped pins: core →1cc09f45, check →fcd5e5a4 (additive).
+  Corpus still 47/47, zero flips.
 
 ## M4 — PlutusV3 as a source module
 
@@ -89,36 +75,41 @@ DONE. Suite green-modulo-fc05; corpus 47/47, zero flips. 6 new tests
 
 ## M5 — format keeps comments
 
-DEFERRED (sized, undersized as "(small)"): byte-identical fixture
-reprint needs trivia (comments, blanks, layout) threaded lex→AST→
-format + AST changes + format-suite re-pins. Proposal: attach
-leading comments to statements in the parser, re-emit indented;
-blank-line/layout fidelity explicitly out (formatter normalizes).
-Check would then be comments-kept, not byte-identical — needs WO
-clarification.
+DONE. Suite green except pre-existing fc05; corpus 47/47, zero
+flips, zero diag changes. 3 new tests (`test_ep_m5_format.ml`):
+fixture keeps comment + locked line, layout boundary pinned,
+leading/trailing comments round-trip, older spelling kept.
+- Lexer keeps each single-segment line's comment; `Syntax_trivia`
+  (new) attaches leading/trailing comments to items by line
+  number after parse; format re-emits them; `locked_header` keeps
+  the locked purpose line. Idempotent; formatted sources re-check.
+- Flipped pins: syntax.mli 60c2128d→05a49185, syntax_ast.mli
+  0c95a20c→1c4c880f (both additive).
+- Byte-identical out of reach (controller allowance): the fixture
+  differs only by dropped blank lines and 4→2-space indent.
+  Comments before END lines/the envelope and on continued lines
+  are dropped (pinned boundary). `format` on MODULE files still
+  takes the legacy refusal (pre-existing; out of scope).
 
 ## Open problems
 
-- Pre-existing fc05 "source map references" (extra signer_redeemer_0
-  name); fails identically at base; route untouched by this lane.
-- Role branching under R2 (WO asks for a proposal, no build):
-  `WITH <ctx>.SCRIPT AS <PURPOSE>` narrowing inside ANY, reusing
-  Match_as + the purpose-tag guard per arm; un-narrowed purpose-
-  specific reads stay errors.
-- New code ABAS-E2313 (M4; the M1 reservation): the shipped-module
-  defect. Otherwise M1's E2310..12 stand; M2/M3/A-1/A-2 reuse
-  E2401/E2218/E2207/E2285/E2101/E2402.
+- Pre-existing fc05 "source map references"; fails identically at
+  base; route untouched by this lane.
+- Role branching under R2 (WO: proposal, no build): `WITH
+  <ctx>.SCRIPT AS <PURPOSE>` narrowing inside ANY, reusing
+  Match_as + the purpose-tag guard per arm.
+- New codes: ABAS-E2310..12 (M1), ABAS-E2313 = shipped-module
+  defect (M4, the M1 reservation). M2/M3/A-1/A-2/M5 reuse
+  E2401/E2218/E2207/E2285/E2101/E2402; M5 adds none.
 - Provisional spellings (each in one place): MODULE wrapper + USES
-  order (`Basic_module`); R2 header (`Syntax_parser`, M1); DECLARE
-  form (`Basic_plutus_v3`, M4).
-- Rules tensions: earlier runs used `dune -j 8` (shared host; this
-  run honored `-j 1` throughout); +~160 lines to `basic_check.ml`
-  (+~40 CLI) although >1000 lines — the WO mandates checker/cascade
-  behavior, so hooks stay minimal and local while new machinery
-  lives in new modules.
-- Commands: lane gate green-modulo-fc05 at M1/M2/M3/A-1/A-2/M4;
-  corpus sweeps 36/0 → 47/47 (M2) → 47/47 (M3, A-1/A-2, M4);
-  builds `dune build -j 1 …` (this run; earlier `-j 8`, see note).
+  order (`Basic_module`); R2 header (`Syntax_parser`); DECLARE
+  form (`Basic_plutus_v3`).
+- Rules tensions: earlier runs used `dune -j 8` (this run honored
+  `-j 1`); +~160 lines to `basic_check.ml` (+~40 CLI) although
+  >1000 lines — WO-mandated hooks stay minimal and local; new
+  machinery lives in new modules.
+- Commands: lane gate green-modulo-fc05 at every step; corpus
+  36/0 → 47/47 (M2) → 47/47 (M3, A-1/A-2, M4, M5).
 
 ## Review (controller: Claude Opus 5.5, 2026-10-12, at c549d54e4)
 

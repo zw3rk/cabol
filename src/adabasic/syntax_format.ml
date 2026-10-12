@@ -156,26 +156,37 @@ let function_lines level (declaration : function_declaration) =
       ("RETURN " ^ expression declaration.return_expression);
     indent level "END FUNCTION" ]
 
+(* EP-ADABASIC M5: leading comments print on their own lines above
+   the item; a trailing comment joins the item's first line. *)
+let with_trivia level leading trailing lines =
+  List.map (indent level) leading
+  @ (match lines, trailing with
+     | first :: rest, Some comment -> (first ^ " " ^ comment) :: rest
+     | _ -> lines)
+
 let rec item_lines level (item : item) =
   match item with
   | Declaration declaration ->
-      [ indent level
-          (match declaration.node with
-           | Dim (name, type_name) ->
-               "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
-           | Dim_init (name, type_name, value) ->
-               (* Route landing 2026-10-03 lane QR-A: the locked typed-local
-                   spelling renders round-trippable. *)
-               "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
-               ^ " = " ^ expression value
-           | Let (name, value) ->
-               "LET " ^ name.spelling ^ " = " ^ expression value
-           | Const (name, value) ->
-               "CONST " ^ name.spelling ^ " = " ^ expression value
-           | Typed_const (name, type_name, value) ->
-               "CONST " ^ name.spelling ^ " AS " ^ type_name.spelling
-               ^ " = " ^ expression value) ]
-  | Statement statement -> statement_lines level statement
+      with_trivia level declaration.leading declaration.trailing
+        [ indent level
+            (match declaration.node with
+             | Dim (name, type_name) ->
+                 "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
+             | Dim_init (name, type_name, value) ->
+                 (* Route landing 2026-10-03 lane QR-A: the locked typed-local
+                    spelling renders round-trippable. *)
+                 "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
+                 ^ " = " ^ expression value
+             | Let (name, value) ->
+                 "LET " ^ name.spelling ^ " = " ^ expression value
+             | Const (name, value) ->
+                 "CONST " ^ name.spelling ^ " = " ^ expression value
+             | Typed_const (name, type_name, value) ->
+                 "CONST " ^ name.spelling ^ " AS " ^ type_name.spelling
+                 ^ " = " ^ expression value) ]
+  | Statement statement ->
+      with_trivia level statement.leading statement.trailing
+        (statement_lines level statement)
 
 and block_lines level (block : block) =
   List.concat_map (item_lines level) block.items
@@ -282,12 +293,15 @@ let format program =
       in
       let validator_lines (validator : Syntax_ast.validator) =
         (* EP-ADABASIC M1: R1 prints no purpose; R2 keeps its
-           purpose-line spelling. *)
+           purpose-line spelling. EP-ADABASIC M5: a locked header keeps
+           the locked purpose line instead of the older spelling. *)
         let header =
           match validator.purpose, validator.context with
           (* R2 with a context keeps the purpose-line spelling: the
              header stays two-token and the line below carries ANY. *)
           | (None, _ | Some Any, Some _) ->
+              "VALIDATOR " ^ validator.name.spelling
+          | Some _, _ when validator.locked_header ->
               "VALIDATOR " ^ validator.name.spelling
           | Some validator_purpose, _ ->
               "VALIDATOR " ^ validator.name.spelling ^ " "
@@ -308,6 +322,8 @@ let format program =
               match validator.purpose with
               | Some Any ->
                   [ indent 1 ("ANY CONTEXT " ^ name.spelling) ]
+              | Some locked when validator.locked_header ->
+                  [ indent 1 (purpose locked ^ " CONTEXT " ^ name.spelling) ]
               | _ ->
                   [ indent 1 ("CONTEXT " ^ name.spelling ^ " AS SCRIPTCONTEXT") ]
               )

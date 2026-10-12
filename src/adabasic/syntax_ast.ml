@@ -95,6 +95,8 @@ type declaration_node =
 type declaration = {
   node : declaration_node;
   span : Syntax.span;
+  leading : string list;
+  trailing : string option;
 }
 
 type statement_node =
@@ -117,6 +119,8 @@ type statement_node =
 and statement = {
   node : statement_node;
   span : Syntax.span;
+  leading : string list;
+  trailing : string option;
 }
 
 and item =
@@ -202,6 +206,7 @@ type validator = {
   context : identifier option;
   items : item list;
   span : Syntax.span;
+  locked_header : bool;
 }
 
 type envelope = {

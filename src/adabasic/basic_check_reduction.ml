@@ -51,7 +51,9 @@ let check_sum ~check_expr ~environment ~assigned
     ~(output_binding : Basic_core.binding)
     (if_span : Syntax.span) sum_statement =
   match sum_statement with
-  | { node = Sum_into (contribution_source, accumulator_name); span = sum_span } ->
+  | { node = Sum_into (contribution_source, accumulator_name);
+      span = sum_span;
+      _ } ->
       (match accumulator_of_name environment assigned accumulator_name with
        | Error error -> Error error
        | Ok accumulator ->
@@ -113,7 +115,8 @@ let check ~check_expr ~(functions : function_environment)
                (match body.items with
                 | [ Statement
                       { node = Syntax_ast.If (predicate_source, then_block, else_block);
-                        span = if_span } ] ->
+                        span = if_span;
+                        _ } ] ->
                     let body_environment =
                       String_map.add (key name.spelling) output_binding environment
                     in

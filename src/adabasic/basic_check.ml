@@ -2077,7 +2077,7 @@ let source_validator (program : Syntax_ast.program) =
   | [] ->
       [ { name = program.envelope.name; purpose = Some Spending;
           parameters = []; context = None; items = program.items;
-          span = program.span } ]
+          span = program.span; locked_header = false } ]
 let check_validator resolver
     ?(functions : function_environment = String_map.empty)
     ~(function_reads : Basic_purpose_read.reads Basic_purpose_read.String_map.t)

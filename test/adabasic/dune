@@ -962,3 +962,10 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
    ounit2 zarith)
  (deps ../../test/family/locked_fc01/family_vesting_claim.abas))
+
+; EP-ADABASIC M5: format keeps comments.
+(test
+ (name test_ep_m5_format)
+ (modules test_ep_m5_format)
+ (libraries cabol.adabasic cabol.backend ounit2)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.abas))

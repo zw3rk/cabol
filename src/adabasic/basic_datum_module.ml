@@ -485,7 +485,8 @@ let expand_validator ~uses ~(loaded_modules : Basic_module.loaded list)
               | Ok rewritten ->
                   let with_as =
                     Statement
-                      { node =
+                      { leading = []; trailing = None;
+                        node =
                           With_as
                             ( { node =
                                   Identifier

@@ -105,6 +105,9 @@ type token = {
 type logical_line = {
   tokens : token list;
   physical_spans : span list;
+  (* EP-ADABASIC M5: the comment on a single-segment line, if any —
+     the raw text from the comment marker, right-trimmed. *)
+  comment : string option;
 }
 
 type error = {

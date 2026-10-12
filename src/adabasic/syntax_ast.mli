@@ -93,6 +93,10 @@ type declaration_node =
 type declaration = {
   node : declaration_node;
   span : Syntax.span;
+  (* EP-ADABASIC M5: leading full-line comments (source order) and an
+     optional trailing comment from the declaration's first line. *)
+  leading : string list;
+  trailing : string option;
 }
 
 type statement_node =
@@ -113,6 +117,10 @@ type statement_node =
 and statement = {
   node : statement_node;
   span : Syntax.span;
+  (* EP-ADABASIC M5: leading full-line comments (source order) and an
+     optional trailing comment from the statement's first line. *)
+  leading : string list;
+  trailing : string option;
 }
 
 and item =
@@ -202,6 +210,9 @@ type validator = {
   context : identifier option;
   items : item list;
   span : Syntax.span;
+  (* EP-ADABASIC M5: the header used the locked purpose line
+     ([<PURPOSE> CONTEXT <name>]); format keeps that spelling. *)
+  locked_header : bool;
 }
 
 type envelope = {

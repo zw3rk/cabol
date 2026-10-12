@@ -173,7 +173,7 @@ let parse ~lines ~index ~eof ~parse_block =
                       | Error error -> Error error
                       | Ok body ->
                           Ok
-                            ({ node = For_each (name, iterable, body);
+                            ({ leading = []; trailing = None; node = For_each (name, iterable, body);
                                span = { start = for_token.span.start;
                                         stop = next_name.span.stop } },
                              next_index + 1)))

@@ -143,12 +143,19 @@ let baseline_interfaces =
     ("basic_source_map_evidence.mli", "3149e76976b8227576b9cd18807896da");
     ("basic_type_check.mli", "c5e833edc577678d880a586d8c62ec77");
     ("residual.mli", "286c5ee54a9c85153bd7ffafdbde051e");
-    ("syntax.mli", "60c2128dda849d59dfadd5d9fe9340fb");
+    (* EP-ADABASIC M5: logical_line gains the comment field (comment
+       attachment for format). Additive only; digest re-pinned on
+       purpose. *)
+    ("syntax.mli", "05a4918563f58c2ea757330d12e52415");
     (* R-A redeemer payload binds: case_arm gains the 'binds' list plus the
        case_bind record. Additive only; digest updated 2026-10-03. *)
     (* EP-ADABASIC M1: AST purpose gains Any; validator.purpose is a
        purpose option (R1). Digest re-pinned on purpose. *)
-    ("syntax_ast.mli", "0c95a20c26c0ac82d4b8d8fa18217ce3");
+    (* EP-ADABASIC M5: declaration and statement gain leading/trailing
+       comments; validator gains locked_header (format keeps comments
+       and the locked spelling). Additive only; digest re-pinned on
+       purpose. *)
+    ("syntax_ast.mli", "1c4c880f1ea4fc8c9346ae087882f22b");
     ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
     ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
     ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");
