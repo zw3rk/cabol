@@ -92,6 +92,52 @@ type param_spec =
         (** QR route-landing: the locked surface's dotted typed context
             binding, parsed with its trailing [;]. Its own surface — never
             the narrowing or script-argument record machinery. *)
+  | Typed_param of {
+      tp_name : string;
+          (** A PAS-26 script parameter's declared binder name. *)
+      tp_typ : string;
+          (** The type word as written (resolved case-insensitively:
+              PaymentKeyHash | Integer | Data). *)
+      tp_start_p : Lexing.position;
+      tp_end_p : Lexing.position;
+    }
+        (** PAS-26 (residual-closure 2026-10-05): a typed script-parameter
+            item on the locked params line, after the context binding
+            ([fee: PaymentKeyHash;]). Each item consumes its own trailing
+            [;]. Parameters are LEADING binders (SUB-PARAM-1): the sidecar
+            supplies their values at compile time; they never take values
+            from source text. *)
+
+(** The consuming-leg element a PAS-26 parameter type feeds.
+    [Param_raw_data] is the (c) config carrier admitted by the dossier
+    sketch; no locked-surface leg reads it yet (fail-closed at the use
+    site, PAS-26 register law). *)
+type param_element = Param_bytes | Param_int | Param_raw_data
+
+let param_type_of_word (word : string) : param_element option =
+  match String.lowercase_ascii word with
+  | "paymentkeyhash" -> Some Param_bytes
+  | "integer" -> Some Param_int
+  | "data" -> Some Param_raw_data
+  | _ -> None
+
+(** The declared PAS-26 script parameters of the program being parsed, set
+    by [apply_headers] from the locked params line (context binding first,
+    typed parameter items after), in declaration order. Consulted by the
+    two-operand require sites ([locked_require_param_stmt]) and threaded to
+    the program record. *)
+let current_script_params : Ast.script_param_decl list ref = ref []
+
+(** Lexing positions → the located (filename, line, col_start, col_end)
+    tuple the [Ast] carries on use sites. *)
+let located_of_positions (start_p : Lexing.position) (end_p :
+    Lexing.position) : string * int * int * int =
+  let col p = p.Lexing.pos_cnum - p.Lexing.pos_bol + 1 in
+  let filename =
+    if String.trim start_p.Lexing.pos_fname = "" then "<input>"
+    else start_p.Lexing.pos_fname
+  in
+  (filename, start_p.Lexing.pos_lnum, col start_p, col end_p)
 
 type hdr =
   | HParams of param_spec list * Lexing.position * Lexing.position
@@ -655,6 +701,134 @@ let locked_require_stmt ~start_p ~end_p ~(name : string)
   in
   Ast.Require_cardano predicate
 
+(** PAS-26 (residual-closure 2026-10-05): the second operand of a locked
+    two-operand require may name a declared script parameter —
+    [require(SignedBy(ctx.TxInfo, fee));] with [fee: PaymentKeyHash;] on
+    the params line, or the StartsAtOrAfter validity twin with an
+    [Integer] parameter. The required signer / validity bound is the
+    parameter's SIDECAR value, substituted into the applied instance at
+    compile time (SUB-PARAM-1) — never a literal in the source, never a
+    datum read. A [Data]-typed parameter has no consuming leg on this
+    surface yet (the (c) config carrier arrives with R4-P2): using one
+    here is a located refusal, never a guess. *)
+let locked_require_param_stmt ~start_p ~end_p ~(name : string)
+    ~(a1 : locked_operand) ~(param : string)
+    ~(param_start_p : Lexing.position) ~(param_end_p : Lexing.position) :
+    Ast.stmt =
+  let locked =
+    match !current_locked with
+    | Some locked -> locked
+    | None ->
+        locked_fail ~start_p ~end_p "PASC-E2321"
+          "the parenthesized two-operand require belongs to the locked \
+           surface: declare 'params ctx: <Module>.ScriptContext;' first"
+  in
+  (* The subject leg is the same shape the datum form demands: the context
+     parameter's TxInfo (validity adds .Validity). The closure inside
+     [locked_require_stmt] is not reachable from here, so the checks are
+     spelled out against the same locked surface. *)
+  if not (String.equal a1.lo_root locked.lock_ctx) then
+    locked_fail ~start_p:a1.lo_start_p ~end_p:a1.lo_end_p "PASC-E2321"
+      (Printf.sprintf
+         "%S is not the context parameter (bound as %S by the params line)"
+         a1.lo_root locked.lock_ctx)
+  else if not (String.equal (canon a1.lo_sel) "txinfo") then
+    locked_fail ~start_p:a1.lo_start_p ~end_p:a1.lo_end_p "PASC-E2321"
+      (Printf.sprintf
+         "%s.%s is not a locked context operand (expected %s.TxInfo)"
+         a1.lo_root a1.lo_sel locked.lock_ctx)
+  else
+    match
+      List.find_opt
+        (fun (p : Ast.script_param_decl) -> String.equal p.Ast.prm_name param)
+        !current_script_params
+    with
+    | None ->
+        script_fail ~start_p:param_start_p ~end_p:param_end_p "PASC-E2323"
+          (Printf.sprintf
+             "unknown script parameter %S (declared on the params line: %s)"
+             param
+             (match !current_script_params with
+              | [] -> "none"
+              | ps ->
+                  String.concat ", " (List.map (fun p -> p.Ast.prm_name) ps)))
+    | Some declared -> (
+        let element =
+          match param_type_of_word declared.Ast.prm_typ with
+          | Some element -> element
+          | None -> assert false (* the params-line production validated it *)
+        in
+        let filename, line, col_start, col_end =
+          located_of_positions param_start_p param_end_p
+        in
+        match canon name with
+        | "signedby" ->
+            if a1.lo_sel2 <> None then
+              locked_fail ~start_p:a1.lo_start_p ~end_p:a1.lo_end_p
+                "PASC-E2321"
+                (Printf.sprintf
+                   "the locked signer leg reads the transaction: \
+                    SignedBy(%s.TxInfo, <parameter>)" locked.lock_ctx);
+            (match element with
+             | Param_bytes ->
+                 Ast.Require_cardano
+                   (Ast.Cardano_signed_by_param
+                      { name = param; filename; line; col_start; col_end })
+             | Param_int ->
+                 script_fail ~start_p:param_start_p ~end_p:param_end_p
+                   "PASC-E2323"
+                   (Printf.sprintf
+                      "parameter %s is a %s, but SignedBy reads a \
+                       PaymentKeyHash parameter (declare it '%s: \
+                       PaymentKeyHash;' on the params line)"
+                      param declared.Ast.prm_typ param)
+             | Param_raw_data ->
+                 script_fail ~start_p:param_start_p ~end_p:param_end_p
+                   "PASC-E2323"
+                   (Printf.sprintf
+                      "parameter %s is raw Data: no locked-surface leg reads \
+                       a Data parameter yet (consume typed parameters — \
+                       PaymentKeyHash through SignedBy, Integer through \
+                       StartsAtOrAfter; raw-Data consumption is the R4-P2 \
+                       config-carrier work)" param))
+        | "startsatorafter" ->
+            if a1.lo_sel2 = None then
+              locked_fail ~start_p:a1.lo_start_p ~end_p:a1.lo_end_p
+                "PASC-E2321"
+                (Printf.sprintf
+                   "the locked validity leg reads the interval: \
+                    StartsAtOrAfter(%s.TxInfo.Validity, <parameter>)"
+                   locked.lock_ctx);
+            (match element with
+             | Param_int ->
+                 Ast.Require_cardano
+                   (Ast.Cardano_validity_param
+                      { name = param; filename; line; col_start; col_end })
+             | Param_bytes ->
+                 script_fail ~start_p:param_start_p ~end_p:param_end_p
+                   "PASC-E2323"
+                   (Printf.sprintf
+                      "parameter %s is a %s, but StartsAtOrAfter reads an \
+                       Integer parameter (declare it '%s: Integer;' on the \
+                       params line)"
+                      param declared.Ast.prm_typ param)
+             | Param_raw_data ->
+                 script_fail ~start_p:param_start_p ~end_p:param_end_p
+                   "PASC-E2323"
+                   (Printf.sprintf
+                      "parameter %s is raw Data: no locked-surface leg reads \
+                       a Data parameter yet (consume typed parameters — \
+                       PaymentKeyHash through SignedBy, Integer through \
+                       StartsAtOrAfter; raw-Data consumption is the R4-P2 \
+                       config-carrier work)" param))
+        | other ->
+            locked_fail ~start_p ~end_p "PASC-E2321"
+              (Printf.sprintf
+                 "unknown locked require %S (the locked forms are \
+                  SignedBy(%s.TxInfo, <parameter>) and \
+                  StartsAtOrAfter(%s.TxInfo.Validity, <parameter>))"
+                 other locked.lock_ctx locked.lock_ctx))
+
 (* -------------------------------------------------------------------------- *)
 (* WO 2026-08-20 m8 — the narrowing surface: one argument, paths from it,     *)
 (* and narrowing as the single operation that proves a constructor.          *)
@@ -1138,6 +1312,9 @@ type header_prep =
   * (schema_decl * Lexing.position * Lexing.position) option
   * type_decl list
   * (string * int) list
+  * Ast.script_param_decl list
+  (** PAS-26 script parameters declared on the locked params line, in
+      declaration order ([] when none). *)
 
 let apply_headers (hs : hdr list) : header_prep =
   (* No [params] line at all defaults to a single [ctx] parameter, matching
@@ -1163,6 +1340,7 @@ let apply_headers (hs : hdr list) : header_prep =
   current_script_record := None;
   current_narrow_surface := None;
   current_locked := None;
+  current_script_params := [];
   narrow_script_count := 0;
   narrow_redeemer_count := 0;
   narrow_purpose := None;
@@ -1232,7 +1410,8 @@ let apply_headers (hs : hdr list) : header_prep =
      List.filter_map
        (function
          | Typed_datum (name, typ) -> Some (name, typ)
-         | Bare_param _ | Script_param _ | Locked_param _ -> None)
+         | Bare_param _ | Script_param _ | Locked_param _ | Typed_param _ ->
+             None)
        !params
    with
   | [] -> ()
@@ -1262,12 +1441,30 @@ let apply_headers (hs : hdr list) : header_prep =
        (function
          | Locked_param { lp_name; lp_type; lp_start_p; lp_end_p } ->
              Some (lp_name, lp_type, lp_start_p, lp_end_p)
-         | Bare_param _ | Typed_datum _ | Script_param _ -> None)
+         | Bare_param _ | Typed_datum _ | Script_param _ | Typed_param _ ->
+             None)
        !params
   with
   | [] -> ()
   | (lp_name, lp_type, lp_start_p, lp_end_p) :: _ ->
-      if List.length !params > 1 then
+      (* PAS-26: the locked context binding may share its params line with
+         typed script-parameter items ([params ctx: Mod.ScriptContext;
+         fee: PaymentKeyHash;]) — the locked binding FIRST, everything
+         after it a [Typed_param]. Any other company on the line (a second
+         context binding, a bare param, a typed datum, a record-surface
+         binding) is still the E2311 refusal, byte-for-byte the old
+         message. A locked binding that is not the FIRST item never
+         carried parameters. *)
+      let locked_shape_ok =
+        match !params with
+        | Locked_param _ :: rest ->
+            List.for_all
+              (fun (s : param_spec) ->
+                match s with Typed_param _ -> true | _ -> false)
+              rest
+        | _ -> false
+      in
+      if List.length !params > 1 && not locked_shape_ok then
         script_fail ~start_p:lp_start_p ~end_p:lp_end_p "PASC-E2311"
           (Printf.sprintf
              "the locked params line is exactly '%s: %s;' — no other params \
@@ -1287,6 +1484,46 @@ let apply_headers (hs : hdr list) : header_prep =
              "the locked surface requires a declared era: add a \
               'plutus v1|v2|v3' line before binding %s" lp_name)
       else (
+        let param_items =
+          List.filter_map
+            (function
+              | Typed_param { tp_name; tp_typ; tp_start_p; tp_end_p } ->
+                  Some (tp_name, tp_typ, tp_start_p, tp_end_p)
+              | Bare_param _ | Typed_datum _ | Script_param _ | Locked_param _
+                -> None)
+            !params
+        in
+        (* Duplicate parameter names, and a parameter named like the context
+           binding, are the exact-match law's first refusal (SUB-PARAM-1:
+           the sidecar matches the declared list by name — ambiguity here
+           would make that match unimplementable). Located at the params
+           line, where the reader declared them. *)
+        (match
+           find_string_dup
+             (lp_name :: List.map (fun (name, _, _, _) -> name) param_items)
+         with
+        | Some dup ->
+            script_fail ~start_p:lp_start_p ~end_p:lp_end_p "PASC-E2102"
+              (Printf.sprintf
+                 "duplicate parameter %S on the params line (parameter names \
+                  must be distinct and distinct from the context binding %s)"
+                 dup lp_name)
+        | None -> ());
+        current_script_params :=
+          List.map
+            (fun (name, typ, start_p, end_p) ->
+               let filename, line, col_start, col_end =
+                 located_of_positions start_p end_p
+               in
+               {
+                 Ast.prm_name = name;
+                 Ast.prm_typ = typ;
+                 Ast.prm_filename = filename;
+                 Ast.prm_line = line;
+                 Ast.prm_col_start = col_start;
+                 Ast.prm_col_end = col_end;
+               })
+            param_items;
         (match !purpose with
         | Some p when p <> Cabol_kernel.Script_context.Spending ->
             script_fail ~start_p:lp_start_p ~end_p:lp_end_p "PASC-E2303"
@@ -1506,7 +1743,8 @@ let apply_headers (hs : hdr list) : header_prep =
     List.filter_map
       (function
         | Bare_param id -> Some id
-        | Typed_datum _ | Script_param _ | Locked_param _ -> None)
+        | Typed_datum _ | Script_param _ | Locked_param _ | Typed_param _ ->
+            None)
         !params
   in
   let bare_params =
@@ -1528,7 +1766,8 @@ let apply_headers (hs : hdr list) : header_prep =
     script_binding,
     !schema,
     ordered_types,
-    List.rev !bounds )
+    List.rev !bounds,
+    !current_script_params )
 
 (** Report declared-but-never-used record-surface bindings. Called from
     [finish_program], after the whole body has parsed: the usage flags were
@@ -2160,7 +2399,8 @@ let validate_wirth_case_arms ~start_p ~end_p ~(has_otherwise : bool)
 
 let merge_wirth_declarations ~start_p ~end_p (prep : header_prep)
     ((decl_types, decl_funs) : type_decl list * fun_decl list) =
-  let params, purpose, target, redeemer, script_arg, schema, types, bounds =
+  let params, purpose, target, redeemer, script_arg, schema, types, bounds,
+      script_params =
     prep
   in
   let names =
@@ -2195,11 +2435,19 @@ let merge_wirth_declarations ~start_p ~end_p (prep : header_prep)
           (types @ decl_types)));
   let fun_names = List.map (fun f -> f.fun_name) decl_funs in
   reject_duplicate_names ~start_p ~end_p ~kind:"function name" fun_names;
-  ( (params, purpose, target, redeemer, script_arg, schema, types @ decl_types, bounds),
+  ( ( params,
+      purpose,
+      target,
+      redeemer,
+      script_arg,
+      schema,
+      types @ decl_types,
+      bounds,
+      script_params ),
     decl_funs )
 
 let validate_wirth_names ~start_p ~end_p (prep : header_prep) (funs : fun_decl list) =
-  let params, _, _, _, _, _, types, _ = prep in
+  let params, _, _, _, _, _, types, _, _ = prep in
   reject_duplicate_names ~start_p ~end_p ~kind:"parameter" params;
   note_type_names
     (List.map
@@ -2243,7 +2491,8 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
         script_arg,
         schema,
         types,
-        _bounds ) = prep in
+        _bounds,
+        script_params ) = prep in
   check_script_usage ();
   let (body, purpose, script_arg) =
     match !current_narrow_surface with
@@ -2303,6 +2552,7 @@ let finish_program ~(name : string) ~(prep : header_prep) ~(body : stmt)
     target;
     schema;
     types;
+    script_params;
     functions = body_funs;
   }
 %}
@@ -2367,7 +2617,7 @@ program_prep:
   | headers = headers
     {
       let prep = apply_headers headers in
-      let _, _, _, _, _, _, types, bounds = prep in
+      let _, _, _, _, _, _, types, bounds, _script_params = prep in
       current_types := types;
       current_bounds := bounds;
       prep
@@ -2406,7 +2656,8 @@ wirth_program:
     {
       let prep, decl_funs =
         merge_wirth_declarations ~start_p:$startpos ~end_p:$endpos prep decls in
-      current_types := (let _, _, _, _, _, _, types, _ = prep in types);
+      current_types :=
+        (let _, _, _, _, _, _, types, _, _ = prep in types);
       let stmt_items, body_funs = partition_body_items (var @ items) in
       let body =
         match stmt_items with
@@ -2811,9 +3062,49 @@ subrange_bound:
     [Name: ScriptContext (of <Record>)?] item binds the script argument
     itself as a named record ([params Context: ScriptContext of
     VestingDatum]). The legacy single-bare form ([params ctx]) parses as a
-    one-item list. *)
+    one-item list.
+
+    PAS-26 (residual-closure 2026-10-05): the locked context binding may be
+    followed by typed script-parameter items, each with its own trailing
+    [;] — [params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash;
+    deadline: Integer;]. The trailing-[;] items distinguish this shape from
+    the SEMI-separated legacy list (whose items never carry a trailing
+    separator), so the decision between the two readings falls on the token
+    after the locked binding's [;]: IDENT continues here, anything else
+    ends the legacy list. Non-empty by construction — a lone locked binding
+    still parses only through the legacy branch, unchanged. *)
 param_specs:
   | ps = separated_list(SEMI, param_spec) { ps }
+  | ctx = param_spec rest = typed_param_items { ctx :: rest }
+  ;
+
+(** One PAS-26 typed script-parameter item: [name: Type;]. The type word is
+    resolved here so an unknown parameter type refuses located at the item
+    (PASC-E2322), naming the sanctioned set. [Integer] is a keyword of the
+    surface (the [var] section's scalar type), so the type position accepts
+    the keyword token explicitly — [PaymentKeyHash] and [Data] are ordinary
+    identifiers. *)
+typed_param_item:
+  | id = IDENT COLON typ = param_type_word SEMI
+    { if param_type_of_word typ = None then
+        script_fail ~start_p:$startpos(id) ~end_p:$endpos(typ) "PASC-E2322"
+          (Printf.sprintf
+             "unknown script-parameter type %S (the PAS-26 parameter types \
+              are PaymentKeyHash, Integer, and Data)" typ)
+      else
+        Typed_param
+          { tp_name = id; tp_typ = typ;
+            tp_start_p = $startpos(id); tp_end_p = $endpos(typ) } }
+  ;
+
+param_type_word:
+  | w = IDENT { w }
+  | INTEGER_KW { "Integer" }
+  ;
+
+typed_param_items:
+  | p = typed_param_item { [ p ] }
+  | p = typed_param_item rest = typed_param_items { p :: rest }
   ;
 
 param_spec:
@@ -3577,6 +3868,14 @@ stmt:
   | REQUIRE LPAREN name = IDENT LPAREN a1 = locked_operand COMMA
       a2 = locked_operand RPAREN RPAREN
     { locked_require_stmt ~start_p:$startpos ~end_p:$endpos ~name ~a1 ~a2 }
+  (** PAS-26: the second operand may be a bare declared script parameter
+      ([require(SignedBy(ctx.TxInfo, fee));]). The bare-IDENT shape vs the
+      dotted [locked_operand] decides on DOT vs RPAREN after the identifier;
+      a dotted read stays the datum form, unchanged. *)
+  | REQUIRE LPAREN name = IDENT LPAREN a1 = locked_operand COMMA
+      pid = IDENT RPAREN RPAREN
+    { locked_require_param_stmt ~start_p:$startpos ~end_p:$endpos ~name ~a1
+        ~param:pid ~param_start_p:$startpos(pid) ~param_end_p:$endpos(pid) }
   | r = require_chain { r }
   | IF c = wirth_expr THEN opt_sep th = stmt ELSE opt_sep el = stmt
     { If (c, th, el) }
