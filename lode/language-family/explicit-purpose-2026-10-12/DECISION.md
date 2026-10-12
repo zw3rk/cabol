@@ -5,7 +5,10 @@ comment CR-0001 (`lode/contract-review/comments.jsonl`), which asked why the
 AdaBasic always-accept sample names a purpose.
 
 Status: decided, not implemented. Work orders: `work-orders/WO-EP-*.md`.
-Measured at HEAD `d7605a38f`. No build or test was run for this record.
+Goal for the implementing session: `../EXPLICIT-PURPOSE-2026-10-12.goal`.
+Dispatch only after residual-closure R3 wave 2 is merged or closed (user
+decision). Measured at HEAD `d7605a38f`. No build or test was run for this
+record.
 
 ## The model
 
@@ -213,6 +216,46 @@ claim(
     From >= Deadline.
 ```
 
+```
+% Named purpose, new: the same destructuring for minting. The head binds
+% the policy id. The mint relation's exact signature is the lane's to settle.
+mint(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        minting_script(Policy)
+    )
+) :-
+    tx_mint_asset(TxInfo, Policy, _Token, Quantity),
+    Quantity >= 1.
+```
+
+## Standard library, not compiler (decided 2026-10-12)
+
+The Plutus V3 schema terms (`script_context/3`, `spending_script/2`,
+`minting_script/1`, and the rest) and the purpose relations belong in the
+CardaLog standard library module `cardano_plutus_v3`. They must not be
+hard-coded in the checker or the compiler.
+
+Today they are hard-coded: the locked checker holds a fixed list of schema
+terms and relations, and `cardano_plutus_v3` is a module name, not a file.
+The target is a real module. The purpose relations are then ordinary clauses
+over the schema terms:
+
+```
+purpose(script_context(_, _, spending_script(_, _)), spending).
+purpose(script_context(_, _, minting_script(_)), minting).
+mint_policy_id(script_context(_, _, minting_script(Policy)), Policy).
+```
+
+This needs a resolvable module system, which CardaLog does not have. It is
+follow-up work (EP-F1), not part of the work orders. Until then, new schema
+knowledge goes into the one existing table, not into scattered special
+cases, so that it can move into the module later.
+
+The same question exists for the `PlutusV3` modules of the other languages
+(`uses PlutusV3`, ``imports:`PlutusV3``, `USES`). That is not decided here.
+
 ## What this replaces
 
 - The CABOL default: a missing `SCRIPT-PURPOSE.` paragraph means spending
@@ -253,8 +296,8 @@ Approved by the user on 2026-10-12:
 2. The 19 PasCard files that read only the transaction or redeemer become
    any-role.
 
-To confirm: the same consequence for the older Karda surface (about 10
-files) and the older CardaLog surfaces (about 13 files).
+3. The same consequence for the older Karda surface (about 10 files) and
+   the older CardaLog surfaces (about 13 files).
 
 ## Controller-owned steps
 
@@ -274,7 +317,7 @@ files) and the older CardaLog surfaces (about 13 files).
   outside a frontend lane's write list.
 - **Sequencing.** The residual-closure wave-2 lanes (`family/x?-res01`) work
   on the same purpose boundaries, and that goal freezes the five fixtures.
-  Land these work orders after wave 2 merges, or amend that goal's pin first.
+  The user decided: dispatch these work orders only after wave 2.
 - **Blaster.** The 24 defect fixtures already carry the paragraph, so their
   text does not change. A parser or transform change still starts a new proof
   revision.
@@ -301,7 +344,6 @@ files) and the older CardaLog surfaces (about 13 files).
   narrow a raw `ScriptInfo`. The work orders ship R2 without it and ask for a
   proposal. CABOL (`EVALUATE MATCHING`), PasCard (the cast) and CardaLog (head
   patterns) have one.
-- **CardaLog library.** `spending_script/2` and the other schema terms are
-  built into the checker; `cardano_plutus_v3` is a module name, not a file.
-  Once the module is real, purpose relations can be ordinary library clauses
-  over the schema terms. That is follow-up work, not part of these orders.
+- **EP-F1, CardaLog library.** Move the schema terms and purpose relations
+  into a real `cardano_plutus_v3` module (see "Standard library, not
+  compiler"). Needs a module system first.

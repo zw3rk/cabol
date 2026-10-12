@@ -45,22 +45,24 @@ purpose by what it unifies the third field with.
    mint relation or a `purpose(...)` atom states the purpose; a body that
    reads only the transaction or redeemer runs in any role.
 
-## To confirm before item 5 lands
+## Behaviour change approved by the user
 
-The user approved the any-role consequence for PasCard. For CardaLog it
-affects about 13 older-surface files outside the corpus. The decision record
-lists this as "to confirm". Build items 1 to 4 first.
+Item 5 makes about 13 older-surface files outside the corpus any-role. The
+user approved this on 2026-10-12. Produce the exact list, and update the
+tests that pin a wrong-purpose rejection for those files.
 
 ## Notes
 
 - `cardalog compile` still refuses a locked module (`CLOG-LOCKED-ROUTE`).
   Items 1 to 4 are therefore check-route and reference-executor work. Say so
   in the report; do not claim a compiled artifact.
-- `spending_script/2` and the other schema terms are built into the checker.
-  `cardano_plutus_v3` is a module name, not a file. Do not build the module
-  system here. Once it exists, the purpose relations can be ordinary library
-  clauses over the schema terms, for example
-  `minting(script_context(_, _, minting_script(P)), P).`
+- **Standard library, not compiler** (decided; see the decision record).
+  The schema terms and purpose relations belong in the `cardano_plutus_v3`
+  module. Today they are a fixed list in the checker, and the module is only
+  a name. Do not build the module system here. Add the five new terms to the
+  one existing table. Add no special case elsewhere. In the report, list
+  every place that hard-codes schema or relation knowledge, so that EP-F1 can
+  move it.
 - Do not add a new `purpose(P)` gate on the locked surface. The head pattern
   and the reserved relations cover it.
 
@@ -81,6 +83,6 @@ lists this as "to confirm". Build items 1 to 4 first.
 ## Done when
 
 Every purpose can be stated by a head pattern, the two purpose-less readings
-are pinned by tests, no CardaLog route assumes a purpose (or item 5 is
-reported as awaiting confirmation), and the report holds the exact file
-lists and the register amendment.
+are pinned by tests, no CardaLog route assumes a purpose, and the report
+holds the exact file lists, every changed test assertion, the list of
+hard-coded schema knowledge, and the register amendment.

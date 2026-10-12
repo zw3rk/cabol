@@ -46,11 +46,12 @@ older surface.
    any role; a body that reads nothing has no context. A `purpose:` header,
    where written, must agree.
 
-## To confirm before item 4 lands
+## Behaviour change approved by the user
 
-The user approved the any-role consequence for PasCard. For Karda it affects
-about 10 older-surface files outside the corpus (family ports and samples).
-The decision record lists this as "to confirm". Build items 1 to 3 first.
+Item 4 makes about 10 older-surface files outside the corpus (family ports
+and samples) any-role. The user approved this on 2026-10-12. Produce the
+exact list, and update the tests that pin a wrong-purpose rejection for
+those files.
 
 ## Notes
 
@@ -73,7 +74,7 @@ The decision record lists this as "to confirm". Build items 1 to 3 first.
 - `anyValidator`: compiles; accepts under all six purposes when the
   condition holds; an unnarrowed purpose-specific read is refused.
 - Named combinators: the existing wrong-purpose rejections still hold.
-- Older surface, after confirmation: one case per inference source.
+- Older surface: one case per inference source.
 
 ## Write list
 
@@ -81,6 +82,6 @@ The decision record lists this as "to confirm". Build items 1 to 3 first.
 
 ## Done when
 
-The two new combinators behave as above, the older-surface default is gone
-or reported as awaiting confirmation, and the report holds the exact file
-lists, the proposal for role branching, and the register amendment.
+The two new combinators behave as above, the older-surface default is gone,
+and the report holds the exact file lists, every changed test assertion, the
+proposal for role branching, and the register amendment.
