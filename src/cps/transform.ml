@@ -5519,11 +5519,26 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              TError tag_error))))
   in
 
+  (* M4 walker (Transform_si_walker): on tagged records the declared
+     script-info children drive the preamble bindings; untagged
+     records keep the legacy datum bind below. *)
+  let si_is_tagged =
+    Cabol_common.Linkage_role.si_tagged ctx.linkage_records pieces
+  in
+  let positioned_children =
+    Transform_si_walker.positioned_children ~lowering ctx.linkage_records
+      pieces
+  in
+  let walk_si_children ~purpose_name ~fields_var body =
+    Transform_si_walker.walk ~validate_constr ~purpose_name ~fields_var
+      ~omitted_flags:ctx.omitted_flags positioned_children body
+  in
+
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
      selected purpose tag and exact field count before decoding its fields.
-     Every arm also binds [datum_var] — the declared payload child — to the
-     positional payload, so declared grandchildren resolve under every
-     purpose (M3; the M4 walker generalizes this to all children). *)
+     The CURRENT-* names stay as aliases. Declared-children bindings
+     come from the M4 walker on tagged records; untagged records keep
+     the legacy datum bind. *)
   let with_scriptinfo body =
     match lowering with
     | Spending ->
@@ -5538,14 +5553,18 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           ~from_var:"v3_si_fields" ~expected:2
           ~fields:[(0, "CURRENT-SPENDING-UTXO"); (1, "v3_maybeDatum")]
           ~reject:"S-02A: invalid Spending ScriptInfo arity"
-          (validate_constr ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
-             ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
-             ~tag:P.Maybe.just_tag
-             ~tag_error:"S-02A: Spending datum is not Just"
-             ~body:(H.validate_exact_list_with_fields
-               ~from_var:"v3_md_fields" ~expected:1
-               ~fields:[(0, datum_var)]
-               ~reject:"S-02A: invalid Spending Just arity" body)))
+          (if si_is_tagged then
+             walk_si_children ~purpose_name:"Spending"
+               ~fields_var:"v3_si_fields" body
+           else
+             validate_constr ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
+               ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
+               ~tag:P.Maybe.just_tag
+               ~tag_error:"S-02A: Spending datum is not Just"
+               ~body:(H.validate_exact_list_with_fields
+                 ~from_var:"v3_md_fields" ~expected:1
+                 ~fields:[(0, datum_var)]
+                 ~reject:"S-02A: invalid Spending Just arity" body)))
     | Minting ->
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
          Data, but check and re-wrap its required bytestring payload before
@@ -5569,11 +5588,15 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                    (TIf (TVar "v3_mint_currency_valid",
                       (TLet ("CURRENT-POLICY-ID",
                          TVar "v3_mint_currency_roundtrip",
-                         (* Positional payload: re-extract field 0
-                            structurally (an alias would inline into
-                            TSelect roots the backend cannot resolve). *)
-                         bind_primop PHeadList
-                           [TVar "v3_mint_fields"] datum_var body)),
+                         (if si_is_tagged then
+                            walk_si_children ~purpose_name:"Minting"
+                              ~fields_var:"v3_mint_fields" body
+                          else
+                            (* Positional payload: re-extract field 0
+                               structurally (an alias would inline into
+                               TSelect roots the backend cannot resolve). *)
+                            bind_primop PHeadList
+                              [TVar "v3_mint_fields"] datum_var body))),
                       TError "S-02A: invalid Minting currency symbol payload"))))))
     | Certifying ->
       (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
@@ -5601,11 +5624,15 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                    (TIf (TVar "v3_cert_idx_valid",
                       (TLet ("CURRENT-CERT-INDEX",
                          TVar "v3_cert_idx",
-                         (* Positional payload: field 1, structurally. *)
-                         bind_primop PTailList [TVar "v3_cert_fields"]
-                           "v3_cert_datum_tail"
-                           (bind_primop PHeadList
-                              [TVar "v3_cert_datum_tail"] datum_var body))),
+                         (if si_is_tagged then
+                            walk_si_children ~purpose_name:"Certifying"
+                              ~fields_var:"v3_cert_fields" body
+                          else
+                            (* Positional payload: field 1, structurally. *)
+                            bind_primop PTailList [TVar "v3_cert_fields"]
+                              "v3_cert_datum_tail"
+                              (bind_primop PHeadList
+                                 [TVar "v3_cert_datum_tail"] datum_var body)))),
                       TError "S-02A: invalid Certifying certificate index payload"))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
@@ -5620,7 +5647,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           ~from_var:"v3_rew_fields" ~expected:1
           ~fields:[(0, "CURRENT-STAKE-CRED")]
           ~reject:"S-02A: invalid Rewarding ScriptInfo arity"
-          (bind_primop PHeadList [TVar "v3_rew_fields"] datum_var body))
+          (if si_is_tagged then
+             walk_si_children ~purpose_name:"Rewarding"
+               ~fields_var:"v3_rew_fields" body
+           else
+             bind_primop PHeadList [TVar "v3_rew_fields"] datum_var body))
     | Voting ->
       (* VotingScript = Constr 4 [Voter]
          Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
@@ -5634,7 +5665,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           ~from_var:"v3_vote_fields" ~expected:1
           ~fields:[(0, "CURRENT-VOTER")]
           ~reject:"S-02A: invalid Voting ScriptInfo arity"
-          (bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body))
+          (if si_is_tagged then
+             walk_si_children ~purpose_name:"Voting"
+               ~fields_var:"v3_vote_fields" body
+           else
+             bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body))
     | Proposing ->
       (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
          Validate the index's integer Data roundtrip, then bind
@@ -5661,11 +5696,15 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                    (TIf (TVar "v3_prop_idx_valid",
                       (TLet ("CURRENT-PROPOSAL-INDEX",
                          TVar "v3_prop_idx",
-                         (* Positional payload: field 1, structurally. *)
-                         bind_primop PTailList [TVar "v3_prop_fields"]
-                           "v3_prop_datum_tail"
-                           (bind_primop PHeadList
-                              [TVar "v3_prop_datum_tail"] datum_var body))),
+                         (if si_is_tagged then
+                            walk_si_children ~purpose_name:"Proposing"
+                              ~fields_var:"v3_prop_fields" body
+                          else
+                            (* Positional payload: field 1, structurally. *)
+                            bind_primop PTailList [TVar "v3_prop_fields"]
+                              "v3_prop_datum_tail"
+                              (bind_primop PHeadList
+                                 [TVar "v3_prop_datum_tail"] datum_var body)))),
                       TError "S-02A: invalid Proposing proposal index payload"))))))
   in
 
@@ -5680,6 +5719,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         let pair_var = fresh_var "v3_any_si_pair" in
         let tag_var = fresh_var "v3_any_si_tag" in
         let fields_var = fresh_var "v3_any_si_fields" in
+        (* M4: ANY binds no walker, so a tagged record's allocated
+           flags bind here to not-omitted. *)
+        let body =
+          Transform_si_walker.bind_any_fallback_flags ctx.omitted_flags
+            body
+        in
         bind_primop PUnConstrData [TVar si_var] pair_var
           (bind_primop PFstPair [TVar pair_var] tag_var
              (bind_primop PSndPair [TVar pair_var] fields_var
@@ -6412,6 +6457,17 @@ let transform_program_unlocked
       linkage_pieces =
         Cabol_common.Linkage_role.of_records ~skip:reference_input_names
           ctx.linkage_records;
+    }
+  in
+  (* M4: allocate the omitted-flag variables now — the body (IS
+     [NOT] OMITTED probe) lowers before the preamble is built, so the
+     probe and the walker share these names through the context. *)
+  let ctx =
+    {
+      ctx with
+      omitted_flags =
+        Transform_si_walker.alloc_omitted_flags ctx.linkage_records
+          ctx.linkage_pieces;
     }
   in
   let exploded =

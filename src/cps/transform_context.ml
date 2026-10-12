@@ -71,6 +71,12 @@ type context = {
       field resolution but are not script-argument slots. *)
   linkage_pieces : Cabol_common.Linkage_role.pieces;
   (** Names of the ScriptContext 01 and its Constr-field children. *)
+  omitted_flags : (string * var) list;
+  (** OPTIONAL script-info children: upper-cased child name to the
+      preamble boolean flag the M4 walker binds (true when the
+      child's Maybe field is Nothing). Allocated in
+      [Transform.transform_program] before the body lowers, since the
+      preamble wraps the already-lowered body. *)
   linkage_records : (string * loc * data_entry node list) list;
   (** Full linkage records for hierarchical field resolution *)
   condition_values : (string * (string * string) list) list;
@@ -177,6 +183,7 @@ let empty_context =
     script_purpose = No_context;
     reference_input_names = [];
     linkage_pieces = Cabol_common.Linkage_role.empty;
+    omitted_flags = [];
     linkage_records = [];
     condition_values = [];
     redefines = [];

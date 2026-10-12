@@ -2019,6 +2019,17 @@ let is_linkage_field_expr ctx expr =
   | AEOperand (OpArrayAccess (_, _)) -> true
   | _ -> false
 
+(** M4: under Minting, the declared payload child (e.g.
+    POLICY-SYMBOL) denotes the currency symbol — a bytestring —
+    exactly like CURRENT-POLICY-ID. *)
+let is_minting_payload_symbol ctx id =
+  match ctx.script_purpose with
+  | Named Minting -> (
+      match ctx.linkage_pieces.datum with
+      | Some datum -> same_ident id datum
+      | None -> false)
+  | _ -> false
+
 (** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
     literal). Used by [transform_condition] to dispatch [Equal] / [LessThan]
     onto the bytestring relops instead of the integer ones. *)
@@ -2030,6 +2041,8 @@ let is_bytestring_expr ctx expr =
   | AEOperand (OpLiteral _) -> true
   | AEOperand (OpIdentifier "CURRENT-POLICY-ID") -> true
   | AEOperand (OpIdentifier id) ->
+      is_minting_payload_symbol ctx id
+      ||
       (match find_pic ctx id with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
@@ -2662,10 +2675,14 @@ and transform_condition_identifier ctx cond_name var_name =
       the Maybe convention, so a wrapper-tag read would answer an
       arbitrary datum's own tag (a Constr-1 redeemer would read as
       "omitted"; an integer redeemer would error in unConstrData);
-    - the purpose-payload root (the SPENDING datum) answers the
-      constant NOT-omitted: the S-02A preamble requires the Maybe Just
-      and binds the unwrapped payload to that root before any body
-      statement runs, so reaching the body proves presence;
+    - the purpose-payload root answers the preamble's omitted-flag
+      when the declared child is OPTIONAL (M4: Nothing reaches the
+      body with the flag set; Just binds the inner payload with the
+      flag clear, whatever its own Constr tag); a non-optional
+      payload keeps the constant NOT-omitted, since the preamble
+      requires the Maybe Just and binds the unwrapped payload to
+      that root before any body statement runs, so reaching the
+      body proves presence;
     - a leaf that is not a plain USAGE DATA field — wrong usage,
       OCCURS list, MAP-OF map — is refused, naming the declaration.
 
@@ -2739,10 +2756,39 @@ and transform_omitted_probe ctx var_name =
               which is always present and carries no optional wrapper"
              var_name)
       else if is_root pieces.datum then
-        (* Preamble-enforced present: never omitted at body time. The
-           is-omitted answer is the constant false; the parser's NOT
-           spelling negates it at the CondNot arm. *)
-        mk_value (VBool false)
+        (* M4: an OPTIONAL payload child is a real Maybe — the
+           preamble walker binds the child's omitted-flag, and the
+           probe reads it (Nothing reaches the body with the flag
+           set). A non-optional payload is preamble-enforced present
+           exactly as before: the constant NOT-omitted, with the
+           parser's NOT spelling negating it at the CondNot arm. *)
+        let descs =
+          Cabol_common.Linkage_role.si_child_descs ctx.linkage_records
+            ctx.linkage_pieces
+        in
+        let is_optional =
+          match
+            List.find_opt
+              (fun (d : Cabol_common.Ast.data_description) ->
+                same_ident d.name var_name)
+              descs
+          with
+          | Some d -> d.optional_item
+          | None -> false
+        in
+        if not is_optional then mk_value (VBool false)
+        else
+          (* Flags allocate exactly for tagged records, and the
+             walker (or the ANY tail above it) binds every allocated
+             flag — so a miss means untagged, where the legacy
+             preamble requires presence: the M3 constant answer. *)
+          match
+            List.assoc_opt
+              (String.uppercase_ascii var_name)
+              ctx.omitted_flags
+          with
+          | Some flag -> TVar flag
+          | None -> mk_value (VBool false)
       else
         refuse
           (Printf.sprintf

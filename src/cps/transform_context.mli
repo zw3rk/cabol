@@ -47,6 +47,7 @@ type context = {
   script_purpose : Cabol_common.Ast.program_purpose;
   reference_input_names : string list;
   linkage_pieces : Cabol_common.Linkage_role.pieces;
+  omitted_flags : (string * Cps_ast.var) list;
   linkage_records :
     (string * Cabol_common.Ast.loc *
      Cabol_common.Ast.data_entry Cabol_common.Ast.node list)

@@ -920,6 +920,99 @@ let test_m3_cu115_rewarding _ =
 
 
 
+(* ------------------------------------------------------------------ *)
+(* M4: LINKAGE schema walker                                    *)
+(* ------------------------------------------------------------------ *)
+
+let cu201_symbol_src () = read_file "test/fixtures/ep_purpose/cu201_symbol.cabol"
+
+(** Spending script info with a proper TxOutRef but no datum. *)
+let fc01_no_datum_ctx () =
+  match spending_base_ctx () with
+  | U.Constr (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; _ ]) ]) ->
+      U.Constr
+        (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; U.Constr (Z.one, []) ]) ])
+  | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
+
+(** Spending script info whose datum carries the real payload
+    fields under the wrong constructor index (5, not the declared
+    TAG 0): a body that ran would accept, so only the walker's tag
+    check rejects. *)
+let fc01_wrong_datum_tag_ctx () =
+  match spending_base_ctx () with
+  | U.Constr
+      ( tag,
+        [ txinfo;
+          redeemer;
+          U.Constr
+            ( stag,
+              [ ref_;
+                U.Constr (_, [ U.Constr (_, real_fields) ]) ] ) ] ) ->
+      let wrong_datum =
+        U.Constr (Z.zero, [ U.Constr (Z.of_int 5, real_fields) ])
+      in
+      U.Constr (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; wrong_datum ]) ])
+  | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
+
+let replace_all text from_ to_ =
+  let n = String.length from_ in
+  let b = Buffer.create (String.length text) in
+  let rec loop index =
+    if index + n <= String.length text && String.sub text index n = from_ then (
+      Buffer.add_string b to_;
+      loop (index + n))
+    else if index < String.length text then (
+      Buffer.add_char b text.[index];
+      loop (index + 1))
+  in
+  loop 0;
+  Buffer.contents b
+
+(** Eval_reference reports every failure as "error term", so the ELSE
+    message itself is not observable here (it is shown through pluc
+    in the report). What proves ELSE-reach: the fixture rejects a
+    dataless context, while the same source with an accepting ELSE
+    accepts it — a preamble reject would reject both. *)
+let test_m4_fc01_no_datum_reaches_else _ =
+  let artifact = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
+  assert_reject ~label:"fc01 no datum" artifact (fc01_no_datum_ctx ());
+  let inverted_src =
+    replace_all (fc01_spending_src ())
+      "REJECT BECAUSE \"SPENDING DATUM IS REQUIRED\"" "ACCEPT"
+  in
+  let inverted = compile_cli ~label:"fc01-inverted" inverted_src in
+  assert_accept ~label:"fc01 no datum inverted ELSE" inverted
+    (fc01_no_datum_ctx ())
+
+let test_m4_fc01_wrong_datum_tag_rejects _ =
+  let artifact = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
+  assert_reject ~label:"fc01 wrong datum tag" artifact
+    (fc01_wrong_datum_tag_ctx ())
+
+let test_m4_cu201_symbol_twin _ =
+  let twin = compile_cli ~label:"cu201-symbol" (cu201_symbol_src ()) in
+  let orig = compile_cli ~label:"cu201" (cu201_mint_src ()) in
+  let qty2 =
+    Fx.to_script_context_data
+      ~mint:(Fx.data_mint_value [ (policy28, [ ("", 2) ]) ])
+      ~input_refs:[ ("\xab\xc1\x23", 0) ]
+      (Fx.Minting
+         { currency_symbol = policy28; redeemer_int = 0; lovelace_have = 0;
+           lovelace_need = 0 })
+  in
+  let contexts =
+    [ cu201_accept_ctx (); cu201_spending_ctx (); qty2 ]
+  in
+  let verdict_string = function
+    | Accept -> "accept"
+    | Reject _ -> "reject"
+  in
+  assert_equal
+    ~printer:(fun verdicts ->
+      String.concat "," (List.map verdict_string verdicts))
+    (List.map (eval_verdict orig) contexts)
+    (List.map (eval_verdict twin) contexts)
+
 let suite =
   "EP-CABOL purpose"
   >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
@@ -950,6 +1043,9 @@ let suite =
          "m3-cu167-voting" >:: test_m3_cu167_voting;
          "m3-cu166-certifying" >:: test_m3_cu166_certifying;
          "m3-cu162-proposing" >:: test_m3_cu162_proposing;
-         "m3-cu115-rewarding" >:: test_m3_cu115_rewarding ]
+         "m3-cu115-rewarding" >:: test_m3_cu115_rewarding;
+         "m4-fc01-no-datum-reaches-else" >:: test_m4_fc01_no_datum_reaches_else;
+         "m4-fc01-wrong-datum-tag-rejects" >:: test_m4_fc01_wrong_datum_tag_rejects;
+         "m4-cu201-symbol-twin" >:: test_m4_cu201_symbol_twin ]
 
 let () = run_test_tt_main suite
