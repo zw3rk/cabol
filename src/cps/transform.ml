@@ -3158,7 +3158,8 @@ and ic_purpose_spelling = function
   | Proposing -> "PROPOSING"
 
 and ic_require_own_identity_purpose form_name ctx =
-  match ctx.script_purpose with
+  let purpose = lowering_purpose ctx in
+  match purpose with
   | Spending | Minting | Rewarding -> ()
   | Certifying | Voting | Proposing ->
       Error.raise_located !Utils.current_stmt_loc
@@ -3166,7 +3167,7 @@ and ic_require_own_identity_purpose form_name ctx =
            "%s requires a purpose whose ScriptInfo carries the running \
             script's own credential (SPENDING, MINTING or REWARDING); \
             %s ScriptInfo carries no own credential"
-           form_name (ic_purpose_spelling ctx.script_purpose))
+           form_name (ic_purpose_spelling purpose))
 
 (** [own-script-credential] — RETURNING var binds the running
     validator's own Credential Data (Constr 0 [B pkh] pubkey /
@@ -3283,7 +3284,7 @@ and value_paid_to_own_script ctx call =
     compile-time located reject, not a substitution. *)
 
 and xr_require_rewarding form_name ctx =
-  match ctx.script_purpose with
+  match lowering_purpose ctx with
   | Rewarding -> ()
   | other ->
       Error.raise_located !Utils.current_stmt_loc
@@ -5418,9 +5419,20 @@ let wrap_txinfo_field_caches ctx ~txinfo_fields_var body =
     declared via SELECT ... ASSIGN TO REFERENCE-INPUT. The preamble
     synthesises a walker per binding inside the txInfo destructuring
     chain so each binding sees txInfo in scope. *)
-let generate_v3_preamble ctx (purpose : script_purpose)
+let generate_v3_preamble ctx (purpose : program_purpose)
                           ?(ref_input_bindings = []) body =
   let module P = Cabol_common.Plutus_v3 in
+  (* M1: Any_purpose lowering lands in M2; fail closed until then. A
+     context without a paragraph is rejected by validation (PURP001);
+     direct transform callers get the legacy spending preamble. *)
+  let lowering =
+    match purpose with
+    | Named lowering -> lowering
+    | No_context -> Spending
+    | Any_purpose ->
+        Error.raise_located !Utils.current_stmt_loc
+          "SCRIPT-PURPOSE. ANY. is not supported by this build."
+  in
   let pieces = ctx.linkage_pieces in
   let ctx_var = Option.value pieces.txinfo ~default:"v3txInfo" in
   let rdr_var = Option.value pieces.redeemer ~default:"v3redeemer" in
@@ -5442,7 +5454,7 @@ let generate_v3_preamble ctx (purpose : script_purpose)
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
      selected purpose tag and exact field count before decoding its fields. *)
   let with_scriptinfo body =
-    match purpose with
+    match lowering with
     | Spending ->
       (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  The
          canonical preamble requires Just and deliberately keeps Nothing

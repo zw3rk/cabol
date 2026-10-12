@@ -64,7 +64,7 @@ type context = {
   (** Linkage record field mappings: record name -> (field name -> position) *)
   linkage_param_names : string list;
   (** Actual parameter names from LINKAGE SECTION in declaration order *)
-  script_purpose : script_purpose;
+  script_purpose : program_purpose;
   (** SCRIPT-PURPOSE. LINKAGE is one ScriptContext 01; 05s are Constr fields. *)
   reference_input_names : string list;
   (** SELECT … REFERENCE-INPUT record names. They sit in LINKAGE for
@@ -173,7 +173,7 @@ let empty_context =
     vars = [];
     linkage_fields = [];
     linkage_param_names = [];
-    script_purpose = Spending;
+    script_purpose = No_context;
     reference_input_names = [];
     linkage_pieces = Cabol_common.Linkage_role.empty;
     linkage_records = [];
@@ -215,3 +215,8 @@ let lookup_var ctx id =
   with
   | Some (_, v) -> v
   | None -> id
+
+let lowering_purpose ctx =
+  match ctx.script_purpose with
+  | Named purpose -> purpose
+  | No_context | Any_purpose -> Spending

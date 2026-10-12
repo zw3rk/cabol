@@ -15,8 +15,9 @@ let conclusion_expr ~program = function
         "BlasterPredicatesImplyAccepts does not have an accept-implies conclusion expression"
 
 let theorem_purpose program theorem =
-  Option.value theorem.theorem_purpose
-    ~default:program.identification.node.script_purpose
+  match theorem.theorem_purpose with
+  | Some purpose -> purpose
+  | None -> named_contract_purpose program
 
 let purpose_context_expr = function
   | Spending ->

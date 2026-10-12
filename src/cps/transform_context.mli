@@ -44,7 +44,7 @@ type context = {
   vars : (Cabol_common.Ast.identifier * Cps_ast.var) list;
   linkage_fields : (string * (Cabol_common.Ast.identifier * int) list) list;
   linkage_param_names : string list;
-  script_purpose : Cabol_common.Ast.script_purpose;
+  script_purpose : Cabol_common.Ast.program_purpose;
   reference_input_names : string list;
   linkage_pieces : Cabol_common.Linkage_role.pieces;
   linkage_records :
@@ -79,3 +79,8 @@ type context = {
 val empty_context : context
 val lookup_var :
   context -> Cabol_common.Ast.identifier -> Cps_ast.var
+val lowering_purpose : context -> Cabol_common.Ast.script_purpose
+(** The six-way purpose the preamble and gates lower against: the
+    named purpose, or Spending for validation-bypassed programs (the
+    CLI validation step rejects a context without a paragraph, and
+    M2 lowers Any_purpose for real). *)

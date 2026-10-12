@@ -49,7 +49,7 @@ let prepared_source_with_prep_fuel_with_profile
       ~artifact_hex =
   validate_theorem_generation program;
   let contract_id = program.identification.node.contract_id in
-  let contract_purpose = program.identification.node.script_purpose in
+  let contract_purpose = (named_contract_purpose program) in
   let validator_name = lower_lean_name contract_id ^ "ObligationValidator" in
   let applied_name = "applied_" ^ lower_lean_name contract_id in
   let input_constructor = lean_input_constructor contract_purpose in
@@ -521,7 +521,7 @@ let manifest_json_with_prep_fuel_with_profile
            | Some purpose -> show_script_purpose purpose
            | None ->
                show_script_purpose
-                 program.identification.node.script_purpose
+                 (named_contract_purpose program)
          in
          let purpose_source =
            match theorem.theorem_purpose with
@@ -682,7 +682,7 @@ let manifest_json_with_prep_fuel_with_profile
 }
 |}
     (json_string program.identification.node.contract_id)
-    (json_string (show_script_purpose program.identification.node.script_purpose))
+    (json_string (show_script_purpose (named_contract_purpose program)))
     (source_file_json source_filename)
     (json_string uplc_file)
     (json_string flat_file)
@@ -730,7 +730,7 @@ let readme_source_with_prep_fuel_with_profile
       ~flat_file
       ~cbor_file =
   validate_theorem_generation program;
-  let purpose = program.identification.node.script_purpose in
+  let purpose = (named_contract_purpose program) in
   let source_filename = program_source_filename program in
   let source_label =
     if source_filename = "" then "unknown source" else source_filename

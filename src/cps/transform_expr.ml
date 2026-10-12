@@ -275,14 +275,14 @@ let require_scriptinfo_name_purpose ctx id =
          if want = name then Some (owner, desc) else None)
       scriptinfo_name_purposes
   with
-  | Some (owner, desc) when owner <> ctx.script_purpose ->
+  | Some (owner, desc) when owner <> lowering_purpose ctx ->
       Error.raise_located !Utils.current_stmt_loc
         (Printf.sprintf
            "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
             ScriptInfo); %s ScriptInfo carries no %s"
            want (purpose_spelling owner) desc
            (purpose_spelling_title owner)
-           (purpose_spelling ctx.script_purpose) desc)
+           (purpose_spelling (lowering_purpose ctx)) desc)
   | _ -> ()
 
 let rec transform_identifier ctx id =

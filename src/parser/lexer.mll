@@ -685,7 +685,8 @@ let reset_state () =
   Queue.clear token_queue;
   prev_emitted_token := None;
   blaster_mode := false;
-  line_has_token := false
+  line_has_token := false;
+  Syntax_helper.qr_reset_source_levels ()
 
 (** Token entry point: the bare rule plus the [line_has_token]
     emission record for the ['*'] rule. All [Lexer.token] users —

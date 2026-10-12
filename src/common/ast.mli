@@ -149,6 +149,27 @@ type map_decl = {
   value_type : map_type;
 }
 
+(** {1 Script purpose} *)
+
+(** Script purpose determines the Plutus V3 ScriptInfo constructor *)
+type script_purpose =
+  | Spending   (** ScriptInfo Constr 1: spending validator *)
+  | Minting    (** ScriptInfo Constr 0: minting policy *)
+  | Certifying (** ScriptInfo Constr 3: certificate validator *)
+  | Rewarding  (** ScriptInfo Constr 2: reward-withdrawal validator *)
+  | Voting     (** ScriptInfo Constr 4: Conway voting validator *)
+  | Proposing  (** ScriptInfo Constr 5: Conway proposing validator *)
+
+(** Declared program purpose (EP-CABOL: explicit purpose, R1/R2/named). *)
+type program_purpose =
+  | No_context
+  (** No paragraph, no LINKAGE context, no USING (R1). The compiled
+      script ignores its argument. *)
+  | Any_purpose
+  (** [SCRIPT-PURPOSE. ANY.] (R2): raw context, no purpose check. *)
+  | Named of script_purpose
+  (** [SCRIPT-PURPOSE. <purpose>.]: accepts under its own shape. *)
+
 type data_description = {
   level : level_number;
   name : identifier;
@@ -159,9 +180,18 @@ type data_description = {
   redefines : identifier option; (* REDEFINES clause *)
   field_index : int option; (* FIELD-INDEX clause: explicit txInfo field position *)
   map_of : map_decl option;  (** MAP-OF KEY-TYPE TO VALUE-TYPE clause *)
+  tag : (tag_clause * loc) option;
+  (** TAG clause with its source span: [TAG n] or [TAG <purpose-word>]. *)
+  optional_item : bool; (** OPTIONAL clause: Maybe wrapper. *)
   subordinates : data_entry node list; (* Subordinate data items for group items *)
 }
 (** Data description entry *)
+
+and tag_clause =
+  | TagNumber of integer
+  (** [TAG n]: Plutus Data constructor alternative. *)
+  | TagPurpose of script_purpose
+  (** [TAG SPENDING] (etc.): purpose word; only on the script-info group. *)
 
 and condition_name = { cn_name : identifier; cn_value : literal }
 (** Condition name entry (88 level) *)
@@ -433,15 +463,6 @@ and reference_input_filter =
 
 (** {1 Program Divisions} *)
 
-(** Script purpose determines the Plutus V3 ScriptInfo constructor *)
-type script_purpose =
-  | Spending   (** ScriptInfo Constr 1: spending validator *)
-  | Minting    (** ScriptInfo Constr 0: minting policy *)
-  | Certifying (** ScriptInfo Constr 3: certificate validator *)
-  | Rewarding  (** ScriptInfo Constr 2: reward-withdrawal validator *)
-  | Voting     (** ScriptInfo Constr 4: Conway voting validator *)
-  | Proposing  (** ScriptInfo Constr 5: Conway proposing validator *)
-
 (** Compiler target determines the host ledger / artifact backend. *)
 type compiler_target =
   | CardanoUplcV3
@@ -454,7 +475,7 @@ type identification_division = {
   date_written : literal option;
   contract_hash : literal option;
   minting_policy : literal option;
-  script_purpose : script_purpose;  (** Plutus V3 script purpose *)
+  script_purpose : program_purpose;  (** Declared program purpose (R1/R2/named) *)
   script_purpose_declared : bool;
       (** True when SCRIPT-PURPOSE appeared explicitly in source. *)
 }
@@ -480,6 +501,8 @@ type data_division = {
 type procedure_division = {
   paragraphs : paragraph node list;
   entry_points : entry_point node list;
+  procedure_using : identifier option;
+  (** [PROCEDURE DIVISION USING <record>]: must name the LINKAGE 01 record. *)
 }
 (** PROCEDURE DIVISION *)
 

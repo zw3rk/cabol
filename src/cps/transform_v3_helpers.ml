@@ -5711,7 +5711,7 @@ let own_spending_credential_lookup ctx result_var body =
     [ScriptCredential (CURRENT-POLICY-ID)]; Rewarding rebinds the
     preamble-bound CURRENT-STAKE-CRED. *)
 let own_script_credential_lookup ctx result_var body =
-  match ctx.script_purpose with
+  match lowering_purpose ctx with
   | Spending -> own_spending_credential_lookup ctx result_var body
   | Minting -> construct_script_credential "CURRENT-POLICY-ID" result_var body
   | Rewarding -> TLet (result_var, TVar "CURRENT-STAKE-CRED", body)
@@ -5753,7 +5753,7 @@ let script_credential_hash_payload ~prefix
     Spending / Rewarding: the payload of the own credential,
     validated to be a ScriptCredential. *)
 let own_script_hash_data_lookup ctx ~prefix k =
-  match ctx.script_purpose with
+  match lowering_purpose ctx with
   | Minting -> k (TVar "CURRENT-POLICY-ID")
   | Rewarding ->
       script_credential_hash_payload ~prefix "CURRENT-STAKE-CRED" k
