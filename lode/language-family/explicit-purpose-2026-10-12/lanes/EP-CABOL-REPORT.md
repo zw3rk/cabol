@@ -2,12 +2,14 @@
 
 Status: IN PROGRESS
 
-Steps done: M1, M2, M3 (report + commits); M4 code + twin tests
-(9f7a07db3: si_walker, twin tests, golden harness fix).
-Step in work: verify M4 build + tests; M4 report section +
-pluc after-measurement still missing.
-Next: M4 verification; M4 report + measurement; goldens
-re-pin if M4 moved UPLC; M5 COPY; final report; DONE.
+Steps done: M1, M2, M3; M4 code verified (purpose suite
+32/32; runtest: only 2 known reds — M4 deps gap now fixed,
+blaster pin pre-existing; ./src green).
+Step in work: M4 pluc before/after. Worktree WILL BE at
+detached c57bcc421 (M3 tip) for the before-compile; recovery
+is `git checkout family/ep-cabol` then rebuild.
+Next: before-compile; back to tip; pluc numbers + M4
+report; delete scratch; goldens; M5 COPY; final report.
 
 ## Baseline (spec: parse/compile locked fixture + 154 corpus)
 
