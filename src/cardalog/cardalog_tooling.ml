@@ -1317,12 +1317,12 @@ let locked_route_failure ~input_file source =
 
 let failure_of_locked_error (error : Locked_surface.locked_error) =
   { phase =
-      (match error.Locked_surface.kind with
+      (match error.Locked_core.kind with
        | `Parse -> Phase_parse
        | `Checked -> Phase_checked);
-    code = error.Locked_surface.code;
-    span = error.Locked_surface.span;
-    message = error.Locked_surface.message }
+    code = error.Locked_core.code;
+    span = error.Locked_core.span;
+    message = error.Locked_core.message }
 
 let locked_check_ok ~input_file ~source = function
   | Error error -> Error (failure_of_locked_error error)

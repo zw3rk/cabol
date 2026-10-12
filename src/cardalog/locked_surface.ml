@@ -28,7 +28,14 @@
    statement-shape failures keep the route's established CLOG-LC2-E-PARSE
    envelope; register violations carry the dedicated CLOG-E30xx codes. *)
 
-module StringSet = Set.Make (String)
+open Locked_core
+
+(* Re-exported for the .mli; the definitions moved to [Locked_core]. *)
+type error_kind = Locked_core.error_kind
+type locked_error = Locked_core.locked_error
+
+let format_error = Locked_core.format_error
+let string_of_error = Locked_core.string_of_error
 module IndicatorMap = Map.Make (struct
   type t = string * int
 
@@ -41,60 +48,13 @@ type indicator = {
   ispan : Syntax.span;
 }
 
-type lmode = LIn | LOut
-type ldet = LDet | LSemidet | LMulti | LNondet
-type ltyp = LInteger | LString | LNamed of string
 
-type error_kind = [ `Parse | `Checked ]
-
-type locked_error = {
-  code : string;
-  span : Syntax.span;
-  message : string;
-  kind : error_kind;
-}
-
-let format_error (e : locked_error) =
-  Printf.sprintf "%s: %s: %s" e.code (Syntax.string_of_span e.span) e.message
-
-let string_of_error = format_error
-
-let err ?(kind : error_kind = `Checked) code span message = { code; span; message; kind }
 
 let ( let* ) = Result.bind
 
 let indicator_string { iname; iarity; _ } = Printf.sprintf "%s/%d" iname iarity
 
-let string_of_ltyp = function
-  | LInteger -> "integer"
-  | LString -> "string"
-  | LNamed name -> name
 
-let string_of_lmode = function LIn -> "in" | LOut -> "out"
-
-let ltyp_equal left right =
-  match (left, right) with
-  | LInteger, LInteger | LString, LString -> true
-  | LNamed a, LNamed b -> String.equal a b
-  | _ -> false
-
-let is_lower_name s =
-  let length = String.length s in
-  let rec scan index =
-    if index = length then true
-    else if s.[index] = '_' then
-      index > 0 && index + 1 < length && s.[index + 1] <> '_' && scan (index + 1)
-    else
-      ((s.[index] >= 'a' && s.[index] <= 'z') || (s.[index] >= '0' && s.[index] <= '9'))
-      && scan (index + 1)
-  in
-  length > 0 && s.[0] >= 'a' && s.[0] <= 'z' && scan 1
-
-let is_variable_name s =
-  String.length s > 0 && ((s.[0] >= 'A' && s.[0] <= 'Z') || s.[0] = '_')
-
-let is_hex_string s =
-  String.for_all (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false) s
 
 let point_line_column (span : Syntax.span) =
   (span.Syntax.start_pos.Syntax.line, span.Syntax.start_pos.Syntax.column)
@@ -744,58 +704,6 @@ let has_module_skeleton (source : string) : bool =
   in
   first_content (String.split_on_char '\n' source)
 
-(* {1 Imported schema (cardano_plutus_v3)} *)
-
-(* EP-F1 M1: the imported relations and schema constructors are no longer
-   hard-coded here. They are declared in the standard library
-   (`src/cardalog/lib/*.clog`, embedded) and in sibling datum modules, read
-   through [Locked_schema.env]. The checker holds no schema of its own. *)
-
-type signature = { sargs : (ltyp * lmode) list; sdet : ldet }
-
-let named name = LNamed name
-
-let ltyp_of_flattened = function
-  | `Integer -> LInteger
-  | `String -> LString
-  | `Named name -> LNamed name
-
-let ltyp_of_styp styp = ltyp_of_flattened (Locked_schema.flatten_type styp)
-
-let lmode_of_schema = function
-  | Locked_schema.LIn -> LIn
-  | Locked_schema.LOut -> LOut
-
-let ldet_of_schema = function
-  | Locked_schema.LDet -> LDet
-  | Locked_schema.LSemidet -> LSemidet
-  | Locked_schema.LMulti -> LMulti
-  | Locked_schema.LNondet -> LNondet
-
-let signature_of_schema (signature : Locked_schema.relation_sig) : signature =
-  { sargs =
-      List.map
-        (fun (typ, mode) -> (ltyp_of_styp typ, lmode_of_schema mode))
-        signature.Locked_schema.rargs;
-    sdet = ldet_of_schema signature.Locked_schema.rdet;
-  }
-
-let hex_literal_problem type_name value =
-  match type_name with
-  | "payment_key_hash" | "currency_symbol" | "script_hash" ->
-      if String.length value = 56 && is_hex_string value then None
-      else
-        Some
-          (Printf.sprintf
-             "quoted %s literal must be exactly 56 hexadecimal characters (28 bytes)"
-             type_name)
-  | "token_name" ->
-      if String.length value <= 64 && String.length value mod 2 = 0 && is_hex_string value
-      then None
-      else
-        Some "quoted token_name literal must be 0-64 even-length hexadecimal characters"
-  | _ -> None
-
 (* {1 Checker state} *)
 
 type declared_relation = {
@@ -803,22 +711,6 @@ type declared_relation = {
   d_args : (ltyp * lmode * Syntax.span) option array;
   mutable d_det : (ldet * Syntax.span) option;
 }
-
-type field_origin =
-  | Datum_field of (string * int)
-  | Relation_param of (string * int)
-
-type var_env = {
-  var_types : (string, ltyp) Hashtbl.t;
-  var_origins : (string, field_origin) Hashtbl.t;
-  mutable bound : StringSet.t;
-}
-
-type schema_state = {
-  datum_fields : (string * int, ltyp * Syntax.span) Hashtbl.t;
-  relation_params : (string * int, ltyp * Syntax.span) Hashtbl.t;
-}
-
 type summary = {
   module_name : string;
   exports : string list;
@@ -861,433 +753,7 @@ let is_schema_constructor (st : check_state) name =
   String.equal name "pkh"
   || Locked_schema.constructors_named st.schema_env name <> []
 
-let pin_variable (st : check_state) (env : var_env) name typ span :
-    (unit, locked_error) result =
-  match Hashtbl.find_opt env.var_types name with
-  | Some previous when ltyp_equal previous typ -> Ok ()
-  | Some previous ->
-      Error
-        (err "CLOG-E3010" span
-           (Printf.sprintf "variable `%s` was previously used as %s and is used as %s here"
-              name (string_of_ltyp previous) (string_of_ltyp typ)))
-  | None ->
-      Hashtbl.replace env.var_types name typ;
-      (match Hashtbl.find_opt env.var_origins name with
-       | None -> Ok ()
-       | Some (Datum_field (constructor, position)) -> (
-           let key = (constructor, position) in
-           match Hashtbl.find_opt st.schema.datum_fields key with
-           | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
-               Error
-                 (err "CLOG-E3010" span
-                    (Printf.sprintf
-                       "datum field %d of constructor `%s` was pinned to type %s at %s and is used as %s here"
-                       (position + 1) constructor (string_of_ltyp pinned)
-                       (Syntax.string_of_span pinned_span)
-                       (string_of_ltyp typ)))
-           | Some _ -> Ok ()
-           | None ->
-               Hashtbl.replace st.schema.datum_fields key (typ, span);
-               Ok ())
-       | Some (Relation_param (relation, position)) -> (
-           let key = (relation, position) in
-           match Hashtbl.find_opt st.schema.relation_params key with
-           | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
-               Error
-                 (err "CLOG-E3010" span
-                    (Printf.sprintf
-                       "relation `%s` argument %d was pinned to type %s at %s and is used as %s here"
-                       relation (position + 1) (string_of_ltyp pinned)
-                       (Syntax.string_of_span pinned_span)
-                       (string_of_ltyp typ)))
-           | Some _ -> Ok ()
-           | None ->
-               Hashtbl.replace st.schema.relation_params key (typ, span);
-               Ok ()))
-
-let pin_datum_field (st : check_state) key typ span : (unit, locked_error) result =
-  match Hashtbl.find_opt st.schema.datum_fields key with
-  | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
-      let constructor, position = key in
-      Error
-        (err "CLOG-E3010" span
-           (Printf.sprintf
-              "datum field %d of constructor `%s` was pinned to type %s at %s and is used as %s here"
-              (position + 1) constructor (string_of_ltyp pinned)
-              (Syntax.string_of_span pinned_span)
-              (string_of_ltyp typ)))
-  | Some _ -> Ok ()
-  | None ->
-      Hashtbl.replace st.schema.datum_fields key (typ, span);
-      Ok ()
-
-let pkh_literal_type (argument : Syntax.term Syntax.located) : (ltyp, locked_error) result =
-  let open Syntax in
-  match argument.node with
-  | Atom value ->
-      if String.length value = 56 && is_hex_string value then Ok (named "payment_key_hash")
-      else
-        Error
-          (err "CLOG-E3011" argument.span
-             "pkh/1 constant must carry exactly 56 hexadecimal characters (28 bytes, LD-D4)")
-  | _ ->
-      Error
-        (err "CLOG-E3011" argument.span
-           "pkh/1 takes a single quoted 56-hex payment-key literal (CLG-10)")
-
-(* {2 Head walks} *)
-
-(* A datum-constructor application inside a `just(...)` position: variable
-   fields bind at the head and pin their types by use across the file (the
-   datum module is an imported name, not yet a resolvable schema product —
-   CLG-15); `pkh('…')` constants pin their field to payment_key_hash. *)
-let rec walk_datum_term (st : check_state) (env : var_env)
-    (constructor : string) (position : int) (term : Syntax.term Syntax.located) :
-    (unit, locked_error) result =
-  let open Syntax in
-  match term.node with
-  | Variable "_" -> Ok ()
-  | Variable field_name ->
-      let key = (constructor, position) in
-      if not (Hashtbl.mem env.var_origins field_name) then (
-        Hashtbl.replace env.var_origins field_name (Datum_field key);
-        env.bound <- StringSet.add field_name env.bound;
-        match Hashtbl.find_opt st.schema.datum_fields key with
-        | Some (pinned, _) -> ignore (Hashtbl.replace env.var_types field_name pinned)
-        | None -> ());
-      Ok ()
-  | Integer_literal _ | String_literal _ | Atom _ -> Ok ()
-  | Compound { name; arguments = [ inner ]; _ } when name.node = "pkh" ->
-      let* typ = pkh_literal_type inner in
-      pin_datum_field st (constructor, position) typ term.span
-  | Compound { name; arguments; _ } ->
-      if not (is_lower_name name.node) then
-        Error
-          (err "CLOG-E3007" name.span
-             (Printf.sprintf "invalid datum constructor name `%s`" name.node))
-      else
-        List.fold_left
-          (fun result (index, argument) ->
-            let* () = result in
-            walk_datum_term st env name.node index argument)
-          (Ok ())
-          (List.mapi (fun index argument -> (index, argument)) arguments)
-
-(* EP-F1 M1 — the schema-driven head walks.
-   |
-   |  The exported validator's head pattern is checked against the declared
-   |  constructors of the resolved imports: `script_context/3`, the declared
-   |  purpose shapes, `just/1`/`nothing/0`, and the datum constructors of
-   |  resolved datum modules. Arities, indices, and field types come from
-   |  the declarations; the shape names (`script_context`, `just`,
-   |  `nothing`, `maybe`, `pkh`) and the purpose-field position are the
-   |  locked V3 surface itself, which the checker owns.
-   |
-   |  A validator states its purpose by what it unifies the script info
-   |  with: `_` (or a variable) for the whole context is [Purpose_none];
-   |  a variable or `_` for the script info is [Purpose_any]; a declared
-   |  purpose shape is [Purpose_named]. The walk returns the purpose the
-   |  clause's body is checked under.
-   |
-   |  A (constructor, arity) the resolved modules do not declare keeps the
-   |  pre-library inference walk ([walk_datum_term]), so an unresolvable
-   |  datum module changes nothing at `check`. *)
-
-(* Field types of [decl] at use site [expected]. A declaration whose head
-   names the expected type instantiates its parameters; a parameter-free
-   declaration under another head (a datum constructor under the opaque
-   `datum`) is used as-is; anything else falls back to inference. *)
-let datum_field_types (decl : Locked_schema.constructor_decl)
-    (expected : Locked_schema.styp) : Locked_schema.styp list option =
-  match Locked_schema.instantiate_fields decl expected with
-  | Some fields -> Some fields
-  | None ->
-      if decl.Locked_schema.type_args = [] then Some decl.Locked_schema.field_types
-      else None
-
-let rec walk_datum_pattern (st : check_state) (env : var_env)
-    (origin : string * int) (expected : Locked_schema.styp)
-    (term : Syntax.term Syntax.located) : (unit, locked_error) result =
-  let open Syntax in
-  let inference_fallback name arguments =
-    List.fold_left
-      (fun result (index, argument) ->
-        let* () = result in
-        walk_datum_term st env name index argument)
-      (Ok ())
-      (List.mapi (fun index argument -> (index, argument)) arguments)
-  in
-  match term.node with
-  | Variable name ->
-      if String.equal name "_" then Ok ()
-      else (
-        env.bound <- StringSet.add name env.bound;
-        pin_variable st env name (ltyp_of_styp expected) term.span)
-  | Integer_literal _ -> (
-      match expected with
-      | Locked_schema.SInteger -> Ok ()
-      | _ ->
-          Error
-            (err "CLOG-E3010" term.span
-               (Printf.sprintf "integer literal in a datum field of type %s"
-                  (Locked_schema.string_of_styp expected))))
-  | String_literal value -> (
-      let flat =
-        match Locked_schema.flatten_type expected with
-        | `Integer -> "integer"
-        | `String -> "string"
-        | `Named name -> name
-      in
-      match hex_literal_problem flat value with
-      | Some problem -> Error (err "CLOG-E3011" term.span problem)
-      | None -> Ok ())
-  | Atom _ -> Ok ()
-  | Compound { name; arguments = [ _inner ]; _ } when String.equal name.node "pkh" ->
-      (* The `pkh/1` typed constant keeps its pre-library reading
-         everywhere: a validated literal pinning its field by use. *)
-      walk_datum_term st env (fst origin) (snd origin) term
-  | Compound { name; arguments; _ } -> (
-      let found = List.length arguments in
-      match Locked_schema.find_constructor st.schema_env name.node found with
-      | None -> inference_fallback name.node arguments
-      | Some decl -> (
-          match datum_field_types decl expected with
-          | None -> inference_fallback name.node arguments
-          | Some fields ->
-              List.fold_left
-                (fun result (index, (argument, field)) ->
-                  let* () = result in
-                  walk_datum_pattern st env (decl.Locked_schema.ctor_name, index)
-                    field argument)
-                (Ok ())
-                (List.mapi
-                   (fun index pair -> (index, pair))
-                   (List.combine arguments fields))))
-
-let walk_entry_context (st : check_state) (env : var_env)
-    (argument : Syntax.term Syntax.located) :
-    (Locked_schema.purpose, locked_error) result =
-  let open Syntax in
-  let bind_position name typ span =
-    if String.equal name "_" then Ok ()
-    else (
-      env.bound <- StringSet.add name env.bound;
-      pin_variable st env name typ span)
-  in
-  let arity_message (decl : Locked_schema.constructor_decl) found =
-    let arity = List.length decl.Locked_schema.field_types in
-    Printf.sprintf "schema constructor `%s` carries exactly %d field%s (%s %d/%d), found %d"
-      decl.Locked_schema.ctor_name arity
-      (if arity = 1 then "" else "s")
-      decl.Locked_schema.type_head decl.Locked_schema.index arity found
-  in
-  (* A field of a declared shape whose type is opaque here (scalars,
-     integers, undeclared names): a variable position, bound at the
-     declared type. *)
-  let opaque_field_walk shape_name field_no expected field =
-    match field.node with
-    | Variable name -> bind_position name (ltyp_of_styp expected) field.span
-    | _ ->
-        Error
-          (err "CLOG-E3007" field.span
-             (Printf.sprintf "%s field %d (%s) is a variable position" shape_name
-                field_no
-                (Locked_schema.string_of_styp expected)))
-  in
-  (* The datum-option walk for a `maybe(...)` field of a purpose shape. *)
-  let datum_option_walk shape_name field_no element datum_option =
-    match datum_option.node with
-    | Variable "_" -> Ok ()
-    | Variable value ->
-        bind_position value
-          (ltyp_of_styp (Locked_schema.SApp ("maybe", [ element ])))
-          datum_option.span
-    | Atom "nothing" -> (
-        match Locked_schema.find_constructor st.schema_env "nothing" 0 with
-        | Some decl when String.equal decl.Locked_schema.type_head "maybe" -> Ok ()
-        | _ ->
-            Error
-              (err "CLOG-E3007" datum_option.span
-                 "`nothing` is not a declared `maybe` shape in the imported schema modules"))
-    | Atom other ->
-        Error
-          (err "CLOG-E3007" datum_option.span
-             (Printf.sprintf
-                "`%s` is not a locked datum-option constructor: the datum option is `just(datum)`, `nothing`, or an ignored variable (CLG-04)"
-                other))
-    | Compound { name; arguments = [ datum ]; _ } when String.equal name.node "just" -> (
-        match Locked_schema.find_constructor st.schema_env "just" 1 with
-        | Some decl when String.equal decl.Locked_schema.type_head "maybe" -> (
-            match
-              Locked_schema.instantiate_fields decl
-                (Locked_schema.SApp ("maybe", [ element ]))
-            with
-            | Some [ instantiated ] ->
-                walk_datum_pattern st env ("__just__", 0) instantiated datum
-            | _ -> walk_datum_term st env "__just__" 0 datum)
-        | _ ->
-            Error
-              (err "CLOG-E3007" datum_option.span
-                 "`just/1` is not a declared `maybe` shape in the imported schema modules"))
-    | Compound { name; _ } ->
-        Error
-          (err "CLOG-E3007" datum_option.span
-             (Printf.sprintf
-                "`%s` is not a locked datum-option constructor: the datum option is `just(datum)`, `nothing`, or an ignored variable (CLG-04)"
-                name.node))
-    | _ ->
-        Error
-          (err "CLOG-E3007" datum_option.span
-             (Printf.sprintf
-                "%s field %d is a datum option: `just(datum)`, `nothing`, or an ignored variable (CLG-04)"
-                shape_name field_no))
-  in
-  let purpose_walk script_info_ty purpose =
-    match purpose.node with
-    | Variable "_" -> Ok Locked_schema.Purpose_any
-    | Variable value ->
-        let* () = bind_position value (ltyp_of_styp script_info_ty) purpose.span in
-        Ok Locked_schema.Purpose_any
-    | Atom other ->
-        Error
-          (err "CLOG-E3007" purpose.span
-             (Printf.sprintf
-                "bare atom `%s` is not a declared purpose shape: the purpose is one of the declared `script_info` shapes or an ignored variable"
-                other))
-    | Compound { name; arguments; _ } -> (
-        let found = List.length arguments in
-        match Locked_schema.find_constructor st.schema_env name.node found with
-        | Some decl -> (
-            let head_matches =
-              match Locked_schema.head_name script_info_ty with
-              | Some head -> String.equal decl.Locked_schema.type_head head
-              | None -> false
-            in
-            if not head_matches then
-              Error
-                (err "CLOG-E3007" purpose.span
-                   (Printf.sprintf
-                      "schema constructor `%s` is not a purpose shape of type %s"
-                      name.node
-                      (Locked_schema.string_of_styp script_info_ty)))
-            else
-              let fields =
-                match Locked_schema.instantiate_fields decl script_info_ty with
-                | Some fields -> fields
-                | None -> decl.Locked_schema.field_types
-              in
-              let* () =
-                List.fold_left
-                  (fun result (index, (field, expected)) ->
-                    let* () = result in
-                    match Locked_schema.maybe_element expected with
-                    | Some element ->
-                        datum_option_walk decl.Locked_schema.ctor_name (index + 1)
-                          element field
-                    | None ->
-                        opaque_field_walk decl.Locked_schema.ctor_name (index + 1)
-                          expected field)
-                  (Ok ())
-                  (List.mapi
-                     (fun index pair -> (index, pair))
-                     (List.combine arguments fields))
-              in
-              Ok (Locked_schema.Purpose_named decl.Locked_schema.ctor_name))
-        | None -> (
-            match Locked_schema.constructors_named st.schema_env name.node with
-            | decl :: _ ->
-                Error (err "CLOG-E3007" purpose.span (arity_message decl found))
-            | [] ->
-                Error
-                  (err "CLOG-E3007" purpose.span
-                     (Printf.sprintf
-                        "script purpose constructor `%s` is not declared: the purpose is one of the declared `script_info` shapes or an ignored variable"
-                        name.node))))
-    | _ ->
-        Error
-          (err "CLOG-E3007" purpose.span
-             "script_context field 3 is the script purpose: a declared `script_info` shape or an ignored variable")
-  in
-  match argument.node with
-  | Variable name ->
-      (* `main(_).` — the validator ignores its context. A named variable
-         binds the whole context so helpers can carry it; either way the
-         clause runs for no purpose and its body may not call a context
-         relation. *)
-      let* () =
-        if String.equal name "_" then Ok ()
-        else (
-          env.bound <- StringSet.add name env.bound;
-          pin_variable st env name (named "script_context") argument.span)
-      in
-      Ok Locked_schema.Purpose_none
-  | Compound { name; arguments; _ } when String.equal name.node "script_context" -> (
-      let found = List.length arguments in
-      match Locked_schema.find_constructor st.schema_env "script_context" found with
-      | None -> (
-          match Locked_schema.constructors_named st.schema_env "script_context" with
-          | decl :: _ ->
-              Error (err "CLOG-E3007" argument.span (arity_message decl found))
-          | [] ->
-              Error
-                (err "CLOG-E3007" argument.span
-                   "`script_context` is not a declared schema constructor in the imported modules"))
-      | Some decl -> (
-          let fields =
-            match
-              Locked_schema.instantiate_fields decl
-                (Locked_schema.SNamed decl.Locked_schema.type_head)
-            with
-            | Some fields -> fields
-            | None -> decl.Locked_schema.field_types
-          in
-          match (arguments, fields) with
-          | [ tx_info; redeemer; purpose ], [ tx_ty; redeemer_ty; script_info_ty ] ->
-              let* () = opaque_field_walk "script_context" 1 tx_ty tx_info in
-              let* () = opaque_field_walk "script_context" 2 redeemer_ty redeemer in
-              purpose_walk script_info_ty purpose
-          | _ ->
-              (* find_constructor matched the arity, so both lists have
-                 [found] elements; unreachable. *)
-              assert false))
-  | _ ->
-      Error
-        (err "CLOG-E3007" argument.span
-           "the exported validator's head argument must be a `script_context(...)` application or `_` (CLG-04)")
-
 (* {2 Goal walk} *)
-
-(* EP-F1 M1: the entry clause states its purpose by its head shape; an
-   imported (context) relation whose purpose requirement the clause's
-   purpose does not allow is a located refusal. Helper bodies carry no
-   purpose ([None]): they are checked purpose-agnostic. *)
-let check_purpose_allows (purpose : Locked_schema.purpose option)
-    (atom : Syntax.atom Syntax.located) : (unit, locked_error) result =
-  let open Syntax in
-  let name = atom.node.predicate.node in
-  let arity = List.length atom.node.arguments in
-  match purpose with
-  | None -> Ok ()
-  | Some current ->
-      let requirement = Locked_schema.purpose_requirement_of_relation name in
-      if Locked_schema.purpose_allows current requirement then Ok ()
-      else
-        let purpose_name = function
-          | Locked_schema.Purpose_none -> "no purpose (the head ignores its context)"
-          | Locked_schema.Purpose_any -> "any purpose (the head leaves its purpose open)"
-          | Locked_schema.Purpose_named shape -> Printf.sprintf "the `%s` purpose" shape
-        in
-        let requirement_name = function
-          | Locked_schema.Req_any -> "any purpose"
-          | Locked_schema.Req_named -> "a narrowed purpose"
-          | Locked_schema.Req_specific shape -> Printf.sprintf "the `%s` purpose" shape
-        in
-        Error
-          (err "CLOG-E3101" atom.span
-             (Printf.sprintf
-                "relation `%s/%d` requires %s, but this clause runs for %s"
-                name arity (requirement_name requirement)
-                (purpose_name current)))
 
 let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.located)
     (purpose : Locked_schema.purpose option)
@@ -1316,7 +782,7 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
     let* () =
       match imported_signature st name with
       | None -> Ok ()
-      | Some _ -> check_purpose_allows purpose atom
+      | Some _ -> Locked_heads.check_purpose_allows purpose atom
     in
     let check_arguments declared =
       List.fold_left
@@ -1349,7 +815,7 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
               | _ ->
                   let* () =
                     if expected = None then Ok ()
-                    else pin_variable st env var typ argument.span
+                    else pin_variable st.schema env var typ argument.span
                   in
                   if mode = LOut then env.bound <- StringSet.add var env.bound;
                   Ok ())
@@ -1594,7 +1060,7 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
                         "sum value `%s` was pinned to %s by the counted relation; the sum aggregates integers (CLG-11)"
                         value_name (string_of_ltyp typ)))
             | None ->
-                ignore (pin_variable st child_env value_name LInteger value.span);
+                ignore (pin_variable st.schema child_env value_name LInteger value.span);
                 Ok ())
         | _ -> Ok ())
     | None -> Ok ()
@@ -1617,7 +1083,7 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
                 inner_name inner_arity))
     | _ -> Ok ()
   in
-  let* () = pin_variable st env result_name LInteger aggregate.result.span in
+  let* () = pin_variable st.schema env result_name LInteger aggregate.result.span in
   env.bound <- StringSet.add result_name env.bound;
   Ok ()
 
@@ -2388,7 +1854,7 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
                           bound = StringSet.empty;
                         }
                       in
-                      let* purpose = walk_entry_context st env argument in
+                      let* purpose = Locked_heads.walk_entry_context ~schema_env:st.schema_env ~schema:st.schema env argument in
                       check_clause_body st env StringSet.empty clause (Some purpose)
                         all_calls all_aggregates
                   | _ ->

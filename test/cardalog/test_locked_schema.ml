@@ -7,6 +7,7 @@
 open OUnit2
 
 module LS = Cabol_cardalog.Locked_surface
+module LC = Cabol_cardalog.Locked_core
 module S = Cabol_cardalog.Syntax
 
 let check_ok ?(filename = "epf1-schema.clog") source =
@@ -20,9 +21,9 @@ let expect_refusal ?(filename = "epf1-schema.clog") code line column source =
   | Ok _summary ->
       assert_failure (Printf.sprintf "expected %s refusal, got acceptance" code)
   | Error error ->
-      assert_equal ~msg:"refusal code" code error.LS.code;
-      assert_equal ~msg:"refusal line" line error.LS.span.S.start_pos.S.line;
-      assert_equal ~msg:"refusal column" column error.LS.span.S.start_pos.S.column;
+      assert_equal ~msg:"refusal code" code error.LC.code;
+      assert_equal ~msg:"refusal line" line error.LC.span.S.start_pos.S.line;
+      assert_equal ~msg:"refusal column" column error.LC.span.S.start_pos.S.column;
       error
 
 let skeleton entry =
@@ -51,7 +52,7 @@ main(_) :-
   in
   let error = expect_refusal "CLOG-E3101" 9 5 source in
   assert_bool "names the relation"
-    (try ignore (Str.search_forward (Str.regexp_string "tx_signer/2") error.LS.message 0); true
+    (try ignore (Str.search_forward (Str.regexp_string "tx_signer/2") error.LC.message 0); true
      with Not_found -> false)
 
 let test_purpose_any_variable_checks _ =
@@ -152,8 +153,8 @@ claim(script_context(TxInfo, _Redeemer, spending_script(_Ref, nothing))) :-
   let error = expect_refusal "CLOG-E3101" 9 5 source in
   assert_bool "names both purposes"
     (try
-       ignore (Str.search_forward (Str.regexp_string "minting_script") error.LS.message 0);
-       ignore (Str.search_forward (Str.regexp_string "spending_script") error.LS.message 0);
+       ignore (Str.search_forward (Str.regexp_string "minting_script") error.LC.message 0);
+       ignore (Str.search_forward (Str.regexp_string "spending_script") error.LC.message 0);
        true
      with Not_found -> false)
 
@@ -405,8 +406,8 @@ let test_broken_sibling_is_a_located_check_error _ =
       match LS.check_program ~filename:importing source with
       | Ok _ -> assert_failure "broken sibling must refuse"
       | Error error ->
-          assert_equal ~msg:"schema refusal code" "CLOG-E3100" error.LS.code;
-          assert_equal ~msg:"schema refusal kind" `Checked error.LS.kind)
+          assert_equal ~msg:"schema refusal code" "CLOG-E3100" error.LC.code;
+          assert_equal ~msg:"schema refusal kind" `Checked error.LC.kind)
 
 (* {1 Imported relations from the library} *)
 

@@ -1,0 +1,192 @@
+(* EP-F1 M1 — shared foundation of the locked checker, moved out of
+   [Locked_surface] so that module does not grow: errors, the checker's
+   nominal types, the variable/pinning environments, and the
+   schema-signature converters. [Locked_heads] and [Locked_surface] both
+   build on this. *)
+
+module StringSet = Set.Make (String)
+
+type lmode = LIn | LOut
+type ldet = LDet | LSemidet | LMulti | LNondet
+type ltyp = LInteger | LString | LNamed of string
+
+type error_kind = [ `Parse | `Checked ]
+
+type locked_error = {
+  code : string;
+  span : Syntax.span;
+  message : string;
+  kind : error_kind;
+}
+
+let format_error (e : locked_error) =
+  Printf.sprintf "%s: %s: %s" e.code (Syntax.string_of_span e.span) e.message
+
+let string_of_error = format_error
+
+let err ?(kind : error_kind = `Checked) code span message = { code; span; message; kind }
+
+let string_of_ltyp = function
+  | LInteger -> "integer"
+  | LString -> "string"
+  | LNamed name -> name
+
+let string_of_lmode = function LIn -> "in" | LOut -> "out"
+
+let ltyp_equal left right =
+  match (left, right) with
+  | LInteger, LInteger | LString, LString -> true
+  | LNamed a, LNamed b -> String.equal a b
+  | _ -> false
+
+let named name = LNamed name
+
+type signature = { sargs : (ltyp * lmode) list; sdet : ldet }
+
+let ltyp_of_flattened = function
+  | `Integer -> LInteger
+  | `String -> LString
+  | `Named name -> LNamed name
+
+let ltyp_of_styp styp = ltyp_of_flattened (Locked_schema.flatten_type styp)
+
+let lmode_of_schema = function
+  | Locked_schema.LIn -> LIn
+  | Locked_schema.LOut -> LOut
+
+let ldet_of_schema = function
+  | Locked_schema.LDet -> LDet
+  | Locked_schema.LSemidet -> LSemidet
+  | Locked_schema.LMulti -> LMulti
+  | Locked_schema.LNondet -> LNondet
+
+let signature_of_schema (signature : Locked_schema.relation_sig) : signature =
+  { sargs =
+      List.map
+        (fun (typ, mode) -> (ltyp_of_styp typ, lmode_of_schema mode))
+        signature.Locked_schema.rargs;
+    sdet = ldet_of_schema signature.Locked_schema.rdet;
+  }
+
+let is_lower_name s =
+  let length = String.length s in
+  let rec scan index =
+    if index = length then true
+    else if s.[index] = '_' then
+      index > 0 && index + 1 < length && s.[index + 1] <> '_' && scan (index + 1)
+    else
+      ((s.[index] >= 'a' && s.[index] <= 'z') || (s.[index] >= '0' && s.[index] <= '9'))
+      && scan (index + 1)
+  in
+  length > 0 && s.[0] >= 'a' && s.[0] <= 'z' && scan 1
+
+let is_variable_name s =
+  String.length s > 0 && ((s.[0] >= 'A' && s.[0] <= 'Z') || s.[0] = '_')
+
+let is_hex_string s =
+  String.for_all (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false) s
+
+let hex_literal_problem type_name value =
+  match type_name with
+  | "payment_key_hash" | "currency_symbol" | "script_hash" ->
+      if String.length value = 56 && is_hex_string value then None
+      else
+        Some
+          (Printf.sprintf
+             "quoted %s literal must be exactly 56 hexadecimal characters (28 bytes)"
+             type_name)
+  | "token_name" ->
+      if String.length value <= 64 && String.length value mod 2 = 0 && is_hex_string value
+      then None
+      else
+        Some "quoted token_name literal must be 0-64 even-length hexadecimal characters"
+  | _ -> None
+
+type field_origin =
+  | Datum_field of (string * int)
+  | Relation_param of (string * int)
+
+type var_env = {
+  var_types : (string, ltyp) Hashtbl.t;
+  var_origins : (string, field_origin) Hashtbl.t;
+  mutable bound : StringSet.t;
+}
+
+type schema_state = {
+  datum_fields : (string * int, ltyp * Syntax.span) Hashtbl.t;
+  relation_params : (string * int, ltyp * Syntax.span) Hashtbl.t;
+}
+
+let pin_variable (schema : schema_state) (env : var_env) name typ span :
+    (unit, locked_error) result =
+  match Hashtbl.find_opt env.var_types name with
+  | Some previous when ltyp_equal previous typ -> Ok ()
+  | Some previous ->
+      Error
+        (err "CLOG-E3010" span
+           (Printf.sprintf "variable `%s` was previously used as %s and is used as %s here"
+              name (string_of_ltyp previous) (string_of_ltyp typ)))
+  | None ->
+      Hashtbl.replace env.var_types name typ;
+      (match Hashtbl.find_opt env.var_origins name with
+       | None -> Ok ()
+       | Some (Datum_field (constructor, position)) -> (
+           let key = (constructor, position) in
+           match Hashtbl.find_opt schema.datum_fields key with
+           | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
+               Error
+                 (err "CLOG-E3010" span
+                    (Printf.sprintf
+                       "datum field %d of constructor `%s` was pinned to type %s at %s and is used as %s here"
+                       (position + 1) constructor (string_of_ltyp pinned)
+                       (Syntax.string_of_span pinned_span)
+                       (string_of_ltyp typ)))
+           | Some _ -> Ok ()
+           | None ->
+               Hashtbl.replace schema.datum_fields key (typ, span);
+               Ok ())
+       | Some (Relation_param (relation, position)) -> (
+           let key = (relation, position) in
+           match Hashtbl.find_opt schema.relation_params key with
+           | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
+               Error
+                 (err "CLOG-E3010" span
+                    (Printf.sprintf
+                       "relation `%s` argument %d was pinned to type %s at %s and is used as %s here"
+                       relation (position + 1) (string_of_ltyp pinned)
+                       (Syntax.string_of_span pinned_span)
+                       (string_of_ltyp typ)))
+           | Some _ -> Ok ()
+           | None ->
+               Hashtbl.replace schema.relation_params key (typ, span);
+               Ok ()))
+
+let pin_datum_field (schema : schema_state) key typ span : (unit, locked_error) result =
+  match Hashtbl.find_opt schema.datum_fields key with
+  | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
+      let constructor, position = key in
+      Error
+        (err "CLOG-E3010" span
+           (Printf.sprintf
+              "datum field %d of constructor `%s` was pinned to type %s at %s and is used as %s here"
+              (position + 1) constructor (string_of_ltyp pinned)
+              (Syntax.string_of_span pinned_span)
+              (string_of_ltyp typ)))
+  | Some _ -> Ok ()
+  | None ->
+      Hashtbl.replace schema.datum_fields key (typ, span);
+      Ok ()
+
+let pkh_literal_type (argument : Syntax.term Syntax.located) : (ltyp, locked_error) result =
+  let open Syntax in
+  match argument.node with
+  | Atom value ->
+      if String.length value = 56 && is_hex_string value then Ok (named "payment_key_hash")
+      else
+        Error
+          (err "CLOG-E3011" argument.span
+             "pkh/1 constant must carry exactly 56 hexadecimal characters (28 bytes, LD-D4)")
+  | _ ->
+      Error
+        (err "CLOG-E3011" argument.span
+           "pkh/1 takes a single quoted 56-hex payment-key literal (CLG-10)")

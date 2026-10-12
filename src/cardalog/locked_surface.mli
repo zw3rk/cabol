@@ -3,14 +3,10 @@
    sources whose first statement is the locked `:- module(` directive take
    this reader; every other program keeps its pre-existing route. *)
 
-type error_kind = [ `Parse | `Checked ]
+(* EP-F1 M1: the error type moved to [Locked_core] with the head walks. *)
+type error_kind = Locked_core.error_kind
 
-type locked_error = {
-  code : string;
-  span : Syntax.span;
-  message : string;
-  kind : error_kind;
-}
+type locked_error = Locked_core.locked_error
 
 val format_error : locked_error -> string
 val string_of_error : locked_error -> string

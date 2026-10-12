@@ -19,6 +19,7 @@
 
 open OUnit2
 module LS = Cabol_cardalog.Locked_surface
+module LC = Cabol_cardalog.Locked_core
 module S = Cabol_cardalog.Syntax
 module Tooling = Cabol_cardalog.Cardalog_tooling
 
@@ -80,20 +81,20 @@ let expect_refusal ?(filename = "qr-locked.clog") code line column source =
   | Ok _summary ->
       assert_failure (Printf.sprintf "expected %s refusal, got acceptance" code)
   | Error error ->
-      assert_equal ~msg:"refusal code" code error.LS.code;
-      assert_equal ~msg:"refusal line" line error.LS.span.S.start_pos.S.line;
-      assert_equal ~msg:"refusal column" column error.LS.span.S.start_pos.S.column;
-      assert_equal ~msg:"refusal filename" filename error.LS.span.S.start_pos.S.filename;
+      assert_equal ~msg:"refusal code" code error.LC.code;
+      assert_equal ~msg:"refusal line" line error.LC.span.S.start_pos.S.line;
+      assert_equal ~msg:"refusal column" column error.LC.span.S.start_pos.S.column;
+      assert_equal ~msg:"refusal filename" filename error.LC.span.S.start_pos.S.filename;
       error
 
 let expect_parse_refusal ?(filename = "qr-locked.clog") line column source =
   match LS.check_program ~filename source with
   | Ok _summary -> assert_failure "expected a parse-shape refusal, got acceptance"
   | Error error ->
-      assert_equal ~msg:"parse refusal code" "CLOG-LC2-E-PARSE" error.LS.code;
-      assert_equal ~msg:"parse refusal kind" `Parse error.LS.kind;
-      assert_equal ~msg:"parse refusal line" line error.LS.span.S.start_pos.S.line;
-      assert_equal ~msg:"parse refusal column" column error.LS.span.S.start_pos.S.column;
+      assert_equal ~msg:"parse refusal code" "CLOG-LC2-E-PARSE" error.LC.code;
+      assert_equal ~msg:"parse refusal kind" `Parse error.LC.kind;
+      assert_equal ~msg:"parse refusal line" line error.LC.span.S.start_pos.S.line;
+      assert_equal ~msg:"parse refusal column" column error.LC.span.S.start_pos.S.column;
       error
 
 (* {1 Skeleton gate} *)
@@ -374,7 +375,7 @@ claim(script_context(TxInfo, _Redeemer)) :-
   assert_bool "names the schema constructor"
     (try
        ignore
-         (Str.search_forward (Str.regexp_string "script_context") error.LS.message 0);
+         (Str.search_forward (Str.regexp_string "script_context") error.LC.message 0);
        true
      with Not_found -> false)
 
@@ -454,7 +455,7 @@ claim(
   in
   let error = expect_refusal "CLOG-E3009" 13 17 source in
   assert_bool "names the unbound variable"
-    (try ignore (Str.search_forward (Str.regexp_string "From") error.LS.message 0); true
+    (try ignore (Str.search_forward (Str.regexp_string "From") error.LC.message 0); true
      with Not_found -> false)
 
 let test_declared_in_called_unbound _ =
@@ -533,7 +534,7 @@ claim(
   let error = expect_parse_refusal 7 4 source in
   assert_bool "names the unknown directive"
     (try
-       ignore (Str.search_forward (Str.regexp_string "unknown directive") error.LS.message 0);
+       ignore (Str.search_forward (Str.regexp_string "unknown directive") error.LC.message 0);
        true
      with Not_found -> false)
 
@@ -551,10 +552,10 @@ claim(
   match LS.check_program ~filename:"neg.clog" source with
   | Ok _ -> assert_failure "negation must refuse"
   | Error error ->
-      assert_equal "CLOG-LC2-E-PARSE" error.LS.code;
+      assert_equal "CLOG-LC2-E-PARSE" error.LC.code;
       assert_bool "explains the CLG-15 posture"
         (try
-           ignore (Str.search_forward (Str.regexp_string "locked module surface") error.LS.message 0);
+           ignore (Str.search_forward (Str.regexp_string "locked module surface") error.LC.message 0);
            true
          with Not_found -> false)
 
@@ -607,7 +608,7 @@ claim(
   | Ok _ -> assert_failure "arithmetic must refuse on the locked route"
   | Error error ->
       assert_bool "names the arithmetic builtin"
-        (try ignore (Str.search_forward (Str.regexp_string "arithmetic evaluation") error.LS.message 0); true
+        (try ignore (Str.search_forward (Str.regexp_string "arithmetic evaluation") error.LC.message 0); true
          with Not_found -> false)
 
 let test_recursion_refused_located _ =
