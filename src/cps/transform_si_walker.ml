@@ -156,10 +156,22 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
         (Printf.sprintf "S-02A: invalid %s %s optional tag" purpose_name
            d.name)
     in
+    (* Nothing is exactly [Constr 1 []]: a Constr 1 that carries fields
+       is malformed Maybe data and rejects before the procedure. *)
+    let nothing_value =
+      let empty_var = fresh_var "v3_siopt_nothing_empty" in
+      bind_primop PNullList [ TVar maybe_fields_var ] empty_var
+        (TIf
+           ( TVar empty_var,
+             TVar field_var,
+             TError
+               (Printf.sprintf "S-02A: invalid %s Nothing arity"
+                  purpose_name) ))
+    in
     let value_if =
       TIf
         ( TVar is_nothing,
-          TVar field_var,
+          nothing_value,
           TIf (TVar is_just, just_value, maybe_error) )
     in
     let flag_if =

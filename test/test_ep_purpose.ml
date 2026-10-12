@@ -1105,6 +1105,35 @@ let test_c1_unresolved_qualification_is_error _ =
       "TX-ID OF TX-INFO OF SCRIPT-CONTEXT";
       "TX-ID OF SPENDING-REF OF VESTING-DATUM" ]
 
+(** C-4: Nothing is exactly [Constr 1 []]. *)
+let test_c4_malformed_nothing_rejects _ =
+  let fc01 = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
+  let inverted =
+    compile_cli ~label:"fc01-inverted"
+      (replace_all (fc01_spending_src ())
+         "REJECT BECAUSE \"SPENDING DATUM IS REQUIRED\"" "ACCEPT")
+  in
+  let base = spending_base_ctx () in
+  let with_maybe maybe =
+    match base with
+    | U.Constr (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; _ ]) ]) ->
+        U.Constr (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; maybe ]) ])
+    | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
+  in
+  (* Well-formed Nothing reaches the ELSE branch: the inverted ELSE
+     accepts, the fixture rejects. *)
+  assert_accept ~label:"nothing, ELSE accepts" inverted
+    (with_maybe (U.Constr (Z.one, [])));
+  assert_reject ~label:"nothing, ELSE rejects" fc01
+    (with_maybe (U.Constr (Z.one, [])));
+  (* Malformed Nothing (a field on Constr 1) rejects before the
+     procedure, so even the accepting ELSE cannot run. *)
+  assert_reject ~label:"nothing+1" inverted
+    (with_maybe (U.Constr (Z.one, [ U.I Z.zero ])));
+  assert_reject ~label:"nothing+2" inverted
+    (with_maybe (U.Constr (Z.one, [ U.I Z.zero; U.I Z.zero ])));
+  assert_accept ~label:"just still accepted" fc01 base
+
 let suite =
   "EP-CABOL purpose"
   >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
@@ -1140,6 +1169,7 @@ let suite =
          "m4-fc01-wrong-datum-tag-rejects" >:: test_m4_fc01_wrong_datum_tag_rejects;
          "m4-cu201-symbol-twin" >:: test_m4_cu201_symbol_twin;
          "c2-untagged-payload-read" >:: test_c2_untagged_payload_read;
+         "c4-malformed-nothing" >:: test_c4_malformed_nothing_rejects;
          "c1-qualified-leaf-reads" >:: test_c1_qualified_leaf_reads;
          "c1-unresolved-qualification" >::
            test_c1_unresolved_qualification_is_error ]
