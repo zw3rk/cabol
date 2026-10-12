@@ -2,7 +2,7 @@
 
 Stage R4 wave 1 (goal SS0.4; the design dossier is BINDING:
 `lode/language-family/residual-closure-2026-10-05/R4-parameterization-design/DESIGN-REVIEW.md`
-SS3(iv) + SS4 items 3-4; the shared law SUB-PARM-1 is committed in
+SS3(iv) + SS4 items 3-4; the shared law SUB-PARAM-1 is committed in
 STYLE-GUIDE.md). Worktree
 `/Users/angerman/Projects/zw3rk/cabol-r4p1k-res01`, branch
 `family/r4p1k-res01`; branched from the controller HEAD at dispatch.
@@ -16,7 +16,7 @@ exposure is THIS wave's to wire per the P0 realignment):
 
 - Spell parameters per the dossier sketch: parameter block (untyped or constrType names) per the dossier sketch. The spelling
   DECLARES leading binders (names in declaration order); values come
-  ONLY from the deployment sidecar at compile time (SUB-PARM-1).
+  ONLY from the deployment sidecar at compile time (SUB-PARAM-1).
 - Wire the seam: the frontend's compile invocation accepts the sidecar
   flag, threads Backend_config.script_params, and the applied instance
   + envelope (script_params_info) flow per P0.
@@ -37,7 +37,7 @@ byte-stable compile); failure-set gate (--force; 17 base, 0 NEW);
 pinned-test changes only as disclosed capability flips; serialized
 builds; REGISTER PROPOSAL drafted KRD-29 (verify the number is free at
 your fork; siblings may race — controller assigns finals) citing
-SUB-PARM-1.
+SUB-PARAM-1.
 
 ## ACL (write only)
 

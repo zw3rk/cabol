@@ -27,11 +27,11 @@ const CTRL = "/Users/angerman/Projects/zw3rk/cabol";
 const CAMP = "lode/language-family/residual-closure-2026-10-05";
 
 const LANES: LaneSpec[] = [
-  { id: "R4P1C", slug: "r4p1c", mission: "cabol parameter spelling (CBL-41 sketch) on the SUB-PARM-1 seam", wo: "WO-R4P1C.md" },
-  { id: "R4P1P", slug: "r4p1p", mission: "pascard parameter spelling (PAS-26 sketch) on the SUB-PARM-1 seam", wo: "WO-R4P1P.md" },
-  { id: "R4P1A", slug: "r4p1a", mission: "adabasic parameter spelling (ABA-35 sketch) on the SUB-PARM-1 seam", wo: "WO-R4P1A.md" },
-  { id: "R4P1K", slug: "r4p1k", mission: "karda parameter spelling (KRD-29 sketch) on the SUB-PARM-1 seam", wo: "WO-R4P1K.md" },
-  { id: "R4P1L", slug: "r4p1l", mission: "cardalog parameter spelling (CLG-28 sketch) on the SUB-PARM-1 seam", wo: "WO-R4P1L.md" },
+  { id: "R4P1C", slug: "r4p1c", mission: "cabol parameter spelling (CBL-41 sketch) on the SUB-PARAM-1 seam", wo: "WO-R4P1C.md" },
+  { id: "R4P1P", slug: "r4p1p", mission: "pascard parameter spelling (PAS-26 sketch) on the SUB-PARAM-1 seam", wo: "WO-R4P1P.md" },
+  { id: "R4P1A", slug: "r4p1a", mission: "adabasic parameter spelling (ABA-35 sketch) on the SUB-PARAM-1 seam", wo: "WO-R4P1A.md" },
+  { id: "R4P1K", slug: "r4p1k", mission: "karda parameter spelling (KRD-29 sketch) on the SUB-PARAM-1 seam", wo: "WO-R4P1K.md" },
+  { id: "R4P1L", slug: "r4p1l", mission: "cardalog parameter spelling (CLG-28 sketch) on the SUB-PARAM-1 seam", wo: "WO-R4P1L.md" },
 ];
 
 function worktreeOf(lane: LaneSpec): string {
@@ -43,12 +43,12 @@ function promptFor(lane: LaneSpec): string {
   return [
     `You are the implementation worker for lane ${lane.id} (${lane.mission}) of the CABOL family residual-closure campaign, stage R4-P1 (the parameter spellings).`,
     ``,
-    `Work exclusively inside your isolated worktree: ${wt} (branch family/${lane.slug}-res01, branched from the controller HEAD at dispatch (>= the R2-exit; includes your work order) and direnv-allowed).`,
+    `Work exclusively inside your isolated worktree: ${wt} (branch family/${lane.slug}-res01, branched from the controller HEAD at dispatch (>= the R4-P0 merge; includes your work order) and direnv-allowed).`,
     `The controller repository at ${CTRL} is READ-ONLY for you (read for reference; never write there).`,
     ``,
     `Read first, in order, inside your worktree:`,
     `1. ${CAMP}/work-orders/COMMON-LAWS.md — binding lane laws (build discipline, fixture pins — note the route baseline: all five locked fixtures PASS their routes at this base, additive-only, commits, report contract). The R1 terminal-state success law applies to capability rows only if your work order names rows.`,
-    `2. ${CAMP}/work-orders/${lane.wo} — your work order: mission, the SUB-PARM-1 shared law (sidecar-only values, applied-instance-only deployable, hash-after-apply, DATA-ONLY channel, FAM-2 unchanged), the dossier sketch, method constraints, ACL, definition of done.`,
+    `2. ${CAMP}/work-orders/${lane.wo} — your work order: mission, the SUB-PARAM-1 shared law (sidecar-only values, applied-instance-only deployable, hash-after-apply, DATA-ONLY channel, FAM-2 unchanged), the dossier sketch, method constraints, ACL, definition of done.`,
     `3. The R1/R2 lane reports and register rows your WO names (its Ground truth list; sections/<lang>.md is controller-owned — propose, never edit).`,
     ``,
     `Discipline: root-cause first (quote the refusing code path file:line in your report); value-level tests for any lowered form (concrete-case semantics through the compiler, never structural smoke); located diagnostics for new refusals; serialized builds (DUNE_CACHE=enabled direnv exec . dune build -j 1; dune test -j 1); the full-suite failure-set gate vs ${CAMP}/base-test-failures.txt (17 signatures, no NEW, one rerun discriminates flakes — use --force, cached green runs mask breaks); the fixture pin check before and after (bytes AND five route exits unchanged); the language route sweep (0 REGRESS); small well-described commits (no attribution trailers, never push); the report at ${CAMP}/lanes/${lane.id}-REPORT.md committed on your branch with the REGISTER PROPOSAL (no coverage rows are owned this wave — a dispositions file is N/A).`,
@@ -94,7 +94,7 @@ for (const lane of LANES) {
   }
   if (head.stdout.trim() !== base.stdout.trim()) {
     return {
-      conclusion: `Aborted before dispatch: worktree for lane ${lane.id} is not at the controller HEAD (lane ${head.stdout.trim().slice(0, 12)} vs controller ${base.stdout.trim().slice(0, 12)}) — fork the R3 worktrees from the current controller HEAD (which includes the R3 work orders) before dispatching.`,
+      conclusion: `Aborted before dispatch: worktree for lane ${lane.id} is not at the controller HEAD (lane ${head.stdout.trim().slice(0, 12)} vs controller ${base.stdout.trim().slice(0, 12)}) — fork the R4-P1 worktrees from the current controller HEAD (which includes the R4-P1 work orders) before dispatching.`,
       lanes: [], verified: [], notCovered: ["no lanes were dispatched"],
     };
   }
@@ -128,7 +128,7 @@ const settled = await Promise.allSettled(
   }),
 );
 
-phase("Verify controller-repo integrity and publish the R3 batch summary");
+phase("Verify controller-repo integrity and publish the R4-P1 batch summary");
 
 const ctrlStatusAfter = await world.run("git", ["-C", CTRL, "status", "--porcelain"]);
 const ctrlUntouched =
@@ -161,7 +161,7 @@ await artifact.markdown(
     "",
     `Per-lane reports: \`${CAMP}/lanes/\` on each branch. Reviews (GLM-5.3, fresh context) dispatch separately before any merge.`,
   ].join("\n"),
-  { title: "R4-P1 authoring batch summary", description: "Five Flash parameter-spelling lanes across the five languages on the SUB-PARM-1 seam.",
+  { title: "R4-P1 authoring batch summary", description: "Five Flash parameter-spelling lanes across the five languages on the SUB-PARAM-1 seam.",
   },
 );
 
