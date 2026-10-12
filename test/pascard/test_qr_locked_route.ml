@@ -312,6 +312,75 @@ let test_locked_fixture_parses _test_ctxt =
      in
      String.equal expected stdout)
 
+(* P-2: [parse] agrees with [check] on the locked surface. *)
+let p2_timelock = {|program TimeLock;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1790000000));
+  accept
+end.
+|}
+
+let p2_procedure = {|program FamilyVestingClaim;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+
+procedure Policy;
+begin
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+end;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+
+  Policy;
+  accept
+end.
+|}
+
+let p2_gate = {|program Gate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  S: PlutusV3.MintingScript;
+begin
+  S :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  if StartsAtOrAfter(ctx.TxInfo.Validity, 1790000000) then accept else reject
+end.
+|}
+
+let test_parse_agrees_with_check _test_ctxt =
+  ignore (assert_parses_exit_0 ~label:"P-2 timelock" p2_timelock);
+  ignore (assert_parses_exit_0 ~label:"P-2 procedure" p2_procedure);
+  ignore (assert_parses_exit_0 ~label:"P-2 gate" p2_gate)
+
+let test_parse_locked_syntax_error_located _test_ctxt =
+  with_temp_source ~prefix:"qr_locked_bad"
+    "program T;\nuses PlutusV3;\nplutus v3\nparams ctx: PlutusV3.ScriptContext;\nbegin\n  accept\nend.\n"
+    (fun path ->
+      let status, _stdout, stderr = cli_parse path in
+      assert_equal ~msg:"locked syntax error: exit" 1 status;
+      assert_bool
+        ("PASC-EP-E002 expected: " ^ String.escaped stderr)
+        (let sub = "PASC-EP-E002" in
+         let n = String.length sub and m = String.length stderr in
+         let rec go i = i + n <= m && (String.sub stderr i n = sub || go (i + 1)) in
+         go 0))
+
 let test_locked_header_shell _test_ctxt =
   ignore (assert_parses_exit_0 ~label:"locked header shell" locked_header_shell)
 
@@ -389,8 +458,10 @@ let test_spot_bad_context_operand _test_ctxt =
 
 let test_spot_as_type_mismatch _test_ctxt =
   (* the assignment target starts line 8 at column 3 ('  SpendScript'). *)
+  (* P-4: a single cast naming no purpose now routes to the locked
+     compiler; same location, code PASC-EP-E006 (was PASC-E2321). *)
   assert_located_error ~label:"as-type mismatch" ~line:8 ~col:3
-    ~code:"PASC-E2321" spot_as_type_mismatch
+    ~code:"PASC-EP-E006" spot_as_type_mismatch
 
 let test_route_register_regression _test_ctxt =
   List.iter
@@ -426,6 +497,10 @@ let () =
   run_test_tt_main
     ("qr-locked-route" >::: [
          "locked fixture parses exit 0" >:: test_locked_fixture_parses;
+         "P-2: parse agrees with check on locked sources"
+         >:: test_parse_agrees_with_check;
+         "P-2: locked syntax error is a located PASC-EP-E002"
+         >:: test_parse_locked_syntax_error_located;
          "locked header trio parses" >:: test_locked_header_shell;
          "typed var section + downcast assignments parse"
          >:: test_locked_vars_and_assignments;

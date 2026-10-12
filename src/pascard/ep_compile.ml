@@ -48,16 +48,6 @@ let is_locked_surface (src : string) : bool =
             String.equal (String.lowercase_ascii seg)
               (String.lowercase_ascii ctx)
       in
-      let is_purpose_case seg =
-        match embedded with
-        | None -> false
-        | Some (_, cases) ->
-            List.exists
-              (fun c ->
-                String.equal (String.lowercase_ascii seg)
-                  (String.lowercase_ascii c))
-              cases
-      in
       let has_params_context =
         (* params <name> : <dotted>.<member> ; *)
         let rec go = function
@@ -69,26 +59,6 @@ let is_locked_surface (src : string) : bool =
                 | _ -> false
               in
               dotted rest || go rest
-          | _ :: rest -> go rest
-          | [] -> false
-        in
-        go kinds
-      in
-      (* A cast naming a purpose case: [as ….<Case>]. *)
-      let has_known_purpose_cast =
-        let rec dotted_last = function
-          | Ep_lex.K_ident seg :: Ep_lex.K_dot :: tail -> (
-              match dotted_last tail with
-              | None -> Some seg
-              | Some _ as found -> found)
-          | Ep_lex.K_ident seg :: _ -> Some seg
-          | _ -> None
-        in
-        let rec go = function
-          | Ep_lex.K_as :: rest -> (
-              match dotted_last rest with
-              | Some seg when is_purpose_case seg -> true
-              | _ -> go rest)
           | _ :: rest -> go rest
           | [] -> false
         in
@@ -114,19 +84,18 @@ let is_locked_surface (src : string) : bool =
       let has_purpose = List.mem Ep_lex.K_purpose kinds in
       let has_with = List.mem Ep_lex.K_with kinds in
       let legacy_markers = has_oldtype || has_purpose || has_with in
+      (* P-4: [uses] plus a context [params] with no legacy marker is the
+         locked surface whatever the number of casts; the checker
+         refuses a datum read that lacks its purpose cast. *)
       let locked_or_named =
         has_uses && has_params_context
-        && (as_count >= 2 || has_known_purpose_cast)
         && not legacy_markers
       in
       let r1 =
         has_plutus && (not has_params) && (not has_uses) && as_count = 0
         && not legacy_markers
       in
-      let r2 =
-        has_uses && has_params_context && as_count = 0 && not legacy_markers
-      in
-      locked_or_named || r1 || r2)
+      locked_or_named || r1)
 
 (* --- Diagnostics. --- *)
 
@@ -187,6 +156,16 @@ let expansion_predicates ?unit_dir (prog : Ep_syntax.program) : string list =
               with
               | None -> embedded ()
               | Some (_, env) -> Ep_units.routine_names env)))
+
+(* Syntax-only parse for [pascard parse] on the locked surface. *)
+let parse_source ~filename (src : string) :
+    (Ep_syntax.program, Diag.t list) result =
+  match Ep_lex.tokenize ~file:filename src with
+  | Error e -> Error [ diagnostic_of_lex e ]
+  | Ok tokens -> (
+      match Ep_parse.parse_program_tokens ~file:filename tokens with
+      | Error e -> Error [ diagnostic_of_parse e ]
+      | Ok prog -> Ok prog)
 
 let parse_and_check ~filename (src : string) :
     (Ep_check.checked, Diag.t list) result =

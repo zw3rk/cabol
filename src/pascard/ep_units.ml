@@ -13,92 +13,13 @@
 
 open Ep_syntax
 
-(* Byte copy of [src/pascard/lib/VestingDatumV1.pasunit]. *)
-let vesting_datum_v1_source =
-  "unit VestingDatumV1;\n\
-   interface\n\
-   type\n\
-  \  VestingDatum = record\n\
-  \    beneficiary: PaymentKeyHash;\n\
-  \    deadline: PosixTime;\n\
-  \  end;\n\
-  \  AttemptCount = 0 .. 100;\n\
-  \  AuthorizerIndex = 0 .. 2;\n\
-  \  Authorizers = record\n\
-  \    count: 0 .. 3;\n\
-  \    items: array[AuthorizerIndex] of PaymentKeyHash;\n\
-  \  end;\n\
-   implementation\n\
-   end.\n"
+(* Generated from [src/pascard/lib/VestingDatumV1.pasunit] by
+   src/pascard/dune: the files are the single source. *)
+let vesting_datum_v1_source = Ep_units_text.vesting_datum_v1
 
 let vesting_datum_v1_filename = "src/pascard/lib/VestingDatumV1.pasunit"
 
-(* Byte copy of [src/pascard/lib/PlutusV3.pasunit]. *)
-let plutus_v3_source =
-  "unit PlutusV3;\n\
-  interface\n\
-  type\n\
-  \  TxOutRef = record constr 0\n\
-  \    id: Bytes;\n\
-  \    idx: Integer;\n\
-  \  end;\n\
-  \  DatumOption = variant\n\
-  \    case Nothing: constr 1 ();\n\
-  \    case Just: constr 0 (payload: Data);\n\
-  \  end;\n\
-  \  Closure = variant\n\
-  \    case Open: constr 0 ();\n\
-  \    case Closed: constr 1 ();\n\
-  \  end;\n\
-  \  Extended = variant\n\
-  \    case NegInf: constr 0 ();\n\
-  \    case Finite: constr 1 (t: PosixTime);\n\
-  \    case PosInf: constr 2 ();\n\
-  \  end;\n\
-  \  Bound = record constr 0\n\
-  \    point: Extended;\n\
-  \    closure: Closure;\n\
-  \  end;\n\
-  \  ValidityRange = record constr 0\n\
-  \    lower: Bound;\n\
-  \    upper: Bound;\n\
-  \  end;\n\
-  \  TxInfo = record constr 0\n\
-  \    inputs: Data;\n\
-  \    referenceInputs: Data;\n\
-  \    outputs: Data;\n\
-  \    fee: Data;\n\
-  \    mint: Data;\n\
-  \    certificates: Data;\n\
-  \    withdrawals: Data;\n\
-  \    validity: ValidityRange;\n\
-  \    signatories: list of PaymentKeyHash;\n\
-  \    redeemers: Data;\n\
-  \    datums: Data;\n\
-  \    txId: Data;\n\
-  \    votes: Data;\n\
-  \    proposalProcedures: Data;\n\
-  \    currentTreasuryAmount: Data;\n\
-  \    treasuryDonation: Data;\n\
-  \  end;\n\
-  \  ScriptInfo = variant\n\
-  \    case MintingScript: constr 0 (policy: Bytes);\n\
-  \    case SpendingScript: constr 1 (outRef: TxOutRef; datum: DatumOption);\n\
-  \    case RewardingScript: constr 2 (credential: Data);\n\
-  \    case CertifyingScript: constr 3 (index: Data; certificate: Data);\n\
-  \    case VotingScript: constr 4 (voter: Data);\n\
-  \    case ProposingScript: constr 5 (index: Data; proposal: Data);\n\
-  \  end;\n\
-  \  ScriptContext = record constr 0\n\
-  \    txInfo: TxInfo;\n\
-  \    redeemer: Data;\n\
-  \    scriptInfo: ScriptInfo;\n\
-  \  end;\n\
-  function SignedBy(tx: TxInfo; key: PaymentKeyHash): Boolean; primitive signatories_member(signatories);\n\
-  function StartsAtOrAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower(validity, Closed);\n\
-  function StartsAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower(validity, Closed);\n\
-  implementation\n\
-  end.\n"
+let plutus_v3_source = Ep_units_text.plutus_v3
 
 let plutus_v3_filename = "src/pascard/lib/PlutusV3.pasunit"
 

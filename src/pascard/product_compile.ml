@@ -866,6 +866,8 @@ type parsed_current =
         (** Menhir script-argument program (no typing/lowering ran). *)
   | Parsed_canonical_current of Canonical_v2.parsed
         (** Canonical current v2 program (surface + typed). *)
+  | Parsed_locked of Ep_syntax.program
+        (** Locked-surface program ([Ep_parse], syntax only). *)
 
 (** Parse [src] syntax-only under the same [select_current_route] owner as
     [check_source] / [compile_source_v2]. The selected owner's parse result
@@ -878,6 +880,12 @@ let parse_source ?(filename = "<input>") (src : string) :
   else
     match select_current_route ~filename src with
     | Error hit -> Error (nongoal_outcome hit).diagnostics
+    | Ok Route_script_record when Ep_compile.is_locked_surface src ->
+        (* Same dispatch as check/compile: locked sources parse with
+           [Ep_parse], not the Menhir state machine. *)
+        Result.map
+          (fun p -> Parsed_locked p)
+          (Ep_compile.parse_source ~filename src)
     | Ok Route_script_record -> (
         match Parse_checked.menhir_of_string_detailed ~filename src with
         | Ok d ->

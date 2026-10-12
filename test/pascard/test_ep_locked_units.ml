@@ -124,19 +124,8 @@ begin
   accept
 end.
 |} );
-    ( "single cast keeps the legacy route",
-      {|program SpotAsMismatch;
-uses PlutusV3, VestingDatumV1;
-plutus v3;
-params ctx: PlutusV3.ScriptContext;
-var
-  SpendScript: PlutusV3.SpendingScript;
-begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.WrongScript;
-  accept
-end.
-|} );
+    (* P-4: the single-cast source formerly listed here is now the
+       locked surface (test_dispatch_single_cast_locked). *)
     ("canonical route has no uses", {|program SharedSigner;
 params Context
 begin
@@ -374,6 +363,50 @@ begin
 end.
 |}
 
+(* P-1: StartsAfter is not on the locked surface (the closed-lower-bound
+   primitive made it mean StartsAtOrAfter); calling it is a located error
+   at the call. *)
+let test_check_starts_after_refused _test_ctxt =
+  assert_check_error_at ~label:"StartsAfter refused" ~code:"PASC-EP-E008"
+    ~line:6 ~col:11
+    {|program T;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(StartsAfter(ctx.TxInfo.Validity, 1000));
+  accept
+end.
+|}
+
+(* P-4: one cast that names no purpose is still the locked surface; the
+   datum read needs the purpose cast. *)
+let test_dispatch_single_cast_locked _test_ctxt =
+  let src =
+    {|program T;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  D: VestingDatumV1.VestingDatum;
+begin
+  D :=
+    ctx.ScriptInfo.Datum as VestingDatumV1.VestingDatum;
+  accept
+end.
+|}
+  in
+  assert_bool "single non-purpose cast routes locked"
+    (Ep_compile.is_locked_surface src);
+  match Ep_compile.check_source src with
+  | d :: _ ->
+      assert_bool
+        ("PASC-EP-E0xx code: " ^ d.Diag.code)
+        (String.length d.Diag.code >= 10
+        && String.sub d.Diag.code 0 9 = "PASC-EP-E");
+      assert_bool "located" (d.Diag.primary <> None)
+  | [] -> assert_failure "expected a refusal"
+
 (* ------------------------------------------------------------------ *)
 (* Embedded unit drift pin.                                           *)
 (* ------------------------------------------------------------------ *)
@@ -521,6 +554,9 @@ let () =
            "check: plutus v2 refused" >:: test_check_plutus_v2_refused;
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
+          "check: StartsAfter refused (P-1)" >:: test_check_starts_after_refused;
+          "dispatch: single cast is locked (P-4)"
+          >:: test_dispatch_single_cast_locked;
            "units: embedded matches lib file"
            >:: test_units_embedded_matches_lib_file;
            "units: vesting layout" >:: test_units_vesting_layout;
