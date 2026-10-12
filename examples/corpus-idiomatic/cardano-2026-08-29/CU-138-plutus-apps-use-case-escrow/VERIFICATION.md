@@ -44,3 +44,7 @@
 ## R1 K3 provenance
 
 - CU-138-plutus-apps-use-case-escrow.karda: import swapped EscrowDatumV1 -> EscrowContributorDatumV1 and reference retargeted to EscrowContributorDatumV1.escrow_contributor_datum (the module declaring exactly the documented CU-148 relocation shape: tag 0, single contributor PubKeyHash field; EscrowDatumV1 declares the CU-017 initiation/active_escrow sum); policy reads no datum field, net relation unchanged (0b fail-closed); datum-module paragraph and policy comment updated; karda check now exits 0 (was KARD-E2830 at line 146).
+
+## R4-P2 R4P2K provenance
+
+- 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): LIMITATIONS.md karda section only — 1 parameterization census bullet(s) sharpened in place (KRD-29 channel named; residual reason per bullet: identity values unsanctioned in source AND sidecar / non-integer Data awaiting a parameter-consuming form / integer class now served). Accepted-row protection (goal SS0.7): artifact bytes, coverage state, and all other sections untouched; route was not relied on (no artifact change).

@@ -54,7 +54,7 @@ Lane uncertainties for the reviewer: 1. The two symbol constants are bare `#` li
 ## karda
 
 - No redeemer in the locked policy ABI (KRD-15(4)): the Withdraw dispatch and its senderPkh/accessTokenName fields are unrepresentable; no KRD-19(3) relocation exists (per-transaction choices, not instance parameters) — redeemer unrepresented.
-- ACCESS_TOKEN_SYMBOL and FAUCET_TOKEN_SYMBOL (empty byte arrays, faucet.hl:15-16) unrepresented: no frozen byte-array literal spelling (KRD-12) and no placeholder literals (KRD-19(3)); their only consumers are inexpressible regardless.
+- ACCESS_TOKEN_SYMBOL and FAUCET_TOKEN_SYMBOL (empty byte arrays, faucet.hl:15-16) unrepresented: no frozen byte-array literal spelling (KRD-12) and no placeholder literals (KRD-19(3)); their only consumers are inexpressible regardless. — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's value is non-integer Data (TxOutRef/ByteArray/Value/list), and the landed channel consumes declared parameters as integer bounds (unIData) — a parameter-consuming form for non-integer Data is the named unblocking stage. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - MintingPolicyHash::new / AssetClass::new asset-class construction has no locked construct.
 - SPV1 faucet-stock conservation untranslated: needs current-input value, output traversal, and per-asset-class value reads (KRD-15(5); TxInfo views beyond signatories/validity unsanctioned, KRD-06).
 - SPV2 payout-amount leg untranslated: sender-keyed output traversal and value.get have no sanctioned view.

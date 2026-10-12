@@ -44,3 +44,7 @@
 ## R1 C1 provenance
 
 - INSPECT target `TX-INPUT` is a reserved word (src/parser/lexer.mll:300) and can never head an INSPECT: the declared inputs field is renamed `TX-INPUTS` and pinned to the V3 field with `FIELD-INDEX INPUTS` (CBL-11/GAP-M9), so the one-shot consumption census spells the FC04 canonical form `INSPECT TX-INPUTS TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO` (outRef-projection lowering per resolved GAP-H8) — census semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
+
+## R4-P2 R4P2K provenance
+
+- 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): LIMITATIONS.md karda section only — 1 parameterization census bullet(s) sharpened in place (KRD-29 channel named; residual reason per bullet: identity values unsanctioned in source AND sidecar / non-integer Data awaiting a parameter-consuming form / integer class now served). Accepted-row protection (goal SS0.7): artifact bytes, coverage state, and all other sections untouched; route was not relied on (no artifact change).
