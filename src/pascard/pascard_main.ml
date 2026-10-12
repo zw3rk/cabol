@@ -5,7 +5,7 @@
     overlay and no second lowerer.
 
     {[
-      pascard compile FILE.pascard [-o OUT.uplc]
+      pascard compile FILE.pascard [-o OUT.uplc] [--params SIDECAR.json]
         [--source-map] [--cost-report] [--blueprint]
       pascard compile --family-diagnostic --source FILE.pascard
         --out PRETTY --compact-out COMPACT --map MAP
@@ -37,7 +37,8 @@ let version_string =
 let usage () =
   prerr_endline
     "Usage:\n\
-    \  pascard compile FILE.pascard [-o OUT.uplc] [--source-map] \
+    \  pascard compile FILE.pascard [-o OUT.uplc] [--params SIDECAR.json] \
+     [--source-map] \
      [--cost-report] [--blueprint]\n\
     \  pascard compile --family-diagnostic --source FILE.pascard \
      --out PRETTY --compact-out COMPACT --map MAP \
@@ -149,14 +150,47 @@ let cmd_parse path =
 (** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
     When [~cost_report], emit one [cost_report_json] line on stdout after
     UPLC (PASC-5). When [~blueprint], emit [blueprint_stub_json] (or a
-    one-line error marker when [None]). *)
-let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnostic =
+    one-line error marker when [None]).
+
+    PAS-26: [~params_sidecar] is the deployment sidecar [(path, text)] —
+    the caller read the [--params] file; its values ride
+    [Backend_config.script_params] and the compile emits the applied
+    instance (SUB-PARAM-1). A missing/unreadable sidecar file is a CLI
+    usage error (exit 2) before the source is read. *)
+let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnostic
+    ~params_sidecar =
   let output_file =
     match out_opt with
     | Some output -> Some output
     | None -> Some (default_uplc_path path)
   in
-  let out = Pascard.compile_file ?output_file path in
+  let out =
+    match params_sidecar with
+    | None -> Pascard.compile_file ?output_file path
+    | Some sidecar_path -> (
+        match
+          ( try
+              Ok
+                (In_channel.with_open_text sidecar_path In_channel.input_all)
+            with Sys_error msg -> Error msg
+          )
+        with
+        | Error msg ->
+            {
+              Compile.artifacts = None;
+              Compile.diagnostics =
+                [
+                  Diagnostic.error
+                    ~code:"BE-PARAM-SIDECAR"
+                    ~message:
+                      (Printf.sprintf "pascard compile: --params %s: %s"
+                         sidecar_path msg)
+                    ~origin:Diagnostic.Backend ~language_id:Pascard.language_id ();
+                ];
+            }
+        | Ok text ->
+            Pascard.compile_file ?output_file ~params_sidecar:(sidecar_path, text) path)
+  in
   let emit_stubs () =
     if cost_report then print_endline (Pascard.cost_report_json out);
     if blueprint then
@@ -525,7 +559,7 @@ let cmd_cost path =
 let occurs_at_flag_position (flag : string) (args : string list) =
   let takes_value = function
     | "-o" | "--source" | "--out" | "--compact-out" | "--map" | "--fingerprint"
-    | "--blueprint" ->
+    | "--blueprint" | "--params" ->
         true
     | _ -> false
   in
@@ -538,35 +572,52 @@ let occurs_at_flag_position (flag : string) (args : string list) =
   in
   loop false args
 
-(** Parse [compile FILE [-o OUT] [--source-map] [--cost-report] [--blueprint]]. *)
+(** Parse [compile FILE [-o OUT] [--params SIDECAR.json] [--source-map]
+    [--cost-report] [--blueprint]]. *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool * bool * bool * bool, string) result =
-  let rec loop path out source_map cost_report blueprint family_diagnostic =
-    function
+    (string * string option * string option * bool * bool * bool * bool,
+      string)
+    result =
+  let rec loop path out params source_map cost_report blueprint
+      family_diagnostic = function
     | [] -> (
         match path with
         | None -> Error "pascard compile: missing FILE.pascard"
         | Some p ->
-            Ok (p, out, source_map, cost_report, blueprint, family_diagnostic))
+            Ok
+              ( p,
+                out,
+                params,
+                source_map,
+                cost_report,
+                blueprint,
+                family_diagnostic ))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "pascard compile: duplicate -o"
-        else loop path (Some out_path) source_map cost_report blueprint
+        else loop path (Some out_path) params source_map cost_report blueprint
           family_diagnostic rest
     | "-o" :: [] -> Error "pascard compile: -o requires an argument"
+    | "--params" :: sidecar :: rest ->
+        if params <> None then Error "pascard compile: duplicate --params"
+        else
+          loop path out (Some sidecar) source_map cost_report blueprint
+            family_diagnostic rest
+    | "--params" :: [] ->
+        Error "pascard compile: --params requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "pascard compile: duplicate --source-map"
-        else loop path out true cost_report blueprint family_diagnostic rest
+        else loop path out params true cost_report blueprint family_diagnostic rest
     | "--cost-report" :: rest ->
         if cost_report then Error "pascard compile: duplicate --cost-report"
-        else loop path out source_map true blueprint family_diagnostic rest
+        else loop path out params source_map true blueprint family_diagnostic rest
     | "--blueprint" :: rest ->
         if blueprint then Error "pascard compile: duplicate --blueprint"
-        else loop path out source_map cost_report true family_diagnostic rest
+        else loop path out params source_map cost_report true family_diagnostic rest
     | "--family-diagnostic" :: rest ->
         if family_diagnostic then
           Error "pascard compile: duplicate --family-diagnostic"
         else
-          loop path out source_map cost_report blueprint true rest
+          loop path out params source_map cost_report blueprint true rest
     | "--language-version" :: _ ->
         Error
           "pascard compile: --language-version is retired; v2 Pascal is the \
@@ -577,10 +628,10 @@ let parse_compile_args (args : string list) :
         if path <> None then
           Error "pascard compile: unexpected extra argument"
         else
-          loop (Some file) out source_map cost_report blueprint family_diagnostic
-            rest
+          loop (Some file) out params source_map cost_report blueprint
+            family_diagnostic rest
   in
-  loop None None false false false false args
+  loop None None None false false false false args
 
 let parse_public_compile_args (args : string list) :
     (public_compile_profile, string) result =
@@ -703,12 +754,13 @@ let main () =
         | Ok
             ( path,
               out_opt,
+              params_sidecar,
               source_map,
               cost_report,
               blueprint,
               family_diagnostic ) ->
             cmd_compile path out_opt ~source_map ~cost_report ~blueprint
-              ~family_diagnostic)
+              ~family_diagnostic ~params_sidecar)
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);
