@@ -73,7 +73,8 @@
         "PlutusV3 as a source module",
         "format keeps what the author wrote"
       ],
-      "review": "Reviewed after milestone 3 by Claude Opus 5.5: milestones 1 and 3 hold; milestone 2 misses five named purposes and its decoder accepts two malformed contexts. The lane runs again since 18:01: these two findings first, then milestones 4 and 5."
+      "review": "Second run reviewed by Claude Opus 5.5: the two earlier findings are fixed and milestone 4 holds. Milestone 5 is partial: format drops blank lines, changes the indent and loses 9 of 13 comments in a probe. Claude Sonnet 5.5 fixes five small findings now.",
+      "phase": "fix-up"
     },
     {
       "name": "PasCard",
