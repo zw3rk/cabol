@@ -212,9 +212,14 @@ not tune.
   load is not a test failure: rerun the smallest affected test once. Do not
   run the whole repository's tests. Never run `lake` or `lean`. Never signal
   a process you did not start.
-- **Git.** Commit after each working step, on this branch only. Never push.
-  No attribution trailers in commit messages. Do not touch other branches or
-  worktrees.
+- **Git.** Commit after each working step, on this branch only. Your sandbox
+  cannot reach the signing key, so commit with
+  `git -c commit.gpgsign=false commit`. The controller signs the branch
+  afterwards. Never push. No attribution trailers in commit messages. Do not
+  touch other branches or worktrees.
+- **Sandbox.** You can write only inside this worktree. `dune`, `ocaml` and
+  `git` are on the PATH. Install nothing. If a tool is missing, record it and
+  continue with what does not need it.
 - **Diagnostics** are located and carry stable codes. Use one new code range
   and list the codes in the report.
 - **No ceremony.** One report, at most 100 lines: per milestone what works,
