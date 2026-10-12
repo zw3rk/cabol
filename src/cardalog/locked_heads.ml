@@ -15,10 +15,10 @@ let ( let* ) = Result.bind
    CLG-15); `pkh('…')` constants pin their field to payment_key_hash. *)
 let rec walk_datum_term (schema : Locked_core.schema_state) (env : Locked_core.var_env)
     (constructor : string) (position : int) (term : Syntax.term Syntax.located) :
-    (unit, Locked_core.locked_error) result =
+    (Locked_typed.pattern, Locked_core.locked_error) result =
   let open Syntax in
   match term.node with
-  | Variable "_" -> Ok ()
+  | Variable "_" -> Ok Locked_typed.P_ignore
   | Variable field_name ->
       let key = (constructor, position) in
       if not (Hashtbl.mem env.var_origins field_name) then (
@@ -27,23 +27,36 @@ let rec walk_datum_term (schema : Locked_core.schema_state) (env : Locked_core.v
         match Hashtbl.find_opt schema.datum_fields key with
         | Some (pinned, _) -> ignore (Hashtbl.replace env.var_types field_name pinned)
         | None -> ());
-      Ok ()
-  | Integer_literal _ | String_literal _ | Atom _ -> Ok ()
-  | Compound { name; arguments = [ inner ]; _ } when name.node = "pkh" ->
+      Ok (Locked_typed.P_var { name = field_name; typ = None })
+  | Integer_literal value -> Ok (Locked_typed.P_int value)
+  | String_literal value -> Ok (Locked_typed.P_string value)
+  | Atom value -> Ok (Locked_typed.P_atom value)
+  | Compound { name; arguments = [ inner ]; _ } when name.node = "pkh" -> (
       let* typ = pkh_literal_type inner in
-      pin_datum_field schema (constructor, position) typ term.span
+      let* () = pin_datum_field schema (constructor, position) typ term.span in
+      match inner.node with
+      | Atom value -> Ok (Locked_typed.P_pkh value)
+      | _ ->
+          (* [pkh_literal_type] accepted, so the literal is a quoted atom. *)
+          assert false)
   | Compound { name; arguments; _ } ->
       if not (is_lower_name name.node) then
         Error
           (err "CLOG-E3007" name.span
              (Printf.sprintf "invalid datum constructor name `%s`" name.node))
       else
-        List.fold_left
-          (fun result (index, argument) ->
-            let* () = result in
-            walk_datum_term schema env name.node index argument)
-          (Ok ())
-          (List.mapi (fun index argument -> (index, argument)) arguments)
+        let* fields =
+          List.fold_left
+            (fun result (index, argument) ->
+              let* patterns = result in
+              let* pattern = walk_datum_term schema env name.node index argument in
+              Ok (pattern :: patterns))
+            (Ok [])
+            (List.mapi (fun index argument -> (index, argument)) arguments)
+        in
+        Ok
+          (Locked_typed.P_unresolved
+             { ctor = name.node; fields = List.rev fields; span = term.span })
 
 (* EP-F1 M1 — the schema-driven head walks.
    |
@@ -79,25 +92,34 @@ let datum_field_types (decl : Locked_schema.constructor_decl)
 
 let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_core.schema_state)
     (env : Locked_core.var_env) (origin : string * int) (expected : Locked_schema.styp)
-    (term : Syntax.term Syntax.located) : (unit, Locked_core.locked_error) result =
+    (term : Syntax.term Syntax.located) :
+    (Locked_typed.pattern, Locked_core.locked_error) result =
   let open Syntax in
   let inference_fallback name arguments =
-    List.fold_left
-      (fun result (index, argument) ->
-        let* () = result in
-        walk_datum_term schema env name index argument)
-      (Ok ())
-      (List.mapi (fun index argument -> (index, argument)) arguments)
+    let* fields =
+      List.fold_left
+        (fun result (index, argument) ->
+          let* patterns = result in
+          let* pattern = walk_datum_term schema env name index argument in
+          Ok (pattern :: patterns))
+        (Ok [])
+        (List.mapi (fun index argument -> (index, argument)) arguments)
+    in
+    Ok
+      (Locked_typed.P_unresolved
+         { ctor = name; fields = List.rev fields; span = term.span })
   in
   match term.node with
   | Variable name ->
-      if String.equal name "_" then Ok ()
+      if String.equal name "_" then Ok Locked_typed.P_ignore
       else (
         env.bound <- StringSet.add name env.bound;
-        pin_variable schema env name (ltyp_of_styp expected) term.span)
-  | Integer_literal _ -> (
+        let typ = ltyp_of_styp expected in
+        let* () = pin_variable schema env name typ term.span in
+        Ok (Locked_typed.P_var { name; typ = Some typ }))
+  | Integer_literal value -> (
       match expected with
-      | Locked_schema.SInteger -> Ok ()
+      | Locked_schema.SInteger -> Ok (Locked_typed.P_int value)
       | _ ->
           Error
             (err "CLOG-E3010" term.span
@@ -112,8 +134,8 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
       in
       match hex_literal_problem flat value with
       | Some problem -> Error (err "CLOG-E3011" term.span problem)
-      | None -> Ok ())
-  | Atom _ -> Ok ()
+      | None -> Ok (Locked_typed.P_string value))
+  | Atom value -> Ok (Locked_typed.P_atom value)
   | Compound { name; arguments = [ _inner ]; _ } when String.equal name.node "pkh" ->
       (* The `pkh/1` typed constant keeps its pre-library reading
          everywhere: a validated literal pinning its field by use. *)
@@ -126,19 +148,32 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
           match datum_field_types decl expected with
           | None -> inference_fallback name.node arguments
           | Some fields ->
-              List.fold_left
-                (fun result (index, (argument, field)) ->
-                  let* () = result in
-                  walk_datum_pattern ~schema_env ~schema env (decl.Locked_schema.ctor_name, index)
-                    field argument)
-                (Ok ())
-                (List.mapi
-                   (fun index pair -> (index, pair))
-                   (List.combine arguments fields))))
+              let* patterns =
+                List.fold_left
+                  (fun result (index, (argument, field)) ->
+                    let* collected = result in
+                    let* pattern =
+                      walk_datum_pattern ~schema_env ~schema env
+                        (decl.Locked_schema.ctor_name, index) field argument
+                    in
+                    Ok (pattern :: collected))
+                  (Ok [])
+                  (List.mapi
+                     (fun index pair -> (index, pair))
+                     (List.combine arguments fields))
+              in
+              Ok
+                (Locked_typed.P_constr
+                   { ctor = decl.Locked_schema.ctor_name;
+                     index = decl.Locked_schema.index;
+                     type_head = decl.Locked_schema.type_head;
+                     fields = List.rev patterns;
+                     span = term.span;
+                   })))
 
 let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.schema_state)
     (env : Locked_core.var_env) (argument : Syntax.term Syntax.located) :
-    (Locked_schema.purpose, Locked_core.locked_error) result =
+    (Locked_schema.purpose * Locked_typed.pattern, Locked_core.locked_error) result =
   let open Syntax in
   let bind_position name typ span =
     if String.equal name "_" then Ok ()
@@ -158,7 +193,11 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
      declared type. *)
   let opaque_field_walk shape_name field_no expected field =
     match field.node with
-    | Variable name -> bind_position name (ltyp_of_styp expected) field.span
+    | Variable "_" -> Ok Locked_typed.P_ignore
+    | Variable name ->
+        let typ = ltyp_of_styp expected in
+        let* () = bind_position name typ field.span in
+        Ok (Locked_typed.P_var { name; typ = Some typ })
     | _ ->
         Error
           (err "CLOG-E3007" field.span
@@ -169,14 +208,22 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
   (* The datum-option walk for a `maybe(...)` field of a purpose shape. *)
   let datum_option_walk shape_name field_no element datum_option =
     match datum_option.node with
-    | Variable "_" -> Ok ()
+    | Variable "_" -> Ok Locked_typed.P_ignore
     | Variable value ->
-        bind_position value
-          (ltyp_of_styp (Locked_schema.SApp ("maybe", [ element ])))
-          datum_option.span
+        let typ = ltyp_of_styp (Locked_schema.SApp ("maybe", [ element ])) in
+        let* () = bind_position value typ datum_option.span in
+        Ok (Locked_typed.P_var { name = value; typ = Some typ })
     | Atom "nothing" -> (
         match Locked_schema.find_constructor schema_env "nothing" 0 with
-        | Some decl when String.equal decl.Locked_schema.type_head "maybe" -> Ok ()
+        | Some decl when String.equal decl.Locked_schema.type_head "maybe" ->
+            Ok
+              (Locked_typed.P_constr
+                 { ctor = decl.Locked_schema.ctor_name;
+                   index = decl.Locked_schema.index;
+                   type_head = decl.Locked_schema.type_head;
+                   fields = [];
+                   span = datum_option.span;
+                 })
         | _ ->
             Error
               (err "CLOG-E3007" datum_option.span
@@ -190,13 +237,24 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
     | Compound { name; arguments = [ datum ]; _ } when String.equal name.node "just" -> (
         match Locked_schema.find_constructor schema_env "just" 1 with
         | Some decl when String.equal decl.Locked_schema.type_head "maybe" -> (
-            match
-              Locked_schema.instantiate_fields decl
-                (Locked_schema.SApp ("maybe", [ element ]))
-            with
-            | Some [ instantiated ] ->
-                walk_datum_pattern ~schema_env ~schema env ("__just__", 0) instantiated datum
-            | _ -> walk_datum_term schema env "__just__" 0 datum)
+            let* inner =
+              match
+                Locked_schema.instantiate_fields decl
+                  (Locked_schema.SApp ("maybe", [ element ]))
+              with
+              | Some [ instantiated ] ->
+                  walk_datum_pattern ~schema_env ~schema env ("__just__", 0)
+                    instantiated datum
+              | _ -> walk_datum_term schema env "__just__" 0 datum
+            in
+            Ok
+              (Locked_typed.P_constr
+                 { ctor = decl.Locked_schema.ctor_name;
+                   index = decl.Locked_schema.index;
+                   type_head = decl.Locked_schema.type_head;
+                   fields = [ inner ];
+                   span = datum_option.span;
+                 }))
         | _ ->
             Error
               (err "CLOG-E3007" datum_option.span
@@ -216,10 +274,13 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
   in
   let purpose_walk script_info_ty purpose =
     match purpose.node with
-    | Variable "_" -> Ok Locked_schema.Purpose_any
+    | Variable "_" -> Ok (Locked_schema.Purpose_any, Locked_typed.P_ignore)
     | Variable value ->
-        let* () = bind_position value (ltyp_of_styp script_info_ty) purpose.span in
-        Ok Locked_schema.Purpose_any
+        let typ = ltyp_of_styp script_info_ty in
+        let* () = bind_position value typ purpose.span in
+        Ok
+          ( Locked_schema.Purpose_any,
+            Locked_typed.P_var { name = value; typ = Some typ } )
     | Atom other ->
         Error
           (err "CLOG-E3007" purpose.span
@@ -248,23 +309,34 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
                 | Some fields -> fields
                 | None -> decl.Locked_schema.field_types
               in
-              let* () =
+              let* patterns =
                 List.fold_left
                   (fun result (index, (field, expected)) ->
-                    let* () = result in
-                    match Locked_schema.maybe_element expected with
-                    | Some element ->
-                        datum_option_walk decl.Locked_schema.ctor_name (index + 1)
-                          element field
-                    | None ->
-                        opaque_field_walk decl.Locked_schema.ctor_name (index + 1)
-                          expected field)
-                  (Ok ())
+                    let* collected = result in
+                    let* pattern =
+                      match Locked_schema.maybe_element expected with
+                      | Some element ->
+                          datum_option_walk decl.Locked_schema.ctor_name (index + 1)
+                            element field
+                      | None ->
+                          opaque_field_walk decl.Locked_schema.ctor_name (index + 1)
+                            expected field
+                    in
+                    Ok (pattern :: collected))
+                  (Ok [])
                   (List.mapi
                      (fun index pair -> (index, pair))
                      (List.combine arguments fields))
               in
-              Ok (Locked_schema.Purpose_named decl.Locked_schema.ctor_name))
+              Ok
+                ( Locked_schema.Purpose_named decl.Locked_schema.ctor_name,
+                  Locked_typed.P_constr
+                    { ctor = decl.Locked_schema.ctor_name;
+                      index = decl.Locked_schema.index;
+                      type_head = decl.Locked_schema.type_head;
+                      fields = List.rev patterns;
+                      span = purpose.span;
+                    } ))
         | None -> (
             match Locked_schema.constructors_named schema_env name.node with
             | decl :: _ ->
@@ -286,13 +358,14 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
          binds the whole context so helpers can carry it; either way the
          clause runs for no purpose and its body may not call a context
          relation. *)
-      let* () =
-        if String.equal name "_" then Ok ()
-        else (
+      if String.equal name "_" then Ok (Locked_schema.Purpose_none, Locked_typed.P_ignore)
+      else
+        let typ = named "script_context" in
+        let* () =
           env.bound <- StringSet.add name env.bound;
-          pin_variable schema env name (named "script_context") argument.span)
-      in
-      Ok Locked_schema.Purpose_none
+          pin_variable schema env name typ argument.span
+        in
+        Ok (Locked_schema.Purpose_none, Locked_typed.P_var { name; typ = Some typ })
   | Compound { name; arguments; _ } when String.equal name.node "script_context" -> (
       let found = List.length arguments in
       match Locked_schema.find_constructor schema_env "script_context" found with
@@ -315,9 +388,20 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
           in
           match (arguments, fields) with
           | [ tx_info; redeemer; purpose ], [ tx_ty; redeemer_ty; script_info_ty ] ->
-              let* () = opaque_field_walk "script_context" 1 tx_ty tx_info in
-              let* () = opaque_field_walk "script_context" 2 redeemer_ty redeemer in
-              purpose_walk script_info_ty purpose
+              let* tx_pattern = opaque_field_walk "script_context" 1 tx_ty tx_info in
+              let* redeemer_pattern =
+                opaque_field_walk "script_context" 2 redeemer_ty redeemer
+              in
+              let* purpose, purpose_pattern = purpose_walk script_info_ty purpose in
+              Ok
+                ( purpose,
+                  Locked_typed.P_constr
+                    { ctor = decl.Locked_schema.ctor_name;
+                      index = decl.Locked_schema.index;
+                      type_head = decl.Locked_schema.type_head;
+                      fields = [ tx_pattern; redeemer_pattern; purpose_pattern ];
+                      span = argument.span;
+                    } )
           | _ ->
               (* find_constructor matched the arity, so both lists have
                  [found] elements; unreachable. *)

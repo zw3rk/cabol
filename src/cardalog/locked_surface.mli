@@ -40,6 +40,11 @@ type summary = {
     register violation ([`Checked], CLOG-E30xx codes). *)
 val check_program : filename:string -> string -> (summary, locked_error) result
 
+(** The same check, returning the typed program: clauses with resolved
+    types, modes, and determinism, for the lowering to CPS (EP-F1 M2). *)
+val check_program_typed :
+  filename:string -> string -> (Locked_typed.program, locked_error) result
+
 (** Deterministic check manifest for the accepted module (schema
     [cardalog.locked.manifest.v1]). *)
 val manifest_json : input_file:string -> source:string -> summary -> string
