@@ -774,6 +774,151 @@ let test_cu161_transfer_act _ =
       | _ -> assert_reject ~label artifact data)
     known_purposes
 
+(* ------------------------------------------------------------------ *)
+(* M3: migrated corpus verdicts (CU-167/166/162/115)                  *)
+(* ------------------------------------------------------------------ *)
+
+let cu115_src () =
+  read_file
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.cabol"
+
+let cu162_src () =
+  read_file
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.cabol"
+
+let cu166_src () =
+  read_file
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.cabol"
+
+let cu167_src () =
+  read_file
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.cabol"
+
+let with_txinfo_field idx value ctx =
+  match ctx with
+  | U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ]) ->
+      let fields = List.mapi (fun i f -> if i = idx then value else f) fields in
+      U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ])
+  | _ -> assert_failure "not a ScriptContext Constr"
+
+let tx_out_ref = U.Constr (Z.zero, [ U.B (Bytes.make 32 '\000'); U.I Z.zero ])
+
+let tx_out ~address ~value ~datum =
+  U.Constr
+    (Z.zero,
+     [ address;
+       value;
+       datum;
+       U.Constr (Z.one, []) ])
+
+let tx_in_info tx_out = U.Constr (Z.zero, [ tx_out_ref; tx_out ])
+
+let pubkey_address pkh =
+  U.Constr
+    (Z.zero, [ U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ]); U.Constr (Z.one, []) ])
+
+let test_m3_cu167_voting _ =
+  let artifact = compile_cli ~label:"cu167" (cu167_src ()) in
+  let base = spending_base_ctx () in
+  assert_reject ~label:"cu167 spending" artifact
+    (context_of_purpose base Purpose.Spending);
+  (* The committee policy/name are VALUE SPACES (the empty literal). Spend
+     exactly one such NFT and the body accepts. *)
+  let nft_value =
+    U.Map
+      [ (U.B Bytes.empty, U.Map [ (U.B Bytes.empty, U.I Z.one) ]) ]
+  in
+  let nft_input =
+    tx_in_info
+      (tx_out ~address:(pubkey_address "voter-pkh") ~value:nft_value
+         ~datum:(U.Constr (Z.zero, [])))
+  in
+  let voting_accept =
+    base
+    |> with_txinfo_field P.TxInfo.inputs (U.DataList [ nft_input ])
+    |> fun ctx -> context_of_purpose ctx Purpose.Voting
+  in
+  assert_accept ~label:"cu167 voting" artifact voting_accept;
+  (* Without the NFT the body rejects. *)
+  assert_reject ~label:"cu167 voting no-nft" artifact
+    (context_of_purpose base Purpose.Voting)
+
+let test_m3_cu166_certifying _ =
+  let artifact = compile_cli ~label:"cu166" (cu166_src ()) in
+  let base = spending_base_ctx () in
+  assert_reject ~label:"cu166 spending" artifact
+    (context_of_purpose base Purpose.Spending);
+  (* TxCertRegStaking with a two-field certificate: the register arm
+     accepts unconditionally. *)
+  let reg_cert =
+    U.Constr
+      (Z.of_int P.ScriptInfo.certifying_tag,
+       [ U.I Z.zero;
+         U.Constr (Z.zero, [ pubkey_credential "reg-cred"; U.I Z.zero ]) ])
+  in
+  assert_accept ~label:"cu166 certifying" artifact
+    (with_script_info base reg_cert)
+
+let test_m3_cu162_proposing _ =
+  let artifact = compile_cli ~label:"cu162" (cu162_src ()) in
+  let base = spending_base_ctx () in
+  assert_reject ~label:"cu162 spending" artifact
+    (context_of_purpose base Purpose.Spending);
+  (* TreasuryWithdrawals governance action: the arm accepts. *)
+  let gov_action = U.Constr (Z.of_int 2, [ U.Map []; U.B (Bytes.of_string "t") ]) in
+  let proposal = U.Constr (Z.zero, [ U.I Z.zero; U.B (Bytes.of_string "a"); gov_action ]) in
+  let script_info =
+    U.Constr (Z.of_int P.ScriptInfo.proposing_tag, [ U.I Z.zero; proposal ])
+  in
+  assert_accept ~label:"cu162 proposing" artifact
+    (with_script_info base script_info)
+
+let test_m3_cu115_rewarding _ =
+  let artifact = compile_cli ~label:"cu115" (cu115_src ()) in
+  (* Staking credential unwraps to a 28-byte own hash; nothing moves,
+     so the mint invariant holds at zero; the fee datum carries zero
+     minimums and no percentage, so the fee gate skips the payout and
+     the entry accepts. *)
+  let own_hash = Bytes.make 28 'o' in
+  let staking_cred =
+    U.Constr (Z.zero, [ U.Constr (Z.zero, [ U.B own_hash ]) ])
+  in
+  let fee_datum =
+    U.Constr
+      (Z.of_int 5,
+       [ U.I Z.zero;
+         U.Constr (Z.of_int 6, []);
+         U.I Z.zero;
+         U.Constr (Z.of_int 6, []);
+         U.B (Bytes.of_string "treasury");
+         U.B (Bytes.of_string "datum") ])
+  in
+  let auth_address =
+    U.Constr
+      (Z.zero,
+       [ U.Constr (Z.one, [ U.B Bytes.empty ]); U.Constr (Z.one, []) ])
+  in
+  let auth_input =
+    tx_in_info
+      (tx_out ~address:auth_address ~value:(U.Map [])
+         ~datum:(U.Constr (Z.of_int 2, [ fee_datum ])))
+  in
+  let base =
+    spending_base_ctx ()
+    |> with_redeemer (U.Constr (Z.of_int 2, [ U.I Z.zero; U.I Z.zero ]))
+    |> with_txinfo_field P.TxInfo.reference_inputs (U.DataList [ auth_input ])
+  in
+  assert_reject ~label:"cu115 spending" artifact
+    (context_of_purpose base Purpose.Spending);
+  let rewarding_info =
+    U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ staking_cred ])
+  in
+  assert_accept ~label:"cu115 rewarding" artifact
+    (with_script_info base rewarding_info)
+
+
+
+
 
 let suite =
   "EP-CABOL purpose"
@@ -801,6 +946,10 @@ let suite =
          "r2-current-top-rejected" >:: test_r2_current_top_rejected;
          "r2-current-arm" >:: test_r2_current_arm;
          "cu161-compiles" >:: test_cu161_compiles;
-         "cu161-transfer-act" >:: test_cu161_transfer_act ]
+         "cu161-transfer-act" >:: test_cu161_transfer_act;
+         "m3-cu167-voting" >:: test_m3_cu167_voting;
+         "m3-cu166-certifying" >:: test_m3_cu166_certifying;
+         "m3-cu162-proposing" >:: test_m3_cu162_proposing;
+         "m3-cu115-rewarding" >:: test_m3_cu115_rewarding ]
 
 let () = run_test_tt_main suite

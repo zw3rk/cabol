@@ -32,6 +32,10 @@
   fixtures/ep_purpose/fc01_spending.cabol
   fixtures/ep_purpose/cu201_mint.cabol
   fixtures/ep_purpose/cu161_any.cabol
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.cabol
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.cabol
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.cabol
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.cabol
   family/locked_fc01/family_vesting_claim.cabol
   ../examples/family/contracts/FC01-vesting/cabol/ref.cabol)
  (action
