@@ -113,3 +113,82 @@ envelopes; zero locked refs; pre-date this session).
 Pre-existing (identical at base/M1, not this lane):
 flagship-envelope:5 (FC01 pretty 245323 vs pin 243781),
 threshold-v2:15 (FC03 pretty envelope); dispatch sweep green.
+
+## Review (controller: Claude Opus 5.5, 2026-10-12, at e47a0dea0)
+
+This section does not count toward the report's line limit.
+
+Result: M1, M2 and M3 hold. M4 holds for its check (the unit text drives
+the compiler). Its deletion clause is not done, and the reviewer agrees
+that it needs the user's word (see the end). Four findings, P-1 to P-4.
+
+Checked by the reviewer (not taken from the report above):
+- Lane test command: exit 1, 68 suites OK, 2 FAILED, 1,199 tests. The two
+  failures are `flagship-envelope:5` and `threshold-v2:15`. Both predate
+  the lane: the integration checkout's own build log of 16:35 has the same
+  two failures with the same number (`exceeded 245323 > 30000`).
+- 234 sources (fixture, 154 corpus, 79 others), lane head against the
+  integration build: 219 rows are identical. The 15 that differ are the
+  fixture (compiles now) and the 14 corpus files of M2. Of the sources that
+  compile on both, 123 give identical UPLC and 14 differ (those 14).
+- Write list respected. No locked fixture changed. No module-level state
+  and no `Plutus_v3` import in `ep_*.ml`.
+- Purpose forms, by evaluation: a cast to each of the six script types
+  accepts only its own purpose, with and without the time lock. R1 accepts
+  everything. The R2 time lock accepts all six at 1790000000 and rejects
+  all six at 1789999999. Every form except R1 rejects a context with four
+  or two fields, a context with tag 1, and a TxInfo with 17 fields, 15
+  fields or tag 1.
+- Fixture against the older port `FC01-vesting/pascard/claim.pascard`: the
+  same verdicts on ok, unsigned, other signer, early, open lower bound,
+  absent datum, six purposes and eleven malformed envelopes. One
+  difference: a datum with constructor tag 1 rejects on the fixture and
+  accepts on the older port. The fixture is right.
+- The unit drives the compiler: with an edited `PlutusV3.pasunit` beside a
+  copy of the fixture, `SpendingScript: constr 6` rejects every context;
+  `interval_lower(validity, Open)` swaps the verdicts of a closed and an
+  open bound at 999; `signatories` moved one field down rejects; a 17th
+  TxInfo field makes the script require 17 fields. An unchanged copy gives
+  byte-identical UPLC (177,547 bytes).
+- The 14 corpus files of M2: each accepts only the purpose it writes (13
+  spending, CU-104 minting). Before the lane each compiled to 48 bytes.
+- Located refusals: two purpose casts (`E011`), unknown unit (`E003`), cast
+  against the variable type (`E006`), a `require` before its cast (`E007`),
+  an integer where a key hash is expected (`E008`).
+- Changed assertions in older tests: the fixture refusal in `test_qr`
+  became a compile (ordered by the work order), and three CMI digests in
+  `test_pc03` were re-pinned.
+
+Findings:
+- **P-1 (wrong meaning):** `StartsAfter` in `PlutusV3.pasunit` has the same
+  linkage as `StartsAtOrAfter`. By evaluation, `StartsAfter(range, 1000)`
+  accepts a closed lower bound of exactly 1000. On the older surface
+  `StartsAfter` is strict. The design has no `StartsAfter`. Remove it from
+  the unit; a call is then a located error.
+- **P-2 (`parse` and `check` disagree):** `pascard parse` still sends a
+  locked source to the old state machine. It answers `PASC-E2001` for
+  programs that `check` and `compile` accept: the work order's R2 time
+  lock, a program with a procedure, and one with `if … else`. Route `parse`
+  of a locked source to `Ep_parse`.
+- **P-3 (the unit text exists twice):** `ep_units.ml` holds a hand copy of
+  the two `.pasunit` files (a test compares them). Generate the embedded
+  text from the files with a dune rule.
+- **P-4 (dispatch gap):** `uses` + `params ctx: PlutusV3.ScriptContext` +
+  one cast that names no purpose (for example
+  `ctx.ScriptInfo.Datum as VestingDatumV1.VestingDatum`) is not seen as the
+  locked surface. It goes to the old parser and gets `PASC-E2001`. Send it
+  to the new compiler, which has the located diagnostic.
+
+For the user, not for the fix-up:
+- **The deletion clause of M4.** The state machine at `parser.mly:325-656`
+  also serves the old-spelling variant of the locked shape (an in-file
+  `type X record …` section). `test_qr_locked_route.ml` compiles such a
+  source and pins `PASC-E2320` / `PASC-E2321` on four others. A deletion
+  retires that variant. That is a change to an older route, which the work
+  order does not allow beyond the M2 fix.
+- A `PlutusV3.pasunit` beside the source replaces the shipped one.
+- The purpose gate of the older route (the 13 spending files of M2) accepts
+  a context with four fields and a TxInfo with 17 fields. It is shared code.
+- M4 is schema as data: `SignedBy` and `StartsAtOrAfter` are linkages to
+  two primitives, not PasCard bodies, and the new grammar has no `case` and
+  no list traversal.
