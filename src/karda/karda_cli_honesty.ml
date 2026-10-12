@@ -25,6 +25,10 @@ type route =
   | Teaching_fc03
   | Teaching_fc01 of Fc01_live.specialization
   | Teaching_fc05 of Fc05_live.specialization
+  | Teaching_locked of data
+      (** M1 (EP-KARDA): the locked-surface teaching ScriptContext (an R1,
+          R2 or spendingValidator program evaluated on a spending-shaped
+          context). *)
   | Unsupported of string
 
 let pluc_apply_of_data (data : data) : string =
@@ -233,9 +237,192 @@ let classifies_as_flagship (flag : string) (src : string) : bool =
               | _ -> false)
           | None -> false))
 
+(** M1 (EP-KARDA): locked sources classify here. R1 ignores its argument
+    and R2 reads only the transaction, so the spending teaching context
+    establishes both verdicts; a spendingValidator program evaluates
+    against the same context carrying its declared datum shape. The other
+    four named purposes stay [Unsupported]. [None] means "not locked". *)
+let locked_combinators =
+  [ "spendingValidator"; "rewardingValidator"; "mintingValidator";
+    "certifyingValidator"; "votingValidator"; "proposingValidator";
+    "validator"; "anyValidator" ]
+
+(** Strip q slash comments (KRD-02: [/] at a line head comments to EOL, as
+    does [//] anywhere) so names in comments cannot classify. *)
+let strip_locked_comments (src : string) : string =
+  let n = String.length src in
+  let buf = Buffer.create n in
+  let head = ref true in
+  let i = ref 0 in
+  while !i < n do
+    let c = src.[!i] in
+    if c = '\n' then (
+      Buffer.add_char buf c;
+      head := true;
+      incr i)
+    else if c = '/' && (!head || (!i + 1 < n && src.[!i + 1] = '/')) then
+      while !i < n && src.[!i] <> '\n' do
+        incr i
+      done
+    else (
+      (match c with ' ' | '\t' | '\r' -> () | _ -> head := false);
+      Buffer.add_char buf c;
+      incr i)
+  done;
+  Buffer.contents buf
+
+let find_sub ~sub text =
+  let sl = String.length sub and n = String.length text in
+  let rec loop i =
+    if i + sl > n then None
+    else if String.sub text i sl = sub then Some i
+    else loop (i + 1)
+  in
+  loop 0
+
+(** The locked purpose combinator applied in the source, if any. *)
+let locked_combinator (src : string) : string option =
+  let code = strip_locked_comments src in
+  let best = ref None in
+  List.iter
+    (fun name ->
+      match find_sub ~sub:("PlutusV3." ^ name ^ "[") code with
+      | Some pos -> (
+          match !best with
+          | Some (_, p) when p <= pos -> ()
+          | _ -> best := Some (name, pos))
+      | None -> ())
+    locked_combinators;
+  Option.map fst !best
+
+(** The [Module.Type] the spendingValidator application declares, when the
+    spelling is intact. *)
+let locked_declared_type (src : string) : (string * string) option =
+  let code = strip_locked_comments src in
+  match find_sub ~sub:"PlutusV3.spendingValidator[" code with
+  | None -> None
+  | Some pos ->
+      let i = ref (pos + String.length "PlutusV3.spendingValidator[") in
+      let n = String.length code in
+      let is_start c =
+        (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
+      in
+      let is_char c = is_start c || (c >= '0' && c <= '9') in
+      let skip_ws () =
+        while !i < n
+              && (match code.[!i] with
+                 | ' ' | '\t' | '\r' | '\n' -> true
+                 | _ -> false) do
+          incr i
+        done
+      in
+      let read_ident () =
+        skip_ws ();
+        let s = !i in
+        if s < n && is_start code.[s] then (
+          incr i;
+          while !i < n && is_char code.[!i] do
+            incr i
+          done;
+          Some (String.sub code s (!i - s)))
+        else None
+      in
+      (match read_ident () with
+       | None -> None
+       | Some m ->
+           skip_ws ();
+           if !i < n && code.[!i] = '.' then (
+             incr i;
+             match read_ident () with
+             | Some t -> Some (m, t)
+             | None -> None)
+           else None)
+
+(** Teaching datum for locked spending eval: the declared Constr tag with
+    one teaching value per declared field (byte fields read [B "ben"] so
+    the beneficiary-membership leg accepts under the teaching
+    signatories; integer fields read 0; byte-list fields read [[B
+    "ben"]]; anything else reads 0 and fails closed at use). Falls back
+    to the vesting shape when the declaration is unreadable. *)
+let locked_teaching_datum (src : string) : data =
+  let vesting = constr 0 [ B (Bytes.of_string "ben"); I Z.zero ] in
+  let field_value (ftype : Family_datums.plutus_type) : data =
+    match ftype with
+    | Family_datums.T_bytes | Family_datums.T_string
+    | Family_datums.T_pub_key_hash | Family_datums.T_script_hash ->
+        B (Bytes.of_string "ben")
+    | Family_datums.T_int | Family_datums.T_posix_time -> I Z.zero
+    | Family_datums.T_list
+        (Family_datums.T_bytes | Family_datums.T_pub_key_hash
+       | Family_datums.T_script_hash | Family_datums.T_string) ->
+        DataList [ B (Bytes.of_string "ben") ]
+    | Family_datums.T_list _ -> DataList []
+    | Family_datums.T_bool | Family_datums.T_data | Family_datums.T_value
+    | Family_datums.T_map _ | Family_datums.T_pair _
+    | Family_datums.T_option _ | Family_datums.T_unrecorded ->
+        I Z.zero
+  in
+  match locked_declared_type src with
+  | None -> vesting
+  | Some (module_name, type_name) -> (
+      match Family_datums.find module_name with
+      | None -> vesting
+      | Some schema -> (
+          match
+            List.find_opt
+              (fun (c : Family_datums.constructor) ->
+                c.Family_datums.cname = type_name)
+              schema.Family_datums.constructors
+          with
+          | None -> vesting
+          | Some ctor ->
+              constr ctor.Family_datums.ctag
+                (List.map
+                   (fun (f : Family_datums.field) ->
+                     field_value f.Family_datums.ftype)
+                   ctor.Family_datums.cfields)))
+
+(** The locked teaching ScriptContext: a spending shape carrying the
+    declared datum, signatories [ben; cust], validity lower bound 2000
+    (closed), redeemer [I 0]. *)
+let teaching_locked_context (src : string) : data =
+  let datum = locked_teaching_datum src in
+  let script_info =
+    constr P.ScriptInfo.spending_tag
+      [ constr 0 [ B (Bytes.of_string "in_tx"); I Z.zero ];
+        constr P.Maybe.just_tag [ datum ] ]
+  in
+  let txinfo =
+    teaching_txinfo
+      ~outputs:[ teaching_txout ~address:"ben" ~lovelace:(Z.of_int 50) ]
+      ~signatories:[ "ben"; "cust" ] ~validity_lower:(Z.of_int 2000)
+  in
+  constr P.ScriptContext.constr_tag [ txinfo; I Z.zero; script_info ]
+
+let locked_classification (src : string) : route option =
+  if not (Locked_surface.owns src) then None
+  else
+    match locked_combinator src with
+    | Some ("validator" | "anyValidator" | "spendingValidator") ->
+        Some (Teaching_locked (teaching_locked_context src))
+    | Some other ->
+        Some
+          (Unsupported
+             ("the locked " ^ other
+            ^ " purpose has no teaching fixture in M1; eval and cost refuse \
+               it"))
+    | None ->
+        Some
+          (Unsupported
+             "no locked purpose combinator found; eval and cost have no \
+              truthful teaching fixture for it")
+
 let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
     route =
-  let from_source = fixture_from_source_literals src in
+  match locked_classification src with
+  | Some route -> route
+  | None -> (
+      let from_source = fixture_from_source_literals src in
   match Narrowing.split src with
   | Ok (Some _) -> Teaching_vector
   | Ok None | Error _ -> (
@@ -284,7 +471,7 @@ let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
               | Error _ ->
                   Unsupported
                     ("the source does not parse as a Karda program; "
-                    ^ "eval and cost have no truthful teaching fixture for it"))))
+                    ^ "eval and cost have no truthful teaching fixture for it")))))
 
 (** The [ScriptContext] fixture bytes for a classified route. Precondition:
     [route] is not [Unsupported _] — every caller routes that verdict to the
@@ -295,6 +482,7 @@ let classify_route ?fc01_specialization ?fc05_specialization (src : string) :
 let fixture_data = function
   | Teaching_vector -> teaching_vector_context ()
   | Teaching_vector_source data -> data
+  | Teaching_locked data -> data
   | Teaching_fc03 -> teaching_fc03_context ()
   | Teaching_fc01 spec -> teaching_fc01_context spec
   | Teaching_fc05 spec -> teaching_fc05_context spec
@@ -307,6 +495,7 @@ let fixture_data = function
 let honesty_stamp = function
   | Teaching_vector -> "[FIXTURE-RESIDUAL]"
   | Teaching_vector_source _ -> "[FIXTURE-FROM-SOURCE]"
+  | Teaching_locked _ -> "[FIXTURE-LOCKED]"
   | Teaching_fc03 | Teaching_fc01 _ | Teaching_fc05 _ -> "[FIXTURE-RESIDUAL]"
   | Unsupported _ -> "[RESIDUAL-SC:NO-BUSINESS-DECISION]"
 

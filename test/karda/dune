@@ -490,3 +490,23 @@
                    %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.karda}
                    (setenv OUNIT_RUNNER sequential
                     (run %{test})))))))))))))))))))))
+
+; EP-KARDA M1: the six-purpose matrix contexts (test helper, unwrapped) and
+; the M1 suite (needs the CLI for the eval end-to-end tests).
+(library
+ (name ep_karda_purpose)
+ (wrapped false)
+ (modules ep_karda_purpose)
+ (libraries cabol.common cabol.uplc cabol.kernel))
+
+(test
+ (name test_ep_karda_m1)
+ (modules test_ep_karda_m1)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv KARDA_EP_M1_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
