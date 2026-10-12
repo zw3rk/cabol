@@ -49,3 +49,7 @@
 ## R1 K4 provenance
 
 - 2026-10-07 (lane K4, residual-closure R1): no artifact change — correct posture. The market-open require's datum key `marketOpen` is outside the installed PoolDatumV1 declared set {identifier, assets, circulatingLp, bidFeesPer10Thousand, askFeesPer10Thousand, feeManager} (the record leaves banner positions 7/8 unnamed); renaming to a declared field would substitute a different policy slot, so the row is recorded-gap: KRD-06's located refusal stands, LIMITATIONS.md karda section sharpened with the blocking form and the unblocking controller decision.
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("Settings authentication re-keyed from the (settings_policy_id, "settin...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.

@@ -44,3 +44,7 @@
 ## R1 C1 provenance
 
 - Teardown membership guard re-spelled to the bare-identifier OR-of-parties form `IF SIGNATORY CONTAINS PUBKEYHASH-ALICE OF PAYMENT-CHANNEL OR SIGNATORY CONTAINS PUBKEYHASH-BOB OF PAYMENT-CHANNEL` (the CU-017-attested shape; the qualified spelling does not parse) — either-party-may-teardown semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("WS-OWN-HASH is the CBL-30(3) disclosed placeholder (TO_BE_FILLED_BY_CO...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
