@@ -4,6 +4,77 @@ open Locked_ast
 (* Checking                                                            *)
 (* ------------------------------------------------------------------ *)
 
+(** M4: the PlutusV3 adapter library the program checks against (the
+    sibling file, else the embedded library — always loaded, whether or
+    not the program imports PlutusV3). Set by [check_program]; the reads
+    below it resolve nominal types, context keys, views and combinators
+    through the library's own declarations. Single-threaded checking
+    makes a module cell safe (the [fresh_id] precedent). *)
+let current_lib : Locked_lib.library option ref = ref None
+
+(** A library typedef as a checker nominal (explicit fields only — the
+    caller refuses arity-only and opaque targets first). Nested nominal
+    fields resolve recursively; a reference cycle is a library shape
+    error. A field of arity-only type reads as the checked TxInfo: such
+    values have no fields and read only through declared views. *)
+let rec nominal_of_typedef ~(lib : Locked_lib.library) ~(stack : string list)
+    (td : Locked_lib.typedef) : nominal =
+  if List.mem td.Locked_lib.tname stack then
+    refuse code_lib td.Locked_lib.tspan
+      (Printf.sprintf "cyclic nominal field type `%s` in the PlutusV3 library"
+         td.Locked_lib.tname);
+  let stack = td.Locked_lib.tname :: stack in
+  let field (fname, ftype) =
+    let meaning =
+      match ftype with
+      | Locked_lib.FScalar ft -> NFChecked (ty_of_ftype ft)
+      | Locked_lib.FData -> NFRaw
+      | Locked_lib.FOpaque _ -> NFOpaque
+      | Locked_lib.FNominal name -> (
+          match
+            List.find_opt
+              (fun (t : Locked_lib.typedef) -> t.Locked_lib.tname = name)
+              lib.Locked_lib.ltypes
+          with
+          | None -> assert false (* the lib parser resolves every field type *)
+          | Some target -> (
+              match target.Locked_lib.ttag, target.Locked_lib.tarity_only with
+              | Some _, None ->
+                  NFNominal (nominal_of_typedef ~lib ~stack target)
+              | Some _, Some _ -> NFChecked TTx
+              | None, _ -> NFOpaque))
+    in
+    (fname, meaning)
+  in
+  match td.Locked_lib.ttag with
+  | None -> assert false (* opaque: the caller refuses first *)
+  | Some tag ->
+      { nspelling = "PlutusV3." ^ td.Locked_lib.tname;
+        ntag = tag;
+        nfields = List.map field td.Locked_lib.tfields }
+
+(** The ScriptContext nominal the R2 context keys resolve through. *)
+let script_context_nominal ~(span : S.span) : nominal =
+  match !current_lib with
+  | None -> assert false (* check_program always loads the library *)
+  | Some lib -> (
+      match
+        List.find_opt
+          (fun (t : Locked_lib.typedef) -> t.Locked_lib.tname = "ScriptContext")
+          lib.Locked_lib.ltypes
+      with
+      | None ->
+          refuse code_lib span
+            "the PlutusV3 library declares no ScriptContext: the raw context \
+             shape is missing, so anyValidator policies cannot check"
+      | Some td -> (
+          match td.Locked_lib.ttag, td.Locked_lib.tarity_only with
+          | Some _, None -> nominal_of_typedef ~lib ~stack:[] td
+          | _ ->
+              refuse code_lib td.Locked_lib.tspan
+                "the PlutusV3 ScriptContext must declare explicit fields (tx, \
+                 redeemer, scriptInfo)"))
+
 (** [check_expr] → (lowered, type).
     [noun] is the checked second parameter's name — "datum" under
     spendingValidator, "credential" under rewardingValidator (the X-R
@@ -46,7 +117,6 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           | _ -> (LName name, TStatic)))
   | EKey (subject, key, span) -> (
       let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl subject in
-      ignore se;
       match sty with
       | TTx ->
           if key = "signatories" then (LTxSignatories, TBytesList)
@@ -81,22 +151,52 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                       declares no such field (KRD-06: unknown keys fail \
                       checking; there is no fallback)"
                      noun key noun ctor_name))
+      | TNominal n -> (
+          (* M4: a nominal cell reads through its declared fields. *)
+          let rec field_at index = function
+            | [] -> None
+            | (fname, meaning) :: rest ->
+                if fname = key then Some (index, meaning)
+                else field_at (index + 1) rest
+          in
+          match field_at 0 n.nfields with
+          | None ->
+              refuse code_datum_key span
+                (Printf.sprintf
+                   "unknown %s key `%s`: the declared type %s declares no \
+                    such field (KRD-06: unknown keys fail checking; there is \
+                    no fallback)" n.nspelling key n.nspelling)
+          | Some (index, meaning) -> (
+              match meaning with
+              | NFChecked ty -> (LNominalField (se, index), ty)
+              | NFRaw -> (LNominalField (se, index), TUnknown)
+              | NFNominal m -> (LNominalField (se, index), TNominal m)
+              | NFOpaque -> (LName "$opaque", TScriptInfo)))
       | TCtx -> (
-          (* M1 R2: the raw context carries exactly tx, redeemer and
-             scriptInfo. The tx/scriptInfo placeholders never lower: key
-             subjects ignore them and every value position refuses TTx /
-             TScriptInfo before lowering (see the SBind structural law). *)
-          match key with
-          | "tx" -> (LName "$ctx_tx", TTx)
-          | "redeemer" -> (LRedeemer, TBytes)
-          | "scriptInfo" -> (LName "$script_info", TScriptInfo)
-          | _ ->
+          (* M4: the raw context keys resolve through the ScriptContext
+             declaration in the PlutusV3 library (never hardcoded): the
+             arity-only-typed field reads as the checked TxInfo, the Data
+             field as raw redeemer bytes, the opaque field as the
+             unnarrowed script info. The placeholders never lower (see the
+             SBind structural law). *)
+          let sctx = script_context_nominal ~span in
+          let keys = String.concat ", " (List.map fst sctx.nfields) in
+          match List.find_opt (fun (fname, _) -> fname = key) sctx.nfields with
+          | None ->
               refuse code_ctx_path span
                 (Printf.sprintf
                    "unknown context key `%s`: the raw context carries \
-                    exactly tx, redeemer and scriptInfo (R2); unknown keys \
-                    fail checking and there is no fallback to a global name \
-                    (KRD-06)" key))
+                    exactly %s (R2); unknown keys fail checking and there is \
+                    no fallback to a global name (KRD-06)" key keys)
+          | Some (_, NFChecked TTx) -> (LName "$ctx_tx", TTx)
+          | Some (_, NFRaw) -> (LRedeemer, TBytes)
+          | Some (_, NFOpaque) -> (LName "$script_info", TScriptInfo)
+          | Some (_, (NFChecked _ | NFNominal _)) ->
+              refuse code_ctx_path span
+                (Printf.sprintf
+                   "context key `%s` is not readable here: only the TxInfo, \
+                    redeemer-data and opaque script-info fields of the \
+                    ScriptContext read through a context (R2)" key))
       | TScriptInfo ->
           refuse code_unnarrowed span
             "the script info is unnarrowed under anyValidator (R2): narrow \
@@ -143,37 +243,60 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 are tx[`validity;`from] and tx[`validity;`to] (KRD-06, \
                 KRD-20)" other)
       | TTx, [] -> assert false (* the parser keeps at least two keys *)
-      | TCtx, [ "tx"; "validity"; "from" ] -> (LValidityFrom, TPosix)
-      | TCtx, [ "tx"; "validity"; "to" ] -> (LValidityTo, TPosix)
-      | TCtx, [ "tx"; "signatories" ] -> (LTxSignatories, TBytesList)
-      | TCtx, [ "tx"; "validity"; other ] ->
-          refuse code_ctx_path span
-            (Printf.sprintf
-               "unknown validity endpoint `%s: the sanctioned R2 context \
-                paths are ctx[`tx;`validity;`from], \
-                ctx[`tx;`validity;`to] and ctx[`tx;`signatories]" other)
-      | TCtx, "tx" :: _ ->
-          refuse code_ctx_path span
-            "the sanctioned R2 context paths under `tx` are \
-             ctx[`tx;`validity;`from], ctx[`tx;`validity;`to] and \
-             ctx[`tx;`signatories]"
-      | TCtx, "redeemer" :: _ ->
-          refuse code_ctx_path span
-            "ctx`redeemer is raw data: it takes no sub-reads"
-      | TCtx, "scriptInfo" :: _ ->
-          refuse code_unnarrowed span
-            "the script info is unnarrowed under anyValidator (R2): narrow \
-             it to one purpose before reading below it"
-      | TCtx, other :: _ ->
-          refuse code_ctx_path span
-            (Printf.sprintf
-               "unknown context key `%s`: the raw context carries exactly \
-                tx, redeemer and scriptInfo (R2)" other)
+      | TCtx, first :: rest -> (
+          (* M4: the first key resolves through the ScriptContext
+             declaration; the TxInfo sub-path generalizes through view
+             declarations in 3c. *)
+          let sctx = script_context_nominal ~span in
+          let keys = String.concat ", " (List.map fst sctx.nfields) in
+          match List.find_opt (fun (fname, _) -> fname = first) sctx.nfields with
+          | None ->
+              refuse code_ctx_path span
+                (Printf.sprintf
+                   "unknown context key `%s`: the raw context carries \
+                    exactly %s (R2)" first keys)
+          | Some (_, NFOpaque) ->
+              refuse code_unnarrowed span
+                "the script info is unnarrowed under anyValidator (R2): \
+                 narrow it to one purpose before reading below it"
+          | Some (_, NFRaw) ->
+              refuse code_ctx_path span
+                (Printf.sprintf "ctx`%s is raw data: it takes no sub-reads"
+                   first)
+          | Some (_, NFChecked TTx) -> (
+              match rest with
+              | [ "validity"; "from" ] -> (LValidityFrom, TPosix)
+              | [ "validity"; "to" ] -> (LValidityTo, TPosix)
+              | [ "signatories" ] -> (LTxSignatories, TBytesList)
+              | [ "validity"; other ] ->
+                  refuse code_ctx_path span
+                    (Printf.sprintf
+                       "unknown validity endpoint `%s: the sanctioned R2 \
+                        context paths are ctx[`%s;`validity;`from], \
+                        ctx[`%s;`validity;`to] and ctx[`%s;`signatories]"
+                       other first first first)
+              | _ ->
+                  refuse code_ctx_path span
+                    (Printf.sprintf
+                       "the sanctioned R2 context paths under `%s` are \
+                        ctx[`%s;`validity;`from], ctx[`%s;`validity;`to] and \
+                        ctx[`%s;`signatories]" first first first first))
+          | Some (_, (NFChecked _ | NFNominal _)) ->
+              refuse code_ctx_path span
+                (Printf.sprintf
+                   "context key `%s` is not readable here: only the TxInfo, \
+                    redeemer-data and opaque script-info fields of the \
+                    ScriptContext read through a context (R2)" first))
       | TCtx, [] -> assert false (* the parser keeps at least two keys *)
       | TScriptInfo, _ ->
           refuse code_unnarrowed span
             "the script info is unnarrowed under anyValidator (R2): narrow \
              it to one purpose before reading below it"
+      | TNominal n, _ ->
+          refuse code_tx_view span
+            (Printf.sprintf
+               "index-at-depth reads views on the checked tx parameter \
+                (KRD-06); this subject is %s" n.nspelling)
       | _ ->
           refuse code_tx_view span
             "index-at-depth reads the checked tx parameter (KRD-06); this \
@@ -277,6 +400,9 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 refuse code_cmp_types span
                   "a data list is not a scalar: count it or read its head \
                    first (count[...] / first[...])"
+            | TNominal _, _ | _, TNominal _ ->
+                refuse code_cmp_types span
+                  "a nominal value is not a scalar: read its fields first"
             | TBoolVec, _ | _, TBoolVec ->
                 refuse code_cmp_types span
                   "a Boolean vector is not a scalar: reduce it first (KRD-08)"
@@ -467,30 +593,65 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         (LName p, TStatic)
   | ETypeRef ((module_name, module_span), (type_name, type_span)) -> (
       (* M2: a static type argument resolves like a combinator's declared
-         type (KRD-14). *)
-      match find_module module_name with
-      | None ->
-          refuse code_import module_span
-            (Printf.sprintf
-               "unknown datum module `%s: the installed module set does not \
-                declare it; datum types come from imported modules, never \
-                inline declarations (KRD-14)" module_name)
-      | Some schema -> (
-          match
-            List.find_opt
-              (fun (c : FD.constructor) -> c.FD.cname = type_name)
-              schema.FD.constructors
-          with
-          | None ->
-              refuse code_combinator type_span
-                (Printf.sprintf
-                   "type %s is not declared by the imported module %s (%s) \
-                    (KRD-14)" type_name module_name schema.FD.module_name)
-          | Some ctor ->
-              let t = fresh_static "t" in
-              statetbl :=
-                (t, SType (ctor, module_name ^ "." ^ type_name)) :: !statetbl;
-              (LName t, TStatic)))
+         type (KRD-14); M4: PlutusV3.* resolves through the adapter
+         library's own nominal declarations. *)
+      let bind_nominal (n : nominal) (spelling : string) =
+        let t = fresh_static "t" in
+        statetbl := (t, SType (n, spelling)) :: !statetbl;
+        (LName t, TStatic)
+      in
+      if module_name = "PlutusV3" then
+        match !current_lib with
+        | None -> assert false (* check_program always loads the library *)
+        | Some lib -> (
+            match
+              List.find_opt
+                (fun (t : Locked_lib.typedef) -> t.Locked_lib.tname = type_name)
+                lib.Locked_lib.ltypes
+            with
+            | None ->
+                refuse code_combinator type_span
+                  (Printf.sprintf
+                     "type %s is not declared by the PlutusV3 adapter library \
+                      (KRD-14)" type_name)
+            | Some td -> (
+                match td.Locked_lib.ttag, td.Locked_lib.tarity_only with
+                | Some _, None ->
+                    bind_nominal
+                      (nominal_of_typedef ~lib ~stack:[] td)
+                      ("PlutusV3." ^ type_name)
+                | Some _, Some _ ->
+                    refuse code_call_misuse type_span
+                      (Printf.sprintf
+                         "`PlutusV3.%s` is an arity-only view type: it reads \
+                          through declared views on the checked tx, never as \
+                          a cast target" type_name)
+                | None, _ ->
+                    refuse code_call_misuse type_span
+                      (Printf.sprintf "`PlutusV3.%s` is opaque: it has no \
+                                      checkable shape" type_name)))
+      else
+        match find_module module_name with
+        | None ->
+            refuse code_import module_span
+              (Printf.sprintf
+                 "unknown datum module `%s: the installed module set does not \
+                  declare it; datum types come from imported modules, never \
+                  inline declarations (KRD-14)" module_name)
+        | Some schema -> (
+            match
+              List.find_opt
+                (fun (c : FD.constructor) -> c.FD.cname = type_name)
+                schema.FD.constructors
+            with
+            | None ->
+                refuse code_combinator type_span
+                  (Printf.sprintf
+                     "type %s is not declared by the imported module %s (%s) \
+                      (KRD-14)" type_name module_name schema.FD.module_name)
+            | Some ctor ->
+                let spelling = module_name ^ "." ^ type_name in
+                bind_nominal (nominal_of_ctor ctor spelling) spelling))
 
 (** M4: apply one expression prim from the primitive table
     ([Locked_prim.is_expression_prim] gated the call): [constrTag] and
@@ -506,11 +667,10 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
     ~(statetbl : (string * static) list ref) ~(span : S.span) (name : string)
     (arg_exprs : expr list) : lexpr * ty =
   if name = "cast" then
-    refuse code_call_misuse span
-      "cast[Type; value] checks a Constr cell against a declared nominal \
-       type; nominal casts land with the M4 nominals and this build resolves \
-       no cast targets yet";
-  if List.length arg_exprs <> 1 then
+    check_cast ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack
+      ~prefix ~statetbl ~span arg_exprs
+  else (
+    if List.length arg_exprs <> 1 then
     refuse code_call_misuse span
       (Printf.sprintf "`%s` takes 1 argument; this call supplies %d" name
          (List.length arg_exprs));
@@ -562,7 +722,64 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
              (Printf.sprintf
                 "`first` reads the head of a data list; this argument is %s"
                 (ty_name other)))
-   | _ -> assert false (* the caller gates on is_expression_prim *))
+   | _ -> assert false (* the caller gates on is_expression_prim *)))
+
+(** M4: [cast[Type; value]] checks one Constr data cell against a declared
+    nominal type (an imported datum-module constructor or an explicit-field
+    PlutusV3 nominal) and reads it as a nominal value. *)
+and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
+    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(lambdas : lambda list)
+    ~(find_module : string -> FD.schema option) ~(stack : string list)
+    ~(prefix : checked_stmt list ref)
+    ~(statetbl : (string * static) list ref) ~(span : S.span)
+    (arg_exprs : expr list) : lexpr * ty =
+  if List.length arg_exprs <> 2 then
+    refuse code_call_misuse span
+      (Printf.sprintf
+         "`cast` takes the declared type and the cell (2 arguments); this \
+          call supplies %d" (List.length arg_exprs));
+  let targ =
+    check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module
+      ~stack ~prefix ~statetbl (List.nth arg_exprs 0)
+  in
+  let nominal =
+    match targ with
+    | AStatic (SType (n, _)) -> n
+    | AStatic _ ->
+        refuse code_call_misuse span
+          "`cast`'s first argument is the declared type, as in \
+           cast[Module.Type; value]: a lambda or projection is not a type"
+    | AVal _ ->
+        refuse code_call_misuse span
+          "`cast`'s first argument is the declared type, as in \
+           cast[Module.Type; value]"
+  in
+  let carg =
+    check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module
+      ~stack ~prefix ~statetbl (List.nth arg_exprs 1)
+  in
+  let lx =
+    match carg with
+    | AStatic _ ->
+        refuse code_call_misuse span
+          "`cast` checks data, not a static value: lambdas, projections and \
+           types never flow into a primitive"
+    | AVal (lx, ty) -> (
+        match ty with
+        | TBytes | TUnknown -> lx
+        | other ->
+            refuse code_call_misuse span
+              (Printf.sprintf
+                 "`cast` checks a Constr data cell against the declared type \
+                  %s; this cell is %s" nominal.nspelling (ty_name other)))
+  in
+  ( LCast
+      { ctag = nominal.ntag;
+        carity = List.length nominal.nfields;
+        cspelling = nominal.nspelling;
+        csubject = lx },
+    TNominal nominal )
 
 (** M2: check one static argument (shared by calls and projections). *)
 and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
@@ -786,6 +1003,17 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
 (** Check the whole program; raise a located refusal on the first law
     violation.  Returns the exported policy's checked shape. *)
 let check_program ~(dir : string) (prog : program) : checked_program =
+  (* 0. The PlutusV3 adapter library is always loaded (the sibling file,
+     else the embedded library): nominal types, context keys, views and
+     combinators resolve through its declarations. *)
+  current_lib :=
+    Some
+      (match Locked_lib.load_full ~dir "PlutusV3" with
+       | Some lib -> lib
+       | None ->
+           refuse code_lib
+             (point_span ~line:1 ~col:1)
+             "the PlutusV3 adapter library is missing from the binary");
   (* 1. Imports resolve front to back (M3): the sibling file, the embedded
      library, the installed module set (see Locked_lib.load). *)
   let modules =

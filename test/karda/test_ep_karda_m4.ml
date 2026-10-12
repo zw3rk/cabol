@@ -617,6 +617,225 @@ let test_prim_lambda_shadows _ =
   in
   assert_accept_matrix ~label arts (six_contexts ())
 
+(* ------------------------------------------------------------------ *)
+(* Step 3b: nominal casts and ScriptContext-driven R2 keys         *)
+(* ------------------------------------------------------------------ *)
+
+let r2_cast_policy ~label body =
+  artifacts_of ~label
+    (compile_auto ~path:(label ^ ".karda")
+       ("imports:`PlutusV3`VestingDatumV1;\n" ^ "f:{[ctx]\n" ^ "  " ^ body
+      ^ "\n" ^ "  1b\n" ^ " };\n"
+      ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+      ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"))
+
+let test_cast_deadline_fence _ =
+  let label = "cast-fence" in
+  let arts =
+    r2_cast_policy ~label
+      "d:cast[VestingDatumV1.VestingDatum;ctx`redeemer];\n\
+      \  require[\"too early\";d`deadline>=1500];"
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts
+       ~redeemer:
+         (Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+       ());
+  assert_reject_matrix ~label:(label ^ "-early") arts
+    (six_contexts
+       ~redeemer:
+         (Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:1000))
+       ());
+  assert_reject_matrix ~label:(label ^ "-tag") arts
+    (six_contexts ~redeemer:(Some (M.constr 1 [ M.fb M.pkh_a; M.i 2000 ])) ());
+  assert_reject_matrix ~label:(label ^ "-arity") arts
+    (six_contexts ~redeemer:(Some (M.constr 0 [ M.fb M.pkh_a ])) ());
+  assert_reject_matrix ~label:(label ^ "-bytes") arts
+    (six_contexts ~redeemer:(Some (M.b "hi")) ())
+
+let test_cast_beneficiary_membership _ =
+  let label = "cast-member" in
+  let arts =
+    r2_cast_policy ~label
+      "d:cast[VestingDatumV1.VestingDatum;ctx`redeemer];\n\
+      \  require[\"unauthorized\";d`beneficiary in ctx[`tx;`signatories]];"
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts
+       ~redeemer:
+         (Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+       ~signatories:[ M.fb M.pkh_a ] ());
+  assert_reject_matrix ~label:(label ^ "-absent") arts
+    (six_contexts
+       ~redeemer:
+         (Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+       ~signatories:[ M.fb M.pkh_b ] ())
+
+let test_cast_through_helper _ =
+  (* A nominal value passes into a helper, typed where applied. *)
+  let label = "cast-helper" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda")
+         ("imports:`PlutusV3`VestingDatumV1;\n"
+        ^ "late:{[d] d`deadline>=1500};\n" ^ "f:{[ctx]\n"
+        ^ "  d:cast[VestingDatumV1.VestingDatum;ctx`redeemer];\n"
+        ^ "  require[\"too early\";late[d]];\n" ^ "  1b\n" ^ " };\n"
+        ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+        ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"))
+  in
+  assert_accept_matrix ~label arts
+    (six_contexts
+       ~redeemer:
+         (Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+       ());
+  assert_reject_matrix ~label:(label ^ "-early") arts
+    (six_contexts
+       ~redeemer:
+         (Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:1000))
+       ())
+
+let assert_cast_refusal ~label ~code ~contains body =
+  let src =
+    "imports:`PlutusV3`VestingDatumV1;\n" ^ "f:{[ctx]\n" ^ "  " ^ body ^ "\n"
+    ^ "  1b\n" ^ " };\n" ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+    ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+  in
+  (match compile_auto ~path:(label ^ ".karda") src with
+   | Ok _ -> assert_failure (label ^ ": expected refusal, compiled cleanly")
+   | Error message ->
+       assert_bool
+         (label ^ ": expected code " ^ code ^ " in: " ^ message)
+         (contains_sub ~sub:code message);
+       assert_bool
+         (label ^ ": expected " ^ contains ^ " in: " ^ message)
+         (contains_sub ~sub:contains message))
+
+let test_cast_refusals _ =
+  assert_cast_refusal ~label:"cast-arity-1" ~code:"KARD-E2905"
+    ~contains:"takes the declared type and the cell"
+    "d:cast[VestingDatumV1.VestingDatum]; require[\"x\";d`deadline>=1];";
+  assert_cast_refusal ~label:"cast-first-arg" ~code:"KARD-E2905"
+    ~contains:"first argument is the declared type"
+    "d:cast[ctx`redeemer;ctx`redeemer]; require[\"x\";d`deadline>=1];";
+  assert_cast_refusal ~label:"cast-data-arg" ~code:"KARD-E2905"
+    ~contains:"checks a Constr data cell"
+    "d:cast[VestingDatumV1.VestingDatum;3]; require[\"x\";d`deadline>=1];";
+  assert_cast_refusal ~label:"cast-arity-only" ~code:"KARD-E2905"
+    ~contains:"reads through declared views"
+    "t:cast[PlutusV3.TxInfo;ctx`redeemer]; require[\"x\";3>=1];";
+  assert_cast_refusal ~label:"cast-opaque" ~code:"KARD-E2905"
+    ~contains:"has no checkable shape"
+    "s:cast[PlutusV3.ScriptInfo;ctx`redeemer]; require[\"x\";3>=1];";
+  assert_cast_refusal ~label:"cast-unknown-lib-type" ~code:"KARD-E2830"
+    ~contains:"not declared by the PlutusV3 adapter library"
+    "s:cast[PlutusV3.Nope;ctx`redeemer]; require[\"x\";3>=1];";
+  assert_cast_refusal ~label:"cast-unknown-key" ~code:"KARD-E2826"
+    ~contains:"unknown VestingDatumV1.VestingDatum key `nosuch"
+    "d:cast[VestingDatumV1.VestingDatum;ctx`redeemer];\n\
+    \  require[\"x\";d`nosuch>=1];";
+  assert_cast_refusal ~label:"cast-no-compare" ~code:"KARD-E2823"
+    ~contains:"read its fields first"
+    "d:cast[VestingDatumV1.VestingDatum;ctx`redeemer];\n\
+    \  e:cast[VestingDatumV1.VestingDatum;ctx`redeemer];\n\
+    \  require[\"x\";d=e];";
+  assert_cast_refusal ~label:"cast-no-count" ~code:"KARD-E2905"
+    ~contains:"counts a data list"
+    "d:cast[VestingDatumV1.VestingDatum;ctx`redeemer];\n\
+    \  require[\"n\";2=count[d]];"
+
+let test_ctx_keys_follow_lib _ =
+  (* A sibling PlutusV3 renaming the ScriptContext's scriptInfo field
+     moves the R2 keys: the checker reads them from the declaration. *)
+  with_temp_dir (fun dir ->
+      let needle = "`tx`redeemer`scriptInfo!(" in
+      let text = Locked_lib_text.plutus_v3 in
+      let nlen = String.length needle and slen = String.length text in
+      let rec find i =
+        if i + nlen > slen then None
+        else if String.sub text i nlen = needle then Some i
+        else find (i + 1)
+      in
+      let renamed =
+        match find 0 with
+        | None -> assert_failure "renamed lib: field keys not found"
+        | Some i ->
+            String.sub text 0 i ^ "`tx`redeemer`info!("
+            ^ String.sub text (i + nlen) (slen - i - nlen)
+      in
+      write_file (Filename.concat dir "PlutusV3.karda") renamed;
+      let path = Filename.concat dir "ctxkeys.karda" in
+      let src =
+        "imports:`PlutusV3;\n" ^ "f:{[ctx]\n"
+        ^ "  require[\"y\";(ctx`scriptInfo)=1];\n" ^ "  1b\n" ^ " };\n"
+        ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+        ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+      in
+      (match compile_auto ~path src with
+       | Ok _ -> assert_failure "renamed lib: expected refusal, compiled cleanly"
+       | Error message ->
+           assert_bool
+             ("renamed lib: expected KARD-E2902 in: " ^ message)
+             (contains_sub ~sub:"KARD-E2902" message);
+           assert_bool
+             ("renamed lib: expected the renamed field list in: " ^ message)
+             (contains_sub ~sub:"tx, redeemer, info" message));
+      (* The renamed key itself resolves (to the opaque script info, so a
+         sub-read still refuses unnarrowed). *)
+      let src_info =
+        "imports:`PlutusV3;\n" ^ "f:{[ctx]\n"
+        ^ "  require[\"x\";(ctx`info)`datum=1];\n" ^ "  1b\n" ^ " };\n"
+        ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+        ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+      in
+      (match compile_auto ~path src_info with
+       | Ok _ -> assert_failure "renamed lib: expected refusal, compiled cleanly"
+       | Error message ->
+           assert_bool
+             ("renamed lib: expected KARD-E2903 in: " ^ message)
+             (contains_sub ~sub:"KARD-E2903" message)))
+
+let test_ctx_missing_script_context _ =
+  (* A minimal sibling PlutusV3 without ScriptContext breaks R2 checks
+     (the library is missing the context shape) but not named ones.
+     NOTE 3d: extend the decls with subject clauses when the grammar
+     gains them. *)
+  with_temp_dir (fun dir ->
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        ("module PlutusV3;\n"
+       ^ "combinator spendingValidator[spending; datum; 2];\n"
+       ^ "combinator anyValidator[none; context; 1];\n"
+       ^ "spendingValidator:{[datumType;userFunc]\n" ^ "  userFunc[]\n"
+       ^ " };\n" ^ "anyValidator:{[f]\n" ^ "  f[]\n" ^ " };\n");
+      let path = Filename.concat dir "nosctx.karda" in
+      let r2 =
+        "imports:`PlutusV3;\n" ^ "f:{[ctx]\n"
+        ^ "  require[\"x\";ctx[`tx;`validity;`from]>=1];\n" ^ "  1b\n" ^ " };\n"
+        ^ "compiledValidator:PlutusV3.anyValidator[f];\n"
+        ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+      in
+      (match compile_auto ~path r2 with
+       | Ok _ -> assert_failure "missing ctx: expected refusal, compiled cleanly"
+       | Error message ->
+           assert_bool
+             ("missing ctx: expected KARD-E2906 in: " ^ message)
+             (contains_sub ~sub:"KARD-E2906" message));
+      (* A named program in the same directory still compiles: it never
+         consults the context shape. *)
+      let named =
+        "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n"
+        ^ "  require[\"x\";datum`deadline>=1];\n" ^ "  1b\n" ^ " };\n"
+        ^ "c:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;logic];\n"
+        ^ "PlutusV3.exportValidator[`c;c];\n"
+      in
+      (match compile_auto ~path named with
+       | Error message ->
+           assert_failure ("missing ctx: named refused: " ^ message)
+       | Ok outcome ->
+           assert_bool "missing ctx: named has artifacts"
+             (outcome.artifacts <> None)))
+
 let suite =
   "ep-karda-m4"
   >::: [ "fixture-accepts-wellformed" >:: test_fixture_accepts_wellformed;
@@ -652,6 +871,12 @@ let suite =
          "prim-arity-refusals" >:: test_prim_arity_refusals;
          "prim-type-refusals" >:: test_prim_type_refusals;
          "prim-not-a-value" >:: test_prim_not_a_value;
-         "prim-lambda-shadows" >:: test_prim_lambda_shadows ]
+         "prim-lambda-shadows" >:: test_prim_lambda_shadows;
+         "cast-deadline-fence" >:: test_cast_deadline_fence;
+         "cast-beneficiary-membership" >:: test_cast_beneficiary_membership;
+         "cast-through-helper" >:: test_cast_through_helper;
+         "cast-refusals" >:: test_cast_refusals;
+         "ctx-keys-follow-lib" >:: test_ctx_keys_follow_lib;
+         "ctx-missing-script-context" >:: test_ctx_missing_script_context ]
 
 let _ = run_test_tt_main suite

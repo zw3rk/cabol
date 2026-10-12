@@ -222,7 +222,23 @@ type program = {
 (* Checker IR (moved from the Checking section for the M2 split)      *)
 (* ------------------------------------------------------------------ *)
 
-type ty =
+(** M4 nominal values: a checked Constr cell of a declared type — either an
+    imported datum-module constructor or a PlutusV3 library nominal with
+    explicit fields. Arity-only types (TxInfo) and opaque types (ScriptInfo)
+    are never nominal values: the first reads through declared views, the
+    second has no checkable shape. *)
+type nominal_field =
+  | NFChecked of ty              (* a scalar datum field / the checked TxInfo *)
+  | NFRaw                        (* PlutusV3.Data: raw unchecked data *)
+  | NFNominal of nominal         (* a nested nominal cell *)
+  | NFOpaque                     (* an opaque cell: reads below refuse E2903 *)
+and nominal = {
+  nspelling : string;            (* "Module.Type" as the artifact spells it *)
+  ntag : int;
+  nfields : (string * nominal_field) list;
+}
+and ty =
+  | TNominal of nominal       (* an explicit-field nominal cell (bindable) *)
   | TTx                       (* the checked TxInfo parameter *)
   | TDatum                    (* the combinator's typed datum parameter *)
   | TCtx                      (* M1 R2: the raw context parameter *)
@@ -238,6 +254,7 @@ type ty =
   | TStatic                   (* M2: a static value (lambda/projection/type) *)
 
 let ty_name = function
+  | TNominal n -> n.nspelling
   | TTx -> "TxInfo" | TDatum -> "the datum" | TBool -> "Boolean"
   | TCtx -> "the raw context" | TScriptInfo -> "the unnarrowed script info"
   | TBoolVec -> "a Boolean vector" | TInt -> "Integer" | TPosix -> "PosixTime"
@@ -280,6 +297,10 @@ type lexpr =
   | LConstrFields of lexpr              (* M4: constrFields[x] — the field list *)
   | LCount of lexpr                     (* M4: count[xs] — the list length *)
   | LFirst of lexpr                     (* M4: first[xs] — the head element *)
+  | LCast of { ctag : int; carity : int; cspelling : string; csubject : lexpr }
+      (* M4: cast[T;x] — the checked cell (tag + exact arity, then the cell) *)
+  | LNominalField of lexpr * int
+      (* M4: a nominal field read — index into the subject cell's fields *)
 
 (** Field type mapping: Family_datums.plutus_type → the checker's lattice.
     Boolean and Value datum fields type as unchecked (no sanctioned wire
@@ -294,6 +315,16 @@ let ty_of_ftype (ftype : FD.plutus_type) : ty =
   | FD.T_list FD.T_script_hash | FD.T_list FD.T_string -> TBytesList
   | FD.T_bool | FD.T_data | FD.T_unrecorded | FD.T_value
   | FD.T_list _ | FD.T_map _ | FD.T_pair _ | FD.T_option _ -> TUnknown
+
+(** A datum-module constructor as a nominal cast target: scalar fields keep
+    their lattice types (unpinned widths stay unchecked). *)
+let nominal_of_ctor (ctor : FD.constructor) (spelling : string) : nominal =
+  { nspelling = spelling;
+    ntag = ctor.FD.ctag;
+    nfields =
+      List.map
+        (fun (f : FD.field) -> (f.FD.fname, NFChecked (ty_of_ftype f.FD.ftype)))
+        ctor.FD.cfields }
 
 (** The value representation a lexpr naturally materializes as.  RList
     marks a value that is ALREADY the untagged list: the tx`signatories
@@ -320,7 +351,7 @@ let preferred_repr (e : lexpr) : repr =
       RInt
   | LTxSignatories | LConstrFields _ -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _
-  | LRedeemer | LFirst _ ->
+  | LRedeemer | LFirst _ | LCast _ | LNominalField _ ->
       RData
   | LCmpInt _ -> RBool
   | LInVec _ -> RBool (* a vector: consumed only through a fused reduction *)
@@ -345,6 +376,8 @@ let known_mismatch (l : ty) (r : ty) : bool =
     | (TInt | TPosix | TBytes | TBytesList), TBoolVec -> true
     | TDataList, (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList)
     | (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList), TDataList -> true
+    | TNominal _, TNominal _ -> false
+    | TNominal _, _ | _, TNominal _ -> true
     | _ -> false
 
 type checked_stmt =
@@ -373,7 +406,7 @@ type static =
   | SNone
   | SLambda of lambda
   | SProj of lambda * static_arg list
-  | SType of FD.constructor * string (* the ctor + its "Module.Type" spelling *)
+  | SType of nominal * string (* the nominal type + its "Module.Type" spelling *)
 and static_arg = AVal of lexpr * ty | AStatic of static
 
 (** Fresh inlining names ([statetbl] keys and [$aN] argument bindings).
@@ -465,6 +498,8 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
   | LConstrTag a | LConstrFields a | LCount a | LFirst a ->
       expr_mentions_mint a
+  | LCast { csubject = a; _ } -> expr_mentions_mint a
+  | LNominalField (a, _) -> expr_mentions_mint a
 
 let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =

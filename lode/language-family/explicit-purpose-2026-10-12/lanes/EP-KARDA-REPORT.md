@@ -1,8 +1,8 @@
 ## Progress
 Status: IN PROGRESS
-- Done: baseline; M1-M3; M4-step0/1/2; M4-step3a prims constrTag/constrFields/count/first (M4 33 tests OK; 7 route + M1/M2/M3 green).
-- In work: M4-step3b nominal cast + key reads + ScriptContext-driven R2 keys.
-- Next: 3c generic views; 3d decl-driven combinators; 3e generic decoder + deletes; full suite; baseline diff; sizes; DONE.
+- Done: baseline; M1-M3; M4-step0/1/2; M4-step3a prims; M4-step3b nominal cast + decl-driven R2 keys (M4 39 tests OK; 7 route + M1/M2/M3 green).
+- In work: M4-step3c generic TTx views via library view decls + prim registry.
+- Next: 3d decl-driven combinators; 3e generic decoder + deletes; full suite; baseline diff; sizes; DONE.
 
 ## Baseline (base 5fe1d6bcd, branch family/ep-karda)
 - Full per-file list: test/karda/ep_karda_baseline.txt (155 files x check+compile; the two commands agree everywhere).
@@ -40,6 +40,7 @@ Status: IN PROGRESS
 - Step2: src/karda/lib/PlutusV3.karda (AUTH:909-928 verbatim + 7 provisional adapters + 9 types + 5 views + 8 combinator decls), embedded + pinned; lib parses lambdas/views/combinators/opaque/arity-only (E2906); Locked_prim is the only Karda-side PlutusV3 holder (grep-proof; older surfaces untouched); M4 tests use the -I objs pattern for Locked_lib unit tests.
 - Provisional (kept in one place each): `.karda` (Locked_lib.source_extension); 7 unwritten combinator texts; view-decl syntax; context-type decl shapes; R2 role-branch form (out of scope, proposal only — see below).
 - Step3a: prims callable in policies (lambdas shadow prims; value bindings shadow both); new TDataList + 4 lexpr nodes; `first` on empty / non-Constr input fails closed at runtime. No verdict changes (new surface only).
+- Step3b: cast[T;x] to datum-module + explicit-field lib nominals (arity-only/opaque refused); nominal key reads incl. nested + helpers; R2 keys from ScriptContext decl (sibling rename moves them); ctx shape counts into Locked_prim. No verdict changes.
 
 ## Diagnostic codes (new range KARD-E29xx)
 - KARD-E2900 R1 arity; KARD-E2901 R2 arity; KARD-E2902 context path; KARD-E2903 unnarrowed scriptInfo; KARD-E2904 checked-value misuse; KARD-E2905 call misuse; KARD-E2906 library shape. KARD-E2829 retired.

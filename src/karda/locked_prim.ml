@@ -21,6 +21,13 @@ module P = Cabol_common.Plutus_v3
 (** The locked pipeline's Plutus V3 schema access (see above). *)
 module Schema = P
 
+(** The context-shape counts the ScriptContext decode checks (M4: the
+    prim-table copies of the ScriptContext/TxInfo declaration shapes —
+    Plutus V3 schema facts live here or in the Karda library, nowhere
+    else). *)
+let script_context_field_count = 3
+let txinfo_field_count = 16
+
 (** Calls the checker resolves through the primitive table when no
     lambda or projection of that name is in scope. *)
 let expression_prims =

@@ -546,6 +546,41 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
         ~k:(fun lst ->
           let head = H.fresh_var "lk_first" in
           H.bind_primop C.PHeadList [ C.TVar lst ] head (k head))
+  | LCast { ctag; carity; cspelling; csubject } ->
+      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy csubject
+        ~k:(fun d ->
+          let pair = H.fresh_var "lk_cast_pair" in
+          let tag = H.fresh_var "lk_cast_tag" in
+          let flds = H.fresh_var "lk_cast_flds" in
+          let tag_message =
+            Printf.sprintf
+              "karda cast: the cell is not a %s (expected Constr tag %d)"
+              cspelling ctag
+          in
+          let arity_message =
+            Printf.sprintf
+              "karda cast: the cell is not a %s (expected exactly %d fields)"
+              cspelling carity
+          in
+          H.bind_primop C.PUnConstrData [ C.TVar d ] pair
+            (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+               (prim_k C.PEq
+                  [ C.TVar tag; C.TValue (C.VInt ctag) ]
+                  ~k:(fun ok_result ->
+                    C.TIf (C.TVar ok_result,
+                      H.bind_primop C.PSndPair [ C.TVar pair ] flds
+                        (H.validate_exact_list ~from_var:flds ~expected:carity
+                           ~reject:arity_message (k d)),
+                      C.TError tag_message)))))
+  | LNominalField (subject, idx) ->
+      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy subject
+        ~k:(fun d ->
+          let pair = H.fresh_var "lk_nf_pair" in
+          let flds = H.fresh_var "lk_nf_flds" in
+          let v = H.fresh_var "lk_nf" in
+          H.bind_primop C.PUnConstrData [ C.TVar d ] pair
+            (H.bind_primop C.PSndPair [ C.TVar pair ] flds
+               (H.access_field_at flds idx v (k v))))
 
 (** Integer-width comparison emission.  A direct validity fence keeps the
     T-K corner laws: an infinite UPPER bound makes every fence FALSE (the
@@ -594,7 +629,7 @@ and emit_as_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
         let raw = env_var env name in
         prim_k C.PUnIData [ C.TVar raw ] ~k
       else k (env_var env name)
-  | LDatumField _ ->
+  | LDatumField _ | LNominalField _ ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnIData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_int on a non-integer operand"
@@ -604,7 +639,8 @@ and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LBytes _ | LName _ | LDatumField _ | LRedeemer | LFirst _ ->
+  | LBytes _ | LName _ | LDatumField _ | LRedeemer | LFirst _ | LCast _
+  | LNominalField _ ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"
 
@@ -625,7 +661,7 @@ and emit_as_list ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
       if env_repr env name = RData then
         prim_k C.PUnListData [ C.TVar (env_var env name) ] ~k
       else k (env_var env name)
-  | LDatumField _ | LFirst _ ->
+  | LDatumField _ | LFirst _ | LNominalField _ ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnListData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"
@@ -931,7 +967,8 @@ let bind_context ~(path : string) ~body : C.term =
             tx_tag_ok
             (C.TIf (C.TVar tx_tag_ok,
                H.bind_primop C.PSndPair [ C.TVar tx_pair ] tx_fields
-                 (H.validate_exact_list ~from_var:tx_fields ~expected:16
+                 (H.validate_exact_list ~from_var:tx_fields
+                    ~expected:Locked_prim.txinfo_field_count
                     ~reject:
                       "karda locked surface: the TxInfo does not have \
                        exactly 16 fields"
@@ -946,7 +983,8 @@ let bind_context ~(path : string) ~body : C.term =
           tag_ok
           (C.TIf (C.TVar tag_ok,
              H.bind_primop C.PSndPair [ C.TVar pair ] fields
-               (H.validate_exact_list ~from_var:fields ~expected:3
+               (H.validate_exact_list ~from_var:fields
+                  ~expected:Locked_prim.script_context_field_count
                   ~reject:
                     "karda locked surface: the ScriptContext does not carry \
                      exactly three fields [TxInfo; Redeemer; ScriptInfo]"
