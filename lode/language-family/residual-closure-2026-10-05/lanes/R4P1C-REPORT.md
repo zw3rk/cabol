@@ -3,7 +3,8 @@
 lane: R4P1C (RESIDUAL-CLOSURE 2026-10-05, stage R4-P1)
 worktree: `/Users/angerman/Projects/zw3rk/cabol-r4p1c-res01`, branch
 `family/r4p1c-res01`, base `0412c7034` (dispatch HEAD), lane HEAD
-`d87c37ff5` (+ report commit).
+`67352d85a` (4 lane commits: b4198dccd spelling+CLI, d87c37ff5 tests,
+0261b3e5c report, 67352d85a message tightening + committed leaf law).
 binding design: `…/R4-parameterization-design/DESIGN-REVIEW.md` §3(iv) +
 §4 items 3–4; shared law SUB-PARAM-1 (STYLE-GUIDE.md, committed by
 R4-P0); carrier seam `Backend_config.script_params` + `Apply_params`
