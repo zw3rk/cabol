@@ -109,6 +109,7 @@ let rec map_operation f operation =
     | I.Arith (op, left, right) ->
         I.Arith (op, map_operation f left, map_operation f right)
     | I.Value_view _ -> I.node operation
+    | I.Param _ -> I.node operation
     | I.Require (message, predicate) ->
         I.Require (message, map_operation f predicate)
   in

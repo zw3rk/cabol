@@ -207,7 +207,8 @@ let test_empty_fc03_message_keeps_routing _ =
                     S.Require
                       { require with
                         message = { require.S.message with node = "" } } }
-            | S.Purpose _ | S.Binding _ | S.Require_always_accept _ -> statement)
+            | S.Purpose _ | S.Params _ | S.Binding _
+            | S.Require_always_accept _ -> statement)
           program
   in
   assert_equal `Fc03 (Surface.canonical_route program)
@@ -247,7 +248,8 @@ let checked_binding_names checked =
      | Karda.Typed.Checked_binding binding ->
          Some binding.source_binding.node.name.node
      | Karda.Typed.Checked_require _
-     | Karda.Typed.Checked_require_always_accept _ -> None)
+     | Karda.Typed.Checked_require_always_accept _
+     | Karda.Typed.Checked_params _ -> None)
     checked
 
 let checked_binding_values checked =
@@ -255,7 +257,8 @@ let checked_binding_values checked =
     (function
      | Karda.Typed.Checked_binding binding -> Some binding.source_binding.node.value
      | Karda.Typed.Checked_require _
-     | Karda.Typed.Checked_require_always_accept _ -> None)
+     | Karda.Typed.Checked_require_always_accept _
+     | Karda.Typed.Checked_params _ -> None)
     checked
 
 let parsed_binding_values source =
@@ -266,7 +269,8 @@ let parsed_binding_values source =
         (fun statement ->
           match statement.S.node with
           | S.Binding binding -> Some binding.S.value
-          | S.Purpose _ | S.Require _ | S.Require_always_accept _ -> None)
+          | S.Purpose _ | S.Params _ | S.Require _
+          | S.Require_always_accept _ -> None)
         program
 
 let test_direct_live_provenance _ =

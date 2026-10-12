@@ -82,7 +82,8 @@ let test_parse_pretty_and_precedence _ =
       (match List.find_opt (fun statement ->
                match statement.S.node with
                | S.Binding binding -> binding.name.node = "authorized"
-               | S.Purpose _ | S.Require _ | S.Require_always_accept _ -> false) program with
+               | S.Purpose _ | S.Params _ | S.Require _
+               | S.Require_always_accept _ -> false) program with
        | Some { S.node = S.Binding { value = { S.node = S.Boolean_or _; _ }; _ }; _ } -> ()
        | _ -> assert_failure "FC05 authorized binding must be scalar OR")
 
