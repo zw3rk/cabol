@@ -2,9 +2,9 @@
 
 Status: IN PROGRESS
 - Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
-- M4 s0-s2 done: 14 M4 tests (5 red, all s3+); neighbors green
-  (m1 10, m2 13, m3 10, units 21, qr OK).
-- Next: s3 PlutusV3.pasunit + env; s4-5 source-driven check/lower.
+- M4 s0-s3a done: 19 M4 tests (8 red: byte pin, 4 env, 3
+  shadows); PlutusV3.pasunit ships; loader skeleton red.
+- Next: s3-b loader; s4-5 source-driven check/lower.
 
 ## M1 — locked fixture compiles, real casts
 

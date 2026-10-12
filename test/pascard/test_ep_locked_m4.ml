@@ -370,11 +370,168 @@ let test_m4_shadow_renamed_validity _test_ctxt =
       reject artifact "early"
         (Ctx.spending_data ~validity_lower:(Ctx.deadline - 1) ()))
 
+(* ------------------------------------------------------------------ *)
+(* s3: the embedded PlutusV3 environment.                         *)
+(* ------------------------------------------------------------------ *)
+
+let plutus_env_or_fail () =
+  match Ep_units.load_embedded_plutus_v3 () with
+  | Ok env -> env
+  | Error e -> assert_failure ("PlutusV3 loads in s3-b: " ^ e.message)
+
+let test_m4_plutus_embedded_bytes_pin _test_ctxt =
+  assert_equal ~msg:"embedded bytes equal the lib file"
+    (read_text plutus_unit_path) Ep_units.plutus_v3_source
+
+let test_m4_plutus_env_context _test_ctxt =
+  let env = plutus_env_or_fail () in
+  let ctx =
+    match Ep_units.find_record env "ScriptContext" with
+    | Some r -> r
+    | None -> assert_failure "ScriptContext record"
+  in
+  assert_equal ~msg:"ScriptContext tag" 0 ctx.Ep_units.constr_tag;
+  assert_equal ~msg:"ScriptContext fields"
+    [ "txinfo"; "redeemer"; "scriptinfo" ]
+    (List.map
+       (fun (n, _) -> String.lowercase_ascii n)
+       ctx.Ep_units.fields);
+  let tx =
+    match Ep_units.find_record env "TxInfo" with
+    | Some r -> r
+    | None -> assert_failure "TxInfo record"
+  in
+  assert_equal ~msg:"TxInfo tag" 0 tx.Ep_units.constr_tag;
+  assert_equal ~msg:"TxInfo has 16 fields" 16
+    (List.length tx.Ep_units.fields);
+  let index_of name =
+    let rec go i = function
+      | [] -> assert_failure ("TxInfo field " ^ name)
+      | (n, _) :: rest ->
+          if String.equal (String.lowercase_ascii n)
+               (String.lowercase_ascii name) then i
+          else go (i + 1) rest
+    in
+    go 0 tx.Ep_units.fields
+  in
+  assert_equal ~msg:"validity index" 7 (index_of "validity");
+  assert_equal ~msg:"signatories index" 8 (index_of "signatories");
+  let _, sigs_ty = List.nth tx.Ep_units.fields 8 in
+  assert_equal ~msg:"signatories is a list of PaymentKeyHash"
+    (Ep_units.F_list (Ep_units.F_scalar Ep_units.Bytes28))
+    sigs_ty
+
+let test_m4_plutus_env_scriptinfo _test_ctxt =
+  let env = plutus_env_or_fail () in
+  let si =
+    match Ep_units.find_variant env "ScriptInfo" with
+    | Some v -> v
+    | None -> assert_failure "ScriptInfo variant"
+  in
+  let shape_of name =
+    match Ep_units.find_case si name with
+    | Some c ->
+        (c.Ep_units.case_tag, List.length c.Ep_units.case_fields)
+    | None -> assert_failure ("case " ^ name)
+  in
+  assert_equal ~msg:"six cases" 6 (List.length si.Ep_units.cases);
+  assert_equal ~msg:"minting" (0, 1) (shape_of "MintingScript");
+  assert_equal ~msg:"spending" (1, 2) (shape_of "SpendingScript");
+  assert_equal ~msg:"rewarding" (2, 1) (shape_of "RewardingScript");
+  assert_equal ~msg:"certifying" (3, 2) (shape_of "CertifyingScript");
+  assert_equal ~msg:"voting" (4, 1) (shape_of "VotingScript");
+  assert_equal ~msg:"proposing" (5, 2) (shape_of "ProposingScript");
+  let spending =
+    match Ep_units.find_case si "SpendingScript" with
+    | Some c -> c
+    | None -> assert_failure "spending case"
+  in
+  assert_equal ~msg:"spending payload fields"
+    [ "outref"; "datum" ]
+    (List.map
+       (fun (n, _) -> String.lowercase_ascii n)
+       spending.Ep_units.case_fields)
+
+let test_m4_plutus_env_support _test_ctxt =
+  let env = plutus_env_or_fail () in
+  let opt =
+    match Ep_units.find_variant env "DatumOption" with
+    | Some v -> v
+    | None -> assert_failure "DatumOption variant"
+  in
+  let tag_of name =
+    match Ep_units.find_case opt name with
+    | Some c -> (c.Ep_units.case_tag, List.length c.Ep_units.case_fields)
+    | None -> assert_failure ("DatumOption case " ^ name)
+  in
+  assert_equal ~msg:"Nothing" (1, 0) (tag_of "Nothing");
+  assert_equal ~msg:"Just" (0, 1) (tag_of "Just");
+  let closure =
+    match Ep_units.find_variant env "Closure" with
+    | Some v -> v
+    | None -> assert_failure "Closure variant"
+  in
+  let closed_tag =
+    match Ep_units.find_case closure "Closed" with
+    | Some c -> c.Ep_units.case_tag
+    | None -> assert_failure "Closed case"
+  in
+  assert_equal ~msg:"Closed tag" 1 closed_tag;
+  let extended =
+    match Ep_units.find_variant env "Extended" with
+    | Some v -> v
+    | None -> assert_failure "Extended variant"
+  in
+  let finite =
+    match Ep_units.find_case extended "Finite" with
+    | Some c -> c
+    | None -> assert_failure "Finite case"
+  in
+  assert_equal ~msg:"Finite tag" 1 finite.Ep_units.case_tag;
+  assert_equal ~msg:"Finite arity" 1
+    (List.length finite.Ep_units.case_fields);
+  let txoutref =
+    match Ep_units.find_record env "TxOutRef" with
+    | Some r -> r
+    | None -> assert_failure "TxOutRef record"
+  in
+  assert_equal ~msg:"TxOutRef tag" 0 txoutref.Ep_units.constr_tag;
+  assert_equal ~msg:"TxOutRef arity" 2
+    (List.length txoutref.Ep_units.fields)
+
+let test_m4_plutus_env_routines _test_ctxt =
+  let env = plutus_env_or_fail () in
+  let signed_by =
+    match Ep_units.find_routine env "SignedBy" with
+    | Some r -> r
+    | None -> assert_failure "SignedBy routine"
+  in
+  assert_equal ~msg:"SignedBy prim" "signatories_member"
+    signed_by.Ep_units.prim_name;
+  assert_equal ~msg:"SignedBy linkage" [ "signatories" ]
+    signed_by.Ep_units.prim_args;
+  assert_equal ~msg:"SignedBy arity" 2
+    (List.length signed_by.Ep_units.routine_params);
+  let starts =
+    match Ep_units.find_routine env "StartsAtOrAfter" with
+    | Some r -> r
+    | None -> assert_failure "StartsAtOrAfter routine"
+  in
+  assert_equal ~msg:"StartsAtOrAfter prim" "interval_lower"
+    starts.Ep_units.prim_name;
+  assert_equal ~msg:"StartsAtOrAfter linkage" [ "validity"; "Closed" ]
+    starts.Ep_units.prim_args
+
 let suite =
   "ep_locked_m4"
   >::: [
          "plutus_unit_ships" >:: test_m4_plutus_unit_ships;
          "plutus_unit_spellings" >:: test_m4_plutus_unit_spellings;
+         "plutus_embedded_bytes_pin" >:: test_m4_plutus_embedded_bytes_pin;
+         "plutus_env_context" >:: test_m4_plutus_env_context;
+         "plutus_env_scriptinfo" >:: test_m4_plutus_env_scriptinfo;
+         "plutus_env_support" >:: test_m4_plutus_env_support;
+         "plutus_env_routines" >:: test_m4_plutus_env_routines;
          "variant_parses" >:: test_m4_variant_parses;
          "variant_missing_tag_refused" >:: test_m4_variant_missing_tag_refused;
          "constr_record_parses" >:: test_m4_constr_record_parses;

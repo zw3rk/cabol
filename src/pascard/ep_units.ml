@@ -31,6 +31,12 @@ let vesting_datum_v1_source =
 
 let vesting_datum_v1_filename = "src/pascard/lib/VestingDatumV1.pasunit"
 
+(* M4 s3-b fills the embedded PlutusV3 bytes; s3-a pins the file's
+   spellings while the bytes are still red. *)
+let plutus_v3_source = ""
+
+let plutus_v3_filename = "src/pascard/lib/PlutusV3.pasunit"
+
 (* --- PlutusV3 as an OCaml table (M1; M4 ships it as a unit). --- *)
 
 type purpose =
@@ -446,6 +452,10 @@ let load_embedded_vesting_datum () : (unit_env, error) result =
   with
   | Error e -> Error { message = e.message; at = e.at }
   | Ok u -> env_of_unit_source u
+
+(* M4 s3-b implements the PlutusV3 loader; s3-a pins its shape red. *)
+let load_embedded_plutus_v3 () : (unit_env, error) result =
+  failwith "M4 s3-b implements the PlutusV3 loader"
 
 let find_record (env : unit_env) name =
   List.find_opt
