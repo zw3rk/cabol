@@ -43,6 +43,9 @@ case "$slug" in
   r4p1c) lang=cabol ;; r4p1p) lang=pascard ;; r4p1a) lang=adabasic ;;
   r4p1k) lang=karda ;; r4p1l) lang=cardalog ;;
   r4p1*) lang=all ;;  # cross-language parameter wave fallback
+  r4p2c) lang=cabol ;; r4p2p) lang=pascard ;; r4p2a) lang=adabasic ;;
+  r4p2k) lang=karda ;; r4p2l) lang=cardalog ;;
+  r4p2*) lang=all ;;
   # RC corpus lanes get explicit slugs here as they are defined
   res-all) lang=all ;;
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
