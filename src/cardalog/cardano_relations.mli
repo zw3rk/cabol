@@ -49,7 +49,21 @@
     a negative quantity a burn — and the transaction-level distinct-asset
     count over the same mint map [tx_mint] enumerates; every view is
     fail-closed on an absent fixture — no default policy id, asset, or
-    count). This module does not decode
+    count). XL (residual-closure R3 wave 2, 2026-10-08) adds the
+    certifying, voting, and proposing purpose boundaries:
+    [cert_kind] / [cert_pubkey_credential] / [cert_script_credential] read
+    the CERTIFYING ScriptInfo's TxCert (which certificate kind, and its
+    credential payload), [voter_role] / [voter_pubkey_credential] /
+    [voter_script_credential] read the VOTING ScriptInfo's Voter (which
+    role voted, and its key payload), and [proposal_action] /
+    [proposal_deposit] read the PROPOSING ScriptInfo's ProposalProcedure
+    (which governance action, and the deposit). Every view is semidet,
+    identity-from-context only (FAM-2 — one typed Set row for a context
+    carrying a matching payload kind, zero rows for the other kind or an
+    absent fixture — fail-closed, never a fabricated certificate, voter,
+    or proposal; a stake-pool voter's bare pool key hash rides the pubkey
+    payload domain, the same 28-byte pubkey-domain bytestring at the
+    ScriptInfo data level). This module does not decode
     [ScriptContext], lower residuals/UPLC, execute queries, or decide
     validator outcomes. *)
 
@@ -84,6 +98,14 @@ type relation_kind =
   | Mint_policy_id
   | Tx_mint_asset
   | Mint_asset_count
+  | Cert_kind
+  | Cert_pubkey_credential
+  | Cert_script_credential
+  | Voter_role
+  | Voter_pubkey_credential
+  | Voter_script_credential
+  | Proposal_action
+  | Proposal_deposit
 
 (** The exact declared signatures are registry-enforced: [own_script_hash]
     is [(script_hash::out) is semidet]; the at-script probes key the script
@@ -236,6 +258,26 @@ type limitations = {
      the count view materializes exactly one row for a supplied mint
      fixture and zero rows when the fixture is absent (no default count). *)
   minting_boundary_fixture_row_identity : semantic_status;
+  (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying purpose
+     head reads the CERTIFYING ScriptInfo's TxCert from the context fixture
+     only (the kind tag and the credential payload; one row per declared
+     view for a certifying context carrying a matching payload kind, zero
+     rows for the other kind or a non-certifying context — fail-closed,
+     never a fabricated certificate). *)
+  certifying_boundary_fixture_row_identity : semantic_status;
+  (* XL: the voting purpose head reads the VOTING ScriptInfo's Voter from
+     the context fixture only (the role tag and the key payload; one row per
+     declared view for a voting context carrying a matching payload kind,
+     zero rows for the other kind or a non-voting context — fail-closed,
+     never a fabricated voter). A stake-pool voter's payload is the bare
+     pool key hash and rides the pubkey payload domain. *)
+  voting_boundary_fixture_row_identity : semantic_status;
+  (* XL: the proposing purpose head reads the PROPOSING ScriptInfo's
+     ProposalProcedure from the context fixture only (the governance-action
+     tag and the deposit; one row per declared view for a proposing context,
+     zero rows for a non-proposing context — fail-closed, never a
+     fabricated proposal). *)
+  proposing_boundary_fixture_row_identity : semantic_status;
   (* [Supported] since the S1 ABI migration: the shared on-chain residual
      paid-value walk deduplicates byte-identical outputs (a PEqualsData
      seen-list threaded through the outputs fold), matching this model,
@@ -299,6 +341,18 @@ type t = {
   mint_policy_id : typed_external_relation;
   mint_assets : typed_external_relation;
   mint_asset_count : typed_external_relation;
+  (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
+     and proposing purpose boundaries. Each purpose-head view carries at
+     most one context-derived row; an absent fixture materializes zero
+     rows — fail-closed. *)
+  cert_kind : typed_external_relation;
+  cert_pubkey_credential : typed_external_relation;
+  cert_script_credential : typed_external_relation;
+  voter_role : typed_external_relation;
+  voter_pubkey_credential : typed_external_relation;
+  voter_script_credential : typed_external_relation;
+  proposal_action : typed_external_relation;
+  proposal_deposit : typed_external_relation;
   limitations : limitations;
 }
 
@@ -336,6 +390,14 @@ type reserved_registry = {
   mint_policy_id : reserved_declaration option;
   mint_asset : reserved_declaration option;
   mint_asset_count : reserved_declaration option;
+  cert_kind : reserved_declaration option;
+  cert_pubkey_credential : reserved_declaration option;
+  cert_script_credential : reserved_declaration option;
+  voter_role : reserved_declaration option;
+  voter_pubkey_credential : reserved_declaration option;
+  voter_script_credential : reserved_declaration option;
+  proposal_action : reserved_declaration option;
+  proposal_deposit : reserved_declaration option;
   all : reserved_declaration list;
 }
 
@@ -394,6 +456,22 @@ val analyze_source :
      identity or count. *)
   ?reward_credential:stake_credential ->
   ?withdrawals:(stake_credential * Z.t) list ->
+  (* XL (residual-closure R3 wave 2, 2026-10-08): the CERTIFYING
+     ScriptInfo's certificate ((kind tag, credential payload) — a fixture
+     without an exact cert-family declaration is CLOG-E3040, a negative kind
+     tag CLOG-E3073, a malformed payload width CLOG-E2513), the VOTING
+     ScriptInfo's Voter ((role tag, key payload) — a fixture without an
+     exact voter-family declaration is CLOG-E3059, a negative role tag
+     CLOG-E3074; a stake-pool voter's bare pool key hash rides the pubkey
+     payload domain), and the PROPOSING ScriptInfo's ProposalProcedure
+     ((governance-action tag, deposit) — a fixture without an exact
+     proposing-family declaration is CLOG-E3072, a negative action tag
+     CLOG-E3075, a negative deposit CLOG-E3076). Identity-from-context
+     only; absent fixtures materialize zero rows — the views fail closed,
+     never a default certificate, voter, or proposal. *)
+  ?certifying_cert:int * stake_credential ->
+  ?voter:int * stake_credential ->
+  ?proposal_procedure:int * Z.t ->
   string -> (t, error) result
 
 val relation_name : relation_kind -> string
