@@ -232,26 +232,104 @@ mint(
 
 ## Standard library, not compiler (decided 2026-10-12)
 
-The Plutus V3 schema terms (`script_context/3`, `spending_script/2`,
-`minting_script/1`, and the rest) and the purpose relations belong in the
-CardaLog standard library module `cardano_plutus_v3`. They must not be
-hard-coded in the checker or the compiler.
+The Plutus V3 schema and the purpose relations belong in the CardaLog
+standard library module `cardano_plutus_v3`. They must not be hard-coded in
+the checker or the compiler.
 
 Today they are hard-coded: the locked checker holds a fixed list of schema
 terms and relations, and `cardano_plutus_v3` is a module name, not a file.
-The target is a real module. The purpose relations are then ordinary clauses
-over the schema terms:
+
+### Terms and relations
+
+- **A term is data.** `minting_script(Policy)` inside an argument is a shape,
+  like a named tuple. Clauses cannot define it. It is declared as data, and
+  writing it as a pattern destructures: "this argument must have that shape;
+  call its field `Policy`".
+- **A relation is what clauses define.** `tx_signer(TxInfo, Key)` is a
+  relation. Clauses can use terms; they cannot create them.
+
+### What the library holds
+
+**1. A data declaration for the schema.** It lists the shapes of the script
+info and states how each is encoded on chain (the Plutus Data constructor
+index and the field types). This is the part the library must have.
+
+**2. Optional helper relations.** Each is a fact whose head contains a
+pattern. That is how a logic language writes a function by pattern matching.
+`_` means "any value, not used".
 
 ```
-purpose(script_context(_, _, spending_script(_, _)), spending).
-purpose(script_context(_, _, minting_script(_)), minting).
 mint_policy_id(script_context(_, _, minting_script(Policy)), Policy).
 ```
 
-This needs a resolvable module system, which CardaLog does not have. It is
-follow-up work (EP-F1), not part of the work orders. Until then, new schema
-knowledge goes into the one existing table, not into scattered special
-cases, so that it can move into the module later.
+Read: `mint_policy_id(Context, Policy)` holds when the third field of
+`Context` is `minting_script(Policy)`. For a minting context it gives the
+policy id. For any other context it has no solution, so the validator
+rejects.
+
+```
+purpose(script_context(_, _, minting_script(_)), minting).
+```
+
+Read: the purpose of a context whose third field is a `minting_script` is
+`minting`.
+
+Once the term is declared, these two validators are the same check:
+
+```
+% destructure in the head
+mint(script_context(TxInfo, _, minting_script(Policy))) :- ...
+
+% or call the helper relation
+mint(Context) :- mint_policy_id(Context, Policy), ...
+```
+
+### What EP-F1 needs
+
+CardaLog lacks three things today:
+
+- **Data declarations in source,** with their on-chain encoding.
+- **Patterns in the heads of helper clauses.** The checker allows the schema
+  patterns in the exported validator's head. Helper clauses were not checked
+  in detail for this record.
+- **Modules that resolve to files.**
+
+This is follow-up work (EP-F1), not part of the work orders. Until then, new
+schema knowledge goes into the one existing table, not into scattered
+special cases, so that it can move into the module later.
+
+### The declaration syntax is open
+
+Three candidates, each shown for the script info:
+
+```
+% A. The original plan (dossier 09, section 6.2). Never built.
+data script_info =
+    minting_script(policy_id)
+  | spending_script(output_ref, option<datum>)
+  | rewarding_script(credential)
+  deriving plutus_data.
+```
+
+```
+% B. Mercury style. The locked design forbids Mercury declaration grammar
+%    (LD-D3, register CLG-12).
+:- type script_info
+    --->  minting_script(currency_symbol)
+    ;     spending_script(tx_out_ref, maybe(datum))
+    ;     rewarding_script(credential).
+```
+
+```
+% C. Prolog-shaped directives, in the style of CLG-12. A sketch.
+:- constructor(script_info, 0, minting_script(currency_symbol)).
+:- constructor(script_info, 1, spending_script(tx_out_ref, maybe(datum))).
+:- constructor(script_info, 2, rewarding_script(credential)).
+```
+
+A and B take the constructor index from the order of the alternatives. C
+states it. For ledger types the index is fixed by the ledger (minting is 0,
+spending is 1), so an explicit index is safer.
 
 The same question exists for the `PlutusV3` modules of the other languages
 (`uses PlutusV3`, ``imports:`PlutusV3``, `USES`). That is not decided here.
