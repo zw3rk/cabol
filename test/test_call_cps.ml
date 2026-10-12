@@ -12575,6 +12575,483 @@ let test_xc_own_purpose_policies_still_compile _ =
   vc_expect_compiles ~label:"xc-vote-policy" xc_vote_policy_source;
   vc_expect_compiles ~label:"xc-prop-policy" xc_prop_policy_source
 
+
+(* ------------------------------------------------------------------ *)
+(*  R4-P1/cabol — SCRIPT-PARAMETERS SECTION (CBL-41, lane R4P1C).      *)
+(*                                                                     *)
+(*  The sanctioned parameter spelling: the first DATA DIVISION section  *)
+(*  declares LEADING binders; values come ONLY from the deployment      *)
+(*  sidecar at compile time (SUB-PARAM-1). The compile path below is    *)
+(*  the CLI's own path: parse → CPS → Apply_params.parse_and_bind       *)
+(*  against the program's declaration → Compile.compile_from_cps with   *)
+(*  Backend_config.script_params. Applied-instance semantics are        *)
+(*  proven through the reference evaluator on concrete spending V3      *)
+(*  fixtures — the sidecar VALUE changes the verdict.                   *)
+(* ------------------------------------------------------------------ *)
+
+module Sp_apply = Cabol_backend.Apply_params
+
+(* The fee-lock policy: the applied FEE-THRESHOLD parameter must equal
+   42 (the sidecar value IS the compared value; nothing in source
+   carries it). *)
+let sp_fee_lock_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SP-FEE-LOCK.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+SCRIPT-PARAMETERS SECTION.
+05 FEE-THRESHOLD USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+   02 TX-INFO           USAGE DATA TAG 0.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+   02 REDEEMER          USAGE DATA.
+   02 SPENDING-INFO     USAGE DATA TAG 1.
+      03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+         04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+CLAIM.
+    CALL "data-equals" USING FEE-THRESHOLD 42 RETURNING FEE-OK.
+    IF FEE-OK IS EQUAL TO 1
+        ACCEPT
+    ELSE
+        REJECT BECAUSE "FEE PARAM MISMATCH"
+    END-IF.
+END CONTRACT SP-FEE-LOCK.
+|}
+
+(* Two leading binders: binder ORDER is declaration order — the
+   sidecar's first entry must land in OWNER, the second in FEE. *)
+let sp_two_param_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SP-TWO-PARAM.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+SCRIPT-PARAMETERS SECTION.
+05 OWNER-PKH USAGE DATA.
+05 FEE-THRESHOLD USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+   02 TX-INFO           USAGE DATA TAG 0.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+   02 REDEEMER          USAGE DATA.
+   02 SPENDING-INFO     USAGE DATA TAG 1.
+      03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+         04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+CLAIM.
+    CALL "data-equals" USING OWNER-PKH "owner-pkh" RETURNING OWNER-OK.
+    CALL "data-equals" USING FEE-THRESHOLD 42 RETURNING FEE-OK.
+    IF OWNER-OK IS EQUAL TO 1
+        IF FEE-OK IS EQUAL TO 1
+            ACCEPT
+        ELSE
+            REJECT BECAUSE "FEE PARAM MISMATCH"
+        END-IF
+    ELSE
+        REJECT BECAUSE "OWNER PARAM MISMATCH"
+    END-IF.
+END CONTRACT SP-TWO-PARAM.
+|}
+
+(* A CONSTR parameter consumed through the existing data-constr family
+   (the dossier's sanctioned consumption surface). *)
+let sp_constr_param_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SP-CONSTR-PARAM.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+SCRIPT-PARAMETERS SECTION.
+05 CONFIG-RECORD USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+   02 TX-INFO           USAGE DATA TAG 0.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+      03 FILLER         USAGE DATA.
+   02 REDEEMER          USAGE DATA.
+   02 SPENDING-INFO     USAGE DATA TAG 1.
+      03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+         04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+CLAIM.
+    CALL "data-constr-field-int" USING CONFIG-RECORD 0 RETURNING MIN-DEPOSIT.
+    IF MIN-DEPOSIT IS GREATER THAN OR EQUAL TO 100
+        ACCEPT
+    ELSE
+        REJECT BECAUSE "DEPOSIT BELOW PARAM FLOOR"
+    END-IF.
+END CONTRACT SP-CONSTR-PARAM.
+|}
+
+exception Sp_sidecar_error of string
+
+type sp_compile_outcome =
+  | Sp_compiled of
+      Cabol_backend.Backend_artifacts.t
+      * Cabol_backend.Diagnostic.t list
+  | Sp_compile_failed of string
+  | Sp_sidecar_refused of string
+
+(* The CLI's own compile path, in-process. *)
+let sp_compile ?(filename = "sp_params.cabol") ?sidecar_text source =
+  match Parse.parse_string ~filename source with
+  | Error err -> Sp_compile_failed ("parse: " ^ Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Transform.transform_program ast in
+        let field_info = Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        let declared =
+          List.map fst ast.Cabol_common.Ast.script_parameters
+        in
+        let script_params =
+          match sidecar_text with
+          | None ->
+              (* No --params flag: declared-unvalued audit mode, exactly
+                 what cabol.ml wires for the compile verb. *)
+              List.map
+                (fun name ->
+                   { Cabol_backend.Backend_config.sp_name = name;
+                     sp_data = None })
+                declared
+          | Some text ->
+              (match
+                 Sp_apply.parse_and_bind ~declared
+                   ~path:"sp.sidecar.json" ~text
+               with
+               | Ok params -> params
+               | Error diags ->
+                   raise (Sp_sidecar_error
+                            (String.concat "\n"
+                               (List.map
+                                  Cabol_backend.Diagnostic.to_string
+                                  diags))))
+        in
+        let config =
+          { (Cabol_backend.Backend_config.default ()) with script_params }
+        in
+        let outcome = Cabol_backend.Compile.compile_from_cps config input in
+        (match outcome.artifacts with
+         | None -> Sp_compile_failed "compile produced no artifacts"
+         | Some arts -> Sp_compiled (arts, outcome.diagnostics))
+      with
+      | Sp_sidecar_error msg -> Sp_sidecar_refused msg
+      | Cabol_cps.Transform_error.Error e ->
+          Sp_compile_failed (Cabol_cps.Transform_error.to_string e))
+
+
+type sp_eval_outcome =
+  | Sp_accept
+  | Sp_reject of string
+  | Sp_unsupported of string
+  | Sp_compile_failed of string
+  | Sp_sidecar_refused of string
+
+let sp_eval sidecar_text source sc =
+  match sp_compile ~sidecar_text source with
+  | Sp_compile_failed msg -> Sp_compile_failed msg
+  | Sp_sidecar_refused msg -> Sp_sidecar_refused msg
+  | Sp_compiled (arts, _) -> (
+      match Tc_eval.evaluate_validator_with_data arts sc with
+      | Tc_eval.Success _ -> Sp_accept
+      | Tc_eval.Failure msg -> Sp_reject msg
+      | Tc_eval.Unsupported msg -> Sp_unsupported msg)
+
+let sp_expect_accept ~label sidecar_text source sc =
+  match sp_eval sidecar_text source sc with
+  | Sp_accept -> ()
+  | Sp_reject msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got reject: %s" label msg)
+  | Sp_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Sp_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+  | Sp_sidecar_refused msg ->
+      assert_failure (Printf.sprintf "%s: sidecar refused: %s" label msg)
+
+let sp_expect_reject ~label sidecar_text source sc =
+  match sp_eval sidecar_text source sc with
+  | Sp_reject _ -> ()
+  | Sp_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Sp_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Sp_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+  | Sp_sidecar_refused msg ->
+      assert_failure (Printf.sprintf "%s: sidecar refused: %s" label msg)
+
+(* Sidecar CBOR: 18 2a = I 42; 18 2b = I 43; 44 6f776e... = byte
+   string; d8 79 81 18 64 = Constr 0 [I 100]. *)
+let sp_fee_42 = {|{"params": [{"name": "FEE-THRESHOLD", "data": "182a"}]}|}
+let sp_fee_43 = {|{"params": [{"name": "FEE-THRESHOLD", "data": "182b"}]}|}
+let sp_two_ok =
+  (* 49 6f776e65722d706b68 = byte string "owner-pkh" (9 bytes) *)
+  {|{"params": [{"name": "OWNER-PKH", "data": "496f776e65722d706b68"},
+                {"name": "FEE-THRESHOLD", "data": "182a"}]}|}
+(* Swap the two entries: the values decode fine, but the ORDER violates
+   the binder-order law — hard located refusal (BE-PARAM-NAME). *)
+let sp_two_swapped =
+  {|{"params": [{"name": "FEE-THRESHOLD", "data": "182a"},
+                {"name": "OWNER-PKH", "data": "496f776e65722d706b68"}]}|}
+let sp_constr_100 = {|{"params": [{"name": "CONFIG-RECORD", "data": "d879811864"}]}|}
+let sp_constr_99  = {|{"params": [{"name": "CONFIG-RECORD", "data": "d879811863"}]}|}
+
+(* (a) The sidecar VALUE decides the verdict through the applied
+   instance: fee 42 accepts, fee 43 rejects — on the same source. *)
+let test_sp_fee_lock_accepts_applied_value _ =
+  sp_expect_accept ~label:"fee-lock fee=42" sp_fee_42 sp_fee_lock_source
+    xr_spending_ctx
+
+let test_sp_fee_lock_rejects_other_value _ =
+  sp_expect_reject ~label:"fee-lock fee=43" sp_fee_43 sp_fee_lock_source
+    xr_spending_ctx
+
+(* (b) The reject is the policy's own guard: the lowered CPS carries the
+   TError string — UPLC (error) has no payload, so the evaluator's
+   Failure text is generic; the reason is asserted at CPS level. *)
+let rec sp_contains_terror needle = function
+  | Cps_ast.TLocated (_, term) -> sp_contains_terror needle term
+  | Cps_ast.TError msg -> msg = needle
+  | Cps_ast.TLet (_, bound, body) ->
+      sp_contains_terror needle bound || sp_contains_terror needle body
+  | Cps_ast.TLetCont (_, _, handler, body) ->
+      sp_contains_terror needle handler || sp_contains_terror needle body
+  | Cps_ast.TIf (c, t, f) ->
+      sp_contains_terror needle c || sp_contains_terror needle t
+      || sp_contains_terror needle f
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.exists (sp_contains_terror needle) args
+  | Cps_ast.TApp (fn, args) ->
+      sp_contains_terror needle fn || List.exists (sp_contains_terror needle) args
+  | Cps_ast.TContApp (_, args) ->
+      List.exists (sp_contains_terror needle) args
+  | Cps_ast.TSelect (term, _) -> sp_contains_terror needle term
+  | Cps_ast.THalt term -> sp_contains_terror needle term
+  | TValue _ | TVar _ -> false
+
+let test_sp_fee_lock_reject_reason _ =
+  match Parse.parse_string sp_fee_lock_source with
+  | Error err -> assert_failure ("parse: " ^ Parse.format_error err)
+  | Ok ast ->
+      let cps = Transform.transform_program ast in
+      assert_bool
+        "the fee-mismatch guard must lower to the policy's own TError"
+        (sp_contains_terror "FEE PARAM MISMATCH" cps.Cps_ast.body)
+
+(* (c) Determinism / hash-after-apply: same (source, sidecar) →
+   byte-identical instance, same fingerprint, same params digest; a
+   different value → different fingerprint AND digest. *)
+let test_sp_determinism_and_hash_after_apply _ =
+  match
+    (sp_compile ~sidecar_text:sp_fee_42 sp_fee_lock_source,
+     sp_compile ~sidecar_text:sp_fee_42 sp_fee_lock_source,
+     sp_compile ~sidecar_text:sp_fee_43 sp_fee_lock_source)
+  with
+  | Sp_compiled (a1, _), Sp_compiled (a2, _), Sp_compiled (b, _) ->
+      assert_bool "same sidecar → byte-identical uplc_text"
+        (a1.Cabol_backend.Backend_artifacts.uplc_text
+         = a2.Cabol_backend.Backend_artifacts.uplc_text);
+      assert_bool "same sidecar → equal build_fingerprint"
+        (a1.Cabol_backend.Backend_artifacts.build_fingerprint
+         = a2.Cabol_backend.Backend_artifacts.build_fingerprint);
+      let info_of arts =
+        match arts.Cabol_backend.Backend_artifacts.script_params_info with
+        | Some info -> info
+        | None -> assert_failure "applied compile must stamp script_params_info"
+      in
+      let i1 = info_of a1 and i2 = info_of a2 and ib = info_of b in
+      assert_bool "same sidecar → equal params_digest"
+        (i1.Cabol_backend.Backend_artifacts.params_digest
+         = i2.Cabol_backend.Backend_artifacts.params_digest);
+      assert_bool "different value → different build_fingerprint \
+                   (hash-after-apply distinguishes instances)"
+        (a1.Cabol_backend.Backend_artifacts.build_fingerprint
+         <> b.Cabol_backend.Backend_artifacts.build_fingerprint);
+      assert_bool "different value → different params_digest"
+        (i1.Cabol_backend.Backend_artifacts.params_digest
+         <> ib.Cabol_backend.Backend_artifacts.params_digest);
+      assert_equal ~msg:"params_names in declaration order"
+        (Some ["FEE-THRESHOLD"])
+        (Some i1.Cabol_backend.Backend_artifacts.params_names);
+      assert_equal ~msg:"applied mode stamped"
+        Cabol_backend.Backend_artifacts.Params_applied
+        i1.Cabol_backend.Backend_artifacts.params_mode
+  | _ -> assert_failure "all three compiles should succeed"
+
+(* (d) The applied instance ends with exactly [ctx] leading: the FEE
+   binder is substituted away; only the V3 context binder remains. *)
+let test_sp_applied_instance_is_one_binder _ =
+  match sp_compile ~sidecar_text:sp_fee_42 sp_fee_lock_source with
+  | Sp_compiled (arts, _) ->
+      let text = arts.Cabol_backend.Backend_artifacts.uplc_text in
+      let prefix = "(program 1.1.0\n(lam ctx" in
+      assert_bool
+        (Printf.sprintf
+           "applied instance should start with the ctx binder only; got: %s"
+           (String.sub text 0 (min 80 (String.length text))))
+        (String.length text >= String.length prefix
+         && String.sub text 0 (String.length prefix) = prefix);
+      assert_bool "no unsubstituted FEE binder may remain"
+        (not (Str.string_match (Str.regexp ".*lam FEE_THRES.*") text 0))
+  | _ -> assert_failure "applied compile should succeed"
+
+(* (e) Two parameters: binder order is declaration order — the second
+   sidecar entry lands in FEE-THRESHOLD (proven by the accept), and an
+   out-of-order sidecar is a hard located refusal. *)
+let test_sp_two_params_accept_in_declaration_order _ =
+  sp_expect_accept ~label:"two params in order" sp_two_ok
+    sp_two_param_source xr_spending_ctx
+
+let test_sp_swapped_sidecar_refused_located _ =
+  match sp_compile ~sidecar_text:sp_two_swapped sp_two_param_source with
+  | Sp_sidecar_refused msg ->
+      assert_bool "refusal names BE-PARAM-NAME"
+        (try ignore (Str.search_forward (Str.regexp_string "BE-PARAM-NAME") msg 0);
+             true
+         with Not_found -> false);
+      assert_bool "refusal is located in the sidecar file"
+        (try
+           ignore
+             (Str.search_forward
+                (Str.regexp_string "sp.sidecar.json") msg 0);
+           true
+         with Not_found -> false)
+  | _ -> assert_failure "swapped sidecar must be refused"
+
+(* (f) CONSTR parameter consumed through the existing data-constr
+   family: the applied value's field decides the verdict. *)
+let test_sp_constr_param_floor_accepts _ =
+  sp_expect_accept ~label:"constr param floor 100" sp_constr_100
+    sp_constr_param_source xr_spending_ctx
+
+let test_sp_constr_param_below_floor_rejects _ =
+  sp_expect_reject ~label:"constr param floor 99" sp_constr_99
+    sp_constr_param_source xr_spending_ctx
+
+(* (g) Audit honesty: with no sidecar the compile still succeeds but is
+   the curried AUDIT form — warning stamped, leading binder kept, mode
+   Params_audit, NOT deployable. *)
+let test_sp_no_sidecar_is_audit_form _ =
+  match sp_compile sp_fee_lock_source with
+  | Sp_compiled (arts, diags) ->
+      let info =
+        match arts.Cabol_backend.Backend_artifacts.script_params_info with
+        | Some info -> info
+        | None -> assert_failure "audit compile must stamp script_params_info"
+      in
+      assert_equal ~msg:"audit mode stamped"
+        Cabol_backend.Backend_artifacts.Params_audit
+        info.Cabol_backend.Backend_artifacts.params_mode;
+      let text = arts.Cabol_backend.Backend_artifacts.uplc_text in
+      assert_bool "audit form keeps the FEE binder curried"
+        (try
+           ignore (Str.search_forward (Str.regexp_string "lam FEE_THRESHOLD") text 0);
+           true
+         with Not_found -> false);
+      assert_bool
+        "an unconditional BE-PARAM-AUDIT warning must accompany the audit form"
+        (List.exists
+           (fun (d : Cabol_backend.Diagnostic.t) ->
+              try
+                ignore
+                  (Str.search_forward
+                     (Str.regexp_string "BE-PARAM-AUDIT")
+                     (Cabol_backend.Diagnostic.to_string d) 0);
+                true
+              with Not_found -> false)
+           diags)
+  | _ -> assert_failure "audit compile should succeed"
+
+(* (h) Additive-only at the seam: a program WITHOUT the section is the
+   plain compile — no params stamp. *)
+let test_sp_program_without_section_has_no_params_stamp _ =
+  let plain =
+    "{|\nIDENTIFICATION DIVISION.\nCONTRACT-ID. SP-PLAIN.\n|}" in
+  ignore plain;
+  let source =
+    Str.global_replace
+      (Str.regexp_string
+         "SCRIPT-PARAMETERS SECTION.\n05 FEE-THRESHOLD USAGE DATA.\n")
+      "" sp_fee_lock_source
+    |> Str.global_replace
+         (Str.regexp
+            "CALL \"data-equals\" USING FEE-THRESHOLD 42 RETURNING FEE-OK.\n[ \t]*IF FEE-OK IS EQUAL TO 1\n[ \t]*ACCEPT\n[ \t]*ELSE\n[ \t]*REJECT BECAUSE \"FEE PARAM MISMATCH\"\n[ \t]*END-IF.")
+         "ACCEPT."
+  in
+  assert_bool "section and its references removed"
+    (not
+       (Str.string_match (Str.regexp ".*SCRIPT-PARAMETERS.*") source 0)
+     && not
+          (Str.string_match (Str.regexp ".*FEE-THRESHOLD.*") source 0));
+  match sp_compile source with
+  | Sp_compiled (arts, _) ->
+      assert_equal ~msg:"no section → no params stamp"
+        None
+        arts.Cabol_backend.Backend_artifacts.script_params_info
+  | _ -> assert_failure "plain compile should succeed"
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -13040,6 +13517,28 @@ let suite =
       test_xc_proposal_names_wrong_purpose_located;
     "test_xc_own_purpose_policies_still_compile" >::
       test_xc_own_purpose_policies_still_compile;
+    "SP fee-lock accepts the applied sidecar value" >::
+      test_sp_fee_lock_accepts_applied_value;
+    "SP fee-lock rejects a different sidecar value" >::
+      test_sp_fee_lock_rejects_other_value;
+    "SP fee-lock reject is the policy's own reason" >::
+      test_sp_fee_lock_reject_reason;
+    "SP determinism: same sidecar byte-identical, hash-after-apply" >::
+      test_sp_determinism_and_hash_after_apply;
+    "SP applied instance ends with exactly the ctx binder" >::
+      test_sp_applied_instance_is_one_binder;
+    "SP two params apply in declaration order" >::
+      test_sp_two_params_accept_in_declaration_order;
+    "SP swapped sidecar order is a located refusal" >::
+      test_sp_swapped_sidecar_refused_located;
+    "SP constr param floor accepts at the applied value" >::
+      test_sp_constr_param_floor_accepts;
+    "SP constr param floor rejects below the applied value" >::
+      test_sp_constr_param_below_floor_rejects;
+    "SP no sidecar compiles the curried audit form with warning" >::
+      test_sp_no_sidecar_is_audit_form;
+    "SP program without the section has no params stamp" >::
+      test_sp_program_without_section_has_no_params_stamp;
   ]
 
 let () =
