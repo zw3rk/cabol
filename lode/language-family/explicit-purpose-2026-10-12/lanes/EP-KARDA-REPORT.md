@@ -1,8 +1,8 @@
 ## Progress
 Status: IN PROGRESS
-- Done: baseline; M1 done; M2 done; M3 done (suite green, baseline unchanged, fixture bytes identical).
-- In work: M4 tests-first (PlutusV3 library + primitives + adapter).
-- Next: M4 impl; final lane suite.
+- Done: baseline; M1-M3 done; M4-step0 green start (M1 29, M2 16, M3 12 OK; fixture UPLC before = 31395 bytes via `karda compile` stdout).
+- In work: M4-step1 strictness (AUTH:932-936) tests-first.
+- Next: PlutusV3.karda lib + prim table; generic views; executable adapters + delete decoders/tables; full suite.
 
 ## Baseline (base 5fe1d6bcd, branch family/ep-karda)
 - Full per-file list: test/karda/ep_karda_baseline.txt (155 files x check+compile; the two commands agree everywhere).
@@ -32,7 +32,10 @@ Status: IN PROGRESS
 - Lane suite: green; baseline diff unchanged (all 310 runs).
 
 ## M4 — The PlutusV3 adapter in Karda
-- Pending.
+- Plan: (1) strictness in today's tables; (2) PlutusV3.karda + prim table; (3) generic views; (4) executable adapters, delete tables/decoders/views.
+- Fixture UPLC before: 31395 bytes (`karda compile` stdout). After: TBD (measure only).
+- Provisional (kept in one place each): `.karda` (Locked_lib.source_extension); 7 unwritten combinator texts; view-decl syntax; context-type decl shapes; R2 role-branch form (out of scope, proposal only — see below).
+- Verdict changes (strictness intended): TBD.
 
 ## Diagnostic codes (new range KARD-E29xx)
 - KARD-E2900 R1 arity; KARD-E2901 R2 arity; KARD-E2902 context path; KARD-E2903 unnarrowed scriptInfo; KARD-E2904 checked-value misuse; KARD-E2905 call misuse; KARD-E2906 library shape. KARD-E2829 retired.
