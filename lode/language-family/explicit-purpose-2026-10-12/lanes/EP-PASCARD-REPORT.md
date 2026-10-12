@@ -1,13 +1,15 @@
 ## Progress
 
-Status: BLOCKED
-- Done: M1, M2, M3 COMPLETE. M4 done except deletions: 24 M4
-  tests green; no Plutus_v3 import in ep_*; UPLC 177579->177547.
-- s6 lane suite: green except 2 standing size pins on other
-  routes (flagship-envelope, threshold-v2; zero locked refs).
-- BLOCKED on M4 deletions: state machine still parses locked
-  sources (qr:299); E2320/E2321 pins (qr:377-393); conflicts pin;
-  no separable locked Datum_bound use (only older route).
+Status: DONE
+- Done: M1, M2, M3, M4 COMPLETE. The M4 deletion clause is done (user
+  approved 2026-10-13): the locked state machine is gone from parser.mly.
+- Lane suite: 68 suites OK, 2 FAILED (flagship-envelope:5,
+  threshold-v2:15; both predate the lane), 1,207 tests. Corpus: 277 of
+  277 rows identical. Fixture: 177,547 bytes, digest 497e9ed8045c6f5c.
+- In work: none.
+- Next: none for this lane. Open, for the controller: sources with an
+  unknown IDENT-led header and no locked marker get PASC-E2001 (see the
+  last section).
 
 ## M1 — locked fixture compiles, real casts
 
@@ -246,3 +248,113 @@ All four findings are fixed. Checked by the reviewer:
   `PASC-E2320` / `PASC-E2321` pins pass unchanged.
 
 Still open, for the user: the deletion clause of M4 (see the review).
+
+## Deletion of the state machine (Claude Sonnet 5.5, 2026-10-13)
+
+The user approved the deletion on 2026-10-13. The one-line in-file record
+spelling of the locked shape (`type X record f:T g:U`) is retired.
+
+What was deleted (lines before to after):
+- `src/pascard/parser.mly` 3,846 to 3,317. The block from `QR route-landing
+  (gap-closure 2026-10-03)` (types `locked_var_kind`, `locked_surface`,
+  `current_locked`; `locked_fail`, `locked_register_var`, `locked_var_of`,
+  `locked_assignment`, `locked_operand`, `locked_require_stmt`,
+  `qualified_last_segment`, `find_string_dup`). The AST node `Locked_param`
+  and header `HUses`. The `apply_headers` block for the locked params line.
+  The productions: dotted `var_type`, the `var` NEWLINE locked section,
+  the `uses`/unknown-header form (`PASC-E2320`), the `ctx: M.T;` param, the
+  two `x := y.Sel as M.T;` assignments, the two-operand `require`.
+  Kept: `plutus vN;` with a trailing semicolon (older routes may use it).
+- `Cardano_signed_by_datum_ref` and `Cardano_validity_datum_ref` (only the
+  state machine built them): `ast.ml` -26, `ast.mli` -23, `pascard.mli`
+  -22, `lower.ml` 1,554 to 1,530, `pretty.ml` 1,073 to 1,059. This removes
+  two public constructors from `Pascard.Ast`.
+- `datum_bound*`: nothing deleted. Its only locked-surface use was through
+  the deleted `_ref` arms in `lower.ml`; the `_record` nodes and
+  `Datum_bound` still serve the older routes.
+- `src/pascard/parser.conflicts` regenerated (state numbers moved). The
+  conflict count is unchanged: 16 states, 26 shift/reduce, 0 reduce/reduce.
+  The pin in `test_pascard.ml` passes unchanged.
+
+Route a locked-header program takes now (`ep_compile.is_locked_surface`):
+a source goes to the new compiler (`Ep_compile`) for `parse`, `check` and
+`compile` when it has a `uses <Unit>` clause, a qualified binding
+`<name> : <Module>.<Type> ;` (the params line or a typed var), a cast to a
+qualified type (`as <Module>.<Type>`), or a two-operand `require(Name(a.b,
+…`, whatever else the file holds (old `type`, `purpose`, `with`). R1 is
+unchanged. `eval` and `cost` compile through the same dispatch. On the fixture
+`eval` gives the same output as before the deletion (`Failure("error term")`
+under the default teaching-spending fixture) and `cost` stops on `pluc not
+on PATH` as before. On the retired spelling and on a bad operand both print
+the located diagnostic and `compile failed`.
+
+Diagnostic for the retired spelling (existing code, none added):
+`PASC-EP-E002`, at the `type` keyword (line and column of the `type`
+line, 5:1 in the example), text: "the one-line record spelling 'type X
+record f:T …' is retired; write a Pascal record 'type X = record f: T; …
+end;' in the program, or declare the record in a unit". `parse`, `check`
+and `compile` all exit 1 with it. It is raised in `ep_parse.ml`
+(`refuse_retired_record`).
+
+Tests changed (file: old assertion, new assertion, reason):
+- `test_qr_locked_route.ml`
+  - `locked_declared_record` (value test "locked program value semantics"
+    compiled it): now compiles an in-file Pascal-record source
+    (`locked_pascal_record`) with the same three verdicts (accept signed at
+    deadline; reject wrong signer; reject early). The inputs use a 28-byte
+    beneficiary and intruder because the new compiler checks the hash
+    length (the shared kernel fixture has 19 bytes). New test "retired
+    one-line record spelling refused": `parse`, `check`, `compile` exit 1,
+    file:5:1 `PASC-EP-E002`, message names the Pascal record; and the
+    compile API gives 5:1 `PASC-EP-E002`.
+  - `spot_unknown_header`: 2:1 `PASC-E2320` to 2:1 `PASC-EP-E002`.
+  - `spot_params_not_scriptcontext`: 3:8 `PASC-E2321` to 3:13
+    `PASC-EP-E003` (unit not in the uses clause).
+  - `spot_bad_context_operand`: 14:20 `PASC-E2321` to 5:1 `PASC-EP-E002`
+    (the source uses the retired spelling). New
+    `spot_bad_context_operand_pascal` keeps the original intent over a
+    Pascal record: 18:20 `PASC-EP-E008`. Source not weakened.
+  - `spot_as_type_mismatch`: unchanged (8:3 `PASC-EP-E006`).
+  - Header and doc comment updated.
+- `test_ep_locked_m1.ml`: `locked_declared_record` replaced by
+  `locked_pascal_record`. "parity with older artifacts" now compares the
+  fixture, the Pascal-record program and the FC01 claim port (same
+  verdicts). "documented malformed diffs": the half asserting that the
+  retired route accepts the four rows is removed (that route is gone); the
+  half asserting that the fixture rejects them stays. New test "pascal
+  record matches fixture verdicts": accept signed at and after the
+  deadline; reject unsigned, early, datum Nothing, wrong datum
+  constructor; checked on the fixture and on the Pascal-record program.
+- `test_ep_locked_units.ml`: the legacy-route list lost the in-file `type`
+  entry. New test "dispatch: retired record spelling refused" (routes to
+  the new compiler; 5:1 `PASC-EP-E002`).
+- `test_pc03_installed_api.ml`: Lower CMI digest `909d0aa1…` to
+  `d4bb3cdf3ca2d721b53a544d7800bfea`; Pascard `64bd4e34…` to
+  `c0c747e3046d35bbf825ed6319e8d30e`; Surface_bridge unchanged. Reason:
+  the two public `Ast` constructors left the signature. This is a public
+  API removal; the controller should confirm it.
+- The Menhir conflict pin (`test_pascard.ml`) is unchanged: the count did
+  not go down.
+
+Acceptance:
+- Item 5: the fixture compiles to 177,547 bytes, digest `497e9ed8045c6f5c`
+  (same row as before the deletion).
+- Item 6: `bytes-check-pas.sh` on the new binary: `same=277 differ=0 of
+  277`.
+- Item 7: `OUNIT_RUNNER=sequential timeout 3600 nix develop -c dune build -j 1
+  @test/pascard/runtest --force`, exit 1: 68 suites OK, 2 FAILED, 1,207
+  tests. The failures are `flagship-envelope:5` and `threshold-v2:15`
+  only. The first full run (before the CMI re-pin) had a third failure,
+  `pascard-pc03-installed-api:0`; the re-pin fixed it.
+- Commits: `ba0bd5f92` (deletion, dispatch, refusal, tests) and the CMI
+  re-pin commit, both signed.
+
+Not done or not confirmed:
+- A source with an unknown IDENT-led header line and none of the locked
+  markers (no `uses`, no qualified binding, no qualified cast, no
+  two-operand require) now gets a Menhir `PASC-E2001` instead of
+  `PASC-E2320`. Example: `program A; frobnicate X, Y; plutus v3 …`. No
+  shipped source does this.
+- `eval` and `cost` were run by hand on the fixture and two refused
+  sources only; no test covers them. `cost` needs `pluc`, which is not on
+  PATH here, so a cost number was not produced.
