@@ -125,6 +125,7 @@ let expected_program name body : A.program =
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -184,6 +185,13 @@ let plan_label = function
       in
       Printf.sprintf "Datum_bound(beneficiary=%s,deadline=%s)"
         (bound beneficiary) (bound deadline)
+  | Lower.Param_bound { signer; validity } ->
+      let name = function
+        | None -> "None"
+        | Some p -> Printf.sprintf "Some(%s)" p
+      in
+      Printf.sprintf "Param_bound(signer=%s,validity=%s)" (name signer)
+        (name validity)
   | Lower.Script_record { purpose; target; redeemer; signer; validity; gated = _ } ->
       let operand = function
         | Lower.Op_none -> "None"

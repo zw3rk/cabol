@@ -15,3 +15,21 @@ val compile :
   deadline:(string * int) option ->
   unit ->
   Cabol_backend.Compile.compile_outcome
+
+(** Compile the PAS-26 param-bound plan (residual-closure 2026-10-05): the
+    signer / validity operands are script parameters whose values arrive
+    from the deployment sidecar at compile time ([?config] carries
+    [script_params]). The declared parameters are the CPS program's LEADING
+    binders ([declared @ ["ctx"]]); each consumed parameter is decoded once
+    at entry ([unBData] / [unIData]) and the same residual signer/validity
+    walks as [compile] consume it. Without sidecar values this emits the
+    full curried audit form — not deployable. Raises [Invalid_argument] on
+    a plan with no declared parameter or no leg (the lower guarantees
+    both). *)
+val compile_params :
+  ?config:Cabol_backend.Backend_config.t ->
+  declared:string list ->
+  signer:string option ->
+  validity:string option ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome

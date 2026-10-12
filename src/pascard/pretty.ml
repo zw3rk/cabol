@@ -59,6 +59,14 @@ let pp_cardano_predicate = function
       "require Context.Tx.SignedBy(<redeemer>)"
   | Cardano_validity_redeemer ->
       "require Context.Validity.StartsAtOrAfter(<redeemer>)"
+  | Cardano_signed_by_param { name; _ } ->
+      (* PAS-26: display-only rendering — the parameter's value is sidecar
+         configuration, never source text, so no source spelling exists to
+         re-emit beyond the parameter name itself. *)
+      Printf.sprintf "require SignedBy(ctx.TxInfo, <param %s>)" name
+  | Cardano_validity_param { name; _ } ->
+      Printf.sprintf
+        "require StartsAtOrAfter(ctx.TxInfo.Validity, <param %s>)" name
   | Cardano_signed_by_name (name, _)
   | Cardano_signed_by_name_located { name; _ } ->
       Printf.sprintf "require ctx.tx.SignedBy(%s)" name
@@ -397,6 +405,13 @@ module Wirth = struct
           "redeemer-bound predicate needs the script-argument record \
            surface ('redeemer <name>: bytes|int'), which the host AST does \
            not carry; re-format from source"
+    | Cardano_signed_by_param { name; _ } | Cardano_validity_param { name; _ }
+      ->
+        Error
+          (Printf.sprintf
+             "script-parameter predicate (param %S) is PAS-26 surface text; \
+              re-format from source"
+             name)
     | Cardano_signed_by_name (name, _)
     | Cardano_signed_by_name_located { name; _ }
     | Cardano_validity_name (name, _)

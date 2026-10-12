@@ -30,6 +30,7 @@ let program_with_condition (cond : P.Ast.expr) : P.Ast.program =
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 

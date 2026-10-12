@@ -68,6 +68,7 @@ let to_threshold_program ?(name = "PasCard-threshold-treasury")
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -218,6 +219,7 @@ let to_sum_threshold_program ?(name = "PasCard-sum-threshold")
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 

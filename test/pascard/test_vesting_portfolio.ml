@@ -22,6 +22,7 @@ let expected_program name body : A.program =
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
