@@ -863,7 +863,7 @@ let cmd_eval (path : string) : int =
              diagnostics (internal)";
           1
       | Some a ->
-          let route = Karda_cli_honesty.classify_route src in
+          let route = Karda_cli_honesty.classify_route ~dir:(Filename.dirname path) src in
           (match route with
            | Karda_cli_honesty.Unsupported reason ->
                prerr_endline
@@ -920,7 +920,7 @@ let cmd_cost (path : string) : int =
              diagnostics (internal)";
           1
       | Some a ->
-          let route = Karda_cli_honesty.classify_route src in
+          let route = Karda_cli_honesty.classify_route ~dir:(Filename.dirname path) src in
           (match route with
            | Karda_cli_honesty.Unsupported reason ->
                prerr_endline

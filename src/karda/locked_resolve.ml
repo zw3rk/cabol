@@ -5,13 +5,21 @@
    The checker cluster (Locked_check) and the program entry
    (Locked_program) share this module. *)
 open Locked_ast
-(* M4: the PlutusV3 adapter library the program checks against (the
-   sibling file, else the embedded library — always loaded, whether or
-   not the program imports PlutusV3). Set by [check_program]; the reads
-   below it resolve nominal types, context keys, views and combinators
-   through the library's own declarations. Single-threaded checking
-   makes a module cell safe (the [fresh_id] precedent). *)
-let current_lib : Locked_lib.library option ref = ref None
+(* The checking scope of one program: how imported datum modules resolve,
+   the PlutusV3 adapter library the program checks against (the sibling
+   file, else the embedded library — always loaded; nominal types, context
+   keys, views and combinators resolve through its declarations), and the
+   counter of fresh inlining names ([statetbl] keys and [$aN] argument
+   bindings). One scope per [check_program] call. *)
+type scope = {
+  find_module : string -> FD.schema option;
+  lib : Locked_lib.library;
+  mutable next_id : int;
+}
+
+let fresh_static (scope : scope) (prefix : string) : string =
+  scope.next_id <- scope.next_id + 1;
+  Printf.sprintf "$%s%d" prefix scope.next_id
 
 (** A library typedef as a checker nominal (explicit fields only — the
     caller refuses arity-only and opaque targets first). Nested nominal
@@ -42,7 +50,7 @@ let rec nominal_of_typedef ~(lib : Locked_lib.library) ~(stack : string list)
               match target.Locked_lib.ttag, target.Locked_lib.tarity_only with
               | Some _, None ->
                   NFNominal (nominal_of_typedef ~lib ~stack target)
-              | Some _, Some _ -> NFChecked TTx
+              | Some tag, Some arity -> NFTx (tag, arity)
               | None, _ -> NFOpaque))
     in
     (fname, meaning)
@@ -52,42 +60,63 @@ let rec nominal_of_typedef ~(lib : Locked_lib.library) ~(stack : string list)
   | Some tag ->
       { nspelling = "PlutusV3." ^ td.Locked_lib.tname;
         ntag = tag;
+        nnoun = None;
         nfields = List.map field td.Locked_lib.tfields }
 
-(** The ScriptContext nominal the R2 context keys resolve through. *)
-let script_context_nominal ~(span : S.span) : nominal =
-  match !current_lib with
-  | None -> assert false (* check_program always loads the library *)
-  | Some lib -> (
-      match
-        List.find_opt
-          (fun (t : Locked_lib.typedef) -> t.Locked_lib.tname = "ScriptContext")
-          lib.Locked_lib.ltypes
-      with
-      | None ->
-          refuse code_lib span
-            "the PlutusV3 library declares no ScriptContext: the raw context \
-             shape is missing, so anyValidator policies cannot check"
-      | Some td -> (
+(** A cast target with a checked-TxInfo field (the ScriptContext) also
+    checks that field and makes it the ambient transaction. *)
+let ctx_shape_of (n : nominal) : ctx_shape option =
+  let rec find pred i = function
+    | [] -> None
+    | (_, f) :: rest -> (
+        match pred f with Some v -> Some (i, v) | None -> find pred (i + 1) rest)
+  in
+  match find (function NFTx (t, a) -> Some (t, a) | _ -> None) 0 n.nfields with
+  | None -> None
+  | Some (tx_idx, (tx_tag, tx_arity)) ->
+      Some
+        { tx_idx; tx_tag; tx_arity;
+          si_idx =
+            Option.map fst
+              (find (function NFOpaque -> Some () | _ -> None) 0 n.nfields) }
+
+(** The inlining stack names library lambdas with a leading marker byte:
+    calls inside a library body may pass the checked transaction on to the
+    program's policy; calls in program code may not (KRD-06). *)
+let stack_name (l : lambda) : string =
+  if l.lrole = RoleLibrary then "\001" ^ l.lname else l.lname
+
+let in_library_body (stack : string list) : bool =
+  match stack with n :: _ -> n <> "" && n.[0] = '\001' | [] -> false
+
+(** The library's explicit-field types as static type values: the names a
+    library body may spell in [cast[T; x]] position. *)
+let library_statics (lib : Locked_lib.library) : (string * static) list =
+  List.filter_map
+        (fun (td : Locked_lib.typedef) ->
           match td.Locked_lib.ttag, td.Locked_lib.tarity_only with
-          | Some _, None -> nominal_of_typedef ~lib ~stack:[] td
-          | _ ->
-              refuse code_lib td.Locked_lib.tspan
-                "the PlutusV3 ScriptContext must declare explicit fields (tx, \
-                 redeemer, scriptInfo)"))
+          | Some _, None ->
+              Some
+                ( td.Locked_lib.tname,
+                  SType
+                    ( nominal_of_typedef ~lib ~stack:[] td,
+                      "PlutusV3." ^ td.Locked_lib.tname ) )
+          | _ -> None)
+        lib.Locked_lib.ltypes
+
+(** Name resolution order inside an inlined body: a library body sees the
+    library's lambdas first, a program body its own first. *)
+let lambdas_for (callee : lambda) (lambdas : lambda list) : lambda list =
+  let lib, user = List.partition (fun (l : lambda) -> l.lrole = RoleLibrary) lambdas in
+  if callee.lrole = RoleLibrary then lib @ user else user @ lib
 
 (** M4: resolve a TxInfo view path through the library's view declarations
     (never source text): the path must match a declared [TxInfo.*] view,
     and the view's prim must resolve through the primitive table.
     [code] is the caller's diagnostic code (E2827 under [tx], E2902 under
     [ctx]); [spelling] renders the path as written. *)
-let tx_view ~(code : string) ~(span : S.span) ~(spelling : string)
-    (keys : string list) : lexpr * ty =
-  let lib =
-    match !current_lib with
-    | None -> assert false (* check_program always loads the library *)
-    | Some lib -> lib
-  in
+let tx_view ~(lib : Locked_lib.library) ~(code : string) ~(span : S.span)
+    ~(spelling : string) (keys : string list) : lexpr * ty =
   let declared =
     List.filter_map
       (fun (v : Locked_lib.view_decl) ->

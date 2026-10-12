@@ -113,26 +113,16 @@ type view_decl = {
   vspan : S.span;
 }
 
-(** A validator-combinator subject clause (provisional): [self] checks the
-    ScriptInfo's own shape against the declared record (minting); [Type.field]
-    reads the subject cell off that field of the ScriptInfo nominal;
-    [Type.field.just] additionally unwraps the required-Just cell. *)
-type subject_spec =
-  | SSelf
-  | SField of { sitype : string; sifield : string; just : bool }
-
 (** A validator-combinator declaration (provisional):
-    [combinator spendingValidator[spending; datum; 2;
-    SpendingScript.maybeDatum.just];] fixes the backend purpose stamp, the
-    subject noun for unknown-key diagnostics, the policy arity, and the
-    subject cell the decoder reads. None-purpose combinators take no
-    subject clause. *)
+    [combinator spendingValidator[spending; datum; 2];] is metadata only: it
+    fixes the backend purpose stamp, the subject noun for unknown-key
+    diagnostics and the policy arity. What the script checks and reads is
+    the combinator's lambda in the same library. *)
 type combinator_decl = {
   cname : string;
   cpurpose : string;
   cnoun : string;
   carity : int;
-  csubject : subject_spec option;
   cspan : S.span;
 }
 
@@ -277,30 +267,6 @@ let known_purposes =
   [ "spending"; "rewarding"; "minting"; "certifying"; "voting"; "proposing";
     "none" ]
 
-let parse_subject (c : cursor) ~(kw_span : S.span) : subject_spec =
-  match peek c with
-  | Some (TIdent "self") ->
-      ignore (take c);
-      SSelf
-  | Some (TIdent _) -> (
-      let path = parse_dotted_path c in
-      match List.map fst path with
-      | [ sitype; sifield ] -> SField { sitype; sifield; just = false }
-      | [ sitype; sifield; "just" ] -> SField { sitype; sifield; just = true }
-      | [ _; _; other ] ->
-          fail (snd (List.nth path 2))
-            (Printf.sprintf
-               "unknown subject suffix `%s`: a subject path is Type.field or \
-                Type.field.just, as in SpendingScript.maybeDatum.just" other)
-      | _ ->
-          fail kw_span
-            "a subject path is Type.field or Type.field.just, as in \
-             SpendingScript.maybeDatum.just")
-  | _ ->
-      fail kw_span
-        "expected `self` or a subject path (Type.field or \
-         Type.field.just) in the combinator's subject clause"
-
 let parse_combinator (c : cursor) ~(kw_span : S.span) : combinator_decl =
   let (name, _) = expect_ident c "the combinator name" in
   ignore (expect c TLbrack "`[` (combinator name[purpose; noun; arity])");
@@ -321,29 +287,12 @@ let parse_combinator (c : cursor) ~(kw_span : S.span) : combinator_decl =
   if purpose <> "none" && arity <> 2 then
     fail kw_span
       "a named-purpose combinator's policy arity is 2 ([tx;subject])";
-  let subject =
-    match peek c with
-    | Some TSemi when purpose <> "none" ->
-        ignore (take c);
-        Some (parse_subject c ~kw_span)
-    | Some TSemi ->
-        fail kw_span
-          "`none`-purpose combinators take no subject clause (R1 and R2 \
-           narrow no script info)";
-    | _ ->
-        if purpose = "none" then None
-        else
-          fail kw_span
-            (Printf.sprintf
-               "named-purpose combinators take a subject clause, as in \
-                combinator %s[%s; %s; 2; Type.field.just];" name purpose noun)
-  in
   ignore (expect c TRbrack "`]` closing the combinator declaration");
   (match peek c with
    | Some TSemi -> ignore (take c)
    | _ -> ());
   { cname = name; cpurpose = purpose; cnoun = noun; carity = arity;
-    csubject = subject; cspan = kw_span }
+    cspan = kw_span }
 
 (** Structural name resolution for one library lambda: parameters,
     primitive names, sibling lambdas and type names are all in scope
@@ -533,7 +482,7 @@ let parse_library (toks : ltoken list) : library =
                   !lambdas
              then fail name_span
                     (Printf.sprintf "duplicate lambda definition `%s`" name);
-             lambdas := lam :: !lambdas;
+             lambdas := { lam with lrole = RoleLibrary } :: !lambdas;
              loop ()
          | _ ->
              let shell = parse_typedef_after_name c ~name ~name_span in
@@ -634,38 +583,6 @@ let parse_library (toks : ltoken list) : library =
           (Printf.sprintf
              "combinator `%s` declares no lambda: the library defines no \
               `%s:{[params] body};`" d.cname d.cname))
-    !combinators;
-  (* Subject clauses resolve against declared nominal types with explicit
-     Constr fields. *)
-  List.iter
-    (fun (d : combinator_decl) ->
-      match d.csubject with
-      | None | Some SSelf -> ()
-      | Some (SField s) -> (
-          match
-            List.find_opt (fun (t : typedef) -> t.tname = s.sitype) types
-          with
-          | None ->
-              fail d.cspan
-                (Printf.sprintf
-                   "unknown subject type `%s` in combinator `%s`: subjects \
-                    name a nominal type declared in this library" s.sitype
-                   d.cname)
-          | Some td -> (
-              match td.ttag, td.tarity_only with
-              | Some _, None ->
-                  if not (List.mem_assoc s.sifield td.tfields) then
-                    fail d.cspan
-                      (Printf.sprintf
-                         "unknown subject field `%s` in combinator `%s`: %s \
-                          declares %s" s.sifield d.cname s.sitype
-                         (String.concat ", "
-                            (List.map fst td.tfields)))
-              | _ ->
-                  fail d.cspan
-                    (Printf.sprintf
-                       "subject type `%s` in combinator `%s` must declare \
-                        explicit Constr fields" s.sitype d.cname))))
     !combinators;
   List.iter (check_lib_names ~typenames ~siblings) lambdas;
   { lmodule = (module_name, module_span);

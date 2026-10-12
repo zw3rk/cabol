@@ -110,17 +110,6 @@ let assert_refusal ~label ~code ~contains src =
         (contains_sub ~sub:contains message)
 
 (* ------------------------------------------------------------------ *)
-(* The embedded library text is the lib file's bytes                  *)
-(* ------------------------------------------------------------------ *)
-
-let test_embedded_pin _ =
-  let lib_path =
-    Filename.concat karda_project_root "src/karda/lib/VestingDatumV1.karda"
-  in
-  assert_equal ~msg:"embedded VestingDatumV1 pins src/karda/lib bytes"
-    (read_file lib_path) Locked_lib_text.vesting_datum_v1
-
-(* ------------------------------------------------------------------ *)
 (* The fixture compiles against the source module, verdicts kept      *)
 (* ------------------------------------------------------------------ *)
 
@@ -365,7 +354,7 @@ let test_unknown_module _ =
 
 let suite =
   "ep-karda-m3"
-  >::: [ "embedded-pin" >:: test_embedded_pin;
+  >::: [
          "fixture-matrix" >:: test_fixture_matrix;
          "temp-dir-module" >:: test_temp_dir_module;
          "sibling-shadows-embedded" >:: test_sibling_shadows_embedded;

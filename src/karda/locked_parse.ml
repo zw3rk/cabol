@@ -509,7 +509,8 @@ let parse_lambda_tail (p : parser_state) ~(name : string)
   (match ppeek p with
    | Some TSemi -> ignore (ptake p)
    | _ -> ());
-  { lname = name;
+  { lrole = RolePlain;
+    lname = name;
     lparams = List.rev !params;
     lbody = stmts;
     lfinal = final;

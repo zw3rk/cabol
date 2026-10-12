@@ -155,6 +155,31 @@ open Locked_ast
 let owns = Locked_parse.owns
 
 (* ------------------------------------------------------------------ *)
+(* Classification entry                                                *)
+(* ------------------------------------------------------------------ *)
+
+(** What the checker made of a locked source: the combinator it applies,
+    the purpose kind its library declaration fixes, and the declared
+    [Module.Type] (named purposes). [None] when the source does not lex,
+    parse and check — [karda eval] and [karda cost] classify from this, not
+    from the source text. [dir] locates a sibling library, as for compile. *)
+let inspect ?(dir = ".") (src : string) : (string * kind * string option) option =
+  match Locked_lex.lex src with
+  | Error _ -> None
+  | Ok toks -> (
+      try
+        let prog =
+          Locked_parse.parse_program { toks = Array.of_list toks; idx = 0 }
+        in
+        let checked = Locked_program.check_program ~dir prog in
+        Some
+          ( checked.cp_combinator,
+            checked.cp_kind,
+            if checked.cp_declared = "" then None
+            else Some checked.cp_declared )
+      with Locked_parse.Parse_fail _ | Sr.Controlled _ | Invalid_argument _ -> None)
+
+(* ------------------------------------------------------------------ *)
 (* Compile entry                                                       *)
 (* ------------------------------------------------------------------ *)
 

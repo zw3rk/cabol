@@ -400,7 +400,7 @@ let list_length ~(lst : C.var) ~(k : C.var -> C.term) : C.term =
     validity endpoints walk TxInfo.valid_range → Interval → Bound →
     Extended Finite with the closure adjustment (KRD-06/KRD-09/T-K);
     lower-view bad bounds reject, upper-view infinite bounds fence. *)
-let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+let rec emit_expr ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(k : C.var -> C.term)
     (e : lexpr) : C.term =
   match e with
@@ -412,11 +412,7 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
       let v = H.fresh_var "lk_bytes" in
       H.bind_primop C.PBData [ C.TValue (C.VByteString bytes) ] v (k v)
   | LName name -> k (env_var env name)
-  | LRedeemer -> k (env_var env redeemer_name)
   | LTxSignatories -> signatories_list ~txinfo ~k
-  | LDatumField (index, _ftype, _name) ->
-      let v = H.fresh_var "lk_field" in
-      H.access_field_at datum_flds index v (k v)
   | LValidityFrom ->
       validity_endpoint ~upper:false ~txinfo
         ~finite:k
@@ -454,9 +450,9 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
                         (C.TVar mint_pairs))),
                 k amt))))
   | LIn (needle, list_side) ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy needle
+      emit_as_data ~path ~env ~txinfo ~own_policy needle
         ~k:(fun nd ->
-          emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy list_side
+          emit_as_list ~path ~env ~txinfo ~own_policy list_side
             ~k:(fun lst ->
               scalar_membership ~needle:(C.TVar nd) ~lst
                 ~k_found:(fun found -> k found)))
@@ -469,81 +465,81 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
          routing the repr-blind emit_as_data here made the fold re-untag
          an already-untagged list (the third unListData, a CEK error on
          every context while check reports ok). *)
-      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy needles
+      emit_as_list ~path ~env ~txinfo ~own_policy needles
         ~k:(fun nd ->
-          emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy list_side
+          emit_as_list ~path ~env ~txinfo ~own_policy list_side
             ~k:(fun lst ->
               vector_membership_fold ~sum:true ~needle_list:nd
                 ~signatories:lst ~k_out:k))
   | LSumVec operand ->
-      emit_reduce ~path ~env ~datum_flds ~txinfo ~own_policy ~sum:true operand ~k
+      emit_reduce ~path ~env ~txinfo ~own_policy ~sum:true operand ~k
   | LAllVec operand ->
-      emit_reduce ~path ~env ~datum_flds ~txinfo ~own_policy ~sum:false operand ~k
+      emit_reduce ~path ~env ~txinfo ~own_policy ~sum:false operand ~k
   | LAnd (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+      emit_expr ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
           C.TIf (C.TVar lv,
-            emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k,
+            emit_expr ~path ~env ~txinfo ~own_policy right ~k,
             bool_const_term false ~k))
   | LOr (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
+      emit_expr ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
           C.TIf (C.TVar lv,
             bool_const_term true ~k,
-            emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k))
+            emit_expr ~path ~env ~txinfo ~own_policy right ~k))
   | LNot operand ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy operand ~k:(fun ov ->
+      emit_expr ~path ~env ~txinfo ~own_policy operand ~k:(fun ov ->
           C.TIf (C.TVar ov,
             bool_const_term false ~k,
             bool_const_term true ~k))
   | LEqBool (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
-          emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy right ~k:(fun rv ->
+      emit_expr ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_expr ~path ~env ~txinfo ~own_policy right ~k:(fun rv ->
               C.TIf (C.TVar lv, k rv,
                 C.TIf (C.TVar rv,
                   bool_const_term false ~k,
                   bool_const_term true ~k))))
   | LNeBool (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy
+      emit_expr ~path ~env ~txinfo ~own_policy
         (LNot (LEqBool (left, right)))
         ~k
   | LEqBytes (left, right) ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
-          emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy right
+      emit_as_data ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_data ~path ~env ~txinfo ~own_policy right
             ~k:(fun rv ->
               prim_k C.PEqualsData [ C.TVar lv; C.TVar rv ] ~k))
   | LNeBytes (left, right) ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy
+      emit_expr ~path ~env ~txinfo ~own_policy
         (LNot (LEqBytes (left, right)))
         ~k
   | LAdd (left, right) ->
-      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
-          emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+      emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_int ~path ~env ~txinfo ~own_policy right
             ~k:(fun rv -> prim_k C.PAdd [ C.TVar lv; C.TVar rv ] ~k))
   | LCmpInt (op, left, right) ->
-      emit_cmp_int ~path ~env ~datum_flds ~txinfo ~own_policy op left right ~k
+      emit_cmp_int ~path ~env ~txinfo ~own_policy op left right ~k
   | LConstrTag subject ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy subject
+      emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->
           let pair = H.fresh_var "lk_tag_pair" in
           let tag = H.fresh_var "lk_tag" in
           H.bind_primop C.PUnConstrData [ C.TVar d ] pair
             (H.bind_primop C.PFstPair [ C.TVar pair ] tag (k tag)))
   | LConstrFields subject ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy subject
+      emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->
           let pair = H.fresh_var "lk_flds_pair" in
           let flds = H.fresh_var "lk_flds" in
           H.bind_primop C.PUnConstrData [ C.TVar d ] pair
             (H.bind_primop C.PSndPair [ C.TVar pair ] flds (k flds)))
   | LCount subject ->
-      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy subject
+      emit_as_list ~path ~env ~txinfo ~own_policy subject
         ~k:(fun lst -> list_length ~lst ~k)
   | LFirst subject ->
-      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy subject
+      emit_as_list ~path ~env ~txinfo ~own_policy subject
         ~k:(fun lst ->
           let head = H.fresh_var "lk_first" in
           H.bind_primop C.PHeadList [ C.TVar lst ] head (k head))
-  | LCast { ctag; carity; cspelling; csubject } ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy csubject
+  | LCast { ctag; carity; cspelling; csubject; cctx = _ } ->
+      emit_as_data ~path ~env ~txinfo ~own_policy csubject
         ~k:(fun d ->
           let pair = H.fresh_var "lk_cast_pair" in
           let tag = H.fresh_var "lk_cast_tag" in
@@ -569,7 +565,7 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
                            ~reject:arity_message (k d)),
                       C.TError tag_message)))))
   | LNominalField (subject, idx) ->
-      emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy subject
+      emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->
           let pair = H.fresh_var "lk_nf_pair" in
           let flds = H.fresh_var "lk_nf_flds" in
@@ -582,7 +578,7 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     T-K corner laws: an infinite UPPER bound makes every fence FALSE (the
     comparison result, not an error); an infinite LOWER bound rejects on
     access (KRD-06).  Operands normalize to integer values. *)
-and emit_cmp_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+and emit_cmp_int ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (op : int_cmp)
     (left : lexpr) (right : lexpr) ~(k : C.var -> C.term) : C.term =
   let is_validity = function
@@ -592,52 +588,51 @@ and emit_cmp_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
   match is_validity left, is_validity right with
   | true, false ->
       let upper = (left = LValidityTo) in
-      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+      emit_as_int ~path ~env ~txinfo ~own_policy right
         ~k:(fun bound ->
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op endpoint bound ~k)
             ~infinite:(fence_infinite ~upper ~k))
   | false, true ->
       let upper = (right = LValidityTo) in
-      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left
+      emit_as_int ~path ~env ~txinfo ~own_policy left
         ~k:(fun bound ->
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op bound endpoint ~k)
             ~infinite:(fence_infinite ~upper ~k))
   | false, false ->
-      emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
-          emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy right
+      emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
+          emit_as_int ~path ~env ~txinfo ~own_policy right
             ~k:(fun rv -> int_cmp_k op lv rv ~k))
   | true, true -> invalid_arg "locked_surface: two validity fence operands"
 
 (** Integer-value normalization: Data-carrying operands (datum fields,
     Data-typed names) decode through UnIData — a non-integer field fails
     the CEK, fail-closed; integer-valued operands pass through. *)
-and emit_as_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+and emit_as_int ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
   | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
   | LValidityTo | LConstrTag _ | LCount _ ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
         let raw = env_var env name in
         prim_k C.PUnIData [ C.TVar raw ] ~k
       else k (env_var env name)
-  | LDatumField _ | LNominalField _ ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
+  | LNominalField _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnIData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_int on a non-integer operand"
 
 (** Data normalization: byte values, Data-typed names, and datum fields. *)
-and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+and emit_as_data ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LBytes _ | LName _ | LDatumField _ | LRedeemer | LFirst _ | LCast _
-  | LNominalField _ ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
+  | LBytes _ | LName _ | LFirst _ | LCast _ | LNominalField _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"
 
 (** List normalization for membership's right side: the signatories view
@@ -647,18 +642,18 @@ and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     over the tx`signatories view carries RList and its variable already
     holds the untagged list — the RData consult mirrors emit_as_int's
     decode-at-the-use law (round-2 NF1). *)
-and emit_as_list ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+and emit_as_list ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
   | LTxSignatories | LConstrFields _ ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
         prim_k C.PUnListData [ C.TVar (env_var env name) ] ~k
       else k (env_var env name)
-  | LDatumField _ | LFirst _ | LNominalField _ ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
+  | LFirst _ | LNominalField _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnListData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"
 
@@ -666,13 +661,13 @@ and emit_as_list ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     all-match fold; over an unknown-width list operand it is the integer
     walk ([+/] sums, [&/] tests all-nonzero) — the null check lives inside
     the walker body (the fold_list discipline). *)
-and emit_reduce ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+and emit_reduce ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
     (operand : lexpr) ~(k : C.var -> C.term) : C.term =
   match operand with
-  | LInVec _ -> emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy operand ~k
-  | (LName _ | LDatumField _) ->
-      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy operand
+  | LInVec _ -> emit_expr ~path ~env ~txinfo ~own_policy operand ~k
+  | (LName _ | LNominalField _) ->
+      emit_as_list ~path ~env ~txinfo ~own_policy operand
         ~k:(fun lst ->
           let k_r = H.fresh_cont "lk_red_out" in
           let result = H.fresh_var "lk_red_result" in
@@ -892,12 +887,36 @@ and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
 (* CPS lowering: the policy                                            *)
 (* ------------------------------------------------------------------ *)
 
+(** The TxInfo cell's shape (Constr [tag] with exactly [arity] fields) is
+    checked eagerly; the body keeps reading the TxInfo Data cell (never the
+    field list). *)
+let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
+    (continue : C.term) : C.term =
+  let tx_pair = H.fresh_var "lk_tx_pair" in
+  let tx_tag = H.fresh_var "lk_tx_tag" in
+  let tx_tag_ok = H.fresh_var "lk_tx_tag_ok" in
+  let tx_fields = H.fresh_var "lk_tx_fields" in
+  H.bind_primop C.PUnConstrData [ C.TVar txinfo ] tx_pair
+    (H.bind_primop C.PFstPair [ C.TVar tx_pair ] tx_tag
+       (H.bind_primop C.PEq [ C.TVar tx_tag; C.TValue (C.VInt tag) ] tx_tag_ok
+          (C.TIf (C.TVar tx_tag_ok,
+             H.bind_primop C.PSndPair [ C.TVar tx_pair ] tx_fields
+               (H.validate_exact_list ~from_var:tx_fields ~expected:arity
+                  ~reject:
+                    (Printf.sprintf
+                       "karda locked surface: the TxInfo does not have \
+                        exactly %d fields" arity)
+                  continue),
+             C.TError
+               (Printf.sprintf "karda locked surface: the TxInfo is not Constr %d"
+                  tag)))))
+
 (** Emit the checked statements in order, then the Boolean result through
     the policy boundary: require aborts on false with its own message
     (KRD-07); 1b accepts as the V3 Unit, 0b rejects.  [own_policy] carries
     the context-derived own policy id when (and only when) the policy body
     reads a mint view — programs without one lower exactly as before. *)
-let rec emit_stmts ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+let rec emit_stmts ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option)
     (stmts : checked_stmt list) (final : lexpr option)
     ~(k_result : C.var -> C.term) : C.term =
@@ -905,26 +924,54 @@ let rec emit_stmts ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
   | [] -> (
       match final with
       | Some fe ->
-          emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy fe ~k:k_result
+          emit_expr ~path ~env ~txinfo ~own_policy fe ~k:k_result
       | None -> invalid_arg "locked_surface: policy without a Boolean result")
   | CRequire (message, cond, span) :: rest ->
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy cond ~k:(fun b ->
+      emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->
           located ~path span
             (C.TIf (C.TVar b,
-               emit_stmts ~path ~env ~datum_flds ~txinfo ~own_policy rest
+               emit_stmts ~path ~env ~txinfo ~own_policy rest
                  final ~k_result,
                C.TError message)))
   | CExpr (value, _) :: rest ->
       (* M2: a bare statement evaluates for effects; its value is dropped. *)
-      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy value ~k:(fun _ ->
-          emit_stmts ~path ~env ~datum_flds ~txinfo ~own_policy rest final
+      emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun _ ->
+          emit_stmts ~path ~env ~txinfo ~own_policy rest final
             ~k_result)
+  | CBind (name, (LCast { cctx = Some cx; _ } as value), _) :: rest ->
+      (* A cast whose target carries the checked TxInfo (the
+         ScriptContext): after the cell check, that field is checked and
+         becomes the ambient transaction; the own policy id derives from
+         the script-info field when the rest reads a mint view. *)
+      emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun d ->
+          let pair = H.fresh_var "lk_cx_pair" in
+          let flds = H.fresh_var "lk_cx_flds" in
+          let tx = H.fresh_var "lk_cx_tx" in
+          let env = (name, d, RData) :: env in
+          let continue ~own_policy =
+            emit_stmts ~path ~env ~txinfo:tx ~own_policy rest
+              final ~k_result
+          in
+          let body =
+            match cx.si_idx with
+            | Some idx when body_mentions_mint rest final ->
+                let si = H.fresh_var "lk_cx_si" in
+                H.access_field_at flds idx si
+                  (derive_own_policy ~txinfo:tx ~scriptinfo:si
+                     ~found:(fun own -> continue ~own_policy:(Some own)))
+            | _ -> continue ~own_policy:None
+          in
+          H.bind_primop C.PUnConstrData [ C.TVar d ] pair
+            (H.bind_primop C.PSndPair [ C.TVar pair ] flds
+               (H.access_field_at flds cx.tx_idx tx
+                  (check_txinfo_cell ~txinfo:tx ~tag:cx.tx_tag
+                     ~arity:cx.tx_arity body))))
   | CBind (name, value, vty) :: rest ->
       if vty = TBoolVec || vty = TStatic then
         (* A vector binding materializes nothing: its only consumers are
            reductions, which fused through the checker to the underlying
            LInVec (KRD-08). A static binding (M2) likewise never lowers. *)
-        emit_stmts ~path ~env ~datum_flds ~txinfo ~own_policy rest final
+        emit_stmts ~path ~env ~txinfo ~own_policy rest final
           ~k_result
       else begin
         let repr =
@@ -932,69 +979,7 @@ let rec emit_stmts ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
           | LName n -> env_repr env n
           | other -> preferred_repr other
         in
-        emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy value ~k:(fun v ->
-            emit_stmts ~path ~env:((name, v, repr) :: env) ~datum_flds
+        emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun v ->
+            emit_stmts ~path ~env:((name, v, repr) :: env)
               ~txinfo ~own_policy rest final ~k_result)
       end
-
-(** ScriptContext decode: tag check + TxInfo (field 0), redeemer (field
-    1, M1 R2) and ScriptInfo (field 2) extraction; malformed context =
-    located CEK failure.  The value_view bind_context shape with
-    locked-route variable prefixes.  M4 strictness (AUTH:932-936): the
-    context carries exactly three fields, and the TxInfo is Constr 0 with
-    exactly 16 fields — both checked here, before the purpose dispatch. *)
-let bind_context ~(path : string) ~body : C.term =
-  let _path = path in
-  let pair = H.fresh_var "lk_sc_pair" in
-  let tag = H.fresh_var "lk_sc_tag" in
-  let tag_ok = H.fresh_var "lk_sc_tag_ok" in
-  let fields = H.fresh_var "lk_sc_fields" in
-  let scriptinfo = H.fresh_var "lk_sc_info" in
-  let txinfo = H.fresh_var "lk_txinfo" in
-  let redeemer = H.fresh_var "lk_redeemer" in
-  let tx_pair = H.fresh_var "lk_tx_pair" in
-  let tx_tag = H.fresh_var "lk_tx_tag" in
-  let tx_tag_ok = H.fresh_var "lk_tx_tag_ok" in
-  let tx_fields = H.fresh_var "lk_tx_fields" in
-  (* The TxInfo shape (tag 0, exactly 16 fields) is checked eagerly; the
-     body keeps reading the TxInfo Data cell (never the field list). *)
-  let check_txinfo continue =
-    H.bind_primop C.PUnConstrData [ C.TVar txinfo ] tx_pair
-      (H.bind_primop C.PFstPair [ C.TVar tx_pair ] tx_tag
-         (H.bind_primop
-            C.PEq [ C.TVar tx_tag; C.TValue (C.VInt Schema.TxInfo.constr_tag) ]
-            tx_tag_ok
-            (C.TIf (C.TVar tx_tag_ok,
-               H.bind_primop C.PSndPair [ C.TVar tx_pair ] tx_fields
-                 (H.validate_exact_list ~from_var:tx_fields
-                    ~expected:Locked_prim.txinfo_field_count
-                    ~reject:
-                      "karda locked surface: the TxInfo does not have \
-                       exactly 16 fields"
-                    continue),
-               C.TError
-                 "karda locked surface: the TxInfo is not Constr 0"))))
-  in
-  H.bind_primop C.PUnConstrData [ C.TVar "ctx" ] pair
-    (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-       (H.bind_primop
-          C.PEq [ C.TVar tag; C.TValue (C.VInt Schema.ScriptContext.constr_tag) ]
-          tag_ok
-          (C.TIf (C.TVar tag_ok,
-             H.bind_primop C.PSndPair [ C.TVar pair ] fields
-               (H.validate_exact_list ~from_var:fields
-                  ~expected:Locked_prim.script_context_field_count
-                  ~reject:
-                    "karda locked surface: the ScriptContext does not carry \
-                     exactly three fields [TxInfo; Redeemer; ScriptInfo]"
-                  (H.access_field_at fields Schema.ScriptContext.script_info_idx
-                     scriptinfo
-                     (H.access_field_at fields Schema.ScriptContext.txinfo_idx
-                        txinfo
-                        (H.access_field_at fields
-                           Schema.ScriptContext.redeemer_idx redeemer
-                           (check_txinfo
-                              (body ~txinfo ~scriptinfo ~redeemer)))))),
-             C.TError
-               "karda locked surface: the context is not a Plutus V3 \
-                ScriptContext"))))

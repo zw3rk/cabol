@@ -5,6 +5,13 @@
 / and validator / anyValidator follow the same style; the design gives no
 / text for those seven, so theirs is provisional (WO-EP-KARDA M4).
 /
+/ These lambdas RUN: the compiler inlines the combinator's lambda over the
+/ declared type and the program's policy, then over the script's one
+/ argument. Every check, cast and rejection of a purpose comes from the
+/ text here; editing it changes the compiled script. The `combinator`
+/ lines are metadata only (backend purpose stamp, subject noun for
+/ diagnostics, policy arity).
+/
 / The context-type, view and combinator declarations are provisional: the
 / design says views are "declared generically by the resolved type
 / interface" (AUTH:973-977) but gives no syntax.
@@ -66,12 +73,12 @@ view TxInfo.validity.to;
 view TxInfo.mint.asset;
 view ScriptContext.mint.asset = TxInfo.mint.asset;
 
-combinator spendingValidator[spending; datum; 2; SpendingScript.maybeDatum.just];
-combinator rewardingValidator[rewarding; credential; 2; RewardingScript.credential];
-combinator mintingValidator[minting; policy; 2; self];
-combinator certifyingValidator[certifying; certificate; 2; CertifyingScript.certificate];
-combinator votingValidator[voting; voter; 2; VotingScript.voter];
-combinator proposingValidator[proposing; proposal; 2; ProposingScript.procedure];
+combinator spendingValidator[spending; datum; 2];
+combinator rewardingValidator[rewarding; credential; 2];
+combinator mintingValidator[minting; policy; 2];
+combinator certifyingValidator[certifying; certificate; 2];
+combinator votingValidator[voting; voter; 2];
+combinator proposingValidator[proposing; proposal; 2];
 combinator validator[none; datum; 0];
 combinator anyValidator[none; context; 1];
 

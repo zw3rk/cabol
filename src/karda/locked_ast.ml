@@ -133,7 +133,13 @@ type stmt =
   | SBind of string * expr * S.span
   | SExpr of expr * S.span (* a bare expression statement (M2) *)
 
+(** Who wrote a lambda: the program (a helper), the program's exported
+    policy (its result must be a scalar Boolean, KRD-04), or the PlutusV3
+    adapter library (its calls may pass the checked transaction). *)
+type lrole = RolePlain | RolePolicy | RoleLibrary
+
 type lambda = {
+  lrole : lrole;
   lname : string;
   lparams : string list;
   lbody : (stmt * S.span) list; (* in order *)
@@ -199,7 +205,8 @@ type program = {
     are never nominal values: the first reads through declared views, the
     second has no checkable shape. *)
 type nominal_field =
-  | NFChecked of ty              (* a scalar datum field / the checked TxInfo *)
+  | NFChecked of ty              (* a scalar datum field *)
+  | NFTx of int * int            (* the checked TxInfo cell: Constr tag, arity *)
   | NFRaw                        (* PlutusV3.Data: raw unchecked data *)
   | NFNominal of nominal         (* a nested nominal cell *)
   | NFOpaque                     (* an opaque cell: reads below refuse E2903 *)
@@ -207,12 +214,14 @@ and nominal = {
   nspelling : string;            (* "Module.Type" as the artifact spells it *)
   ntag : int;
   nfields : (string * nominal_field) list;
+  nnoun : string option;         (* the policy's subject noun ("datum",
+                                    "credential", ...) when this cell is the
+                                    policy's second parameter: diagnostics
+                                    word themselves after it *)
 }
 and ty =
   | TNominal of nominal       (* an explicit-field nominal cell (bindable) *)
   | TTx                       (* the checked TxInfo parameter *)
-  | TDatum                    (* the combinator's typed datum parameter *)
-  | TCtx                      (* M1 R2: the raw context parameter *)
   | TScriptInfo               (* M1 R2: the unnarrowed script info *)
   | TBool
   | TBoolVec                  (* Boolean vector — needs a reduction (KRD-08) *)
@@ -225,9 +234,10 @@ and ty =
   | TStatic                   (* M2: a static value (lambda/projection/type) *)
 
 let ty_name = function
+  | TNominal { nnoun = Some noun; _ } -> "the " ^ noun
   | TNominal n -> n.nspelling
-  | TTx -> "TxInfo" | TDatum -> "the datum" | TBool -> "Boolean"
-  | TCtx -> "the raw context" | TScriptInfo -> "the unnarrowed script info"
+  | TTx -> "TxInfo" | TBool -> "Boolean"
+  | TScriptInfo -> "the unnarrowed script info"
   | TBoolVec -> "a Boolean vector" | TInt -> "Integer" | TPosix -> "PosixTime"
   | TBytes -> "bytes" | TBytesList -> "a byte list" | TDataList -> "a data list"
   | TUnknown -> "an unchecked value" | TStatic -> "a static value"
@@ -236,6 +246,17 @@ let ty_name = function
     widths, plus bytewise-attested equality). *)
 type int_cmp = IGe | IGt | ILt | ILe | IEq
 
+(** A cast target with a checked-TxInfo field (the ScriptContext): the
+    cast also checks that field's Constr tag and arity and makes it the
+    ambient transaction every TxInfo view reads. [si_idx] is the opaque
+    script-info field, from which the own policy id derives. *)
+type ctx_shape = {
+  tx_idx : int;
+  tx_tag : int;
+  tx_arity : int;
+  si_idx : int option;
+}
+
 (** The lowered form of an expression (post-check): every node resolved to a
     compile-time-known shape, ready for CPS emission. *)
 type lexpr =
@@ -243,9 +264,7 @@ type lexpr =
   | LInt of Z.t
   | LBytes of Bytes.t                   (* a string literal, as bytes *)
   | LName of string
-  | LRedeemer                           (* M1 R2: the raw redeemer Data cell *)
   | LTxSignatories                      (* the tx's signatory list *)
-  | LDatumField of int * FD.plutus_type * string  (* index, declared type, spelling *)
   | LValidityFrom
   | LValidityTo
   | LMintAsset of Bytes.t  (* tx[`mint;`asset(`script;"<hex tn>")] — the minted
@@ -268,7 +287,8 @@ type lexpr =
   | LConstrFields of lexpr              (* M4: constrFields[x] — the field list *)
   | LCount of lexpr                     (* M4: count[xs] — the list length *)
   | LFirst of lexpr                     (* M4: first[xs] — the head element *)
-  | LCast of { ctag : int; carity : int; cspelling : string; csubject : lexpr }
+  | LCast of { ctag : int; carity : int; cspelling : string; csubject : lexpr;
+               cctx : ctx_shape option }
       (* M4: cast[T;x] — the checked cell (tag + exact arity, then the cell) *)
   | LNominalField of lexpr * int
       (* M4: a nominal field read — index into the subject cell's fields *)
@@ -289,13 +309,18 @@ let ty_of_ftype (ftype : FD.plutus_type) : ty =
 
 (** A datum-module constructor as a nominal cast target: scalar fields keep
     their lattice types (unpinned widths stay unchecked). *)
-let nominal_of_ctor (ctor : FD.constructor) (spelling : string) : nominal =
+let nominal_of_fields ~(tag : int) (fields : FD.field list) (spelling : string)
+    : nominal =
   { nspelling = spelling;
-    ntag = ctor.FD.ctag;
+    ntag = tag;
+    nnoun = None;
     nfields =
       List.map
         (fun (f : FD.field) -> (f.FD.fname, NFChecked (ty_of_ftype f.FD.ftype)))
-        ctor.FD.cfields }
+        fields }
+
+let nominal_of_ctor (ctor : FD.constructor) (spelling : string) : nominal =
+  nominal_of_fields ~tag:ctor.FD.ctag ctor.FD.cfields spelling
 
 (** The value representation a lexpr naturally materializes as.  RList
     marks a value that is ALREADY the untagged list: the tx`signatories
@@ -321,8 +346,8 @@ let preferred_repr (e : lexpr) : repr =
   | LConstrTag _ | LCount _ ->
       RInt
   | LTxSignatories | LConstrFields _ -> RList
-  | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _
-  | LRedeemer | LFirst _ | LCast _ | LNominalField _ ->
+  | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _
+  | LFirst _ | LCast _ | LNominalField _ ->
       RData
   | LCmpInt _ -> RBool
   | LInVec _ -> RBool (* a vector: consumed only through a fused reduction *)
@@ -335,8 +360,8 @@ let known_mismatch (l : ty) (r : ty) : bool =
   if not (known l && known r) then false
   else
     match l, r with
-    | TTx, _ | _, TTx | TDatum, _ | _, TDatum -> true
-    | TCtx, _ | _, TCtx | TScriptInfo, _ | _, TScriptInfo -> true
+    | TTx, _ | _, TTx -> true
+    | TScriptInfo, _ | _, TScriptInfo -> true
     | TStatic, _ | _, TStatic -> true
     | TBool, (TInt | TPosix | TBytes | TBytesList | TBoolVec)
     | (TInt | TPosix | TBytes | TBytesList | TBoolVec), TBool -> true
@@ -356,28 +381,14 @@ type checked_stmt =
   | CBind of string * lexpr * ty
   | CExpr of lexpr * S.span (* M2: a bare expression statement *)
 
-(** M4: which cell of the ScriptInfo the decoder checks against the
-    declared record — from the combinator declaration's subject clause. *)
-type subject =
-  | SSelf                    (* the ScriptInfo's own shape (minting law) *)
-  | SField of int            (* the subject cell at this SI field index *)
-  | SJustField of int        (* the required-Just subject at this SI index *)
-
 type checked_program = {
   cp_kind : kind;            (* the purpose the combinator fixed *)
   cp_combinator : string;    (* the spelled combinator name *)
-  cp_noun : string;          (* the declared subject noun *)
-  cp_declared : string;      (* "Module.Type" as the artifact spells it *)
-  cp_tag : int;
-  cp_arity : int;
-  cp_si_tag : int;           (* the declared SI Constr tag (named only) *)
-  cp_si_arity : int;         (* the declared SI field count (named only) *)
-  cp_subject : subject;      (* the subject cell rule (named only) *)
-  cp_stmts : checked_stmt list;
+  cp_declared : string;      (* "Module.Type" as spelled; "" for R1/R2 *)
+  cp_stmts : checked_stmt list; (* the inlined library lambda over the raw
+                                   context, policy included *)
   cp_final : lexpr option;   (* the Boolean result expression *)
   cp_policy_span : S.span;
-  cp_mentions_mint : bool;   (* the body reads a mint view: the own policy id
-                                is derived (FAM-2) before the policy runs *)
 }
 
 (** M2 static values: what a call argument or a bound name can be besides
@@ -391,15 +402,6 @@ type static =
   | SProj of lambda * static_arg list
   | SType of nominal * string (* the nominal type + its "Module.Type" spelling *)
 and static_arg = AVal of lexpr * ty | AStatic of static
-
-(** Fresh inlining names ([statetbl] keys and [$aN] argument bindings).
-    Reset per program by [check_program]; single-threaded checking makes a
-    module counter safe. *)
-let fresh_id = ref 0
-
-let fresh_static (prefix : string) : string =
-  incr fresh_id;
-  Printf.sprintf "$%s%d" prefix !fresh_id
 
 (** Resolve a name to its static value: the inlining table first, then the
     program's lambdas. Value bindings shadow both (the caller checks the
@@ -471,8 +473,8 @@ let eof_span : S.span = point_span ~line:1 ~col:1
 let rec expr_mentions_mint (e : lexpr) : bool =
   match e with
   | LMintAsset _ -> true
-  | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories | LDatumField _
-  | LValidityFrom | LValidityTo | LRedeemer ->
+  | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories
+  | LValidityFrom | LValidityTo ->
       false
   | LIn (a, b) | LInVec (a, b) | LCmpInt (_, a, b) | LEqBytes (a, b)
   | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
@@ -495,6 +497,5 @@ let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
   ||
   match final with Some fe -> expr_mentions_mint fe | None -> false
 
-(** The hidden lowering name for the R2 redeemer cell. `$` never lexes, so
-    no user binding can shadow or spell it. *)
-let redeemer_name = "$redeemer"
+(** The hidden name of the script's one argument (the raw context). *)
+let rawctx_name = "$rawctx"

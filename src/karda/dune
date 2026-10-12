@@ -33,6 +33,23 @@
    locked_lex locked_parse locked_check locked_resolve locked_program
    locked_emit locked_decode locked_lib
    locked_prim locked_lib_text))
+; The embedded locked libraries are generated from src/karda/lib/*.karda
+; (the files stay the source of truth; no hand copy to keep in sync).
+(rule
+ (targets locked_lib_text.ml)
+ (deps lib/PlutusV3.karda lib/VestingDatumV1.karda)
+ (action
+  (with-stdout-to
+   locked_lib_text.ml
+   (progn
+    (echo "(* Generated from src/karda/lib/*.karda by src/karda/dune. *)\n")
+    (echo "let plutus_v3 = {karda|")
+    (cat lib/PlutusV3.karda)
+    (echo "|karda}\n")
+    (echo "let vesting_datum_v1 = {karda|")
+    (cat lib/VestingDatumV1.karda)
+    (echo "|karda}\n")))))
+
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable
  (public_name karda)

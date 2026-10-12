@@ -6,20 +6,73 @@
 open Locked_ast
 open Locked_resolve
 open Locked_check
+(* The entry applies the combinator's library lambda to the declared type
+    and the policy; a projection result is then applied to the script's one
+    argument (the raw context). Everything the script checks, reads and
+    rejects comes from the library text, inlined by the ordinary M2/M4
+    machinery; this function only wires the static arguments. *)
+let check_via_library ~ctor_name ~ctor_fields ~noun ~(scope : scope)
+    ~(prog : program) ~(policy : lambda) ~(comb_name : string)
+    ~(comb_span : S.span) ~(declared : nominal option) :
+    checked_stmt list * lexpr option =
+  let lib = scope.lib in
+  let policy = { policy with lrole = RolePolicy } in
+  let lambdas =
+    List.map
+      (fun (l : lambda) -> if l.lname = policy.lname then policy else l)
+      prog.plambdas
+    @ lib.Locked_lib.llambdas
+  in
+  let entry =
+    match
+      List.find_opt (fun (l : lambda) -> l.lname = comb_name)
+        lib.Locked_lib.llambdas
+    with
+    | Some l -> l
+    | None ->
+        refuse code_lib comb_span
+          (Printf.sprintf "the PlutusV3 library defines no lambda `%s`"
+             comb_name)
+  in
+  let prefix = ref [] in
+  let statetbl = ref [] in
+  let fixed =
+    (match declared with
+     | Some n -> [ AStatic (SType (n, n.nspelling)) ]
+     | None -> [])
+    @ [ AStatic (SLambda policy) ]
+  in
+  let call callee fixed args env =
+    check_call ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
+      ~stack:[] ~prefix ~statetbl ~callee ~fixed ~span:comb_span args
+  in
+  let rawctx_env = [ (rawctx_name, TBytes, LName rawctx_name) ] in
+  let (lx, _, st) = call entry fixed [] rawctx_env in
+  let final =
+    match st with
+    | SProj (apply, fixed) ->
+        let (lx, _, _) =
+          call apply fixed [ EName (rawctx_name, comb_span) ] rawctx_env
+        in
+        lx
+    | _ -> lx
+  in
+  (List.rev !prefix, Some final)
+
 (* Check the whole program; raise a located refusal on the first law
    violation.  Returns the exported policy's checked shape. *)
 let check_program ~(dir : string) (prog : program) : checked_program =
   (* 0. The PlutusV3 adapter library is always loaded (the sibling file,
      else the embedded library): nominal types, context keys, views and
      combinators resolve through its declarations. *)
-  current_lib :=
-    Some
-      (match Locked_lib.load_full ~dir "PlutusV3" with
-       | Some lib -> lib
-       | None ->
-           refuse code_lib
-             (point_span ~line:1 ~col:1)
-             "the PlutusV3 adapter library is missing from the binary");
+  let lib =
+    match Locked_lib.load_full ~dir "PlutusV3" with
+    | Some lib -> lib
+    | None ->
+        refuse code_lib
+          (point_span ~line:1 ~col:1)
+          "the PlutusV3 adapter library is missing from the binary"
+  in
   (* 1. Imports resolve front to back (M3): the sibling file, the embedded
      library, the installed module set (see Locked_lib.load). *)
   let modules =
@@ -40,6 +93,7 @@ let check_program ~(dir : string) (prog : program) : checked_program =
       prog.pimports
   in
   let find_module name = List.assoc_opt (FD.normalize name) modules in
+  let scope = { find_module; lib; next_id = 0 } in
   (* 2. The locked four-part module form (KRD-03). *)
   if prog.plambdas = [] then
     refuse code_module_form eof_span
@@ -47,28 +101,21 @@ let check_program ~(dir : string) (prog : program) : checked_program =
        name:{[tx;datum] require[\"msg\"; condition]; ...; 1b }; (KRD-03)";
   (* M4: the combinator resolves through the library's declarations. *)
   let decl_names () =
-    match !current_lib with
-    | None -> assert false (* check_program always loads the library *)
-    | Some lib ->
-        List.map
-          (fun (d : Locked_lib.combinator_decl) -> d.Locked_lib.cname)
-          lib.Locked_lib.lcombinators
+    List.map
+      (fun (d : Locked_lib.combinator_decl) -> d.Locked_lib.cname)
+      lib.Locked_lib.lcombinators
   in
   (match prog.pcombinators with
    | [] ->
        let forms =
-         match !current_lib with
-         | None -> assert false
-         | Some lib ->
-             List.map
-               (fun (d : Locked_lib.combinator_decl) ->
-                 if d.Locked_lib.cpurpose = "none" then
-                   Printf.sprintf "name:PlutusV3.%s[policy]"
-                     d.Locked_lib.cname
-                 else
-                   Printf.sprintf "name:PlutusV3.%s[Module.Type; policy]"
-                     d.Locked_lib.cname)
-               lib.Locked_lib.lcombinators
+         List.map
+           (fun (d : Locked_lib.combinator_decl) ->
+             if d.Locked_lib.cpurpose = "none" then
+               Printf.sprintf "name:PlutusV3.%s[policy]" d.Locked_lib.cname
+             else
+               Printf.sprintf "name:PlutusV3.%s[Module.Type; policy]"
+                 d.Locked_lib.cname)
+           lib.Locked_lib.lcombinators
        in
        refuse code_module_form eof_span
          (Printf.sprintf
@@ -85,9 +132,7 @@ let check_program ~(dir : string) (prog : program) : checked_program =
   let combinator = List.hd prog.pcombinators in
   let (comb_name, comb_span) = combinator.ccomb in
   let decl =
-    match !current_lib with
-    | None -> assert false (* check_program always loads the library *)
-    | Some lib -> (
+    (
         match
           List.find_opt
             (fun (d : Locked_lib.combinator_decl) ->
@@ -116,47 +161,13 @@ let check_program ~(dir : string) (prog : program) : checked_program =
   in
   let noun = decl.Locked_lib.cnoun in
   let combinator_name = comb_name in
-  (* M4: the SI shape and subject rule come from the declaration's subject
-     clause (the lib parser validated both against nominal types). *)
-  let (cp_si_tag, cp_si_arity, cp_subject) =
-    match kind with
-    | KNoPurpose | KAnyPurpose -> (0, 0, SSelf)
-    | KSpending | KRewarding | KMinting | KCertifying | KVoting | KProposing -> (
-        match decl.Locked_lib.csubject with
-        | None -> assert false (* subjects are required for named purposes *)
-        | Some Locked_lib.SSelf -> (0, 0, SSelf)
-        | Some (Locked_lib.SField { sitype; sifield; just }) -> (
-            match !current_lib with
-            | None -> assert false
-            | Some lib -> (
-                match
-                  List.find_opt
-                    (fun (t : Locked_lib.typedef) -> t.Locked_lib.tname = sitype)
-                    lib.Locked_lib.ltypes
-                with
-                | None -> assert false
-                | Some td -> (
-                    match td.Locked_lib.ttag with
-                    | None -> assert false
-                    | Some tag ->
-                        let rec index_of i = function
-                          | [] -> assert false
-                          | (fname, _) :: rest ->
-                              if fname = sifield then i
-                              else index_of (i + 1) rest
-                        in
-                        let idx = index_of 0 td.Locked_lib.tfields in
-                        ( tag,
-                          List.length td.Locked_lib.tfields,
-                          (if just then SJustField idx else SField idx) )))))
-  in
   (* R1/R2 declare no datum type; the named combinators resolve theirs
      through the imported module (KRD-14). *)
-  let (ctor_fields, ctor_name, cp_tag, cp_arity, cp_declared) =
+  let (ctor_fields, ctor_name, cp_tag, cp_declared) =
     match kind with
     | KNoPurpose | KAnyPurpose -> (
         match (combinator.cmodule, combinator.ctype) with
-        | None, None -> ([], "", 0, 0, "")
+        | None, None -> ([], "", 0, "")
         | _ ->
             refuse code_combinator combinator.cspan
               (Printf.sprintf
@@ -209,7 +220,6 @@ let check_program ~(dir : string) (prog : program) : checked_program =
         ( ctor.FD.cfields,
           ctor.FD.cname,
           ctor.FD.ctag,
-          List.length ctor.FD.cfields,
           Printf.sprintf "%s.%s" module_name type_name )
   in
   (* 3. The policy lambda. *)
@@ -264,78 +274,13 @@ let check_program ~(dir : string) (prog : program) : checked_program =
     (fun (l : lambda) ->
       if l.lname <> policy_name then check_names ~params:l.lparams l)
     prog.plambdas;
-  (* The checked second parameter's rendering in type-naming refusals. *)
-  let subject_tyname ty =
-    if ty = TDatum && noun <> "datum" then "the " ^ noun else ty_name ty
-  in
-  let base_env =
-    match kind, policy.lparams with
-    | KNoPurpose, [] -> []
-    | KAnyPurpose, [ ctx_param ] -> [ (ctx_param, TCtx, LName ctx_param) ]
-    | ( (KSpending | KRewarding | KMinting | KCertifying | KVoting
-        | KProposing),
-        [ tx_param; datum_param ] ) ->
-        [ (tx_param, TTx, LName tx_param);
-          (datum_param, TDatum, LName datum_param) ]
-    | _ -> assert false (* the arity checks above fix every shape *)
-  in
-  (* The policy body: statements in order; the environment grows with each
-     binding (q's sequential scope). Calls inline into [prefix] (M2). *)
-  fresh_id := 0;
-  let prefix = ref [] in
-  let statetbl = ref [] in
-  let stack = [ policy.lname ] in
-  let (body_env, _) =
-    check_body ~ctor_name ~ctor_fields ~noun ~lambdas:prog.plambdas
-      ~find_module ~stack ~prefix ~statetbl base_env policy.lbody
-  in
-  let stmts = List.rev !prefix in
-  (* 4. The policy's result must be one scalar Boolean (KRD-04). *)
-  let final =
-    match policy.lfinal with
-    | Some (final_expr, final_span) ->
-        let (fe, fty) =
-          check_expr ~ctor_name ~ctor_fields ~noun ~env:body_env
-            ~lambdas:prog.plambdas ~find_module ~stack ~prefix ~statetbl
-            final_expr
-        in
-        (match fty with
-         | TBool -> ()
-         | TBoolVec ->
-             refuse code_bool_result final_span
-               "the policy's result is a Boolean vector: reduce it first \
-                (KRD-04: the adapter statically rejects a policy function \
-                with a non-Boolean result; KRD-08 for the reduction)"
-         | other ->
-             refuse code_bool_result final_span
-               (Printf.sprintf
-                  "the policy's result must be a scalar Boolean (KRD-04: \
-                   the adapter statically rejects a policy function with a \
-                   non-Boolean result); this result is %s"
-                  (subject_tyname other)));
-        Some fe
-    | None -> (
-        (* A trailing binding is the value (q's statement-value rule). *)
-        match List.rev stmts with
-        | CBind (_, ve, vty) :: _ ->
-            (match vty with
-             | TBool -> ()
-             | TBoolVec ->
-                 refuse code_bool_result policy.lspan
-                   "the policy's trailing binding is a Boolean vector: \
-                    reduce it first (KRD-04, KRD-08)"
-             | other ->
-                 refuse code_bool_result policy.lspan
-                   (Printf.sprintf
-                      "the policy's trailing binding must be a scalar \
-                       Boolean (KRD-04); this binding is %s"
-                      (subject_tyname other)));
-            Some ve
-        | _ ->
-            refuse code_bool_result policy.lspan
-              "the policy lambda must end with a Boolean value: a require \
-               sequence followed by 1b/0b, a name, or a comparison (KRD-03, \
-               KRD-07")
+  let (stmts, final) =
+    check_via_library ~ctor_name ~ctor_fields ~noun ~scope ~prog ~policy
+      ~comb_name ~comb_span
+      ~declared:
+        (match kind with
+         | KNoPurpose | KAnyPurpose -> None
+         | _ -> Some (nominal_of_fields ~tag:cp_tag ctor_fields cp_declared))
   in
   (* 5. The export registration (KRD-05). *)
   (match prog.pexports with
@@ -370,15 +315,7 @@ let check_program ~(dir : string) (prog : program) : checked_program =
          sym_name);
   { cp_kind = kind;
     cp_combinator = comb_name;
-    cp_noun = noun;
     cp_declared;
-    cp_tag;
-    cp_arity;
-    cp_si_tag;
-    cp_si_arity;
-    cp_subject;
     cp_stmts = stmts;
     cp_final = final;
-    cp_policy_span = policy.lspan;
-    cp_mentions_mint = body_mentions_mint stmts final }
-
+    cp_policy_span = policy.lspan }
