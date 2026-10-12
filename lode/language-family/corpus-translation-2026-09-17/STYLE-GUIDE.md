@@ -2126,3 +2126,42 @@ unit told two policy stories (pilot-t17 §4b, thread (b)).
    DON'T: invent a key hash, or leave the parameter an undeclared free
    identifier (PAS-08 DON'T).
 
+## SUB-PARAM-1 — A script parameter is a LEADING binder whose value is (shared compile-model rule; residual-closure R4-P0, 2026-10-12, reviewed ACCEPT, merged)
+
+The five per-language parameter spellings (R4-P1) cite this rule. Applied verbatim from lanes/R4P0-REPORT.md's REGISTER PROPOSAL.
+
+**SUB-PARAM-1 — A script parameter is a LEADING binder whose value is
+supplied at compile time from a deployment sidecar, never from source
+text.** The sidecar is JSON, one file per deployment:
+`{"params":[{"name":"…","data":"<plutus-data cbor hex>"}]}`, entries in
+declaration order, names matching the declared list exactly; unknown,
+missing, duplicate, or out-of-order names and count mismatches are hard
+errors. The compiler substitutes the leading binders before
+optimization and emits the APPLIED INSTANCE, which is the only
+deployable artifact — its hash (hash-after-apply) is the deployment
+hash; the unapplied curried form is an audit artifact and must never be
+deployed or hashed for deployment. A declared-but-unvalued parameter
+keeps the curried audit form, which is not deployable. Parameter
+values are DATA ONLY: the channel must not carry functions (CC-0238
+posture) and must never derive identity — policy ids, key hashes,
+script hashes still arrive only from the script context (FAM-2
+unchanged); identity literals remain unsanctioned in source AND in
+sidecars.
+
+DO (substrate shape; per-language spellings arrive with R4-P1):
+
+```json
+{"params": [{"name": "fee", "data": "182a"}]}
+```
+
+→ compiled instance `λctx. … (con data (i 42)) …`, deployed BY ITS OWN
+HASH, `params_digest = sha256("…i(42)…")` recorded in the envelope.
+
+DON'T: inline the value into source or comments (that is the FAM-2
+placeholder-mutation failure); deploy the curried audit form; re-hash
+the unapplied form as a deployment hash (hash-after-apply or nothing);
+apply parameters in non-declaration order (binder-order law: leading
+binders, declaration order, remaining entry binders follow); or let a
+parameter stand in for owning-policy identity — a sidecar can configure
+what a policy checks, never what the script IS.
+
