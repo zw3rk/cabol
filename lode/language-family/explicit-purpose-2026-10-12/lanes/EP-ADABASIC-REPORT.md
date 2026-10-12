@@ -275,3 +275,32 @@ to the same UPLC before and after formatting.
 - Left open: comments inside a multi-line TYPE record (checked: refused), on END TYPE, or
   FUNCTION continuation lines are refused, not kept. The final newline of a
   file is not reproduced (the fixture has none).
+
+## Fix-up verified (controller: Claude Opus 5.5, 2026-10-12, at c4b89c79d)
+
+All five findings are fixed. Checked by the reviewer:
+- Lane test command: exit 1, 82 suites OK, 1 FAILED, 1,083 tests. The one
+  failure is still `a4g-fc05-residual:12:source map references`.
+- B-1: `adabasic format` of the locked fixture is the fixture, byte for byte.
+- B-2: the probe keeps 13 of 13 comments. A comment on a continued line is
+  refused with `ABAS-E-FORMAT-COMMENT`, exit 1, no output.
+- `format` over all 187 sources (33 older, 154 corpus): no exit code
+  changed. For the 177 that format: formatting twice gives the same text,
+  `check` gives the same result as the source, and the 65 that compile give
+  the same UPLC as the source. Older-spelling files differ from before only
+  by comments that are now kept.
+- B-3 and B-4, with an edited `src/adabasic/lib/PlutusV3.abas` and a
+  rebuild: `Signers … READS MINTING` makes the fixture fail with
+  `ABAS-E2312`; a renamed `VOTER_IS_DREPX` checks and `VOTER_IS_DREP` is
+  unknown (`ABAS-E2226`); `SHA2_256_EQ` declared with one parameter fails
+  the test "declared parameter counts". File restored; the rebuilt binary is
+  byte-equal to the fix-up binary.
+- B-5: `format` on a module file answers `ABAS-CLI-MODULE-FILE`, exit 1.
+- Baseline: the 155 corpus and fixture rows are identical to the first
+  review; 80 compiled sources give the same UPLC as before the fix-up.
+- Changed pins: the lane's layout boundary (replaced by the byte-for-byte
+  check) and two interface digests (additive). No other assertion changed.
+
+New diagnostic codes from the fix-up: `ABAS-E-FORMAT-COMMENT`,
+`ABAS-CLI-MODULE-FILE`. Still open: a comment inside a `TYPE` record body
+or on a continued line is refused, not kept.
