@@ -161,3 +161,9 @@
 :- argument(tx_output_datum_bytes/4, 3, integer, in).
 :- argument(tx_output_datum_bytes/4, 4, string, out).
 :- determinism(tx_output_datum_bytes/4, semidet).
+
+% The minting purpose head (M1: the cross-purpose check needs one
+% purpose-specific relation; older surface: currency_symbol::out semidet).
+:- predicate(mint_policy_id/1).
+:- argument(mint_policy_id/1, 1, currency_symbol, out).
+:- determinism(mint_policy_id/1, semidet).

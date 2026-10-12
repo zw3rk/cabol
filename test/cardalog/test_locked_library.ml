@@ -101,12 +101,12 @@ let imported_arities =
     ("tx_output_value_at_script", 4); ("tx_input_value_at_script", 4);
     ("sum_output_asset_at_script", 4); ("sum_input_asset_at_script", 4);
     ("tx_output_datum", 2); ("tx_output_datum_integer", 4);
-    ("tx_output_datum_bytes", 4) ]
+    ("tx_output_datum_bytes", 4); ("mint_policy_id", 1) ]
 
 let test_imported_relations_declared _ =
   let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
       (Option.get (Schema.embedded_text "cardano_plutus_v3")) in
-  assert_equal ~msg:"relation count" 22 (List.length imported_arities);
+  assert_equal ~msg:"relation count" 23 (List.length imported_arities);
   List.iter
     (fun (name, arity) ->
       match Schema.find_relation_in file name with
@@ -142,8 +142,16 @@ let test_primitives_cover_library_relations _ =
       assert_bool (Printf.sprintf "%s/%d is a compiler primitive" name arity)
         (Schema.is_primitive name arity))
     imported_arities;
-  assert_equal ~msg:"primitive count" 22 (List.length Schema.primitive_relations);
+  assert_equal ~msg:"primitive count" 23 (List.length Schema.primitive_relations);
   ignore file
+
+let test_mint_policy_id_signature _ =
+  let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
+      (Option.get (Schema.embedded_text "cardano_plutus_v3")) in
+  let signature = Option.get (Schema.find_relation_in file "mint_policy_id") in
+  assert_equal [ (Schema.SNamed "currency_symbol", Schema.LOut) ]
+    signature.Schema.rargs;
+  assert_equal Schema.LSemidet signature.Schema.rdet
 
 let test_duplicate_index_refused _ =
   expect_schema_refusal "CLOG-E3100" ~module_name:"bad_datum"
@@ -292,7 +300,9 @@ let test_purpose_lattice _ =
   assert_equal Schema.Req_named
     (Schema.purpose_requirement_of_relation "own_script_hash");
   assert_equal Schema.Req_any
-    (Schema.purpose_requirement_of_relation "tx_signer")
+    (Schema.purpose_requirement_of_relation "tx_signer");
+  assert_equal (Schema.Req_specific "minting_script")
+    (Schema.purpose_requirement_of_relation "mint_policy_id")
 
 let suite =
   "epf1-locked-library" >::: [
@@ -305,6 +315,7 @@ let suite =
       "scalars" >:: test_scalars;
       "imported relations declared" >:: test_imported_relations_declared;
       "tx_signer signature" >:: test_tx_signer_signature;
+      "mint_policy_id signature" >:: test_mint_policy_id_signature;
       "vesting datum declaration" >:: test_vesting_datum_declaration;
       "primitives cover library relations" >:: test_primitives_cover_library_relations;
       "duplicate index refused" >:: test_duplicate_index_refused;

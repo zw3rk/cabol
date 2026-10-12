@@ -746,68 +746,39 @@ let has_module_skeleton (source : string) : bool =
 
 (* {1 Imported schema (cardano_plutus_v3)} *)
 
+(* EP-F1 M1: the imported relations and schema constructors are no longer
+   hard-coded here. They are declared in the standard library
+   (`src/cardalog/lib/*.clog`, embedded) and in sibling datum modules, read
+   through [Locked_schema.env]. The checker holds no schema of its own. *)
+
 type signature = { sargs : (ltyp * lmode) list; sdet : ldet }
 
 let named name = LNamed name
 
-(* The exact imported relation set of the locked register (CLG-06/CLG-07;
-   CLG-15 amendments V-L/D-L/I-L; CLG-20 T-L; CLG-08/CLG-09 tag dispatch).
-   `tx_signer/2`, `tx_validity_start/2`, and `tx_validity_end/2` are the
-   fixture's TxInfo-carrying locked spellings; the remaining relations keep
-   the register's typed-route arities. *)
-let imported_relations : (string * signature) list =
-  let pk = named "payment_key_hash" in
-  let cs = named "currency_symbol" in
-  let tn = named "token_name" in
-  let sh = named "script_hash" in
-  let ti = named "tx_info" in
-  [ ("tx_signer", { sargs = [ (ti, LIn); (pk, LOut) ]; sdet = LNondet });
-    ("tx_validity_start", { sargs = [ (ti, LIn); (LInteger, LOut) ]; sdet = LSemidet });
-    ("tx_validity_end", { sargs = [ (ti, LIn); (LInteger, LOut) ]; sdet = LSemidet });
-    ("tx_validity_strict_after", { sargs = [ (LInteger, LIn) ]; sdet = LSemidet });
-    ("tx_redeemer_constr", { sargs = [ (LInteger, LOut) ]; sdet = LSemidet });
-    ("tx_output", { sargs = [ (pk, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_value",
-      { sargs = [ (pk, LOut); (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_lovelace", { sargs = [ (pk, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_input_value",
-      { sargs = [ (pk, LOut); (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_mint", { sargs = [ (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("sum_output_asset",
-      { sargs = [ (pk, LIn); (cs, LIn); (tn, LIn); (LInteger, LOut) ]; sdet = LDet });
-    ("sum_input_asset",
-      { sargs = [ (pk, LIn); (cs, LIn); (tn, LIn); (LInteger, LOut) ]; sdet = LDet });
-    ("own_script_hash", { sargs = [ (sh, LOut) ]; sdet = LSemidet });
-    ("tx_output_at_script", { sargs = [ (sh, LIn); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_lovelace_at_script", { sargs = [ (sh, LIn); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_value_at_script",
-      { sargs = [ (sh, LIn); (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_input_value_at_script",
-      { sargs = [ (sh, LIn); (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("sum_output_asset_at_script",
-      { sargs = [ (sh, LIn); (cs, LIn); (tn, LIn); (LInteger, LOut) ]; sdet = LDet });
-    ("sum_input_asset_at_script",
-      { sargs = [ (sh, LIn); (cs, LIn); (tn, LIn); (LInteger, LOut) ]; sdet = LDet });
-    ("tx_output_datum", { sargs = [ (pk, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_datum_integer",
-      { sargs = [ (pk, LIn); (LInteger, LIn); (LInteger, LIn); (LInteger, LOut) ];
-        sdet = LSemidet;
-      });
-    ("tx_output_datum_bytes",
-      { sargs = [ (pk, LIn); (LInteger, LIn); (LInteger, LIn); (LString, LOut) ];
-        sdet = LSemidet;
-      });
-  ]
+let ltyp_of_flattened = function
+  | `Integer -> LInteger
+  | `String -> LString
+  | `Named name -> LNamed name
 
-let imported_signature name = List.assoc_opt name imported_relations
+let ltyp_of_styp styp = ltyp_of_flattened (Locked_schema.flatten_type styp)
 
-(* Schema constructors of `cardano_plutus_v3` and the typed constant
-   `pkh/1` (LD-D4). They appear in clause heads and ground facts; they are
-   not callable relations (CLG-04: deep patterns in the clause head,
-   nothing else). *)
-let schema_constructors = [ "script_context"; "spending_script"; "just"; "nothing"; "pkh" ]
+let lmode_of_schema = function
+  | Locked_schema.LIn -> LIn
+  | Locked_schema.LOut -> LOut
 
-let reserved_names = [ "count"; "sum"; "mul"; "div"; "mod" ] @ schema_constructors
+let ldet_of_schema = function
+  | Locked_schema.LDet -> LDet
+  | Locked_schema.LSemidet -> LSemidet
+  | Locked_schema.LMulti -> LMulti
+  | Locked_schema.LNondet -> LNondet
+
+let signature_of_schema (signature : Locked_schema.relation_sig) : signature =
+  { sargs =
+      List.map
+        (fun (typ, mode) -> (ltyp_of_styp typ, lmode_of_schema mode))
+        signature.Locked_schema.rargs;
+    sdet = ldet_of_schema signature.Locked_schema.rdet;
+  }
 
 let hex_literal_problem type_name value =
   match type_name with
@@ -866,13 +837,29 @@ type check_state = {
   mutable module_name : string option;
   mutable exports : indicator list;
   mutable imports : string list;
+  mutable import_spans : (string * Syntax.span) list;
   mutable plutus_seen : bool;
   mutable entry : indicator option;
   bounds : (string * int, Syntax.term Syntax.located * Syntax.span) Hashtbl.t;
   mutable declarations : declared_relation IndicatorMap.t;
+  mutable predicate_order : (indicator * Syntax.span) list;
   defined : (string * int, clause list) Hashtbl.t;
   schema : schema_state;
+  mutable schema_env : Locked_schema.env;
 }
+
+(* EP-F1 M1: schema lookups read the resolved imports. The checker holds
+   no hard-coded relation or constructor list. *)
+let imported_signature (st : check_state) name =
+  match Locked_schema.find_relation st.schema_env name with
+  | None -> None
+  | Some signature -> Some (signature_of_schema signature)
+
+(* A declared schema constructor (any arity), or the `pkh/1` typed
+   constant (LD-D4): head/fact patterns, never callable or declarable. *)
+let is_schema_constructor (st : check_state) name =
+  String.equal name "pkh"
+  || Locked_schema.constructors_named st.schema_env name <> []
 
 let pin_variable (st : check_state) (env : var_env) name typ span :
     (unit, locked_error) result =
@@ -986,34 +973,162 @@ let rec walk_datum_term (st : check_state) (env : var_env)
           (Ok ())
           (List.mapi (fun index argument -> (index, argument)) arguments)
 
-(* The exported validator's one context argument: the exact V3 schema path
-   (CLG-04: context 0/3, Spending 1/2, Just 0/1; a named ignore in the
-   purpose position is the attested purpose-agnostic head). *)
+(* EP-F1 M1 — the schema-driven head walks.
+   |
+   |  The exported validator's head pattern is checked against the declared
+   |  constructors of the resolved imports: `script_context/3`, the declared
+   |  purpose shapes, `just/1`/`nothing/0`, and the datum constructors of
+   |  resolved datum modules. Arities, indices, and field types come from
+   |  the declarations; the shape names (`script_context`, `just`,
+   |  `nothing`, `maybe`, `pkh`) and the purpose-field position are the
+   |  locked V3 surface itself, which the checker owns.
+   |
+   |  A validator states its purpose by what it unifies the script info
+   |  with: `_` (or a variable) for the whole context is [Purpose_none];
+   |  a variable or `_` for the script info is [Purpose_any]; a declared
+   |  purpose shape is [Purpose_named]. The walk returns the purpose the
+   |  clause's body is checked under.
+   |
+   |  A (constructor, arity) the resolved modules do not declare keeps the
+   |  pre-library inference walk ([walk_datum_term]), so an unresolvable
+   |  datum module changes nothing at `check`. *)
+
+(* Field types of [decl] at use site [expected]. A declaration whose head
+   names the expected type instantiates its parameters; a parameter-free
+   declaration under another head (a datum constructor under the opaque
+   `datum`) is used as-is; anything else falls back to inference. *)
+let datum_field_types (decl : Locked_schema.constructor_decl)
+    (expected : Locked_schema.styp) : Locked_schema.styp list option =
+  match Locked_schema.instantiate_fields decl expected with
+  | Some fields -> Some fields
+  | None ->
+      if decl.Locked_schema.type_args = [] then Some decl.Locked_schema.field_types
+      else None
+
+let rec walk_datum_pattern (st : check_state) (env : var_env)
+    (origin : string * int) (expected : Locked_schema.styp)
+    (term : Syntax.term Syntax.located) : (unit, locked_error) result =
+  let open Syntax in
+  let inference_fallback name arguments =
+    List.fold_left
+      (fun result (index, argument) ->
+        let* () = result in
+        walk_datum_term st env name index argument)
+      (Ok ())
+      (List.mapi (fun index argument -> (index, argument)) arguments)
+  in
+  match term.node with
+  | Variable name ->
+      if String.equal name "_" then Ok ()
+      else (
+        env.bound <- StringSet.add name env.bound;
+        pin_variable st env name (ltyp_of_styp expected) term.span)
+  | Integer_literal _ -> (
+      match expected with
+      | Locked_schema.SInteger -> Ok ()
+      | _ ->
+          Error
+            (err "CLOG-E3010" term.span
+               (Printf.sprintf "integer literal in a datum field of type %s"
+                  (Locked_schema.string_of_styp expected))))
+  | String_literal value -> (
+      let flat =
+        match Locked_schema.flatten_type expected with
+        | `Integer -> "integer"
+        | `String -> "string"
+        | `Named name -> name
+      in
+      match hex_literal_problem flat value with
+      | Some problem -> Error (err "CLOG-E3011" term.span problem)
+      | None -> Ok ())
+  | Atom _ -> Ok ()
+  | Compound { name; arguments = [ _inner ]; _ } when String.equal name.node "pkh" ->
+      (* The `pkh/1` typed constant keeps its pre-library reading
+         everywhere: a validated literal pinning its field by use. *)
+      walk_datum_term st env (fst origin) (snd origin) term
+  | Compound { name; arguments; _ } -> (
+      let found = List.length arguments in
+      match Locked_schema.find_constructor st.schema_env name.node found with
+      | None -> inference_fallback name.node arguments
+      | Some decl -> (
+          match datum_field_types decl expected with
+          | None -> inference_fallback name.node arguments
+          | Some fields ->
+              List.fold_left
+                (fun result (index, (argument, field)) ->
+                  let* () = result in
+                  walk_datum_pattern st env (decl.Locked_schema.ctor_name, index)
+                    field argument)
+                (Ok ())
+                (List.mapi
+                   (fun index pair -> (index, pair))
+                   (List.combine arguments fields))))
+
 let walk_entry_context (st : check_state) (env : var_env)
-    (argument : Syntax.term Syntax.located) : (unit, locked_error) result =
+    (argument : Syntax.term Syntax.located) :
+    (Locked_schema.purpose, locked_error) result =
   let open Syntax in
   let bind_position name typ span =
-    if name = "_" then Ok ()
+    if String.equal name "_" then Ok ()
     else (
       env.bound <- StringSet.add name env.bound;
       pin_variable st env name typ span)
   in
-  let datum_option_walk datum_option =
+  let arity_message (decl : Locked_schema.constructor_decl) found =
+    let arity = List.length decl.Locked_schema.field_types in
+    Printf.sprintf "schema constructor `%s` carries exactly %d field%s (%s %d/%d), found %d"
+      decl.Locked_schema.ctor_name arity
+      (if arity = 1 then "" else "s")
+      decl.Locked_schema.type_head decl.Locked_schema.index arity found
+  in
+  (* A field of a declared shape whose type is opaque here (scalars,
+     integers, undeclared names): a variable position, bound at the
+     declared type. *)
+  let opaque_field_walk shape_name field_no expected field =
+    match field.node with
+    | Variable name -> bind_position name (ltyp_of_styp expected) field.span
+    | _ ->
+        Error
+          (err "CLOG-E3007" field.span
+             (Printf.sprintf "%s field %d (%s) is a variable position" shape_name
+                field_no
+                (Locked_schema.string_of_styp expected)))
+  in
+  (* The datum-option walk for a `maybe(...)` field of a purpose shape. *)
+  let datum_option_walk shape_name field_no element datum_option =
     match datum_option.node with
     | Variable "_" -> Ok ()
-    | Variable value -> bind_position value (named "datum_option") datum_option.span
-    | Atom "nothing" -> Ok ()
+    | Variable value ->
+        bind_position value
+          (ltyp_of_styp (Locked_schema.SApp ("maybe", [ element ])))
+          datum_option.span
+    | Atom "nothing" -> (
+        match Locked_schema.find_constructor st.schema_env "nothing" 0 with
+        | Some decl when String.equal decl.Locked_schema.type_head "maybe" -> Ok ()
+        | _ ->
+            Error
+              (err "CLOG-E3007" datum_option.span
+                 "`nothing` is not a declared `maybe` shape in the imported schema modules"))
     | Atom other ->
         Error
           (err "CLOG-E3007" datum_option.span
              (Printf.sprintf
                 "`%s` is not a locked datum-option constructor: the datum option is `just(datum)`, `nothing`, or an ignored variable (CLG-04)"
                 other))
-    | Compound { name; arguments = [ datum ]; _ } when name.node = "just" -> (
-        match datum.node with
-        | Variable value when value <> "_" ->
-            bind_position value (named "datum") datum.span
-        | _ -> walk_datum_term st env "__just__" 0 datum)
+    | Compound { name; arguments = [ datum ]; _ } when String.equal name.node "just" -> (
+        match Locked_schema.find_constructor st.schema_env "just" 1 with
+        | Some decl when String.equal decl.Locked_schema.type_head "maybe" -> (
+            match
+              Locked_schema.instantiate_fields decl
+                (Locked_schema.SApp ("maybe", [ element ]))
+            with
+            | Some [ instantiated ] ->
+                walk_datum_pattern st env ("__just__", 0) instantiated datum
+            | _ -> walk_datum_term st env "__just__" 0 datum)
+        | _ ->
+            Error
+              (err "CLOG-E3007" datum_option.span
+                 "`just/1` is not a declared `maybe` shape in the imported schema modules"))
     | Compound { name; _ } ->
         Error
           (err "CLOG-E3007" datum_option.span
@@ -1023,101 +1138,171 @@ let walk_entry_context (st : check_state) (env : var_env)
     | _ ->
         Error
           (err "CLOG-E3007" datum_option.span
-             "spending_script field 2 is a datum option: `just(datum)`, `nothing`, or an ignored variable (CLG-04)")
-  in
-  match argument.node with
-  | Compound { name; arguments; _ } when name.node = "script_context" ->
-      if List.length arguments <> 3 then
-        Error
-          (err "CLOG-E3007" argument.span
              (Printf.sprintf
-                "schema constructor `script_context` carries exactly 3 fields (context 0/3), found %d"
-                (List.length arguments)))
-      else
-        let tx_info = List.nth arguments 0 in
-        let redeemer = List.nth arguments 1 in
-        let purpose = List.nth arguments 2 in
-        let* () =
-          match tx_info.node with
-          | Variable value -> bind_position value (named "tx_info") tx_info.span
-          | _ ->
-              Error
-                (err "CLOG-E3007" tx_info.span
-                   "script_context field 1 (TxInfo) is a variable position (CLG-04)")
-        in
-        let* () =
-          match redeemer.node with
-          | Variable value -> bind_position value (named "redeemer") redeemer.span
-          | _ ->
-              Error
-                (err "CLOG-E3007" redeemer.span
-                   "script_context field 2 (Redeemer) is a variable position (CLG-04)")
-        in
-        let purpose_walk purpose =
-          match purpose.node with
-          | Variable "_" -> Ok ()
-          | Variable value -> bind_position value (named "script_purpose") purpose.span
-          | Atom other ->
+                "%s field %d is a datum option: `just(datum)`, `nothing`, or an ignored variable (CLG-04)"
+                shape_name field_no))
+  in
+  let purpose_walk script_info_ty purpose =
+    match purpose.node with
+    | Variable "_" -> Ok Locked_schema.Purpose_any
+    | Variable value ->
+        let* () = bind_position value (ltyp_of_styp script_info_ty) purpose.span in
+        Ok Locked_schema.Purpose_any
+    | Atom other ->
+        Error
+          (err "CLOG-E3007" purpose.span
+             (Printf.sprintf
+                "bare atom `%s` is not a declared purpose shape: the purpose is one of the declared `script_info` shapes or an ignored variable"
+                other))
+    | Compound { name; arguments; _ } -> (
+        let found = List.length arguments in
+        match Locked_schema.find_constructor st.schema_env name.node found with
+        | Some decl -> (
+            let head_matches =
+              match Locked_schema.head_name script_info_ty with
+              | Some head -> String.equal decl.Locked_schema.type_head head
+              | None -> false
+            in
+            if not head_matches then
               Error
                 (err "CLOG-E3007" purpose.span
                    (Printf.sprintf
-                      "bare atom `%s` is not an attested script purpose: the locked purpose is `spending_script(_TxOutRef, just(datum))` or a named ignore (CLG-15: never invent syntax)"
-                      other))
-          | Compound { name; arguments; _ } when name.node = "spending_script" ->
-              if List.length arguments <> 2 then
+                      "schema constructor `%s` is not a purpose shape of type %s"
+                      name.node
+                      (Locked_schema.string_of_styp script_info_ty)))
+            else
+              let fields =
+                match Locked_schema.instantiate_fields decl script_info_ty with
+                | Some fields -> fields
+                | None -> decl.Locked_schema.field_types
+              in
+              let* () =
+                List.fold_left
+                  (fun result (index, (field, expected)) ->
+                    let* () = result in
+                    match Locked_schema.maybe_element expected with
+                    | Some element ->
+                        datum_option_walk decl.Locked_schema.ctor_name (index + 1)
+                          element field
+                    | None ->
+                        opaque_field_walk decl.Locked_schema.ctor_name (index + 1)
+                          expected field)
+                  (Ok ())
+                  (List.mapi
+                     (fun index pair -> (index, pair))
+                     (List.combine arguments fields))
+              in
+              Ok (Locked_schema.Purpose_named decl.Locked_schema.ctor_name))
+        | None -> (
+            match Locked_schema.constructors_named st.schema_env name.node with
+            | decl :: _ ->
+                Error (err "CLOG-E3007" purpose.span (arity_message decl found))
+            | [] ->
                 Error
                   (err "CLOG-E3007" purpose.span
                      (Printf.sprintf
-                        "schema constructor `spending_script` carries exactly 2 fields (Spending 1/2), found %d"
-                        (List.length arguments)))
-              else
-                let tx_out_ref = List.nth arguments 0 in
-                let datum_option = List.nth arguments 1 in
-                let* () =
-                  match tx_out_ref.node with
-                  | Variable value -> bind_position value (named "tx_out_ref") tx_out_ref.span
-                  | _ ->
-                      Error
-                        (err "CLOG-E3007" tx_out_ref.span
-                           "spending_script field 1 (TxOutRef) is a variable position (CLG-04)")
-                in
-                datum_option_walk datum_option
-          | Compound { name; _ } ->
+                        "script purpose constructor `%s` is not declared: the purpose is one of the declared `script_info` shapes or an ignored variable"
+                        name.node))))
+    | _ ->
+        Error
+          (err "CLOG-E3007" purpose.span
+             "script_context field 3 is the script purpose: a declared `script_info` shape or an ignored variable")
+  in
+  match argument.node with
+  | Variable name ->
+      (* `main(_).` — the validator ignores its context. A named variable
+         binds the whole context so helpers can carry it; either way the
+         clause runs for no purpose and its body may not call a context
+         relation. *)
+      let* () =
+        if String.equal name "_" then Ok ()
+        else (
+          env.bound <- StringSet.add name env.bound;
+          pin_variable st env name (named "script_context") argument.span)
+      in
+      Ok Locked_schema.Purpose_none
+  | Compound { name; arguments; _ } when String.equal name.node "script_context" -> (
+      let found = List.length arguments in
+      match Locked_schema.find_constructor st.schema_env "script_context" found with
+      | None -> (
+          match Locked_schema.constructors_named st.schema_env "script_context" with
+          | decl :: _ ->
+              Error (err "CLOG-E3007" argument.span (arity_message decl found))
+          | [] ->
               Error
-                (err "CLOG-E3007" purpose.span
-                   (Printf.sprintf
-                      "script purpose constructor `%s` is not attested on the locked surface (only `spending_script(_TxOutRef, just(datum))` and the purpose-agnostic named ignore; CLG-15: never invent syntax)"
-                      name.node))
+                (err "CLOG-E3007" argument.span
+                   "`script_context` is not a declared schema constructor in the imported modules"))
+      | Some decl -> (
+          let fields =
+            match
+              Locked_schema.instantiate_fields decl
+                (Locked_schema.SNamed decl.Locked_schema.type_head)
+            with
+            | Some fields -> fields
+            | None -> decl.Locked_schema.field_types
+          in
+          match (arguments, fields) with
+          | [ tx_info; redeemer; purpose ], [ tx_ty; redeemer_ty; script_info_ty ] ->
+              let* () = opaque_field_walk "script_context" 1 tx_ty tx_info in
+              let* () = opaque_field_walk "script_context" 2 redeemer_ty redeemer in
+              purpose_walk script_info_ty purpose
           | _ ->
-              Error
-                (err "CLOG-E3007" purpose.span
-                   "script_context field 3 is the script purpose: `spending_script(...)` or a named ignore")
-        in
-        purpose_walk purpose
-  | Variable _ ->
-      Error
-        (err "CLOG-E3007" argument.span
-           "the exported validator's head argument must be a `script_context(...)` application (CLG-04)")
+              (* find_constructor matched the arity, so both lists have
+                 [found] elements; unreachable. *)
+              assert false))
   | _ ->
       Error
         (err "CLOG-E3007" argument.span
-           "the exported validator's head argument must be a `script_context(...)` application (CLG-04)")
+           "the exported validator's head argument must be a `script_context(...)` application or `_` (CLG-04)")
 
 (* {2 Goal walk} *)
 
+(* EP-F1 M1: the entry clause states its purpose by its head shape; an
+   imported (context) relation whose purpose requirement the clause's
+   purpose does not allow is a located refusal. Helper bodies carry no
+   purpose ([None]): they are checked purpose-agnostic. *)
+let check_purpose_allows (purpose : Locked_schema.purpose option)
+    (atom : Syntax.atom Syntax.located) : (unit, locked_error) result =
+  let open Syntax in
+  let name = atom.node.predicate.node in
+  let arity = List.length atom.node.arguments in
+  match purpose with
+  | None -> Ok ()
+  | Some current ->
+      let requirement = Locked_schema.purpose_requirement_of_relation name in
+      if Locked_schema.purpose_allows current requirement then Ok ()
+      else
+        let purpose_name = function
+          | Locked_schema.Purpose_none -> "no purpose (the head ignores its context)"
+          | Locked_schema.Purpose_any -> "any purpose (the head leaves its purpose open)"
+          | Locked_schema.Purpose_named shape -> Printf.sprintf "the `%s` purpose" shape
+        in
+        let requirement_name = function
+          | Locked_schema.Req_any -> "any purpose"
+          | Locked_schema.Req_named -> "a narrowed purpose"
+          | Locked_schema.Req_specific shape -> Printf.sprintf "the `%s` purpose" shape
+        in
+        Error
+          (err "CLOG-E3101" atom.span
+             (Printf.sprintf
+                "relation `%s/%d` requires %s, but this clause runs for %s"
+                name arity (requirement_name requirement)
+                (purpose_name current)))
+
 let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.located)
+    (purpose : Locked_schema.purpose option)
     (calls : (string * int * Syntax.span) list ref) : (unit, locked_error) result =
   let open Syntax in
   let name = atom.node.predicate.node in
   let arity = List.length atom.node.arguments in
-  if List.mem name schema_constructors then
+  if is_schema_constructor st name then
     Error
       (err "CLOG-E3015" atom.span
          (Printf.sprintf
             "schema constructor `%s` is not callable in a rule body (CLG-04: deep patterns live in the clause head)"
             name))
   else if
-    imported_signature name = None
+    imported_signature st name = None
     && not (IndicatorMap.mem (name, arity) st.declarations)
     && not (Hashtbl.mem st.defined (name, arity))
   then
@@ -1128,6 +1313,11 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
             name arity))
   else (
     calls := (name, arity, atom.span) :: !calls;
+    let* () =
+      match imported_signature st name with
+      | None -> Ok ()
+      | Some _ -> check_purpose_allows purpose atom
+    in
     let check_arguments declared =
       List.fold_left
         (fun result (index, (argument, expected)) ->
@@ -1202,7 +1392,7 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
            (fun index (argument, expected) -> (index, (argument, expected)))
            (List.combine atom.node.arguments declared))
     in
-    match imported_signature name with
+    match imported_signature st name with
     | Some { sargs; _ } ->
         if List.length sargs <> arity then
           Error
@@ -1242,7 +1432,7 @@ let inner_column_schema (st : check_state) (atom : Syntax.atom Syntax.located) :
   let open Syntax in
   let name = atom.node.predicate.node in
   let arity = List.length atom.node.arguments in
-  match imported_signature name with
+  match imported_signature st name with
   | Some signature -> List.map (fun (typ, mode) -> Some (typ, mode)) signature.sargs
   | None -> (
       match IndicatorMap.find_opt (name, arity) st.declarations with
@@ -1344,6 +1534,7 @@ let check_sum_value (st : check_state) (env : var_env) (inner : Syntax.atom Synt
    a reused (mis-moded) result. *)
 let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
     (aggregate : aggregate_goal)
+    (purpose : Locked_schema.purpose option)
     (calls : (string * int * Syntax.span) list ref) : (unit, locked_error) result =
   let open Syntax in
   let kind_name = match aggregate.aggregate_kind with ACount -> "count" | ASum -> "sum" in
@@ -1386,7 +1577,7 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
     | ASum, None | ACount, _ -> Ok ()
   in
   let child_env = { env with bound = env.bound } in
-  let* () = check_call st child_env aggregate.inner calls in
+  let* () = check_call st child_env aggregate.inner purpose calls in
   let* () =
     match aggregate.value with
     | Some value -> (
@@ -1474,17 +1665,18 @@ let check_comparison (env : var_env) ({ left; operator; right } : comparison_goa
 
 let check_clause_body (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
     (clause : clause)
+    (purpose : Locked_schema.purpose option)
     (calls : (string * int * Syntax.span) list ref)
     (aggregates : aggregate_goal list ref) : (unit, locked_error) result =
   List.fold_left
     (fun result goal ->
       let* () = result in
       match goal with
-      | G_call atom -> check_call st env atom calls
+      | G_call atom -> check_call st env atom purpose calls
       | G_compare comparison -> check_comparison env comparison
       | G_aggregate aggregate ->
           aggregates := aggregate :: !aggregates;
-          check_aggregate st env head_out_vars aggregate calls)
+          check_aggregate st env head_out_vars aggregate purpose calls)
     (Ok ())
     clause.body
 
@@ -1578,7 +1770,7 @@ let check_non_entry_clause (st : check_state) (clause : clause)
                    "facts are ground literals or `pkh('…')` constants; other compound terms are not fact arguments on the locked surface (CLG-10)"))
         (Ok ())
         clause.head.node.arguments
-    else check_clause_body st env head_out_vars clause calls aggregates
+    else check_clause_body st env head_out_vars clause None calls aggregates
   in
   Ok ()
 
@@ -1706,6 +1898,7 @@ let check_directives (st : check_state) (program : module_program) :
             (err "CLOG-E3002" span (Printf.sprintf "duplicate `:- use_module(%s).`" module_name))
         else (
           st.imports <- st.imports @ [ module_name ];
+          st.import_spans <- st.import_spans @ [ (module_name, span) ];
           Ok ()))
     | Some (D_plutus { version; span }) ->
         if st.plutus_seen then Error (err "CLOG-E3003" span "duplicate `:- plutus/1` directive")
@@ -1748,19 +1941,11 @@ let check_directives (st : check_state) (program : module_program) :
           Hashtbl.replace st.bounds key (bound, span);
           Ok ()))
     | Some (D_predicate { relation; span }) ->
-        if List.mem relation.iname reserved_names then
-          Error
-            (err "CLOG-E3006" relation.ispan
-               (Printf.sprintf
-                  "predicate `%s` is reserved and cannot be declared (aggregate/arithmetic builtins and schema constructors are not user-declarable)"
-                  relation.iname))
-        else if imported_signature relation.iname <> None then
-          Error
-            (err "CLOG-E3006" relation.ispan
-               (Printf.sprintf
-                  "predicate `%s` is an imported `cardano_plutus_v3` relation and cannot be re-declared locally (CLG-06)"
-                  relation.iname))
-        else if
+        (* EP-F1 M1: the reserved/imported-name refusals need the resolved
+           imports, so they run after the schema loads
+           ([check_deferred_predicate_names]); registration stays in order
+           so later directives attach during this pass. *)
+        if
           IndicatorMap.mem (relation.iname, relation.iarity) st.declarations
           || Hashtbl.mem st.defined (relation.iname, relation.iarity)
         then
@@ -1773,6 +1958,7 @@ let check_directives (st : check_state) (program : module_program) :
             IndicatorMap.add (relation.iname, relation.iarity)
               { d_pred_span = span; d_args = Array.make relation.iarity None; d_det = None }
               st.declarations;
+          st.predicate_order <- st.predicate_order @ [ (relation, span) ];
           Ok ())
     | Some (D_argument { relation; index; typ; mode; span }) -> (
         match IndicatorMap.find_opt (relation.iname, relation.iarity) st.declarations with
@@ -1900,6 +2086,31 @@ let check_directives (st : check_state) (program : module_program) :
 
 (* {2 Whole-program checks} *)
 
+(* EP-F1 M1: the deferred half of `:- predicate/1` checking. Reserved and
+   imported names are refused in source order, once the schema has loaded. *)
+let check_deferred_predicate_names (st : check_state) : (unit, locked_error) result =
+  List.fold_left
+    (fun result (relation, _span) ->
+      match result with
+      | Error _ as error -> error
+      | Ok () ->
+          if reserved_builtin_name relation.iname || is_schema_constructor st relation.iname
+          then
+            Error
+              (err "CLOG-E3006" relation.ispan
+                 (Printf.sprintf
+                    "predicate `%s` is reserved and cannot be declared (aggregate/arithmetic builtins and schema constructors are not user-declarable)"
+                    relation.iname))
+          else if imported_signature st relation.iname <> None then
+            Error
+              (err "CLOG-E3006" relation.ispan
+                 (Printf.sprintf
+                    "predicate `%s` is an imported `cardano_plutus_v3` relation and cannot be re-declared locally (CLG-06)"
+                    relation.iname))
+          else Ok ())
+    (Ok ())
+    st.predicate_order
+
 let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
   let used = Hashtbl.create 16 in
   Hashtbl.iter
@@ -1920,7 +2131,7 @@ let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
   let bound_problem key ((bound, span) : Syntax.term Syntax.located * Syntax.span) =
     let name, declared_arity = key in
     let known =
-      imported_signature name <> None
+      imported_signature st name <> None
       || IndicatorMap.mem key st.declarations
       || Hashtbl.mem st.defined key
     in
@@ -2005,7 +2216,7 @@ let check_no_recursion (st : check_state) : (unit, locked_error) result =
                     let cname = atom.node.predicate.node in
                     let carity = List.length atom.node.arguments in
                     if
-                      imported_signature cname = None
+                      imported_signature st cname = None
                       && Hashtbl.mem st.defined (cname, carity)
                     then Some ((cname, carity), atom.span)
                     else None
@@ -2017,7 +2228,7 @@ let check_no_recursion (st : check_state) : (unit, locked_error) result =
                     let cname = aggregate.inner.node.predicate.node in
                     let carity = List.length aggregate.inner.node.arguments in
                     if
-                      imported_signature cname = None
+                      imported_signature st cname = None
                       && Hashtbl.mem st.defined (cname, carity)
                     then Some ((cname, carity), aggregate.inner.span)
                     else None)
@@ -2114,16 +2325,32 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
             module_name = None;
             exports = [];
             imports = [];
+            import_spans = [];
             plutus_seen = false;
             entry = None;
             bounds = Hashtbl.create 4;
             declarations = IndicatorMap.empty;
+            predicate_order = [];
             defined = Hashtbl.create 16;
             schema =
               { datum_fields = Hashtbl.create 8; relation_params = Hashtbl.create 8 };
+            schema_env = Locked_schema.empty_env;
           }
         in
         let* () = check_directives st program in
+        (* EP-F1 M1: resolve the imports against sibling files, then the
+           embedded library. A name that resolves nowhere is skipped: the
+           checker keeps its pre-library behaviour for it. *)
+        let* schema_env =
+          match Locked_schema.load_env ~importing_file:filename st.imports with
+          | Ok env -> Ok env
+          | Error error ->
+              Error
+                (err ~kind:`Checked error.Locked_schema.code
+                   error.Locked_schema.span error.Locked_schema.message)
+        in
+        st.schema_env <- schema_env;
+        let* () = check_deferred_predicate_names st in
         let entry = Option.get st.entry in
         let module_name = Option.get st.module_name in
         let all_calls : (string * int * Syntax.span) list ref = ref [] in
@@ -2161,8 +2388,9 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
                           bound = StringSet.empty;
                         }
                       in
-                      let* () = walk_entry_context st env argument in
-                      check_clause_body st env StringSet.empty clause all_calls all_aggregates
+                      let* purpose = walk_entry_context st env argument in
+                      check_clause_body st env StringSet.empty clause (Some purpose)
+                        all_calls all_aggregates
                   | _ ->
                       Error
                         (err "CLOG-E3017" clause.head.span

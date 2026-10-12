@@ -660,7 +660,7 @@ let primitive_relations =
     ("tx_output_value_at_script", 4); ("tx_input_value_at_script", 4);
     ("sum_output_asset_at_script", 4); ("sum_input_asset_at_script", 4);
     ("tx_output_datum", 2); ("tx_output_datum_integer", 4);
-    ("tx_output_datum_bytes", 4) ]
+    ("tx_output_datum_bytes", 4); ("mint_policy_id", 1) ]
 
 let is_primitive name arity = List.mem (name, arity) primitive_relations
 
@@ -687,7 +687,80 @@ let purpose_allows purpose requirement =
 
 (* M1: every imported relation reads the transaction or the redeemer, hence
    runs in any role — except the own-script identity, whose derivation is
-   per-purpose and which requires a narrowed ScriptInfo. *)
+   per-purpose and which requires a narrowed ScriptInfo, and the minting
+   purpose head, which reads the MINTING ScriptInfo and requires exactly
+   that purpose. *)
 let purpose_requirement_of_relation = function
   | "own_script_hash" -> Req_named
+  | "mint_policy_id" -> Req_specific "minting_script"
   | _ -> Req_any
+
+(* {1 Checking environment} *)
+
+(* The resolved `:- use_module` imports of one validator, in import order.
+   A name that resolves to no file is absent: the checker keeps its
+   pre-library behaviour for it, and `compile` refuses it. *)
+type env = { modules : schema_file list }
+
+let empty_env = { modules = [] }
+
+let load_env ~importing_file imports =
+  let rec load acc = function
+    | [] -> Ok { modules = List.rev acc }
+    | name :: rest -> (
+        match load_import ~importing_file name with
+        | Error _ as error -> error
+        | Ok None -> load acc rest
+        | Ok (Some file) -> load (file :: acc) rest)
+  in
+  load [] imports
+
+let find_constructor env name arity =
+  List.find_map (fun file -> find_constructor_in file name arity) env.modules
+
+let constructors_named env name =
+  List.concat_map
+    (fun file ->
+      List.filter
+        (fun decl -> String.equal decl.ctor_name name)
+        file.constructors)
+    env.modules
+
+let find_relation env name =
+  List.find_map (fun file -> find_relation_in file name) env.modules
+
+let find_scalar env name =
+  List.find_map (fun file -> find_scalar_in file name) env.modules
+
+(* Flatten a schema type to the checker's nominal reading. Relation
+   arguments are ground and flat; type applications (today only
+   `maybe(datum)` in head patterns) flatten to their head name — the
+   head walk matches the shape structurally instead. *)
+let flatten_type = function
+  | SInteger -> `Integer
+  | SString -> `String
+  | SNamed name -> `Named name
+  | SApp (name, _) -> `Named name
+  | SVar param -> `Named param
+
+let rec string_of_styp = function
+  | SInteger -> "integer"
+  | SString -> "string"
+  | SNamed name -> name
+  | SApp (name, arguments) ->
+      Printf.sprintf "%s(%s)" name
+        (String.concat ", " (List.map string_of_styp arguments))
+  | SVar param -> param
+
+(* The element type of a `maybe(...)` field, if this is one. *)
+let maybe_element = function
+  | SApp ("maybe", [ element ]) -> Some element
+  | _ -> None
+
+(* The head name of a type application or named type, if it has one. *)
+let head_name = function
+  | SNamed name -> Some name
+  | SApp (name, _) -> Some name
+  | SInteger -> Some "integer"
+  | SString -> Some "string"
+  | SVar _ -> None

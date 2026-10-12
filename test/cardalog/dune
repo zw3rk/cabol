@@ -643,3 +643,10 @@
  (modules test_locked_library)
  (libraries cabol.cardalog ounit2 unix)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M1: the checker reads the declarations — purpose forms, declared
+; datum modules, sibling resolution.
+(test
+ (name test_locked_schema)
+ (modules test_locked_schema)
+ (libraries cabol.cardalog ounit2 str unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

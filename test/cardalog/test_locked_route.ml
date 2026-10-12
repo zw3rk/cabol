@@ -378,11 +378,24 @@ claim(script_context(TxInfo, _Redeemer)) :-
        true
      with Not_found -> false)
 
-let test_unattested_purpose_constructor _ =
+let test_minting_purpose_constructor_checks _ =
+  (* EP-F1 M1 intended change: this test pinned the pre-library
+     spending-only refusal (CLOG-E3007 at 8:40). The six declared purpose
+     shapes now check; only a wrong arity refuses. *)
   let source =
     skeleton_source "mint/1"
     ^ {|
 mint(script_context(TxInfo, _Redeemer, minting_script(_PolicyId))) :-
+    tx_signer(TxInfo, Who).
+|}
+  in
+  check_ok source |> ignore
+
+let test_minting_purpose_wrong_arity _ =
+  let source =
+    skeleton_source "mint/1"
+    ^ {|
+mint(script_context(TxInfo, _Redeemer, minting_script(_PolicyId, _Extra))) :-
     tx_signer(TxInfo, Who).
 |}
   in
@@ -790,7 +803,8 @@ let suite =
       "pkh constant fact" >:: test_pkh_constant_fact;
       "own-script identity relations" >:: test_own_script_identity_relation;
       "script_context arity" >:: test_wrong_script_context_arity;
-      "unattested purpose constructor" >:: test_unattested_purpose_constructor;
+      "minting purpose constructor" >:: test_minting_purpose_constructor_checks;
+      "minting purpose wrong arity" >:: test_minting_purpose_wrong_arity;
       "bare atom purpose" >:: test_bare_atom_purpose;
       "just arity" >:: test_just_arity_violation;
       "unknown relation" >:: test_unknown_relation_in_body;
