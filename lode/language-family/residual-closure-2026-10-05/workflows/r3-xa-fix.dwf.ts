@@ -9,9 +9,11 @@ interface FixResult {
 }
 
 const WT = "/Users/angerman/Projects/zw3rk/cabol-xa-res01";
-const ANCHOR = "REVISE-dossier-commit";
 
 phase("Apply the XA round-1 dossier fixes in the lane worktree");
+
+const headBefore = await world.run("git", ["-C", WT, "rev-parse", "HEAD"]);
+const anchor = headBefore.exitCode === 0 ? headBefore.stdout.trim() : "";
 
 const result = await agent("XA fix worker", {
   system:
@@ -35,15 +37,14 @@ const result = await agent("XA fix worker", {
   `Return the FixResult (status, commits, summary with gate tails, blockers).`,
 ].join("\n"));
 
-const head = await world.run("git", ["-C", WT, "rev-parse", "HEAD"]);
-const anchor = head.stdout.trim().slice(0, 9);
-const count = await world.run("git", ["-C", WT, "rev-list", "--count", `lode/critical-review/residual-closure-r3/xa/REVIEW.md`]);
+const count = await world.run("git", ["-C", WT, "rev-list", "--count", `${anchor}..HEAD`]);
+const measured = count.exitCode === 0 ? parseInt(count.stdout.trim(), 10) || 0 : 0;
 
 return {
   conclusion:
     `XA fix round ${result.status}: ${result.summary} Branch HEAD ${anchor}. ` +
     `Next: focused round-2 GLM-5.3 re-review (writes REVIEW-R2.md), then lane-merge.sh xa r3.`,
-  fix: result,
-  verified: ["branch HEAD read back via git rev-parse"],
+  fix: { ...result, commits: measured },
+  verified: ["commit count measured by git rev-list --count <dispatch-HEAD>..HEAD on the lane branch"],
   notCovered: ["round-2 re-review (dispatched separately)", "merge gates (controller)"],
 };
