@@ -90,7 +90,9 @@
         "The three purpose forms, and expressions",
         "Functions, procedures and units in source",
         "PlutusV3 as a PasCard unit"
-      ]
+      ],
+      "phase": "review",
+      "review": "The loop ended 21:17 with status BLOCKED: milestones 1 to 4 are built; the lane could not delete the older parser rules that milestone 4 asks to remove. Claude Opus 5.5 reviews the branch now."
     }
   ]
 }
