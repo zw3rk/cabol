@@ -693,41 +693,24 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
 
 (** Check the whole program; raise a located refusal on the first law
     violation.  Returns the exported policy's checked shape. *)
-let check_program (prog : program) : checked_program =
-  (* 1. Imports resolve against the installed module set (Family_datums).
-     Exact-canonical spelling first: the mined set contains case-colliding
-     CamelCase siblings (MultiSigDatumV1/MultisigDatumV1,
-     HoloLockerStateV1/HololockerStateV1) whose shapes were mined from
-     DIFFERENT units, and the either-spelling lookup returns the data-order
-     first match — shadowing a module the installed set declares under the
-     artifact's exact spelling and refusing its declared type (KRD-14).  An
-     exact canonical CamelCase/snake match wins; the either-spelling lookup
-     stays the fallback, so every non-colliding spelling (and every
-     case-variant of a non-exact form) resolves exactly as before. *)
-  let find_schema name =
-    match
-      List.find_opt
-        (fun (s : FD.schema) ->
-          String.equal s.FD.module_name name
-          || String.equal s.FD.snake_name name)
-        (FD.load ())
-    with
-    | Some schema -> Some schema
-    | None -> FD.find name
-  in
+let check_program ~(dir : string) (prog : program) : checked_program =
+  (* 1. Imports resolve front to back (M3): the sibling file, the embedded
+     library, the installed module set (see Locked_lib.load). *)
   let modules =
     List.filter_map
       (fun (name, span) ->
         if name = "PlutusV3" then None
         else
-          match find_schema name with
+          match Locked_lib.load ~dir name with
           | Some schema -> Some (FD.normalize name, schema)
           | None ->
               refuse code_import span
                 (Printf.sprintf
-                   "unknown datum module `%s: the installed module set does \
-                    not declare it; datum types come from imported modules, \
-                    never inline declarations (KRD-14)" name))
+                   "unknown datum module `%s: no %s.karda beside the \
+                    importing file, no embedded library, and the installed \
+                    module set does not declare it; datum types come from \
+                    imported modules, never inline declarations (KRD-14)"
+                   name name))
       prog.pimports
   in
   let find_module name = List.assoc_opt (FD.normalize name) modules in

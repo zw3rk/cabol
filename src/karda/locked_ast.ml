@@ -44,6 +44,7 @@ let code_ctx_path = "KARD-E2902"
 let code_unnarrowed = "KARD-E2903"
 let code_structural_bind = "KARD-E2904"
 let code_call_misuse = "KARD-E2905"
+let code_lib = "KARD-E2906"
 
 (** Identifier character classes (the same q-name shapes Syntax lexes;
     local to this module — syntax.mli does not export its classifiers). *)

@@ -1,8 +1,8 @@
 ## Progress
 Status: IN PROGRESS
-- Done: baseline; M1 done; M2 done (calls + split; suite green, baseline unchanged, fixture bytes identical).
-- In work: M3 tests-first (source modules, file imports, constrType).
-- Next: M3 impl; M4 (PlutusV3 in Karda).
+- Done: baseline; M1 done; M2 done; M3 done (suite green, baseline unchanged, fixture bytes identical).
+- In work: M4 tests-first (PlutusV3 library + primitives + adapter).
+- Next: M4 impl; final lane suite.
 
 ## Baseline (base 5fe1d6bcd, branch family/ep-karda)
 - Full per-file list: test/karda/ep_karda_baseline.txt (155 files x check+compile; the two commands agree everywhere).
@@ -25,13 +25,17 @@ Status: IN PROGRESS
 - Split: locked_ast 472, locked_lex 198, locked_parse 756, locked_check 978, locked_emit 866, locked_decode 587, locked_surface 190 (all <=1000). Fixture UPLC bytes identical across the split; suite green; baseline unchanged.
 
 ## M3 — Modules in source and constrType
-- Pending.
+- New: src/karda/lib/VestingDatumV1.karda (exact AUTH:943-955 text), locked_lib_text.ml (embedded, byte-pinned), locked_lib.ml (lib parser + sibling/embedded/installed resolution). Lib errors are KARD-E2906; `!` lexes (TBang); check_program takes ~dir.
+- VestingDatumV1 shadows Family_datums with equal shape: 7 corpus importers + fixture keep behavior (6 pass, CU-154 still E2826); fixture UPLC bytes identical.
+- New tests: test_ep_karda_m3.ml (12: embedded pin, fixture matrix, temp-dir module + tag/arity/order probes, sibling-shadows-embedded, 7 lib refusals, unknown module).
+- Choices: hand-embedded + pin test (no codegen); present-but-broken sibling is an error; lib imports resolve PlutusV3 only (no transitive imports yet); lib files are not checkable programs (E2801); scalars are PubKeyHash/POSIXTime only.
+- Lane suite: green; baseline diff unchanged (all 310 runs).
 
 ## M4 — The PlutusV3 adapter in Karda
 - Pending.
 
 ## Diagnostic codes (new range KARD-E29xx)
-- KARD-E2900 R1 policy takes parameters; KARD-E2901 R2 policy arity; KARD-E2902 context path (unknown ctx key, bad path, redeemer subread, mint view without context); KARD-E2903 unnarrowed scriptInfo read; KARD-E2904 binding a checked value; KARD-E2905 call misuse (unknown/not-a-function/arity/recursion/projection). KARD-E2829 retired.
+- KARD-E2900 R1 arity; KARD-E2901 R2 arity; KARD-E2902 context path; KARD-E2903 unnarrowed scriptInfo; KARD-E2904 checked-value misuse; KARD-E2905 call misuse; KARD-E2906 library shape. KARD-E2829 retired.
 
 ## Commands run
 - timeout 1200 dune build -j 1 src/karda/karda_main.exe -> exit 0.

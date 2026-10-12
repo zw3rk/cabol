@@ -518,3 +518,11 @@
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
    ounit2 ep_karda_purpose)
  (package cabol))
+
+; EP-KARDA M3: source modules and constrType.
+(test
+ (name test_ep_karda_m3)
+ (modules test_ep_karda_m3)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (package cabol))

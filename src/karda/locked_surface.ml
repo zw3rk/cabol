@@ -173,7 +173,9 @@ let compile ?(output_file : string option) ~(path : string) (src : string) :
       match parsed with
       | Error (span, message) -> refuse code_parse span message
       | Ok prog ->
-          let checked = Locked_check.check_program prog in
+          let checked =
+            Locked_check.check_program ~dir:(Filename.dirname path) prog
+          in
           let outcome = Locked_decode.build_policy ~path ~source:src checked in
           match outcome.Compile.artifacts with
           | None ->

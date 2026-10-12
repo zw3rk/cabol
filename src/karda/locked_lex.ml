@@ -18,6 +18,7 @@ type token =
   | TAllRed  (* &/ *)
   | TIn      (* in *)
   | TMod     (* mod *)
+  | TBang    (* ! — the constrType key dictionary (M3 libraries) *)
 
 type ltoken = { tok : token; line : int; col : int; end_col : int }
 
@@ -96,6 +97,7 @@ let lex (src : string) : (ltoken list, S.span * string) result =
               if i + 1 < n && src.[i + 1] = '/' then continue ~len:2 TAllRed
               else continue TAmp
           | '|' -> continue TBar
+          | '!' -> continue TBang
           | '>' ->
               if i + 1 < n && src.[i + 1] = '=' then continue ~len:2 TGe
               else continue TGt
