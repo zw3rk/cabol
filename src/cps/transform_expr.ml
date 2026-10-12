@@ -361,6 +361,16 @@ let r1_known_names ctx =
   List.iter add ctx.paragraph_names;
   names
 
+(** M2 R1: undeclared names that spell the canonical LINKAGE shape.
+    Statement-bound locals such as SEARCH indexes are never declared
+    as data items, so the gate below must not fire on every unknown
+    name — only on these ledger spellings. *)
+let r1_ledger_shaped_name id =
+  let want = String.uppercase_ascii id in
+  want = "TX-INFO" || want = "TXINFO" || want = "REDEEMER"
+  || want = "SCRIPT-INFO" || want = "SCRIPT-CONTEXT"
+  || String.ends_with ~suffix:"-INFO" want
+
 (** M2 R1: a resolved LINKAGE read under R1 is a located error. *)
 let r1_reject_linkage_read ctx what =
   if is_r1 ctx then
@@ -388,7 +398,7 @@ let rec transform_identifier ctx id =
           r1_reject_linkage_read ctx id;
           field_access_from_result ctx result
       | None ->
-          if is_r1 ctx
+          if is_r1 ctx && r1_ledger_shaped_name id
           && not (Hashtbl.mem (r1_known_names ctx) (String.uppercase_ascii id))
           then
             Error.raise_located !Utils.current_stmt_loc
