@@ -2,11 +2,12 @@
 
 Status: IN PROGRESS
 
-Steps done: brief read; base builds; baseline recorded; M1 tests+impl done,
-test_ep_purpose 17/17 green, affected libs build clean.
-Step in work: M1 lane test commands (@@test/runtest running).
-Next: M1 report + corpus re-record; M2 tests (written) + impl (R1/R2
-preamble, gates, in-arm flag); M3; M4; M5.
+Steps done: M1, M2, M3 (report + commits); M4 code + twin tests
+(9f7a07db3: si_walker, twin tests, golden harness fix).
+Step in work: verify M4 build + tests; M4 report section +
+pluc after-measurement still missing.
+Next: M4 verification; M4 report + measurement; goldens
+re-pin if M4 moved UPLC; M5 COPY; final report; DONE.
 
 ## Baseline (spec: parse/compile locked fixture + 154 corpus)
 
