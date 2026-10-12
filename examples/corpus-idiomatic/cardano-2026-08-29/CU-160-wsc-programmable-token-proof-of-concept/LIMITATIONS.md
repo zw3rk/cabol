@@ -102,3 +102,8 @@ Lane uncertainties for the reviewer: License: the corpus record is empty (W7 use
   `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
   family/k1-res01); artifact bytes unchanged by lane K1. The posture is
   regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
+
+## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
+
+- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): a THREE-endpoint module (one datum-blind spending base plus two rewarding withdraw-zero stake validators): KRD-05 fixes exactly one purpose combinator (spending XOR rewarding, KRD-23); the spending base reads no datum in source, so a spendingValidator would fabricate a required-Just datum (KRD-03). Unblocks at R3 purposes plus a sanctioned multi-entry form. R4-P2 parameterization finding: the census parameters globalCred, seizeCred (credentials) and protocolParamsCS (CurrencySymbol) are identity-valued — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the expressible kernels take them as lambda binders (recorded deviation), not declared script parameters.
+- Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).

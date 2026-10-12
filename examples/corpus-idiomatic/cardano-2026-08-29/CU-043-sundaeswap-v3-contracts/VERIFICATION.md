@@ -49,3 +49,7 @@
 ## R1 K4 provenance
 
 - 2026-10-07 (lane K4, residual-closure R1): no artifact change — correct posture. The market-open require's datum key `marketOpen` is outside the installed PoolDatumV1 declared set {identifier, assets, circulatingLp, bidFeesPer10Thousand, askFeesPer10Thousand, feeManager} (the record leaves banner positions 7/8 unnamed); renaming to a declared field would substitute a different policy slot, so the row is recorded-gap: KRD-06's located refusal stands, LIMITATIONS.md karda section sharpened with the blocking form and the unblocking controller decision.
+
+## R4-P2 R4P2K provenance
+
+- 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): karda route re-run on this unit's artifact — exit 1 (KARD-E2826 line 300 (marketOpen outside installed PoolDatumV1 declared set)); refusal confirmed as the row's terminal state (recorded-gap; artifact bytes unchanged). LIMITATIONS.md gained the 'karda — R4-P2 R4P2K residual disposition' section (note refreshed with the R4-P2 parameterization finding: why the landed KRD-29 params channel does not flip this row). No artifact, ledger, or sibling-language file was touched.
