@@ -90,11 +90,75 @@ CU-161 TransferAct accepts only rewarding).
 
 ## M3 — Migration
 
-TBD.
+Done. 206 files + embedded programs; suite 29/29.
+
+- Corpus (154): paragraph from the script-info tag — 127
+  spending, 21 minting, 2 rewarding, 1 certifying, 1 voting,
+  1 proposing; CU-161 (untagged) gets ANY. Paragraph sits
+  before ENVIRONMENT DIVISION (grammar orders it last); the
+  script-info TAG number becomes the purpose word, every
+  other TAG untouched. Commits: one per directory.
+- Rest (52): 22 test/contracts, 22 test/golden/sourcemaps
+  copies, 6 test/family/cabol probes, 2
+  test/fixtures/source_origin — all untagged contexts, so
+  SPENDING (the legacy default; direct-helper codegen
+  unchanged). blockchain_types_test already had its
+  paragraph. Locked fixture untouched (forbidden).
+- Corpus now: parse 154/154, PURP 0, compile 134/154
+  (was 7 at base; 11 fail with program-side errors, 8 with
+  BE-CPS-WF, CU-229 timed out under load but compiles
+  standalone). contracts: 333/356 -> 354/356 exit-0, PURP 0
+  (2 need -I for COPY, proven clean with it).
+- Embedded: 6 script-info TAGs -> TAG SPENDING (the 7th is
+  the PURP002 negative and stays numeric); ledger-reading
+  embeds get SPENDING; TestCPS (reads nothing) loses its
+  incidental LINKAGE and becomes R1; CO-OMIT pins 27->28.
+  Left as-is: all Midnight embeds (WO), parser negatives
+  (pinned malformed positions), LSP fragments (parse-only),
+  property renderer/model fixtures (never compiled).
+- Two compiler fixes the migration forced. (1) The M2 R1
+  unknown-identifier gate fired on SEARCH indexes (never
+  declared as data); it now fires only on canonical
+  ledger-shape names (TX-INFO/TXINFO/REDEEMER/SCRIPT-INFO/
+  SCRIPT-CONTEXT/*-INFO). (2) CU-115/162/166 failed with
+  free datum variables: the M2 exploded root resolves
+  declared grandchildren through the datum var, which only
+  the spending arm bound (non-spending arms were
+  unreachable before named purposes). Each arm now
+  re-extracts the positional payload structurally (an
+  alias TLet would inline into TSelect roots the backend
+  cannot resolve); M4 generalizes this to all children.
+- M3 check verdicts (new suite tests): CU-167 voting,
+  CU-166 certifying, CU-162 proposing, CU-115 rewarding
+  each reject a spending context and accept under their
+  own purpose (crafted registration certificate,
+  treasury-withdrawal proposal, committee NFT spend,
+  zero-fee withdrawal). UPLC `error` carries no message,
+  so "reach the body" is proven by accepts, not messages.
+- Goldens. test-golden-uplc: only always_accept differs —
+  proven pre-existing (base output == current output !=
+  golden; the golden predates the base compiler).
+  Migration-neutrality proof: base-compiler(base-source)
+  == current-compiler(current-source), byte-identical, on
+  all 42 migrated fixtures that compile. 44 .map.golden
+  files re-pinned by machine (UPDATE=1, no hand edits) for
+  the 22 migrated sourcemap fixtures; gate 172 -> 128
+  failures, the rest pre-existing drift. No .uplc.golden
+  re-pinned. test-example-sourcemaps: 1 stale
+  (examples/aiken/multisig.uplc, proven stale at base).
+- Gates: test-lsp needed one pin update (inlay 19->20 for
+  the M2 exploded script-info root; the doc already
+  describes it). Remaining reds proven pre-existing at
+  base: 1 Midnight LSP evidence, 3 pluc-integration
+  (2 checked-in .uplc, 1 pluc output format).
 
 ## M4 — LINKAGE schema
 
-TBD.
+In progress. pluc budgets (accepting contexts, `--costs-stdout`):
+
+| contract | before (M3) | after (M4) |
+| FC01-vesting | cpu 21,011,628 mem 73,736 | TBD |
+| FC04-nft-mint-one-shot | cpu 25,784,530 mem 89,447 | TBD |
 
 ## M5 — COPY
 
