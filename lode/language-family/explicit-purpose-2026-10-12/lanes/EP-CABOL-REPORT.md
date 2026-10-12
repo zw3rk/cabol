@@ -1,14 +1,12 @@
 ## Progress
 
-Status: IN PROGRESS
+Status: DONE
 
-Steps done: M1-M5 code; M4 pluc before/after; goldens
-8 + maps 20 re-pinned (rest pre-existing, left red);
-unit/integration green; corpus re-sweep identical to M3;
+All milestones M1-M5 done. Purpose suite 32/32, COPY
+suite 3/3; runtest green except the pre-existing blaster
+lean pin; unit/integration green; goldens/maps: lane-moved
+re-pinned, rest proven pre-existing and left red;
 compile-examples 226/252 (base 0/252).
-Step in work: final @@test/runtest re-run; then flip
-this section to DONE.
-Next: DONE.
 
 ## Baseline
 
@@ -100,8 +98,8 @@ PURP005 purpose word off the si group. All at validation (parse unaffected).
 
 ## Gates
 
-runtest: PENDING-FINAL (was: green except cu201 dep [fixed] + blaster lean
-pin [pre-existing: pin predates lane, blaster reads no lane field]).
+runtest: green except blaster lean pin (pre-existing: pin predates lane,
+blaster reads no lane field; 62 suites OK, incl 32/32 purpose + 3/3 COPY).
 unit/integration: pass. lsp: 1 pre-existing Midnight red. golden-uplc:
 9 pass / 88 pre-existing / 18 skip (early-exit masked 96-red since M1;
 attribution by pluc---echo normalize + base rebuild: 8 lane re-pinned by
