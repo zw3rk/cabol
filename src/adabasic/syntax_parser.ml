@@ -1633,7 +1633,7 @@ let parse_canonical_contract lines header_token name =
            { envelope; items = [];
              span = { start = header_token.span.start; stop = end_token.span.stop };
              target = Some target; uses; type_declarations; functions;
-             validators }
+             validators; trivia = Syntax_ast.no_trivia }
  in
  if Array.length array < 2 then
    error_at (eof_span filename (Array.to_list array)) malformed
@@ -1701,7 +1701,7 @@ let parse_lines ~filename lines =
                         span =
                           { start = envelope_token.span.start; stop = last.stop };
                         target = None; uses = []; type_declarations = [];
-                        functions = []; validators = [] }
+                        functions = []; validators = []; trivia = Syntax_ast.no_trivia }
                     in
                     (match Syntax_validation.validate program with
                      | Error error -> Error error

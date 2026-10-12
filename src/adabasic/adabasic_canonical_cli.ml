@@ -1188,7 +1188,34 @@ let check_source ~filename source =
 let format_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> Ok (Syntax_format.format program)
+  | Ok program ->
+      let formatted = Syntax_format.format program in
+      (* Never drop text silently: every comment of the source must come
+         back, else refuse with the located first lost comment. *)
+      let rec remove comment = function
+        | [] -> None
+        | (_, kept) :: rest when String.equal kept comment -> Some rest
+        | other :: rest ->
+            Option.map (fun rest -> other :: rest) (remove comment rest)
+      in
+      let rec first_lost remaining = function
+        | [] -> None
+        | ((_, comment) as lost) :: rest -> (
+            match remove comment remaining with
+            | Some remaining -> first_lost remaining rest
+            | None -> Some lost)
+      in
+      (match first_lost (Syntax.source_comments formatted)
+               (Syntax.source_comments source) with
+       | None -> Ok formatted
+       | Some (line, comment) ->
+           let position = { Syntax.filename; line; column = 1 } in
+           Error
+             { Syntax.code = "ABAS-E-FORMAT-COMMENT";
+               span = { Syntax.start = position; stop = position };
+               message =
+                 "format cannot keep this comment in place, and will not \
+                  drop it: " ^ comment })
 
 let explain_source ~filename source = Basic_core_explain.explain_source ~filename source
 

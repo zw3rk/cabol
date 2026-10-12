@@ -238,3 +238,40 @@ Recorded for the user, not for the fix-up:
 - `format` prints a bare `REJECT` as `REJECT "reject"` (older behaviour).
 - A sibling `PlutusV3.abas` does not replace the shipped one. A `USES`
   module does take a sibling file first.
+
+## Fix-up (Claude Sonnet 5.5, 2026-10-12)
+
+Fixes for B-1 to B-5. No lowering changed; the probe and the fixture compile
+to the same UPLC before and after formatting.
+
+- B-1 (`syntax_format.ml`, `syntax_trivia.ml`): leading runs keep a blank
+  line as `""` (runs collapse). A file with a locked header prints the
+  4-space indent and its blank lines; older spellings keep 2 spaces and
+  drop blanks, so every older format pin is unchanged. `format` of
+  `test/family/locked_fc01/family_vesting_claim.abas` is byte-equal.
+- B-2 (`syntax_ast.ml(i)`, `syntax_trivia.ml`, `syntax_format.ml`,
+  `syntax.ml(i)`, `adabasic_canonical_cli.ml`): new `Syntax_ast.trivia` on
+  `program` holds comments by physical line. `format` keeps comments in the
+  file header, after TARGET, before VALIDATOR, on the purpose line, before
+  ELSE / END IF / END VALIDATOR / END CONTRACT, after END CONTRACT, and
+  around USES / type / function / PARAMETER / CASE / WHEN lines. The 13-comment
+  probe keeps all 13, is a fixed point and compiles to the same UPLC.
+  `Adabasic_canonical_cli.format_source` compares the comments of the
+  source and the output (`Syntax.source_comments`, continued lines
+  included) and refuses with `ABAS-E-FORMAT-COMMENT` at the lost comment's
+  line if any is missing (exit 1, no output).
+- B-3 (`src/adabasic/dune`, `basic_embedded_lib.ml`): `basic_embedded_lib_text.ml`
+  is generated from `lib/*.abas`; the hand copy is gone. The generated text
+  equals the old copy byte for byte.
+- B-4 (`test_ep_m4_plutusv3.ml`, dune dep): new test "declared parameter
+  counts" reads `PlutusV3.abas`. All 36 declarations agree with the
+  checkers; no declaration needed a fix.
+- B-5 (`adabasic_main.ml`): `format` of a `MODULE` file answers
+  `[ABAS-CLI-MODULE-FILE] … does not format modules`, exit 1. New code, as
+  no existing code fits.
+- Pins changed: `layout boundary` (M5, "blank lines dropped, 4 to 2
+  indent") became `fixture byte for byte`, as B-1 requires. Interface
+  digests of `syntax.mli` and `syntax_ast.mli` re-pinned (additive).
+- Left open: comments inside a multi-line TYPE record (checked: refused), on END TYPE, or
+  FUNCTION continuation lines are refused, not kept. The final newline of a
+  file is not reproduced (the fixture has none).

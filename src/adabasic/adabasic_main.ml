@@ -310,10 +310,32 @@ let cmd_explain path =
           print_string explanation;
           0)
 
+(* B-5: a library file ([MODULE … END MODULE]) is neither a legacy PROGRAM
+   nor a contract; say so plainly instead of the legacy-retire text. *)
+let starts_with_module source =
+  let noise line =
+    let t = String.trim line in
+    let upper = String.uppercase_ascii t in
+    t = "" || t.[0] = '\'' || upper = "REM" || String.starts_with ~prefix:"REM " upper
+  in
+  match List.find_opt (fun line -> not (noise line))
+          (String.split_on_char '\n' source) with
+  | None -> false
+  | Some line -> (
+      match String.split_on_char ' ' (String.trim line) with
+      | word :: _ -> String.uppercase_ascii word = "MODULE"
+      | [] -> false)
+
 let cmd_format path =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
+      1
+  | Ok src when starts_with_module src ->
+      prerr_endline
+        ("[ABAS-CLI-MODULE-FILE] adabasic format: " ^ path
+         ^ " is a MODULE … END MODULE library file; format takes a CONTRACT \
+            file only and does not format modules");
       1
   | Ok src when reject_legacy_program ~command:"format" ~filename:path src -> 1
   | Ok src -> (

@@ -146,7 +146,10 @@ let baseline_interfaces =
     (* EP-ADABASIC M5: logical_line gains the comment field (comment
        attachment for format). Additive only; digest re-pinned on
        purpose. *)
-    ("syntax.mli", "05a4918563f58c2ea757330d12e52415");
+    (* EP-ADABASIC fix-up B-2: syntax.mli gains source_comments; syntax_ast.mli
+       gains the trivia record and program.trivia. Additive only; digests
+       re-pinned on purpose. *)
+    ("syntax.mli", "a4f0253be7ac9f63ddc75d69d4959100");
     (* R-A redeemer payload binds: case_arm gains the 'binds' list plus the
        case_bind record. Additive only; digest updated 2026-10-03. *)
     (* EP-ADABASIC M1: AST purpose gains Any; validator.purpose is a
@@ -155,7 +158,7 @@ let baseline_interfaces =
        comments; validator gains locked_header (format keeps comments
        and the locked spelling). Additive only; digest re-pinned on
        purpose. *)
-    ("syntax_ast.mli", "1c4c880f1ea4fc8c9346ae087882f22b");
+    ("syntax_ast.mli", "4bc6c2e2acc22e0855092ae44a0509b5");
     ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
     ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
     ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");

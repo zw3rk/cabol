@@ -117,6 +117,7 @@ type error = {
 }
 
 val lex : filename:string -> string -> (logical_line list, error) result
+val source_comments : string -> (int * string) list
 val token_kind : token -> token_kind
 val token_span : token -> span
 val logical_tokens : logical_line -> token list

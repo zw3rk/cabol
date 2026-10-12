@@ -215,6 +215,20 @@ type envelope = {
   span : Syntax.span;
 }
 
+(* EP-ADABASIC fix-up B-2: comments and blank lines that sit outside any
+   item (before a terminator, around the envelope, after the last line).
+   Keyed by physical source line; [format] looks the lines up by span.
+   [above] is the comment/blank run directly above a code line ([""] is a
+   blank line, runs collapsed); [trailing] is a code line's own comment;
+   [else_lines] are the lines holding a bare ELSE; [footer] is the run
+   after the last code line. *)
+type trivia = {
+  above : (int * string list) list;
+  trailing : (int * string) list;
+  else_lines : int list;
+  footer : string list;
+}
+
 type program = {
   envelope : envelope;
   items : item list;
@@ -227,7 +241,10 @@ type program = {
   type_declarations : type_declaration list;
   functions : function_declaration list;
   validators : validator list;
+  trivia : trivia;
 }
+
+let no_trivia = { above = []; trailing = []; else_lines = []; footer = [] }
 
 let identifier_name (identifier : identifier) = identifier.spelling
 let type_name_name (type_name : type_name) = type_name.spelling

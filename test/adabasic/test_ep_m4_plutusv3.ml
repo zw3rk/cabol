@@ -256,6 +256,89 @@ let project_root =
   in
   search (Filename.dirname Sys.executable_name)
 
+(* ------------------------------------------------------------------ *)
+(* The declared parameter lists are checked claims (fix-up B-4)         *)
+
+(* Every [DECLARE INTRINSIC NAME(params)] line of the shipped module:
+   the name and the declared parameter count. *)
+let declared_intrinsics path =
+  let prefix = "DECLARE INTRINSIC " in
+  In_channel.with_open_text path In_channel.input_all
+  |> String.split_on_char '\n'
+  |> List.filter_map (fun line ->
+         if not (String.starts_with ~prefix line) then None
+         else
+           let rest =
+             String.sub line (String.length prefix)
+               (String.length line - String.length prefix)
+           in
+           let open_paren = String.index rest '(' in
+           let close_paren = String.index_from rest open_paren ')' in
+           let name = String.sub rest 0 open_paren in
+           let params =
+             String.trim
+               (String.sub rest (open_paren + 1)
+                  (close_paren - open_paren - 1))
+           in
+           let count =
+             if String.equal params "" then 0
+             else List.length (String.split_on_char ',' params)
+           in
+           Some (name, count))
+
+(* The checkers say "exactly N argument(s)" or, for a nullary leg,
+   "expects no arguments". *)
+let arity_phrase count =
+  if count = 0 then "no argument" else Printf.sprintf "exactly %d argument" count
+
+let is_arity_error name message =
+  contains ~needle:name message
+  && ((contains ~needle:"exactly " message
+       && contains ~needle:" argument" message)
+      || contains ~needle:"no argument" message)
+
+let test_declared_parameter_counts _ =
+  let path =
+    Filename.concat project_root "src/adabasic/lib/PlutusV3.abas"
+  in
+  let declared = declared_intrinsics path in
+  assert_equal ~msg:"declared intrinsics read from PlutusV3.abas"
+    ~printer:string_of_int (List.length intrinsics) (List.length declared);
+  let call name count =
+    let arguments = String.concat ", " (List.init count (fun _ -> "1")) in
+    [ "  REQUIRE " ^ name ^ "(" ^ arguments ^ ")"; "  ACCEPT" ]
+  in
+  List.iter
+    (fun (name, count) ->
+      let class_ =
+        match List.find_opt (fun (n, _, _) -> String.equal n name) intrinsics
+        with
+        | Some (_, class_, _) -> class_
+        | None -> assert_failure (name ^ " declared but not in the test table")
+      in
+      (* Exactly the declared count: never an arity answer. *)
+      (match
+         Check.check_source ~filename:"m4.abas"
+           (own_source class_ (call name count))
+       with
+      | Ok _ -> ()
+      | Error error ->
+          assert_bool
+            (name ^ " with its declared " ^ string_of_int count
+           ^ " argument(s) got an arity error: " ^ error.Syntax.message)
+            (not (is_arity_error name error.Syntax.message)));
+      (* One more: the arity answer, naming the declared count. *)
+      let error =
+        check_error (name ^ " with one extra argument")
+          (own_source class_ (call name (count + 1)))
+      in
+      assert_bool
+        (Printf.sprintf "%s with %d arguments pins exactly %d: %s" name
+           (count + 1) count error.Syntax.message)
+        (is_arity_error name error.Syntax.message
+        && contains ~needle:(arity_phrase count) error.Syntax.message))
+    declared
+
 let test_fixture_verdicts _ =
   let path =
     Filename.concat project_root
@@ -284,6 +367,7 @@ let suite =
          "field R1 refusals" >:: test_field_r1_refusals;
          "field gate pass" >:: test_field_gate_pass;
          "unknown names" >:: test_unknown_names;
+         "declared parameter counts" >:: test_declared_parameter_counts;
          "fixture verdicts" >:: test_fixture_verdicts ]
 
 let () = run_test_tt_main suite

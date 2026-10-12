@@ -388,6 +388,25 @@ let split_lines source =
   in
   collect 0 1 []
 
+(* EP-ADABASIC fix-up B-2: every comment in [source] with its physical
+   line, continued lines included (the lexer keeps comments only on
+   single-segment lines). [format] uses it to prove no comment was lost. *)
+let source_comments source =
+  List.filter_map
+    (fun (line, text) ->
+      let apostrophe_end =
+        match apostrophe_comment_start text with
+        | Some i -> i
+        | None -> String.length text
+      in
+      let code_end =
+        match rem_comment_start text apostrophe_end with
+        | Some i -> i
+        | None -> apostrophe_end
+      in
+      Option.map (fun comment -> (line, comment)) (line_comment text code_end))
+    (split_lines source)
+
 let lex ~filename source =
   let lines = split_lines source in
   let rec physical (remaining : (int * string) list) =

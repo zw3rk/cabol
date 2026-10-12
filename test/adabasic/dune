@@ -961,11 +961,19 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (modules test_ep_m4_plutusv3 ep_purpose_context)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
    ounit2 zarith)
- (deps ../../test/family/locked_fc01/family_vesting_claim.abas))
+ (deps ../../test/family/locked_fc01/family_vesting_claim.abas
+       ../../src/adabasic/lib/PlutusV3.abas))
 
 ; EP-ADABASIC M5: format keeps comments.
 (test
  (name test_ep_m5_format)
  (modules test_ep_m5_format)
  (libraries cabol.adabasic cabol.backend ounit2)
- (deps ../../test/family/locked_fc01/family_vesting_claim.abas))
+ (deps ../../test/family/locked_fc01/family_vesting_claim.abas
+       ../../src/adabasic/adabasic_main.exe
+       ../../src/adabasic/lib/VestingDatumV1.abas)
+ (action
+  (setenv ADABASIC_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_MODULE_FILE %{dep:../../src/adabasic/lib/VestingDatumV1.abas}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
