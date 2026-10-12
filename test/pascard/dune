@@ -828,3 +828,18 @@
   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; EP-PASCARD M2: three purpose forms and expressions.
+(test
+ (name test_ep_locked_m2)
+ (modules test_ep_locked_m2)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))

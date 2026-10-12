@@ -4,9 +4,11 @@ Status: IN PROGRESS
 - Done: M1 COMPLETE (lane suite: all green except 2 pre-existing
   size pins verified identical at base). Fixture check/compile 0;
   10 verdict + 21 unit tests green; sweep 1/155 (fixture only).
-- In work: commit M1.
-- Next: M2 (R1/R2/named purpose, expressions, purpose-line fix on old
-  branch); M3 units/functions; M4 PlutusV3 unit.
+  M2 tests written (11 red, R1 green-pinned); R2 designed as
+  decode-on-demand (always ctx+TxInfo; spending+datum iff legs use
+  Datum paths); LD-P3 fragments complete with locked headers.
+- In work: M2 implementation (forms, expressions, legacy fix).
+- Next: M2 green + sweep; M3 units/functions; M4 PlutusV3 unit.
 
 ## M1 — locked fixture compiles, real casts
 
