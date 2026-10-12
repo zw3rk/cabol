@@ -178,6 +178,12 @@
 
 % The minting purpose head (M1: the cross-purpose check needs one
 % purpose-specific relation; older surface: currency_symbol::out semidet).
+:- predicate(tx_mint_asset/3).
+:- argument(tx_mint_asset/3, 1, currency_symbol, in).
+:- argument(tx_mint_asset/3, 2, token_name, out).
+:- argument(tx_mint_asset/3, 3, integer, out).
+:- determinism(tx_mint_asset/3, nondet).
+
 :- predicate(mint_policy_id/1).
 :- argument(mint_policy_id/1, 1, currency_symbol, out).
 :- determinism(mint_policy_id/1, semidet).
@@ -625,3 +631,75 @@ own_script_hash(Hash) :-
     context_script_info(Ctx, Info),
     rewarding_credential(Info, Cred),
     credential_script_hash(Cred, Hash).
+
+% Output datums: raw Constr reads. tx_output_datum enumerates
+% (party, tag) over pubkey outputs carrying an inline datum; the
+% field reads take the ground (party, tag, index) key. Outputs with
+% no datum, or a datum hash only, have no row here.
+:- predicate(output_inline_datum/2).
+:- argument(output_inline_datum/2, 1, tx_out, in).
+:- argument(output_inline_datum/2, 2, datum, out).
+:- determinism(output_inline_datum/2, semidet).
+
+output_inline_datum(tx_out(_, _, output_datum(D), _), D).
+
+:- predicate(datum_constr_tag/2).
+:- argument(datum_constr_tag/2, 1, datum, in).
+:- argument(datum_constr_tag/2, 2, integer, out).
+:- determinism(datum_constr_tag/2, semidet).
+:- primitive(datum_constr_tag/2, data_constr_tag).
+
+:- predicate(datum_field_integer/3).
+:- argument(datum_field_integer/3, 1, datum, in).
+:- argument(datum_field_integer/3, 2, integer, in).
+:- argument(datum_field_integer/3, 3, integer, out).
+:- determinism(datum_field_integer/3, semidet).
+:- primitive(datum_field_integer/3, data_constr_field).
+
+:- predicate(datum_field_bytes/3).
+:- argument(datum_field_bytes/3, 1, datum, in).
+:- argument(datum_field_bytes/3, 2, integer, in).
+:- argument(datum_field_bytes/3, 3, string, out).
+:- determinism(datum_field_bytes/3, semidet).
+:- primitive(datum_field_bytes/3, data_constr_field).
+
+tx_output_datum(Pkh, Tag) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, Pkh),
+    output_inline_datum(Out, D),
+    datum_constr_tag(D, Tag).
+
+tx_output_datum_integer(Pkh, Tag, Idx, Val) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, Pkh),
+    output_inline_datum(Out, D),
+    datum_constr_tag(D, Tag),
+    datum_field_integer(D, Idx, Val).
+
+tx_output_datum_bytes(Pkh, Tag, Idx, Val) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, Pkh),
+    output_inline_datum(Out, D),
+    datum_constr_tag(D, Tag),
+    datum_field_bytes(D, Idx, Val).
+
+% The keyed mint view: the policy selects its currency entry, the
+% token names enumerate (nondet: many names under one policy).
+:- predicate(mint_currency_lookup/3).
+:- argument(mint_currency_lookup/3, 1, map(currency_symbol, map(token_name, integer)), in).
+:- argument(mint_currency_lookup/3, 2, currency_symbol, in).
+:- argument(mint_currency_lookup/3, 3, map(token_name, integer), out).
+:- determinism(mint_currency_lookup/3, semidet).
+:- primitive(mint_currency_lookup/3, map_lookup).
+
+tx_mint_asset(Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_mint(Tx, Mint),
+    mint_currency_lookup(Mint, Cs, Inner),
+    token_entry(Inner, Tn, Qty).

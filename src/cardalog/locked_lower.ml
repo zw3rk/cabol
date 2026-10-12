@@ -125,6 +125,18 @@ let lower_map_member scope (span : Builder.span) (loc : Syntax.span) bound
         (Printf.sprintf
            "cannot lower: primitive `%s/3` needs a (map in, key out, value out) signature"
            name)
+(* EP-F1 M3: the `map_lookup` builtin reads the bound key's value off
+   a Data map. Map keys are unique, so the first match ends the walk. *)
+let lower_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
+    name args (signature : Locked_core.signature) k =
+  let* map_term, key_rep, key_term, val_rep, val_arg =
+    map_lookup_args scope span loc bound name args signature
+  in
+  walk_map scope span key_rep val_rep map_term
+    (fun key_value val_value recurse ->
+      let* then_ = out_unify scope span loc bound val_arg val_rep val_value k in
+      if_eq scope span key_rep key_value key_term ~then_ ~else_:recurse)
+
 let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
     (builtin : Locked_primitive.builtin) name arity args
     (signature : Locked_core.signature) k =
@@ -145,6 +157,10 @@ let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
       lower_bytes_is_empty scope span loc bound name args k
   | Locked_primitive.Bytes_identity when arity = 2 ->
       lower_bytes_identity scope span loc bound name args signature k
+  | Locked_primitive.Map_lookup when arity = 3 ->
+      lower_map_lookup scope span loc bound name args signature k
+  | Locked_primitive.Data_constr_field when arity = 3 ->
+      lower_data_constr_field scope span loc bound name args signature k
   | _ ->
       lower_error loc
         (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"

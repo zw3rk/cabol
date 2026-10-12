@@ -929,6 +929,94 @@ let test_own_script_hash_open_purpose_refused _ =
   expect_check_refusal "CLOG-E3101"
     (value_source (Printf.sprintf "own_script_hash(\"%s\")" script_h_hex))
 
+(* {1 Output datums and the keyed mint view} *)
+
+let dave = Bytes.of_string "eeeeeeeeeeeeeeeeeeeeeeeeeeee"
+let dave_hex = "65656565656565656565656565656565656565656565656565656565"
+
+let datum_alice =
+  txout ~address:(pubkey_address alice) ~value:(ada_only 1000)
+    ~datum:(constr 2 [ constr 5 [ i 42; b (Bytes.of_string "hello") ] ])
+
+let hash_only_dave =
+  txout ~address:(pubkey_address dave) ~value:(ada_only 100)
+    ~datum:(constr 1 [ b (Bytes.of_string "dddddddddddddddddddddddddddd") ])
+
+let datum_world =
+  context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+    ~outputs:[ datum_alice; token_only_bob; hash_only_dave ]
+    ~inputs:[] (constr 1 [])
+
+let datum_case label body expected =
+  assert_equal ~msg:label expected (run_on datum_world body)
+    ~printer:string_of_verdict
+
+let test_output_datum_enumerates _ =
+  datum_case "alice tag 5"
+    (Printf.sprintf "tx_output_datum(pkh('%s'), 5)" alice_hex)
+    Accept;
+  datum_case "alice tag 6"
+    (Printf.sprintf "tx_output_datum(pkh('%s'), 6)" alice_hex)
+    Reject;
+  datum_case "unbound search finds alice" "tx_output_datum(_, 5)" Accept;
+  datum_case "bob has no datum"
+    (Printf.sprintf "tx_output_datum(pkh('%s'), _)" bob_hex)
+    Reject;
+  datum_case "datum hash alone has no row"
+    (Printf.sprintf "tx_output_datum(pkh('%s'), _)" dave_hex)
+    Reject
+
+let test_output_datum_integer _ =
+  datum_case "field 0 is 42"
+    (Printf.sprintf "tx_output_datum_integer(pkh('%s'), 5, 0, 42)" alice_hex)
+    Accept;
+  datum_case "field 0 is not 43"
+    (Printf.sprintf "tx_output_datum_integer(pkh('%s'), 5, 0, 43)" alice_hex)
+    Reject;
+  datum_case "bytes field rejects an integer read"
+    (Printf.sprintf "tx_output_datum_integer(pkh('%s'), 5, 1, _)" alice_hex)
+    Reject;
+  datum_case "index past the end rejects"
+    (Printf.sprintf "tx_output_datum_integer(pkh('%s'), 5, 2, _)" alice_hex)
+    Reject;
+  datum_case "negative index rejects"
+    (Printf.sprintf "tx_output_datum_integer(pkh('%s'), 5, -1, _)" alice_hex)
+    Reject;
+  datum_case "wrong tag rejects"
+    (Printf.sprintf "tx_output_datum_integer(pkh('%s'), 6, 0, _)" alice_hex)
+    Reject;
+  datum_case "datumless party rejects"
+    (Printf.sprintf "tx_output_datum_integer(pkh('%s'), 5, 0, _)" bob_hex)
+    Reject
+
+let test_output_datum_bytes _ =
+  datum_case "field 1 is hello"
+    (Printf.sprintf "tx_output_datum_bytes(pkh('%s'), 5, 1, \"hello\")" alice_hex)
+    Accept;
+  datum_case "field 1 is not bye"
+    (Printf.sprintf "tx_output_datum_bytes(pkh('%s'), 5, 1, \"bye\")" alice_hex)
+    Reject;
+  datum_case "integer field rejects a bytes read"
+    (Printf.sprintf "tx_output_datum_bytes(pkh('%s'), 5, 0, _)" alice_hex)
+    Reject
+
+let test_mint_asset _ =
+  value_case "keyed faircoin"
+    (Printf.sprintf "tx_mint_asset(\"%s\", \"%s\", 42)" cs_a_hex tn_x_hex)
+    Accept;
+  value_case "keyed burn"
+    (Printf.sprintf "tx_mint_asset(\"%s\", \"4275726e\", -2)" cs_a_hex)
+    Accept;
+  value_case "token names enumerate"
+    (Printf.sprintf "tx_mint_asset(\"%s\", Tn, Qty)" cs_a_hex)
+    Accept;
+  value_case "absent policy has no rows"
+    (Printf.sprintf "tx_mint_asset(\"%s\", Tn, Qty)" policy_a_hex)
+    Reject;
+  value_case "wrong qty"
+    (Printf.sprintf "tx_mint_asset(\"%s\", \"%s\", 43)" cs_a_hex tn_x_hex)
+    Reject
+
 let suite =
   "epf1-m3" >::: [
       "signers search present" >:: test_signers_search_present;
@@ -974,6 +1062,10 @@ let suite =
       "own hash rewarding" >:: test_own_script_hash_rewarding;
       "own hash other purposes closed" >:: test_own_script_hash_other_purposes_closed;
       "own hash open purpose refused" >:: test_own_script_hash_open_purpose_refused;
+      "output datum enumerates" >:: test_output_datum_enumerates;
+      "output datum integer" >:: test_output_datum_integer;
+      "output datum bytes" >:: test_output_datum_bytes;
+      "mint asset" >:: test_mint_asset;
     ]
 
 let () = run_test_tt_main suite

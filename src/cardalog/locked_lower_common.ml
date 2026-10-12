@@ -454,6 +454,116 @@ let lower_bytes_identity scope ?(mode = Bool) (span : Builder.span)
         (Printf.sprintf
            "cannot lower: primitive `%s/2` needs (bytes in, bytes out)" name)
 
+(* EP-F1 M3: validate a `map_lookup` call (the key is bound: a
+   lookup, not an enumeration). Each spine walks the pairs with its
+   own row; a missing key or a malformed pair fails closed. *)
+let map_lookup_args scope (span : Builder.span) (loc : Syntax.span) bound name
+    args (signature : Locked_core.signature) =
+  match (args, signature.Locked_core.sargs) with
+  | ( [ map_arg; key_arg; val_arg ],
+      [ (_, Locked_core.LIn); (key_typ, Locked_core.LIn); (val_typ, Locked_core.LOut) ] )
+    ->
+      let* rep, map_term = arg_term scope span loc bound map_arg in
+      if rep <> RData then
+        lower_error loc (Printf.sprintf "cannot lower: `%s` reads a Data map" name)
+      else
+        let key_rep = rep_of_typ scope.env key_typ in
+        let val_rep = rep_of_typ scope.env val_typ in
+        let* key_arep, key_term = arg_term scope span loc bound key_arg in
+        if key_arep <> key_rep then
+          lower_error loc
+            (Printf.sprintf "cannot lower: `%s` key has the wrong shape" name)
+        else Ok (map_term, key_rep, key_term, val_rep, val_arg)
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/3` needs (map in, key in, value out)" name)
+
+(* EP-F1 M3: the `data_constr_field` builtin reads the field at a
+   bound index off a Constr Data value, decoding it to the declared
+   value type. A non-Constr scrutinee, a negative index, or an index
+   past the last field fails closed. *)
+let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (_, Locked_core.LIn); (index_typ, Locked_core.LIn); (_, Locked_core.LOut) ]
+      ->
+        Locked_core.ltyp_equal index_typ Locked_core.LInteger
+    | _ -> false
+  in
+  match args with
+  | [ data_arg; index_arg; val_arg ] when shape_ok -> (
+      let* rep, data_term = arg_term scope span loc bound data_arg in
+      if rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` reads a Data value" name)
+      else
+        let* index_rep, index_term = arg_term scope span loc bound index_arg in
+        if index_rep <> RInt then
+          lower_error loc
+            (Printf.sprintf "cannot lower: `%s` index is not an integer" name)
+        else
+          let val_typ =
+            match signature.Locked_core.sargs with
+            | [ _; _; (typ, _) ] -> typ
+            | _ -> Locked_core.LInteger
+          in
+          let val_rep = rep_of_typ scope.env val_typ in
+          let fail = fail_term mode span in
+          let loop = fresh scope "loop" in
+          let self = fresh scope "self" in
+          let rest = fresh scope "rest" in
+          let count = fresh scope "n" in
+          let* body =
+            with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
+                let* nonempty =
+                  with_prim scope span C.PEq
+                    [ Builder.var span count; Builder.integer span Z.zero ]
+                    (fun is_zero ->
+                      let* at_field =
+                        with_prim scope span C.PHeadList [ Builder.var span rest ]
+                          (fun field ->
+                            decode_to scope span val_rep field (fun value ->
+                                out_unify scope ~mode span loc bound val_arg
+                                  val_rep value k))
+                      in
+                      let* past_field =
+                        with_prim scope span C.PLt
+                          [ Builder.integer span Z.zero; Builder.var span count ]
+                          (fun positive ->
+                            let* recurse =
+                              with_prim scope span C.PTailList
+                                [ Builder.var span rest ] (fun tail ->
+                                with_prim scope span C.PSub
+                                  [ Builder.var span count;
+                                    Builder.integer span Z.one ]
+                                  (fun decremented ->
+                                    Ok
+                                      (Builder.app span (C.TVar self)
+                                         [ tail; decremented ])))
+                            in
+                            Ok (Builder.if_ span positive recurse fail))
+                      in
+                      Ok (Builder.if_ span is_zero at_field past_field))
+                in
+                Ok (Builder.if_ span is_null fail nonempty))
+          in
+          with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
+              with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                  Ok
+                    (Builder.let_ span loop
+                       (fix_app span
+                          (lambda self (lambda rest (lambda count body))))
+                       (Builder.app span (Builder.var span loop)
+                          [ fields; index_term ])))))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/3` needs (data in, integer in, value out)"
+           name)
+
 let lower_compare scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
     (left : T.call_arg) op (right : T.call_arg) k =
   let* left_term = int_operand scope span loc bound left in

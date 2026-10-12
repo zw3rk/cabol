@@ -131,6 +131,24 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
            "cannot lower: primitive `%s/3` needs a (map in, key out, value out) signature"
            name)
 
+(* The `map_lookup` builtin in a fold row. Map keys are unique, so
+   the first match ends the walk. *)
+let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
+    mode name args (signature : Locked_core.signature) (fk : fk) =
+  let* acc0, value = fold_mode_acc loc mode in
+  let* map_term, key_rep, key_term, val_rep, val_arg =
+    map_lookup_args scope span loc bound name args signature
+  in
+  walk_map_fold scope span key_rep val_rep map_term ~init:acc0
+    (fun key_value val_value acc_in recurse_with ->
+      let row_mode = Fold { acc = acc_in; value } in
+      let* then_ =
+        out_unify scope ~mode:row_mode span loc bound val_arg val_rep val_value
+          (fun bound' -> fk row_mode bound')
+      in
+      if_eq scope span key_rep key_value key_term ~then_
+        ~else_:(recurse_with acc_in))
+
 (* Cons this row's value onto the seen-list unless it is already
    there (a PEqualsData walk over the IData integers). *)
 let cons_value scope (span : Builder.span) (loc : Syntax.span) mode bound :
@@ -261,6 +279,11 @@ and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
           fk mode bound')
   | Locked_primitive.Bytes_identity when arity = 2 ->
       lower_bytes_identity scope ~mode span loc bound name args signature
+        (fun bound' -> fk mode bound')
+  | Locked_primitive.Map_lookup when arity = 3 ->
+      fold_map_lookup scope span loc bound mode name args signature fk
+  | Locked_primitive.Data_constr_field when arity = 3 ->
+      lower_data_constr_field scope ~mode span loc bound name args signature
         (fun bound' -> fk mode bound')
   | _ ->
       lower_error loc

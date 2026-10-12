@@ -1,11 +1,11 @@
 ## Progress
 
 Status: IN PROGRESS
-Done: M1; M2 (lane green, baseline 140/14). M3.1-7: sums as
-folds (36 tests); own_script_hash via own input/policy/credential +
-bytes_identity (43 tests). Table: map_lookup, data_constr_field left.
-In work: M3.8: datum family.
-Next: count/negation/fingerprint (M4); lane suite.
+Done: M1; M2 (lane green, baseline 140/14). M3.1-8: all 10
+primitives lower on both spines; every declared relation has clauses
+(datums, keyed mint view). 47 M3 tests green. M3 families complete.
+In work: M3.9: comparisons/sizes spot-check; then M4.
+Next: count/negation/fingerprint; lane suite.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
 
