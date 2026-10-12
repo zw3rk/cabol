@@ -781,3 +781,17 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; R4P1P lane (residual-closure R4-P1, 2026-10-12): PAS-26 script-parameter
+; spelling on the SUB-PARAM-1 seam. Dedicated stanza so the focused
+; executable runs sequentially (host-load law); the process-level CLI
+; tests need the pascard_main.exe dep.
+(test
+ (name test_r4p1p_params)
+ (modules test_r4p1p_params)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc zarith ounit2 unix)
+ (package cabol)
+ (deps ../../src/pascard/pascard_main.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

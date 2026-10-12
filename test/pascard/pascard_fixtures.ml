@@ -92,6 +92,7 @@ let require_redeemer_tag_ast ?(name = "PasCard-redeemer-req")
      redeemer = Some (Ast.Int tag);
      schema = None;
     types = [];
+    script_params = [];
     functions = [];
    }
     : Ast.program)
@@ -115,6 +116,7 @@ let require_own_ref_index_ast ?(name = "PasCard-own-ref")
       redeemer = None;
       schema = None;
     types = [];
+    script_params = [];
     functions = [];
     }
   in
@@ -138,6 +140,7 @@ let always_accept_ast ?(name = "PasCard-accept") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -154,6 +157,7 @@ let always_reject_ast ?(name = "PasCard-reject") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -170,6 +174,7 @@ let if_true_accept_ast ?(name = "PasCard-if-true") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -187,6 +192,7 @@ let require_true_then_accept ?(name = "PasCard-require-true")
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -204,6 +210,7 @@ let require_false_rejects ?(name = "PasCard-require-false")
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -224,6 +231,7 @@ let lovelace_leq_ok ?(name = "PasCard-lovelace-ok") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -243,6 +251,7 @@ let lovelace_leq_fail ?(name = "PasCard-lovelace-fail") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -262,6 +271,7 @@ let require_eq_ok ?(name = "PasCard-require-eq-ok") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -281,6 +291,7 @@ let require_eq_fail ?(name = "PasCard-require-eq-fail") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -300,6 +311,7 @@ let require_lt_ok ?(name = "PasCard-require-lt-ok") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -327,6 +339,7 @@ let value_leq_ok ?(name = "PasCard-value-leq-ok") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -354,6 +367,7 @@ let value_leq_fail ?(name = "PasCard-value-leq-fail") ?(params = [ "ctx" ])
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -372,6 +386,7 @@ let param_ctx_mentioned_ast ?(name = "PasCard-param-ctx")
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -403,6 +418,7 @@ let require_eq_var_ok ?(name = "PasCard-require-eq-var-ok")
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -442,6 +458,7 @@ let vesting_refund_ast ?(name = "PasCard-vesting-refund")
     redeemer = Some Ast.Unit;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -476,6 +493,7 @@ let minting_policy_c06_ast ?(name = "PasCard-minting-c06")
     redeemer = Some Ast.Unit;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -506,6 +524,7 @@ let multi_sig_threshold_c02_ast ?(name = "PasCard-msig-c02")
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -570,6 +589,7 @@ let schema_purpose_lock_c03_ast ?(name = "PasCard-schema-c03")
     redeemer = None;
     schema = Some surface_schema;
     types = [];
+    script_params = [];
     functions = [];
   }
 
@@ -630,6 +650,7 @@ let c01_sc_data_only_ast ?(name = "PasCard-c01-sc-data") () : Ast.program =
     redeemer = None;
     schema = None;
     types = [];
+    script_params = [];
     functions = [];
   }
 
