@@ -1,12 +1,15 @@
-(* EP-PASCARD — locked-surface compiler entry (M1).
+(* EP-PASCARD — locked-surface compiler entry (M2).
 
-   [is_locked_surface] is the dispatch predicate: the M1 locked program
-   spells [uses] units, a [params … : ….ScriptContext] line and (at
-   least) the two entry casts, with no in-file [type] section, no
-   [purpose] line and no [with…as…do] narrowing. Every other source
-   keeps its route. [check_source]/[compile_source] run the new
-   lexer/parser/checker/lowering; parse stays with the Menhir owner so
-   [pascard parse] output is unchanged. *)
+   [is_locked_surface] is the dispatch predicate. The new compiler owns
+   three shapes (all without an old-spelling [type] section, [purpose]
+   line or [with…as…do] narrowing, which stay legacy): the locked/named
+   program ([uses] units, [params … : ….ScriptContext] and entry casts —
+   two, or one naming a known purpose); R1 ([plutus vN], no params, no
+   uses, no casts); and R2 ([uses] plus [params … : ….ScriptContext]
+   with no casts. Every other source keeps its route.
+   [check_source]/[compile_source] run the new lexer/parser/checker/
+   lowering; parse stays with the Menhir owner so [pascard parse]
+   output is unchanged. *)
 
 module Diag = Cabol_backend.Diagnostic
 module B = Cabol_backend
@@ -29,22 +32,42 @@ let is_locked_surface (src : string) : bool =
         in
         go kinds
       in
+      let has_params = List.mem Ep_lex.K_params kinds in
+      let has_plutus = List.mem Ep_lex.K_plutus kinds in
       let has_params_scriptcontext =
         (* params <name> : <dotted>.ScriptContext ; *)
         let rec go = function
           | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon :: rest ->
-              let rec dotted last = function
-                | Ep_lex.K_ident seg :: Ep_lex.K_dot :: tail ->
-                    dotted (Some seg) tail
+              let rec dotted = function
+                | Ep_lex.K_ident _ :: Ep_lex.K_dot :: tail -> dotted tail
                 | Ep_lex.K_ident seg :: Ep_lex.K_semi :: _ ->
-                    let last_seg = seg in
-                    let _ = last in
                     String.equal
-                      (String.lowercase_ascii last_seg)
+                      (String.lowercase_ascii seg)
                       "scriptcontext"
                 | _ -> false
               in
-              dotted None rest || go rest
+              dotted rest || go rest
+          | _ :: rest -> go rest
+          | [] -> false
+        in
+        go kinds
+      in
+      (* A cast naming a known purpose type: [as ….<X>Script]. *)
+      let has_known_purpose_cast =
+        let rec dotted_last = function
+          | Ep_lex.K_ident seg :: Ep_lex.K_dot :: tail -> (
+              match dotted_last tail with
+              | None -> Some seg
+              | Some _ as found -> found)
+          | Ep_lex.K_ident seg :: _ -> Some seg
+          | _ -> None
+        in
+        let rec go = function
+          | Ep_lex.K_as :: rest -> (
+              match dotted_last rest with
+              | Some seg when Ep_units.purpose_of_type_name seg <> None ->
+                  true
+              | _ -> go rest)
           | _ :: rest -> go rest
           | [] -> false
         in
@@ -55,13 +78,35 @@ let is_locked_surface (src : string) : bool =
           (fun n k -> if k = Ep_lex.K_as then n + 1 else n)
           0 kinds
       in
-      let has_excluded =
-        List.exists
-          (fun k ->
-            k = Ep_lex.K_type || k = Ep_lex.K_purpose || k = Ep_lex.K_with)
-          kinds
+      (* An old-spelling type section ([type X record…], no [=]) stays
+         legacy; the LD-P2 spelling ([type X = …]) routes new. *)
+      let has_oldtype =
+        let rec go = function
+          | Ep_lex.K_type :: Ep_lex.K_ident _ :: Ep_lex.K_eq :: rest ->
+              go rest
+          | Ep_lex.K_type :: _ -> true
+          | _ :: rest -> go rest
+          | [] -> false
+        in
+        go kinds
       in
-      has_uses && has_params_scriptcontext && as_count >= 2 && not has_excluded)
+      let has_purpose = List.mem Ep_lex.K_purpose kinds in
+      let has_with = List.mem Ep_lex.K_with kinds in
+      let legacy_markers = has_oldtype || has_purpose || has_with in
+      let locked_or_named =
+        has_uses && has_params_scriptcontext
+        && (as_count >= 2 || has_known_purpose_cast)
+        && not legacy_markers
+      in
+      let r1 =
+        has_plutus && (not has_params) && (not has_uses) && as_count = 0
+        && not legacy_markers
+      in
+      let r2 =
+        has_uses && has_params_scriptcontext && as_count = 0
+        && not legacy_markers
+      in
+      locked_or_named || r1 || r2)
 
 (* --- Diagnostics. --- *)
 
@@ -145,7 +190,9 @@ let compile_source ?config
               language_id;
               language_version;
               purpose =
-                Some (Ep_units.kernel_purpose checked.Ep_check.purpose);
+                Option.map
+                  (fun (p, _) -> Ep_units.kernel_purpose p)
+                  checked.Ep_check.purpose_gate;
               source_map_locs = None;
             }
           in

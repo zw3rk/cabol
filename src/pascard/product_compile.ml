@@ -185,6 +185,23 @@ let effective_purpose ?purpose (prog : Ast.program) :
          stay distinguishable from an omitted override). *)
       | Some override -> override)
 
+(* EP-PASCARD M2: the one old-route fix. A written purpose is enforced:
+   the gate prefix proves the stated ScriptInfo shape, so the artifact
+   checks it instead of ignoring its argument. Undeclared programs keep
+   the spending default (stamp, no gate). *)
+let gate_written_purpose prog cps =
+  match prog.Ast.purpose with
+  | Some declared ->
+      Purpose_gate.gate_program
+        ~reject:
+          (Printf.sprintf
+             "pascard: the ScriptContext purpose does not match the \
+              declared %s gate"
+             (Cabol_kernel.Script_context.purpose_to_string declared))
+        ~purpose:(Purpose_gate.of_kernel_purpose declared)
+        cps
+  | None -> cps
+
 let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
     (plan : Lower.cardano_plan) : Compile.compile_outcome =
   match plan with
@@ -366,6 +383,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
       }
   | Ok (Lower.Cps cps) ->
       let purpose = effective_purpose ?purpose prog in
+      let cps = gate_written_purpose prog cps in
       let input = make_input ~purpose cps in
       let config =
         match prog.target with
@@ -456,6 +474,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
       }
   | Ok (Lower.Cps cps) ->
       let purpose = effective_purpose ?purpose prog in
+      let cps = gate_written_purpose prog cps in
       let input = make_input ~purpose cps in
       let config =
         match prog.target with

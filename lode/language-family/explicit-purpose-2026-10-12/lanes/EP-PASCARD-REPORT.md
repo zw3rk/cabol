@@ -2,13 +2,11 @@
 
 Status: IN PROGRESS
 - Done: M1 COMPLETE (lane suite: all green except 2 pre-existing
-  size pins verified identical at base). Fixture check/compile 0;
-  10 verdict + 21 unit tests green; sweep 1/155 (fixture only).
-  M2 tests written (11 red, R1 green-pinned); R2 designed as
-  decode-on-demand (always ctx+TxInfo; spending+datum iff legs use
-  Datum paths); LD-P3 fragments complete with locked headers.
-- In work: M2 implementation (forms, expressions, legacy fix).
-- Next: M2 green + sweep; M3 units/functions; M4 PlutusV3 unit.
+  size pins verified identical at base). M2 implementation COMPLETE:
+  13 M2 + 10 M1 + 21 units green focused; legacy gate verified by
+  pre/post UPLC byte-diff (exactly the WO's 14 files differ).
+- In work: lane suite run for M2 sign-off.
+- Next: M2 commit; M3 units/functions; M4 PlutusV3 unit.
 
 ## M1 — locked fixture compiles, real casts
 
@@ -30,6 +28,32 @@ byte-string TxId"); TxInfo upper bound arity-checked, payload opaque.
 
 ## M2 — three purpose forms, expressions
 
+R1 (no params, single accept) ignores its argument: accepts all six
++ malformed script info + non-constr junk. R2 (params, no casts) legs
+read TxInfo paths, consts, literals; no purpose check (WO timelock
+accepts all six at 1790000000, rejects below). A Datum read without
+the cast is refused (E008 "needs the spending cast"): WO M2 +
+lane-rules R2 (located error, no check, all-six matrix) overrule the
+prior session's decode-on-demand draft; the two tests-first cases
+that pinned decode were rewritten (r2 verdicts -> refusal,
+subrange R2 -> locked form, same runtime verdicts). Named: one
+purpose cast (minting pinned: own accepts, five + malformed reject);
+a second conflicting cast is E011. Expressions: int/const operands,
+if/else (via lower.ml), and/or/not, comparisons, subranges (LD-P4,
+range-checked at decode), in-file LD-P2 sections, LD-P3 consts.
+Dispatch: locked/named (uses + params-SC + 2 as, or 1 naming a known
+purpose), R1 (plutus, no params/uses/casts), R2 (uses + params-SC, 0
+casts); old-spelling type sections, purpose lines and with stay
+legacy.
+Legacy fix (the one old-route change): both Cps branches of
+product_compile gate a WRITTEN purpose via Purpose_gate.gate_program;
+undeclared keeps the stamp, no gate. The 14 corpus artifacts now
+check: CU-001 -025 -026 -064 -081 -083 -084 -086 -087 -104(minting)
+-113 -124 -152 -207 (rest spending; dir
+examples/corpus-idiomatic/cardano-2026-08-29/). Verified: pre/post
+UPLC bytes over 117 compiling files differ in exactly these 14;
+locked fixture bytes identical.
+
 ## M3 — functions, procedures, units
 
 ## M4 — PlutusV3 as PasCard unit
@@ -38,8 +62,9 @@ byte-string TxId"); TxInfo upper bound arity-checked, payload opaque.
 
 New range PASC-EP-E001 lex, E002 parse, E003 unknown unit, E004
 duplicate unit, E005 unknown type/member, E006 as-type mismatch, E007
-dominance/binding, E008 bad require, E009 bad cast, E010
-params/plutus, E011 purpose conflict, E012 unit broken, E099 internal.
+dominance/binding, E008 bad require (incl. R2 Datum read without the
+cast), E009 bad cast, E010 params/plutus, E011 purpose conflict,
+E012 unit broken, E013 type/const-section error, E099 internal.
 Run-time TError texts exist in CPS but the backend drops them at
 codegen (TError _msg -> Error): Eval verdicts are bare "error term",
 so Nothing-vs-malformed distinctness is pinned on the CPS (unit test),
@@ -56,6 +81,10 @@ test_qr_locked_route: "exact fixture is fail-closed at compile" now
 "exact fixture compiles" (WO-mandated M1 flip). test_pc03: Lower/
 Pascard/Surface_bridge CMI re-pinned (WO-mandated new modules move
 the wrapper CRC; public signatures + installed inventory unchanged).
+M2 lane-own rewrites (WO made the draft false): r2 datum verdicts ->
+E008 refusal; subrange R2 source -> locked form; legacy E2319
+disagreement test -> written-purpose gating test (E2319 never
+shipped; the WO's fix is the gate). No language test weakened.
 
 ## Commands
 

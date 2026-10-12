@@ -4,10 +4,10 @@
    and the shipped CLI), evaluated with
    [Cabol_backend.Eval_reference.evaluate_validator_with_data] on the
    six-purpose matrix from [Ep_test_context]. Covers: the named-purpose
-   cast (minting), R1 accept-all, R2 decode-and-check (datum legs and
-   LD-P3 const legs), integer/const operands, if/and/or/not/
-   comparisons, subranges, in-file LD-P2 sections, the legacy
-   purpose-line fix, and redeemer agnosticism. *)
+   cast (minting), R1 accept-all, R2 TxInfo/const legs (all-six matrix)
+   with Datum reads refused without the cast, integer/const operands,
+   if/and/or/not/comparisons, subranges, in-file LD-P2 sections, the
+   legacy purpose-line fix, and redeemer agnosticism. *)
 
 open OUnit2
 
@@ -145,6 +145,27 @@ begin
 end.
 |}
 
+(* WO M2's R2 example: TxInfo legs only, no casts, no purpose check. *)
+let r2_timelock_src =
+  {|program TimeLockAnyPurpose;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1790000000));
+  accept
+end.
+|}
+
+let contains_substring sub text =
+  let n = String.length sub and m = String.length text in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub text i n = sub then true
+    else go (i + 1)
+  in
+  n = 0 || go 0
+
 let custodian_hex = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 
 (* 28 bytes decoded from [custodian_hex]. *)
@@ -237,6 +258,8 @@ begin
 end.
 |}
 
+(* Locked form: the Datum legs need the entry casts (WO M2, lane-rules
+   R2); the subrange bound is enforced when the datum decodes. *)
 let subrange_src =
   {|program AttemptGate;
 uses PlutusV3;
@@ -248,9 +271,16 @@ type
     tries: AttemptCount;
     deadline: PosixTime;
   end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimAttempts: Attempts;
 begin
-  require(StartsAtOrAfter(ctx.TxInfo.Validity, ctx.ScriptInfo.Datum.deadline));
-  require(ctx.ScriptInfo.Datum.tries < 100);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimAttempts :=
+    SpendScript.Datum as Attempts;
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimAttempts.deadline));
+  require(ClaimAttempts.tries < 100);
   accept
 end.
 |}
@@ -262,7 +292,7 @@ end.
 let test_m2_forms_check_compile_0 _test_ctxt =
   assert_cli_check_compile_0 ~label:"named minting" named_minting_src;
   assert_cli_check_compile_0 ~label:"R1" r1_src;
-  assert_cli_check_compile_0 ~label:"R2 datum" r2_datum_src;
+  assert_cli_check_compile_0 ~label:"R2 timelock" r2_timelock_src;
   assert_cli_check_compile_0 ~label:"R2 const" r2_const_src;
   assert_cli_check_compile_0 ~label:"time lock" time_lock_src;
   assert_cli_check_compile_0 ~label:"if accept" if_accept_src;
@@ -313,46 +343,57 @@ let test_m2_r1_accepts_all _test_ctxt =
   accept artifact "datum Nothing" (Ctx.with_spending_datum Ctx.nothing (Ctx.spending_data ()))
 
 (* ------------------------------------------------------------------ *)
-(* R2 with datum legs.                                                *)
+(* R2 Datum reads need the cast (WO M2, lane-rules R2).              *)
 (* ------------------------------------------------------------------ *)
 
-let test_m2_r2_datum_verdicts _test_ctxt =
-  let artifact = compile_artifact_or_fail ~label:"R2 datum" r2_datum_src in
-  accept artifact "signed timely" (Ctx.spending_data ());
-  reject artifact "unsigned" (Ctx.spending_data ~signatories:[] ());
-  reject artifact "early"
-    (Ctx.spending_data ~validity_lower:(Ctx.deadline - 1) ());
-  let base = Ctx.spending_data () in
-  reject artifact "datum Nothing"
-    (Ctx.with_spending_datum Ctx.nothing base);
-  reject artifact "malformed datum"
-    (Ctx.with_spending_datum
-       (Ctx.just (U.Constr (Z.zero, [ Ctx.bstr "short"; Ctx.int Ctx.deadline ])))
-       base);
+let test_m2_r2_datum_needs_cast _test_ctxt =
+  let out = Cabol_pascard.Pascard.compile_source r2_datum_src in
+  (match out.Cabol_backend.Compile.artifacts with
+  | Some _ -> assert_failure "an R2 Datum read without a cast must be refused"
+  | None -> ());
+  let errors = errors_of out in
+  let codes = List.map (fun (d : Diag.t) -> d.Diag.code) errors in
+  assert_equal ~msg:"datum-needs-cast code" [ "PASC-EP-E008" ] codes;
+  let msg = String.concat "; " (List.map Diag.to_string errors) in
+  assert_bool
+    ("the refusal names the cast; got: " ^ msg)
+    (contains_substring "needs the spending cast" msg);
+  (* The accept case: the same legs with the entry casts compile. *)
+  let _ = compile_artifact_or_fail ~label:"time lock" time_lock_src in
+  (* The shipped CLI refuses it too. *)
+  let path = write_temp_program r2_datum_src in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with _ -> ())
+    (fun () ->
+      let status, _, _ = run_cli ("check " ^ Filename.quote path) in
+      assert_bool "CLI check exits nonzero" (status <> 0))
+
+(* ------------------------------------------------------------------ *)
+(* R2 any-purpose matrix (WO M2 check).                               *)
+(* ------------------------------------------------------------------ *)
+
+let test_m2_r2_any_purpose_matrix _test_ctxt =
+  let artifact =
+    compile_artifact_or_fail ~label:"R2 timelock" r2_timelock_src
+  in
+  let bound = 1_790_000_000 in
+  let base = Ctx.spending_data ~validity_lower:bound () in
   List.iter
     (fun purpose ->
-      match purpose with
-      | Purpose.Spending -> ()
-      | _ ->
-          reject artifact
-            ("purpose " ^ Ctx.purpose_name purpose)
-            (Ctx.context_of_purpose purpose))
+      let data =
+        match purpose with
+        | Purpose.Spending -> base
+        | _ ->
+            Ctx.with_script_info ~base
+              (Ctx.script_info_of_purpose purpose)
+      in
+      accept artifact ("purpose " ^ Ctx.purpose_name purpose) data)
     Ctx.known_purposes;
-  List.iter
-    (fun (label, script_info) ->
-      reject artifact ("malformed script info: " ^ label)
-        (Ctx.with_script_info script_info))
-    Ctx.malformed_script_infos;
-  (* Malformed contexts reject: bad TxInfo shape, bad out-ref. *)
-  (match base with
-  | U.Constr (tag, [ _; redeemer; script_info ]) ->
-      reject artifact "txinfo tag 1"
-        (U.Constr (tag, [ U.Constr (Z.one, []); redeemer; script_info ]))
-  | _ -> assert_failure "base is not a ScriptContext");
-  reject artifact "bad out-ref tag"
-    (Ctx.with_spending_out_ref
-       (U.Constr (Z.one, [ Ctx.bstr "tx"; Ctx.int 0 ]))
-       base)
+  let early = Ctx.spending_data ~validity_lower:(bound - 1) () in
+  reject artifact "spending below bound" early;
+  reject artifact "minting below bound"
+    (Ctx.with_script_info ~base:early
+       (Ctx.script_info_of_purpose Purpose.Minting))
 
 (* ------------------------------------------------------------------ *)
 (* R2 with an LD-P3 const: no datum legs, any purpose with a signer.  *)
@@ -470,53 +511,80 @@ let test_m2_subrange_runtime _test_ctxt =
      |> with_attempts 50 1000)
 
 (* ------------------------------------------------------------------ *)
-(* Legacy purpose-line fix (old branch).                              *)
+(* Legacy purpose-line fix: the written purpose is gated (old branch). *)
 (* ------------------------------------------------------------------ *)
 
-let legacy_disagree_src =
-  {|program LegacyDisagree;
-plutus v3;
-purpose minting;
-params ctx: ScriptContext;
+(* WO M2's state: plutus v3 + a purpose line + bare params + accept.
+   Before the fix the artifact ignored its argument; now it checks the
+   stated ScriptInfo shape. *)
+let legacy_spending_src =
+  {|program LegacySpendingShell;
+plutus v3
+purpose spending
+params Context
 begin
-  with ctx.script as Spending do
-    accept
+  accept
 end.
 |}
 
-let legacy_agree_src =
-  {|program LegacyAgree;
-plutus v3;
-purpose spending;
-params ctx: ScriptContext;
+let legacy_minting_src =
+  {|program LegacyMintingShell;
+plutus v3
+purpose minting
+params Context
 begin
-  with ctx.script as Spending do
-    accept
+  accept
 end.
 |}
 
-let test_m2_legacy_purpose_disagreement_refused _test_ctxt =
-  let out = Cabol_pascard.Pascard.compile_source legacy_disagree_src in
-  (match out.Cabol_backend.Compile.artifacts with
-  | Some _ ->
-      assert_failure "purpose minting + Spending narrowing must be refused"
-  | None -> ());
-  let codes =
-    List.map
-      (fun (d : Diag.t) -> d.Diag.code)
-      (errors_of out)
+let legacy_undeclared_src =
+  {|program LegacyUndeclaredShell;
+plutus v3
+params Context
+begin
+  accept
+end.
+|}
+
+let test_m2_legacy_written_purpose_gated _test_ctxt =
+  assert_cli_check_compile_0 ~label:"legacy spending" legacy_spending_src;
+  assert_cli_check_compile_0 ~label:"legacy minting" legacy_minting_src;
+  let gated_only =
+    compile_artifact_or_fail ~label:"legacy spending" legacy_spending_src
   in
-  assert_equal ~msg:"disagreement code" [ "PASC-E2319" ] codes;
-  (* Agreement still compiles. *)
-  let out_agree = Cabol_pascard.Pascard.compile_source legacy_agree_src in
-  (match out_agree.Cabol_backend.Compile.artifacts with
-  | Some _ -> ()
-  | None ->
-      assert_failure
-        ("purpose spending + Spending narrowing must compile: "
-        ^ String.concat "; "
-            (List.map Diag.to_string
-               out_agree.Cabol_backend.Compile.diagnostics)))
+  accept gated_only "spending accepts"
+    (Ctx.context_of_purpose Purpose.Spending);
+  List.iter
+    (fun purpose ->
+      match purpose with
+      | Purpose.Spending -> ()
+      | _ ->
+          reject gated_only
+            ("purpose " ^ Ctx.purpose_name purpose)
+            (Ctx.context_of_purpose purpose))
+    Ctx.known_purposes;
+  List.iter
+    (fun (label, script_info) ->
+      reject gated_only ("malformed script info: " ^ label)
+        (Ctx.with_script_info script_info))
+    Ctx.malformed_script_infos;
+  let gated_mint =
+    compile_artifact_or_fail ~label:"legacy minting" legacy_minting_src
+  in
+  accept gated_mint "minting accepts"
+    (Ctx.context_of_purpose Purpose.Minting);
+  reject gated_mint "spending rejected"
+    (Ctx.context_of_purpose Purpose.Spending);
+  (* Undeclared keeps the spending default: stamp, no gate. *)
+  let ungated =
+    compile_artifact_or_fail ~label:"legacy undeclared" legacy_undeclared_src
+  in
+  List.iter
+    (fun purpose ->
+      accept ungated
+        ("purpose " ^ Ctx.purpose_name purpose)
+        (Ctx.context_of_purpose purpose))
+    Ctx.known_purposes
 
 (* ------------------------------------------------------------------ *)
 (* Redeemer agnosticism (any Data).                                   *)
@@ -524,7 +592,7 @@ let test_m2_legacy_purpose_disagreement_refused _test_ctxt =
 
 let test_m2_redeemer_any_data _test_ctxt =
   let artifact =
-    compile_artifact_or_fail ~label:"R2 datum" r2_datum_src
+    compile_artifact_or_fail ~label:"time lock" time_lock_src
   in
   let base = Ctx.spending_data () in
   let with_redeemer r =
@@ -550,14 +618,15 @@ let () =
            "forms check+compile 0" >:: test_m2_forms_check_compile_0;
            "named minting only" >:: test_m2_named_minting_only;
            "R1 accepts all" >:: test_m2_r1_accepts_all;
-           "R2 datum verdicts" >:: test_m2_r2_datum_verdicts;
+           "R2 datum needs cast" >:: test_m2_r2_datum_needs_cast;
+           "R2 any-purpose matrix" >:: test_m2_r2_any_purpose_matrix;
            "R2 const verdicts" >:: test_m2_r2_const_verdicts;
            "time lock literal" >:: test_m2_time_lock_literal;
            "if accept else reject" >:: test_m2_if_accept_else_reject;
            "bool combo" >:: test_m2_bool_combo;
            "in-file types" >:: test_m2_in_file_types;
            "subrange runtime" >:: test_m2_subrange_runtime;
-           "legacy purpose disagreement refused"
-           >:: test_m2_legacy_purpose_disagreement_refused;
+           "legacy written purpose gated"
+           >:: test_m2_legacy_written_purpose_gated;
            "redeemer any data" >:: test_m2_redeemer_any_data;
          ])

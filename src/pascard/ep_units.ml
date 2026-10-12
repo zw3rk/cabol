@@ -139,14 +139,31 @@ let scalar_of_nominal (d : dotted) : (scalar, error) result =
           at = d.at;
         }
 
-let rec field_type_of_expr (t : type_expr) : (field_type, error) result =
+(* A bare field type may name a subrange declared earlier in the same
+   section ([tries: AttemptCount]); anything else scalar resolves
+   through [scalar_of_nominal]. *)
+let rec field_type_of_expr ~subranges (t : type_expr) :
+    (field_type, error) result =
   match t with
-  | Nominal d ->
-      Result.map (fun s -> F_scalar s) (scalar_of_nominal d)
+  | Nominal d -> (
+      match d.segments with
+      | [ name ] -> (
+          match
+            List.find_opt
+              (fun (n, _) ->
+                String.equal (String.lowercase_ascii n)
+                  (String.lowercase_ascii name))
+              subranges
+          with
+          | Some (_, (lower, upper)) ->
+              Ok (F_subrange { lower; upper })
+          | None ->
+              Result.map (fun s -> F_scalar s) (scalar_of_nominal d))
+      | _ -> Result.map (fun s -> F_scalar s) (scalar_of_nominal d))
   | Inline_subrange { lower; upper; at = _ } ->
       Ok (F_subrange { lower; upper })
   | T_array { index; element; at = _ } -> (
-      match field_type_of_expr element with
+      match field_type_of_expr ~subranges element with
       | Error _ as e -> e
       | Ok element_type ->
           Ok
@@ -178,7 +195,7 @@ let env_of_unit_source (u : unit_source) : (unit_env, error) result =
                     seen := key :: !seen;
                     Result.map
                       (fun ft -> (fname.text, ft))
-                      (field_type_of_expr ftype))
+                      (field_type_of_expr ~subranges:!subranges ftype))
                 in
                 let rec collect xs fields_acc =
                   match xs with
@@ -201,7 +218,7 @@ let env_of_unit_source (u : unit_source) : (unit_env, error) result =
             | Array { name; index_type; element_type; at = _ } -> (
                 (* Arrays are recorded, not lowered, in M1 (M4 opens
                    traversals for the library). *)
-                match field_type_of_expr element_type with
+                match field_type_of_expr ~subranges:!subranges element_type with
                 | Error _ as e -> e
                 | Ok element ->
                     arrays :=

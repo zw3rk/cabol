@@ -245,12 +245,43 @@ and span_of_pair (a : span) (eb : expr) =
 
 (* --- Statements. --- *)
 
-let parse_stmt c =
+let rec parse_stmt c =
   match (peek c).kind with
   | K_accept ->
       let t = advance c in
       ignore (accept_kind c K_semi);
       Accept t.span
+  | K_if ->
+      let if_tok = advance c in
+      let cond = parse_expr c in
+      (match (peek c).kind with
+      | K_then -> ignore (advance c)
+      | _ -> fail (peek c) "expected 'then' after the if condition");
+      let then_branch = parse_stmt c in
+      let else_branch =
+        match (peek c).kind with
+        | K_else ->
+            ignore (advance c);
+            Some (parse_stmt c)
+        | _ -> None
+      in
+      ignore (accept_kind c K_semi);
+      let end_p =
+        match else_branch with
+        | Some s -> (stmt_end s).end_p
+        | None -> (stmt_end then_branch).end_p
+      in
+      If
+        {
+          cond;
+          then_branch;
+          else_branch;
+          at = span if_tok.span.file if_tok.span.start_p end_p;
+        }
+  | K_reject ->
+      let t = advance c in
+      ignore (accept_kind c K_semi);
+      Reject t.span
   | K_require ->
       let req = advance c in
       (match (peek c).kind with
@@ -309,7 +340,17 @@ let parse_stmt c =
           at =
             span target.at.file target.at.start_p as_type.at.end_p;
         }
-  | _ -> fail (peek c) "expected a statement ('require', 'accept' or assignment)"
+  | _ ->
+      fail (peek c)
+        "expected a statement ('require', 'if', 'accept', 'reject' or \
+         assignment)"
+
+and stmt_end : stmt -> span = function
+  | Assign a -> a.at
+  | Require r -> r.at
+  | If i -> i.at
+  | Reject s -> s
+  | Accept s -> s
 
 (* --- Headers. --- *)
 
@@ -384,87 +425,10 @@ let parse_params c =
       Some (name, typ)
   | _ -> None
 
-let parse_var_section c =
-  match (peek c).kind with
-  | K_var ->
-      ignore (advance c);
-      let decls = ref [] in
-      let rec loop () =
-        match (peek c).kind with
-        | K_ident _ ->
-            let name = read_ident c "variable name" in
-            (match (peek c).kind with
-            | K_colon -> ignore (advance c)
-            | _ -> fail (peek c) "expected ':' after the variable name");
-            let typ = read_dotted c "variable type" in
-            ignore
-              (expect c "';'" (function K_semi -> true | _ -> false)
-                : token);
-            decls := !decls @ [ { var_name = name; var_type = typ } ];
-            loop ()
-        | _ -> ()
-      in
-      loop ();
-      !decls
-  | _ -> []
-
 (* --- Program. --- *)
 
-let parse_program_tokens ~file:_ (tokens : token list) :
-    (program, error) result =
-  let c = cursor_of tokens in
-  try
-    let prog_tok =
-      expect c "'program'" (function K_program -> true | _ -> false)
-    in
-    let name = read_ident c "program name" in
-    ignore
-      (expect c "';'" (function K_semi -> true | _ -> false) : token);
-    let uses = parse_uses c in
-    let plutus_major, plutus_span = parse_plutus c in
-    let params = parse_params c in
-    let vars = parse_var_section c in
-    (match (peek c).kind with
-    | K_begin -> ignore (advance c)
-    | _ -> fail (peek c) "expected 'begin'");
-    let stmts = ref [] in
-    let rec body () =
-      match (peek c).kind with
-      | K_end | K_eof -> ()
-      | _ ->
-          stmts := !stmts @ [ parse_stmt c ];
-          body ()
-    in
-    body ();
-    let end_tok =
-      expect c "'end'" (function K_end -> true | _ -> false)
-    in
-    ignore
-      (expect c "'.'" (function K_dot -> true | _ -> false) : token);
-    ignore
-      (expect c "end of input" (function K_eof -> true | _ -> false)
-        : token);
-    Ok
-      {
-        name;
-        uses;
-        plutus_major;
-        plutus_span;
-        params;
-        vars;
-        body = !stmts;
-        at =
-          span prog_tok.span.file prog_tok.span.start_p end_tok.span.end_p;
-      }
-  with Parse_failure err -> Error err
-
-let parse_program ~file (src : string) : (program, error) result =
-  match Ep_lex.tokenize ~file src with
-  | Error lex ->
-      Error { message = lex.message; at = lex.at }
-  | Ok tokens -> parse_program_tokens ~file tokens
-
-(* --- Unit source. --- *)
+(* --- LD-P2 type declarations (shared by unit sources and the
+   in-file type section). --- *)
 
 let rec parse_typename c =
   match (peek c).kind with
@@ -580,6 +544,220 @@ and parse_type_decl c =
             span name.at.file name.at.start_p semi.span.end_p;
         }
   | _ -> fail (peek c) "expected 'record', a subrange or 'array'"
+(* --- Program const/type sections (M2). --- *)
+
+let hex_bytes (s : string) : string option =
+  let n = String.length s in
+  if n <> 56 then None
+  else
+    let value c =
+      match c with
+      | '0' .. '9' -> Some (Char.code c - Char.code '0')
+      | 'a' .. 'f' -> Some (Char.code c - Char.code 'a' + 10)
+      | 'A' .. 'F' -> Some (Char.code c - Char.code 'A' + 10)
+      | _ -> None
+    in
+    let bytes = Bytes.create 28 in
+    let rec go i =
+      if i = 28 then Some (Bytes.to_string bytes)
+      else
+        match (value s.[2 * i], value s.[(2 * i) + 1]) with
+        | Some hi, Some lo ->
+            Bytes.set bytes i (Char.chr ((hi lsl 4) + lo));
+            go (i + 1)
+        | _ -> None
+    in
+    go 0
+
+let parse_const_value c : const_value =
+  match (peek c).kind with
+  | K_int _ ->
+      let value, at = read_int c "constant value" in
+      C_int { value; at }
+  | K_minus -> (
+      let minus = advance c in
+      match (peek c).kind with
+      | K_int _ ->
+          let value, int_at = read_int c "constant value" in
+          C_int
+            {
+              value = Z.neg value;
+              at = span minus.span.file minus.span.start_p int_at.end_p;
+            }
+      | _ -> fail (peek c) "expected an integer after '-'")
+  | K_ident _ ->
+      let name = read_ident c "constructor name" in
+      (match (peek c).kind with
+      | K_lparen -> ignore (advance c)
+      | _ ->
+          fail (peek c)
+            "expected PaymentKeyHash('<56 hex digits>') as the constant value");
+      let hex, hex_at =
+        match (peek c).kind with
+        | K_string s -> (s, (advance c).span)
+        | _ -> fail (peek c) "expected a quoted hex string"
+      in
+      (match (peek c).kind with
+      | K_rparen -> ignore (advance c)
+      | _ -> fail (peek c) "expected ')' after the hex string");
+      if not (String.equal (String.lowercase_ascii name.text) "paymentkeyhash")
+      then
+        fail (peek c)
+          (Printf.sprintf
+             "unknown identity constructor '%s': the locked surface knows \
+              PaymentKeyHash('<56 hex digits>')"
+             name.text)
+      else (
+        match hex_bytes hex with
+        | None ->
+            raise
+              (Parse_failure
+                 {
+                   message =
+                     "PaymentKeyHash needs exactly 56 hexadecimal digits";
+                   at = hex_at;
+                 })
+        | Some bytes -> C_pkh { bytes; at = hex_at })
+  | _ ->
+      fail (peek c)
+        "expected a constant value (an integer or \
+         PaymentKeyHash('<56 hex digits>'))"
+
+let parse_const_decl c : const_decl =
+  let name = read_ident c "constant name" in
+  (match (peek c).kind with
+  | K_colon -> ignore (advance c)
+  | _ -> fail (peek c) "expected ':' after the constant name");
+  let typ = read_dotted c "constant type" in
+  (match (peek c).kind with
+  | K_eq -> ignore (advance c)
+  | _ -> fail (peek c) "expected '=' after the constant type");
+  let value = parse_const_value c in
+  let semi = expect c "';'" (function K_semi -> true | _ -> false) in
+  {
+    const_name = name;
+    const_type = typ;
+    const_value = value;
+    at = span name.at.file name.at.start_p semi.span.end_p;
+  }
+
+let parse_program_sections c =
+  let consts = ref [] in
+  let types = ref [] in
+  let vars = ref [] in
+  let seen_const = ref false in
+  let seen_type = ref false in
+  let seen_var = ref false in
+  let rec loop () =
+    match (peek c).kind with
+    | K_const ->
+        if !seen_const then fail (peek c) "duplicate 'const' section";
+        seen_const := true;
+        ignore (advance c);
+        let rec decls () =
+          match (peek c).kind with
+          | K_ident _ ->
+              consts := !consts @ [ parse_const_decl c ];
+              decls ()
+          | _ -> ()
+        in
+        decls ();
+        loop ()
+    | K_type ->
+        if !seen_type then fail (peek c) "duplicate 'type' section";
+        seen_type := true;
+        ignore (advance c);
+        let rec decls () =
+          match (peek c).kind with
+          | K_ident _ ->
+              types := !types @ [ parse_type_decl c ];
+              decls ()
+          | _ -> ()
+        in
+        decls ();
+        loop ()
+    | K_var ->
+        if !seen_var then fail (peek c) "duplicate 'var' section";
+        seen_var := true;
+        ignore (advance c);
+        let rec decls () =
+          match (peek c).kind with
+          | K_ident _ ->
+              let name = read_ident c "variable name" in
+              (match (peek c).kind with
+              | K_colon -> ignore (advance c)
+              | _ -> fail (peek c) "expected ':' after the variable name");
+              let typ = read_dotted c "variable type" in
+              ignore
+                (expect c "';'" (function K_semi -> true | _ -> false)
+                  : token);
+              vars := !vars @ [ { var_name = name; var_type = typ } ];
+              decls ()
+          | _ -> ()
+        in
+        decls ();
+        loop ()
+    | _ -> ()
+  in
+  loop ();
+  (!consts, !types, !vars)
+
+let parse_program_tokens ~file:_ (tokens : token list) :
+    (program, error) result =
+  let c = cursor_of tokens in
+  try
+    let prog_tok =
+      expect c "'program'" (function K_program -> true | _ -> false)
+    in
+    let name = read_ident c "program name" in
+    ignore
+      (expect c "';'" (function K_semi -> true | _ -> false) : token);
+    let uses = parse_uses c in
+    let plutus_major, plutus_span = parse_plutus c in
+    let params = parse_params c in
+    let consts, types, vars = parse_program_sections c in
+    (match (peek c).kind with
+    | K_begin -> ignore (advance c)
+    | _ -> fail (peek c) "expected 'begin'");
+    let stmts = ref [] in
+    let rec body () =
+      match (peek c).kind with
+      | K_end | K_eof -> ()
+      | _ ->
+          stmts := !stmts @ [ parse_stmt c ];
+          body ()
+    in
+    body ();
+    let end_tok =
+      expect c "'end'" (function K_end -> true | _ -> false)
+    in
+    ignore
+      (expect c "'.'" (function K_dot -> true | _ -> false) : token);
+    ignore
+      (expect c "end of input" (function K_eof -> true | _ -> false)
+        : token);
+    Ok
+      {
+        name;
+        uses;
+        plutus_major;
+        plutus_span;
+        params;
+        consts;
+        types;
+        vars;
+        body = !stmts;
+        at =
+          span prog_tok.span.file prog_tok.span.start_p end_tok.span.end_p;
+      }
+  with Parse_failure err -> Error err
+
+let parse_program ~file (src : string) : (program, error) result =
+  match Ep_lex.tokenize ~file src with
+  | Error lex ->
+      Error { message = lex.message; at = lex.at }
+  | Ok tokens -> parse_program_tokens ~file tokens
+
 
 let parse_unit ~file (src : string) : (unit_source, error) result =
   match Ep_lex.tokenize ~file src with

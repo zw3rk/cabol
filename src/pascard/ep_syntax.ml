@@ -37,44 +37,30 @@ type ident = { text : string; at : span }
 type dotted = { segments : string list; at : span }
 (** [PlutusV3.SpendingScript]: head unit, then member segments. *)
 
-type program = {
-  name : ident;
-  uses : ident list;
-  plutus_major : int;
-  plutus_span : span;
-  params : (ident * dotted) option;
-  vars : var_decl list;
-  body : stmt list;
+(* Sequential definitions, leaves first: nothing here is mutually
+   recursive, and a single [and]-group would trip warning 30 (several
+   types share the [at] label). Cross-group shadowing keeps every use
+   site unambiguous. *)
+
+type const_value =
+  | C_int of { value : Z.t; at : span }
+  | C_pkh of { bytes : string; at : span }
+
+type const_decl = {
+  const_name : ident;
+  const_type : dotted;
+  const_value : const_value;
   at : span;
 }
 
-and var_decl = { var_name : ident; var_type : dotted }
+type var_decl = { var_name : ident; var_type : dotted }
 
-and stmt =
-  | Assign of {
-      target : ident;
-      subject : ident;
-      selector : ident;
-      as_type : dotted;
-      at : span;
-    }
-  | Require of { name : ident; args : expr list; at : span }
-  | Accept of span
+type type_expr =
+  | Nominal of dotted
+  | Inline_subrange of { lower : Z.t; upper : Z.t; at : span }
+  | T_array of { index : ident; element : type_expr; at : span }
 
-and expr =
-  | Path of { root : ident; selectors : ident list; at : span }
-  | Int of { value : Z.t; at : span }
-  | Call of { name : ident; args : expr list; at : span }
-
-(* Unit source (.pasunit): one LD-P2 type section under a provisional
-   wrapper (see [Ep_units]). *)
-type unit_source = {
-  unit_name : ident;
-  type_decls : type_decl list;
-  at : span;
-}
-
-and type_decl =
+type type_decl =
   | Record of { name : ident; fields : (ident * type_expr) list }
   | Subrange of { name : ident; lower : Z.t; upper : Z.t; at : span }
   | Array of {
@@ -84,7 +70,46 @@ and type_decl =
       at : span;
     }
 
-and type_expr =
-  | Nominal of dotted
-  | Inline_subrange of { lower : Z.t; upper : Z.t; at : span }
-  | T_array of { index : ident; element : type_expr; at : span }
+type expr =
+  | Path of { root : ident; selectors : ident list; at : span }
+  | Int of { value : Z.t; at : span }
+  | Call of { name : ident; args : expr list; at : span }
+
+type stmt =
+  | Assign of {
+      target : ident;
+      subject : ident;
+      selector : ident;
+      as_type : dotted;
+      at : span;
+    }
+  | Require of { name : ident; args : expr list; at : span }
+  | If of {
+      cond : expr;
+      then_branch : stmt;
+      else_branch : stmt option;
+      at : span;
+    }
+  | Reject of span
+  | Accept of span
+
+type program = {
+  name : ident;
+  uses : ident list;
+  plutus_major : int;
+  plutus_span : span;
+  params : (ident * dotted) option;
+  consts : const_decl list;
+  types : type_decl list;
+  vars : var_decl list;
+  body : stmt list;
+  at : span;
+}
+
+(* Unit source (.pasunit): one LD-P2 type section under a provisional
+   wrapper (see [Ep_units]). *)
+type unit_source = {
+  unit_name : ident;
+  type_decls : type_decl list;
+  at : span;
+}

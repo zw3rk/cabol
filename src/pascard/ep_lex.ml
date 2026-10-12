@@ -9,7 +9,7 @@ open Ep_syntax
 
 type kind =
   | K_program | K_uses | K_plutus | K_params | K_var | K_begin | K_end
-  | K_require | K_accept | K_as | K_type | K_record | K_array | K_of
+  | K_require | K_accept | K_reject | K_as | K_type | K_record | K_array | K_of
   | K_const | K_if | K_then | K_else | K_and | K_or | K_not | K_function
   | K_procedure | K_unit | K_interface | K_implementation | K_purpose
   | K_with | K_do
@@ -31,7 +31,7 @@ let keywords =
   [
     ("program", K_program); ("uses", K_uses); ("plutus", K_plutus);
     ("params", K_params); ("var", K_var); ("begin", K_begin);
-    ("end", K_end); ("require", K_require); ("accept", K_accept);
+    ("end", K_end); ("require", K_require); ("accept", K_accept); ("reject", K_reject);
     ("as", K_as); ("type", K_type); ("record", K_record);
     ("array", K_array); ("of", K_of); ("const", K_const); ("if", K_if);
     ("then", K_then); ("else", K_else); ("and", K_and); ("or", K_or);
@@ -50,7 +50,7 @@ let is_alnum c = is_alpha c || is_digit c
 let kind_name = function
   | K_program -> "'program'" | K_uses -> "'uses'" | K_plutus -> "'plutus'"
   | K_params -> "'params'" | K_var -> "'var'" | K_begin -> "'begin'"
-  | K_end -> "'end'" | K_require -> "'require'" | K_accept -> "'accept'"
+  | K_end -> "'end'" | K_require -> "'require'" | K_accept -> "'accept'" | K_reject -> "'reject'"
   | K_as -> "'as'" | K_type -> "'type'" | K_record -> "'record'"
   | K_array -> "'array'" | K_of -> "'of'" | K_const -> "'const'"
   | K_if -> "'if'" | K_then -> "'then'" | K_else -> "'else'"
