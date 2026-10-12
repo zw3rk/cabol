@@ -45,9 +45,14 @@ let client_source =
    the pin again (Ep_types joins; Ep_check shrinks below budget).
    EP-PASCARD fix-up re-pin: Ep_units_text (generated unit text) joins the
    wrapped inventory and Product_compile gains Parsed_locked; no public
-   signature or installed inventory change. *)
-let lower_cmi_digest = "909d0aa1b0f6eeecd7720c52918f5ecd"
-let pascard_cmi_digest = "64bd4e34bccd4286607d28cea592d625"
+   signature or installed inventory change.
+   EP-PASCARD state-machine deletion re-pin: the two locked-only Ast
+   constructors Cardano_signed_by_datum_ref / Cardano_validity_datum_ref
+   leave the Ast signature (nothing builds them once the Menhir locked
+   productions are gone), so Lower and Pascard move; Surface_bridge does
+   not. *)
+let lower_cmi_digest = "d4bb3cdf3ca2d721b53a544d7800bfea"
+let pascard_cmi_digest = "c0c747e3046d35bbf825ed6319e8d30e"
 let surface_bridge_cmi_digest = "1ee86a405ae89aa0aed19bd6d743b019"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
