@@ -146,8 +146,9 @@
    infinite/malformed bounds reject on access — KRD-06/KRD-09). *)
 
 (** Route entry (M2 split): the pipeline lives in Locked_lex,
-    Locked_parse, Locked_check, Locked_emit and Locked_decode; this
-    module keeps the route overview above and the entry points. *)
+    Locked_parse, Locked_check, Locked_resolve, Locked_program, Locked_emit
+    and Locked_decode; this module keeps the route overview above and the
+    entry points. *)
 open Locked_ast
 
 (** Re-exported ownership gate (see Locked_parse). *)
@@ -174,7 +175,7 @@ let compile ?(output_file : string option) ~(path : string) (src : string) :
       | Error (span, message) -> refuse code_parse span message
       | Ok prog ->
           let checked =
-            Locked_check.check_program ~dir:(Filename.dirname path) prog
+            Locked_program.check_program ~dir:(Filename.dirname path) prog
           in
           let outcome = Locked_decode.build_policy ~path ~source:src checked in
           match outcome.Compile.artifacts with
