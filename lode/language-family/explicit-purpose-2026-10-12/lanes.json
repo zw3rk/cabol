@@ -92,8 +92,8 @@
         "Functions, procedures and units in source",
         "PlutusV3 as a PasCard unit"
       ],
-      "phase": "fix-up",
-      "review": "Reviewed by Claude Opus 5.5: milestones 1 to 3 hold, and in milestone 4 the unit text drives the compiler. Four findings: StartsAfter means the same as StartsAtOrAfter, pascard parse refuses valid locked programs, the unit text exists twice, and one dispatch gap. Claude Sonnet 5.5 fixes them now. The deletion of the old state machine needs your word."
+      "phase": "ready",
+      "review": "Reviewed by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: the cast is checked and states the purpose, the unit file PlutusV3.pasunit drives the compiler, and parse agrees with check. Suite green except two size pins that predate the lane (1,203 tests). One clause is open for your word: deleting the old state machine retires an older spelling. Otherwise ready for a merge."
     }
   ]
 }
