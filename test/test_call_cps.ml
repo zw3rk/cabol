@@ -12015,6 +12015,566 @@ let test_co_lock_form_emits_source_map _ =
           | None ->
               assert_failure "emit_source_map produced no source_map_v3")
 
+(* ------------------------------------------------------------------ *)
+(* XC lane (R3 wave 2): the CERTIFYING / VOTING / PROPOSING purpose    *)
+(* boundaries, value-level.                                            *)
+(*                                                                     *)
+(* The boundary carrier at the XC base: the V3 preamble's              *)
+(* with_scriptinfo arms bind CURRENT-CERTIFICATE / CURRENT-CERT-INDEX, *)
+(* CURRENT-VOTER, CURRENT-PROPOSAL / CURRENT-PROPOSAL-INDEX only after *)
+(* the fail-closed S-02A tag / exact-arity / integer-roundtrip gates   *)
+(* (transform.ml with_scriptinfo); the bare names are per-purpose      *)
+(* compile-gated in the identifier funnel (the R3 minting wave's       *)
+(* require_scriptinfo_name_purpose); the value legs walk the bound     *)
+(* Data with the generic data-constr-tag / data-constr-field-{int,     *)
+(* bytes,data} family (lift_operand_to_data passes the preamble-bound  *)
+(* Data names through unwrapped) and compose with the I-C forms.       *)
+(*                                                                     *)
+(* These tests prove the policy legs on concrete V3 fixtures through   *)
+(* the full pipeline (parse → CPS → backend → reference CEK): accept   *)
+(* on the sanctioned shape, a distinct reject leg per policy case,     *)
+(* wrong-purpose runtime rejects at the S-02A tag gates, malformed     *)
+(* ScriptInfo rejects, the exact S-02A TError strings at CPS level,    *)
+(* and the per-purpose located compile diagnostics for the five        *)
+(* cert/vote/prop identity names under wrong purposes.                 *)
+(*                                                                     *)
+(* Wire shapes (only what is load-bearing for the fixtures):           *)
+(*   CertifyingScript = Constr 3 [I idx; TxCert]; TxCert register =    *)
+(*   Constr 0 [Credential], deregister = Constr 1 [Credential] (the    *)
+(*   repo-pinned genTxCert indices 0/1; tags ≥ 2 not load-bearing      *)
+(*   here). Voter: CommitteeVoter = Constr 0 [Credential], DRepVoter   *)
+(*   = Constr 1 [DRep], DRep always-abstain = Constr 1 [].             *)
+(*   ProposalProcedure = Constr 0 [I deposit; Credential; GovAction];  *)
+(*   only the action's tag index is pinned (2 = the treasury-          *)
+(*   withdrawals arm in the V3 enumeration).                           *)
+(* ------------------------------------------------------------------ *)
+
+let xc_txinfo = xr_txinfo ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
+
+let xc_ctx_data ~redeemer ~scriptinfo =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero, [ xc_txinfo; redeemer; scriptinfo ])
+
+let xc_certifying_si ~idx ~cert =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.of_int 3, [ xr_lovelace idx; cert ])
+
+let xc_voting_si voter =
+  Cabol_uplc.Uplc_ast.Constr (Z.of_int 4, [ voter ])
+
+let xc_proposing_si ~idx ~proc =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.of_int 5, [ xr_lovelace idx; proc ])
+
+let xc_cert_register cred =
+  Cabol_uplc.Uplc_ast.Constr (Z.zero, [ cred ])
+let xc_cert_deregister cred =
+  Cabol_uplc.Uplc_ast.Constr (Z.one, [ cred ])
+let xc_committee_voter cred =
+  Cabol_uplc.Uplc_ast.Constr (Z.zero, [ cred ])
+let xc_drep_voter drep =
+  Cabol_uplc.Uplc_ast.Constr (Z.one, [ drep ])
+let xc_drep_always_abstain = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
+let xc_proposal ~deposit ~action =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ xr_lovelace deposit; xr_pubkey_cred "proposer-return-addr"; action ])
+let xc_action_treasury =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.of_int 2, [ Cabol_uplc.Uplc_ast.Map [] ])
+let xc_action_no_confidence =
+  Cabol_uplc.Uplc_ast.Constr (Z.of_int 3, [])
+let xc_redeemer1 d =
+  Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ])
+let xc_redeemer0 = Cabol_uplc.Uplc_ast.Constr (Z.zero, [])
+
+(* The certifying policy: the certificate index must be the sanctioned
+   position (CURRENT-CERT-INDEX read bare), the certificate must be a
+   registration (Constr tag 0 via data-constr-tag), and its field-0
+   Credential must equal the redeemer-declared credential (the I-C
+   composition — the declared side rides the redeemer, FAM-2). *)
+let xc_cert_policy_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. XC-CERT-POLICY.
+SCRIPT-PURPOSE. CERTIFYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-CERT-INDEX PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CERT-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-CERT-CRED PIC X(200).
+77 WS-IS-EXPECTED PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 CERT-TRANSACTION.
+   10 FILLER PIC X(1).
+05 CERT-REDEEMER.
+   10 EXPECTED-CRED USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE CURRENT-CERT-INDEX TO WS-CERT-INDEX.
+        IF WS-CERT-INDEX IS NOT EQUAL TO 0
+           REJECT BECAUSE "certificate is not at the sanctioned index"
+        END-IF.
+        CALL "data-constr-tag"
+             USING CURRENT-CERTIFICATE
+             RETURNING WS-CERT-TAG.
+        IF WS-CERT-TAG IS NOT EQUAL TO 0
+           REJECT BECAUSE "only stake registrations are sanctioned"
+        END-IF.
+        CALL "data-constr-field-data"
+             USING CURRENT-CERTIFICATE 0
+             RETURNING WS-CERT-CRED.
+        CALL "script-credential-equals"
+             USING EXPECTED-CRED OF CERT-REDEEMER WS-CERT-CRED
+             RETURNING WS-IS-EXPECTED.
+        IF WS-IS-EXPECTED IS NOT EQUAL TO 1
+           REJECT BECAUSE "certificate key is not the declared credential"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT XC-CERT-POLICY.
+|}
+
+(* The voting policy: the voter must be a committee voter (tag 0) and
+   its field-0 Credential must equal the redeemer-declared committee
+   member. *)
+let xc_vote_policy_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. XC-VOTE-POLICY.
+SCRIPT-PURPOSE. VOTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-VOTER-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-VOTER-CRED PIC X(200).
+77 WS-IS-EXPECTED PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 VOTE-TRANSACTION.
+   10 FILLER PIC X(1).
+05 VOTE-REDEEMER.
+   10 EXPECTED-CRED USAGE DATA.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "data-constr-tag"
+             USING CURRENT-VOTER
+             RETURNING WS-VOTER-TAG.
+        IF WS-VOTER-TAG IS NOT EQUAL TO 0
+           REJECT BECAUSE "only committee voters are sanctioned"
+        END-IF.
+        CALL "data-constr-field-data"
+             USING CURRENT-VOTER 0
+             RETURNING WS-VOTER-CRED.
+        CALL "script-credential-equals"
+             USING EXPECTED-CRED OF VOTE-REDEEMER WS-VOTER-CRED
+             RETURNING WS-IS-EXPECTED.
+        IF WS-IS-EXPECTED IS NOT EQUAL TO 1
+           REJECT BECAUSE "voter is not the declared committee member"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT XC-VOTE-POLICY.
+|}
+
+(* The proposing policy: the proposal must sit at the sanctioned index
+   (CURRENT-PROPOSAL-INDEX read bare), carry a deposit at or above the
+   floor (field 0 via data-constr-field-int), and propose the
+   sanctioned governance action kind (field 2, tag-checked). *)
+let xc_prop_policy_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. XC-PROP-POLICY.
+SCRIPT-PURPOSE. PROPOSING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-PROP-INDEX PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-DEPOSIT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-ACTION-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-ACTION PIC X(200).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 PROP-TRANSACTION.
+   10 FILLER PIC X(1).
+05 PROP-REDEEMER.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE CURRENT-PROPOSAL-INDEX TO WS-PROP-INDEX.
+        IF WS-PROP-INDEX IS NOT EQUAL TO 0
+           REJECT BECAUSE "proposal is not at the sanctioned index"
+        END-IF.
+        CALL "data-constr-field-int"
+             USING CURRENT-PROPOSAL 0
+             RETURNING WS-DEPOSIT.
+        IF WS-DEPOSIT IS LESS THAN 1000000
+           REJECT BECAUSE "deposit below the policy floor"
+        END-IF.
+        CALL "data-constr-field-data"
+             USING CURRENT-PROPOSAL 2
+             RETURNING WS-ACTION.
+        CALL "data-constr-tag"
+             USING WS-ACTION
+             RETURNING WS-ACTION-TAG.
+        IF WS-ACTION-TAG IS NOT EQUAL TO 2
+           REJECT BECAUSE "only treasury withdrawals are sanctioned"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT XC-PROP-POLICY.
+|}
+
+(* (a) Certifying boundary on concrete fixtures: the sanctioned
+   registration at index 0 with the declared credential accepts; a
+   wrong index, a deregistration (tag 1), and a foreign key each
+   reject on their own policy leg. *)
+let test_xc_cert_policy_accepts_sanctioned_registration _ =
+  xr_expect_accept
+    ~label:"cert policy accepts the sanctioned registration"
+    xc_cert_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "certkeyhash"))
+       ~scriptinfo:(xc_certifying_si ~idx:0
+                      ~cert:(xc_cert_register
+                               (xr_pubkey_cred "certkeyhash"))))
+
+let test_xc_cert_policy_rejects_wrong_index _ =
+  xr_expect_reject
+    ~label:"cert policy rejects a foreign certificate index"
+    xc_cert_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "certkeyhash"))
+       ~scriptinfo:(xc_certifying_si ~idx:4
+                      ~cert:(xc_cert_register
+                               (xr_pubkey_cred "certkeyhash"))))
+
+let test_xc_cert_policy_rejects_deregistration _ =
+  (* Same index, same credential — only the certificate kind (tag 1
+     deregistration vs tag 0 registration) differs, so only the kind
+     leg can reject. *)
+  xr_expect_reject
+    ~label:"cert policy rejects a deregistration certificate"
+    xc_cert_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "certkeyhash"))
+       ~scriptinfo:(xc_certifying_si ~idx:0
+                      ~cert:(xc_cert_deregister
+                               (xr_pubkey_cred "certkeyhash"))))
+
+let test_xc_cert_policy_rejects_foreign_key _ =
+  (* Registration, right index — only the field-0 credential differs
+     from the redeemer-declared one. *)
+  xr_expect_reject
+    ~label:"cert policy rejects another certificate key"
+    xc_cert_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "certkeyhash"))
+       ~scriptinfo:(xc_certifying_si ~idx:0
+                      ~cert:(xc_cert_register
+                               (xr_pubkey_cred "otherkeyhash"))))
+
+(* (b) Voting boundary on concrete fixtures: the committee voter whose
+   credential matches the declared member accepts; a DRep voter (role
+   tag 1) and a foreign committee member reject on their own legs. *)
+let test_xc_vote_policy_accepts_declared_committee_member _ =
+  xr_expect_accept
+    ~label:"vote policy accepts the declared committee member"
+    xc_vote_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "voterkeyhash"))
+       ~scriptinfo:(xc_voting_si
+                      (xc_committee_voter
+                         (xr_pubkey_cred "voterkeyhash"))))
+
+let test_xc_vote_policy_rejects_drep_voter _ =
+  (* A DRep voter (always-abstain DRep payload) — the role-tag leg
+     rejects before the credential leg can run. *)
+  xr_expect_reject
+    ~label:"vote policy rejects a DRep voter"
+    xc_vote_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "voterkeyhash"))
+       ~scriptinfo:(xc_voting_si
+                      (xc_drep_voter xc_drep_always_abstain)))
+
+let test_xc_vote_policy_rejects_other_committee_member _ =
+  xr_expect_reject
+    ~label:"vote policy rejects a foreign committee member"
+    xc_vote_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "voterkeyhash"))
+       ~scriptinfo:(xc_voting_si
+                      (xc_committee_voter
+                         (xr_pubkey_cred "otherkeyhash"))))
+
+(* (c) Proposing boundary on concrete fixtures: the sanctioned
+   treasury-withdrawals proposal at index 0 with a floor-satisfying
+   deposit accepts; a below-floor deposit, a different action kind,
+   and a foreign proposal index each reject on their own legs. *)
+let test_xc_prop_policy_accepts_sanctioned_proposal _ =
+  xr_expect_accept
+    ~label:"prop policy accepts the sanctioned proposal"
+    xc_prop_policy_source
+    (xc_ctx_data ~redeemer:xc_redeemer0
+       ~scriptinfo:(xc_proposing_si ~idx:0
+                      ~proc:(xc_proposal ~deposit:2_000_000
+                               ~action:xc_action_treasury)))
+
+let test_xc_prop_policy_rejects_below_floor_deposit _ =
+  xr_expect_reject
+    ~label:"prop policy rejects a below-floor deposit"
+    xc_prop_policy_source
+    (xc_ctx_data ~redeemer:xc_redeemer0
+       ~scriptinfo:(xc_proposing_si ~idx:0
+                      ~proc:(xc_proposal ~deposit:999_999
+                               ~action:xc_action_treasury)))
+
+let test_xc_prop_policy_rejects_wrong_action _ =
+  (* Right index, floor-satisfying deposit — only the action tag
+     (NoConfidence instead of the sanctioned kind) differs. *)
+  xr_expect_reject
+    ~label:"prop policy rejects an unsanctioned action kind"
+    xc_prop_policy_source
+    (xc_ctx_data ~redeemer:xc_redeemer0
+       ~scriptinfo:(xc_proposing_si ~idx:0
+                      ~proc:(xc_proposal ~deposit:2_000_000
+                               ~action:xc_action_no_confidence)))
+
+let test_xc_prop_policy_rejects_wrong_index _ =
+  xr_expect_reject
+    ~label:"prop policy rejects a foreign proposal index"
+    xc_prop_policy_source
+    (xc_ctx_data ~redeemer:xc_redeemer0
+       ~scriptinfo:(xc_proposing_si ~idx:4
+                      ~proc:(xc_proposal ~deposit:2_000_000
+                               ~action:xc_action_treasury)))
+
+(* (d) Wrong-purpose runtime law: each policy program run against a
+    sibling purpose's ScriptInfo fails closed at the preamble's S-02A
+    tag gate before any policy leg runs (the CEK sees the lowered
+    error — the reason string is pinned at CPS level below, the
+    I-C/T-C convention). *)
+let test_xc_cert_program_on_spending_fixture_rejects _ =
+  xr_expect_reject
+    ~label:"certifying program on spending fixture"
+    xc_cert_policy_source xr_spending_ctx
+
+let test_xc_vote_program_on_certifying_fixture_rejects _ =
+  xr_expect_reject
+    ~label:"voting program on certifying fixture"
+    xc_vote_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "voterkeyhash"))
+       ~scriptinfo:(xc_certifying_si ~idx:0
+                      ~cert:(xc_cert_register
+                               (xr_pubkey_cred "certkeyhash"))))
+
+let test_xc_prop_program_on_voting_fixture_rejects _ =
+  xr_expect_reject
+    ~label:"proposing program on voting fixture"
+    xc_prop_policy_source
+    (xc_ctx_data ~redeemer:xc_redeemer0
+       ~scriptinfo:(xc_voting_si
+                      (xc_committee_voter
+                         (xr_pubkey_cred "voterkeyhash"))))
+
+(* (e) Malformed ScriptInfo fail-closed (one shape per purpose here;
+   the full short/long/wrong-tag/wrong-primitive matrix for all six
+   purposes lives in test_v3_preamble.ml). *)
+let test_xc_cert_si_short_fields_reject _ =
+  xr_expect_reject
+    ~label:"certifying ScriptInfo arity 1"
+    xc_cert_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "certkeyhash"))
+       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr
+                      (Z.of_int 3, [ xr_lovelace 0 ])))
+
+let test_xc_cert_si_non_integer_index_reject _ =
+  xr_expect_reject
+    ~label:"certifying ScriptInfo bytestring index"
+    xc_cert_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "certkeyhash"))
+       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr
+                      (Z.of_int 3,
+                       [ Cabol_uplc.Uplc_ast.B
+                           (Bytes.of_string "not-an-index");
+                         xc_cert_register
+                           (xr_pubkey_cred "certkeyhash") ])))
+
+let test_xc_vote_si_empty_fields_reject _ =
+  xr_expect_reject
+    ~label:"voting ScriptInfo arity 0"
+    xc_vote_policy_source
+    (xc_ctx_data
+       ~redeemer:(xc_redeemer1 (xr_pubkey_cred "voterkeyhash"))
+       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.of_int 4, [])))
+
+let test_xc_prop_si_long_fields_reject _ =
+  xr_expect_reject
+    ~label:"proposing ScriptInfo arity 3"
+    xc_prop_policy_source
+    (xc_ctx_data ~redeemer:xc_redeemer0
+       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr
+                      (Z.of_int 5,
+                       [ xr_lovelace 0;
+                         xc_proposal ~deposit:2_000_000
+                           ~action:xc_action_treasury;
+                         Cabol_uplc.Uplc_ast.Constr (Z.zero, []) ])))
+
+let test_xc_prop_si_non_integer_index_reject _ =
+  xr_expect_reject
+    ~label:"proposing ScriptInfo bytestring index"
+    xc_prop_policy_source
+    (xc_ctx_data ~redeemer:xc_redeemer0
+       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr
+                      (Z.of_int 5,
+                       [ Cabol_uplc.Uplc_ast.B
+                           (Bytes.of_string "not-an-index");
+                         xc_proposal ~deposit:2_000_000
+                           ~action:xc_action_treasury ])))
+
+(* (f) The S-02A gate strings for the three arms, pinned at CPS level
+   (the backend lowers TErrors to bare UPLC error, so the CEK cannot
+   carry them — the MC lane's convention). *)
+let xc_s02a_terror_strings source =
+  match Parse.parse_string ~filename:"xc_s02a.cabol" source with
+  | Error err ->
+      assert_failure (Printf.sprintf "parse %s" (Parse.format_error err))
+  | Ok prog -> (Transform.transform_program prog).body
+
+let test_xc_preamble_s02a_terror_strings _ =
+  let cert_cps = xc_s02a_terror_strings xc_cert_policy_source in
+  assert_bool "expected the Certifying tag gate TError"
+    (vc_contains_terror "S-02A: invalid Certifying ScriptInfo tag"
+       cert_cps);
+  assert_bool "expected the Certifying arity gate TError"
+    (vc_contains_terror "S-02A: invalid Certifying ScriptInfo arity"
+       cert_cps);
+  assert_bool "expected the Certifying index roundtrip gate TError"
+    (vc_contains_terror
+       "S-02A: invalid Certifying certificate index payload" cert_cps);
+  let vote_cps = xc_s02a_terror_strings xc_vote_policy_source in
+  assert_bool "expected the Voting tag gate TError"
+    (vc_contains_terror "S-02A: invalid Voting ScriptInfo tag" vote_cps);
+  assert_bool "expected the Voting arity gate TError"
+    (vc_contains_terror "S-02A: invalid Voting ScriptInfo arity"
+       vote_cps);
+  let prop_cps = xc_s02a_terror_strings xc_prop_policy_source in
+  assert_bool "expected the Proposing tag gate TError"
+    (vc_contains_terror "S-02A: invalid Proposing ScriptInfo tag"
+       prop_cps);
+  assert_bool "expected the Proposing arity gate TError"
+    (vc_contains_terror "S-02A: invalid Proposing ScriptInfo arity"
+       prop_cps);
+  assert_bool "expected the Proposing index roundtrip gate TError"
+    (vc_contains_terror
+       "S-02A: invalid Proposing proposal index payload" prop_cps)
+
+(* (g) Per-purpose located compile diagnostics: each of the five
+   cert/vote/prop identity names under a declared purpose that does
+   not bind it is a located reject at the referencing statement,
+   naming the owning purpose — never a substitution, never the old
+   mislabeled "[BE-CPS-WF] Free variable" backend failure. The MOVE
+   result is never read, so this also pins the dead-code leg (the
+   spelling is the violation; liveness is irrelevant). *)
+let xc_wrong_purpose_program ~purpose ~name =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-xc-family-gate.
+SCRIPT-PURPOSE. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC X(200).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE %s TO WS-A.
+        ACCEPT.
+
+END CONTRACT test-xc-family-gate.
+|} purpose name
+
+let test_xc_cert_names_wrong_purpose_located _ =
+  List.iter
+    (fun purpose ->
+       List.iter
+         (fun (name, desc) ->
+            vc_expect_located_error
+              (Printf.sprintf
+                 "%s requires SCRIPT-PURPOSE. CERTIFYING. (the %s exists \
+                  only in Certifying ScriptInfo); %s ScriptInfo carries \
+                  no %s"
+                 name desc purpose desc)
+              16 8
+              (xc_wrong_purpose_program ~purpose ~name))
+         [ ("CURRENT-CERTIFICATE", "governed certificate");
+           ("CURRENT-CERT-INDEX", "certificate index") ])
+    [ "SPENDING"; "MINTING"; "REWARDING"; "VOTING"; "PROPOSING" ]
+
+let test_xc_voter_name_wrong_purpose_located _ =
+  List.iter
+    (fun purpose ->
+       vc_expect_located_error
+         (Printf.sprintf
+            "CURRENT-VOTER requires SCRIPT-PURPOSE. VOTING. (the voter \
+             exists only in Voting ScriptInfo); %s ScriptInfo carries \
+             no voter"
+            purpose)
+         16 8
+         (xc_wrong_purpose_program
+            ~purpose ~name:"CURRENT-VOTER"))
+    [ "SPENDING"; "MINTING"; "REWARDING"; "CERTIFYING"; "PROPOSING" ]
+
+let test_xc_proposal_names_wrong_purpose_located _ =
+  List.iter
+    (fun purpose ->
+       List.iter
+         (fun (name, desc) ->
+            vc_expect_located_error
+              (Printf.sprintf
+                 "%s requires SCRIPT-PURPOSE. PROPOSING. (the %s exists \
+                  only in Proposing ScriptInfo); %s ScriptInfo carries \
+                  no %s"
+                 name desc purpose desc)
+              16 8
+              (xc_wrong_purpose_program ~purpose ~name))
+         [ ("CURRENT-PROPOSAL", "governance proposal");
+           ("CURRENT-PROPOSAL-INDEX", "proposal index") ])
+    [ "SPENDING"; "MINTING"; "REWARDING"; "VOTING"; "CERTIFYING" ]
+
+(* (h) Over-gate guard: the gate must not fire for the owning purpose
+   — each policy program compiles through the full backend (their CEK
+   accepts above are the stronger end-to-end form of the same guard). *)
+let test_xc_own_purpose_policies_still_compile _ =
+  vc_expect_compiles ~label:"xc-cert-policy" xc_cert_policy_source;
+  vc_expect_compiles ~label:"xc-vote-policy" xc_vote_policy_source;
+  vc_expect_compiles ~label:"xc-prop-policy" xc_prop_policy_source
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -12432,6 +12992,54 @@ let suite =
       test_mcm_scriptinfo_family_gate_located;
     "test_mcm_gate_own_purpose_still_compiles" >::
       test_mcm_gate_own_purpose_still_compiles;
+    "test_xc_cert_policy_accepts_sanctioned_registration" >::
+      test_xc_cert_policy_accepts_sanctioned_registration;
+    "test_xc_cert_policy_rejects_wrong_index" >::
+      test_xc_cert_policy_rejects_wrong_index;
+    "test_xc_cert_policy_rejects_deregistration" >::
+      test_xc_cert_policy_rejects_deregistration;
+    "test_xc_cert_policy_rejects_foreign_key" >::
+      test_xc_cert_policy_rejects_foreign_key;
+    "test_xc_vote_policy_accepts_declared_committee_member" >::
+      test_xc_vote_policy_accepts_declared_committee_member;
+    "test_xc_vote_policy_rejects_drep_voter" >::
+      test_xc_vote_policy_rejects_drep_voter;
+    "test_xc_vote_policy_rejects_other_committee_member" >::
+      test_xc_vote_policy_rejects_other_committee_member;
+    "test_xc_prop_policy_accepts_sanctioned_proposal" >::
+      test_xc_prop_policy_accepts_sanctioned_proposal;
+    "test_xc_prop_policy_rejects_below_floor_deposit" >::
+      test_xc_prop_policy_rejects_below_floor_deposit;
+    "test_xc_prop_policy_rejects_wrong_action" >::
+      test_xc_prop_policy_rejects_wrong_action;
+    "test_xc_prop_policy_rejects_wrong_index" >::
+      test_xc_prop_policy_rejects_wrong_index;
+    "test_xc_cert_program_on_spending_fixture_rejects" >::
+      test_xc_cert_program_on_spending_fixture_rejects;
+    "test_xc_vote_program_on_certifying_fixture_rejects" >::
+      test_xc_vote_program_on_certifying_fixture_rejects;
+    "test_xc_prop_program_on_voting_fixture_rejects" >::
+      test_xc_prop_program_on_voting_fixture_rejects;
+    "test_xc_cert_si_short_fields_reject" >::
+      test_xc_cert_si_short_fields_reject;
+    "test_xc_cert_si_non_integer_index_reject" >::
+      test_xc_cert_si_non_integer_index_reject;
+    "test_xc_vote_si_empty_fields_reject" >::
+      test_xc_vote_si_empty_fields_reject;
+    "test_xc_prop_si_long_fields_reject" >::
+      test_xc_prop_si_long_fields_reject;
+    "test_xc_prop_si_non_integer_index_reject" >::
+      test_xc_prop_si_non_integer_index_reject;
+    "test_xc_preamble_s02a_terror_strings" >::
+      test_xc_preamble_s02a_terror_strings;
+    "test_xc_cert_names_wrong_purpose_located" >::
+      test_xc_cert_names_wrong_purpose_located;
+    "test_xc_voter_name_wrong_purpose_located" >::
+      test_xc_voter_name_wrong_purpose_located;
+    "test_xc_proposal_names_wrong_purpose_located" >::
+      test_xc_proposal_names_wrong_purpose_located;
+    "test_xc_own_purpose_policies_still_compile" >::
+      test_xc_own_purpose_policies_still_compile;
   ]
 
 let () =
