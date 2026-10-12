@@ -744,7 +744,7 @@ let with_withdrawals pairs ctx =
       let fields =
         List.mapi
           (fun index field ->
-            if index = P.TxInfo.withdrawals then U.Map pairs else field)
+            if index = P.TxInfo.wdrl then U.Map pairs else field)
           fields
       in
       U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ])

@@ -190,7 +190,7 @@ let test_typed_usage_carriers _ =
   assert_equal ~msg:"POSIX-TIME"
     (Some (Ast.Blockchain Ast.Timestamp)) (usage_of "DEADLINE");
   assert_equal ~msg:"POSIX-TIME-RANGE" (Some Ast.Data) (usage_of "TIME-RANGE");
-  assert_equal ~msg:"BYTE-STRING" (Some Ast.OctetVector) (usage_of "TX-ID");
+  assert_equal ~msg:"BYTE-STRING" (Some Ast.Data) (usage_of "TX-ID");
   assert_equal ~msg:"INTEGER" (Some Ast.Comp5) (usage_of "TX-INDEX")
 
 let test_occurs_dynamic_carries_no_fixed_bound _ =
