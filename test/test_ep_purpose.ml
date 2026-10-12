@@ -1261,6 +1261,50 @@ let test_c3_child_i_is_field_i _ =
   assert_accept ~label:"datum-second, ref tag 1 unchecked" datum_second
     (with_ref (retag 1))
 
+(** C-5: with no purpose there is no context, so the raw argument
+    [ctx] and the preamble's [v3...] names are not readable unless the
+    program declares an item of that name. *)
+let r1_raw_read_src name =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R1-RAW.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
+PROCEDURE DIVISION.
+MAIN.
+    CALL "data-constr-tag" USING %s RETURNING WS-N.
+    IF WS-N IS EQUAL TO 0
+        ACCEPT
+    ELSE
+        REJECT BECAUSE "NOT ZERO"
+    END-IF.
+END CONTRACT R1-RAW.
+|}
+    name
+
+let test_c5_r1_raw_argument_unreadable _ =
+  List.iter
+    (fun name ->
+      assert_cli_rejected ~label:("r1 raw " ^ name) ~needle:"(R1"
+        (r1_raw_read_src name))
+    [ "ctx"; "CTX"; "v3txInfo"; "V3TXINFO"; "v3redeemer"; "v3datum";
+      "v3_scriptInfo" ]
+
+let test_c5_r1_declared_item_is_readable _ =
+  (* A declared item owns its name even when it spells [ctx]. *)
+  let src =
+    replace_all (r1_raw_read_src "WS-N")
+      "01 WS-N PIC S9(18) USAGE COMP-5 VALUE 0."
+      "01 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.\n\
+       01 CTX PIC S9(18) USAGE COMP-5 VALUE 0."
+  in
+  let src = replace_all src "USING WS-N" "USING CTX" in
+  ignore (compile_cli ~label:"r1 declared ctx" src)
+
 let suite =
   "EP-CABOL purpose"
   >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
@@ -1298,6 +1342,8 @@ let suite =
          "c2-untagged-payload-read" >:: test_c2_untagged_payload_read;
          "c3-child-count-is-arity" >:: test_c3_child_count_is_arity;
          "c3-child-i-is-field-i" >:: test_c3_child_i_is_field_i;
+         "c5-r1-raw-argument-unreadable" >:: test_c5_r1_raw_argument_unreadable;
+         "c5-r1-declared-item-readable" >:: test_c5_r1_declared_item_is_readable;
          "c4-malformed-nothing" >:: test_c4_malformed_nothing_rejects;
          "c1-qualified-leaf-reads" >:: test_c1_qualified_leaf_reads;
          "c1-unresolved-qualification" >::

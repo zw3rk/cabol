@@ -370,6 +370,11 @@ let r1_ledger_shaped_name id =
   want = "TX-INFO" || want = "TXINFO" || want = "REDEEMER"
   || want = "SCRIPT-INFO" || want = "SCRIPT-CONTEXT"
   || String.ends_with ~suffix:"-INFO" want
+  (* C-5: the raw argument is the lambda parameter [ctx], and the
+     preamble binds its pieces under [v3...] names. With no purpose
+     there is no context, so a declared item is the only way to own
+     these names. *)
+  || want = "CTX" || String.starts_with ~prefix:"V3" want
 
 (** M2 R1: a resolved LINKAGE read under R1 is a located error. *)
 let r1_reject_linkage_read ctx what =
