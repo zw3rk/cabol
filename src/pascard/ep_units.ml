@@ -31,9 +31,71 @@ let vesting_datum_v1_source =
 
 let vesting_datum_v1_filename = "src/pascard/lib/VestingDatumV1.pasunit"
 
-(* M4 s3-b fills the embedded PlutusV3 bytes; s3-a pins the file's
-   spellings while the bytes are still red. *)
-let plutus_v3_source = ""
+(* Byte copy of [src/pascard/lib/PlutusV3.pasunit]. *)
+let plutus_v3_source =
+  "unit PlutusV3;\n\
+  interface\n\
+  type\n\
+  \  TxOutRef = record constr 0\n\
+  \    id: Bytes;\n\
+  \    idx: Integer;\n\
+  \  end;\n\
+  \  DatumOption = variant\n\
+  \    case Nothing: constr 1 ();\n\
+  \    case Just: constr 0 (payload: Data);\n\
+  \  end;\n\
+  \  Closure = variant\n\
+  \    case Open: constr 0 ();\n\
+  \    case Closed: constr 1 ();\n\
+  \  end;\n\
+  \  Extended = variant\n\
+  \    case NegInf: constr 0 ();\n\
+  \    case Finite: constr 1 (t: PosixTime);\n\
+  \    case PosInf: constr 2 ();\n\
+  \  end;\n\
+  \  Bound = record constr 0\n\
+  \    point: Extended;\n\
+  \    closure: Closure;\n\
+  \  end;\n\
+  \  ValidityRange = record constr 0\n\
+  \    lower: Bound;\n\
+  \    upper: Bound;\n\
+  \  end;\n\
+  \  TxInfo = record constr 0\n\
+  \    inputs: Data;\n\
+  \    referenceInputs: Data;\n\
+  \    outputs: Data;\n\
+  \    fee: Data;\n\
+  \    mint: Data;\n\
+  \    certificates: Data;\n\
+  \    withdrawals: Data;\n\
+  \    validity: ValidityRange;\n\
+  \    signatories: list of PaymentKeyHash;\n\
+  \    redeemers: Data;\n\
+  \    datums: Data;\n\
+  \    txId: Data;\n\
+  \    votes: Data;\n\
+  \    proposalProcedures: Data;\n\
+  \    currentTreasuryAmount: Data;\n\
+  \    treasuryDonation: Data;\n\
+  \  end;\n\
+  \  ScriptInfo = variant\n\
+  \    case MintingScript: constr 0 (policy: Bytes);\n\
+  \    case SpendingScript: constr 1 (outRef: TxOutRef; datum: DatumOption);\n\
+  \    case RewardingScript: constr 2 (credential: Data);\n\
+  \    case CertifyingScript: constr 3 (index: Data; certificate: Data);\n\
+  \    case VotingScript: constr 4 (voter: Data);\n\
+  \    case ProposingScript: constr 5 (index: Data; proposal: Data);\n\
+  \  end;\n\
+  \  ScriptContext = record constr 0\n\
+  \    txInfo: TxInfo;\n\
+  \    redeemer: Data;\n\
+  \    scriptInfo: ScriptInfo;\n\
+  \  end;\n\
+  function SignedBy(tx: TxInfo; key: PaymentKeyHash): Boolean; primitive signatories_member(signatories);\n\
+  function StartsAtOrAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower(validity, Closed);\n\
+  implementation\n\
+  end.\n"
 
 let plutus_v3_filename = "src/pascard/lib/PlutusV3.pasunit"
 
@@ -453,9 +515,10 @@ let load_embedded_vesting_datum () : (unit_env, error) result =
   | Error e -> Error { message = e.message; at = e.at }
   | Ok u -> env_of_unit_source u
 
-(* M4 s3-b implements the PlutusV3 loader; s3-a pins its shape red. *)
 let load_embedded_plutus_v3 () : (unit_env, error) result =
-  failwith "M4 s3-b implements the PlutusV3 loader"
+  match Ep_parse.parse_unit ~file:"<embedded-PlutusV3>" plutus_v3_source with
+  | Error e -> Error { message = e.message; at = e.at }
+  | Ok u -> env_of_unit_source u
 
 let find_record (env : unit_env) name =
   List.find_opt
