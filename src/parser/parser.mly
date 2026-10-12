@@ -155,15 +155,42 @@ let reject_zk_occurs name storage_kind count startpos endpos =
 let qr_source_levels : (data_description, int) Hashtbl.t = Hashtbl.create 64
 
 (* R4-P1/cabol (CBL-41): the SCRIPT-PARAMETERS SECTION entries of the
-   data division being parsed, keyed by the physical [data_division]
-   node. Same parse-mutex discipline as [qr_source_levels]; the section
-   has no carrier in the shared [data_division] ADT, and keying by the
-   division node means a failed parse can never leak its section into a
-   later program (the key dies with the failed AST). Consumed by the
-   [program] rule into [program.script_parameters]. *)
+   data division being parsed, keyed by the [data_division] node. The
+   section has no carrier in the shared [data_division] ADT, so the
+   entries ride this side table and the [program] rule consumes them
+   into [program.script_parameters].
+
+   Lifetime (fix round, R4-P1 review finding 1): the table is
+   PER-PARSE STATE — [r4p1c_reset_params] (below) clears it at the
+   [identification_division] reduction, the earliest grammar-reachable
+   per-parse hook. The original "the key dies with the failed AST"
+   argument was unsound: a bare [DATA DIVISION.] lowers to an
+   all-empty-fields record that the OCaml compilers statically allocate
+   once per process, so every such division — in this parse or the
+   next — shares one physical key, and a consumed-but-never-cleared
+   entry leaked its parameters into a later same-process program
+   (observed as a phantom leading binder through `cabol batch`, and as
+   a cross-file PARSE-045 against a Midnight program). Grammar actions
+   run under [Parse.parse_mutex], so no other locking is needed. *)
 let r4p1c_params_by_division :
   (data_division, (string * data_entry node) list) Hashtbl.t =
   Hashtbl.create 8
+
+(* Per-parse reset (fix round, R4-P1 review finding 1). Called from the
+   [identification_division] rule: [program] has a single production and
+   it begins with [identification_division], so its reduction is the
+   earliest grammar-reachable per-parse hook and ALWAYS runs before the
+   same parse's [data_division] stores and before the [program] rule
+   consumes — including after a previous parse died mid-parse with a
+   stored section. Without this reset one program's declarations leaked
+   into a later same-process parse: a bare [DATA DIVISION.] lowers to an
+   all-empty-fields record that the OCaml compilers statically allocate
+   once per process, so every such division — this parse or the next —
+   shares one physical Hashtbl key (observed as a phantom leading binder
+   through `cabol batch`, and as a cross-file PARSE-045 against a
+   Midnight program). Grammar actions run under [Parse.parse_mutex], so
+   no other locking is needed. *)
+let r4p1c_reset_params () = Hashtbl.reset r4p1c_params_by_division
 
 (* Record an entry's source integer level (the entry productions call
    this right after building the description; token-spelled levels
@@ -665,6 +692,12 @@ identification_division:
         | Some p -> p
         | None -> Spending  (* Default to spending validator *)
       in
+      (* Per-parse reset of the SCRIPT-PARAMETERS carrier table (see
+         [r4p1c_reset_params]): this reduction always precedes this
+         parse's [data_division] store and the [program] rule consume,
+         so a previous same-process parse — successful or failed — can
+         never leak its section into this one. *)
+      r4p1c_reset_params ();
       mk_node { contract_id; author; version; date_written;
                 contract_hash; minting_policy;
                 script_purpose = purpose;
@@ -849,12 +882,11 @@ data_division:
       in
       (* The [data_division] ADT (src/common, outside this lane's ACL)
          has no carrier for the section; the declared entries ride the
-         parse-global table keyed by this division node — the same
-         discipline as [qr_source_levels] above: grammar actions run
-         under [Parse.parse_mutex], entries never outlive one parse,
-         and keys are division-node identities, so a failed parse can
-         never leak its section into a later program (the key dies with
-         the failed AST). The program rule consumes the entry list into
+         parse-global table keyed by this division node. Lifetime is
+         per-parse: [Parse] resets the table under [parse_mutex] at
+         every parse entry ([r4p1c_reset_params] — see the table's
+         comment above for why keying alone never bounded it), and the
+         [program] rule consumes the entry list into
          [program.script_parameters]. *)
       (match params with
        | None -> ()

@@ -6218,8 +6218,9 @@ let wrap_select_stmts
     parameter (MOVE / ADD / SUBTRACT / COMPUTE destinations,
     MOVE CORRESPONDING, STRING/UNSTRING targets, SET index or
     condition, PERFORM VARYING / VARYING-MAP accumulators, SEARCH
-    VARYING) is refused with a located diagnostic before any lowering
-    runs. Reads are unaffected. *)
+    VARYING, INSPECT REPLACING targets, INSPECT TALLYING counters,
+    CALL … RETURNING targets) is refused with a located diagnostic
+    before any lowering runs. Reads are unaffected. *)
 let refuse_script_param_writes ctx proc_div =
   match ctx.script_params with
   | [] -> ()
@@ -6285,9 +6286,24 @@ let refuse_script_param_writes ctx proc_div =
       | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
           List.iter walk at_end;
           List.iter walk stmts
-      | InspectStmt _ | InspectReplacingStmt _ | ValidateStmt _
+      | InspectStmt { tallying; _ } ->
+          (* INSPECT … TALLYING writes the counter (the inspected item
+             is read): transform_inspect rebinds it (TLet tally_var).
+             Fix round, R4-P1 review finding 2. *)
+          if is_param tallying then refuse loc tallying
+      | InspectReplacingStmt { target; _ } ->
+          (* INSPECT … REPLACING rebinds the target through the
+             fix-combinator result (TLet target_var,
+             transform_validate.ml). Fix round, R4-P1 review finding 2. *)
+          if is_param target then refuse loc target
+      | CallStmt { returning; _ } ->
+          (* CALL … RETURNING rebinds the receiving identifier
+             (TLet result, transform_call). Fix round, R4-P1 review
+             finding 2. *)
+          Option.iter (fun r -> if is_param r then refuse loc r) returning
+      | ValidateStmt _
       | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
-      | GobackStmt _ | DisplayStmt _ | CallStmt _ | ContinueStmt
+      | GobackStmt _ | DisplayStmt _ | ContinueStmt
       | AcceptStmt | ExitCircuitStmt | ExitPerformStmt -> ()
     in
     List.iter

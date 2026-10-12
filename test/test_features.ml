@@ -1794,6 +1794,63 @@ let test_sp_write_to_param_refused_located _ =
           | Cabol_cps.Transform_error.Error _ ->
               assert_failure "expected a located Transform_error")
 
+(* Fix round, R4-P1 review finding 2: the write guard covers INSPECT
+   REPLACING targets, INSPECT TALLYING counters and CALL … RETURNING
+   receivers — all three lower to a TLet that would rebind the
+   parameter's binder, so a procedure could write a compile-time
+   constant through these spellings. Reads stay legal. *)
+let sp_expect_write_refused ~what statement_text =
+  let source =
+    Str.global_replace
+      (Str.regexp_string "CLAIM.\n    ACCEPT.")
+      ("CLAIM.\n    " ^ statement_text)
+      (sp_program_with "05 FEE-THRESHOLD USAGE DATA.")
+  in
+  match sp_parse source with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+          try
+            ignore (Cabol_cps.Transform.transform_program ast);
+            assert_failure
+              (Printf.sprintf "a %s into a parameter must be refused" what)
+          with
+          | Cabol_cps.Transform_error.Error
+              (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+              assert_bool "refusal names the compile-time-constant law"
+                (try
+                   ignore
+                     (Str.search_forward
+                        (Str.regexp_string "compile-time constant")
+                        msg 0);
+                   true
+                 with Not_found -> false);
+              assert_bool "refusal names SUB-PARAM-1"
+                (try
+                   ignore
+                     (Str.search_forward (Str.regexp_string "SUB-PARAM-1")
+                        msg 0);
+                   true
+                 with Not_found -> false);
+              assert_bool
+                (Printf.sprintf "refusal is located at the %s statement" what)
+                (loc.line_start = 21 && loc.col_start = 4)
+          | Cabol_cps.Transform_error.Error _ ->
+              assert_failure "expected a located Transform_error")
+
+let test_sp_inspect_replacing_write_refused_located _ =
+  sp_expect_write_refused ~what:"INSPECT REPLACING"
+    {|INSPECT FEE-THRESHOLD REPLACING ALL "X" BY "Y".|}
+
+let test_sp_inspect_tallying_write_refused_located _ =
+  (* The TALLYING COUNTER is the write; the inspected item (TX-INFO)
+     and the FOR operand (REDEEMER) are reads and stay legal. *)
+  sp_expect_write_refused ~what:"INSPECT TALLYING"
+    "INSPECT TX-INFO TALLYING FEE-THRESHOLD FOR REDEEMER."
+
+let test_sp_call_returning_write_refused_located _ =
+  sp_expect_write_refused ~what:"CALL RETURNING"
+    {|CALL "data-equals" USING FEE-THRESHOLD 42 RETURNING FEE-THRESHOLD.|}
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -1902,6 +1959,12 @@ let suite =
     >:: test_sp_midnight_target_refused_located;
     "SP MOVE into a parameter is a located refusal"
     >:: test_sp_write_to_param_refused_located;
+    "SP INSPECT REPLACING into a parameter is a located refusal"
+    >:: test_sp_inspect_replacing_write_refused_located;
+    "SP INSPECT TALLYING counter parameter is a located refusal"
+    >:: test_sp_inspect_tallying_write_refused_located;
+    "SP CALL RETURNING into a parameter is a located refusal"
+    >:: test_sp_call_returning_write_refused_located;
   ]
 
 let () = run_test_tt_main suite

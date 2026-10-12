@@ -13052,6 +13052,117 @@ let test_sp_program_without_section_has_no_params_stamp _ =
         arts.Cabol_backend.Backend_artifacts.script_params_info
   | _ -> assert_failure "plain compile should succeed"
 
+(* ------------------------------------------------------------------ *)
+(*  R4-P1 fix round — review finding 1: the SCRIPT-PARAMETERS carrier  *)
+(*  table is per-parse state. A params program whose data division is  *)
+(*  otherwise EMPTY must never contaminate a later same-process parse: *)
+(*  a bare `DATA DIVISION.` lowers to an all-empty-fields record that  *)
+(*  the compilers statically allocate once per process, so both        *)
+(*  divisions shared one physical Hashtbl key and the later program    *)
+(*  inherited the earlier program's declarations (phantom leading      *)
+(*  binder on a param-free artifact; spurious cross-file PARSE-045 on  *)
+(*  a Midnight program). Both regressions ride the CLI's own parse →   *)
+(*  CPS → compile path, twice within THIS process.                     *)
+(* ------------------------------------------------------------------ *)
+
+(* The contaminating shape: the section is the ONLY content of the data
+   division (division value = the shared all-empty record). *)
+let sp_bare_params_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SP-BARE-PARAMS.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+SCRIPT-PARAMETERS SECTION.
+05 FEE-THRESHOLD USAGE DATA.
+PROCEDURE DIVISION.
+CLAIM.
+    ACCEPT.
+END CONTRACT SP-BARE-PARAMS.
+|}
+
+let sp_bare_plain_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SP-BARE-PLAIN.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+PROCEDURE DIVISION.
+CLAIM.
+    ACCEPT.
+END CONTRACT SP-BARE-PLAIN.
+|}
+
+let sp_bare_midnight_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SP-BARE-MT.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+PROCEDURE DIVISION.
+ENTRY-POINT POST.
+    EXIT-CIRCUIT.
+END CONTRACT SP-BARE-MT.
+|}
+
+let sp_artifact_text = function
+  | Sp_compiled (arts, _) -> arts.Cabol_backend.Backend_artifacts.uplc_text
+  | Sp_compile_failed msg -> assert_failure ("compile failed: " ^ msg)
+  | Sp_sidecar_refused msg -> assert_failure ("sidecar refused: " ^ msg)
+
+let sp_contains needle haystack =
+  try
+    ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+    true
+  with Not_found -> false
+
+let test_sp_batch_isolation_params_then_plain _ =
+  (* Baseline: the param-free program compiled with no params program
+     before it (the fresh-process equivalent). *)
+  let alone = sp_artifact_text (sp_compile sp_bare_plain_source) in
+  assert_bool "baseline sanity: plain program has no param binder"
+    (not (sp_contains "FEE_THRESHOLD" alone));
+  (* The contaminating parse+compile: a params program whose data
+     division is otherwise empty (audit mode — no sidecar needed; the
+     table entry is stored at parse time either way). *)
+  ignore (sp_artifact_text (sp_compile sp_bare_params_source));
+  (* Same process, immediately after: the plain program must compile to
+     the byte-identical artifact — no phantom FEE-THRESHOLD leading
+     binder, no silent curried form. *)
+  let after = sp_artifact_text (sp_compile sp_bare_plain_source) in
+  assert_bool
+    "param-free program after a params program in one process is \
+     byte-identical to its alone-compile (per-parse table reset)"
+    (String.equal alone after);
+  assert_bool "no phantom FEE-THRESHOLD binder in the second artifact"
+    (not (sp_contains "FEE_THRESHOLD" after))
+
+let test_sp_batch_isolation_params_then_midnight _ =
+  (* The contaminating parse (audit-mode compile; the side table is
+     written by the parse itself). *)
+  ignore (sp_artifact_text (sp_compile sp_bare_params_source));
+  (* A Midnight program with a bare DATA DIVISION, same process, right
+     after: must parse clean with NO inherited declarations — pre-fix
+     this died with a spurious PARSE-045 pointing into the OTHER
+     file's source. *)
+  match Parse.parse_string ~filename:"sp_bare_midnight.cabol"
+          sp_bare_midnight_source
+  with
+  | Error err ->
+      assert_failure
+        ("cross-parse leak: Midnight program refused after a params \
+          program in the same process: " ^ Parse.format_error err)
+  | Ok ast ->
+      assert_equal ~msg:"bare-division Midnight program carries no \
+                        inherited script parameters"
+        [] ast.Cabol_common.Ast.script_parameters
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -13539,6 +13650,12 @@ let suite =
       test_sp_no_sidecar_is_audit_form;
     "SP program without the section has no params stamp" >::
       test_sp_program_without_section_has_no_params_stamp;
+    "SP per-parse isolation: params program does not contaminate a \
+     later param-free compile" >::
+      test_sp_batch_isolation_params_then_plain;
+    "SP per-parse isolation: params program does not contaminate a \
+     later Midnight parse" >::
+      test_sp_batch_isolation_params_then_midnight;
   ]
 
 let () =
