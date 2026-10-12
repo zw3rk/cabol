@@ -48,3 +48,7 @@ src/cardalog/, test/cardalog/, your report
 
 Per COMMON-LAWS (dispositions N/A) plus the value-level applied-instance
 evidence above; dispositions N/A (no coverage rows owned).
+
+## Disclosed excursion (controller-recorded at review dispatch)
+
+The lane's report discloses the root Makefile (mechanical golden targets, the COMMON-LAWS-mandated class) and the committed goldens test/golden/params/cardalog_min_total_25.{uplc,sidecar.json}; the reviewer rules on them explicitly.
