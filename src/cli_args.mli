@@ -15,6 +15,11 @@ type compile_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
+  params_sidecar : string option;
+  (** [--params FILE] — the deployment sidecar (SUB-PARAM-1) supplying
+      the SCRIPT-PARAMETERS values for this compile (compile command
+      only). [None] with a parameterized program compiles the curried
+      audit form, which is not deployable. *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;

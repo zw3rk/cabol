@@ -4787,8 +4787,14 @@ let check_pic_value_mismatch =
   in
   fun entries -> check entries
 
-(** Transform data division to context and initialization *)
-let transform_data_division data_div =
+(** Transform data division to context and initialization
+
+    [script_params] carries the SCRIPT-PARAMETERS declarations (CBL-41):
+    ordered (name, source loc) pairs. The names become the LEADING
+    binders of the compiled entry (see [transform_program_unlocked]);
+    each is data-bound so references resolve and lift as raw Plutus
+    Data. *)
+let transform_data_division ?(script_params = []) data_div =
   let process_entries_with_positions entries =
     Transform_perf.assign_field_positions entries
   in
@@ -4891,11 +4897,25 @@ let transform_data_division data_div =
   List.iter (fun (_name, _loc, entries) -> mark_data_usage entries)
     data_div.node.linkage_records;
 
+  (* SCRIPT-PARAMETERS binders (CBL-41) are raw-Data names: register
+     them in the same table so operand lifting/comparison passes them
+     through unwrapped, like the other USAGE DATA names. The uppercase
+     form is registered too because the table is keyed by exact string
+     and COBOL references are case-insensitive; resolution of the
+     reference itself goes through [transform_identifier], which maps
+     any case to the declared binder. *)
+  List.iter
+    (fun (name, _loc) ->
+       Utils.mark_data_bound name;
+       Utils.mark_data_bound (String.uppercase_ascii name))
+    script_params;
+
   let ctx =
     {
       empty_context with
       linkage_fields;
       linkage_param_names;
+      script_params;
       linkage_records = data_div.node.linkage_records;
       condition_values;
       redefines;
@@ -6190,6 +6210,111 @@ let wrap_select_stmts
         acc
   ) select_stmts body
 
+(** SCRIPT-PARAMETERS write guard (CBL-41 / SUB-PARAM-1).
+
+    A parameter is a compile-time constant: its value is applied from
+    the deployment sidecar to the leading binder before optimization,
+    so no procedure may write it. Any write-target that names a
+    parameter (MOVE / ADD / SUBTRACT / COMPUTE destinations,
+    MOVE CORRESPONDING, STRING/UNSTRING targets, SET index or
+    condition, PERFORM VARYING / VARYING-MAP accumulators, SEARCH
+    VARYING, INSPECT REPLACING targets, INSPECT TALLYING counters,
+    CALL … RETURNING targets) is refused with a located diagnostic
+    before any lowering runs. Reads are unaffected. *)
+let refuse_script_param_writes ctx proc_div =
+  match ctx.script_params with
+  | [] -> ()
+  | params ->
+    let is_param id = List.exists (fun (n, _) -> same_ident n id) params in
+    let refuse loc id =
+      Error.raise_located (Some loc)
+        (Printf.sprintf
+           "Script parameter %s is a compile-time constant (SUB-PARAM-1: \
+            its value comes from the deployment sidecar, never from \
+            source text): procedures may read it as raw Data through the \
+            data-constr family but never write it. Compute into a \
+            WORKING-STORAGE item instead."
+           id)
+    in
+    let dest_is_param loc = function
+      | Cabol_common.Ast.OpIdentifier id when is_param id ->
+          refuse loc id
+      | Cabol_common.Ast.OpQualified (field, _)
+      | Cabol_common.Ast.OpQualifiedMulti (field, _) when is_param field ->
+          refuse loc field
+      | _ -> ()
+    in
+    let rec walk (stmt : statement node) =
+      let loc = stmt.loc in
+      match stmt.node with
+      | MoveStmt (_, dest) | MoveDisclosureStmt (_, dest) ->
+          dest_is_param loc dest
+      | MoveCorresponding (_src, dst, _) -> if is_param dst then refuse loc dst
+      | AddStmt { dest; _ } | SubtractStmt { dest; _ } ->
+          dest_is_param loc dest
+      | ComputeStmt { dest; extra_dests; _ } ->
+          if is_param dest then refuse loc dest;
+          List.iter (fun d -> if is_param d then refuse loc d) extra_dests
+      | IfStmt { then_stmts; else_stmts; _ } ->
+          List.iter walk then_stmts;
+          Option.iter (List.iter walk) else_stmts
+      | EvaluateStmt { when_clauses; when_other; _ } ->
+          List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses;
+          Option.iter (List.iter walk) when_other
+      | EvaluateMatchingStmt { arms; when_other; _ } ->
+          List.iter (fun arm -> List.iter walk arm.arm_stmts) arms;
+          Option.iter (List.iter walk) when_other
+      | PerformStmt (PerformVarying { varying; body; _ }) ->
+          if is_param varying then refuse loc varying;
+          List.iter walk body
+      | PerformStmt (PerformUntil { body; _ }) -> List.iter walk body
+      | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
+          if is_param key_var then refuse loc key_var;
+          if is_param value_var then refuse loc value_var;
+          List.iter walk body
+      | PerformStmt _ -> ()
+      | StringStmt { target; _ } -> if is_param target then refuse loc target
+      | UnstringStmt { targets; tallying; _ } ->
+          List.iter (fun t -> if is_param t then refuse loc t) targets;
+          Option.iter (fun t -> if is_param t then refuse loc t) tallying
+      | SetStmt (SetIndex (id, _)) | SetStmt (SetCondition (id, _)) ->
+          if is_param id then refuse loc id
+      | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
+          Option.iter (fun v -> if is_param v then refuse loc v) varying;
+          List.iter walk at_end;
+          List.iter (fun (_, stmts) -> List.iter walk stmts) when_clauses
+      | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
+          List.iter walk at_end;
+          List.iter walk stmts
+      | InspectStmt { tallying; _ } ->
+          (* INSPECT … TALLYING writes the counter (the inspected item
+             is read): transform_inspect rebinds it (TLet tally_var).
+             Fix round, R4-P1 review finding 2. *)
+          if is_param tallying then refuse loc tallying
+      | InspectReplacingStmt { target; _ } ->
+          (* INSPECT … REPLACING rebinds the target through the
+             fix-combinator result (TLet target_var,
+             transform_validate.ml). Fix round, R4-P1 review finding 2. *)
+          if is_param target then refuse loc target
+      | CallStmt { returning; _ } ->
+          (* CALL … RETURNING rebinds the receiving identifier
+             (TLet result, transform_call). Fix round, R4-P1 review
+             finding 2. *)
+          Option.iter (fun r -> if is_param r then refuse loc r) returning
+      | ValidateStmt _
+      | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
+      | GobackStmt _ | DisplayStmt _ | ContinueStmt
+      | AcceptStmt | ExitCircuitStmt | ExitPerformStmt -> ()
+    in
+    List.iter
+      (fun (para : paragraph node) ->
+        List.iter (List.iter walk) para.node.sentences)
+      proc_div.node.paragraphs;
+    List.iter
+      (fun (ep : entry_point node) ->
+         List.iter (List.iter walk) ep.node.entry_sentences)
+      proc_div.node.entry_points
+
 (** Main transformation function *)
 let transform_program_unlocked
     (prog : Cabol_common.Ast.program) : Cps_ast.program =
@@ -6205,7 +6330,13 @@ let transform_program_unlocked
   let prog = Desugar.desugar_program prog in
 
   (* Build initial context from data division and get working storage vars *)
-  let ctx, ws_vars = transform_data_division prog.data in
+  let ctx, ws_vars =
+    transform_data_division ~script_params:prog.script_parameters prog.data
+  in
+
+  (* A parameter is a compile-time constant (SUB-PARAM-1): refuse every
+     procedure write to a SCRIPT-PARAMETERS name before lowering. *)
+  refuse_script_param_writes ctx prog.procedure;
 
   (* Collect paragraph names for PERFORM THRU resolution *)
   let paragraph_names =
@@ -6399,20 +6530,31 @@ let transform_program_unlocked
 
   (* Build encoding map: LINKAGE params → PlutusData, WS vars → ChurchEncoded.
      The V3 preamble destructures "ctx" into the individual LINKAGE names,
-     so we map each LINKAGE name to PlutusData. *)
+     so we map each LINKAGE name to PlutusData. SCRIPT-PARAMETERS binders
+     (CBL-41) are raw Plutus Data too: their values are applied from the
+     deployment sidecar at the backend seam, so they encode as PlutusData
+     wherever an operand lift consults the map. *)
   let var_encodings =
+    let script_param_encodings =
+      List.map (fun (name, _) -> (name, PlutusData)) ctx.script_params
+    in
     let linkage_encodings =
       List.map (fun name -> (name, PlutusData)) ctx.linkage_param_names
     in
     let ws_encodings =
       List.map (fun (name, _) -> (name, ChurchEncoded)) ws_vars
     in
-    linkage_encodings @ ws_encodings
+    script_param_encodings @ linkage_encodings @ ws_encodings
   in
 
   {
     name = prog.identification.node.contract_id;
-    params = ["ctx"];
+    (* Binder-order law (SUB-PARAM-1): SCRIPT-PARAMETERS names are the
+       LEADING entry binders, in declaration order; [ctx] — the script
+       context the LINKAGE SECTION names — stays the final binder, the
+       one argument the V3 ledger applies. [Apply_params.apply_leading]
+       removes exactly this leading prefix. *)
+    params = List.map fst ctx.script_params @ ["ctx"];
     body = v3_body;
     var_encodings;
   }

@@ -757,8 +757,22 @@ type program = {
   verification : verification_division node;
   procedure : procedure_division node;
   end_contract_name : identifier;
+  script_parameters : (identifier * loc) list;
 }
-(** Complete CABOL program *)
+(** Complete CABOL program
+
+    [script_parameters] carries the SCRIPT-PARAMETERS SECTION declarations
+    (CBL-41, residual-closure R4-P1): the ordered (name, source location)
+    pairs of the section's entries, in declaration order. SUB-PARAM-1 law:
+    a script parameter is a LEADING binder whose value is supplied at
+    compile time from the deployment sidecar, NEVER from source text —
+    the declaration names the binder only, which is why this carrier is
+    the names and their locations, not values. [[]] for every program
+    without the section; the CPS lowering prepends these names as leading
+    binders of the program entry ([params = params @ ["ctx"]]) so the
+    R4-P0 backend seam ([Backend_config.script_params]) can apply sidecar
+    values. A parameter name is a compile-time constant: procedures may
+    read it as raw Plutus Data (USAGE DATA semantics) but never write it. *)
 
 (** Helper functions for AST construction *)
 let make_node node loc = { node; loc }

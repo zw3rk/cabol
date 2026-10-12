@@ -1586,6 +1586,271 @@ END CONTRACT CD-PIC-COUNT.
             "PIC repetition overflow still crashes with an uncaught \
              int_of_string Failure instead of a located Transform_error"
 
+
+(* ------------------------------------------------------------------ *)
+(*  R4-P1/cabol — SCRIPT-PARAMETERS SECTION diagnostics (CBL-41,       *)
+(*  lane R4P1C). The spelling admits exactly `LEVEL NAME USAGE DATA.`; *)
+(*  every malformation is a located, code-carrying parse refusal.      *)
+(* ------------------------------------------------------------------ *)
+
+let sp_parse source =
+  Cabol_parser.Parse.parse_string ~filename:"sp_diag.cabol" source
+
+let sp_expect_refusal ~what ~code ~line ?(col = 3) source =
+  match sp_parse source with
+  | Ok _ ->
+      assert_failure
+        (Printf.sprintf "%s: expected %s refusal, got a parse" what code)
+  | Error err ->
+      assert_equal ~msg:(Printf.sprintf "%s: diagnostic code" what)
+        (Some code) err.Cabol_parser.Parse.diagnostic_code;
+      assert_equal ~msg:(Printf.sprintf "%s: located line" what) line
+        err.Cabol_parser.Parse.line;
+      assert_equal ~msg:(Printf.sprintf "%s: located column" what) col
+        err.Cabol_parser.Parse.column
+
+(* The base fixture body shared by the malformation cases below: the
+   entry under test is on source line 8. *)
+let sp_program_with entry_lines =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. SP-DIAG.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+SCRIPT-PARAMETERS SECTION.
+%s
+WORKING-STORAGE SECTION.
+01 WS-KEEPER USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+      03 SP-TXINFO-FIELDS USAGE DATA.
+   02 REDEEMER USAGE DATA.
+   02 SPENDING-INFO USAGE DATA TAG 1.
+      03 SP-VESTING USAGE DATA TAG 0 OPTIONAL.
+         04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+CLAIM.
+    ACCEPT.
+END CONTRACT SP-DIAG.
+|}
+    entry_lines
+
+let test_sp_params_carries_names_and_locations _ =
+  match sp_parse (sp_program_with "05 FEE-THRESHOLD USAGE DATA.") with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast ->
+      assert_equal ~msg:"declared names in order"
+        [ "FEE-THRESHOLD" ]
+        (List.map fst ast.Cabol_common.Ast.script_parameters);
+      (match ast.Cabol_common.Ast.script_parameters with
+       | [ (_, loc) ] ->
+           assert_equal ~msg:"entry line recorded" 8 loc.line_start;
+           assert_equal ~msg:"entry column recorded (the name)" 3
+             loc.col_start
+       | other ->
+           assert_failure
+             (Printf.sprintf "expected one declaration, got %d entries"
+                (List.length other)))
+
+let test_sp_params_additive_empty_by_default _ =
+  (* A locked-surface-shaped program without the section carries []. *)
+  match
+    sp_parse
+      {|IDENTIFICATION DIVISION.
+CONTRACT-ID. SP-NONE.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+CLAIM.
+    ACCEPT.
+END CONTRACT SP-NONE.
+|}
+  with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast ->
+      assert_equal ~msg:"no section → no declarations" []
+        ast.Cabol_common.Ast.script_parameters
+
+let test_sp_value_clause_refused_located _ =
+  sp_expect_refusal ~what:"VALUE clause" ~code:"PARSE-043" ~line:8
+    (sp_program_with "05 FEE-THRESHOLD USAGE DATA VALUE 42.")
+
+let test_sp_pic_clause_refused_located _ =
+  sp_expect_refusal ~what:"PIC clause" ~code:"PARSE-043" ~line:8
+    (sp_program_with "05 FEE-THRESHOLD PIC 9(4) USAGE DATA.")
+
+let test_sp_occurs_clause_refused_located _ =
+  sp_expect_refusal ~what:"OCCURS clause" ~code:"PARSE-043" ~line:8
+    (sp_program_with "05 FEE-THRESHOLD USAGE DATA OCCURS 3 TIMES.")
+
+let test_sp_subordinate_refused_located _ =
+  sp_expect_refusal ~what:"subordinate entry" ~code:"PARSE-043" ~line:9
+    ~col:10
+    (sp_program_with
+       "05 CONFIG USAGE DATA.\n       10 FIELD-A USAGE DATA.")
+
+let test_sp_condition_name_refused_located _ =
+  sp_expect_refusal ~what:"88-level entry" ~code:"PARSE-043" ~line:8 ~col:0
+    (sp_program_with "88 FEE-FLAG VALUE IS 1.")
+
+let test_sp_duplicate_name_refused_located _ =
+  sp_expect_refusal ~what:"duplicate declaration" ~code:"PARSE-044" ~line:8
+    (sp_program_with
+       "05 FEE-THRESHOLD USAGE DATA.\n       05 FEE-THRESHOLD USAGE DATA.")
+
+let test_sp_ws_collision_refused_located _ =
+  sp_expect_refusal ~what:"WORKING-STORAGE collision" ~code:"PARSE-044"
+    ~line:8
+    (sp_program_with "05 WS-KEEPER USAGE DATA.")
+
+let test_sp_linkage_collision_refused_located _ =
+  sp_expect_refusal ~what:"LINKAGE field collision" ~code:"PARSE-044"
+    ~line:8
+    (sp_program_with "05 REDEEMER USAGE DATA.")
+
+let test_sp_reserved_ctx_name_refused_located _ =
+  sp_expect_refusal ~what:"reserved CTX name" ~code:"PARSE-044" ~line:8
+    (sp_program_with "05 CTX USAGE DATA.")
+
+let test_sp_reserved_current_prefix_refused_located _ =
+  sp_expect_refusal ~what:"reserved CURRENT- prefix" ~code:"PARSE-044"
+    ~line:8
+    (sp_program_with "05 CURRENT-POLICY-ID USAGE DATA.")
+
+let test_sp_empty_section_refused_located _ =
+  sp_expect_refusal ~what:"empty section" ~code:"PARSE-046" ~line:7 ~col:0
+    (sp_program_with "")
+
+let test_sp_header_typo_refused_located _ =
+  (* A different identifier in the section-header slot is a located
+     PARSE-001 naming the exact expected keyword. *)
+  match
+    sp_parse
+      (Str.global_replace
+         (Str.regexp_string "SCRIPT-PARAMETERS SECTION.")
+         "SCRIPT-PARAMTER SECTION."
+         (sp_program_with "05 FEE-THRESHOLD USAGE DATA."))
+  with
+  | Ok _ -> assert_failure "a SCRIPT-PARAMETER typo must not parse"
+  | Error err ->
+      assert_equal ~msg:"typo: diagnostic code"
+        (Some "PARSE-001") err.Cabol_parser.Parse.diagnostic_code;
+      assert_bool "typo names the expected keyword"
+        (try
+           ignore
+             (Str.search_forward
+                (Str.regexp_string "Expected SCRIPT-PARAMETERS")
+                (Cabol_parser.Parse.format_error err) 0);
+           true
+         with Not_found -> false)
+
+let test_sp_midnight_target_refused_located _ =
+  sp_expect_refusal ~what:"Midnight target" ~code:"PARSE-045" ~line:8 ~col:3
+    (Str.global_replace
+       (Str.regexp_string "COMPILER-TARGET. CARDANO-UPLC-V3.")
+       "COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
+       (sp_program_with "05 FEE-THRESHOLD USAGE DATA."))
+
+let test_sp_write_to_param_refused_located _ =
+  (* The write guard is a lowering-time refusal at the statement. *)
+  let source =
+    Str.global_replace
+      (Str.regexp_string "CLAIM.\n    ACCEPT.")
+      "CLAIM.\n    MOVE 7 TO FEE-THRESHOLD."
+      (sp_program_with "05 FEE-THRESHOLD USAGE DATA.")
+  in
+  match sp_parse source with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+          try
+            ignore (Cabol_cps.Transform.transform_program ast);
+            assert_failure "a MOVE into a parameter must be refused"
+          with
+          | Cabol_cps.Transform_error.Error
+              (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+              assert_bool "refusal names the compile-time-constant law"
+                (try
+                   ignore
+                     (Str.search_forward
+                        (Str.regexp_string "compile-time constant")
+                        msg 0);
+                   true
+                 with Not_found -> false);
+              assert_bool "refusal names SUB-PARAM-1"
+                (try
+                   ignore
+                     (Str.search_forward (Str.regexp_string "SUB-PARAM-1") msg 0);
+                   true
+                 with Not_found -> false);
+              assert_bool "refusal is located at the MOVE statement"
+                (loc.line_start = 21 && loc.col_start = 4)
+          | Cabol_cps.Transform_error.Error _ ->
+              assert_failure "expected a located Transform_error")
+
+(* Fix round, R4-P1 review finding 2: the write guard covers INSPECT
+   REPLACING targets, INSPECT TALLYING counters and CALL … RETURNING
+   receivers — all three lower to a TLet that would rebind the
+   parameter's binder, so a procedure could write a compile-time
+   constant through these spellings. Reads stay legal. *)
+let sp_expect_write_refused ~what statement_text =
+  let source =
+    Str.global_replace
+      (Str.regexp_string "CLAIM.\n    ACCEPT.")
+      ("CLAIM.\n    " ^ statement_text)
+      (sp_program_with "05 FEE-THRESHOLD USAGE DATA.")
+  in
+  match sp_parse source with
+  | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+          try
+            ignore (Cabol_cps.Transform.transform_program ast);
+            assert_failure
+              (Printf.sprintf "a %s into a parameter must be refused" what)
+          with
+          | Cabol_cps.Transform_error.Error
+              (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
+              assert_bool "refusal names the compile-time-constant law"
+                (try
+                   ignore
+                     (Str.search_forward
+                        (Str.regexp_string "compile-time constant")
+                        msg 0);
+                   true
+                 with Not_found -> false);
+              assert_bool "refusal names SUB-PARAM-1"
+                (try
+                   ignore
+                     (Str.search_forward (Str.regexp_string "SUB-PARAM-1")
+                        msg 0);
+                   true
+                 with Not_found -> false);
+              assert_bool
+                (Printf.sprintf "refusal is located at the %s statement" what)
+                (loc.line_start = 21 && loc.col_start = 4)
+          | Cabol_cps.Transform_error.Error _ ->
+              assert_failure "expected a located Transform_error")
+
+let test_sp_inspect_replacing_write_refused_located _ =
+  sp_expect_write_refused ~what:"INSPECT REPLACING"
+    {|INSPECT FEE-THRESHOLD REPLACING ALL "X" BY "Y".|}
+
+let test_sp_inspect_tallying_write_refused_located _ =
+  (* The TALLYING COUNTER is the write; the inspected item (TX-INFO)
+     and the FOR operand (REDEEMER) are reads and stay legal. *)
+  sp_expect_write_refused ~what:"INSPECT TALLYING"
+    "INSPECT TX-INFO TALLYING FEE-THRESHOLD FOR REDEEMER."
+
+let test_sp_call_returning_write_refused_located _ =
+  sp_expect_write_refused ~what:"CALL RETURNING"
+    {|CALL "data-equals" USING FEE-THRESHOLD 42 RETURNING FEE-THRESHOLD.|}
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -1664,6 +1929,42 @@ let suite =
     >:: test_integer_literal_boundary_values_compile_exact;
     "CU-130 PIC repetition overflow is a located transform refusal"
     >:: test_pic_repetition_overflow_located_refusal;
+    "SP declaration carries names and source locations"
+    >:: test_sp_params_carries_names_and_locations;
+    "SP no section means no declarations (additive default)"
+    >:: test_sp_params_additive_empty_by_default;
+    "SP VALUE clause is a located refusal" >:: test_sp_value_clause_refused_located;
+    "SP PIC clause is a located refusal" >:: test_sp_pic_clause_refused_located;
+    "SP OCCURS clause is a located refusal"
+    >:: test_sp_occurs_clause_refused_located;
+    "SP subordinate entry is a located refusal"
+    >:: test_sp_subordinate_refused_located;
+    "SP condition-name entry is a located refusal"
+    >:: test_sp_condition_name_refused_located;
+    "SP duplicate name is a located refusal"
+    >:: test_sp_duplicate_name_refused_located;
+    "SP WORKING-STORAGE collision is a located refusal"
+    >:: test_sp_ws_collision_refused_located;
+    "SP LINKAGE collision is a located refusal"
+    >:: test_sp_linkage_collision_refused_located;
+    "SP reserved CTX name is a located refusal"
+    >:: test_sp_reserved_ctx_name_refused_located;
+    "SP reserved CURRENT- prefix is a located refusal"
+    >:: test_sp_reserved_current_prefix_refused_located;
+    "SP empty section is a located refusal"
+    >:: test_sp_empty_section_refused_located;
+    "SP header typo is a located PARSE-001"
+    >:: test_sp_header_typo_refused_located;
+    "SP Midnight target is a located refusal"
+    >:: test_sp_midnight_target_refused_located;
+    "SP MOVE into a parameter is a located refusal"
+    >:: test_sp_write_to_param_refused_located;
+    "SP INSPECT REPLACING into a parameter is a located refusal"
+    >:: test_sp_inspect_replacing_write_refused_located;
+    "SP INSPECT TALLYING counter parameter is a located refusal"
+    >:: test_sp_inspect_tallying_write_refused_located;
+    "SP CALL RETURNING into a parameter is a located refusal"
+    >:: test_sp_call_returning_write_refused_located;
   ]
 
 let () = run_test_tt_main suite
