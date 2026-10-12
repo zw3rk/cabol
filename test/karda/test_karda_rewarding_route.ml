@@ -405,13 +405,11 @@ let test_diag_double_purpose_combinator _ =
          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
 
 let test_diag_parser_combinator_name _ =
-  (* R3-MK wording drift, then R3-XK: the spelling list legitimately gains
-     `mintingValidator` (the combinator family's third purpose) and then
-     `certifyingValidator` / `votingValidator` / `proposingValidator`
-     (the governance purposes); the assertion still pins the code and the
-     complete spelling list. *)
-  assert_refusal ~label:"diag-reward-parser" ~code:"KARD-E2801"
-    ~contains:"expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, `validator`, `anyValidator`, or `exportValidator` after `PlutusV3.`"
+  (* M4-step3d: the parser's combinator table is deleted — any PlutusV3
+     name parses and the checker resolves it through the library's
+     declarations (E2830, was the parser E2801 with the 8-name list). *)
+  assert_refusal ~label:"diag-reward-parser" ~code:"KARD-E2830"
+    ~contains:"`magicValidator` is not declared by the PlutusV3 adapter library"
     (String.concat "\n"
        [ "/ an unknown combinator spelling";
          "imports:`PlutusV3`BeneficiaryDatumV1;";

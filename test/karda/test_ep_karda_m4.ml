@@ -414,7 +414,9 @@ let test_lib_dup_view _ =
 let test_lib_combinator_without_lambda _ =
   assert_lib_full_refusal ~label:"lib-comb-lambda" ~code:"KARD-E2906"
     ~contains:"declares no lambda"
-    "module PlutusV3;\ncombinator f[spending; datum; 2];\n"
+    ("module PlutusV3;\n"
+   ^ "S:PlutusV3.constrType[1; `a!(PlutusV3.Data)];\n"
+   ^ "combinator f[spending; datum; 2; S.a];\n")
 
 let test_lib_lambda_shadows_prim _ =
   assert_lib_full_refusal ~label:"lib-prim-shadow" ~code:"KARD-E2906"
@@ -797,14 +799,12 @@ let test_ctx_keys_follow_lib _ =
 
 let test_ctx_missing_script_context _ =
   (* A minimal sibling PlutusV3 without ScriptContext breaks R2 checks
-     (the library is missing the context shape) but not named ones.
-     NOTE 3d: extend the decls with subject clauses when the grammar
-     gains them. *)
+     (the library is missing the context shape) but not named ones. *)
   with_temp_dir (fun dir ->
       write_file
         (Filename.concat dir "PlutusV3.karda")
         ("module PlutusV3;\n"
-       ^ "combinator spendingValidator[spending; datum; 2];\n"
+       ^ "combinator spendingValidator[spending; datum; 2; self];\n"
        ^ "combinator anyValidator[none; context; 1];\n"
        ^ "spendingValidator:{[datumType;userFunc]\n" ^ "  userFunc[]\n"
        ^ " };\n" ^ "anyValidator:{[f]\n" ^ "  f[]\n" ^ " };\n");
@@ -887,13 +887,12 @@ let test_view_alias_validity _ =
 
 let test_view_missing_signatories _ =
   (* A minimal sibling without views: tx`signatories refuses, listing no
-     views. NOTE 3d: extend the decl with a subject clause when the
-     grammar gains it. *)
+     views. *)
   with_temp_dir (fun dir ->
       write_file
         (Filename.concat dir "PlutusV3.karda")
         ("module PlutusV3;\n"
-       ^ "combinator spendingValidator[spending; datum; 2];\n"
+       ^ "combinator spendingValidator[spending; datum; 2; self];\n"
        ^ "spendingValidator:{[datumType;userFunc]\n" ^ "  userFunc[]\n"
        ^ " };\n");
       let path = Filename.concat dir "noview.karda" in
@@ -991,6 +990,174 @@ let test_view_mint_undeclared _ =
              ("no mint: expected KARD-E2906 in: " ^ message)
              (contains_sub ~sub:"KARD-E2906" message)))
 
+(* ------------------------------------------------------------------ *)
+(* Step 3d: combinators resolve through library declarations      *)
+(* ------------------------------------------------------------------ *)
+
+let test_lib_subjects _ =
+  let lib = plutus_lib () in
+  let subject name =
+    match
+      List.find_opt
+        (fun (d : Locked_lib.combinator_decl) -> d.cname = name)
+        lib.Locked_lib.lcombinators
+    with
+    | Some d -> d.csubject
+    | None -> assert_failure ("missing combinator decl " ^ name)
+  in
+  let open Locked_lib in
+  assert_equal ~msg:"spending subject"
+    (Some (SField { sitype = "SpendingScript"; sifield = "maybeDatum";
+                    just = true }))
+    (subject "spendingValidator");
+  assert_equal ~msg:"rewarding subject"
+    (Some (SField { sitype = "RewardingScript"; sifield = "credential";
+                    just = false }))
+    (subject "rewardingValidator");
+  assert_equal ~msg:"minting subject" (Some SSelf)
+    (subject "mintingValidator");
+  assert_equal ~msg:"validator subject" None (subject "validator");
+  assert_equal ~msg:"anyValidator subject" None (subject "anyValidator")
+
+let test_lib_subject_refusals _ =
+  assert_lib_full_refusal ~label:"lib-no-subject" ~code:"KARD-E2906"
+    ~contains:"take a subject clause"
+    ("module PlutusV3;\n"
+   ^ "SpendingScript:PlutusV3.constrType[1; `a!(PlutusV3.Data)];\n"
+   ^ "spendingValidator:{[datumType;userFunc] userFunc[]};\n"
+   ^ "combinator spendingValidator[spending; datum; 2];\n");
+  assert_lib_full_refusal ~label:"lib-subject-on-none" ~code:"KARD-E2906"
+    ~contains:"take no subject clause"
+    ("module PlutusV3;\n" ^ "validator:{[f] f[]};\n"
+   ^ "combinator validator[none; datum; 0; self];\n");
+  assert_lib_full_refusal ~label:"lib-subject-type" ~code:"KARD-E2906"
+    ~contains:"unknown subject type `Nope`"
+    ("module PlutusV3;\n" ^ "spendingValidator:{[datumType;userFunc] userFunc[]};\n"
+   ^ "combinator spendingValidator[spending; datum; 2; Nope.f];\n");
+  assert_lib_full_refusal ~label:"lib-subject-field" ~code:"KARD-E2906"
+    ~contains:"unknown subject field `nope`"
+    ("module PlutusV3;\n"
+   ^ "SpendingScript:PlutusV3.constrType[1; `a!(PlutusV3.Data)];\n"
+   ^ "spendingValidator:{[datumType;userFunc] userFunc[]};\n"
+   ^ "combinator spendingValidator[spending; datum; 2; SpendingScript.nope];\n");
+  assert_lib_full_refusal ~label:"lib-subject-just" ~code:"KARD-E2906"
+    ~contains:"unknown subject suffix `bogus`"
+    ("module PlutusV3;\n"
+   ^ "SpendingScript:PlutusV3.constrType[1; `a!(PlutusV3.Data)];\n"
+   ^ "spendingValidator:{[datumType;userFunc] userFunc[]};\n"
+   ^ "combinator spendingValidator[spending; datum; 2; SpendingScript.a.bogus];\n");
+  assert_lib_full_refusal ~label:"lib-arity-3" ~code:"KARD-E2906"
+    ~contains:"policy arity is 2"
+    ("module PlutusV3;\n" ^ "spendingValidator:{[datumType;userFunc] userFunc[]};\n"
+   ^ "combinator spendingValidator[spending; datum; 3; self];\n");
+  assert_lib_full_refusal ~label:"lib-none-arity-5" ~code:"KARD-E2906"
+    ~contains:"policy arity is 0 or 1"
+    ("module PlutusV3;\n" ^ "validator:{[f] f[]};\n"
+   ^ "combinator validator[none; datum; 5];\n")
+
+let test_unknown_combinator _ =
+  let src =
+    "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n" ^ "  1b\n"
+    ^ " };\n" ^ "c:PlutusV3.magicValidator[VestingDatumV1.VestingDatum;logic];\n"
+    ^ "PlutusV3.exportValidator[`c;c];\n"
+  in
+  (match compile_auto ~path:"magic.karda" src with
+   | Ok _ -> assert_failure "magic: expected refusal, compiled cleanly"
+   | Error message ->
+       assert_bool
+         ("magic: expected KARD-E2830 in: " ^ message)
+         (contains_sub ~sub:"KARD-E2830" message);
+       assert_bool
+         ("magic: expected the decl wording in: " ^ message)
+         (contains_sub ~sub:"not declared by the PlutusV3 adapter library"
+            message))
+
+let test_custom_combinator_end_to_end _ =
+  (* A sibling declaring one more spending combinator: programs using it
+     compile and take spending verdicts. *)
+  with_temp_dir (fun dir ->
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        (Locked_lib_text.plutus_v3
+       ^ "combinator myValidator[spending; datum; 2; SpendingScript.maybeDatum.just];\n"
+       ^ "myValidator:{[datumType;userFunc]\n" ^ "  userFunc[]\n" ^ " };\n");
+      let path = Filename.concat dir "mine.karda" in
+      let src =
+        "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n"
+        ^ "  require[\"too early\";datum`deadline>=1500];\n" ^ "  1b\n" ^ " };\n"
+        ^ "c:PlutusV3.myValidator[VestingDatumV1.VestingDatum;logic];\n"
+        ^ "PlutusV3.exportValidator[`c;c];\n"
+      in
+      let arts = artifacts_of ~label:"custom" (compile_auto ~path src) in
+      assert_accept ~label:"custom/spending" arts
+        (M.context_of_purpose
+           ~datum:(Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+           ~signatories:[ M.fb M.pkh_a ] ~lower:(M.Finite 2000)
+           Cabol_kernel.Script_context.Spending);
+      assert_reject ~label:"custom/minting" arts
+        (M.context_of_purpose
+           ~datum:(Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+           ~signatories:[ M.fb M.pkh_a ] ~lower:(M.Finite 2000)
+           Cabol_kernel.Script_context.Minting))
+
+let test_dropped_combinator_refuses _ =
+  (* A sibling dropping the spendingValidator decl: spending programs
+     refuse as undeclared. *)
+  with_temp_dir (fun dir ->
+      let lines = String.split_on_char '\n' Locked_lib_text.plutus_v3 in
+      let stripped =
+        List.filter
+          (fun line ->
+            not (contains_sub ~sub:"combinator spendingValidator" line))
+          lines
+      in
+      assert_equal ~msg:"one decl line stripped"
+        (List.length lines - 1)
+        (List.length stripped);
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        (String.concat "\n" stripped);
+      let path = Filename.concat dir "dropped.karda" in
+      let src =
+        "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n" ^ "  1b\n"
+        ^ " };\n" ^ "c:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;logic];\n"
+        ^ "PlutusV3.exportValidator[`c;c];\n"
+      in
+      (match compile_auto ~path src with
+       | Ok _ -> assert_failure "dropped: expected refusal, compiled cleanly"
+       | Error message ->
+           assert_bool
+             ("dropped: expected KARD-E2830 in: " ^ message)
+             (contains_sub ~sub:"KARD-E2830" message);
+           assert_bool
+             ("dropped: expected the decl wording in: " ^ message)
+             (contains_sub ~sub:"not declared by the PlutusV3 adapter library"
+                message)))
+
+let test_combinator_shape_refusals _ =
+  let check ~label ~code ~contains comb_line =
+    let src =
+      "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n" ^ "  1b\n"
+      ^ " };\n" ^ comb_line ^ "\n"
+      ^ "PlutusV3.exportValidator[`c;c];\n"
+    in
+    (match compile_auto ~path:(label ^ ".karda") src with
+     | Ok _ -> assert_failure (label ^ ": expected refusal, compiled cleanly")
+     | Error message ->
+         assert_bool
+           (label ^ ": expected code " ^ code ^ " in: " ^ message)
+           (contains_sub ~sub:code message);
+         assert_bool
+           (label ^ ": expected " ^ contains ^ " in: " ^ message)
+           (contains_sub ~sub:contains message))
+  in
+  check ~label:"comb-no-type" ~code:"KARD-E2830"
+    ~contains:"takes the declared datum type and the policy"
+    "c:PlutusV3.spendingValidator[logic];";
+  check ~label:"comb-type-on-r1" ~code:"KARD-E2830"
+    ~contains:"takes the policy alone"
+    "c:PlutusV3.validator[VestingDatumV1.VestingDatum;logic];"
+
 let suite =
   "ep-karda-m4"
   >::: [ "fixture-accepts-wellformed" >:: test_fixture_accepts_wellformed;
@@ -1038,6 +1205,12 @@ let suite =
          "view-missing-signatories" >:: test_view_missing_signatories;
          "view-unimplemented" >:: test_view_unimplemented;
          "view-mint-needs-argument" >:: test_view_mint_needs_argument;
-         "view-mint-undeclared" >:: test_view_mint_undeclared ]
+         "view-mint-undeclared" >:: test_view_mint_undeclared;
+         "lib-subjects" >:: test_lib_subjects;
+         "lib-subject-refusals" >:: test_lib_subject_refusals;
+         "unknown-combinator" >:: test_unknown_combinator;
+         "custom-combinator-end-to-end" >:: test_custom_combinator_end_to_end;
+         "dropped-combinator-refuses" >:: test_dropped_combinator_refuses;
+         "combinator-shape-refusals" >:: test_combinator_shape_refusals ]
 
 let _ = run_test_tt_main suite

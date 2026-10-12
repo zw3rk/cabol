@@ -66,12 +66,12 @@ view TxInfo.validity.to;
 view TxInfo.mint.asset;
 view ScriptContext.mint.asset = TxInfo.mint.asset;
 
-combinator spendingValidator[spending; datum; 2];
-combinator rewardingValidator[rewarding; credential; 2];
-combinator mintingValidator[minting; policy; 2];
-combinator certifyingValidator[certifying; certificate; 2];
-combinator votingValidator[voting; voter; 2];
-combinator proposingValidator[proposing; proposal; 2];
+combinator spendingValidator[spending; datum; 2; SpendingScript.maybeDatum.just];
+combinator rewardingValidator[rewarding; credential; 2; RewardingScript.credential];
+combinator mintingValidator[minting; policy; 2; self];
+combinator certifyingValidator[certifying; certificate; 2; CertifyingScript.certificate];
+combinator votingValidator[voting; voter; 2; VotingScript.voter];
+combinator proposingValidator[proposing; proposal; 2; ProposingScript.procedure];
 combinator validator[none; datum; 0];
 combinator anyValidator[none; context; 1];
 

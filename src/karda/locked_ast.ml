@@ -180,30 +180,11 @@ let kind_name = function
   | KNoPurpose -> "validator"
   | KAnyPurpose -> "anyValidator"
 
-(** The checked-subject noun: what the policy's second parameter IS.  The
-    datum/credential wordings of the symbol-key refusals follow it. *)
-let kind_noun = function
-  | KSpending -> "datum"
-  | KRewarding -> "credential"
-  | KMinting -> "policy"
-  | KCertifying -> "certificate"
-  | KVoting -> "voter"
-  | KProposing -> "proposal"
-  | KNoPurpose -> "datum" (* unused: R1 has no second parameter *)
-  | KAnyPurpose -> "context"
-
-(** [true] for the six named-purpose combinators (they declare a datum type
-    and narrow the script info); [false] for R1/R2. *)
-let is_named_kind = function
-  | KSpending | KRewarding | KMinting | KCertifying | KVoting | KProposing ->
-      true
-  | KNoPurpose | KAnyPurpose -> false
-
 type combinator = {
   cbind : string;             (* binding name *)
-  ckind : kind;               (* the purpose the combinator fixes *)
-  cmodule : (string * S.span) option;  (* imported module spelling (named only) *)
-  ctype : (string * S.span) option;    (* declared type spelling (named only) *)
+  ccomb : string * S.span;    (* the spelled PlutusV3 combinator name *)
+  cmodule : (string * S.span) option;  (* imported module spelling, if given *)
+  ctype : (string * S.span) option;    (* declared type spelling, if given *)
   cpolicy : string * S.span;  (* policy lambda name *)
   cspan : S.span;
 }

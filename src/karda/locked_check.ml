@@ -1076,40 +1076,98 @@ let check_program ~(dir : string) (prog : program) : checked_program =
     refuse code_module_form eof_span
       "the locked module form needs a policy lambda: \
        name:{[tx;datum] require[\"msg\"; condition]; ...; 1b }; (KRD-03)";
+  (* M4: the combinator resolves through the library's declarations. *)
+  let decl_names () =
+    match !current_lib with
+    | None -> assert false (* check_program always loads the library *)
+    | Some lib ->
+        List.map
+          (fun (d : Locked_lib.combinator_decl) -> d.Locked_lib.cname)
+          lib.Locked_lib.lcombinators
+  in
   (match prog.pcombinators with
    | [] ->
+       let forms =
+         match !current_lib with
+         | None -> assert false
+         | Some lib ->
+             List.map
+               (fun (d : Locked_lib.combinator_decl) ->
+                 if d.Locked_lib.cpurpose = "none" then
+                   Printf.sprintf "name:PlutusV3.%s[policy]"
+                     d.Locked_lib.cname
+                 else
+                   Printf.sprintf "name:PlutusV3.%s[Module.Type; policy]"
+                     d.Locked_lib.cname)
+               lib.Locked_lib.lcombinators
+       in
        refuse code_module_form eof_span
-         "the locked module form applies a purpose combinator (KRD-03): \
-          name:PlutusV3.spendingValidator[Module.Type; policy]; or \
-          name:PlutusV3.rewardingValidator[Module.Type; policy]; or \
-          name:PlutusV3.mintingValidator[Module.Type; policy]; or \
-          name:PlutusV3.certifyingValidator[Module.Type; policy]; or \
-          name:PlutusV3.votingValidator[Module.Type; policy]; or \
-          name:PlutusV3.proposingValidator[Module.Type; policy]; or \
-          name:PlutusV3.validator[policy]; or \
-          name:PlutusV3.anyValidator[policy]; — this artifact applies none"
+         (Printf.sprintf
+            "the locked module form applies a purpose combinator (KRD-03): \
+             %s; — this artifact applies none"
+            (String.concat "; or " forms))
    | [ _ ] -> ()
    | first :: second :: _ ->
        refuse code_export second.cspan
          (Printf.sprintf
             "exactly one entry is selected: this artifact applies a purpose \
              combinator more than once (%s and %s) (KRD-05)"
-            (kind_name first.ckind)
-            (kind_name second.ckind)));
+            (fst first.ccomb) (fst second.ccomb)));
   let combinator = List.hd prog.pcombinators in
-  let kind = combinator.ckind in
-  let noun = kind_noun kind in
-  let combinator_name = kind_name kind in
+  let (comb_name, comb_span) = combinator.ccomb in
+  let decl =
+    match !current_lib with
+    | None -> assert false (* check_program always loads the library *)
+    | Some lib -> (
+        match
+          List.find_opt
+            (fun (d : Locked_lib.combinator_decl) ->
+              d.Locked_lib.cname = comb_name)
+            lib.Locked_lib.lcombinators
+        with
+        | None ->
+            refuse code_combinator comb_span
+              (Printf.sprintf
+                 "`%s` is not declared by the PlutusV3 adapter library: the \
+                  declared combinators are %s"
+                 comb_name (String.concat ", " (decl_names ())))
+        | Some d -> d)
+  in
+  let kind =
+    match decl.Locked_lib.cpurpose, decl.Locked_lib.carity with
+    | "spending", 2 -> KSpending
+    | "rewarding", 2 -> KRewarding
+    | "minting", 2 -> KMinting
+    | "certifying", 2 -> KCertifying
+    | "voting", 2 -> KVoting
+    | "proposing", 2 -> KProposing
+    | "none", 0 -> KNoPurpose
+    | "none", 1 -> KAnyPurpose
+    | _ -> assert false (* the lib parser validates purpose+arity shapes *)
+  in
+  let noun = decl.Locked_lib.cnoun in
+  let combinator_name = comb_name in
   (* R1/R2 declare no datum type; the named combinators resolve theirs
      through the imported module (KRD-14). *)
   let (ctor_fields, ctor_name, cp_tag, cp_arity, cp_declared) =
     match kind with
-    | KNoPurpose | KAnyPurpose -> ([], "", 0, 0, "")
+    | KNoPurpose | KAnyPurpose -> (
+        match (combinator.cmodule, combinator.ctype) with
+        | None, None -> ([], "", 0, 0, "")
+        | _ ->
+            refuse code_combinator combinator.cspan
+              (Printf.sprintf
+                 "`%s` takes the policy alone (no datum type): PlutusV3.%s[policy]"
+                 comb_name comb_name))
     | KSpending | KRewarding | KMinting | KCertifying | KVoting | KProposing ->
         let ((module_name, module_span), (type_name, type_span)) =
           match (combinator.cmodule, combinator.ctype) with
           | Some m, Some t -> (m, t)
-          | _ -> assert false (* the parser fills both for named kinds *)
+          | _ ->
+              refuse code_combinator combinator.cspan
+                (Printf.sprintf
+                   "`%s` takes the declared datum type and the policy: \
+                    PlutusV3.%s[Module.Type; policy]" comb_name comb_name)
         in
         let schema =
           match find_module module_name with

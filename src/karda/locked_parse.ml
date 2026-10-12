@@ -593,33 +593,26 @@ let parse_program (p : parser_state) : program =
             let kw_span = tok_span kw in
             ignore (ptake p);
             ignore (pexpect p TDot "`.` after `PlutusV3`");
-            let combinator_kind = function
-              | "spendingValidator" -> Some KSpending
-              | "rewardingValidator" -> Some KRewarding
-              | "mintingValidator" -> Some KMinting
-              | "certifyingValidator" -> Some KCertifying
-              | "votingValidator" -> Some KVoting
-              | "proposingValidator" -> Some KProposing
-              | "validator" -> Some KNoPurpose
-              | "anyValidator" -> Some KAnyPurpose
-              | _ -> None
-            in
             match ppeek p with
-            | Some (TIdent name2) when combinator_kind name2 <> None -> (
-                let kind = Option.get (combinator_kind name2) in
+            | Some (TIdent name2) when name2 <> "exportValidator" -> (
+                (* M4: any PlutusV3 name applies; the checker resolves it
+                   through the library's combinator declarations. *)
+                let comb_t = Option.get (pcurrent p) in
                 ignore (ptake p);
-                let bracket_hint =
-                  if is_named_kind kind then
-                    Printf.sprintf "`[` (%s[DATUM-TYPE; policy])"
-                      (kind_name kind)
-                  else
-                    Printf.sprintf "`[` (%s[policy]: no datum type)"
-                      (kind_name kind)
+                ignore
+                  (pexpect p TLbrack
+                     (Printf.sprintf "`[` (PlutusV3.%s[...])" name2));
+                (* A `Module.Type;` head declares the datum type; otherwise
+                   the policy name stands alone. *)
+                let has_declared_type =
+                  p.idx + 3 < Array.length p.toks
+                  && (match p.toks.(p.idx).tok with TIdent _ -> true | _ -> false)
+                  && p.toks.(p.idx + 1).tok = TDot
+                  && (match p.toks.(p.idx + 2).tok with TIdent _ -> true | _ -> false)
+                  && p.toks.(p.idx + 3).tok = TSemi
                 in
-                ignore (pexpect p TLbrack bracket_hint);
-                (* R1/R2 take the policy name alone (no datum type). *)
                 let declared =
-                  if is_named_kind kind then (
+                  if has_declared_type then (
                     let (module_name, module_span) =
                       expect_ident p "the imported module name"
                     in
@@ -638,7 +631,8 @@ let parse_program (p : parser_state) : program =
                 let policy = parse_expr p in
                 ignore
                   (pexpect p TRbrack
-                     (Printf.sprintf "`]` closing the %s" (kind_name kind)));
+                     (Printf.sprintf "`]` closing the PlutusV3.%s application"
+                        name2));
                 (match ppeek p with
                  | Some TSemi -> ignore (ptake p)
                  | _ -> ());
@@ -649,21 +643,16 @@ let parse_program (p : parser_state) : program =
                      combinators :=
                        !combinators
                        @ [ { cbind = name;
-                             ckind = kind;
+                             ccomb = (name2, tok_span comb_t);
                              cmodule;
                              ctype;
                              cpolicy = (policy_name, kw_span);
                              cspan = name_span } ]
                  | _ ->
                      pfail name_span
-                       (if is_named_kind kind then
-                          Printf.sprintf
-                            "%s's second argument is the policy lambda's name"
-                            (kind_name kind)
-                        else
-                          Printf.sprintf
-                            "%s's argument is the policy lambda's name"
-                            (kind_name kind)));
+                       (Printf.sprintf
+                          "PlutusV3.%s's policy argument is the policy \
+                           lambda's name" name2));
                 loop ())
             | Some (TIdent "exportValidator") ->
                 ignore (ptake p);
@@ -671,10 +660,12 @@ let parse_program (p : parser_state) : program =
                 loop ()
             | Some _ ->
                 pfail (tok_span (Option.get (pcurrent p)))
-                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, `validator`, `anyValidator`, or `exportValidator` after `PlutusV3.`"
+                  "expected a combinator name or `exportValidator` after \
+                   `PlutusV3.`"
             | None ->
                 pfail kw_span
-                  "expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, `validator`, `anyValidator`, or `exportValidator` after `PlutusV3.`")
+                  "expected a combinator name or `exportValidator` after \
+                   `PlutusV3.`")
         | Some _ ->
             pfail (tok_span (Option.get (pcurrent p)))
               "expected `{[` (a lambda definition) or `PlutusV3.` (a combinator) after `:`"

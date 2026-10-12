@@ -176,8 +176,10 @@ let test_r1_refuses_parameters _ =
    ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n")
 
 let test_r1_validator_takes_no_datum_type _ =
-  assert_refusal ~label:"r1-no-datum-type" ~code:"KARD-E2801"
-    ~contains:"validator"
+  (* M4-step3d: the parser no longer knows arities (the table is deleted),
+     so the checker refuses the datum type (E2830, was the parser E2801). *)
+  assert_refusal ~label:"r1-no-datum-type" ~code:"KARD-E2830"
+    ~contains:"takes the policy alone"
     ("imports:`PlutusV3`VestingDatumV1;\n" ^ "alwaysAccept:{[] 1b};\n"
    ^ "compiledValidator:PlutusV3.validator[VestingDatumV1.VestingDatum;alwaysAccept];\n"
    ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n")
