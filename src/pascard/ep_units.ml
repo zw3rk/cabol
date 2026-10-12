@@ -268,3 +268,91 @@ let find_field (record : record_shape) name =
         else go (index + 1) rest
   in
   go 0 record.fields
+
+(* --- M3 uses resolution: file beside the source, then embedded. --- *)
+
+type resolved = Plutus_v3 | Datum_unit of unit_env
+
+type resolve_error =
+  | Unknown of { name : string; at : span }
+  | Duplicate of { name : string; at : span }
+  | Broken of { name : string; message : string; at : span }
+
+let try_read_file path =
+  try
+    let ic = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () -> Some (really_input_string ic (in_channel_length ic)))
+  with Sys_error _ -> None
+
+(* [None] when no file sits beside the source; [Some] carries the
+   parsed environment or the breakage. *)
+let load_file_unit ~dir (u : ident) : (unit_env, error) result option =
+  let path = Filename.concat dir (u.text ^ ".pasunit") in
+  match try_read_file path with
+  | None -> None
+  | Some src -> (
+      match Ep_parse.parse_unit ~file:path src with
+      | Error e -> Some (Error { message = e.message; at = e.at })
+      | Ok unit_source ->
+          if
+            not
+              (String.equal
+                 (String.lowercase_ascii unit_source.unit_name.text)
+                 (String.lowercase_ascii u.text))
+          then
+            Some
+              (Error
+                 {
+                   message =
+                     Printf.sprintf "unit file declares unit '%s', expected '%s'"
+                       unit_source.unit_name.text u.text;
+                   at = unit_source.unit_name.at;
+                 })
+          else Some (env_of_unit_source unit_source))
+
+let resolve_uses ?unit_dir (uses : ident list) :
+    ((string * resolved) list, resolve_error) result =
+  let seen = ref [] in
+  let envs = ref [] in
+  let rec go = function
+    | [] -> Ok (List.rev !envs)
+    | (u : ident) :: rest ->
+        let key = String.lowercase_ascii u.text in
+        if List.mem key !seen then Error (Duplicate { name = u.text; at = u.at })
+        else (
+          seen := key :: !seen;
+          if is_plutus_v3 u.text then (
+            envs := (u.text, Plutus_v3) :: !envs;
+            go rest)
+          else
+            let from_file =
+              match unit_dir with
+              | None -> None
+              | Some dir -> load_file_unit ~dir u
+            in
+            (match from_file with
+            | Some (Ok env) ->
+                envs := (u.text, Datum_unit env) :: !envs;
+                go rest
+            | Some (Error e) ->
+                Error
+                  (Broken { name = u.text; message = e.message; at = e.at })
+            | None ->
+                if String.equal key "vestingdatumv1" then
+                  match load_embedded_vesting_datum () with
+                  | Error e ->
+                      Error
+                        (Broken
+                           {
+                             name = u.text;
+                             message = e.message;
+                             at = e.at;
+                           })
+                  | Ok env ->
+                      envs := (u.text, Datum_unit env) :: !envs;
+                      go rest
+                else Error (Unknown { name = u.text; at = u.at })))
+  in
+  go uses

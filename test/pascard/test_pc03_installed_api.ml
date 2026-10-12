@@ -36,10 +36,12 @@ let client_source =
    inventory and the decode helpers move from Value_predicates to
    Ep_decode, so the wrapper CRC moves and Lower/Pascard/Surface_bridge
    follow; public signatures and the installed unit inventory stay
-   unchanged. *)
-let lower_cmi_digest = "bba0bf5f0fdfd054bb43673b8e72aa0e"
-let pascard_cmi_digest = "2c6dbbaddfa5b365ed03c117969893cf"
-let surface_bridge_cmi_digest = "476ff4f9d3a4eb3703d5c6f21c499521"
+   unchanged.
+   EP-PASCARD M3 re-pin: one more private unit (Ep_routine) joins the
+   wrapped inventory; same story, no signature or inventory change. *)
+let lower_cmi_digest = "c50bac443d65307a323b34780da36cfa"
+let pascard_cmi_digest = "b1d01e5c4b7af33baa159745281a2fed"
+let surface_bridge_cmi_digest = "3279f9375cfafa8b4190bfc08478d10a"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 let surface_bridge_unit = "Cabol_pascard__Surface_bridge"

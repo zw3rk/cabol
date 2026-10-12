@@ -29,6 +29,7 @@
   subrange_typing
   parse_checked
   ep_syntax
+  ep_routine
   ep_lex
   ep_parse
   ep_units
@@ -64,6 +65,7 @@
   subrange_typing
   parse_checked
   ep_syntax
+  ep_routine
   ep_lex
   ep_parse
   ep_units

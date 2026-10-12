@@ -71,45 +71,32 @@ type checked = {
   policy : policy_stmt list;
 }
 
-(* --- Unit resolution (M1, unchanged). --- *)
+(* --- Unit resolution (M3: moved to [Ep_units]; file, then embedded). --- *)
 
 type resolved_unit =
   | Plutus_v3
   | Datum_unit of Ep_units.unit_env
 
-let resolve_uses (uses : ident list) :
+let resolve_uses ?unit_dir (uses : ident list) :
     ((string * resolved_unit) list, error) result =
-  let seen = ref [] in
-  let envs = ref [] in
-  let rec go = function
-    | [] -> Ok (List.rev !envs)
-    | (u : ident) :: rest ->
-        let key = canon u.text in
-        if List.mem key !seen then
-          err "PASC-EP-E004" u.at
-            (Printf.sprintf "duplicate uses unit '%s'" u.text)
-        else (
-          seen := key :: !seen;
-          if Ep_units.is_plutus_v3 u.text then (
-            envs := (u.text, Plutus_v3) :: !envs;
-            go rest)
-          else if String.equal key "vestingdatumv1" then
-            match Ep_units.load_embedded_vesting_datum () with
-            | Error e ->
-                err "PASC-EP-E012" u.at
-                  (Printf.sprintf "unit VestingDatumV1 is broken: %s"
-                     e.message)
-            | Ok env ->
-                envs := (u.text, Datum_unit env) :: !envs;
-                go rest
-          else
-            err "PASC-EP-E003" u.at
-              (Printf.sprintf
-                 "unknown unit '%s': the locked surface knows PlutusV3 \
-                  and VestingDatumV1"
-                 u.text))
+  let convert = function
+    | Ep_units.Plutus_v3 -> Plutus_v3
+    | Ep_units.Datum_unit env -> Datum_unit env
   in
-  go uses
+  match Ep_units.resolve_uses ?unit_dir uses with
+  | Ok envs -> Ok (List.map (fun (n, r) -> (n, convert r)) envs)
+  | Error (Ep_units.Duplicate { name; at }) ->
+      err "PASC-EP-E004" at
+        (Printf.sprintf "duplicate uses unit '%s'" name)
+  | Error (Ep_units.Broken { name; message; at }) ->
+      err "PASC-EP-E012" at
+        (Printf.sprintf "unit %s is broken: %s" name message)
+  | Error (Ep_units.Unknown { name; at }) ->
+      err "PASC-EP-E003" at
+        (Printf.sprintf
+           "unknown unit '%s': no %s.pasunit beside the source and no \
+            embedded unit '%s'"
+           name name name)
 
 let find_unit units head =
   List.find_opt
@@ -802,6 +789,8 @@ let rec check_policy_stmt scope ~in_branch (stmt : stmt) :
       match dominates scope at "reject" with
       | Error _ as e -> e
       | Ok () -> Ok (Some (P_reject at)))
+  | CallStmt _ | ResultAssign _ ->
+      failwith "ep_check: unexpanded routine statement (Ep_routine first)"
 
 and checkbranch scope (stmt : stmt) : (policy_stmt, error) result =
   match check_policy_stmt scope ~in_branch:true stmt with
@@ -816,6 +805,8 @@ and stmt_at : stmt -> span = function
   | If i -> i.at
   | Accept s -> s
   | Reject s -> s
+  | CallStmt c -> c.at
+  | ResultAssign r -> r.at
 
 let rec terminates : policy_stmt -> bool = function
   | P_accept _ | P_reject _ -> true
@@ -869,13 +860,13 @@ let check_var_decls scope (vars : var_decl list) :
   in
   go vars
 
-let rec check_program (prog : program) : (checked, error) result =
+let rec check_program ?unit_dir (prog : program) : (checked, error) result =
   if prog.plutus_major <> 3 then
     err "PASC-EP-E010" prog.plutus_span
       (Printf.sprintf "the locked surface requires 'plutus v3', found v%d"
          prog.plutus_major)
   else
-    match resolve_uses prog.uses with
+    match resolve_uses ?unit_dir prog.uses with
     | Error _ as e -> e
     | Ok units -> (
         match check_infile_types prog.types with

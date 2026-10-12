@@ -92,6 +92,26 @@ type stmt =
     }
   | Reject of span
   | Accept of span
+  | CallStmt of { name : ident; args : expr list; at : span }
+  | ResultAssign of { target : ident; value : expr; at : span }
+
+(* M3 routines: inlined at AST level before checking ([Ep_routine]).
+   Procedures hold policy statements; functions hold exactly one
+   result assignment ([name := <expr>;]). No calls in bodies. *)
+type routine_decl =
+  | Procedure of {
+      name : ident;
+      params : (ident * dotted) list;
+      body : stmt list;
+      at : span;
+    }
+  | Function of {
+      name : ident;
+      params : (ident * dotted) list;
+      return_type : dotted;
+      body : stmt list;
+      at : span;
+    }
 
 type program = {
   name : ident;
@@ -102,6 +122,7 @@ type program = {
   consts : const_decl list;
   types : type_decl list;
   vars : var_decl list;
+  routines : routine_decl list;
   body : stmt list;
   at : span;
 }

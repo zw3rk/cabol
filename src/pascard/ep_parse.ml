@@ -245,7 +245,7 @@ and span_of_pair (a : span) (eb : expr) =
 
 (* --- Statements. --- *)
 
-let rec parse_stmt c =
+let rec parse_stmt ~in_routine c =
   match (peek c).kind with
   | K_accept ->
       let t = advance c in
@@ -257,12 +257,12 @@ let rec parse_stmt c =
       (match (peek c).kind with
       | K_then -> ignore (advance c)
       | _ -> fail (peek c) "expected 'then' after the if condition");
-      let then_branch = parse_stmt c in
+      let then_branch = parse_stmt ~in_routine c in
       let else_branch =
         match (peek c).kind with
         | K_else ->
             ignore (advance c);
-            Some (parse_stmt c)
+            Some (parse_stmt ~in_routine c)
         | _ -> None
       in
       ignore (accept_kind c K_semi);
@@ -311,39 +311,91 @@ let rec parse_stmt c =
               at = span;
             })
   | K_ident _ ->
-      let target = read_ident c "assignment target" in
+      let target = read_ident c "statement start" in
       (match (peek c).kind with
-      | K_assign -> ignore (advance c)
-      | _ -> fail (peek c) "expected ':=' after the assignment target");
-      let rhs = parse_expr c in
-      (match (peek c).kind with
-      | K_as -> ignore (advance c)
-      | _ -> fail (peek c) "expected 'as' with the narrowed type");
-      let as_type = read_dotted c "narrowed type" in
-      ignore
-        (expect c "';'" (function K_semi -> true | _ -> false)
-          : token);
-      let subject, selector =
-        match rhs with
-        | Path { root; selectors = [ sel ]; _ } -> (root, sel)
-        | _ ->
-            fail (peek c)
-              "a checked cast narrows one dotted projection \
-               (<subject>.<Selector> as <Module>.<Type>)"
-      in
-      Assign
-        {
-          target;
-          subject;
-          selector;
-          as_type;
-          at =
-            span target.at.file target.at.start_p as_type.at.end_p;
-        }
+      | K_lparen ->
+          (* A call with arguments: [Name(expr, …);]. *)
+          ignore (advance c);
+          let args = ref [] in
+          let rec rest () =
+            match (peek c).kind with
+            | K_rparen -> ignore (advance c)
+            | _ ->
+                args := !args @ [ parse_expr c ];
+                (match (peek c).kind with
+                | K_comma ->
+                    ignore (advance c);
+                    rest ()
+                | K_rparen -> ignore (advance c)
+                | _ -> fail (peek c) "expected ',' or ')' in the call")
+          in
+          rest ();
+          let semi =
+            expect c "';'" (function K_semi -> true | _ -> false)
+          in
+          CallStmt
+            {
+              name = target;
+              args = !args;
+              at = span target.at.file target.at.start_p semi.span.end_p;
+            }
+      | K_semi ->
+          (* A zero-argument call: [Name;]. *)
+          let semi = advance c in
+          CallStmt
+            {
+              name = target;
+              args = [];
+              at = span target.at.file target.at.start_p semi.span.end_p;
+            }
+      | K_assign -> (
+          ignore (advance c);
+          let rhs = parse_expr c in
+          match (peek c).kind with
+          | K_as ->
+              ignore (advance c);
+              let as_type = read_dotted c "narrowed type" in
+              ignore
+                (expect c "';'" (function K_semi -> true | _ -> false)
+                  : token);
+              let subject, selector =
+                match rhs with
+                | Path { root; selectors = [ sel ]; _ } -> (root, sel)
+                | _ ->
+                    fail (peek c)
+                      "a checked cast narrows one dotted projection \
+                       (<subject>.<Selector> as <Module>.<Type>)"
+              in
+              Assign
+                {
+                  target;
+                  subject;
+                  selector;
+                  as_type;
+                  at =
+                    span target.at.file target.at.start_p as_type.at.end_p;
+                }
+          | _ ->
+              if not in_routine then
+                fail (peek c) "expected 'as' with the narrowed type"
+              else
+                (* A function result assignment ([F := <expr>;]); the
+                   validator confines it to function bodies. *)
+                let semi =
+                  expect c "';'" (function K_semi -> true | _ -> false)
+                in
+                ResultAssign
+                  {
+                    target;
+                    value = rhs;
+                    at =
+                      span target.at.file target.at.start_p semi.span.end_p;
+                  })
+      | _ -> fail (peek c) "expected ':=' or a call after the identifier")
   | _ ->
       fail (peek c)
-        "expected a statement ('require', 'if', 'accept', 'reject' or \
-         assignment)"
+        "expected a statement ('require', 'if', 'accept', 'reject', \
+         assignment or call)"
 
 and stmt_end : stmt -> span = function
   | Assign a -> a.at
@@ -351,6 +403,8 @@ and stmt_end : stmt -> span = function
   | If i -> i.at
   | Reject s -> s
   | Accept s -> s
+  | CallStmt c -> c.at
+  | ResultAssign r -> r.at
 
 (* --- Headers. --- *)
 
@@ -702,6 +756,90 @@ let parse_program_sections c =
   loop ();
   (!consts, !types, !vars)
 
+(* --- M3 routines. --- *)
+
+(* One [(name: Type; …)] list; each parameter names its type (the grouped
+   Pascal shorthand is refused). *)
+let parse_routine_params c =
+  match (peek c).kind with
+  | K_lparen ->
+      ignore (advance c);
+      let params = ref [] in
+      let rec rest () =
+        match (peek c).kind with
+        | K_rparen -> ignore (advance c)
+        | K_ident _ ->
+            let name = read_ident c "parameter name" in
+            (match (peek c).kind with
+            | K_colon -> ignore (advance c)
+            | _ -> fail (peek c) "expected ':' after the parameter name");
+            let typ = read_dotted c "parameter type" in
+            params := !params @ [ (name, typ) ];
+            (match (peek c).kind with
+            | K_semi | K_comma ->
+                ignore (advance c);
+                rest ()
+            | K_rparen -> ignore (advance c)
+            | _ -> fail (peek c) "expected ';' or ')' after the parameter")
+        | _ -> fail (peek c) "expected a parameter or ')'"
+      in
+      rest ();
+      !params
+  | _ -> []
+
+let parse_routine c =
+  let kw = advance c in
+  let is_function =
+    match kw.kind with
+    | K_function -> true
+    | K_procedure -> false
+    | _ -> fail kw "expected 'function' or 'procedure'"
+  in
+  let name = read_ident c "routine name" in
+  let params = parse_routine_params c in
+  let return_type =
+    if is_function then
+      match (peek c).kind with
+      | K_colon ->
+          ignore (advance c);
+          read_dotted c "return type"
+      | _ -> fail (peek c) "expected ':' with the return type"
+    else { segments = []; at = name.at }
+  in
+  ignore
+    (expect c "';'" (function K_semi -> true | _ -> false) : token);
+  (match (peek c).kind with
+  | K_begin -> ignore (advance c)
+  | _ -> fail (peek c) "expected 'begin' for the routine body");
+  let stmts = ref [] in
+  let rec body () =
+    match (peek c).kind with
+    | K_end | K_eof -> ()
+    | _ ->
+        stmts := !stmts @ [ parse_stmt ~in_routine:true c ];
+        body ()
+  in
+  body ();
+  let end_tok = expect c "'end'" (function K_end -> true | _ -> false) in
+  ignore
+    (expect c "';'" (function K_semi -> true | _ -> false) : token);
+  let at = span kw.span.file kw.span.start_p end_tok.span.end_p in
+  if is_function then
+    Function { name; params; return_type; body = !stmts; at }
+  else Procedure { name; params; body = !stmts; at }
+
+let parse_routines c =
+  let routines = ref [] in
+  let rec loop () =
+    match (peek c).kind with
+    | K_procedure | K_function ->
+        routines := !routines @ [ parse_routine c ];
+        loop ()
+    | _ -> ()
+  in
+  loop ();
+  !routines
+
 let parse_program_tokens ~file:_ (tokens : token list) :
     (program, error) result =
   let c = cursor_of tokens in
@@ -716,6 +854,7 @@ let parse_program_tokens ~file:_ (tokens : token list) :
     let plutus_major, plutus_span = parse_plutus c in
     let params = parse_params c in
     let consts, types, vars = parse_program_sections c in
+    let routines = parse_routines c in
     (match (peek c).kind with
     | K_begin -> ignore (advance c)
     | _ -> fail (peek c) "expected 'begin'");
@@ -724,7 +863,7 @@ let parse_program_tokens ~file:_ (tokens : token list) :
       match (peek c).kind with
       | K_end | K_eof -> ()
       | _ ->
-          stmts := !stmts @ [ parse_stmt c ];
+          stmts := !stmts @ [ parse_stmt ~in_routine:false c ];
           body ()
     in
     body ();
@@ -746,6 +885,7 @@ let parse_program_tokens ~file:_ (tokens : token list) :
         consts;
         types;
         vars;
+        routines;
         body = !stmts;
         at =
           span prog_tok.span.file prog_tok.span.start_p end_tok.span.end_p;

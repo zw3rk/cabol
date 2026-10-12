@@ -122,6 +122,16 @@ let diagnostic_of_check (e : Ep_check.error) : Diag.t =
   Diag.error ~code:e.code ~message:e.message ~language_id
     ~origin:Diag.Typing ~primary:(Ep_syntax.to_loc e.at) ()
 
+let diagnostic_of_routine (e : Ep_routine.error) : Diag.t =
+  Diag.error ~code:e.code ~message:e.message ~language_id
+    ~origin:Diag.Typing ~primary:(Ep_syntax.to_loc e.at) ()
+
+(* M3 file units resolve beside a real source path; pseudo-filenames
+   (<input> and friends) carry no directory. *)
+let unit_dir_of_filename filename =
+  if String.length filename > 0 && filename.[0] = '<' then None
+  else Some (Filename.dirname filename)
+
 let internal_diagnostic where message : Diag.t =
   Diag.error ~code:"PASC-EP-E099"
     ~message:(Printf.sprintf "internal error %s: %s" where message)
@@ -137,9 +147,13 @@ let parse_and_check ~filename (src : string) :
       match Ep_parse.parse_program_tokens ~file:filename tokens with
       | Error e -> Error [ diagnostic_of_parse e ]
       | Ok prog -> (
-          match Ep_check.check_program prog with
-          | Error e -> Error [ diagnostic_of_check e ]
-          | Ok checked -> Ok checked))
+          match Ep_routine.expand prog with
+          | Error e -> Error [ diagnostic_of_routine e ]
+          | Ok prog -> (
+              let unit_dir = unit_dir_of_filename filename in
+              match Ep_check.check_program ?unit_dir prog with
+              | Error e -> Error [ diagnostic_of_check e ]
+              | Ok checked -> Ok checked)))
 
 let check_source ?(filename = "<input>") (src : string) : Diag.t list =
   match parse_and_check ~filename src with
