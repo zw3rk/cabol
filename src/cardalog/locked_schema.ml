@@ -685,6 +685,12 @@ let purpose_allows purpose requirement =
   | Purpose_named _, Req_named -> true
   | Purpose_named name, Req_specific wanted -> String.equal name wanted
 
+let purpose_equal left right =
+  match (left, right) with
+  | Purpose_none, Purpose_none | Purpose_any, Purpose_any -> true
+  | Purpose_named left, Purpose_named right -> String.equal left right
+  | _ -> false
+
 (* M1: every imported relation reads the transaction or the redeemer, hence
    runs in any role — except the own-script identity, whose derivation is
    per-purpose and which requires a narrowed ScriptInfo, and the minting

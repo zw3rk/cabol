@@ -14,6 +14,7 @@ type pattern =
          are unknown while the pattern builds; [Some] on every declared
          path. The lowerer refuses unresolved patterns before reading it. *)
       typ : Locked_core.ltyp option;
+      span : Syntax.span;
     }
   | P_constr of {
       ctor : string;
@@ -22,10 +23,22 @@ type pattern =
       fields : pattern list;
       span : Syntax.span;
     }
-  | P_int of Z.t
-  | P_string of string
-  | P_atom of string
-  | P_pkh of string
+  | P_int of {
+      value : Z.t;
+      span : Syntax.span;
+    }
+  | P_string of {
+      value : string;
+      span : Syntax.span;
+    }
+  | P_atom of {
+      value : string;
+      span : Syntax.span;
+    }
+  | P_pkh of {
+      value : string;
+      span : Syntax.span;
+    }
   | P_unresolved of {
       ctor : string;
       fields : pattern list;

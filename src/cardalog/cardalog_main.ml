@@ -782,28 +782,70 @@ let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
              emit_structured_failure ~command failure ~family_diagnostic;
              1)
       else
-      (match Cardalog_tooling.prepare_bounded_auth_structured ~input_file:path with
-       | Error failure ->
-           emit_structured_failure ~command failure ~family_diagnostic;
-           1
-       | Ok prepared ->
-           let rendered, status =
-             match command with
-             | "check" -> Cardalog_tooling.check_bounded_auth prepared, None
-             | "format" -> Cardalog_tooling.format_bounded_auth prepared, None
-             | "plan" -> Cardalog_tooling.plan_bounded_auth prepared, None
-             | "explain" -> Cardalog_tooling.explain_bounded_auth prepared, None
-             | "eval" ->
-                 let text, status =
-                   Cardalog_tooling.eval_bounded_auth_with_status prepared signers
-                 in
-                 text, Some status
-             | "cost" ->
-                 let text, status =
-                   Cardalog_tooling.cost_bounded_auth_with_status prepared signers
-                 in
-                 text, Some status
-             | "map" -> Cardalog_tooling.map_bounded_auth prepared, None
+      (* EP-F1 M2: cost and map serve locked modules from the locked
+         lowering; the other commands keep the locked-route refusal. *)
+      (match command with
+       | ("cost" | "map") as locked_command -> (
+           match Cardalog_tooling.prepare_locked_if_module ~input_file:path with
+           | Error failure ->
+               emit_structured_failure ~command failure ~family_diagnostic;
+               1
+           | Ok (Some locked) -> (
+               let rendered, status =
+                 match locked_command with
+                 | "cost" ->
+                     let text, status =
+                       Cardalog_tooling.cost_locked_with_status locked signers
+                     in
+                     text, Some status
+                 | _ -> Cardalog_tooling.map_locked locked, None
+               in
+               print_cli_text rendered;
+               match status with
+               | None -> 0
+               | Some status -> bounded_auth_status_code command status)
+           | Ok None -> (
+               match Cardalog_tooling.prepare_bounded_auth_structured ~input_file:path with
+               | Error failure ->
+                   emit_structured_failure ~command failure ~family_diagnostic;
+                   1
+               | Ok prepared ->
+                   let rendered, status =
+                     match command with
+                     | "cost" ->
+                         let text, status =
+                           Cardalog_tooling.cost_bounded_auth_with_status prepared signers
+                         in
+                         text, Some status
+                     | _ -> Cardalog_tooling.map_bounded_auth prepared, None
+                   in
+                   print_cli_text rendered;
+                   match status with
+                   | None -> 0
+                   | Some status -> bounded_auth_status_code command status))
+       | _ -> (
+           match Cardalog_tooling.prepare_bounded_auth_structured ~input_file:path with
+           | Error failure ->
+               emit_structured_failure ~command failure ~family_diagnostic;
+               1
+           | Ok prepared ->
+               let rendered, status =
+                 match command with
+                 | "check" -> Cardalog_tooling.check_bounded_auth prepared, None
+                 | "format" -> Cardalog_tooling.format_bounded_auth prepared, None
+                 | "plan" -> Cardalog_tooling.plan_bounded_auth prepared, None
+                 | "explain" -> Cardalog_tooling.explain_bounded_auth prepared, None
+                 | "eval" ->
+                     let text, status =
+                       Cardalog_tooling.eval_bounded_auth_with_status prepared signers
+                     in
+                     text, Some status
+                 | "cost" ->
+                     let text, status =
+                       Cardalog_tooling.cost_bounded_auth_with_status prepared signers
+                     in
+                     text, Some status
+                 | "map" -> Cardalog_tooling.map_bounded_auth prepared, None
              | _ ->
                  (* M59: [main] only dispatches the literal commands above;
                     any other value is an internal dispatch bug. Raise the
@@ -814,11 +856,11 @@ let cmd_bounded_auth command ~allow_signers ~family_diagnostic args =
                       (Printf.sprintf
                          "cardalog bounded-auth dispatch: unknown command %S"
                          command))
-           in
-           print_cli_text rendered;
-           match status with
-           | None -> 0
-           | Some status -> bounded_auth_status_code command status)
+             in
+             print_cli_text rendered;
+             (match status with
+              | None -> 0
+              | Some status -> bounded_auth_status_code command status)))
 
 let main () =
   match Array.to_list Sys.argv with

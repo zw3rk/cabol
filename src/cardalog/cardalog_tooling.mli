@@ -117,6 +117,17 @@ val eval_bounded_auth_with_status :
 val cost_bounded_auth_with_status :
   prepared_bounded_auth -> string list -> string * bounded_auth_status
 val map_bounded_auth : prepared_bounded_auth -> string
+
+(** EP-F1 M2: the locked route. [prepare_locked_if_module] compiles a
+    locked module ([None] when the file is not one); [cost_locked] and
+    [map_locked] project it like their bounded-auth twins. *)
+type locked_prepared
+
+val prepare_locked_if_module :
+  input_file:string -> (locked_prepared option, compile_failure) result
+val cost_locked_with_status :
+  locked_prepared -> string list -> string * bounded_auth_status
+val map_locked : locked_prepared -> string
 val run_plan : string list -> int
 
 module For_test : sig

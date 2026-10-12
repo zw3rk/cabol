@@ -1309,10 +1309,9 @@ let locked_route_failure ~input_file source =
     message =
       Printf.sprintf
         "locked-surface module program (its `:- module(...)` skeleton starts at \
-         line %d); the base `cardalog check` route owns locked-surface acceptance \
-         (route landing, gap-closure Q-R 2026-10-04) and this command is not on \
-         the locked route — `cardalog compile` does not lower locked modules yet \
-         (accepted-pending-route, A6)"
+         line %d); the locked route is `cardalog check`, `cardalog compile`, \
+         `cardalog cost`, and `cardalog map` (general lowering, EP-F1 M2), and \
+         this command is not on it"
         line }
 
 let failure_of_locked_error (error : Locked_surface.locked_error) =
@@ -1418,6 +1417,7 @@ let plan_bounded_auth prepared = prepared.plan_evidence
 let explain_bounded_auth prepared = prepared.explanation
 let map_bounded_auth prepared = prepared.artifact.source_map
 
+
 (* Q-R route landing: the base check route. Locked modules run the locked
    checker (well-formedness against the locked register); every other
    source runs the bounded-auth preparation exactly as before, so no
@@ -1500,6 +1500,140 @@ let cost_bounded_auth_with_status prepared signers =
                       field "artifacts" (obj [ field "pretty_uplc_bytes" (int metrics.pretty_bytes);
                         field "compact_uplc_bytes" (int metrics.compact_bytes);
                         field "source_map_bytes" (int metrics.source_map_bytes) ]) ]),
+   bounded_auth_status runtime)
+
+(* EP-F1 M2: the locked compile route. A locked module that lowers
+   produces the same artifact shape as the bounded route; a module with
+   an unlowerable goal refuses with the located CLOG-E31xx refusal. *)
+type locked_prepared = {
+  locked_input_file : string;
+  locked_source : string;
+  locked_artifacts : Backend.Backend_artifacts.t;
+  locked_artifact : compile_artifact;
+}
+
+let failure_of_locked_lower (error : Locked_lower.error) =
+  { phase = Phase_surface; code = error.code; span = error.span; message = error.message }
+
+let compile_locked_structured ~input_file ~source =
+  match Locked_lower.compile ~filename:input_file source with
+  | Error error -> Error (failure_of_locked_lower error)
+  | Ok compiled -> (
+      match compiled.outcome.Backend.Compile.artifacts with
+      | None ->
+          Error
+            {
+              phase = Phase_surface;
+              code = "CLOG-E3104";
+              span = default_failure_span input_file;
+              message = "backend returned no artifacts for the lowered locked module";
+            }
+      | Some artifacts -> (
+          match (artifacts.uplc_compact_text, artifacts.source_map_v3) with
+          | Some compact, Some source_map ->
+              Ok
+                { uplc_text = artifacts.uplc_text;
+                  compact_uplc = compact;
+                  source_map;
+                  build_fingerprint = artifacts.build_fingerprint;
+                  residual_mode = artifacts.residual_mode;
+                }
+          | None, _ ->
+              Error
+                {
+                  phase = Phase_surface;
+                  code = "CLOG-E3104";
+                  span = default_failure_span input_file;
+                  message = "backend returned no compact UPLC for the lowered locked module";
+                }
+          | _, None ->
+              Error
+                {
+                  phase = Phase_surface;
+                  code = "CLOG-E3104";
+                  span = default_failure_span input_file;
+                  message = "backend returned no source map for the lowered locked module";
+                }))
+
+(* [None] when the file is not a locked module; [Error] when it is one
+   but does not compile. *)
+let prepare_locked_if_module ~input_file =
+  match read_file input_file with
+  | Error message ->
+      Error
+        {
+          phase = Phase_io;
+          code = "CLOG-E-IO";
+          span = default_failure_span input_file;
+          message = Printf.sprintf "cannot read %S: %s" input_file message;
+        }
+  | Ok source when not (Locked_surface.has_module_skeleton source) -> Ok None
+  | Ok source -> (
+      match Locked_lower.compile ~filename:input_file source with
+      | Error error -> Error (failure_of_locked_lower error)
+      | Ok compiled -> (
+          match compiled.outcome.Backend.Compile.artifacts with
+          | None ->
+              Error
+                {
+                  phase = Phase_surface;
+                  code = "CLOG-E3104";
+                  span = default_failure_span input_file;
+                  message = "backend returned no artifacts for the lowered locked module";
+                }
+          | Some artifacts -> (
+              match (artifacts.uplc_compact_text, artifacts.source_map_v3) with
+              | Some compact, Some source_map ->
+                  let artifact =
+                    { uplc_text = artifacts.uplc_text;
+                      compact_uplc = compact;
+                      source_map;
+                      build_fingerprint = artifacts.build_fingerprint;
+                      residual_mode = artifacts.residual_mode;
+                    }
+                  in
+                  Ok
+                    (Some
+                       { locked_input_file = input_file;
+                         locked_source = source;
+                         locked_artifacts = artifacts;
+                         locked_artifact = artifact;
+                       })
+              | _ ->
+                  Error
+                    {
+                      phase = Phase_surface;
+                      code = "CLOG-E3104";
+                      span = default_failure_span input_file;
+                      message =
+                        "backend returned no compact UPLC or source map for the lowered locked module";
+                    })))
+
+let map_locked prepared = prepared.locked_artifact.source_map
+
+let evaluate_locked prepared signers =
+  match
+    Backend.Eval_reference.evaluate_validator_with_data prepared.locked_artifacts
+      (bounded_context signers)
+  with
+  | Backend.Eval_reference.Success (Backend.Eval_reference.VConst U.Unit) -> Accept
+  | Backend.Eval_reference.Success _ -> Unsupported "reference evaluator returned non-unit success"
+  | Backend.Eval_reference.Failure message ->
+      Reject (nonempty_detail "reference evaluator returned a real failure" message)
+  | Backend.Eval_reference.Unsupported message ->
+      Unsupported (nonempty_detail "reference evaluator does not support this result" message)
+
+let cost_locked_with_status prepared signers =
+  let runtime = evaluate_locked prepared signers in
+  let artifact = prepared.locked_artifact in
+  (J.to_string (obj [ field "schema" (str "cardalog.locked.cost.v1");
+                      field "route" (str "locked-surface"); field "signers" (signers_json signers);
+                      field "runtime" (bounded_runtime_json runtime);
+                      field "cost_status" (str "Uncosted"); field "cpu" null; field "memory" null;
+                      field "reason" (str "the in-tree evaluator is unmetered; no Cardano execution-unit meter was run");
+                      field "artifacts" (obj [ field "pretty_uplc_bytes" (int (String.length artifact.uplc_text));
+                        field "compact_uplc_bytes" (int (String.length artifact.compact_uplc));
+                        field "source_map_bytes" (int (String.length artifact.source_map)) ]) ]),
    bounded_auth_status runtime)
 
 let cost_bounded_auth prepared signers =
@@ -1851,6 +1985,9 @@ let compile_bounded_auth_structured ~input_file =
                route (use cardalog compile with --flagship or a typed/residual \
                family port)";
           }
+      else if Locked_surface.has_module_skeleton source then
+        (* EP-F1 M2: locked modules lower on the default route. *)
+        compile_locked_structured ~input_file ~source
       else
         match prepare_bounded_auth_structured ~input_file with
         | Ok prepared -> compile_artifact_of_prepared prepared

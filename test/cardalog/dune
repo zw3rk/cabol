@@ -650,3 +650,17 @@
  (modules test_locked_schema)
  (libraries cabol.cardalog ounit2 str unix)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M2: lowering refusals and inline shapes.
+(test
+ (name test_locked_lower)
+ (modules test_locked_lower)
+ (libraries cabol.cardalog ounit2 str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M2: fixture verdicts compared with the older port.
+(test
+ (name test_locked_fixture)
+ (modules test_locked_fixture)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.clog
+       ../../examples/family/contracts/FC01-vesting/cardalog/claim.clog)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

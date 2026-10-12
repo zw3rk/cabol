@@ -1,12 +1,11 @@
 ## Progress
 
 Status: IN PROGRESS
-Done: lib + schema module (bb6e6712c); baseline (fixture ok, 140/14 corpus);
-M1 checker reads declarations + purpose forms; 25 new schema tests green;
-baseline re-check unchanged; full lane suite running.
-In work: M1 commit.
-Next: M2 typed program + lowering + compile wiring + fixture verdicts;
-M3 families; M4 completeness.
+Done: M1 (lib, schema checker, purposes); core+heads split (surface 1971);
+M2 typed program + lowering + compile/cost/map; 8 lower + 10 fixture
+tests green (older-port agreement on all); baseline unchanged; lane suite next.
+In work: M2 full lane suite + commit.
+Next: M3 primitives/lists/maps/library-clause families; M4 completeness.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
 
@@ -43,7 +42,28 @@ Changed assertion: `test_locked_route` "unattested purpose constructor"
 
 ## M2 — General lowering
 
-(TBD)
+Done. `check_program_typed` returns clauses with resolved types, modes,
+determinism (`Locked_typed`); entry patterns resolve declared constructors
+to indices, undeclared stays `P_unresolved`. `Locked_lower` lowers each
+clause to a boolean CPS term: head decode from the declarations (exact
+tag+arity, mismatch is false), semidet goals as tests/binds, collection
+goals as membership (bound) or bounded search (unbound) via fix/lambda
+walks with `unListData`, helpers inlined (freshened, no recursion),
+clauses disjoined, no entry clause is false. M2 lowers tx_signer,
+tx_validity_start/end (effective endpoints, closure-honored like the
+fragments), tx_validity_strict_after (own interval), tx_redeemer_constr,
+mint_policy_id, comparisons; the rest refuse located (`CLOG-E3103`
+naming the first goal; aggregates note M4). Missing imports refuse on
+the import (`CLOG-E3102`); backend rejection is `CLOG-E3104`. `compile`,
+`cost` (`cardalog.locked.cost.v1`), `map` serve locked modules; plan,
+eval, explain, format still refuse. Fixture verdicts: accept signed
+at/after deadline; reject unsigned, wrong signer, too early, absent
+datum, other datum index, malformed script info (bad tag + non-constr),
+all five other purposes — every verdict agrees with the older FC01
+port's artifact on the same context (no divergences). Baseline unchanged.
+Changed assertions: route "refused off check" split into "refused off
+route" (plan/eval/explain/format) + "served on route"
+(compile/cost/map); manifest posture string updated to M2.
 
 ## M3 — Relation meanings in the library
 
@@ -58,6 +78,9 @@ Changed assertion: `test_locked_route` "unattested purpose constructor"
 - `CLOG-E3100` schema-file problems (parse, closedness, incomplete relation).
 - `CLOG-E3101` purpose violation (context call under `Purpose_none`;
   purpose-specific relation under a wrong purpose).
+- `CLOG-E3102` missing import at `compile` (located on the import).
+- `CLOG-E3103` goal/pattern `compile` cannot lower (names the first).
+- `CLOG-E3104` backend rejection / missing backend artifacts.
 
 ## Open problems
 

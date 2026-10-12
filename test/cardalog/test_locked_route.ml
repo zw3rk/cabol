@@ -160,15 +160,18 @@ let test_fixture_check_manifest_route_fields _ =
        let index = Str.search_forward (Str.regexp_string "\"entry\":\"claim/1\"") stdout 0 in
        index >= 0
      with Not_found -> false);
-  assert_bool "manifest records the A6 lowering posture"
+  assert_bool "manifest records the M2 lowering posture"
     (try
        let index =
-         Str.search_forward (Str.regexp_string "accepted-pending-route") stdout 0
+         Str.search_forward (Str.regexp_string "general lowering (EP-F1 M2)") stdout 0
        in
        index >= 0
      with Not_found -> false)
 
-let test_locked_module_refused_off_check _ =
+(* EP-F1 M2 intended change: `compile`, `cost`, and `map` joined the
+   locked route (this test pinned their CLOG-LOCKED-ROUTE refusal).
+   `plan`, `eval`, `explain`, and `format` still refuse. *)
+let test_locked_module_refused_off_route _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   List.iter
     (fun command ->
@@ -187,7 +190,29 @@ let test_locked_module_refused_off_check _ =
                 stderr 0);
            true
          with Not_found -> false))
-    [ "compile"; "plan"; "format"; "eval"; "cost"; "map"; "explain" ]
+    [ "plan"; "format"; "eval"; "explain" ]
+
+let test_locked_module_served_on_route _ =
+  skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
+  let stdout, _stderr, status = run_cli [ "compile"; locked_fixture_path ] in
+  assert_equal ~msg:"compile exit" 0 status;
+  (* The backend reports its optimization count on stderr, as for every
+     compile; only the UPLC text is asserted here. *)
+  assert_bool "compile emits UPLC" (String.length stdout > 0);
+  let stdout, _stderr, status = run_cli [ "map"; locked_fixture_path ] in
+  assert_equal ~msg:"map exit" 0 status;
+  assert_bool "map emits a source map"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "\"version\": 3") stdout 0);
+       true
+     with Not_found -> false);
+  let stdout, _stderr, status = run_cli [ "cost"; locked_fixture_path ] in
+  assert_equal ~msg:"cost exit" 0 status;
+  assert_bool "cost emits the locked cost schema"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "cardalog.locked.cost.v1") stdout 0);
+       true
+     with Not_found -> false)
 
 (* {3 Per-form acceptance (minimal programs of this test's own writing)} *)
 
@@ -791,7 +816,8 @@ let suite =
       "fixture via api" >:: test_fixture_checks_clean_via_api;
       "fixture via cli" >:: test_fixture_checks_clean_via_cli;
       "fixture manifest fields" >:: test_fixture_check_manifest_route_fields;
-      "locked module refused off check" >:: test_locked_module_refused_off_check;
+      "locked module refused off route" >:: test_locked_module_refused_off_route;
+      "locked module served on route" >:: test_locked_module_served_on_route;
       "reject-all entry posture" >:: test_module_skeleton_with_reject_all_entry;
       "nested schema head + imported relations" >::
       test_nested_schema_head_with_datum_and_imported_relations;

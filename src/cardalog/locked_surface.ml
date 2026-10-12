@@ -1225,13 +1225,14 @@ let rec pattern_of_helper_term (env : var_env) (term : Syntax.term Syntax.locate
   match term.node with
   | Variable "_" -> Locked_typed.P_ignore
   | Variable name ->
-      Locked_typed.P_var { name; typ = Hashtbl.find_opt env.var_types name }
-  | Integer_literal value -> Locked_typed.P_int value
-  | String_literal value -> Locked_typed.P_string value
-  | Atom value -> Locked_typed.P_atom value
+      Locked_typed.P_var
+        { name; typ = Hashtbl.find_opt env.var_types name; span = term.span }
+  | Integer_literal value -> Locked_typed.P_int { value; span = term.span }
+  | String_literal value -> Locked_typed.P_string { value; span = term.span }
+  | Atom value -> Locked_typed.P_atom { value; span = term.span }
   | Compound { name; arguments = [ inner ]; _ } when String.equal name.node "pkh" -> (
       match inner.node with
-      | Atom value -> Locked_typed.P_pkh value
+      | Atom value -> Locked_typed.P_pkh { value; span = term.span }
       | _ ->
           Locked_typed.P_unresolved
             { ctor = name.node;
@@ -2133,6 +2134,6 @@ let manifest_json ~input_file ~(source : string) (summary : summary) : string =
         ("entry_clauses", `Int summary.entry_clauses);
         ( "lowering",
           `String
-            "accepted-pending-route (A6): check accepts; compile does not lower locked modules yet"
+            "general lowering (EP-F1 M2): check accepts; compile lowers the module"
         );
       ])

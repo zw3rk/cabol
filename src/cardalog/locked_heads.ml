@@ -27,15 +27,15 @@ let rec walk_datum_term (schema : Locked_core.schema_state) (env : Locked_core.v
         match Hashtbl.find_opt schema.datum_fields key with
         | Some (pinned, _) -> ignore (Hashtbl.replace env.var_types field_name pinned)
         | None -> ());
-      Ok (Locked_typed.P_var { name = field_name; typ = None })
-  | Integer_literal value -> Ok (Locked_typed.P_int value)
-  | String_literal value -> Ok (Locked_typed.P_string value)
-  | Atom value -> Ok (Locked_typed.P_atom value)
+      Ok (Locked_typed.P_var { name = field_name; typ = None; span = term.span })
+  | Integer_literal value -> Ok (Locked_typed.P_int { value; span = term.span })
+  | String_literal value -> Ok (Locked_typed.P_string { value; span = term.span })
+  | Atom value -> Ok (Locked_typed.P_atom { value; span = term.span })
   | Compound { name; arguments = [ inner ]; _ } when name.node = "pkh" -> (
       let* typ = pkh_literal_type inner in
       let* () = pin_datum_field schema (constructor, position) typ term.span in
       match inner.node with
-      | Atom value -> Ok (Locked_typed.P_pkh value)
+      | Atom value -> Ok (Locked_typed.P_pkh { value; span = term.span })
       | _ ->
           (* [pkh_literal_type] accepted, so the literal is a quoted atom. *)
           assert false)
@@ -116,10 +116,10 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
         env.bound <- StringSet.add name env.bound;
         let typ = ltyp_of_styp expected in
         let* () = pin_variable schema env name typ term.span in
-        Ok (Locked_typed.P_var { name; typ = Some typ }))
+        Ok (Locked_typed.P_var { name; typ = Some typ; span = term.span }))
   | Integer_literal value -> (
       match expected with
-      | Locked_schema.SInteger -> Ok (Locked_typed.P_int value)
+      | Locked_schema.SInteger -> Ok (Locked_typed.P_int { value; span = term.span })
       | _ ->
           Error
             (err "CLOG-E3010" term.span
@@ -134,8 +134,8 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
       in
       match hex_literal_problem flat value with
       | Some problem -> Error (err "CLOG-E3011" term.span problem)
-      | None -> Ok (Locked_typed.P_string value))
-  | Atom value -> Ok (Locked_typed.P_atom value)
+      | None -> Ok (Locked_typed.P_string { value; span = term.span }))
+  | Atom value -> Ok (Locked_typed.P_atom { value; span = term.span })
   | Compound { name; arguments = [ _inner ]; _ } when String.equal name.node "pkh" ->
       (* The `pkh/1` typed constant keeps its pre-library reading
          everywhere: a validated literal pinning its field by use. *)
@@ -197,7 +197,7 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
     | Variable name ->
         let typ = ltyp_of_styp expected in
         let* () = bind_position name typ field.span in
-        Ok (Locked_typed.P_var { name; typ = Some typ })
+        Ok (Locked_typed.P_var { name; typ = Some typ; span = field.span })
     | _ ->
         Error
           (err "CLOG-E3007" field.span
@@ -212,7 +212,7 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
     | Variable value ->
         let typ = ltyp_of_styp (Locked_schema.SApp ("maybe", [ element ])) in
         let* () = bind_position value typ datum_option.span in
-        Ok (Locked_typed.P_var { name = value; typ = Some typ })
+        Ok (Locked_typed.P_var { name = value; typ = Some typ; span = datum_option.span })
     | Atom "nothing" -> (
         match Locked_schema.find_constructor schema_env "nothing" 0 with
         | Some decl when String.equal decl.Locked_schema.type_head "maybe" ->
@@ -280,7 +280,7 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
         let* () = bind_position value typ purpose.span in
         Ok
           ( Locked_schema.Purpose_any,
-            Locked_typed.P_var { name = value; typ = Some typ } )
+            Locked_typed.P_var { name = value; typ = Some typ; span = purpose.span } )
     | Atom other ->
         Error
           (err "CLOG-E3007" purpose.span
@@ -365,7 +365,9 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
           env.bound <- StringSet.add name env.bound;
           pin_variable schema env name typ argument.span
         in
-        Ok (Locked_schema.Purpose_none, Locked_typed.P_var { name; typ = Some typ })
+        Ok
+          ( Locked_schema.Purpose_none,
+            Locked_typed.P_var { name; typ = Some typ; span = argument.span } )
   | Compound { name; arguments; _ } when String.equal name.node "script_context" -> (
       let found = List.length arguments in
       match Locked_schema.find_constructor schema_env "script_context" found with
