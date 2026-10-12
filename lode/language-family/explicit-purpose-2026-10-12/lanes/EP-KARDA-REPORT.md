@@ -1,8 +1,8 @@
 ## Progress
 Status: IN PROGRESS
-- Done: baseline; M1-M3 done; M4-step0 green start (M1 29, M2 16, M3 12 OK; fixture UPLC before = 31395 bytes via `karda compile` stdout).
-- In work: M4-step1 strictness (AUTH:932-936) tests-first.
-- Next: PlutusV3.karda lib + prim table; generic views; executable adapters + delete decoders/tables; full suite.
+- Done: baseline; M1-M3; M4-step0 (before = 31395 bytes); M4-step1 strictness done (M4 12 new tests OK; 7 route + M1/M2/M3 suites green).
+- In work: M4-step2 PlutusV3.karda source + prim table.
+- Next: generic views; executable adapters + delete decoders/tables; full suite.
 
 ## Baseline (base 5fe1d6bcd, branch family/ep-karda)
 - Full per-file list: test/karda/ep_karda_baseline.txt (155 files x check+compile; the two commands agree everywhere).
@@ -33,9 +33,11 @@ Status: IN PROGRESS
 
 ## M4 — The PlutusV3 adapter in Karda
 - Plan: (1) strictness in today's tables; (2) PlutusV3.karda + prim table; (3) generic views; (4) executable adapters, delete tables/decoders/views.
-- Fixture UPLC before: 31395 bytes (`karda compile` stdout). After: TBD (measure only).
+- Fixture UPLC before: 31395 bytes (`karda compile` stdout). After strictness: 50604 (mostly pretty-printer re-indentation; non-ws 8072 -> 10794). Final after: TBD (measure only).
+- Strictness (AUTH:932-936): context exactly 3 fields + TxInfo tag 0 arity 16 in bind_context; spending SI exactly 2 fields; Just exactly 1 (empty keeps absent message). Rewarding SI arity still unchecked (WO names spending only).
+- Verdict changes: none in any existing suite (all accept-cases well-formed). 7 new M4 probes fail-before/pass-after.
+- Changed assertions (3, M1-missed): diag-reward-parser, diag-mint-parser, diag-cert-parser now expect the 8-name message (M1 added validator/anyValidator; the pins still listed 6).
 - Provisional (kept in one place each): `.karda` (Locked_lib.source_extension); 7 unwritten combinator texts; view-decl syntax; context-type decl shapes; R2 role-branch form (out of scope, proposal only — see below).
-- Verdict changes (strictness intended): TBD.
 
 ## Diagnostic codes (new range KARD-E29xx)
 - KARD-E2900 R1 arity; KARD-E2901 R2 arity; KARD-E2902 context path; KARD-E2903 unnarrowed scriptInfo; KARD-E2904 checked-value misuse; KARD-E2905 call misuse; KARD-E2906 library shape. KARD-E2829 retired.

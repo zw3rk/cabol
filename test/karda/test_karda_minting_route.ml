@@ -413,7 +413,7 @@ let test_diag_parser_combinator_name _ =
      (the governance purposes); the assertion still pins the code and the
      complete spelling list. *)
   assert_refusal ~label:"diag-mint-parser" ~code:"KARD-E2801"
-    ~contains:"expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, or `exportValidator` after `PlutusV3.`"
+    ~contains:"expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, `validator`, `anyValidator`, or `exportValidator` after `PlutusV3.`"
     (String.concat "\n"
        [ "/ an unknown combinator spelling";
          "imports:`PlutusV3`BeneficiaryDatumV1;";

@@ -430,7 +430,7 @@ let test_diag_double_purpose_combinator _ =
 let test_diag_parser_combinator_name _ =
   (* the parser's spelling list now names all six purpose combinators *)
   assert_refusal ~label:"diag-cert-parser" ~code:"KARD-E2801"
-    ~contains:"expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, or `exportValidator` after `PlutusV3.`"
+    ~contains:"expected `spendingValidator`, `rewardingValidator`, `mintingValidator`, `certifyingValidator`, `votingValidator`, `proposingValidator`, `validator`, `anyValidator`, or `exportValidator` after `PlutusV3.`"
     (String.concat "\n"
        [ "/ an unknown combinator spelling";
          "imports:`PlutusV3`PartiesDatumV1;";

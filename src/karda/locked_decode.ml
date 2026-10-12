@@ -14,6 +14,10 @@ let decode_datum ~(declared_tag : int) ~(declared_arity : int)
     "karda spendingValidator: the spending datum is absent (the combinator \
      fixes datum presence: a required-Just datum is demanded)"
   in
+  let just_arity_message =
+    "karda spendingValidator: the Just datum does not carry exactly one \
+     field (AUTH:932-936: Just has exactly one field)"
+  in
   let wrong_type_message =
     Printf.sprintf
       "karda spendingValidator: the datum does not have the declared type \
@@ -61,12 +65,16 @@ let decode_datum ~(declared_tag : int) ~(declared_arity : int)
                  [ C.TVar d_tag; C.TValue (C.VInt declared_tag) ],
                  k_tag ))))
   in
-  (* Just (Constr 0): the wrapper's field head is the business datum. *)
+  (* Just (Constr 0): exactly one field, whose head is the business
+     datum (M4 strictness: the old null check accepted extra fields; an
+     empty Just keeps the absent-datum message). *)
   let just_branch =
     H.bind_primop C.PSndPair [ C.TVar m_pair ] m_flds
       (C.TLetCont (k_empty, [ m_empty ],
           C.TIf (C.TVar m_empty, C.TError absent_message,
-            H.bind_primop C.PHeadList [ C.TVar m_flds ] datum datum_check),
+            H.validate_exact_list ~from_var:m_flds ~expected:1
+              ~reject:just_arity_message
+              (H.bind_primop C.PHeadList [ C.TVar m_flds ] datum datum_check)),
           C.TPrimApp (C.PNullList, [ C.TVar m_flds ], k_empty)))
   in
   let maybe_check =
@@ -85,7 +93,13 @@ let decode_datum ~(declared_tag : int) ~(declared_arity : int)
   let spending_check =
     C.TLetCont (k_spend, [ is_spending ],
       C.TIf (C.TVar is_spending,
-        H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields maybe_read,
+        H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+          (H.validate_exact_list ~from_var:si_fields ~expected:2
+             ~reject:
+               "karda spendingValidator: the ScriptInfo is not the spending \
+                shape (Constr 1 [TxOutRef; Maybe Datum]: exactly 2 fields) \
+                — the combinator fixes the purpose at its call site"
+             maybe_read),
         C.TError spending_shape_message),
       C.TPrimApp
         ( C.PEq,

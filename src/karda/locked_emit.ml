@@ -838,7 +838,9 @@ let rec emit_stmts ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
 (** ScriptContext decode: tag check + TxInfo (field 0), redeemer (field
     1, M1 R2) and ScriptInfo (field 2) extraction; malformed context =
     located CEK failure.  The value_view bind_context shape with
-    locked-route variable prefixes. *)
+    locked-route variable prefixes.  M4 strictness (AUTH:932-936): the
+    context carries exactly three fields, and the TxInfo is Constr 0 with
+    exactly 16 fields — both checked here, before the purpose dispatch. *)
 let bind_context ~(path : string) ~body : C.term =
   let _path = path in
   let pair = H.fresh_var "lk_sc_pair" in
@@ -848,6 +850,28 @@ let bind_context ~(path : string) ~body : C.term =
   let scriptinfo = H.fresh_var "lk_sc_info" in
   let txinfo = H.fresh_var "lk_txinfo" in
   let redeemer = H.fresh_var "lk_redeemer" in
+  let tx_pair = H.fresh_var "lk_tx_pair" in
+  let tx_tag = H.fresh_var "lk_tx_tag" in
+  let tx_tag_ok = H.fresh_var "lk_tx_tag_ok" in
+  let tx_fields = H.fresh_var "lk_tx_fields" in
+  (* The TxInfo shape (tag 0, exactly 16 fields) is checked eagerly; the
+     body keeps reading the TxInfo Data cell (never the field list). *)
+  let check_txinfo continue =
+    H.bind_primop C.PUnConstrData [ C.TVar txinfo ] tx_pair
+      (H.bind_primop C.PFstPair [ C.TVar tx_pair ] tx_tag
+         (H.bind_primop
+            C.PEq [ C.TVar tx_tag; C.TValue (C.VInt P.TxInfo.constr_tag) ]
+            tx_tag_ok
+            (C.TIf (C.TVar tx_tag_ok,
+               H.bind_primop C.PSndPair [ C.TVar tx_pair ] tx_fields
+                 (H.validate_exact_list ~from_var:tx_fields ~expected:16
+                    ~reject:
+                      "karda locked surface: the TxInfo does not have \
+                       exactly 16 fields"
+                    continue),
+               C.TError
+                 "karda locked surface: the TxInfo is not Constr 0"))))
+  in
   H.bind_primop C.PUnConstrData [ C.TVar "ctx" ] pair
     (H.bind_primop C.PFstPair [ C.TVar pair ] tag
        (H.bind_primop
@@ -855,12 +879,18 @@ let bind_context ~(path : string) ~body : C.term =
           tag_ok
           (C.TIf (C.TVar tag_ok,
              H.bind_primop C.PSndPair [ C.TVar pair ] fields
-               (H.access_field_at fields P.ScriptContext.script_info_idx
-                  scriptinfo
-                  (H.access_field_at fields P.ScriptContext.txinfo_idx txinfo
-                     (H.access_field_at fields P.ScriptContext.redeemer_idx
-                        redeemer
-                        (body ~txinfo ~scriptinfo ~redeemer)))),
+               (H.validate_exact_list ~from_var:fields ~expected:3
+                  ~reject:
+                    "karda locked surface: the ScriptContext does not carry \
+                     exactly three fields [TxInfo; Redeemer; ScriptInfo]"
+                  (H.access_field_at fields P.ScriptContext.script_info_idx
+                     scriptinfo
+                     (H.access_field_at fields P.ScriptContext.txinfo_idx
+                        txinfo
+                        (H.access_field_at fields
+                           P.ScriptContext.redeemer_idx redeemer
+                           (check_txinfo
+                              (body ~txinfo ~scriptinfo ~redeemer)))))),
              C.TError
                "karda locked surface: the context is not a Plutus V3 \
                 ScriptContext"))))
