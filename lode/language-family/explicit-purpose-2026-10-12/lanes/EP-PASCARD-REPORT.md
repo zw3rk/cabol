@@ -4,12 +4,11 @@ Status: DONE
 - Done: M1, M2, M3, M4 COMPLETE. The M4 deletion clause is done (user
   approved 2026-10-13): the locked state machine is gone from parser.mly.
 - Lane suite: 68 suites OK, 2 FAILED (flagship-envelope:5,
-  threshold-v2:15; both predate the lane), 1,207 tests. Corpus: 277 of
+  threshold-v2:15; both predate the lane), 1,208 tests. Corpus: 277 of
   277 rows identical. Fixture: 177,547 bytes, digest 497e9ed8045c6f5c.
 - In work: none.
-- Next: none for this lane. Open, for the controller: sources with an
-  unknown IDENT-led header and no locked marker get PASC-E2001 (see the
-  last section).
+- Next: none for this lane. D-1 (older-surface program with a `uses`
+  line) is fixed; see subsection D-1.
 
 ## M1 — locked fixture compiles, real casts
 
@@ -343,18 +342,69 @@ Acceptance:
   277`.
 - Item 7: `OUNIT_RUNNER=sequential timeout 3600 nix develop -c dune build -j 1
   @test/pascard/runtest --force`, exit 1: 68 suites OK, 2 FAILED, 1,207
-  tests. The failures are `flagship-envelope:5` and `threshold-v2:15`
-  only. The first full run (before the CMI re-pin) had a third failure,
+  tests (1,208 after D-1). The failures are `flagship-envelope:5` and
+  `threshold-v2:15` only. The first full run (before the CMI re-pin) had a third failure,
   `pascard-pc03-installed-api:0`; the re-pin fixed it.
 - Commits: `ba0bd5f92` (deletion, dispatch, refusal, tests) and the CMI
   re-pin commit, both signed.
 
 Not done or not confirmed:
-- A source with an unknown IDENT-led header line and none of the locked
-  markers (no `uses`, no qualified binding, no qualified cast, no
-  two-operand require) now gets a Menhir `PASC-E2001` instead of
-  `PASC-E2320`. Example: `program A; frobnicate X, Y; plutus v3 …`. No
-  shipped source does this.
+- (Superseded by D-1: the unknown-header diagnostic `PASC-E2320` is
+  restored; no input gets `PASC-E2001` in its place.)
 - `eval` and `cost` were run by hand on the fixture and two refused
   sources only; no test covers them. `cost` needs `pluc`, which is not on
   PATH here, so a cost number was not produced.
+
+### D-1 (controller finding): `uses` line on an older-surface program
+
+Defect: the first deletion sent every source with a `uses` clause to the
+new compiler. An older-surface program with a `uses` line (for example the
+corpus file CU-001 with `uses PlutusV3;` inserted) compiled before and got
+`PASC-EP-E002 expected ';', found 'purpose'` after.
+
+Fix:
+- `parser.mly`: a small `uses` header is back. It parses the names and
+  drops them (`HUses of position * position`). It keeps the unknown-header
+  refusal `PASC-E2320`. Nothing else of the state machine returned.
+- `ep_compile.is_locked_surface` routes to the new compiler on a locked
+  spelling (module-qualified binding `name : Module.Type ;`, cast to a
+  qualified type, two-operand `require(Name(a.b, …`), whatever else the
+  file holds; or on the pre-deletion R2/locked rule (`uses` plus a context
+  `params` and no old-spelling marker); or R1. A `uses` line alone no
+  longer decides. The retired spelling is still refused with
+  `PASC-EP-E002` at the `type` keyword (5:1) because the locked header or
+  casts accompany it.
+- Unknown header: with the production back, `frobnicate X, Y;` (no locked
+  marker) gives `b3.pascard:2:1: error: [PASC-E2320] unknown header
+  "frobnicate" (expected 'uses <Module>, …;', 'params', 'plutus',
+  'purpose', 'redeemer' or 'type')` on `parse`, `check` and `compile`.
+  The old text ended "(the IDENT-led header form is the locked surface's
+  'uses <Module>, …;')"; I changed that tail because the locked surface no
+  longer owns this form. The code and the location are unchanged. No input
+  gets `PASC-E2001` in its place. The controller probe
+  `unknown-header.pascard` still gives `PASC-P5-E010 expected params` at
+  2:1 on all commands, as before.
+
+Checks:
+- `m1-plain` and `m1-uses`: compile exit 0, digest `07141882d57b` both
+  (as before the deletion). All 11 probe files in `probe/` give identical
+  output to `pascard-pre.exe` on `parse`, `check` and `compile` (33 of 33).
+- Item 6 row check: `same=277 differ=0 of 277`.
+- Fixture: 177,547 bytes, digest `497e9ed8045c6f5c`; `c-own-type.pascard`
+  gives the same row; `b-old.pascard` is refused at 5:1 `PASC-EP-E002` on
+  `parse`, `check` and `compile`.
+- Full lane run, same command: 68 suites OK, 2 FAILED
+  (`flagship-envelope:5`, `threshold-v2:15`), 1,208 tests. One earlier
+  full run in this step showed `ox-e01-e03-e09 retired_units_not_installed`
+  failing (missing `cabol_pascard.cma` in the install tree, after I removed
+  the exe object directory by hand); the next run passed with no change.
+- No re-pin needed: the Menhir conflict count is unchanged (16 states, 26
+  shift/reduce), and the CMI digests did not move (pc03 passes).
+  `parser.conflicts` was regenerated for state numbers only.
+
+Tests added (no other assertion changed): in `test_ep_locked_units.ml` the
+legacy-dispatch entry "older surface with a uses line keeps the legacy
+route" and the test "dispatch: older surface with uses keeps its route
+(same UPLC)", which compiles CU-001 with and without `uses PlutusV3;` and
+compares the UPLC text. `test/pascard/dune` gained the CU-001 file as a
+dependency of that stanza (the glob does not reach it).
