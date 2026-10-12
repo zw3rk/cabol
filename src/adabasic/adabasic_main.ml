@@ -52,7 +52,7 @@ let version_string =
 let usage () =
   List.iter prerr_endline
     [ "Usage:";
-      "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual]";
+      "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual] [--params SIDECAR.json]";
       "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT";
       "  adabasic contract compile FILE.abas --validator NAME [policy flags] -o OUT.uplc [--emit-flat]";
       "  adabasic contract check FILE.abas --validator VALIDATOR [policy flags]";
@@ -77,7 +77,8 @@ let usage () =
       "  adabasic version";
       "  adabasic help";
       "  existing generic commands use the canonical CONTRACT route (compile, compile-contract, check, format, explain, eval, cost).";
-      "  compile --mode filters by residual-honesty mode: host or residual." ]
+      "  compile --mode filters by residual-honesty mode: host or residual.";
+      "  compile/eval --params SIDECAR.json binds the canonical CONTEXT PARAMETER section from a deployment sidecar ({\"params\":[{\"name\":…,\"data\":\"<plutus-data cbor hex>\"}]}, declaration order; R4-P1 ABA-35 / SUB-PARAM-1: values live in the sidecar, never in source; the applied instance is the only deployable artifact)." ]
 
 (** W5-008: the [--mode=host|residual] filter selects which residual-honesty
     mode [compile] reports/admits.
@@ -339,7 +340,7 @@ let cmd_format path =
     [mode=host-fold]. When [--mode=host|residual] is set, a program whose
     stamped mode does not match is rejected with exit 1. *)
 let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
-    ~family_diagnostic =
+    ~family_diagnostic ~params_path =
   match read_file path with
   | Error msg ->
       prerr_endline msg;
@@ -359,8 +360,10 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
         match uplc_path with
         | Some output ->
             Adabasic_canonical_cli.compile_source_for_output ~output_file:output
-              ~filename:path src
-        | None -> Adabasic_canonical_cli.compile_source ~filename:path src
+              ~filename:path ?script_params_path:params_path src
+        | None ->
+            Adabasic_canonical_cli.compile_source ~filename:path
+              ?script_params_path:params_path src
       in
       let emit_blueprint () =
         if blueprint then
@@ -707,8 +710,11 @@ let cmd_check path ~family_diagnostic =
     other command, leaving exit 2 reserved for the documented reject
     verdict. *)
 let cmd_eval path ctx_args =
-  let rec parse_ctx acc = function
-    | [] -> Ok acc
+  (* R4-P1 lane A: [--params SIDECAR] evaluates the APPLIED instance — the
+     sidecar's values bind at compile time and the reference evaluator runs
+     the deployable artifact. *)
+  let rec parse_ctx acc params_path = function
+    | [] -> Ok (acc, params_path)
     | "--tx-signer" :: [] -> Error "adabasic eval: --tx-signer requires a value"
     | "--tx-signer" :: name :: rest -> (
         (* Same normalization as a source HAS_SIGNER operand: a 56-hex
@@ -723,7 +729,7 @@ let cmd_eval path ctx_args =
               { acc with
                 Surface.eval_signatories =
                   acc.Surface.eval_signatories @ [ key ] }
-              rest
+              params_path rest
         | Error (msg, _) -> Error ("adabasic eval: --tx-signer: " ^ msg))
     | "--tx-validity-lower" :: [] ->
         Error "adabasic eval: --tx-validity-lower requires a value"
@@ -734,7 +740,13 @@ let cmd_eval path ctx_args =
               (Printf.sprintf
                  "adabasic eval: --tx-validity-lower expects an integer, got %S"
                  value)
-        | Some n -> parse_ctx { acc with Surface.eval_validity_lower = n } rest)
+        | Some n ->
+            parse_ctx { acc with Surface.eval_validity_lower = n } params_path
+              rest)
+    | "--params" :: [] -> Error "adabasic eval: --params requires a value"
+    | "--params" :: sidecar :: rest ->
+        if params_path <> None then Error "adabasic eval: duplicate --params"
+        else parse_ctx acc (Some sidecar) rest
     | flag :: _ ->
         Error (Printf.sprintf "adabasic eval: unknown flag %S" flag)
   in
@@ -745,12 +757,15 @@ let cmd_eval path ctx_args =
   | Ok src when reject_legacy_program ~command:"eval" ~filename:path src ->
       1 (* M30: was 2, which is the documented reject verdict. *)
   | Ok src -> (
-      match parse_ctx Surface.default_eval_context ctx_args with
+      match parse_ctx Surface.default_eval_context None ctx_args with
       | Error msg ->
           prerr_endline msg;
           1
-      | Ok ctx -> (
-          let out = Adabasic_canonical_cli.compile_source ~filename:path src in
+      | Ok (ctx, params_path) -> (
+          let out =
+            Adabasic_canonical_cli.compile_source ~filename:path
+              ?script_params_path:params_path src
+          in
           if Diagnostic.has_error out.diagnostics then (
             print_diagnostics out.diagnostics;
             1)
@@ -822,41 +837,53 @@ let cmd_cost path =
                 mem_s (mode_label arts) (mode_stamp arts);
               0))
 
-(** Parse [compile FILE [-o OUT] [--source-map] [--blueprint] [--mode=HOST|RESIDUAL]].
+(** Parse [compile FILE [-o OUT] [--source-map] [--blueprint] [--mode=HOST|RESIDUAL] [--params SIDECAR]].
 
     [--mode] filters by the artifact's stamped residual-honesty mode (W5-008):
     [host] admits only host-fold programs; [residual] admits only residual
-    programs. Omitted ⇒ [Mode_any] (report the program's own mode, no filter). *)
+    programs. Omitted ⇒ [Mode_any] (report the program's own mode, no filter).
+    R4-P1 lane A: [--params] names the deployment sidecar for the canonical
+    CONTEXT PARAMETER section (ABA-35 / SUB-PARAM-1); it binds at compile
+    time and is never inlined into source. *)
 let parse_compile_args (args : string list) :
-    (string * string option * bool * bool * mode_filter * bool, string) result =
-  let rec loop path out source_map blueprint mode family_diagnostic = function
+    (string * string option * bool * bool * mode_filter * bool * string option,
+      string) result =
+  let rec loop path out source_map blueprint mode family_diagnostic params_path
+      = function
     | [] -> (
         match path with
         | None -> Error "adabasic compile: missing FILE.abas"
         | Some p ->
-            Ok (p, out, source_map, blueprint, mode, family_diagnostic))
+            Ok (p, out, source_map, blueprint, mode, family_diagnostic, params_path))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "adabasic compile: duplicate -o"
-        else loop path (Some out_path) source_map blueprint mode family_diagnostic
+        else loop path (Some out_path) source_map blueprint mode family_diagnostic params_path
           rest
     | "-o" :: [] -> Error "adabasic compile: -o requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "adabasic compile: duplicate --source-map"
-        else loop path out true blueprint mode family_diagnostic rest
+        else loop path out true blueprint mode family_diagnostic params_path rest
     | "--blueprint" :: rest ->
         if blueprint then Error "adabasic compile: duplicate --blueprint"
-        else loop path out source_map true mode family_diagnostic rest
+        else loop path out source_map true mode family_diagnostic params_path rest
     | "--family-diagnostic" :: rest ->
         if family_diagnostic then
           Error "adabasic compile: duplicate --family-diagnostic"
-        else loop path out source_map blueprint mode true rest
+        else loop path out source_map blueprint mode true params_path rest
+    | "--params" :: [] ->
+        Error "adabasic compile: --params requires an argument"
+    | "--params" :: sidecar :: rest ->
+        if params_path <> None then Error "adabasic compile: duplicate --params"
+        else
+          loop path out source_map blueprint mode family_diagnostic
+            (Some sidecar) rest
     | "--mode" :: m :: rest -> (
         if mode <> Mode_any then Error "adabasic compile: duplicate --mode"
         else
           match mode_filter_of_string (String.lowercase_ascii m) with
           | Error _ as e -> e
           | Ok mf ->
-              loop path out source_map blueprint mf family_diagnostic rest)
+              loop path out source_map blueprint mf family_diagnostic params_path rest)
     | "--mode" :: [] ->
         Error "adabasic compile: --mode requires an argument"
     | flag :: rest
@@ -867,7 +894,7 @@ let parse_compile_args (args : string list) :
           match mode_filter_of_string (String.lowercase_ascii m) with
           | Error _ as e -> e
           | Ok mf ->
-              loop path out source_map blueprint mf family_diagnostic rest)
+              loop path out source_map blueprint mf family_diagnostic params_path rest)
     | "--mode=" :: _ ->
         Error "adabasic compile: --mode requires an argument (host|residual)"
     | flag :: _ when String.length flag > 1 && flag.[0] = '-' ->
@@ -875,9 +902,10 @@ let parse_compile_args (args : string list) :
     | file :: rest ->
         if path <> None then Error "adabasic compile: unexpected extra argument"
         else
-          loop (Some file) out source_map blueprint mode family_diagnostic rest
+          loop (Some file) out source_map blueprint mode family_diagnostic
+            params_path rest
   in
-  loop None None false false Mode_any false args
+  loop None None false false Mode_any false None args
 
 let parse_public_compile_args (args : string list) :
     (public_compile_profile, string) result =
@@ -970,9 +998,9 @@ let run_legacy_compile ~command args =
   | Error msg ->
       prerr_endline msg;
       1
-  | Ok (path, out_opt, source_map, blueprint, mode, family_diagnostic) ->
+  | Ok (path, out_opt, source_map, blueprint, mode, family_diagnostic, params_path) ->
       cmd_compile ~command path out_opt ~source_map ~blueprint ~mode
-        ~family_diagnostic
+        ~family_diagnostic ~params_path
 
 let main () =
   match Array.to_list Sys.argv with
@@ -1004,7 +1032,7 @@ let main () =
       1
   | _ :: "eval" :: path :: rest -> cmd_eval path rest
   | _ :: "eval" :: _ ->
-      prerr_endline "Usage: adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N]";
+      prerr_endline "Usage: adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N] [--params SIDECAR.json]";
       1
   | _ :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "cost" :: _ ->

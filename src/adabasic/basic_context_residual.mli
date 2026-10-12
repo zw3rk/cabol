@@ -2,13 +2,23 @@
 
     Recognises the checked [With_as] / [Match_as] nest — not contract names —
     and composes [Cabol_backend.Residual_sc_fragment] legs bound to datum and
-    redeemer fields. *)
+    redeemer fields.
+
+    Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
+    SUB-PARAM-1): a validator's declared PARAMETER section rides
+    [?script_params] — the bound [Backend_config.script_param]s from the
+    deployment sidecar. The declared names become the CPS program's LEADING
+    entry binders (declaration order, `ctx` last); all-valued declarations
+    compile to the APPLIED instance (hash-after-apply), unvalued ones keep
+    the curried audit form with the backend's BE-PARAM-AUDIT warning. An
+    omitted list compiles byte-identically to the pre-lane route. *)
 
 type error = Syntax.error
 
 val error_to_string : error -> string
 
 val compile_source :
+  ?script_params:Cabol_backend.Backend_config.script_param list ->
   filename:string ->
   source:string ->
   Basic_core.contract ->
@@ -17,6 +27,7 @@ val compile_source :
 (** Like [compile_source], but stamps Source Map v3 top-level [file] with the
     exact UPLC publication path before backend compilation. *)
 val compile_source_for_output :
+  ?script_params:Cabol_backend.Backend_config.script_param list ->
   output_file:string ->
   filename:string ->
   source:string ->

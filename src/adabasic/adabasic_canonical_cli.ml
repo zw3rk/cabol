@@ -181,6 +181,82 @@ let backend_error_outcome message =
       ];
   }
 
+(* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
+   SUB-PARAM-1): the deployment sidecar. Values live ONLY in the sidecar
+   file referenced by the compile invocation's --params flag — never in
+   source text. [bind] enforces the whole name law against the PARAMETER
+   section's declared list (unknown, missing, duplicate, out-of-order names
+   and count mismatches are hard located BE-PARAM-* errors) and every
+   returned parameter is valued; the DATA-ONLY wall (no functions, no
+   identity) is the substrate's Apply_params contract. *)
+
+let sidecar_io_error_outcome ~path message =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-PARAM-SIDECAR-IO"
+          ~message:
+            (Printf.sprintf
+               "adabasic compile: cannot read deployment sidecar %s (%s)" path
+               message)
+          ~origin:Cabol_backend.Diagnostic.Backend ~language_id:"adabasic" ();
+      ];
+  }
+
+(* --params on a source the flag cannot bind. Fail closed rather than
+   silently ignoring the deployment file (SUB-PARAM-1: the applied instance
+   is the only deployable artifact, so an unapplied sidecar must never look
+   like a deployment). *)
+let sidecar_scope_error_outcome ~reason =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-PARAM-SIDECAR-SCOPE"
+          ~message:
+            (Printf.sprintf
+               "adabasic compile: --params binds the canonical CONTEXT \
+                PARAMETER section; %s, so the sidecar would be silently \
+                unapplied — refusing instead (SUB-PARAM-1: the applied \
+                instance is the only deployable artifact)"
+               reason)
+          ~origin:Cabol_backend.Diagnostic.Backend ~language_id:"adabasic" ();
+      ];
+  }
+
+let read_sidecar_text path =
+  match In_channel.with_open_text path In_channel.input_all with
+  | text -> Ok text
+  | exception Sys_error message -> Error message
+  | exception error -> Error (Printexc.to_string error)
+
+(* [None] path with declared parameters → the declared-unvalued AUDIT list
+   (SUB-PARAM-1: the curried audit form is emitted, with the backend's
+   BE-PARAM-AUDIT warning that it is not deployable). [Some] path →
+   read + parse_and_bind against the declared names; sidecar diagnostics
+   surface verbatim (BE-PARAM-SIDECAR/NAME/DATA/ARITY), located in the
+   sidecar file. *)
+let resolve_script_params ~path ~declared =
+  match path with
+  | None ->
+      if declared = [] then Ok []
+      else
+        Ok
+          (List.map
+             (fun name -> { Config.sp_name = name; sp_data = None })
+             declared)
+  | Some path -> (
+      match read_sidecar_text path with
+      | Error message -> Error (sidecar_io_error_outcome ~path message)
+      | Ok text -> (
+          match
+            Cabol_backend.Apply_params.parse_and_bind ~declared ~path ~text
+          with
+          | Ok params -> Ok params
+          | Error diagnostics ->
+              Error { Compile.artifacts = None; diagnostics }))
+
 let legacy_program_span ~filename source =
   source |> String.split_on_char '\n'
   |> List.mapi (fun index line -> (index + 1, line))
@@ -1478,7 +1554,7 @@ let normalize_compile_constants (contract : Core.contract) =
   { contract with validators }
 
 let compile_checked_contract ~output_file ~filename source
-    (contract : Core.contract) =
+    ~(script_params_path : string option) (contract : Core.contract) =
   let contract = normalize_compile_constants contract in
   let contract = Basic_core_residual.inline_helpers contract in
   match contract.validators with
@@ -1490,7 +1566,44 @@ let compile_checked_contract ~output_file ~filename source
         | [] -> contract.span
       in
       e2401_outcome ~span:primary
-  | [ validator ] -> (
+  | [ validator ] when validator.Core.parameters <> []
+                     && validator.Core.context <> None ->
+      (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
+         SUB-PARAM-1): the sanctioned parameter spelling dispatches here,
+         BEFORE the pre-lane route chain, so a parameterized CONTEXT
+         validator is never claimed by a parameter-unaware route. The
+         parameter-aware CONTEXT route lowers the declared names as the
+         program's LEADING CPS binders (`ctx` final) and threads the
+         sidecar's values as Backend_config.script_params; with no --params
+         the declared-unvalued audit list keeps the curried form under the
+         backend's BE-PARAM-AUDIT warning. *)
+      let declared =
+        List.map
+          (fun (binding : Core.binding) -> binding.declared_name)
+          validator.parameters
+      in
+      (match resolve_script_params ~path:script_params_path ~declared with
+       | Error outcome -> outcome
+       | Ok script_params -> (
+           match
+             Ctx.compile_source_for_output ~script_params ~output_file
+               ~filename ~source contract
+           with
+           | Ok outcome -> outcome
+           | Error error -> context_lowering_outcome error))
+  | [ validator ] when validator.Core.parameters <> []
+                     && script_params_path <> None ->
+      (* The pre-existing factory plans (parameters without a CONTEXT line)
+         bind their values from the contract policy flags — the sidecar is
+         not a factory mechanism, and silently ignoring it would dress an
+         unapplied sidecar up as a deployment. *)
+      sidecar_scope_error_outcome
+        ~reason:"this validator declares PARAMETER bindings for the factory \
+                 routes, which bind values from the contract policy flags"
+  | [ validator ] ->
+      (* The pre-lane route chain, unchanged. Reached with no --params, or
+         with a sidecar that binds against the empty declaration below. *)
+      let chain () =
       match
         Basic_core_residual.try_compile ~output_file ~filename ~source contract
           validator
@@ -1611,7 +1724,20 @@ let compile_checked_contract ~output_file ~filename source
               | Error error -> context_lowering_outcome error)
           | None ->
               compile_structural_validator ~output_file ~filename source
-                contract validator)))
+                contract validator))
+      in
+      (* --params with no PARAMETER section to bind (every parameterized
+         shape was dispatched above): an entry-bearing sidecar is a hard
+         BE-PARAM-ARITY refusal, never a silent ignore; a genuinely empty
+         sidecar declares nothing and applies nothing, so the plain chain
+         compiles byte-identically. *)
+      if script_params_path = None then chain ()
+      else
+        (match resolve_script_params ~path:script_params_path ~declared:[] with
+         | Error outcome -> outcome
+         (* bind against the empty declaration can only succeed as [] —
+            nothing declared, nothing applied. *)
+         | Ok _ -> chain ())
 
 let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
@@ -1645,16 +1771,23 @@ let not_adabasic_outcome ~filename source =
       ];
   }
 
-let compile_source_for_output ~output_file ~filename source =
+let compile_source_for_output ?(script_params_path)
+    ~output_file ~filename source =
+  let script_params_path : string option = script_params_path in
   match route_source ~filename source with
   | Legacy_program -> legacy_program_outcome ~filename source
   | Not_adabasic -> not_adabasic_outcome ~filename source
-  | Narrowing -> (
-      match RSS.try_compile ~output_file ~filename source with
-      | Some out -> out
-      | None ->
-          backend_error_outcome
-            "adabasic compile: narrowing source did not compile (expected PLUTUS \
+  | Narrowing ->
+      if script_params_path <> None then
+        sidecar_scope_error_outcome
+          ~reason:"the narrowing surface has no PARAMETER section"
+      else (
+        match RSS.try_compile ~output_file ~filename source with
+        | Some out -> out
+        | None ->
+            backend_error_outcome
+              "adabasic compile: narrowing source did not compile (expected \
+               PLUTUS \
              V3 WITH … END WITH)")
   | Canonical -> (
       match Syntax_parser.parse ~filename source with
@@ -1667,15 +1800,19 @@ let compile_source_for_output ~output_file ~filename source =
           | Error error ->
               exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
           | Ok contract ->
-              compile_checked_contract ~output_file ~filename source contract))
+              compile_checked_contract ~output_file ~filename
+                ~script_params_path source contract))
 
 (* MENV (runtime-verified A15): the old compatibility envelope rewrote
    precise ABAS-E* codes to the generic ABAS-CHECK on this route while
    `contract compile`/`check` kept exact codes — the same source reported
    different codes depending on the route. The envelope is retired:
    precise codes win on EVERY route. *)
-let compile_source ~filename source =
-  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename source
+let compile_source ?(script_params_path) ~filename
+    source =
+  let script_params_path : string option = script_params_path in
+  compile_source_for_output ?script_params_path:(script_params_path : string option)
+    ~output_file:(filename ^ ".uplc") ~filename source
 
 type eval_context = {
   eval_signatories : string list;
@@ -1698,12 +1835,17 @@ let eval_context_data (ctx : eval_context) =
   Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:ctx.eval_signatories
     ~validity_lower:ctx.eval_validity_lower ~output_addrs:[] spending
 
-let eval_source ~filename source (ctx : eval_context) =
+let eval_source ?(script_params_path) ~filename source
+    (ctx : eval_context) =
+  let script_params_path : string option = script_params_path in
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"eval")
   | Not_adabasic -> Error (not_adabasic_message ~command:"eval")
   | Narrowing | Canonical -> (
-      match compile_source ~filename source with
+      match
+        compile_source ?script_params_path:(script_params_path : string option)
+          ~filename source
+      with
       | { artifacts = Some arts; diagnostics } when not (Cabol_backend.Diagnostic.has_error diagnostics) ->
           Ok (Eval_reference.evaluate_validator_with_data arts (eval_context_data ctx))
       | _ -> Error "adabasic eval: compile failed")

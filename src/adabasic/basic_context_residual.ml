@@ -78,8 +78,15 @@ let same_binding (left : Core.binding) (right : Core.binding) =
   && String.equal left.declared_name right.declared_name
   && left.span = right.span
 
-let parse_nest (contract : Core.contract) (body : Core.statement list) :
-    (nest, error) result =
+(* R4-P1 lane A (ABA-35): [~allow_direct_datum] widens the nest admission to
+   the DIRECT datum-WITH body (`WITH DATUM AS <record>`, the lane-AD/
+   lane-T-A datum-WITH shape the parameterized spelling composes with, e.g.
+   after the datum-module DIM rewrite) — for PARAMETERIZED validators only,
+   a shape no pre-lane route owned (every pre-lane CONTEXT validator
+   reaching this route carried the nested script-narrow + datum-nest and is
+   unaffected). *)
+let parse_nest ~(allow_direct_datum : bool) (contract : Core.contract)
+    (body : Core.statement list) : (nest, error) result =
   match body with
   | [ { Core.node =
          Core.With_as
@@ -96,6 +103,13 @@ let parse_nest (contract : Core.contract) (body : Core.statement list) :
                 (Matched_redeemer
                    { record; match_path = path; arms; default_body })
           | body -> Ok (Direct_datum { record; body })))
+  | [ { Core.node = Core.With_as (_, Core.Record ref, inner); _ } ]
+    when allow_direct_datum -> (
+      match find_record_in_contract contract ref with
+      | None ->
+          error_at contract.span malformed_core
+            (Printf.sprintf "unknown datum record %S" ref.name)
+      | Some record -> Ok (Direct_datum { record; body = inner }))
   | _ ->
       error_at contract.span malformed_core
         "CONTEXT validator body must be WITH … SCRIPT, WITH DATUM, MATCH REDEEMER"
@@ -411,6 +425,79 @@ let nest_datum_fields ~scope (record : Core.record_declaration) body =
   in
   walk 0 [] record.fields
 
+(* R4-P1 lane A (ABA-35): one decode step per declared script parameter.
+   The program's leading binder holds the sidecar's raw Plutus Data
+   constant; [param_decoded] is the CPS binder holding the DECODED value
+   the leg builders consume, bound by [param_cont] from [param_binder]
+   through [param_op] — the same fail-closed decode a datum-field binder
+   gets, and the same element-type law (the evidenced scalar parameter
+   types; anything else is a located refusal). *)
+type parameter_decode = {
+  param_binding : Core.binding;
+  param_binder : string;  (* the program's leading binder (declared name) *)
+  param_decoded : string; (* the decoded value the legs consume *)
+  param_cont : string;    (* the decode continuation *)
+  param_op : Cabol_cps.Cps_ast.primop;
+  param_span : Syntax.span;
+}
+
+let parameter_decode_plan (validator : Core.validator) :
+    (parameter_decode list, error) result =
+  let rec loop index reversed = function
+    | [] -> Ok (List.rev reversed)
+    | (binding : Core.binding) :: rest -> (
+        match datum_element binding.typ with
+        | Error `Unsupported ->
+            error_at binding.span malformed_core
+              (Printf.sprintf
+                 "unsupported PARAMETER type for %S; the parameter channel \
+                  carries Integer, ByteString, PaymentKeyHash, PosixTime, \
+                  Lovelace, and TxId values (raw Plutus Data from the \
+                  deployment sidecar)"
+                 binding.declared_name)
+        | Ok element ->
+            let op =
+              match element with
+              | Fragment.Datum_bytes -> Cabol_cps.Cps_ast.PUnBData
+              | Fragment.Datum_int -> Cabol_cps.Cps_ast.PUnIData
+            in
+            loop (index + 1)
+              ({
+                param_binding = binding;
+                param_binder = binding.declared_name;
+                param_decoded =
+                  Printf.sprintf "a4g_param_value_%d_%s" index
+                    binding.declared_name;
+                param_cont = Printf.sprintf "a4g_param_decode_k_%d" index;
+                param_op = op;
+                param_span = binding.span;
+              }
+              :: reversed)
+              rest)
+  in
+  loop 0 [] validator.parameters
+
+(* Builder spans are backend locs; convert a source span once per use. *)
+let builder_span_of (span : Syntax.span) : Builder.span =
+  {
+    Cabol_backend.Diagnostic.filename = span.start.Syntax.filename;
+    line_start = span.start.line;
+    line_end = span.stop.line;
+    col_start = span.start.column;
+    col_end = span.stop.column;
+  }
+
+(* Wrap the fragment term with the parameters' decode lets, outermost-first
+   in declaration order. With no parameters this is the identity, so a
+   parameter-free validator compiles byte-identically. *)
+let wrap_parameter_decodes decodes inner =
+  List.fold_right
+    (fun (d : parameter_decode) body ->
+      let sp = builder_span_of d.param_span in
+      Builder.letcont sp d.param_cont [ d.param_decoded ] body
+        (Builder.prim sp d.param_op [ Builder.var sp d.param_binder ] d.param_cont))
+    decodes inner
+
 let lower_validator operands (contract : Core.contract) (validator : Core.validator) =
   if validator.context = None then
     error_at validator.span malformed_core
@@ -419,7 +506,11 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
     error_at validator.span malformed_core
       "Basic_context_residual currently supports SPENDING CONTEXT validators"
   else
-    let* nest = parse_nest contract validator.body in
+    let* nest =
+      parse_nest
+        ~allow_direct_datum:(validator.parameters <> [])
+        contract validator.body
+    in
     let purpose = guard_purpose validator.purpose in
     let* scope =
       fragment_result validator.span
@@ -427,14 +518,34 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
            (Printf.sprintf "adabasic-context-%s"
               (String.lowercase_ascii validator.name)))
     in
+    (* R4-P1 lane A (ABA-35, citing SUB-PARAM-1): the declared parameters
+       are the program's LEADING CPS binders (their binder name is the
+       declared name — compile_contract builds `params @ [ctx]`), and the
+       APPLIED value is the sidecar's raw Plutus Data constant. The leg
+       builders consume DECODED values (the same contract a datum-field
+       binder has), so each parameter gets one decode binding —
+       unBData/unIData per the declared type, fail-closed — whose CPS name
+       the legs resolve; compile_contract wraps the fragment term with the
+       decode lets and stamps them into the source map at the PARAMETER
+       line's span. The checked bindings are identity-compared
+       (same_binding), so only this validator's own parameter spellings
+       resolve. *)
+    let* parameter_decodes = parameter_decode_plan validator in
+    let parameter_binders =
+      List.map
+        (fun (d : parameter_decode) ->
+          (d.param_binding, d.param_decoded))
+        parameter_decodes
+    in
     let record, lower_body =
       match nest with
       | Matched_redeemer
           { record; match_path; arms; default_body } ->
           ( record,
             fun datum_binders ->
-              lower_match operands ~scope ~purpose ~datum_binders ~match_path ~arms
-                ~default_body )
+              lower_match operands ~scope ~purpose
+                ~datum_binders:(parameter_binders @ datum_binders)
+                ~match_path ~arms ~default_body )
       | Direct_datum { record; body } ->
           ( record,
             fun datum_binders ->
@@ -445,7 +556,8 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
                       (Fragment.unit_success ~scope
                          ~site:(fragment_site "datum-accept" accept_span))
                   in
-                  lower_requires operands scope datum_binders ~leg_prefix:"datum"
+                  lower_requires operands scope
+                    (parameter_binders @ datum_binders) ~leg_prefix:"datum"
                     success (List.rev reversed)
               | _ ->
                   error_at validator.span malformed_core
@@ -453,41 +565,90 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
     in
     let* inner = nest_datum_fields ~scope record lower_body in
     let arity = List.length record.fields in
-    fragment_result record.span
-      (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
-         ~constr_tag:0 ~constr_arity:arity
-         ~site:(fragment_site "datum-constr" record.span)
-         ~reject:"AdaBasic CONTEXT datum constructor shape mismatch"
-         ~success:inner)
+    let* fragment =
+      fragment_result record.span
+        (Fragment.guard_spending_datum_constr ~scope ~context_var:"ctx"
+           ~constr_tag:0 ~constr_arity:arity
+           ~site:(fragment_site "datum-constr" record.span)
+           ~reject:"AdaBasic CONTEXT datum constructor shape mismatch"
+           ~success:inner)
+    in
+    Ok (fragment, parameter_decodes)
 
-let backend_input ~filename ~source program locs =
+let backend_input ~filename ~source ~(parameterized : bool) program locs =
   { Input.program;
     source_files = [ { path = filename; content = Some source } ];
     field_strategy = Input.No_fields; language_id = "adabasic";
     language_version = "context-narrowing";
-    purpose = Some Cabol_kernel.Script_context.Spending;
+    (* R4-P1 lane A (ABA-35): a parameterized program's first entry binder
+       is a script parameter, not the context, so [purpose] stays [None] —
+       the same convention the pre-existing parameterized routes record in
+       Adabasic_canonical_cli.compile_parameterized_fragment. The Spending
+       guard is carried by the fragment itself (guard_spending_datum_constr
+       walks the V3 spending ScriptInfo shape against the NAMED [ctx]
+       variable), so the gate is not lost; it is positional only in
+       [Backend_input.purpose] consumers, of which compile_from_cps has
+       none. *)
+    purpose =
+      (if parameterized then None else Some Cabol_kernel.Script_context.Spending);
     source_map_locs = Some locs }
 
-let backend_config () =
+(* R4-P1 lane A (ABA-35, citing SUB-PARAM-1): the deployment sidecar's bound
+   parameters ride Backend_config.script_params into Compile.compile_from_cps.
+   All-valued → the backend substitutes the LEADING binders pre-optimize and
+   emits the APPLIED instance (hash-after-apply); any unvalued entry keeps
+   the curried audit form with the backend's BE-PARAM-AUDIT warning. An
+   empty list compiles byte-identically to the pre-lane route. *)
+let backend_config ~(script_params : Config.script_param list) () =
   let config = Config.default () in
   { config with
     language_id = "adabasic"; language_version = "context-narrowing";
     compiler_version = "adabasic-context-narrowing";
     deterministic_seed = "adabasic-context-narrowing";
-    emit_source_map = true; residual_mode = Some Artifacts.Residual }
+    emit_source_map = true; residual_mode = Some Artifacts.Residual;
+    script_params }
 
-let compile_contract ~output_file ~filename ~source (contract : Core.contract) =
+let compile_contract ~output_file ~filename ~source
+    ~(script_params : Config.script_param list) (contract : Core.contract) =
   match contract.validators with
   | [ validator ] when Option.is_some validator.context ->
+      let parameters = validator.parameters in
+      (* The declared names ARE the leading CPS binder names (binder-order
+         law): the sidecar's entry names, the PARAMETER section names, and
+         the CPS binders are one and the same, in declaration order; `ctx`
+         remains the final entry binder. *)
+      let parameter_names =
+        List.map (fun (binding : Core.binding) -> binding.declared_name)
+          parameters
+      in
       let operands = ref [] in
-      let* fragment = lower_validator operands contract validator in
+      let* fragment, parameter_decodes =
+        lower_validator operands contract validator
+      in
       let program =
         Builder.program ~name:(contract.name ^ "-context")
-          ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+          ~params:(parameter_names @ [ "ctx" ])
+          ~body:
+            (wrap_parameter_decodes parameter_decodes (Fragment.term fragment))
+          ()
       in
       let* explicit =
         fragment_result validator.span
           (Fragment.to_source_map_locs ~output_file fragment)
+      in
+      let explicit =
+        if parameter_decodes = [] then explicit
+        else
+          { explicit with Input.loc_map =
+              List.map
+                (fun (binding : Core.binding) ->
+                  (binding.declared_name, Runtime.backend_loc binding.span))
+                parameters
+              @ List.map
+                  (fun (d : parameter_decode) ->
+                    (d.param_decoded, Runtime.backend_loc d.param_span))
+                  parameter_decodes
+              @ explicit.loc_map }
       in
       let program, locs =
         Runtime.Cps_spans.attach_program
@@ -495,8 +656,9 @@ let compile_contract ~output_file ~filename ~source (contract : Core.contract) =
           ~operands:!operands ~explicit ~filename ~source program
       in
       let outcome =
-        Compile.compile_from_cps (backend_config ())
-          (backend_input ~filename ~source program locs)
+        Compile.compile_from_cps (backend_config ~script_params ())
+          (backend_input ~filename ~source
+             ~parameterized:(parameters <> []) program locs)
       in
       (match outcome.artifacts with
        | Some _ -> Ok outcome
@@ -512,8 +674,11 @@ let compile_contract ~output_file ~filename ~source (contract : Core.contract) =
       error_at contract.span malformed_core
         "CONTEXT compile expects exactly one CONTEXT validator"
 
-let compile_source_for_output ~output_file ~filename ~source contract =
-  try compile_contract ~output_file ~filename ~source contract with
+let compile_source_for_output ?(script_params : Config.script_param list = [])
+    ~output_file ~filename ~source contract =
+  try
+    compile_contract ~output_file ~filename ~source ~script_params contract
+  with
   | exn ->
       error_at
         { Syntax.start = { filename; line = 1; column = 0 };
@@ -521,6 +686,7 @@ let compile_source_for_output ~output_file ~filename ~source contract =
         backend_failure
         (Printf.sprintf "CONTEXT backend exception: %s" (Printexc.to_string exn))
 
-let compile_source ~filename ~source contract =
-  compile_source_for_output ~output_file:(filename ^ ".uplc") ~filename ~source
-    contract
+let compile_source ?(script_params : Config.script_param list = []) ~filename
+    ~source contract =
+  compile_source_for_output ?script_params:(Some script_params)
+    ~output_file:(filename ^ ".uplc") ~filename ~source contract

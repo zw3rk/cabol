@@ -44,12 +44,24 @@ val explain_source :
   filename:string -> string -> (string, Syntax.error) result
 
 val compile_source :
+  ?script_params_path:string ->
   filename:string -> string -> Compile.compile_outcome
 
 (** Like [compile_source], but stamps Source Map v3 top-level [file] with the
     exact UPLC publication path chosen by the CLI ([-o] or default
-    [--source-map] path) before backend compilation. *)
+    [--source-map] path) before backend compilation.
+
+    R4-P1 lane A (ABA-35, citing SUB-PARAM-1): [~script_params_path] names
+    the deployment sidecar file for the canonical CONTEXT PARAMETER section
+    — JSON {{"params":[{{"name":…,"data":"<cbor hex>"}}]}} in declaration
+    order. The sidecar is read and bound against the validator's declared
+    parameter names at compile time; BE-PARAM-* sidecar diagnostics are
+    located in the sidecar file. With no sidecar, a declared section keeps
+    the curried audit form under the backend's BE-PARAM-AUDIT warning (not
+    deployable); a sidecar with nothing to bind is a hard refusal, never a
+    silent ignore. *)
 val compile_source_for_output :
+  ?script_params_path:string ->
   output_file:string ->
   filename:string ->
   string ->
@@ -63,6 +75,7 @@ type eval_context = {
 val eval_context_data : eval_context -> Cabol_uplc.Uplc_ast.data
 
 val eval_source :
+  ?script_params_path:string ->
   filename:string ->
   string ->
   eval_context ->
