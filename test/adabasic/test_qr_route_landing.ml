@@ -312,16 +312,48 @@ let test_purpose_context_line _ =
   (match validator.context with
    | Some context -> assert_equal "Ctx" context.spelling
    | None -> assert_failure "purpose line lost the context name");
-  (* Parameters after the purpose line hit the existing CONTEXT/PARAMETER
-     mutual-exclusion law, located at the context name. *)
+  (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
+     SUB-PARAM-1): the purpose-line PARAMETER refusal is superseded — a
+     LEADING PARAMETER section after `<PURPOSE> CONTEXT <name>` is the
+     sanctioned script-parameter spelling (declared binders; values come
+     only from the deployment sidecar at compile time). The section parses
+     in declaration order. *)
   let with_parameter =
-    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  SPENDING CONTEXT Ctx\n  PARAMETER X AS INT\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  SPENDING CONTEXT Ctx\n  PARAMETER Owner AS PaymentKeyHash\n  PARAMETER Floor AS INT\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
   in
-  let error = parse_error ~filename:"purpose.abas" with_parameter in
-  assert_equal ~msg:"purpose+parameter: code" "ABAS-E2101" error.code;
+  let parameterized = parse_ok ~filename:"purpose.abas" with_parameter in
+  let validator = List.hd parameterized.validators in
+  assert_equal ~msg:"aba-35 section: parameter count" 2
+    (List.length validator.parameters);
+  assert_equal ~msg:"aba-35 section: declaration order"
+    [ "Owner"; "Floor" ]
+    (List.map (fun (p : Ast.parameter) -> p.name.spelling) validator.parameters);
+  (match validator.context with
+   | Some context -> assert_equal ~msg:"aba-35 section: context kept" "Ctx"
+       context.spelling
+   | None -> assert_failure "aba-35 section lost the context");
+  (* The PRE-LOCK `CONTEXT <name> AS SCRIPTCONTEXT` prefix form keeps its
+     mutual exclusion with PARAMETER (one surface per artifact, ABA-19),
+     located at the prefix context. *)
+  let with_prefix_parameter =
+    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V SPENDING\n  CONTEXT Ctx AS SCRIPTCONTEXT\n  PARAMETER X AS INT\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  let error = parse_error ~filename:"purpose.abas" with_prefix_parameter in
+  assert_equal ~msg:"prefix+parameter: code" "ABAS-E2101" error.code;
   assert_bool
-    ( "purpose+parameter: message" ^ error.message)
+    ( "prefix+parameter: message" ^ error.message)
     (contains ~needle:"CONTEXT and PARAMETER are mutually exclusive" error.message);
+  (* A PARAMETER line after the body started is still refused: the section
+     is leading-only. *)
+  let with_body_parameter =
+    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  SPENDING CONTEXT Ctx\n  ACCEPT\n  PARAMETER X AS INT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  let body_error = parse_error ~filename:"purpose.abas" with_body_parameter in
+  assert_equal ~msg:"body parameter: code" "ABAS-E2101" body_error.code;
+  assert_bool
+    ("body parameter: message" ^ body_error.message)
+    (contains ~needle:"CONTEXT and PARAMETER are mutually exclusive"
+       body_error.message);
   (* A second CONTEXT line after the purpose line is a duplicate. *)
   let with_second_context =
     "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  SPENDING CONTEXT Ctx\n  CONTEXT Other AS SCRIPTCONTEXT\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"

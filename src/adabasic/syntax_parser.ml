@@ -1388,8 +1388,26 @@ let finish_canonical_validator lines validator_token name purpose context
                   | Some name -> Some name
                   | None -> context
                 in
+                (* Residual-closure 2026-10-05 stage R4 wave 1 lane A
+                   (ABA-35, citing SUB-PARAM-1): a canonical
+                   `<PURPOSE> CONTEXT <name>` line may be followed by a
+                   LEADING PARAMETER section — the sanctioned script
+                   parameter spelling. The binders are declared names in
+                   declaration order; values arrive only from the
+                   deployment sidecar at compile time, never from source
+                   text. The pre-lock `CONTEXT <name> AS SCRIPTCONTEXT`
+                   prefix form keeps its mutual exclusion with PARAMETER
+                   (one surface per artifact, ABA-19), and PARAMETER lines
+                   remain refused once the validator body has started
+                   (reject_parameter_with_context below): the section is
+                   leading-only. *)
+                let parameters_allowed =
+                  match (prefix_context, context) with
+                  | None, Some _ -> true
+                  | _ -> false
+                in
                 (match context with
-                 | Some name when parameters <> [] ->
+                 | Some name when parameters <> [] && not parameters_allowed ->
                      error_at name.span malformed
                        "CONTEXT and PARAMETER are mutually exclusive in a validator"
                  | _ ->

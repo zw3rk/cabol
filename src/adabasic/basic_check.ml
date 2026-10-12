@@ -35,6 +35,12 @@ let divide_by_zero_literal = "ABAS-E2278"
    the datum-module decode (basic_datum_module); the code stays as the
    gate for every other initialized shape. *)
 let dim_initializer_lowering = "ABAS-E2279"
+(* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): a PARAMETER
+   name is the deployment sidecar's entry name AND the CPS leading binder
+   name; names in the fragment generators' reserved `a4g_` space would risk
+   capture with machine-generated binders (residual_sc_fragment.ml
+   binder_name), so they are refused at check time, located at the name. *)
+let parameter_reserved_name = "ABAS-E2307"
 let immutable_assignment = "ABAS-E2209"
 let second_assignment = "ABAS-E2248"
 let invalid_for_each_iterable = "ABAS-E2235"
@@ -1802,16 +1808,42 @@ let check_validator resolver
   match purpose validator.purpose with
   | Error error -> Error error
   | Ok purpose ->
-      if Option.is_some validator.context && validator.parameters <> [] then
-        error_at validator.span narrow_error
-          "CONTEXT validators cannot declare PARAMETER bindings"
-      else
+      (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35,
+         citing SUB-PARAM-1): the CONTEXT validators cannot declare
+         PARAMETER bindings refusal is lifted — a canonical purpose-line
+         CONTEXT validator may declare the LEADING PARAMETER section whose
+         values arrive from the deployment sidecar at compile time. The
+         parser still refuses PARAMETER after the pre-lock CONTEXT-prefix
+         header and inside the body, so any CONTEXT+PARAMETER validator
+         that reaches here used the sanctioned spelling. The parameters
+         enter the environment exactly like the factory-route parameters
+         did (kind = Parameter, immutable), and the lowering binds them as
+         the CPS program's LEADING entry binders, `ctx` remaining the
+         final binder (SUB-PARAM-1 binder-order law). *)
       let rec parameters environment scope_keys assigned next_id reversed = function
         | [] -> Ok (environment, scope_keys, assigned, next_id, List.rev reversed)
         | (parameter : Syntax_ast.parameter) :: rest ->
             (match parse_type resolver parameter.type_name with
              | Error error -> Error error
              | Ok typ ->
+                 (* The lowering names the CPS leading binder after the
+                    source parameter, so a name in the fragment generators'
+                    reserved space (`a4g_…` — binder_name,
+                    residual_sc_fragment.ml) would risk capture with
+                    machine-generated binders. Refuse it here, located at
+                    the parameter name. *)
+                 if
+                   String.length parameter.name.spelling >= 4
+                   && String.equal "a4g_"
+                        (String.lowercase_ascii
+                           (String.sub parameter.name.spelling 0 4))
+                 then
+                   error_at parameter.name.span parameter_reserved_name
+                     (Printf.sprintf
+                        "parameter name %S is reserved for generated \
+                         script binders; rename the parameter"
+                        parameter.name.spelling)
+                 else
                  let binding =
                    { Basic_core.declared_name = parameter.name.spelling; typ;
                      kind = Basic_core.Parameter; span = parameter.span }
