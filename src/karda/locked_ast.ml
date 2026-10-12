@@ -4,7 +4,6 @@
    IR (types, shapes, statics) and the backend aliases every locked module
    opens. *)
 module S = Syntax
-module P = Cabol_common.Plutus_v3
 module C = Cabol_cps.Cps_ast
 module H = Cabol_cps.Transform_v3_helpers
 module Arts = Cabol_backend.Backend_artifacts

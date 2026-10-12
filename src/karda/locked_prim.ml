@@ -1,0 +1,36 @@
+(* Karda locked surface: the primitive table (EP-KARDA M4).
+
+   The ONLY Karda-side OCaml module that knows Plutus V3 shapes. Every
+   other locked module reads Plutus V3 facts through this table
+   ([Schema]) or through the Karda library's own declarations
+   (src/karda/lib/PlutusV3.karda): tags, arities and field indices live
+   here or there, nowhere else. The values below alias the pinned shared
+   substrate (src/common/plutus_v3.ml, whose bytes a test pins); the
+   table is the single Karda-side holder, so `grep Cabol_common.Plutus_v3`
+   over src/karda/locked_*.ml hits only this file.
+
+   Expression primitives live here too: [cast], [constrTag],
+   [constrFields], [count] and [first] are calls the library and policy
+   bodies spell as ordinary applications; [require] stays a statement
+   form. The view-primitive registry (TxInfo.signatories and friends,
+   lowered through this table under library-declared names) joins in
+   M4-step3. *)
+
+module P = Cabol_common.Plutus_v3
+
+(** The locked pipeline's Plutus V3 schema access (see above). *)
+module Schema = P
+
+(** Calls the checker resolves through the primitive table when no
+    lambda or projection of that name is in scope. *)
+let expression_prims =
+  [ "cast"; "constrTag"; "constrFields"; "count"; "first" ]
+
+(** Names no library lambda, type, view or combinator may reuse
+    (the expression prims plus the [require] statement form). *)
+let reserved = "require" :: expression_prims
+
+let is_expression_prim (name : string) : bool =
+  List.mem name expression_prims
+
+let is_reserved (name : string) : bool = List.mem name reserved

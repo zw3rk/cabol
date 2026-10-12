@@ -2,6 +2,8 @@
    (M2 split). *)
 open Locked_ast
 open Locked_emit
+(* [Schema] arrives via Locked_emit: Plutus V3 shapes come from the
+   primitive table only (M4). *)
 (* The spending combinator's datum decode: ScriptInfo must be the spending
     shape (Constr 1) and carry a required-Just datum (Nothing or a wrong
     Maybe shape = fail-closed error), whose Constr tag and arity must match
@@ -82,11 +84,11 @@ let decode_datum ~(declared_tag : int) ~(declared_arity : int)
       C.TIf (C.TVar is_just, just_branch, C.TError absent_message),
       C.TPrimApp
         ( C.PEq,
-          [ C.TVar m_tag; C.TValue (C.VInt P.Maybe.just_tag) ],
+          [ C.TVar m_tag; C.TValue (C.VInt Schema.Maybe.just_tag) ],
           k_just ))
   in
   let maybe_read =
-    H.access_field_at si_fields P.ScriptInfo.Spending.maybe_datum_idx maybe_d
+    H.access_field_at si_fields Schema.ScriptInfo.Spending.maybe_datum_idx maybe_d
       (H.bind_primop C.PUnConstrData [ C.TVar maybe_d ] m_pair
          (H.bind_primop C.PFstPair [ C.TVar m_pair ] m_tag maybe_check))
   in
@@ -103,7 +105,7 @@ let decode_datum ~(declared_tag : int) ~(declared_arity : int)
         C.TError spending_shape_message),
       C.TPrimApp
         ( C.PEq,
-          [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.spending_tag) ],
+          [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.spending_tag) ],
           k_spend ))
   in
   C.TLetCont (k_body, [ d_flds ], body ~flds:d_flds,
@@ -165,12 +167,12 @@ let decode_credential ~(declared_tag : int) ~(declared_arity : int)
     C.TLetCont (k_reward, [ is_rewarding ],
       C.TIf (C.TVar is_rewarding,
         H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
-          (H.access_field_at si_fields P.ScriptInfo.Rewarding.credential_idx
+          (H.access_field_at si_fields Schema.ScriptInfo.Rewarding.credential_idx
              credential credential_check),
         C.TError rewarding_shape_message),
       C.TPrimApp
         ( C.PEq,
-          [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.rewarding_tag) ],
+          [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.rewarding_tag) ],
           k_reward ))
   in
   C.TLetCont (k_body, [ c_flds ], body ~flds:c_flds,
@@ -280,12 +282,12 @@ let decode_certifying ~(declared_tag : int) ~(declared_arity : int)
         H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
           (H.validate_exact_list ~from_var:si_fields
              ~expected:2 ~reject:wrong_shape_message
-             (H.access_field_at si_fields P.ScriptInfo.Certifying.certificate_idx
+             (H.access_field_at si_fields Schema.ScriptInfo.Certifying.certificate_idx
                 certificate certificate_check)),
         C.TError wrong_shape_message),
       C.TPrimApp
         ( C.PEq,
-          [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.certifying_tag) ],
+          [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.certifying_tag) ],
           k_cert ))
   in
   C.TLetCont (k_body, [ c_flds ], body ~flds:c_flds,
@@ -351,11 +353,11 @@ let decode_voting ~(declared_tag : int) ~(declared_arity : int)
         H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
           (H.validate_exact_list ~from_var:si_fields
              ~expected:1 ~reject:wrong_shape_message
-             (H.access_field_at si_fields P.ScriptInfo.Voting.voter_idx
+             (H.access_field_at si_fields Schema.ScriptInfo.Voting.voter_idx
                 voter voter_check)),
         C.TError wrong_shape_message),
       C.TPrimApp
-        ( C.PEq, [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.voting_tag) ],
+        ( C.PEq, [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.voting_tag) ],
           k_vote ))
   in
   C.TLetCont (k_body, [ v_flds ], body ~flds:v_flds,
@@ -424,12 +426,12 @@ let decode_proposing ~(declared_tag : int) ~(declared_arity : int)
         H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
           (H.validate_exact_list ~from_var:si_fields
              ~expected:2 ~reject:wrong_shape_message
-             (H.access_field_at si_fields P.ScriptInfo.Proposing.procedure_idx
+             (H.access_field_at si_fields Schema.ScriptInfo.Proposing.procedure_idx
                 procedure procedure_check)),
         C.TError wrong_shape_message),
       C.TPrimApp
         ( C.PEq,
-          [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.proposing_tag) ],
+          [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.proposing_tag) ],
           k_prop ))
   in
   C.TLetCont (k_body, [ p_flds ], body ~flds:p_flds,
@@ -526,7 +528,7 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
            decode ~body:(fun ~flds ->
                let own = H.fresh_var "lk_own_policy" in
                H.access_field_at flds
-                 P.ScriptInfo.Minting.currency_symbol_idx own
+                 Schema.ScriptInfo.Minting.currency_symbol_idx own
                  (policy_body ~flds ~own_policy:(Some own)))
        | KSpending | KRewarding | KCertifying | KVoting | KProposing
        | KAnyPurpose ->

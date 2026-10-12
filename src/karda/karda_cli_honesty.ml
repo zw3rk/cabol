@@ -17,7 +17,8 @@ open Cabol_uplc.Uplc_ast
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Fix = Cabol_kernel.Sc_fixture
-module P = Cabol_common.Plutus_v3
+module P = Locked_prim.Schema
+(* M4: teaching-context shapes route through the primitive table. *)
 
 type route =
   | Teaching_vector

@@ -17,6 +17,7 @@
    fc03_residual_core fc05_live_core narrowing_impl reference_scalar
    script_argument_impl semantic_specialization locked_ast locked_lex
    locked_parse locked_check locked_emit locked_decode locked_lib
+   locked_prim
    typed_refusal_boundary typed_schema)
  (modules array_core array_ir array_live array_live_impl audit_plan compatibility leg_recogniser
    compile_stage_probe migration family_policy family_policy_impl fc01 fc01_cps
@@ -29,7 +30,7 @@
    script_argument script_argument_impl semantic_specialization surface syntax typed
    typed_refusal_boundary typed_schema value_view locked_surface locked_ast
    locked_lex locked_parse locked_check locked_emit locked_decode locked_lib
-   locked_lib_text))
+   locked_prim locked_lib_text))
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable
  (public_name karda)

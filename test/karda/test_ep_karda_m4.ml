@@ -237,6 +237,231 @@ let test_r2_rejects_4field_context _ =
   in
   assert_reject ~label:(label ^ "/4field") arts ctx
 
+(* ------------------------------------------------------------------ *)
+(* Step 2: the PlutusV3 library in source                          *)
+(* ------------------------------------------------------------------ *)
+
+let write_file path text =
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc text)
+
+let with_temp_dir f =
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "karda-ep-m4-%d" (Unix.getpid ()))
+  in
+  (try Unix.mkdir dir 0o700 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  Fun.protect
+    ~finally:(fun () ->
+      (try
+         Array.iter
+           (fun entry ->
+             if entry <> "." && entry <> ".." then
+               Sys.remove (Filename.concat dir entry))
+           (Sys.readdir dir)
+       with Sys_error _ -> ());
+      (try Unix.rmdir dir with Unix.Unix_error _ -> ()))
+    (fun () -> f dir)
+
+let contains_sub ~sub text =
+  let rec find idx =
+    idx + String.length sub <= String.length text
+    && (String.sub text idx (String.length sub) = sub || find (idx + 1))
+  in
+  find 0
+
+let test_embedded_pin_plutus _ =
+  let lib_path =
+    Filename.concat karda_project_root "src/karda/lib/PlutusV3.karda"
+  in
+  assert_equal ~msg:"embedded PlutusV3 pins src/karda/lib bytes"
+    (read_file lib_path) Locked_lib_text.plutus_v3
+
+let plutus_lib () =
+  match Locked_lib.load_full ~dir:"/nonexistent-dir" "PlutusV3" with
+  | Some lib -> lib
+  | None -> assert_failure "embedded PlutusV3 library did not load"
+
+let test_lib_parse_counts _ =
+  let lib = plutus_lib () in
+  assert_equal ~msg:"16 library lambdas" 16
+    (List.length lib.Locked_lib.llambdas);
+  assert_equal ~msg:"9 library types" 9 (List.length lib.Locked_lib.ltypes);
+  assert_equal ~msg:"5 library views" 5 (List.length lib.Locked_lib.lviews);
+  assert_equal ~msg:"8 combinator decls" 8
+    (List.length lib.Locked_lib.lcombinators);
+  let params name =
+    match
+      List.find_opt
+        (fun (l : Locked_ast.lambda) -> l.lname = name)
+        lib.Locked_lib.llambdas
+    with
+    | Some lam -> List.length lam.lparams
+    | None -> assert_failure ("missing library lambda " ^ name)
+  in
+  assert_equal ~msg:"unwrapJust arity" 2 (params "unwrapJust");
+  assert_equal ~msg:"spendingValidatorApply arity" 3
+    (params "spendingValidatorApply");
+  assert_equal ~msg:"validator arity" 1 (params "validator");
+  assert_equal ~msg:"anyValidator arity" 1 (params "anyValidator");
+  let txinfo =
+    match
+      List.find_opt
+        (fun (t : Locked_lib.typedef) -> t.tname = "TxInfo")
+        lib.Locked_lib.ltypes
+    with
+    | Some td -> td
+    | None -> assert_failure "missing TxInfo type"
+  in
+  assert_equal ~msg:"TxInfo tag" (Some 0) txinfo.ttag;
+  assert_equal ~msg:"TxInfo arity-only" (Some 16) txinfo.tarity_only;
+  let script_ctx =
+    match
+      List.find_opt
+        (fun (t : Locked_lib.typedef) -> t.tname = "ScriptContext")
+        lib.Locked_lib.ltypes
+    with
+    | Some td -> td
+    | None -> assert_failure "missing ScriptContext type"
+  in
+  assert_equal ~msg:"ScriptContext fields"
+    [ "tx"; "redeemer"; "scriptInfo" ]
+    (List.map fst script_ctx.tfields);
+  (match List.assoc_opt "scriptInfo" script_ctx.tfields with
+   | Some (Locked_lib.FOpaque "ScriptInfo") -> ()
+   | _ -> assert_failure "scriptInfo is not the opaque ScriptInfo");
+  let mint_alias =
+    List.find_opt
+      (fun (v : Locked_lib.view_decl) ->
+        v.vtype = "ScriptContext" && v.vpath = [ "mint"; "asset" ])
+      lib.Locked_lib.lviews
+  in
+  (match mint_alias with
+   | Some v ->
+       assert_equal ~msg:"mint alias prim" "TxInfo.mint.asset" v.vprim
+   | None -> assert_failure "missing ScriptContext.mint.asset view alias");
+  let comb name =
+    match
+      List.find_opt
+        (fun (d : Locked_lib.combinator_decl) -> d.cname = name)
+        lib.Locked_lib.lcombinators
+    with
+    | Some d -> (d.cpurpose, d.cnoun, d.carity)
+    | None -> assert_failure ("missing combinator decl " ^ name)
+  in
+  assert_equal ~msg:"spending decl" ("spending", "datum", 2)
+    (comb "spendingValidator");
+  assert_equal ~msg:"validator decl" ("none", "datum", 0) (comb "validator");
+  assert_equal ~msg:"anyValidator decl" ("none", "context", 1)
+    (comb "anyValidator")
+
+let test_auth_verbatim _ =
+  (* AUTH:909-928 sits in the embedded text verbatim. *)
+  let text = Locked_lib_text.plutus_v3 in
+  List.iter
+    (fun line ->
+      assert_bool ("AUTH verbatim: " ^ line) (contains_sub ~sub:line text))
+    [ "unwrapJust:{[maybeData;expectedType]";
+      "require[\"Expected Just\";0=constrTag maybeData];";
+      "fields:constrFields maybeData;";
+      "require[\"Expected exactly one Just field\";1=count fields];";
+      "cast[expectedType;first fields]";
+      "spendingValidatorApply:{[datumType;userFunc;rawCtx]";
+      "ctx:cast[ScriptContext;rawCtx];";
+      "scriptInfo:ctx`scriptInfo;";
+      "require[\"Not a spending script\";1=constrTag scriptInfo];";
+      "spending:cast[SpendingScript;scriptInfo];";
+      "typedDatum:unwrapJust[spending`maybeDatum;datumType];";
+      "result:userFunc[ctx`tx;typedDatum];";
+      "spendingValidatorApply[datumType;userFunc;]" ]
+
+let assert_lib_full_refusal ~label ~code ~contains lib_text =
+  with_temp_dir (fun dir ->
+      write_file (Filename.concat dir "PlutusV3.karda") lib_text;
+      (match
+         (try Ok (Locked_lib.load_full ~dir "PlutusV3")
+          with
+          | Invalid_argument message -> Error message
+          | Typed_schema.Structured_refuse.Controlled r ->
+              Error (Typed_schema.Structured_refuse.string_of_error r))
+       with
+       | Ok _ -> assert_failure (label ^ ": expected refusal, loaded cleanly")
+       | Error message ->
+           assert_bool
+             (label ^ ": expected code " ^ code ^ " in: " ^ message)
+             (contains_sub ~sub:code message);
+           assert_bool
+             (label ^ ": expected " ^ contains ^ " in: " ^ message)
+             (contains_sub ~sub:contains message)))
+
+let test_lib_bad_purpose _ =
+  assert_lib_full_refusal ~label:"lib-purpose" ~code:"KARD-E2906"
+    ~contains:"unknown purpose"
+    "module PlutusV3;\ncombinator f[bogus; datum; 2];\n"
+
+let test_lib_view_unknown_type _ =
+  assert_lib_full_refusal ~label:"lib-view-type" ~code:"KARD-E2906"
+    ~contains:"unknown type `Nope`"
+    "module PlutusV3;\nview Nope.x;\n"
+
+let test_lib_dup_view _ =
+  assert_lib_full_refusal ~label:"lib-dup-view" ~code:"KARD-E2906"
+    ~contains:"duplicate view"
+    ("module PlutusV3;\n" ^ "TxInfo:PlutusV3.constrType[0; 16];\n"
+   ^ "view TxInfo.x;\n" ^ "view TxInfo.x;\n")
+
+let test_lib_combinator_without_lambda _ =
+  assert_lib_full_refusal ~label:"lib-comb-lambda" ~code:"KARD-E2906"
+    ~contains:"declares no lambda"
+    "module PlutusV3;\ncombinator f[spending; datum; 2];\n"
+
+let test_lib_lambda_shadows_prim _ =
+  assert_lib_full_refusal ~label:"lib-prim-shadow" ~code:"KARD-E2906"
+    ~contains:"reuses the primitive name"
+    "module PlutusV3;\ncount:{[x] x};\n"
+
+let test_lib_unknown_field_type _ =
+  assert_lib_full_refusal ~label:"lib-field-type" ~code:"KARD-E2906"
+    ~contains:"unknown scalar type"
+    ("module PlutusV3;\n" ^ "T:PlutusV3.constrType[\n" ^ " 0;\n"
+   ^ " `a!(\n" ^ " PlutusV3.Nope\n" ^ " )\n" ^ "];\n")
+
+let test_lib_opaque_brackets _ =
+  assert_lib_full_refusal ~label:"lib-opaque" ~code:"KARD-E2906"
+    ~contains:"expected `;`"
+    "module PlutusV3;\nS:PlutusV3.opaqueType[0];\n"
+
+let test_sibling_shadows_embedded_plutus _ =
+  with_temp_dir (fun dir ->
+      let lines =
+        String.split_on_char '\n' Locked_lib_text.plutus_v3
+      in
+      let stripped =
+        List.filter
+          (fun line -> line <> "view TxInfo.signatories;")
+          lines
+      in
+      assert_equal ~msg:"one view line stripped"
+        (List.length lines - 1)
+        (List.length stripped);
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        (String.concat "\n" stripped);
+      let lib =
+        match Locked_lib.load_full ~dir "PlutusV3" with
+        | Some lib -> lib
+        | None -> assert_failure "sibling PlutusV3 did not load"
+      in
+      assert_bool "sibling lacks the signatories view"
+        (not
+           (List.exists
+              (fun (v : Locked_lib.view_decl) ->
+                v.vtype = "TxInfo" && v.vpath = [ "signatories" ])
+              lib.Locked_lib.lviews));
+      assert_equal ~msg:"sibling keeps 4 views" 4
+        (List.length lib.Locked_lib.lviews))
+
 let suite =
   "ep-karda-m4"
   >::: [ "fixture-accepts-wellformed" >:: test_fixture_accepts_wellformed;
@@ -250,6 +475,18 @@ let suite =
          "just-arity-2-rejects" >:: test_just_arity_2_rejects;
          "just-arity-0-rejects" >:: test_just_arity_0_rejects;
          "r1-ignores-4field-context" >:: test_r1_ignores_4field_context;
-         "r2-rejects-4field-context" >:: test_r2_rejects_4field_context ]
+         "r2-rejects-4field-context" >:: test_r2_rejects_4field_context;
+         "embedded-pin-plutus" >:: test_embedded_pin_plutus;
+         "lib-parse-counts" >:: test_lib_parse_counts;
+         "auth-verbatim" >:: test_auth_verbatim;
+         "lib-bad-purpose" >:: test_lib_bad_purpose;
+         "lib-view-unknown-type" >:: test_lib_view_unknown_type;
+         "lib-dup-view" >:: test_lib_dup_view;
+         "lib-combinator-without-lambda" >:: test_lib_combinator_without_lambda;
+         "lib-lambda-shadows-prim" >:: test_lib_lambda_shadows_prim;
+         "lib-unknown-field-type" >:: test_lib_unknown_field_type;
+         "lib-opaque-brackets" >:: test_lib_opaque_brackets;
+         "sibling-shadows-embedded-plutus"
+         >:: test_sibling_shadows_embedded_plutus ]
 
 let _ = run_test_tt_main suite

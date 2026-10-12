@@ -528,9 +528,12 @@
  (package cabol))
 
 ; EP-KARDA M4: strictness, then the PlutusV3 adapter in Karda.
+; Reads cabol.karda's private Locked_lib CMI in-tree (the
+; test_ox_single_route_internal pattern) for library unit tests.
 (test
  (name test_ep_karda_m4)
  (modules test_ep_karda_m4)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
-   ounit2 ep_karda_purpose)
+   ounit2 unix ep_karda_purpose)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
  (package cabol))

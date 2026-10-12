@@ -1,6 +1,9 @@
 (* Karda locked surface: CPS lowering of views and policy bodies
    (M2 split). *)
 open Locked_ast
+
+(** Plutus V3 shapes come from the primitive table only (M4). *)
+module Schema = Locked_prim.Schema
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: the validity endpoints and the membership walks       *)
 (* ------------------------------------------------------------------ *)
@@ -57,7 +60,7 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
   (* Closure decode: closed keeps the raw endpoint, open adjusts by one
      (lower +1, upper −1). *)
   let closure_then_effective =
-    H.access_field_at bound_fields P.Interval.Bound.closure_idx closure_d
+    H.access_field_at bound_fields Schema.Interval.Bound.closure_idx closure_d
       (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
          (H.bind_primop C.PFstPair [ C.TVar closure_pair ] closure_tag
             (H.bind_primop
@@ -77,12 +80,12 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
   in
   let ext_tag_test =
     H.bind_primop
-      C.PEq [ C.TVar ext_tag; C.TValue (C.VInt P.Interval.Extended.finite_tag) ]
+      C.PEq [ C.TVar ext_tag; C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
       is_finite
       (C.TIf (C.TVar is_finite, ext_dispatch,
          H.bind_primop
            C.PEq
-           [ C.TVar ext_tag; C.TValue (C.VInt P.Interval.Extended.pos_inf_tag) ]
+           [ C.TVar ext_tag; C.TValue (C.VInt Schema.Interval.Extended.pos_inf_tag) ]
            is_posinf
            (C.TIf (C.TVar is_posinf, infinite,
               if upper then
@@ -92,7 +95,7 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
                 H.bind_primop
                   C.PEq
                   [ C.TVar ext_tag;
-                    C.TValue (C.VInt P.Interval.Extended.neg_inf_tag) ]
+                    C.TValue (C.VInt Schema.Interval.Extended.neg_inf_tag) ]
                   is_neginf
                   (C.TIf (C.TVar is_neginf, infinite, C.TError infinite_msg))
               else
@@ -113,7 +116,7 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
   let bound_dispatch =
     H.bind_primop
       C.PEq
-      [ C.TVar bound_tag; C.TValue (C.VInt P.Interval.Bound.constr_tag) ]
+      [ C.TVar bound_tag; C.TValue (C.VInt Schema.Interval.Bound.constr_tag) ]
       bound_tag_ok
       (C.TIf (C.TVar bound_tag_ok,
          H.bind_primop C.PSndPair [ C.TVar bound_pair ] bound_fields
@@ -129,7 +132,7 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
       (C.TLetCont (k_bound, [ bound_tag ], bound_dispatch, bound_tag_read))
   in
   let bound_idx =
-    if upper then P.Interval.upper_bound_idx else P.Interval.lower_bound_idx
+    if upper then Schema.Interval.upper_bound_idx else Schema.Interval.lower_bound_idx
   in
   let interval_fields =
     H.bind_primop C.PSndPair [ C.TVar iv_pair ] iv_fields
@@ -142,12 +145,12 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
   in
   let interval_tag_check =
     H.bind_primop
-      C.PEq [ C.TVar iv_tag; C.TValue (C.VInt P.Interval.constr_tag) ]
+      C.PEq [ C.TVar iv_tag; C.TValue (C.VInt Schema.Interval.constr_tag) ]
       iv_tag_ok
       (C.TIf (C.TVar iv_tag_ok, interval_fields, C.TError malformed_msg))
   in
   let interval_walk =
-    H.extract_txinfo_field txinfo P.TxInfo.valid_range range_d
+    H.extract_txinfo_field txinfo Schema.TxInfo.valid_range range_d
       (H.bind_primop C.PUnConstrData [ C.TVar range_d ] iv_pair
          (H.bind_primop C.PFstPair [ C.TVar iv_pair ] iv_tag interval_tag_check))
   in
@@ -223,7 +226,7 @@ let scalar_membership ~(needle : C.term) ~(lst : C.var)
 let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
   let fld_d = H.fresh_var "lk_sign_fld" in
   let lst = H.fresh_var "lk_sign_lst" in
-  H.extract_txinfo_field txinfo P.TxInfo.signatories fld_d
+  H.extract_txinfo_field txinfo Schema.TxInfo.signatories fld_d
     (H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst))
 
 (** The membership VECTOR fold (list-left membership, KRD-08/KRD-10): for
@@ -409,7 +412,7 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
             (C.TLet (amt,
                 H.value_of_asset_lookup ~policy_data_term:(C.TVar own)
                   ~name_data_term:(C.TVar name_d)
-                  (H.extract_txinfo_field txinfo P.TxInfo.mint mint_d
+                  (H.extract_txinfo_field txinfo Schema.TxInfo.mint mint_d
                      (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
                         (C.TVar mint_pairs))),
                 k amt))))
@@ -656,12 +659,12 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
   (* Minting: the currency symbol at field 0 IS the script's own policy id. *)
   let own_policy = H.fresh_var "lk_op_own" in
   let minting_branch =
-    H.access_field_at si_fields P.ScriptInfo.Minting.currency_symbol_idx
+    H.access_field_at si_fields Schema.ScriptInfo.Minting.currency_symbol_idx
       own_policy (C.TContApp (k_found, [ C.TVar own_policy ]))
   in
   let spending_branch =
     let own_ref = H.fresh_var "lk_op_own_ref" in
-    H.access_field_at si_fields P.ScriptInfo.Spending.tx_out_ref_idx own_ref
+    H.access_field_at si_fields Schema.ScriptInfo.Spending.tx_out_ref_idx own_ref
       (find_own_input ~txinfo ~own_ref
          ~with_payload:(fun payload ->
             C.TContApp (k_found, [ C.TVar payload ])))
@@ -670,12 +673,12 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
   let dispatch =
     H.bind_primop
       C.PEq
-      [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.spending_tag) ]
+      [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.spending_tag) ]
       is_spending
       (C.TIf (C.TVar is_spending, spending_branch,
          H.bind_primop
            C.PEq
-           [ C.TVar si_tag; C.TValue (C.VInt P.ScriptInfo.minting_tag) ]
+           [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.minting_tag) ]
            is_minting
            (C.TIf (C.TVar is_minting, minting_branch,
               C.TError
@@ -748,7 +751,7 @@ and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
     let cred_of_addr = H.access_field_at addr_flds 0 cred_d unpack_cred in
     let addr_fields = H.unpack_constr_fields addr_d addr_flds cred_of_addr in
     let address_of_out =
-      H.access_field_at out_flds P.TxOut.address addr_d addr_fields
+      H.access_field_at out_flds Schema.TxOut.address addr_d addr_fields
     in
     let on_match =
       C.TIf (C.TVar matched,
@@ -782,7 +785,7 @@ and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
             C.TApp (C.TValue (C.VBuiltin "lambda"),
               [ C.TVar lst; body ]) ]) ])
   in
-  H.extract_txinfo_field txinfo P.TxInfo.inputs field_d
+  H.extract_txinfo_field txinfo Schema.TxInfo.inputs field_d
     (H.bind_primop C.PUnListData [ C.TVar field_d ] lst
        (C.TLet (walker, fix, C.TApp (C.TVar walker, [ C.TVar lst ]))))
 
@@ -860,7 +863,7 @@ let bind_context ~(path : string) ~body : C.term =
     H.bind_primop C.PUnConstrData [ C.TVar txinfo ] tx_pair
       (H.bind_primop C.PFstPair [ C.TVar tx_pair ] tx_tag
          (H.bind_primop
-            C.PEq [ C.TVar tx_tag; C.TValue (C.VInt P.TxInfo.constr_tag) ]
+            C.PEq [ C.TVar tx_tag; C.TValue (C.VInt Schema.TxInfo.constr_tag) ]
             tx_tag_ok
             (C.TIf (C.TVar tx_tag_ok,
                H.bind_primop C.PSndPair [ C.TVar tx_pair ] tx_fields
@@ -875,7 +878,7 @@ let bind_context ~(path : string) ~body : C.term =
   H.bind_primop C.PUnConstrData [ C.TVar "ctx" ] pair
     (H.bind_primop C.PFstPair [ C.TVar pair ] tag
        (H.bind_primop
-          C.PEq [ C.TVar tag; C.TValue (C.VInt P.ScriptContext.constr_tag) ]
+          C.PEq [ C.TVar tag; C.TValue (C.VInt Schema.ScriptContext.constr_tag) ]
           tag_ok
           (C.TIf (C.TVar tag_ok,
              H.bind_primop C.PSndPair [ C.TVar pair ] fields
@@ -883,12 +886,12 @@ let bind_context ~(path : string) ~body : C.term =
                   ~reject:
                     "karda locked surface: the ScriptContext does not carry \
                      exactly three fields [TxInfo; Redeemer; ScriptInfo]"
-                  (H.access_field_at fields P.ScriptContext.script_info_idx
+                  (H.access_field_at fields Schema.ScriptContext.script_info_idx
                      scriptinfo
-                     (H.access_field_at fields P.ScriptContext.txinfo_idx
+                     (H.access_field_at fields Schema.ScriptContext.txinfo_idx
                         txinfo
                         (H.access_field_at fields
-                           P.ScriptContext.redeemer_idx redeemer
+                           Schema.ScriptContext.redeemer_idx redeemer
                            (check_txinfo
                               (body ~txinfo ~scriptinfo ~redeemer)))))),
              C.TError

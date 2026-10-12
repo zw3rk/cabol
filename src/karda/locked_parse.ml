@@ -465,6 +465,50 @@ let parse_lambda_body (p : parser_state) :
   unit_loop ();
   (List.rev !stmts, !final)
 
+(** Parse a lambda definition tail: `{[params] body}` after the already
+    consumed `name:`. Shared by programs and M4 libraries. *)
+let parse_lambda_tail (p : parser_state) ~(name : string)
+    ~(name_span : S.span) : lambda =
+  ignore (ptake p);
+  (* `{` — the caller peeked it *)
+  ignore (pexpect p TLbrack "`[` starting the parameter list");
+  let params = ref [] in
+  let rec params_loop () =
+    match ppeek p with
+    | Some (TIdent _) ->
+        let (pname, _) = expect_ident p "a parameter name" in
+        params := pname :: !params;
+        (match ppeek p with
+         | Some TSemi ->
+             ignore (ptake p);
+             params_loop ()
+         | Some TRbrack -> ()
+         | Some _ ->
+             pfail (tok_span (Option.get (pcurrent p)))
+               "expected `;` or `]` in the parameter list"
+         | None ->
+             pfail (point_span ~line:1 ~col:1)
+               "expected `]` closing the parameter list")
+    | Some TRbrack -> ()
+    | Some _ ->
+        pfail (tok_span (Option.get (pcurrent p)))
+          "expected a parameter name"
+    | None ->
+        pfail (point_span ~line:1 ~col:1)
+          "expected `]` closing the parameter list"
+  in
+  params_loop ();
+  ignore (pexpect p TRbrack "`]` closing the parameter list");
+  let (stmts, final) = parse_lambda_body p in
+  (match ppeek p with
+   | Some TSemi -> ignore (ptake p)
+   | _ -> ());
+  { lname = name;
+    lparams = List.rev !params;
+    lbody = stmts;
+    lfinal = final;
+    lspan = name_span }
+
 let parse_program (p : parser_state) : program =
   let imports = ref [] in
   let import_span = ref None in
@@ -534,48 +578,10 @@ let parse_program (p : parser_state) : program =
         ignore (ptake p);
         ignore (pexpect p TColon "`:` after the binding name");
         match ppeek p with
-        | Some TLbrace -> (
-            ignore (ptake p);
-            ignore (pexpect p TLbrack "`[` starting the parameter list");
-            let params = ref [] in
-            let rec params_loop () =
-              match ppeek p with
-              | Some (TIdent _) ->
-                  let (pname, _) = expect_ident p "a parameter name" in
-                  params := pname :: !params;
-                  (match ppeek p with
-                   | Some TSemi ->
-                       ignore (ptake p);
-                       params_loop ()
-                   | Some TRbrack -> ()
-                   | Some _ ->
-                       pfail (tok_span (Option.get (pcurrent p)))
-                         "expected `;` or `]` in the parameter list"
-                   | None ->
-                       pfail (point_span ~line:1 ~col:1)
-                         "expected `]` closing the parameter list")
-              | Some TRbrack -> ()
-              | Some _ ->
-                  pfail (tok_span (Option.get (pcurrent p)))
-                    "expected a parameter name"
-              | None ->
-                  pfail (point_span ~line:1 ~col:1)
-                    "expected `]` closing the parameter list"
-            in
-            params_loop ();
-            ignore (pexpect p TRbrack "`]` closing the parameter list");
-            let (stmts, final) = parse_lambda_body p in
-            (match ppeek p with
-             | Some TSemi -> ignore (ptake p)
-             | _ -> ());
-            lambdas :=
-              !lambdas
-              @ [ { lname = name;
-                    lparams = List.rev !params;
-                    lbody = stmts;
-                    lfinal = final;
-                    lspan = name_span } ];
-            loop ())
+        | Some TLbrace ->
+            let lam = parse_lambda_tail p ~name ~name_span in
+            lambdas := !lambdas @ [ lam ];
+            loop ()
         | Some (TIdent "PlutusV3") -> (
             let kw = Option.get (pcurrent p) in
             let kw_span = tok_span kw in
