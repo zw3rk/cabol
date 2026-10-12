@@ -1,5 +1,11 @@
 # EXPLICIT-PURPOSE 2026-10-12 — goal brief
 
+> **Superseded on 2026-10-12.** The user handed the work to `muse` lanes with
+> rewritten work orders. The current plan and state are in
+> `explicit-purpose-2026-10-12/DECISION.md`, sections "Status" and "What the
+> review of 2026-10-12 changed". The older-surface step of this brief waits
+> for a later batch. Kept for the record; do not start from it.
+
 Implement the user's decision of 2026-10-12: no compiler assumes a script
 purpose. Authority: `explicit-purpose-2026-10-12/DECISION.md`. Work:
 `explicit-purpose-2026-10-12/work-orders/WO-EP-{CABOL,ADABASIC,PASCARD,KARDA,CARDALOG}.md`.

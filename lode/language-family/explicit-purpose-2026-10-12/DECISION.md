@@ -4,11 +4,102 @@ Date: 2026-10-12. Decided by the user in session. Origin: contract review
 comment CR-0001 (`lode/contract-review/comments.jsonl`), which asked why the
 AdaBasic always-accept sample names a purpose.
 
-Status: decided, not implemented. Work orders: `work-orders/WO-EP-*.md`.
-Goal for the implementing session: `../EXPLICIT-PURPOSE-2026-10-12.goal`.
-Dispatch only after residual-closure R3 wave 2 is merged or closed (user
-decision). Measured at HEAD `d7605a38f`. No build or test was run for this
-record.
+Status: decided; implementation is running in five lanes (see "Status").
+Work orders: `work-orders/WO-EP-*.md`, with shared rules in
+`work-orders/LANE-RULES.md`. The first measurements were taken at HEAD
+`d7605a38f`; the reviews of 2026-10-12 at `9a1a4a52c`.
+
+## Status
+
+On 2026-10-12 the user asked to hand the work to the `muse` CLI: one lane per
+language, each in its own worktree, each to implement its work order in full.
+The controller session reviews each branch; a Sonnet 5.5 subagent fixes what
+the review finds. Nothing is merged without the user's word.
+
+| Lane | Work order | Branch | State on 2026-10-12 |
+|---|---|---|---|
+| CardaLog | `WO-EP-F1-CARDALOG-LIBRARY.md` | `family/ep-cardalog-lib` | running since 12:39 |
+| Karda | `WO-EP-KARDA.md` | `family/ep-karda` | started after this record |
+| CABOL | `WO-EP-CABOL.md` | `family/ep-cabol` | started after this record |
+| PasCard | `WO-EP-PASCARD.md` | `family/ep-pascard` | waits for its review |
+| AdaBasic | `WO-EP-ADABASIC.md` | `family/ep-adabasic` | waits for the wave-2 lane XA to merge |
+
+Worktrees are `/Users/angerman/Projects/zw3rk/cabol-ep-<name>`. Each lane
+reports to `lanes/EP-<NAME>-REPORT.md`, with a `Status:` line at the top.
+
+## What the review of 2026-10-12 changed
+
+Before dispatch, one read-only review per language and one of the shared
+code checked the first work orders against the source. The full findings are
+in `reviews/`. They changed the plan in three ways.
+
+**1. The lanes cover the locked surface: purpose, a general compiler, and
+the library in source.** The first work orders only added purpose forms. The
+review showed larger gaps underneath:
+
+| Language | Lowering of the locked surface | Locked fixture | Corpus (154 files) | Plutus V3 library |
+|---|---|---|---|---|
+| CABOL | general | does not compile (`TARGET007` on `USAGE BYTE-STRING`) | 154 parse, 7 compile, 6 of those with the wrong purpose | the tagged LINKAGE record is the schema, and the compiler ignores it |
+| AdaBasic | none: a cascade of whole-program shapes | fails `check` (`ABAS-E2218`) | 36 check, 0 compile | OCaml tables; `USES` reads an OCaml datum table |
+| Karda | general inside a small grammar | checks and compiles | 117 check and compile | a parser keyword; the library source exists only in the design text |
+| CardaLog | none: `compile` refuses every locked module | checks; does not compile | 140 check, 0 compile | hard-coded tables (EP-F1) |
+| PasCard | see `reviews/pascard.md` when it lands | | | |
+
+The route sweep records `parse` for CABOL and AdaBasic and `check` for the
+others. Its "154 of 154" for CABOL and AdaBasic means that the files parse.
+
+**2. The older surfaces are not in the lanes.** Removing their spending
+default by inference needs two things that no single-language lane may
+touch:
+
+- `Residual_sc_fragment` in `src/backend` always adds a purpose check and
+  raises `A4G-E-UNGATED-CONTEXT` without one. The older Karda and CardaLog
+  routes, and parts of PasCard and AdaBasic, build through it.
+- The family ports FC00, FC02 and FC03 read no datum, so they would become
+  any-role. `test/family/test_portfolio.ml:679-748` requires every family
+  source to reject a rewarding context, and the frozen vectors pin the same
+  (`src/family_evidence/cabol_family_evidence.ml`,
+  `test/family/frozen_semantic_cases.json`).
+
+The user approved the behaviour change (see "Behaviour changes"). It stays
+approved and waits for one later batch across all languages. That batch has
+an open choice: teach the older surfaces inference, or retire them. The
+locked design asks for retirement on Karda (`KARD-SURFACE-RETIRED`,
+authority lines 884-889); that code exists nowhere.
+
+**3. Each language gets the form of "library, not compiler" that it can
+express.**
+
+- **Karda:** the design already contains the library source (`PlutusV3` and
+  `VestingDatumV1` modules, authority lines 905-955). The lane makes it real.
+- **CABOL:** the schema is already in the source as the tagged LINKAGE
+  record. The lane makes the compiler follow it. CABOL has nothing callable
+  in source (no subprograms, no user functions), so a procedure library needs
+  a language decision first. It is out of scope.
+- **AdaBasic:** modules become files, and a shipped `PlutusV3` module
+  declares the context fields and intrinsics, each bound to a compiler
+  primitive. AdaBasic cannot express the bodies (no sum type, option, raw
+  data or map). That is also a language decision.
+- **CardaLog:** EP-F1, below.
+
+**Other findings, recorded here so that they are not lost:**
+
+- **Karda, older value-view route:** the `purpose:` header has no on-chain
+  effect. `purpose: spending`, `purpose: minting` and no header compile to
+  byte-identical UPLC, so a value-view program that declares minting has no
+  purpose check (`src/karda/value_view.ml:1452-1473`, `:1742-1745`). Open.
+- **AdaBasic `format`** drops comments and rewrites a locked file into the
+  older spelling. In the AdaBasic work order as its last milestone.
+- **CABOL `COPY`** searches the working directory first, against the design
+  (LD-C7). In the CABOL work order as its last milestone.
+- **More pins than this record listed.** The authority digest is also pinned
+  in `lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json`
+  (checked by `make test-phase8-action-ledger`).
+  `test/karda/test_karda_locked_route.ml` hard-codes the Karda fixture digest.
+  `src/common/plutus_v3.ml` is byte-pinned. The family census pins
+  `examples/adabasic/always_accept.abas`
+  (`test/family/family_contract_coverage.json`). No script reads
+  `campaign.lock.json` or `fixture-pins-stage0.txt`.
 
 ## The model
 
@@ -496,30 +587,27 @@ Approved by the user on 2026-10-12:
   154 CABOL rows change; re-baseline them and the route sweep.
 - **Registers.** Amend the purpose rules in
   `lode/language-family/corpus-translation-2026-09-17/sections/*.md`.
-- **Shared AST.** The CABOL purpose type lives in `src/common/ast.ml(i)`,
-  outside a frontend lane's write list.
+- **Shared AST.** The CABOL purpose type lives in `src/common/ast.ml(i)`.
+  Only CABOL code and five `src/blaster_*_internal.ml` files match on it, so
+  the CABOL lane owns the change (reviewed 2026-10-12).
+- **After the lanes.** Update the digest pin of
+  `examples/adabasic/always_accept.abas`; amend the registers for the rules
+  the lanes change on purpose (for example KRD-22, helper calls in Karda);
+  rule on each spelling a lane marks *provisional*.
 - **Sequencing.** The residual-closure wave-2 lanes (`family/x?-res01`) work
   on the same purpose boundaries, and that goal freezes the five fixtures.
-  The user decided: dispatch these work orders only after wave 2.
+  The user decided: dispatch only after wave 2. Four of its five lanes merged
+  on 2026-10-12 (CABOL, Karda, CardaLog, PasCard). The AdaBasic lane starts
+  when XA has merged.
 - **Blaster.** The 24 defect fixtures already carry the paragraph, so their
   text does not change. A parser or transform change still starts a new proof
   revision.
 
 ## Rules for every lane
 
-- Work in an isolated worktree on a `family/ep-<language>` branch. Write only
-  inside the listed paths.
-- For each new form add a failing case and a passing case. Evaluate compiled
-  scripts on concrete V3 contexts: R1 and R2 scripts accept under all six
-  purposes; a named purpose accepts under its own and rejects each other and
-  a malformed `ScriptInfo`.
-- Diagnostics are located and carry stable codes.
-- Change a pinned test only where this record changes behaviour. List each
-  change in the lane report.
-- Do not edit the shared substrate (`src/kernel`, `src/backend`,
-  `src/common`). If the work needs it, stop and report.
-- Report to `lanes/EP-<LANGUAGE>-REPORT.md` in this folder: what shipped, what
-  was refused, exact file lists, and the commands run with their results.
+The binding rules are in `work-orders/LANE-RULES.md`: decide and do not ask,
+baseline first, tests on concrete script contexts, the six-purpose matrix,
+write lists, builds, git, and the report with its `Status:` line.
 
 ## Open points
 
