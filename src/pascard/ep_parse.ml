@@ -1,0 +1,635 @@
+(* EP-PASCARD — locked-surface parser (M1).
+
+   Recursive descent over [Ep_lex] tokens. All state is local to one
+   [parse] call (an explicit cursor); there is no global state.
+
+   Main program grammar (M1):
+     program := 'program' IDENT ';' uses? plutus params? var?
+                'begin' stmt* 'end' '.' EOF
+     uses    := 'uses' dotted (',' dotted)* ';'
+     plutus  := 'plutus' IDENT ';'            (* vN *)
+     params  := 'params' IDENT ':' dotted ';'
+     var     := 'var' (IDENT ':' dotted ';')+
+     stmt    := IDENT ':=' expr 'as' dotted ';'   (* checked cast *)
+              | 'require' '(' expr ')' ';'
+              | 'accept' ';'?
+     expr    := or-expr   (M1 uses paths, integers and calls; the checker
+                restricts each position. M2 opens the operators.)
+
+   Unit grammar ([parse_unit], for .pasunit files):
+     unit := 'unit' IDENT ';' 'interface' 'type' typedecl+
+            'implementation' 'end' '.' EOF
+     typedecl := IDENT '=' (record | subrange | array) ';'
+     record   := 'record' (IDENT ':' typename ';')+ 'end'
+     subrange := INT '..' INT
+     array    := 'array' '[' IDENT ']' 'of' typename
+     typename := dotted | INT '..' INT *)
+
+open Ep_syntax
+open Ep_lex
+
+type error = { message : string; at : span }
+
+exception Parse_failure of error
+
+type cursor = { tokens : token array; mutable pos : int }
+
+let cursor_of tokens = { tokens = Array.of_list tokens; pos = 0 }
+
+let peek c =
+  if c.pos < Array.length c.tokens then c.tokens.(c.pos)
+  else { kind = K_eof; span = dummy_span }
+
+let at_end c = c.pos >= Array.length c.tokens
+
+let fail tok message = raise (Parse_failure { message; at = tok.span })
+
+let advance c =
+  let t = peek c in
+  if not (at_end c) then c.pos <- c.pos + 1;
+  t
+
+let kind_name_of t = Ep_lex.kind_name t.kind
+
+let expect c want p =
+  let t = peek c in
+  if p t.kind then advance c
+  else fail t (Printf.sprintf "expected %s, found %s" want (kind_name_of t))
+
+let accept_kind c kind =
+  let t = peek c in
+  if t.kind = kind then (ignore (advance c); true) else false
+
+(* --- Small readers. --- *)
+
+let read_ident c what =
+  match (peek c).kind with
+  | K_ident s -> { text = s; at = (advance c).span }
+  | _ -> fail (peek c) (Printf.sprintf "expected %s, found %s" what (kind_name_of (peek c)))
+
+let read_int c what =
+  match (peek c).kind with
+  | K_int s -> (
+      (try Z.of_string s
+       with Invalid_argument _ ->
+         fail (peek c) (Printf.sprintf "bad integer %s" s)),
+      (advance c).span)
+  | _ -> fail (peek c) (Printf.sprintf "expected %s, found %s" what (kind_name_of (peek c)))
+
+let read_dotted c what =
+  let first = read_ident c what in
+  let segments = ref [ first.text ] in
+  let end_span = ref first.at in
+  while accept_kind c K_dot do
+    let seg = read_ident c "dotted name segment" in
+    segments := !segments @ [ seg.text ];
+    end_span := seg.at
+  done;
+  {
+    segments = !segments;
+    at =
+      span first.at.file first.at.start_p (!end_span).end_p;
+  }
+
+(* --- Expressions (parsed generally; the checker restricts). --- *)
+
+let rec parse_expr c = parse_or c
+
+and parse_or c =
+  let start = parse_and c in
+  match (peek c).kind with
+  | K_or ->
+      let op = advance c in
+      let rhs = parse_or c in
+      let span =
+        span_of_pair (expr_span start) rhs
+      in
+      let _ = op in
+      Call
+        { name = { text = "or"; at = op.span }; args = [ start; rhs ]; at = span }
+  | _ -> start
+
+and parse_and c =
+  let start = parse_comparison c in
+  match (peek c).kind with
+  | K_and ->
+      let op = advance c in
+      let rhs = parse_and c in
+      let span = span_of_pair (expr_span start) rhs in
+      let _ = op in
+      Call
+        { name = { text = "and"; at = op.span }; args = [ start; rhs ]; at = span }
+  | _ -> start
+
+and parse_comparison c =
+  let start = parse_additive c in
+  let op_name =
+    match (peek c).kind with
+    | K_eq -> Some "=" | K_ne -> Some "<>" | K_lt -> Some "<"
+    | K_le -> Some "<=" | K_gt -> Some ">" | K_ge -> Some ">="
+    | _ -> None
+  in
+  match op_name with
+  | None -> start
+  | Some text ->
+      let op = advance c in
+      let rhs = parse_additive c in
+      let span = span_of_pair (expr_span start) rhs in
+      Call
+        { name = { text; at = op.span }; args = [ start; rhs ]; at = span }
+
+and parse_additive c =
+  let start = parse_unary c in
+  let rec loop acc =
+    let op_name =
+      match (peek c).kind with
+      | K_plus -> Some "+" | K_minus -> Some "-" | _ -> None
+    in
+    match op_name with
+    | None -> acc
+    | Some text ->
+        let op = advance c in
+        let rhs = parse_unary c in
+        let span = span_of_pair (expr_span acc) rhs in
+        loop
+          (Call
+             { name = { text; at = op.span }; args = [ acc; rhs ]; at = span })
+  in
+  loop start
+
+and parse_unary c =
+  match (peek c).kind with
+  | K_not ->
+      let op = advance c in
+      let rhs = parse_unary c in
+      Call
+        {
+          name = { text = "not"; at = op.span };
+          args = [ rhs ];
+          at = span op.span.file op.span.start_p (expr_end rhs);
+        }
+  | K_minus ->
+      let op = advance c in
+      let rhs = parse_unary c in
+      Call
+        {
+          name = { text = "neg"; at = op.span };
+          args = [ rhs ];
+          at = span op.span.file op.span.start_p (expr_end rhs);
+        }
+  | _ -> parse_primary c
+
+and parse_primary c =
+  match (peek c).kind with
+  | K_int _ ->
+      let value, tok_span = read_int c "integer" in
+      Int { value; at = tok_span }
+  | K_ident _ ->
+      let root = read_ident c "expression" in
+      parse_path_or_call c root
+  | K_lparen ->
+      ignore (advance c);
+      let e = parse_expr c in
+      (match (peek c).kind with
+      | K_rparen -> ignore (advance c); e
+      | _ -> fail (peek c) "expected ')'")
+  | _ -> fail (peek c) "expected an expression"
+
+and parse_path_or_call c root =
+  match (peek c).kind with
+  | K_lparen ->
+      ignore (advance c);
+      let args = parse_call_args c in
+      let close = expect c "')'" (function K_rparen -> true | _ -> false) in
+      Call
+        {
+          name = root;
+          args;
+          at = span root.at.file root.at.start_p close.span.end_p;
+        }
+  | _ ->
+      let selectors = ref [] in
+      while accept_kind c K_dot do
+        selectors := !selectors @ [ read_ident c "path selector" ]
+      done;
+      let end_p =
+        match List.rev !selectors with
+        | [] -> root.at.end_p
+        | last :: _ -> last.at.end_p
+      in
+      Path
+        {
+          root;
+          selectors = !selectors;
+          at = span root.at.file root.at.start_p end_p;
+        }
+
+and parse_call_args c =
+  match (peek c).kind with
+  | K_rparen -> []
+  | _ ->
+      let first = parse_expr c in
+      let rest = ref [] in
+      while accept_kind c K_comma do
+        rest := !rest @ [ parse_expr c ]
+      done;
+      first :: !rest
+
+and expr_span = function
+  | Path p -> p.at | Int i -> i.at | Call c -> c.at
+
+and expr_end e = (expr_span e).end_p
+
+and span_of_pair (a : span) (eb : expr) =
+  span a.file a.start_p (expr_end eb)
+
+(* --- Statements. --- *)
+
+let parse_stmt c =
+  match (peek c).kind with
+  | K_accept ->
+      let t = advance c in
+      ignore (accept_kind c K_semi);
+      Accept t.span
+  | K_require ->
+      let req = advance c in
+      (match (peek c).kind with
+      | K_lparen -> ignore (advance c)
+      | _ -> fail (peek c) "expected '(' after 'require'");
+      let arg = parse_expr c in
+      let close =
+        match (peek c).kind with
+        | K_rparen -> advance c
+        | _ -> fail (peek c) "expected ')' to close 'require'"
+      in
+      ignore
+        (expect c "';'" (function K_semi -> true | _ -> false)
+          : token);
+      (* M1 requires have exactly one call argument; keep the general
+         parse and let the checker place the located refusal. *)
+      let span = span req.span.file req.span.start_p close.span.end_p in
+      (match arg with
+      | Call call ->
+          Require
+            { name = call.name; args = call.args; at = span }
+      | _ ->
+          Require
+            {
+              name = { text = "require"; at = req.span };
+              args = [ arg ];
+              at = span;
+            })
+  | K_ident _ ->
+      let target = read_ident c "assignment target" in
+      (match (peek c).kind with
+      | K_assign -> ignore (advance c)
+      | _ -> fail (peek c) "expected ':=' after the assignment target");
+      let rhs = parse_expr c in
+      (match (peek c).kind with
+      | K_as -> ignore (advance c)
+      | _ -> fail (peek c) "expected 'as' with the narrowed type");
+      let as_type = read_dotted c "narrowed type" in
+      ignore
+        (expect c "';'" (function K_semi -> true | _ -> false)
+          : token);
+      let subject, selector =
+        match rhs with
+        | Path { root; selectors = [ sel ]; _ } -> (root, sel)
+        | _ ->
+            fail (peek c)
+              "a checked cast narrows one dotted projection \
+               (<subject>.<Selector> as <Module>.<Type>)"
+      in
+      Assign
+        {
+          target;
+          subject;
+          selector;
+          as_type;
+          at =
+            span target.at.file target.at.start_p as_type.at.end_p;
+        }
+  | _ -> fail (peek c) "expected a statement ('require', 'accept' or assignment)"
+
+(* --- Headers. --- *)
+
+let parse_uses c =
+  match (peek c).kind with
+  | K_uses ->
+      ignore (advance c);
+      let first = read_dotted c "unit name" in
+      let rest = ref [] in
+      while accept_kind c K_comma do
+        rest := !rest @ [ read_dotted c "unit name" ]
+      done;
+      ignore
+        (expect c "';'" (function K_semi -> true | _ -> false)
+          : token);
+      List.map
+        (fun (d : dotted) ->
+          {
+            text = String.concat "." d.segments;
+            at = d.at;
+          })
+        (first :: !rest)
+  | _ -> []
+
+let parse_plutus c =
+  match (peek c).kind with
+  | K_plutus ->
+      let kw = advance c in
+      let ver =
+        match (peek c).kind with
+        | K_ident s -> (s, (advance c).span)
+        | _ -> fail (peek c) "expected a plutus version such as 'v3'"
+      in
+      ignore
+        (expect c "';'" (function K_semi -> true | _ -> false)
+          : token);
+      let major =
+        let text, vspan = ver in
+        let fail_ver () =
+          raise
+            (Parse_failure
+               {
+                 message =
+                   Printf.sprintf
+                     "expected a plutus version such as 'v3', found '%s'"
+                     text;
+                 at = vspan;
+               })
+        in
+        if String.length text < 2 then fail_ver ()
+        else if text.[0] <> 'v' && text.[0] <> 'V' then fail_ver ()
+        else
+          match int_of_string_opt (String.sub text 1 (String.length text - 1)) with
+          | Some n -> n
+          | None -> fail_ver ()
+      in
+      (major, span kw.span.file kw.span.start_p (peek c).span.start_p)
+  | _ -> fail (peek c) "expected 'plutus vN;'"
+
+let parse_params c =
+  match (peek c).kind with
+  | K_params ->
+      ignore (advance c);
+      let name = read_ident c "context parameter name" in
+      (match (peek c).kind with
+      | K_colon -> ignore (advance c)
+      | _ -> fail (peek c) "expected ':' after the parameter name");
+      let typ = read_dotted c "parameter type" in
+      ignore
+        (expect c "';'" (function K_semi -> true | _ -> false)
+          : token);
+      Some (name, typ)
+  | _ -> None
+
+let parse_var_section c =
+  match (peek c).kind with
+  | K_var ->
+      ignore (advance c);
+      let decls = ref [] in
+      let rec loop () =
+        match (peek c).kind with
+        | K_ident _ ->
+            let name = read_ident c "variable name" in
+            (match (peek c).kind with
+            | K_colon -> ignore (advance c)
+            | _ -> fail (peek c) "expected ':' after the variable name");
+            let typ = read_dotted c "variable type" in
+            ignore
+              (expect c "';'" (function K_semi -> true | _ -> false)
+                : token);
+            decls := !decls @ [ { var_name = name; var_type = typ } ];
+            loop ()
+        | _ -> ()
+      in
+      loop ();
+      !decls
+  | _ -> []
+
+(* --- Program. --- *)
+
+let parse_program_tokens ~file:_ (tokens : token list) :
+    (program, error) result =
+  let c = cursor_of tokens in
+  try
+    let prog_tok =
+      expect c "'program'" (function K_program -> true | _ -> false)
+    in
+    let name = read_ident c "program name" in
+    ignore
+      (expect c "';'" (function K_semi -> true | _ -> false) : token);
+    let uses = parse_uses c in
+    let plutus_major, plutus_span = parse_plutus c in
+    let params = parse_params c in
+    let vars = parse_var_section c in
+    (match (peek c).kind with
+    | K_begin -> ignore (advance c)
+    | _ -> fail (peek c) "expected 'begin'");
+    let stmts = ref [] in
+    let rec body () =
+      match (peek c).kind with
+      | K_end | K_eof -> ()
+      | _ ->
+          stmts := !stmts @ [ parse_stmt c ];
+          body ()
+    in
+    body ();
+    let end_tok =
+      expect c "'end'" (function K_end -> true | _ -> false)
+    in
+    ignore
+      (expect c "'.'" (function K_dot -> true | _ -> false) : token);
+    ignore
+      (expect c "end of input" (function K_eof -> true | _ -> false)
+        : token);
+    Ok
+      {
+        name;
+        uses;
+        plutus_major;
+        plutus_span;
+        params;
+        vars;
+        body = !stmts;
+        at =
+          span prog_tok.span.file prog_tok.span.start_p end_tok.span.end_p;
+      }
+  with Parse_failure err -> Error err
+
+let parse_program ~file (src : string) : (program, error) result =
+  match Ep_lex.tokenize ~file src with
+  | Error lex ->
+      Error { message = lex.message; at = lex.at }
+  | Ok tokens -> parse_program_tokens ~file tokens
+
+(* --- Unit source. --- *)
+
+let rec parse_typename c =
+  match (peek c).kind with
+  | K_int _ ->
+      let lower, lower_span = read_int c "subrange bound" in
+      (match (peek c).kind with
+      | K_dotdot -> ignore (advance c)
+      | _ -> fail (peek c) "expected '..' in the subrange");
+      let upper, upper_span = read_int c "subrange bound" in
+      Inline_subrange
+        {
+          lower;
+          upper;
+          at = span lower_span.file lower_span.start_p upper_span.end_p;
+        }
+  | K_ident _ -> Nominal (read_dotted c "type name")
+  | K_array -> parse_array_typename c
+  | _ -> fail (peek c) "expected a type name"
+
+and parse_array_typename c =
+  let array_tok = advance c in
+  (match (peek c).kind with
+  | K_lbracket -> ignore (advance c)
+  | _ -> fail (peek c) "expected '[' after 'array'");
+  let index_type = read_ident c "array index type" in
+  (match (peek c).kind with
+  | K_rbracket -> ignore (advance c)
+  | _ -> fail (peek c) "expected ']' after the array index type");
+  (match (peek c).kind with
+  | K_of -> ignore (advance c)
+  | _ -> fail (peek c) "expected 'of' after the array index");
+  let element = parse_typename c in
+  let element_at =
+    match element with
+    | Nominal d -> d.at
+    | Inline_subrange s -> s.at
+    | T_array a -> a.at
+  in
+  T_array
+    {
+      index = index_type;
+      element;
+      at = span array_tok.span.file array_tok.span.start_p element_at.end_p;
+    }
+
+and parse_type_decl c =
+  let name = read_ident c "type name" in
+  (match (peek c).kind with
+  | K_eq -> ignore (advance c)
+  | _ -> fail (peek c) "expected '=' after the type name");
+  match (peek c).kind with
+  | K_record ->
+      ignore (advance c);
+      let fields = ref [] in
+      let rec loop () =
+        match (peek c).kind with
+        | K_end -> ()
+        | K_ident _ ->
+            let fname = read_ident c "field name" in
+            (match (peek c).kind with
+            | K_colon -> ignore (advance c)
+            | _ -> fail (peek c) "expected ':' after the field name");
+            let ftype = parse_typename c in
+            ignore
+              (expect c "';'" (function K_semi -> true | _ -> false)
+                : token);
+            fields := !fields @ [ (fname, ftype) ];
+            loop ()
+        | _ -> fail (peek c) "expected a field declaration or 'end'"
+      in
+      loop ();
+      ignore (advance c);
+      ignore
+        (expect c "';'" (function K_semi -> true | _ -> false) : token);
+      Record { name; fields = !fields }
+  | K_int _ ->
+      let lower, lower_span = read_int c "subrange bound" in
+      (match (peek c).kind with
+      | K_dotdot -> ignore (advance c)
+      | _ -> fail (peek c) "expected '..' in the subrange");
+      let upper, upper_span = read_int c "subrange bound" in
+      ignore
+        (expect c "';'" (function K_semi -> true | _ -> false) : token);
+      Subrange
+        {
+          name;
+          lower;
+          upper;
+          at = span lower_span.file lower_span.start_p upper_span.end_p;
+        }
+  | K_array ->
+      ignore (advance c);
+      (match (peek c).kind with
+      | K_lbracket -> ignore (advance c)
+      | _ -> fail (peek c) "expected '[' after 'array'");
+      let index_type = read_ident c "array index type" in
+      (match (peek c).kind with
+      | K_rbracket -> ignore (advance c)
+      | _ -> fail (peek c) "expected ']' after the array index type");
+      (match (peek c).kind with
+      | K_of -> ignore (advance c)
+      | _ -> fail (peek c) "expected 'of' after the array index");
+      let element_type = parse_typename c in
+      let semi =
+        expect c "';'" (function K_semi -> true | _ -> false)
+      in
+      Array
+        {
+          name;
+          index_type;
+          element_type;
+          at =
+            span name.at.file name.at.start_p semi.span.end_p;
+        }
+  | _ -> fail (peek c) "expected 'record', a subrange or 'array'"
+
+let parse_unit ~file (src : string) : (unit_source, error) result =
+  match Ep_lex.tokenize ~file src with
+  | Error lex -> Error { message = lex.message; at = lex.at }
+  | Ok tokens -> (
+      let c = cursor_of tokens in
+      try
+        let unit_tok =
+          expect c "'unit'" (function K_unit -> true | _ -> false)
+        in
+        let unit_name = read_ident c "unit name" in
+        ignore
+          (expect c "';'" (function K_semi -> true | _ -> false)
+            : token);
+        ignore
+          (expect c "'interface'"
+             (function K_interface -> true | _ -> false)
+            : token);
+        ignore
+          (expect c "'type'" (function K_type -> true | _ -> false)
+            : token);
+        let decls = ref [] in
+        let rec loop () =
+          match (peek c).kind with
+          | K_implementation | K_eof -> ()
+          | K_ident _ ->
+              decls := !decls @ [ parse_type_decl c ];
+              loop ()
+          | _ -> fail (peek c) "expected a type declaration"
+        in
+        loop ();
+        ignore
+          (expect c "'implementation'"
+             (function K_implementation -> true | _ -> false)
+            : token);
+        let end_tok =
+          expect c "'end'" (function K_end -> true | _ -> false)
+        in
+        ignore
+          (expect c "'.'" (function K_dot -> true | _ -> false)
+            : token);
+        ignore
+          (expect c "end of input"
+             (function K_eof -> true | _ -> false)
+            : token);
+        Ok
+          {
+            unit_name;
+            type_decls = !decls;
+            at =
+              span unit_tok.span.file unit_tok.span.start_p end_tok.span.end_p;
+          }
+      with Parse_failure err -> Error err)

@@ -28,6 +28,14 @@
   parse_diag
   subrange_typing
   parse_checked
+  ep_syntax
+  ep_lex
+  ep_parse
+  ep_units
+  ep_check
+  ep_decode
+  ep_lower
+  ep_compile
   product_compile
   pretty
   host_eval
@@ -55,6 +63,14 @@
   parse_diag
   subrange_typing
   parse_checked
+  ep_syntax
+  ep_lex
+  ep_parse
+  ep_units
+  ep_check
+  ep_decode
+  ep_lower
+  ep_compile
   product_compile
   route_capability
   value_predicates

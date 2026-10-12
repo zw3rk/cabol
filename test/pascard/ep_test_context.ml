@@ -105,11 +105,15 @@ let script_info_of_purpose purpose =
   | Purpose.Proposing ->
       U.Constr (Z.of_int tag, [ U.I Z.zero; dummy_proposal_procedure ])
 
-let with_script_info script_info =
-  match spending_data () with
+(* NOTE: the test_gen10 original rebuilds from [spending_data ()],
+   discarding the caller's TxInfo. This copy preserves an explicit base
+   (defaulting to the same spending context) so single-field surgery
+   keeps the other fields. *)
+let with_script_info ?(base = spending_data ()) script_info =
+  match base with
   | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
       U.Constr (tag, [ txinfo; redeemer; script_info ])
-  | _ -> failwith "spending fixture is not a ScriptContext Constr"
+  | _ -> failwith "base is not a ScriptContext Constr"
 
 let context_of_purpose purpose =
   match purpose with
@@ -167,14 +171,14 @@ let with_spending_datum datum data =
   let tag, fields = unwrap_script_info data in
   match fields with
   | [ out_ref; _ ] ->
-      with_script_info (U.Constr (tag, [ out_ref; datum ]))
+      with_script_info ~base:data (U.Constr (tag, [ out_ref; datum ]))
   | _ -> failwith "spending script info does not have 2 fields"
 
 let with_spending_out_ref out_ref data =
   let tag, fields = unwrap_script_info data in
   match fields with
   | [ _; datum ] ->
-      with_script_info (U.Constr (tag, [ out_ref; datum ]))
+      with_script_info ~base:data (U.Constr (tag, [ out_ref; datum ]))
   | _ -> failwith "spending script info does not have 2 fields"
 
 let spending_out_ref data =
@@ -276,18 +280,9 @@ let require_reject artifact label data =
   | (`Accept | `Non_unit) ->
       raise (Verdict_mismatch (label ^ " unexpectedly accepted"))
 
-let require_reject_matching artifact label ~sub data =
-  match eval_outcome artifact data with
-  | `Reject message ->
-      let n = String.length sub and m = String.length message in
-      let rec go i =
-        i + n > m || (String.sub message i n = sub || go (i + 1))
-      in
-      if n <> 0 && not (go 0) then
-        raise
-          (Verdict_mismatch
-             (label ^ " rejected without " ^ sub ^ ": " ^ message))
-  | `Unsupported message ->
-      raise (Verdict_mismatch (label ^ " unsupported: " ^ message))
-  | (`Accept | `Non_unit) ->
-      raise (Verdict_mismatch (label ^ " unexpectedly accepted"))
+(* NOTE: matching on the Eval failure message is deliberately absent:
+   the backend drops TError text at codegen ([codegen_textual.ml]
+   [TError _msg -> Error]), so every script reject evaluates to the bare
+   "error term" and only machine faults carry text. Run-time diagnostics
+   are pinned structurally on the lowered CPS instead (see
+   test_ep_locked_units), and verdicts here. *)

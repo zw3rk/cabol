@@ -715,15 +715,22 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
     match select_current_route ~filename src with
   | Error hit -> nongoal_outcome hit
   | Ok Route_script_record -> (
-      match Parse_checked.menhir_of_string_detailed ~filename src with
-      | Ok d ->
-          compile_parsed_source ?config ?purpose ~filename ?output_file
-            ~detailed:d src (Parse_checked.program_of_detailed d)
-      | Error err ->
-          {
-            artifacts = None;
-            diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
-          })
+      (* EP-PASCARD M1: the locked surface (uses + typed params + entry
+         casts) compiles with the new Ep compiler; every other
+         script-record source keeps the Menhir owner. *)
+      if Ep_compile.is_locked_surface src then
+        Ep_compile.compile_source ?config ?purpose ~filename ?output_file
+          src
+      else
+        match Parse_checked.menhir_of_string_detailed ~filename src with
+        | Ok d ->
+            compile_parsed_source ?config ?purpose ~filename ?output_file
+              ~detailed:d src (Parse_checked.program_of_detailed d)
+        | Error err ->
+            {
+              artifacts = None;
+              diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
+            })
   | Ok Route_canonical_current ->
       Canonical_v2.compile_source ?config ?purpose ~filename ?output_file src
 
@@ -804,9 +811,13 @@ let script_argument_lowering_check ~filename (src : string) (prog : Ast.program)
 
 (** Script-record owner's check: Menhir [Parse_diag] + Typing + lowering.
     Reached only on the [Route_script_record] leg of [select_current_route],
-    so no second token-fold selection here. *)
+    so no second token-fold selection here. EP-PASCARD M1: the locked
+    surface checks with the new Ep compiler instead. *)
 let menhir_check_source ~filename src =
-  match Parse_checked.menhir_of_string_detailed ~filename src with
+  if Ep_compile.is_locked_surface src then
+    Ep_compile.check_source ~filename src
+  else
+    match Parse_checked.menhir_of_string_detailed ~filename src with
   | Error err -> [ Parse_checked.diagnostic_of_parse_error err ]
   | Ok d -> (
       let typing = Parse_checked.validate_detailed ~filename d in

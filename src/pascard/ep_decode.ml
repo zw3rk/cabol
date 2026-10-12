@@ -1,0 +1,472 @@
+(* EP-PASCARD — CPS context-decode builders (M1).
+
+   The generic builders below ([builder] through [un_list_data]) moved
+   here from [Value_predicates] (which aliases them back); the strict
+   Plutus V3 walks after them are new. All names are builder-fresh, so
+   spliced fragments cannot collide.
+
+   Fail-closed law: every shape check is explicit. Data-constructor
+   discrimination goes through [PChooseData] with lazy thunk branches
+   (never a bare [PUnBData]/[PUnIData]/[PUnConstrData] whose machine
+   fault would carry no source diagnostic); list lengths are proven
+   with null checks before any head projection, so a short list runs
+   the reject instead of faulting. *)
+
+module C = Cabol_cps.Cps_ast
+module B = Cabol_backend
+module P3 = Cabol_common.Plutus_v3
+
+(* ------------------------------------------------------------------ *)
+(* Moved from [Value_predicates] (verbatim).                           *)
+(* ------------------------------------------------------------------ *)
+
+type builder = {
+  sp : B.Cps_builder.span;
+  counter : int ref;
+}
+
+let make_builder ~filename : builder =
+  { sp = B.Cps_builder.synthetic_span ~filename (); counter = ref 0 }
+
+let span_of (b : builder) : B.Cps_builder.span = b.sp
+
+let fresh b stem =
+  incr b.counter;
+  Printf.sprintf "%s_%d" stem !(b.counter)
+
+let v b name = B.Cps_builder.var b.sp name
+let i b n = B.Cps_builder.int b.sp n
+let z b value = B.Cps_builder.integer b.sp value
+let bool b value = B.Cps_builder.bool b.sp value
+let unit_t b = B.Cps_builder.unit b.sp
+
+let byts b (s : string) =
+  B.Cps_builder.value b.sp (C.VByteString (Bytes.of_string s))
+
+let reject_t b message = B.Cps_builder.error b.sp message
+
+(** [fix (λself.λp₁…λpₙ. body ~self) a₁ … aₙ] entered immediately — the
+    residual-recursive loop idiom shipped by [Residual_list_rec] and used
+    by [Bound_coll.to_recursive_sum_cps]. All names are lane-fresh. *)
+let fix_term b ~params ~args ~body =
+  let self = fresh b "self" in
+  let rec lambda_of = function
+    | [] -> body ~self
+    | x :: xs -> C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar x; lambda_of xs ])
+  in
+  let loop = fresh b "loop" in
+  C.TLet
+    ( loop,
+      C.TApp
+        ( C.TValue (C.VBuiltin "fix"),
+          [ C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar self; lambda_of params ]) ]
+        ),
+      C.TApp (C.TVar loop, List.map (v b) args) )
+
+(** [lc b k vars body rest] — [TLetCont] curried, so nested continuations
+    are ordinary application arguments instead of tuple-paren counting. *)
+let lc _b k vars body rest = C.TLetCont (k, vars, body, rest)
+
+(** Project field [index] of a constructor fields list into [k]. *)
+let proj_field b ~fields ~index (k : string -> C.term) : C.term =
+  let rec tails current n =
+    if n = 0 then
+      let hk = fresh b "hd" in
+      let hv = fresh b "fh" in
+      C.TLetCont (hk, [ hv ], k hv,
+        C.TPrimApp (C.PHeadList, [ v b current ], hk))
+    else
+      let tk = fresh b "tl" in
+      let tv = fresh b "ft" in
+      C.TLetCont (tk, [ tv ], tails tv (n - 1),
+        C.TPrimApp (C.PTailList, [ v b current ], tk))
+  in
+  tails fields index
+
+(** Decode a Constr Data value: [k tag fields]. *)
+let un_constr b ~scrut (k : string -> string -> C.term) : C.term =
+  let uc_k = fresh b "uc" in
+  let pair = fresh b "cp" in
+  let snd_k = fresh b "fs" in
+  let fields = fresh b "cfl" in
+  let fst_k = fresh b "ft" in
+  let tag = fresh b "ct" in
+  C.TLetCont
+    ( uc_k,
+      [ pair ],
+      C.TLetCont
+        ( snd_k,
+          [ fields ],
+          C.TLetCont
+            ( fst_k,
+              [ tag ],
+              k tag fields,
+              C.TPrimApp (C.PFstPair, [ v b pair ], fst_k) ),
+          C.TPrimApp (C.PSndPair, [ v b pair ], snd_k) ),
+      C.TPrimApp (C.PUnConstrData, [ v b scrut ], uc_k) )
+
+(** Require Constr [tag], checked before any projection; a wrong tag runs
+    [reject] (fail closed, the backend's tag-equality law). *)
+let expect_constr b ~scrut ~tag ~reject (k : string -> C.term) : C.term =
+  un_constr b ~scrut (fun tag_var fields ->
+    let eq_k = fresh b "te" in
+    let ok = fresh b "tok" in
+    C.TLetCont (eq_k, [ ok ],
+      C.TIf (v b ok, k fields, reject),
+      C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k)))
+
+let un_bytes b ~d (k : string -> C.term) : C.term =
+  let k' = fresh b "ub" in
+  let bs = fresh b "bv" in
+  C.TLetCont (k', [ bs ], k bs, C.TPrimApp (C.PUnBData, [ v b d ], k'))
+
+let un_int b ~d (k : string -> C.term) : C.term =
+  let k' = fresh b "ui" in
+  let n = fresh b "iv" in
+  C.TLetCont (k', [ n ], k n, C.TPrimApp (C.PUnIData, [ v b d ], k'))
+
+let equals_bytes b ~left ~right (k : string -> C.term) : C.term =
+  let k' = fresh b "eb" in
+  let eq = fresh b "be" in
+  C.TLetCont (k', [ eq ], k eq,
+    C.TPrimApp (C.PEqualsByteString, [ v b left; v b right ], k'))
+
+(** [right_term] is an arbitrary byte term (literal or bound variable). *)
+let equals_bytes_term b ~left ~right_term (k : string -> C.term) : C.term =
+  let k' = fresh b "eb" in
+  let eq = fresh b "be" in
+  C.TLetCont (k', [ eq ], k eq,
+    C.TPrimApp (C.PEqualsByteString, [ v b left; right_term ], k'))
+
+let equals_data b ~left ~right (k : string -> C.term) : C.term =
+  let k' = fresh b "ed" in
+  let eq = fresh b "de" in
+  C.TLetCont (k', [ eq ], k eq,
+    C.TPrimApp (C.PEqualsData, [ v b left; v b right ], k'))
+
+let prim_add b ~left ~right (k : string -> C.term) : C.term =
+  let k' = fresh b "ad" in
+  let sum = fresh b "sum" in
+  C.TLetCont (k', [ sum ], k sum,
+    C.TPrimApp (C.PAdd, [ v b left; v b right ], k'))
+
+let prim_cons b ~head ~tail (k : string -> C.term) : C.term =
+  let k' = fresh b "cs" in
+  let lst = fresh b "lst" in
+  C.TLetCont (k', [ lst ], k lst,
+    C.TPrimApp (C.PMkCons, [ v b head; v b tail ], k'))
+
+let nil_list b (k : string -> C.term) : C.term =
+  let k' = fresh b "nl" in
+  let nil_v = fresh b "nil" in
+  C.TLetCont (k', [ nil_v ], k nil_v,
+    C.TPrimApp (C.PMkNilData, [ unit_t b ], k'))
+
+(** Unwrap a Data-carrying list field into a real list: [k list]. A
+    non-List Data errors the builtin (fail closed). *)
+let un_list_data b ~d (k : string -> C.term) : C.term =
+  let k' = fresh b "ul" in
+  let lst = fresh b "ls" in
+  C.TLetCont (k', [ lst ], k lst, C.TPrimApp (C.PUnListData, [ v b d ], k'))
+
+(* ------------------------------------------------------------------ *)
+(* Strict walks (new).                                                 *)
+(* ------------------------------------------------------------------ *)
+
+(** Discriminate a Data value: [k tag] with 0 constr, 1 map, 2 list,
+    3 int, 4 bytes (the [PChooseData] branch order; the 6th backend
+    branch is unreachable). Branch bodies are lazy thunks, so only the
+    selected pure value runs. *)
+let data_tag b ~d (k : string -> C.term) : C.term =
+  let kcd = fresh b "cdt" in
+  let tag = fresh b "cdtv" in
+  C.TLetCont
+    ( kcd,
+      [ tag ],
+      k tag,
+      C.TPrimApp
+        ( C.PChooseData,
+          [ v b d; i b 0; i b 1; i b 2; i b 3; i b 4; i b 5 ],
+          kcd ) )
+
+let if_tag_is b ~tag ~want ~then_ ~else_ : C.term =
+  let eq_k = fresh b "tge" in
+  let eq = fresh b "tgev" in
+  C.TLetCont
+    ( eq_k,
+      [ eq ],
+      C.TIf (v b eq, then_, else_),
+      C.TPrimApp (C.PEq, [ v b tag; i b want ], eq_k) )
+
+(** Require Data-constructor [want] (see [data_tag]); anything else runs
+    [reject]. *)
+let expect_data_tag b ~d ~want ~reject (k : unit -> C.term) : C.term =
+  data_tag b ~d (fun tag ->
+      if_tag_is b ~tag ~want ~then_:(k ()) ~else_:reject)
+
+(** Prove a real list has exactly [n] elements, by null checks: short
+    and long lists run [reject]. Heads projected afterwards cannot
+    fault. *)
+let check_list_len b ~xs ~n ~reject (body : unit -> C.term) : C.term =
+  let rec go current remaining =
+    let nk = fresh b "xnl" in
+    let is_nil = fresh b "xnn" in
+    C.TLetCont
+      ( nk,
+        [ is_nil ],
+        (if remaining = 0 then C.TIf (v b is_nil, body (), reject)
+         else
+           C.TIf
+             ( v b is_nil,
+               reject,
+               (let tk = fresh b "xtl" in
+                let tv = fresh b "xtv" in
+                C.TLetCont
+                  ( tk,
+                    [ tv ],
+                    go tv (remaining - 1),
+                    C.TPrimApp (C.PTailList, [ v b current ], tk) )) )),
+        C.TPrimApp (C.PNullList, [ v b current ], nk) )
+  in
+  go xs n
+
+(** Require [Constr tag] with exactly [arity] fields: [k fields]. A
+    non-Constr, wrong tag, or wrong field count runs [reject]. Heads
+    projected from [fields] with [proj_field] cannot fault: the length
+    is proven. *)
+let expect_constr_exact b ~d ~tag ~arity ~reject
+    (k : string -> C.term) : C.term =
+  expect_data_tag b ~d ~want:0 ~reject (fun () ->
+      un_constr b ~scrut:d (fun tag_var fields ->
+          let eq_k = fresh b "xte" in
+          let ok = fresh b "xtok" in
+          C.TLetCont
+            ( eq_k,
+              [ ok ],
+              C.TIf
+                ( v b ok,
+                  check_list_len b ~xs:fields ~n:arity ~reject (fun () ->
+                      k fields),
+                  reject ),
+              C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k) )))
+
+(** Require a byte string: [k bytes]. *)
+let expect_bytes b ~d ~reject (k : string -> C.term) : C.term =
+  expect_data_tag b ~d ~want:4 ~reject (fun () -> un_bytes b ~d k)
+
+(** Require an integer: [k int]. *)
+let expect_int b ~d ~reject (k : string -> C.term) : C.term =
+  expect_data_tag b ~d ~want:3 ~reject (fun () -> un_int b ~d k)
+
+(** Require a 28-byte payment key hash: [k bytes]. *)
+let expect_bytes28 b ~d ~reject (k : string -> C.term) : C.term =
+  expect_bytes b ~d ~reject (fun bs ->
+      let lk = fresh b "bl" in
+      let len = fresh b "blv" in
+      let eq_k = fresh b "ble" in
+      let ok = fresh b "blok" in
+      C.TLetCont
+        ( lk,
+          [ len ],
+          C.TLetCont
+            ( eq_k,
+              [ ok ],
+              C.TIf (v b ok, k bs, reject),
+              C.TPrimApp (C.PEq, [ v b len; i b 28 ], eq_k) ),
+          C.TPrimApp (C.PLengthOfByteString, [ v b bs ], lk) ))
+
+(** Require a Data list: [k list]. *)
+let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
+  expect_data_tag b ~d ~want:2 ~reject (fun () -> un_list_data b ~d k)
+
+(** ScriptContext = Constr 0 [TxInfo; Redeemer; ScriptInfo]:
+    [k txinfo_d scriptinfo_d]. The redeemer is accepted as any Data. *)
+let with_scriptcontext b ~ctx ~reject
+    (k : string -> string -> C.term) : C.term =
+  expect_constr_exact b ~d:ctx ~tag:P3.ScriptContext.constr_tag ~arity:3
+    ~reject (fun fields ->
+      proj_field b ~fields ~index:0 (fun txinfo ->
+          proj_field b ~fields ~index:2 (fun scriptinfo ->
+              k txinfo scriptinfo)))
+
+(** TxInfo = Constr 0 with 16 fields: [k fields]. *)
+let with_txinfo b ~txinfo_d ~reject (k : string -> C.term) : C.term =
+  expect_constr_exact b ~d:txinfo_d ~tag:P3.TxInfo.constr_tag ~arity:16
+    ~reject k
+
+(** ScriptInfo purpose shape: [Constr tag] with [arity] fields. *)
+let with_scriptinfo b ~scriptinfo_d ~tag ~arity ~reject
+    (k : string -> C.term) : C.term =
+  expect_constr_exact b ~d:scriptinfo_d ~tag ~arity ~reject k
+
+(** TxOutRef = Constr 0 [TxId bytes; index int]: validated, bindings
+    ignored (the reference is checked but unused). *)
+let with_txoutref b ~ref_d ~reject (body : unit -> C.term) : C.term =
+  expect_constr_exact b ~d:ref_d ~tag:0 ~arity:2 ~reject (fun fields ->
+      proj_field b ~fields ~index:0 (fun txid ->
+          proj_field b ~fields ~index:1 (fun index ->
+              expect_bytes b ~d:txid ~reject (fun _ ->
+                  expect_int b ~d:index ~reject (fun _ -> body ())))))
+
+(** Spending datum envelope: [Just payload] runs [k payload];
+    [Nothing] runs [reject_nothing]; anything else runs
+    [reject_malformed]. *)
+let with_datum_envelope b ~maybe_d ~reject_nothing ~reject_malformed
+    (k : string -> C.term) : C.term =
+  expect_data_tag b ~d:maybe_d ~want:0 ~reject:reject_malformed (fun () ->
+      un_constr b ~scrut:maybe_d (fun tag_var fields ->
+          (* Just = tag 0 with 1 field; Nothing = tag 1 with 0 fields. *)
+          let eq0_k = fresh b "mje" in
+          let is_just = fresh b "mjv" in
+          let eq1_k = fresh b "mne" in
+          let is_nothing = fresh b "mnv" in
+          C.TLetCont
+            ( eq0_k,
+              [ is_just ],
+              C.TIf
+                ( v b is_just,
+                  check_list_len b ~xs:fields ~n:1 ~reject:reject_malformed
+                    (fun () -> proj_field b ~fields ~index:0 k),
+                  C.TLetCont
+                    ( eq1_k,
+                      [ is_nothing ],
+                      C.TIf
+                        ( v b is_nothing,
+                          check_list_len b ~xs:fields ~n:0
+                            ~reject:reject_malformed (fun () ->
+                              reject_nothing),
+                          reject_malformed ),
+                      C.TPrimApp
+                        ( C.PEq,
+                          [ v b tag_var; i b P3.Maybe.nothing_tag ],
+                          eq1_k ) ) ),
+              C.TPrimApp
+                (C.PEq, [ v b tag_var; i b P3.Maybe.just_tag ], eq0_k) )))
+
+(** Datum record = Constr [tag] with [arity] fields: [k fields]. The
+    caller projects the checker-resolved field indices and decodes each
+    at its scalar type. *)
+let with_datum_record b ~datum_d ~tag ~arity ~reject
+    (k : string -> C.term) : C.term =
+  expect_constr_exact b ~d:datum_d ~tag ~arity ~reject k
+
+(** Signatory membership with full validation: every element must be a
+    28-byte hash — including elements after a match — and [key] must
+    occur. No hidden cap: the walk recurses to the list end. *)
+let signatories_member b ~sigs_list ~key ~reject_malformed ~reject_absent
+    (success : C.term) : C.term =
+  let xs = fresh b "sgxs" in
+  let found = fresh b "sgfd" in
+  let body ~self =
+    let nk = fresh b "sgn" in
+    let is_nil = fresh b "sgnv" in
+    let hk = fresh b "sgh" in
+    let head = fresh b "sghv" in
+    let tk = fresh b "sgt" in
+    let tail = fresh b "sgtv" in
+    C.TLetCont
+      ( nk,
+        [ is_nil ],
+        C.TIf
+          ( v b is_nil,
+            C.TIf (v b found, success, reject_absent),
+            C.TLetCont
+              ( hk,
+                [ head ],
+                C.TLetCont
+                  ( tk,
+                    [ tail ],
+                    expect_bytes28 b ~d:head ~reject:reject_malformed
+                      (fun head_bs ->
+                        equals_bytes b ~left:head_bs ~right:key
+                          (fun equal ->
+                            (* found' = found || equal. *)
+                            C.TIf
+                              ( v b found,
+                                C.TApp
+                                  ( C.TVar self,
+                                    [ v b tail; bool b true ] ),
+                                C.TIf
+                                  ( v b equal,
+                                    C.TApp
+                                      ( C.TVar self,
+                                        [ v b tail; bool b true ] ),
+                                    C.TApp
+                                      ( C.TVar self,
+                                        [ v b tail; bool b false ] ) )))),
+                    C.TPrimApp (C.PTailList, [ v b xs ], tk) ),
+                C.TPrimApp (C.PHeadList, [ v b xs ], hk) ) ),
+        C.TPrimApp (C.PNullList, [ v b xs ], nk) )
+  in
+  (* Seed [found=false]: [fix_term] applies variables, so bind the
+     seed with [TLet] first. *)
+  let seed = fresh b "sgseed" in
+  C.TLet
+    ( seed,
+      bool b false,
+      fix_term b ~params:[ xs; found ] ~args:[ sigs_list; seed ] ~body )
+
+(* Effective finite lower bound of a validity range: closed [t] yields
+   [t], open [t] yields [t+1]; infinite or malformed bounds run
+   [reject_malformed]. [k eff]. The extended/closure decodes follow in
+   the same [let]/[and] chain. *)
+let rec with_effective_lower b ~range_d ~reject_malformed
+    (k : string -> C.term) : C.term =
+  expect_constr_exact b ~d:range_d
+    ~tag:P3.Interval.constr_tag ~arity:2 ~reject:reject_malformed
+    (fun range_fields ->
+      proj_field b ~fields:range_fields ~index:0 (fun lower_d ->
+          expect_constr_exact b ~d:lower_d
+            ~tag:P3.Interval.Bound.constr_tag ~arity:2
+            ~reject:reject_malformed (fun lb_fields ->
+              proj_field b ~fields:lb_fields ~index:0 (fun ext_d ->
+                  proj_field b ~fields:lb_fields ~index:1 (fun clos_d ->
+                      with_finite_lower b ~ext_d ~clos_d ~reject_malformed
+                        k)))))
+
+and with_finite_lower b ~ext_d ~clos_d ~reject_malformed
+    (k : string -> C.term) : C.term =
+  expect_data_tag b ~d:ext_d ~want:0 ~reject:reject_malformed (fun () ->
+      un_constr b ~scrut:ext_d (fun ext_tag ext_fields ->
+          let fin_k = fresh b "vfe" in
+          let is_finite = fresh b "vfv" in
+          C.TLetCont
+            ( fin_k,
+              [ is_finite ],
+              C.TIf
+                ( v b is_finite,
+                  check_list_len b ~xs:ext_fields ~n:1
+                    ~reject:reject_malformed (fun () ->
+                      proj_field b ~fields:ext_fields ~index:0 (fun t_d ->
+                          expect_int b ~d:t_d ~reject:reject_malformed
+                            (fun t ->
+                              with_closure b ~clos_d ~t ~reject_malformed k))),
+                  (* NegInf, PosInf and unknown tags reject. *)
+                  reject_malformed ),
+              C.TPrimApp
+                ( C.PEq,
+                  [ v b ext_tag; i b P3.Interval.Extended.finite_tag ],
+                  fin_k ) )))
+
+and with_closure b ~clos_d ~t ~reject_malformed
+    (k : string -> C.term) : C.term =
+  expect_data_tag b ~d:clos_d ~want:0 ~reject:reject_malformed (fun () ->
+      un_constr b ~scrut:clos_d (fun clos_tag clos_fields ->
+          check_list_len b ~xs:clos_fields ~n:0 ~reject:reject_malformed
+            (fun () ->
+              (* True (tag 1) is the closed bound. *)
+              let one = fresh b "vo" in
+              C.TLet
+                ( one,
+                  i b 1,
+                  (let cl_k = fresh b "vce" in
+                   let closed = fresh b "vcv" in
+                   C.TLetCont
+                     ( cl_k,
+                       [ closed ],
+                       C.TIf
+                         ( v b closed,
+                           k t,
+                           prim_add b ~left:t ~right:one k ),
+                       C.TPrimApp
+                         (C.PEq, [ v b clos_tag; i b 1 ], cl_k) )) ))))

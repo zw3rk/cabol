@@ -1,0 +1,90 @@
+(* EP-PASCARD — locked-surface syntax (M1).
+
+   Plain data, no global state. The parser ([Ep_parse]) builds this; the
+   checker ([Ep_check]) consumes it. Extended per milestone (M2 adds
+   expressions, M3 functions/procedures). *)
+
+type pos = { line : int; col : int }
+
+type span = { file : string; start_p : pos; end_p : pos }
+
+let pos line col = { line; col }
+
+let span file start_p end_p = { file; start_p; end_p }
+
+let dummy_span = { file = "<input>"; start_p = pos 1 1; end_p = pos 1 1 }
+
+let to_loc (s : span) : Cabol_backend.Diagnostic.loc =
+  {
+    Cabol_backend.Diagnostic.filename = s.file;
+    line_start = s.start_p.line;
+    line_end = s.end_p.line;
+    col_start = s.start_p.col;
+    col_end = s.end_p.col;
+  }
+
+let to_ast_loc (s : span) : Cabol_common.Ast.loc =
+  {
+    Cabol_common.Ast.filename = s.file;
+    line_start = s.start_p.line;
+    line_end = s.end_p.line;
+    col_start = s.start_p.col;
+    col_end = s.end_p.col;
+  }
+
+type ident = { text : string; at : span }
+
+type dotted = { segments : string list; at : span }
+(** [PlutusV3.SpendingScript]: head unit, then member segments. *)
+
+type program = {
+  name : ident;
+  uses : ident list;
+  plutus_major : int;
+  plutus_span : span;
+  params : (ident * dotted) option;
+  vars : var_decl list;
+  body : stmt list;
+  at : span;
+}
+
+and var_decl = { var_name : ident; var_type : dotted }
+
+and stmt =
+  | Assign of {
+      target : ident;
+      subject : ident;
+      selector : ident;
+      as_type : dotted;
+      at : span;
+    }
+  | Require of { name : ident; args : expr list; at : span }
+  | Accept of span
+
+and expr =
+  | Path of { root : ident; selectors : ident list; at : span }
+  | Int of { value : Z.t; at : span }
+  | Call of { name : ident; args : expr list; at : span }
+
+(* Unit source (.pasunit): one LD-P2 type section under a provisional
+   wrapper (see [Ep_units]). *)
+type unit_source = {
+  unit_name : ident;
+  type_decls : type_decl list;
+  at : span;
+}
+
+and type_decl =
+  | Record of { name : ident; fields : (ident * type_expr) list }
+  | Subrange of { name : ident; lower : Z.t; upper : Z.t; at : span }
+  | Array of {
+      name : ident;
+      index_type : ident;
+      element_type : type_expr;
+      at : span;
+    }
+
+and type_expr =
+  | Nominal of dotted
+  | Inline_subrange of { lower : Z.t; upper : Z.t; at : span }
+  | T_array of { index : ident; element : type_expr; at : span }

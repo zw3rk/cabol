@@ -73,10 +73,6 @@ let reject artifact label data =
   try Ctx.require_reject artifact label data
   with Ctx.Verdict_mismatch msg -> assert_failure msg
 
-let reject_matching artifact label ~sub data =
-  try Ctx.require_reject_matching artifact label ~sub data
-  with Ctx.Verdict_mismatch msg -> assert_failure msg
-
 (* The in-file-declared locked body (older artifact A): stays on the
    legacy Menhir route because of its in-file [type] section. *)
 let locked_declared_record =
@@ -170,10 +166,14 @@ let test_m1_reject_unsigned_and_early _test_ctxt =
 let test_m1_reject_datum_absent_and_malformed _test_ctxt =
   let artifact = Lazy.force fixture_artifact_lazy in
   let base = Ctx.spending_data () in
-  (* Datum absent: Nothing follows the declared failure path. *)
-  reject_matching artifact "datum Nothing" ~sub:"Nothing"
+  (* Datum absent: Nothing follows the declared failure path and
+     rejects. (Eval verdicts carry no messages — the backend drops
+     TError text at codegen — so the Nothing-vs-malformed distinctness
+     is pinned structurally on the lowered CPS in test_ep_locked_units;
+     here both paths must reject.) *)
+  reject artifact "datum Nothing"
     (Ctx.with_spending_datum Ctx.nothing base);
-  (* Malformed datum: distinct diagnostic from Nothing. *)
+  (* Malformed datum: every shape rejects. *)
   let malformed =
     [
       ("wrong-tag", U.Constr (Z.of_int 7, [ Ctx.bstr Ctx.ben28; Ctx.int Ctx.deadline ]));
@@ -192,8 +192,7 @@ let test_m1_reject_datum_absent_and_malformed _test_ctxt =
   in
   List.iter
     (fun (label, datum) ->
-      reject_matching artifact ("malformed datum: " ^ label)
-        ~sub:"malformed"
+      reject artifact ("malformed datum: " ^ label)
         (Ctx.with_spending_datum (Ctx.just datum) base))
     malformed
 
@@ -341,6 +340,13 @@ let test_m1_documented_malformed_diffs _test_ctxt =
     | `Reject _ -> "reject"
     | `Unsupported _ -> "UNSUPPORTED"
   in
+  let verdict_full artifact data =
+    match Ctx.eval_outcome artifact data with
+    | `Accept -> "accept"
+    | `Non_unit -> "NON-UNIT"
+    | `Reject msg -> "reject: " ^ msg
+    | `Unsupported msg -> "UNSUPPORTED: " ^ msg
+  in
   (* Each entry: old artifact verdict, new artifact verdict. The new
      compiler is stricter on every row by design (see report). *)
   let diffs =
@@ -353,8 +359,13 @@ let test_m1_documented_malformed_diffs _test_ctxt =
         Ctx.with_signatories_data
           (U.DataList [ Ctx.bstr Ctx.ben28; Ctx.bstr "short" ])
           base );
-      ("short datum pkh", Ctx.with_spending_datum
-         (Ctx.just (Ctx.vesting_datum ~beneficiary:"short" ())) base);
+      (* Short datum pkh, signed with the short key: the legacy walk
+         compares raw bytes and accepts; the new compiler requires a
+         28-byte hash. *)
+      ("short datum pkh, signed",
+       Ctx.spending_data ~signatories:[ "short" ] ()
+       |> Ctx.with_spending_datum
+            (Ctx.just (Ctx.vesting_datum ~beneficiary:"short" ())));
       ( "extra datum field",
         Ctx.with_spending_datum
           (Ctx.just
@@ -365,9 +376,17 @@ let test_m1_documented_malformed_diffs _test_ctxt =
   in
   List.iter
     (fun (label, data) ->
-      assert_equal ~msg:("old accepts (lax): " ^ label) "accept"
+      assert_equal
+        ~msg:
+          ("old accepts (lax): " ^ label ^ " got "
+         ^ verdict_full old_a data)
+        "accept"
         (verdict old_a data);
-      assert_equal ~msg:("new rejects (strict): " ^ label) "reject"
+      assert_equal
+        ~msg:
+          ("new rejects (strict): " ^ label ^ " got "
+         ^ verdict_full new_artifact data)
+        "reject"
         (verdict new_artifact data))
     diffs;
   (* TxOutRef contents: old ignores them, new checks them. The old

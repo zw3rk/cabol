@@ -1,0 +1,190 @@
+(* EP-PASCARD — locked-surface tokenizer (M1).
+
+   Hand-written, no global state: [tokenize] folds over the input and
+   returns either the token list or the first located lex error. Keywords
+   match case-insensitively (Pascal); comments are [//], [#], [{…}] and
+   [( * … * )] (single-level, like the Menhir lexer). *)
+
+open Ep_syntax
+
+type kind =
+  | K_program | K_uses | K_plutus | K_params | K_var | K_begin | K_end
+  | K_require | K_accept | K_as | K_type | K_record | K_array | K_of
+  | K_const | K_if | K_then | K_else | K_and | K_or | K_not | K_function
+  | K_procedure | K_unit | K_interface | K_implementation | K_purpose
+  | K_with | K_do
+  | K_ident of string
+  | K_int of string
+  | K_string of string
+  | K_semi | K_colon | K_assign | K_dot | K_dotdot | K_comma
+  | K_lparen | K_rparen | K_lbracket | K_rbracket
+  | K_eq | K_ne | K_lt | K_le | K_gt | K_ge | K_plus | K_minus | K_star
+  | K_eof
+
+type token = { kind : kind; span : span }
+
+type error = { message : string; at : span }
+
+exception Lex_failure of string * pos
+
+let keywords =
+  [
+    ("program", K_program); ("uses", K_uses); ("plutus", K_plutus);
+    ("params", K_params); ("var", K_var); ("begin", K_begin);
+    ("end", K_end); ("require", K_require); ("accept", K_accept);
+    ("as", K_as); ("type", K_type); ("record", K_record);
+    ("array", K_array); ("of", K_of); ("const", K_const); ("if", K_if);
+    ("then", K_then); ("else", K_else); ("and", K_and); ("or", K_or);
+    ("not", K_not); ("function", K_function); ("procedure", K_procedure);
+    ("unit", K_unit); ("interface", K_interface);
+    ("implementation", K_implementation); ("purpose", K_purpose);
+    ("with", K_with); ("do", K_do);
+  ]
+
+let keyword_of word = List.assoc_opt (String.lowercase_ascii word) keywords
+
+let is_alpha = function 'a' .. 'z' | 'A' .. 'Z' | '_' -> true | _ -> false
+let is_digit = function '0' .. '9' -> true | _ -> false
+let is_alnum c = is_alpha c || is_digit c
+
+let kind_name = function
+  | K_program -> "'program'" | K_uses -> "'uses'" | K_plutus -> "'plutus'"
+  | K_params -> "'params'" | K_var -> "'var'" | K_begin -> "'begin'"
+  | K_end -> "'end'" | K_require -> "'require'" | K_accept -> "'accept'"
+  | K_as -> "'as'" | K_type -> "'type'" | K_record -> "'record'"
+  | K_array -> "'array'" | K_of -> "'of'" | K_const -> "'const'"
+  | K_if -> "'if'" | K_then -> "'then'" | K_else -> "'else'"
+  | K_and -> "'and'" | K_or -> "'or'" | K_not -> "'not'"
+  | K_function -> "'function'" | K_procedure -> "'procedure'"
+  | K_unit -> "'unit'" | K_interface -> "'interface'"
+  | K_implementation -> "'implementation'" | K_purpose -> "'purpose'"
+  | K_with -> "'with'" | K_do -> "'do'"
+  | K_ident s -> "identifier '" ^ s ^ "'"
+  | K_int s -> "integer '" ^ s ^ "'"
+  | K_string s -> "string '" ^ s ^ "'"
+  | K_semi -> "';'" | K_colon -> "':'" | K_assign -> "':='"
+  | K_dot -> "'.'" | K_dotdot -> "'..'" | K_comma -> "','"
+  | K_lparen -> "'('" | K_rparen -> "')'" | K_lbracket -> "'['"
+  | K_rbracket -> "']'" | K_eq -> "'='" | K_ne -> "'<>'"
+  | K_lt -> "'<'" | K_le -> "'<='" | K_gt -> "'>'" | K_ge -> "'>='"
+  | K_plus -> "'+'" | K_minus -> "'-'" | K_star -> "'*'"
+  | K_eof -> "end of input"
+
+let tokenize ~file (src : string) : (token list, error) result =
+  let n = String.length src in
+  let line = ref 1 and col = ref 1 in
+  let here () = { line = !line; col = !col } in
+  let advance c = if c = '\n' then (incr line; col := 1) else incr col in
+  let span_of start = span file start (here ()) in
+  let rec skip i =
+    if i >= n then i
+    else
+      match src.[i] with
+      | ' ' | '\t' | '\r' | '\n' -> advance src.[i]; skip (i + 1)
+      | '/' when i + 1 < n && src.[i + 1] = '/' ->
+          advance '/'; advance '/'; skip_line (i + 2)
+      | '#' -> advance '#'; skip_line (i + 1)
+      | '{' -> advance '{'; skip_brace (i + 1)
+      | '(' when i + 1 < n && src.[i + 1] = '*' ->
+          advance '('; advance '*'; skip_paren (i + 2)
+      | _ -> i
+  and skip_line i =
+    if i >= n then i
+    else if src.[i] = '\n' then (advance '\n'; skip (i + 1))
+    else (advance src.[i]; skip_line (i + 1))
+  and skip_brace i =
+    if i >= n then raise (Lex_failure ("unterminated '{' comment", here ()))
+    else if src.[i] = '}' then (advance '}'; skip (i + 1))
+    else (advance src.[i]; skip_brace (i + 1))
+  and skip_paren i =
+    if i >= n then raise (Lex_failure ("unterminated '(*' comment", here ()))
+    else if src.[i] = '*' && i + 1 < n && src.[i + 1] = ')' then (
+      advance '*'; advance ')'; skip (i + 2))
+    else (advance src.[i]; skip_paren (i + 1))
+  in
+  let lex_ident_or_keyword i =
+    let j = ref i in
+    while !j < n && is_alnum src.[!j] do advance src.[!j]; incr j done;
+    String.sub src i (!j - i)
+  in
+  let lex_int i =
+    let j = ref i in
+    while !j < n && is_digit src.[!j] do advance src.[!j]; incr j done;
+    String.sub src i (!j - i)
+  in
+  let lex_string quote i =
+    let buf = Buffer.create 16 in
+    let rec go k =
+      if k >= n then raise (Lex_failure ("unterminated string", here ()))
+      else if src.[k] = quote then (
+        (* Pascal '' escape inside '-strings. *)
+        if quote = '\'' && k + 1 < n && src.[k + 1] = '\'' then (
+          Buffer.add_char buf '\''; advance '\''; advance '\''; go (k + 2))
+        else (advance quote; Buffer.contents buf, k + 1))
+      else (Buffer.add_char buf src.[k]; advance src.[k]; go (k + 1))
+    in
+    go i
+  in
+  let rec loop i acc =
+    let i = skip i in
+    if i >= n then
+      List.rev ({ kind = K_eof; span = span_of (here ()) } :: acc)
+    else
+      let start = here () in
+      let c = src.[i] in
+      let tok kind next = loop next ({ kind; span = span_of start } :: acc) in
+      if is_alpha c then (
+        let word = lex_ident_or_keyword i in
+        let kind =
+          match keyword_of word with Some k -> k | None -> K_ident word
+        in
+        tok kind (i + String.length word))
+      else if is_digit c then (
+        let digits = lex_int i in
+        tok (K_int digits) (i + String.length digits))
+      else
+        match c with
+        | '\'' | '"' as q ->
+            advance q;
+            let s, next = lex_string q (i + 1) in
+            tok (K_string s) next
+        | ';' -> advance c; tok K_semi (i + 1)
+        | ',' -> advance c; tok K_comma (i + 1)
+        | '(' -> advance c; tok K_lparen (i + 1)
+        | ')' -> advance c; tok K_rparen (i + 1)
+        | '[' -> advance c; tok K_lbracket (i + 1)
+        | ']' -> advance c; tok K_rbracket (i + 1)
+        | '+' -> advance c; tok K_plus (i + 1)
+        | '-' -> advance c; tok K_minus (i + 1)
+        | '*' -> advance c; tok K_star (i + 1)
+        | '=' -> advance c; tok K_eq (i + 1)
+        | ':' ->
+            advance c;
+            if i + 1 < n && src.[i + 1] = '=' then (
+              advance '='; tok K_assign (i + 2))
+            else tok K_colon (i + 1)
+        | '.' ->
+            advance c;
+            if i + 1 < n && src.[i + 1] = '.' then (
+              advance '.'; tok K_dotdot (i + 2))
+            else tok K_dot (i + 1)
+        | '<' ->
+            advance c;
+            if i + 1 < n && src.[i + 1] = '=' then (
+              advance '='; tok K_le (i + 2))
+            else if i + 1 < n && src.[i + 1] = '>' then (
+              advance '>'; tok K_ne (i + 2))
+            else tok K_lt (i + 1)
+        | '>' ->
+            advance c;
+            if i + 1 < n && src.[i + 1] = '=' then (
+              advance '='; tok K_ge (i + 2))
+            else tok K_gt (i + 1)
+        | _ ->
+            raise
+              (Lex_failure
+                 (Printf.sprintf "unexpected character '%c'" c, start))
+  in
+  try Ok (loop 0 []) with
+  | Lex_failure (message, p) ->
+      Error { message; at = span file p { line = p.line; col = p.col + 1 } }

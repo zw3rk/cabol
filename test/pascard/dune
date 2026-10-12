@@ -807,3 +807,24 @@
    (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+; EP-PASCARD M1: locked compiler unit tests (dispatch, checker
+; refusals, unit drift, CPS diagnostics). Needs the workspace root for
+; the lib unit file, the locked fixture and the corpus sweep. Binds the
+; private Ep_* CMIs through the in-tree objs dir (pascard_main pattern).
+(test
+ (name test_ep_locked_units)
+ (modules test_ep_locked_units)
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.cps cabol.uplc zarith ounit2)
+ (deps
+  ../../src/pascard/lib/VestingDatumV1.pasunit
+  ../../test/family/locked_fc01/family_vesting_claim.pascard
+  ep_pascard_baseline.txt
+  (glob_files ../../examples/corpus-idiomatic/*/*/*.pascard))
+ (package cabol)
+ (action
+  (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
