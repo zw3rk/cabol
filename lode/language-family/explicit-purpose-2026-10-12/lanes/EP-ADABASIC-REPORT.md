@@ -1,13 +1,13 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: M1, M2 (incl. review A-1, A-2, A-5), M3. Probe converted to
-  tests, probe dir deleted. Focused suites green (m1/m2/m3, ma, gen7,
-  xr, xa). Full lane gate + corpus sweep pending for this step.
+- Done: M1, M2 (incl. review A-1, A-2, A-5), M3. Probe converted
+  to tests, probe dir deleted. Lane gate: all suites green except
+  pre-existing fc05; corpus 47/47, zero flips from A-1/A-2.
 - Order (controller): A-1/A-2 first, then M4 (as sized below), then
   M5 (comments + locked spelling; list what still differs if the
   byte-identical check is out of reach).
-- Next: lane gate + sweep for A-1/A-2, then M4, then M5.
+- Next: M4, then M5.
 
 ## Baseline
 
@@ -49,6 +49,12 @@ signed+after incl. boundary/open-1; 10 reject shapes).
 - Corpus → 47/47: 47 rows refusal→success (11 from E2218: CU-020/
   029/035/058/112/148/231/233/235/236 + fixture; 36 compile-only);
   zero regressed.
+- Review A-1/A-2/A-5: general lowering serves all six named shapes
+  (cascade fallback after enrolled routes; structural keeps E2402);
+  envelope strict (exactly 3 ctx fields, TxInfo tag 0 + 16 fields);
+  older-port verdict is unit-success-only. Flipped pin: MA empty
+  CONTEXT minting ACCEPT now compiles and gates (structural E2402
+  and all XR/XA/MA-CORE fail-closed pins HOLD).
 
 ## M3 — Modules as files
 
