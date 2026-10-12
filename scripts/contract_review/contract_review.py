@@ -12,21 +12,31 @@ Offsets are Unicode code points into the UTF-8 decoded file, end exclusive.
 Lines and columns are 1-based. Each comment also keeps the quoted text and
 some context, so it follows its text when the file changes.
 
+Each comment records the git commit and the blob id of the file it was made
+on, so the exact text stays readable later. Text that git does not hold
+(uncommitted edits) is saved as a snapshot beside the comments.
+
+A comment is a thread: the reviewer and agents can add replies to it.
+
 Usage:
   python3 scripts/contract_review/contract_review.py serve [--port 8765] [--no-open]
   python3 scripts/contract_review/contract_review.py list [--all] [--file PATH] [--json]
+  python3 scripts/contract_review/contract_review.py reply CR-0001 --body "text" [--by NAME]
   python3 scripts/contract_review/contract_review.py resolve CR-0001 --note "what was done"
   python3 scripts/contract_review/contract_review.py reopen CR-0001
+  python3 scripts/contract_review/contract_review.py original CR-0001
 
 Store (default lode/contract-review/):
   comments.jsonl   one comment per line; status is open, resolved or deleted
-  reviewed.jsonl   one line per file marked reviewed, with the file hash
+  reviewed.jsonl   one line per file marked reviewed, with hash and commit
+  snapshots/       commented text that git does not hold, named by sha256
 """
 
 import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -47,11 +57,14 @@ LANGUAGE_DIRS = set(EXTENSIONS.values())
 CONTEXT = 40          # characters of context kept on each side of a quote
 RELATED_LIMIT = 16    # a larger candidate set is a folder, not one contract
 STATUSES = ("open", "resolved")
+REVIEWER = "reviewer"  # author of everything written on the page
+UNKNOWN_REVISION = {"commit": None, "blob": None, "dirty": True}
 FIELDS = (
     "id", "status", "file", "language",
     "start_line", "start_col", "end_line", "end_col", "start", "end",
-    "quote", "body", "resolution", "prefix", "suffix",
-    "file_sha256", "created_at", "updated_at", "resolved_at",
+    "quote", "body", "replies", "resolution", "prefix", "suffix",
+    "commit", "blob", "dirty", "file_sha256",
+    "created_at", "updated_at", "resolved_at",
 )
 
 
@@ -162,6 +175,7 @@ class Store:
         self.directory = Path(directory)
         self._comments = self.directory / "comments.jsonl"
         self._reviewed = self.directory / "reviewed.jsonl"
+        self._snapshots = self.directory / "snapshots"
 
     @staticmethod
     def _read(path):
@@ -176,7 +190,16 @@ class Store:
         os.replace(tmp, path)
 
     def _all(self):
-        return self._read(self._comments)
+        rows = self._read(self._comments)
+        for row in rows:
+            row["replies"] = row.get("replies") or []
+        return rows
+
+    def _live(self, rows, comment_id):
+        comment = next((r for r in rows if r["id"] == comment_id and r["status"] != "deleted"), None)
+        if comment is None:
+            raise KeyError(comment_id)
+        return comment
 
     def _save(self, rows):
         rows = [{field: row.get(field) for field in FIELDS} for row in rows]
@@ -186,27 +209,52 @@ class Store:
         """Live comments (open and resolved), ordered by file and position."""
         return [c for c in self._all() if c["status"] != "deleted"]
 
-    def add(self, file, text, start, end, body):
+    def add(self, file, text, start, end, body, revision=None):
+        """Add a comment on text[start:end] of `file`.
+
+        `revision` is the git identity of `text` (see Repo.revision). Text
+        that no commit holds is saved as a snapshot, so it stays readable.
+        """
         if not body.strip():
             raise ValueError("a comment needs text")
+        revision = revision or UNKNOWN_REVISION
         rows = self._all()
         number = max((int(r["id"].split("-")[1]) for r in rows), default=0) + 1
-        now = utc_now()
+        now, digest = utc_now(), sha256_hex(text.encode("utf-8"))
         comment = {
             "id": f"CR-{number:04d}", "status": "open", "file": file,
             "language": language_of(file), **make_anchor(text, start, end),
-            "body": body.strip(), "resolution": None,
-            "file_sha256": sha256_hex(text.encode("utf-8")),
+            "body": body.strip(), "replies": [], "resolution": None,
+            **revision, "file_sha256": digest,
             "created_at": now, "updated_at": now, "resolved_at": None,
         }
+        if revision["dirty"]:
+            self._snapshots.mkdir(parents=True, exist_ok=True)
+            (self._snapshots / digest).write_text(text, "utf-8")
         self._save(rows + [comment])
+        return comment
+
+    def snapshot(self, digest):
+        """The saved text with this sha256, or None."""
+        path = self._snapshots / digest
+        if not re.fullmatch(r"[0-9a-f]{64}", digest or "") or not path.is_file():
+            return None
+        return path.read_text("utf-8")
+
+    def reply(self, comment_id, body, by):
+        """Append a reply to a comment's thread."""
+        if not body.strip():
+            raise ValueError("a reply needs text")
+        rows = self._all()
+        comment = self._live(rows, comment_id)
+        comment["replies"].append({"by": by, "at": utc_now(), "body": body.strip()})
+        comment["updated_at"] = utc_now()
+        self._save(rows)
         return comment
 
     def update(self, comment_id, body=None, status=None, resolution=None):
         rows = self._all()
-        comment = next((r for r in rows if r["id"] == comment_id and r["status"] != "deleted"), None)
-        if comment is None:
-            raise KeyError(comment_id)
+        comment = self._live(rows, comment_id)
         if body is not None:
             if not body.strip():
                 raise ValueError("a comment needs text")
@@ -225,25 +273,32 @@ class Store:
     def delete(self, comment_id):
         """Hide a comment. The line stays, so its id is never used again."""
         rows = self._all()
-        comment = next((r for r in rows if r["id"] == comment_id and r["status"] != "deleted"), None)
-        if comment is None:
-            raise KeyError(comment_id)
+        comment = self._live(rows, comment_id)
         comment["status"], comment["updated_at"] = "deleted", utc_now()
         self._save(rows)
 
     def reviewed(self):
         return {r["file"]: r for r in self._read(self._reviewed)}
 
-    def set_reviewed(self, file, sha256):
-        """Mark `file` reviewed at `sha256`; None removes the mark."""
+    def set_reviewed(self, file, sha256, commit=None):
+        """Mark `file` reviewed at `sha256` (seen at `commit`); None removes the mark."""
         marks = self.reviewed()
         marks.pop(file, None)
         if sha256 is not None:
-            marks[file] = {"file": file, "sha256": sha256, "at": utc_now()}
+            marks[file] = {"file": file, "sha256": sha256, "commit": commit, "at": utc_now()}
         self._write(self._reviewed, [marks[f] for f in sorted(marks)])
 
 
 # --- Repository --------------------------------------------------------------
+
+def git(root, *args, data=None):
+    """Output of a git command as bytes, or None when the command fails."""
+    try:
+        done = subprocess.run(["git", *args], cwd=root, input=data, capture_output=True)
+    except FileNotFoundError:
+        return None
+    return done.stdout if done.returncode == 0 else None
+
 
 def git_tracked(root):
     out = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True)
@@ -269,6 +324,37 @@ class Repo:
             raise KeyError(path)
         data = (self.root / path).read_bytes()
         return data.decode("utf-8", errors="replace"), sha256_hex(data)
+
+    def head(self):
+        """The current commit id, or None outside a git repository."""
+        out = git(self.root, "rev-parse", "--verify", "HEAD")
+        return out.decode().strip() if out else None
+
+    def revision(self, path, text):
+        """Git identity of `text` as the content of `path`.
+
+        commit: the current commit. blob: the git object id of the text.
+        dirty: True unless that commit holds exactly this text at `path`.
+        """
+        commit = self.head()
+        blob = git(self.root, "hash-object", "--stdin", data=text.encode("utf-8"))
+        if not commit or not blob:
+            return dict(UNKNOWN_REVISION)
+        committed = git(self.root, "rev-parse", "--verify", f"{commit}:{path}")
+        return {"commit": commit, "blob": blob.decode().strip(), "dirty": blob != committed}
+
+    def blob(self, blob_id):
+        """Text of a git blob, or None when git does not hold it."""
+        if not re.fullmatch(r"[0-9a-f]{40,64}", blob_id or ""):
+            return None
+        data = git(self.root, "cat-file", "blob", blob_id)
+        return None if data is None else data.decode("utf-8", errors="replace")
+
+
+def original_text(repo, store, comment):
+    """The file text a comment was made on: from git, else from a snapshot."""
+    text = repo.blob(comment.get("blob"))
+    return text if text is not None else store.snapshot(comment.get("file_sha256"))
 
 
 def with_anchor(comment, text):
@@ -306,12 +392,18 @@ def make_server(repo, store, port):
     """A localhost server for the review page and its JSON API."""
     lock = threading.Lock()
     page = Path(__file__).with_name("index.html")
+    highlighter = Path(__file__).with_name("highlight.js")
+    no_comments = {"open": 0, "resolved": 0, "waiting": 0}
 
     def files():
         marks, counts = store.reviewed(), {}
         for comment in store.comments():
-            entry = counts.setdefault(comment["file"], {"open": 0, "resolved": 0})
+            entry = counts.setdefault(comment["file"], dict(no_comments))
             entry[comment["status"]] += 1
+            # An open thread whose last word is not the reviewer's waits for the reviewer.
+            last = comment["replies"][-1:]
+            if comment["status"] == "open" and last and last[0]["by"] != REVIEWER:
+                entry["waiting"] += 1
         rows = []
         for path in repo.contracts():
             review = "unreviewed"
@@ -319,7 +411,7 @@ def make_server(repo, store, port):
                 current = sha256_hex((repo.root / path).read_bytes())
                 review = "reviewed" if current == marks[path]["sha256"] else "changed"
             rows.append({"path": path, "language": language_of(path), "review": review,
-                         **counts.get(path, {"open": 0, "resolved": 0})})
+                         **counts.get(path, no_comments)})
         return {"files": rows}
 
     def file(path):
@@ -340,13 +432,23 @@ def make_server(repo, store, port):
         start, end = int(body.get("start")), int(body.get("end"))
         if text[start:end] != body.get("quote"):
             raise HttpError(409, "the file changed on disk; reload it and select again")
-        return store.add(path, text, start, end, body.get("body") or "")
+        return store.add(path, text, start, end, body.get("body") or "",
+                         repo.revision(path, text))
 
     def set_reviewed(body):
         path = body.get("path", "")
         _, digest = repo.read(path)
-        store.set_reviewed(path, digest if body.get("reviewed") else None)
+        store.set_reviewed(path, digest if body.get("reviewed") else None, repo.head())
         return {"ok": True}
+
+    def original(comment_id):
+        """The file as it was when the comment was made, with the comment's range."""
+        comment = next((c for c in store.comments() if c["id"] == comment_id), None)
+        if comment is None:
+            raise KeyError(comment_id)
+        text = original_text(repo, store, comment)
+        kept = ("id", "file", "language", "commit", "blob", "dirty", "start", "end")
+        return {**{key: comment.get(key) for key in kept}, "available": text is not None, "text": text}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):  # keep the terminal quiet
@@ -379,6 +481,12 @@ def make_server(repo, store, port):
                 raise HttpError(403, "missing X-Contract-Review header")
             if method == "GET" and not parts:
                 return 200, page.read_bytes(), "text/html; charset=utf-8"
+            if method == "GET" and parts == ["highlight.js"]:
+                return 200, highlighter.read_bytes(), "text/javascript; charset=utf-8"
+            if method == "GET" and parts == ["api", "original"]:
+                return 200, original(parse_qs(url.query).get("id", [""])[0])
+            if method == "POST" and parts[:2] == ["api", "comments"] and parts[3:] == ["replies"]:
+                return 201, store.reply(parts[2], self.body().get("body") or "", REVIEWER)
             if method == "GET" and parts == ["api", "files"]:
                 return 200, files()
             if method == "GET" and parts == ["api", "file"]:
@@ -427,11 +535,18 @@ def print_comment(row):
     where = (f"{anchor['start_line']}:{anchor['start_col']}-{anchor['end_line']}:{anchor['end_col']}"
              if anchor["state"] != "orphaned"
              else f"{row['start_line']}:{row['start_col']}-{row['end_line']}:{row['end_col']}")
-    print(f"{row['id']} [{row['status']}] {row['file']} {where} ({anchor['state']})")
+    revision = f" @{row['commit'][:9]}" if row.get("commit") else ""
+    revision += " +uncommitted" if row.get("commit") and row.get("dirty") else ""
+    print(f"{row['id']} [{row['status']}] {row['file']} {where} ({anchor['state']}){revision}")
     for line in row["quote"].splitlines() or [""]:
         print(f"  > {line}")
     for line in row["body"].splitlines():
         print(f"  {line}")
+    for reply in row["replies"]:
+        first, *rest = reply["body"].splitlines()
+        print(f"  {reply['by']} {reply['at']}: {first}")
+        for line in rest:
+            print(f"    {line}")
     if row.get("resolution"):
         print(f"  resolution: {row['resolution']}")
     print()
@@ -455,6 +570,12 @@ def main(argv=None, lister=None):
     resolve.add_argument("--note", required=True, help="what was done about the comment")
     reopen = commands.add_parser("reopen", help="mark a comment open again")
     reopen.add_argument("id")
+    reply = commands.add_parser("reply", help="add a reply to a comment's thread")
+    reply.add_argument("id")
+    reply.add_argument("--body", required=True, help="the reply text")
+    reply.add_argument("--by", default="agent", help="author name (default: agent)")
+    original = commands.add_parser("original", help="print the file as it was when commented")
+    original.add_argument("id")
     args = parser.parse_args(argv)
 
     root = Path(args.root)
@@ -480,14 +601,26 @@ def main(argv=None, lister=None):
                 print_comment(row)
         return 0
     try:
-        if args.command == "resolve":
+        if args.command == "original":
+            comment = next(c for c in store.comments() if c["id"] == args.id)
+            text = original_text(repo, store, comment)
+            if text is None:
+                print(f"{args.id}: neither git nor a snapshot holds the commented text",
+                      file=sys.stderr)
+                return 1
+            sys.stdout.write(text)
+        elif args.command == "reply":
+            store.reply(args.id, args.body, args.by)
+            print(f"{args.id}: reply added")
+        elif args.command == "resolve":
             store.update(args.id, status="resolved", resolution=args.note)
+            print(f"{args.id} is resolved")
         else:
             store.update(args.id, status="open")
-    except KeyError:
+            print(f"{args.id} is open")
+    except (KeyError, StopIteration):
         print(f"no such comment: {args.id}", file=sys.stderr)
         return 1
-    print(f"{args.id} is {'resolved' if args.command == 'resolve' else 'open'}")
     return 0
 
 

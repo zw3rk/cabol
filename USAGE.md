@@ -624,10 +624,21 @@ The page lists every tracked `.cabol`, `.pascard`, `.abas`, `.karda` and
 and press `c` (or click **Comment**) to comment on that range. `j`/`k` move to
 the next and previous file, `r` toggles the reviewed mark, `Shift+R` marks the
 file reviewed and opens the next one, `/` focuses the path filter. Contracts
-of the same unit in other languages appear as links above the source.
+of the same unit in other languages appear as links above the source. The
+source is syntax-coloured for all five languages.
+
+A comment is a thread. **Reply** on a comment adds to it, and an agent replies
+from the command line. The review-state filter **Agent replied** lists the
+files whose open threads end with a reply that is not the reviewer's.
+
+Each comment records the git commit and the blob id of the file it was made
+on. When the file has changed since, **As commented** on the comment shows the
+file as it was, read-only, with the commented range marked.
 
 Comments live in `lode/contract-review/comments.jsonl`, one JSON object per
-line. Reviewed marks live in `lode/contract-review/reviewed.jsonl`.
+line. Reviewed marks live in `lode/contract-review/reviewed.jsonl`. Commented
+text that no commit holds (uncommitted edits) is saved under
+`lode/contract-review/snapshots/`, named by its sha256.
 
 | Field | Meaning |
 |-------|---------|
@@ -638,7 +649,11 @@ line. Reviewed marks live in `lode/contract-review/reviewed.jsonl`.
 | `start_line`, `start_col`, `end_line`, `end_col` | the same range, 1-based |
 | `quote`, `prefix`, `suffix` | the commented text and 40 characters of context on each side |
 | `body`, `resolution` | the comment, and what was done about it |
-| `file_sha256` | hash of the file when the comment was made |
+| `replies` | the thread: a list of `{by, at, body}`; `by` is `reviewer` for the page |
+| `commit` | the commit that was checked out when the comment was made |
+| `blob` | git object id of the commented file text (`git cat-file blob <id>`) |
+| `dirty` | `true` when that commit does not hold exactly this text at this path |
+| `file_sha256` | hash of the commented file text; names its snapshot when `dirty` |
 
 A comment follows its quote when the file changes. `list` and the page report
 each comment as `exact`, `moved` or `orphaned` (the quote is gone).
@@ -646,6 +661,8 @@ each comment as `exact`, `moved` or `orphaned` (the quote is gone).
 ```sh
 python3 scripts/contract_review/contract_review.py list --all --json
 python3 scripts/contract_review/contract_review.py list --file examples/karda/shared_signer.karda
+python3 scripts/contract_review/contract_review.py reply CR-0001 --by claude --body "Which arm do you mean?"
+python3 scripts/contract_review/contract_review.py original CR-0001   # the file as commented
 python3 scripts/contract_review/contract_review.py resolve CR-0001 --note "Fixed in abc1234"
 python3 scripts/contract_review/contract_review.py reopen CR-0001
 ```

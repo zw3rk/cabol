@@ -1363,5 +1363,11 @@ review: ## Open the contract review page: comment on character ranges of any con
 review-comments: ## Print the open contract review comments with their current positions
 	@python3 -B scripts/contract_review/contract_review.py list
 
-test-contract-review: ## Test the contract review tool (anchors, store, HTTP API, CLI)
-	@timeout --kill-after=10s 120 python3 -B -m unittest -q scripts/test/contract_review/test_contract_review.py
+test-contract-review: ## Test the contract review tool (anchors, revisions, threads, HTTP API, CLI, highlighter)
+	@timeout --kill-after=10s 240 python3 -B -m unittest -q scripts/test/contract_review/test_contract_review.py
+	@if command -v node >/dev/null 2>&1; then \
+	  timeout --kill-after=10s 60 node --test --test-reporter dot scripts/test/contract_review/test_highlight.js; \
+	else \
+	  echo "node is not on PATH; running the highlighter tests through nix run nixpkgs#nodejs"; \
+	  timeout --kill-after=10s 600 nix run nixpkgs#nodejs -- --test --test-reporter dot scripts/test/contract_review/test_highlight.js; \
+	fi

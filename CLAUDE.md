@@ -279,11 +279,17 @@ character ranges. Treat them as review feedback from the user.
 - Act under the normal laws. A comment does not waive a lane ACL, a frozen
   fixture, or a protection law; frontend and corpus changes still go through
   their lanes.
+- Each comment is a thread. To ask a question or report progress, reply with
+  `python3 scripts/contract_review/contract_review.py reply CR-NNNN --by claude
+  --body "<text>"`; the user sees it under "Agent replied".
+- Each comment records the commit and blob it was made on. When the file has
+  moved on, read the commented version with `… contract_review.py original
+  CR-NNNN` before acting.
 - Close the loop: cite the `CR-NNNN` id in the commit that addresses it, then
   run `python3 scripts/contract_review/contract_review.py resolve CR-NNNN
   --note "<commit or decision>"`. Never delete a comment.
-- A comment reported as `orphaned` lost its quoted text. Ask before guessing
-  what it referred to.
+- A comment reported as `orphaned` lost its quoted text. Read its original
+  version, and ask before guessing what it referred to.
 
 ## Project Overview
 

@@ -9,6 +9,7 @@ Run:
 
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import threading
@@ -196,10 +197,43 @@ class StoreTest(unittest.TestCase):
             self.store.update("CR-0001", status="done")
 
     def test_reviewed_marks(self):
-        self.store.set_reviewed("x/p.pascard", "abc")
-        self.assertEqual(self.store.reviewed()["x/p.pascard"]["sha256"], "abc")
+        self.store.set_reviewed("x/p.pascard", "abc", commit="c0ffee")
+        mark = self.store.reviewed()["x/p.pascard"]
+        self.assertEqual((mark["sha256"], mark["commit"]), ("abc", "c0ffee"))
         self.store.set_reviewed("x/p.pascard", None)
         self.assertEqual(self.store.reviewed(), {})
+
+    def test_replies_form_a_thread_in_order(self):
+        self.add()
+        self.assertEqual(self.store.comments()[0]["replies"], [])
+        self.store.reply("CR-0001", "Which accept do you mean?", by="agent")
+        self.store.reply("CR-0001", "The one in the claim arm.", by="reviewer")
+        replies = cr.Store(self.store.directory).comments()[0]["replies"]
+        self.assertEqual([(r["by"], r["body"]) for r in replies], [
+            ("agent", "Which accept do you mean?"),
+            ("reviewer", "The one in the claim arm."),
+        ])
+        self.assertTrue(all(r["at"] for r in replies))
+
+    def test_reply_needs_text_and_a_live_comment(self):
+        self.add()
+        with self.assertRaises(ValueError):
+            self.store.reply("CR-0001", "  ", by="agent")
+        with self.assertRaises(KeyError):
+            self.store.reply("CR-0007", "hello", by="agent")
+
+    def test_text_without_a_git_identity_is_kept_as_a_snapshot(self):
+        comment = self.add()
+        self.assertIsNone(comment["commit"])
+        self.assertEqual(self.store.snapshot(comment["file_sha256"]), SOURCE)
+
+    def test_committed_text_needs_no_snapshot(self):
+        start = SOURCE.index("accept")
+        clean = {"commit": "a" * 40, "blob": "b" * 40, "dirty": False}
+        comment = self.store.add("x/p.pascard", SOURCE, start, start + 6, "note", clean)
+        self.assertEqual((comment["commit"], comment["blob"], comment["dirty"]),
+                         ("a" * 40, "b" * 40, False))
+        self.assertIsNone(self.store.snapshot(comment["file_sha256"]))
 
 
 class Fixture(unittest.TestCase):
@@ -230,6 +264,64 @@ class RepoTest(Fixture):
         for path in ("secret.txt", "../etc/passwd", "examples/pascard/missing.pascard"):
             with self.assertRaises(KeyError):
                 self.repo.read(path)
+
+
+class RevisionTest(unittest.TestCase):
+    """The file version a comment was made on stays readable."""
+
+    PATH = "examples/pascard/p.pascard"
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.root, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def commit(self, text, message):
+        (self.root / self.PATH).write_text(text, "utf-8")
+        self.git("add", self.PATH)
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com",
+                 "commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.git("init", "-q")
+        (self.root / "examples/pascard").mkdir(parents=True)
+        self.first = self.commit(SOURCE, "first")
+        self.repo = cr.Repo(self.root)
+        self.store = cr.Store(self.root / "store")
+
+    def comment(self, needle="accept"):
+        text, _ = self.repo.read(self.PATH)
+        start = text.index(needle)
+        return self.store.add(self.PATH, text, start, start + len(needle), "note",
+                              self.repo.revision(self.PATH, text))
+
+    def test_clean_file_records_commit_and_blob(self):
+        comment = self.comment()
+        self.assertEqual(comment["commit"], self.first)
+        self.assertEqual(comment["blob"], self.git("rev-parse", f"HEAD:{self.PATH}"))
+        self.assertFalse(comment["dirty"])
+
+    def test_original_is_read_from_git_after_later_commits(self):
+        comment = self.comment()
+        self.commit(SOURCE.replace("accept", "reject"), "second")
+        self.assertEqual(cr.original_text(self.repo, self.store, comment), SOURCE)
+
+    def test_uncommitted_text_is_dirty_and_kept_as_a_snapshot(self):
+        edited = SOURCE.replace("require a", "require aa")
+        (self.root / self.PATH).write_text(edited, "utf-8")
+        comment = self.comment()
+        self.assertEqual(comment["commit"], self.first)
+        self.assertTrue(comment["dirty"])
+        (self.root / self.PATH).write_text(SOURCE, "utf-8")   # the edit is thrown away
+        self.assertEqual(cr.original_text(self.repo, self.store, comment), edited)
+
+    def test_original_is_none_when_nothing_holds_the_text(self):
+        comment = self.comment()
+        comment["blob"], comment["file_sha256"] = "0" * 40, "0" * 64
+        self.assertIsNone(cr.original_text(self.repo, self.store, comment))
 
 
 class ServerTest(Fixture):
@@ -324,6 +416,34 @@ class ServerTest(Fixture):
         _, payload = self.call("GET", "/api/files")
         self.assertEqual({f["path"]: f["review"] for f in payload["files"]}[path], "changed")
 
+    def test_reply_from_the_page_is_by_the_reviewer(self):
+        self.post_comment()
+        self.store.reply("CR-0001", "Done in abc123. Resolve?", by="agent")
+        _, payload = self.call("GET", "/api/files")
+        waiting = {f["path"]: f["waiting"] for f in payload["files"]}
+        self.assertEqual(waiting["examples/pascard/p.pascard"], 1)
+        status, updated = self.call("POST", "/api/comments/CR-0001/replies", {"body": "Yes."})
+        self.assertEqual(status, 201)
+        self.assertEqual([r["by"] for r in updated["replies"]], ["agent", "reviewer"])
+        _, payload = self.call("GET", "/api/files")
+        waiting = {f["path"]: f["waiting"] for f in payload["files"]}
+        self.assertEqual(waiting["examples/pascard/p.pascard"], 0)
+
+    def test_original_serves_the_text_as_commented(self):
+        self.post_comment()
+        (self.root / "examples/pascard/p.pascard").write_text("program Q;\n", "utf-8")
+        status, payload = self.call("GET", "/api/original?id=CR-0001")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["text"], SOURCE)
+        self.assertEqual(payload["text"][payload["start"]:payload["end"]], "accept")
+        status, _ = self.call("GET", "/api/original?id=CR-0404")
+        self.assertEqual(status, 404)
+
+    def test_highlighter_script_is_served(self):
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/highlight.js") as response:
+            self.assertIn("javascript", response.headers["Content-Type"])
+            self.assertIn(b"tokenize", response.read())
+
     def test_paths_outside_the_contract_list_are_refused(self):
         for path in ("secret.txt", "../secret.txt", "/etc/passwd"):
             status, _ = self.call("GET", f"/api/file?path={path}")
@@ -370,6 +490,23 @@ class CliTest(Fixture):
         listed = self.run_cli("list", "--all")[1]
         self.assertIn("CR-0001 [resolved]", listed)
         self.assertIn("done", listed)
+
+    def test_reply_and_thread_listing(self):
+        self.store.add("examples/pascard/p.pascard", SOURCE, 0, 7, "note",
+                       {"commit": "abcdef0123456789", "blob": "b" * 40, "dirty": False})
+        self.assertEqual(self.run_cli("reply", "CR-0001", "--body", "Looking.")[0], 0)
+        self.assertEqual(self.run_cli("reply", "CR-0001", "--body", "Fixed.", "--by", "claude")[0], 0)
+        out = self.run_cli("list")[1]
+        self.assertIn("(exact) @abcdef012", out)
+        self.assertRegex(out, r"agent \S+: Looking\.")
+        self.assertRegex(out, r"claude \S+: Fixed\.")
+        self.assertEqual(self.run_cli("reply", "CR-0009", "--body", "x")[0], 1)
+
+    def test_original_prints_the_text_as_commented(self):
+        self.store.add("examples/pascard/p.pascard", SOURCE, 0, 7, "note")
+        (self.root / "examples/pascard/p.pascard").write_text("changed\n", "utf-8")
+        code, out = self.run_cli("original", "CR-0001")
+        self.assertEqual((code, out), (0, SOURCE))
 
     def test_json_output_carries_the_current_anchor(self):
         self.store.add("examples/pascard/p.pascard", SOURCE, 0, 7, "note")
