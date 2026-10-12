@@ -1,10 +1,13 @@
 ## Progress
 
-Status: IN PROGRESS
-- Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
-- M4 s0-s5 done: 24 M4 tests green; P3 gone from ep_*; UPLC
-  after: fixture 177547 (-32), claim/artifact-A same; pc03 green.
-- Next: s6 lane suite; s7 deletion assessment.
+Status: BLOCKED
+- Done: M1, M2, M3 COMPLETE. M4 done except deletions: 24 M4
+  tests green; no Plutus_v3 import in ep_*; UPLC 177579->177547.
+- s6 lane suite: green except 2 standing size pins on other
+  routes (flagship-envelope, threshold-v2; zero locked refs).
+- BLOCKED on M4 deletions: state machine still parses locked
+  sources (qr:299); E2320/E2321 pins (qr:377-393); conflicts pin;
+  no separable locked Datum_bound use (only older route).
 
 ## M1 — locked fixture compiles, real casts
 
@@ -60,7 +63,7 @@ verdicts; tmpdir unit works; bad field -> E012; wrong ctor rejects
 at run time. Units: `<sourcedir>/X.pasunit`, then embedded (V1);
 PlutusV3 stays a table; unknown is E003.
 
-## M4 — PlutusV3 as PasCard unit (IN PROGRESS; s5)
+## M4 — PlutusV3 as PasCard unit (BLOCKED on deletions)
 
 Schema-as-data (WO deviation: no case/traversal in programs; the WO
 guessed decode-in-Pascal but the checks only fix where schema lives).
@@ -70,8 +73,9 @@ from the unit. Bar met: no Plutus_v3 import in ep_* (grep-clean);
 validated-fixed arities (context 3, option 0/1, range/bound 2) are
 assumed in lowering, everything else is a parameter. UPLC (CLI
 compile, wc -c): fixture 177579 -> 177547, claim 119481, A 34757.
-Deletions deferred to s7: parser.mly surgery risks the 16-state
-conflicts pin (test_pascard.ml:10730+) and E2320/E2321 parse pins.
+Deletions BLOCKED: parse has no Ep route (product_compile.ml:874),
+so deleting parser.mly:325-656 breaks qr:299 + E2320/E2321 pins +
+conflicts pin; Datum_bound serves only the older route (WO M1).
 
 ## Diagnostics
 
@@ -98,12 +102,11 @@ No language test weakened.
 
 ## Commands
 
-Lane cmd (after dune build -j 1 @install; installed-client needs
-cabol.install — pre-existing order dependence): OUNIT_RUNNER=
-sequential timeout 3600 dune build -j 1 @test/pascard/runtest
---force. Focused OK: m3 10, m2 13, m1 10, units 21, qr 11, ox 22,
-pc03 3, m27 3, pascard 414, l-p2 5, installed-client 7. Lane green
-except the 2 pins. Sweep changed=1 (fixture); gate diff = the 14.
+Lane cmd: dune build -j 1 @install && dune test -j 1
+--no-buffer --display=quiet test/pascard. Focused OK: m4 24, m3
+10, m2 13, m1 10, units 21, qr 11, pc03 3. Lane green except 2
+standing size pins on other routes (flagship-envelope, v2
+envelopes; zero locked refs; pre-date this session).
 
 ## Open problems
 
