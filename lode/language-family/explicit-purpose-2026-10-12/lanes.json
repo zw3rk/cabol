@@ -56,8 +56,8 @@
         "The declared LINKAGE record is the schema",
         "COPY resolution as the design says"
       ],
-      "review": "The lane reports all five milestones done at 00:58 (35 commits, now signed). Review by Claude Opus 5.5 runs.",
-      "phase": "review"
+      "review": "Reviewed by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: all five milestones of the work order hold. The declared LINKAGE record is the schema, a program states its purpose in words, and 137 of 154 corpus files compile (7 before). Older programs give the same bytes as before, except two that the fix-up corrected. Suite green except one failure that predates the lane (2,337 tests). Ready for your word on a merge.",
+      "phase": "ready"
     },
     {
       "name": "AdaBasic",
