@@ -125,7 +125,12 @@ let param_path_with_selectors params =
   in
   in_stmt
 
-let expr_kind table : expr -> kind option = function
+let is_predicate predicates name =
+  List.exists
+    (fun p -> String.equal (canon p) (canon name))
+    predicates
+
+let expr_kind predicates table : expr -> kind option = function
   | Path _ | Int _ -> Some K_value
   | Call { name; args = _; _ } -> (
       match find_routine table name.text with
@@ -135,9 +140,7 @@ let expr_kind table : expr -> kind option = function
           match canon name.text with
           | "and" | "or" | "not" -> Some K_bool
           | "=" | "<>" | "<" | "<=" | ">" | ">=" -> Some K_bool
-          | _ ->
-              if Ep_units.predicate_arity name.text <> None then Some K_bool
-              else None))
+          | _ -> if is_predicate predicates name.text then Some K_bool else None))
 
 (* --- Validation. --- *)
 
@@ -222,7 +225,8 @@ let check_func_body table (name : ident) params body :
         (Printf.sprintf "a function body is one '%s := <expr>;' assignment"
            name.text)
 
-let validate_routines (decls : routine_decl list) : (table, error) result =
+let validate_routines predicates (decls : routine_decl list) :
+    (table, error) result =
   (* Skeleton first: body validation resolves calls against every
      declared name. Placeholder kinds are never consulted — validated
      bodies contain no routine calls. *)
@@ -255,7 +259,7 @@ let validate_routines (decls : routine_decl list) : (table, error) result =
         if List.mem (canon name.text) !seen then
           err "PASC-EP-E014" name.at
             (Printf.sprintf "duplicate routine '%s'" name.text)
-        else if Ep_units.predicate_arity name.text <> None then
+        else if is_predicate predicates name.text then
           err "PASC-EP-E014" name.at
             (Printf.sprintf "routine '%s' shadows a predicate" name.text)
         else
@@ -284,7 +288,7 @@ let validate_routines (decls : routine_decl list) : (table, error) result =
                                 (Boolean, PosixTime, PaymentKeyHash)"
                                name.text)
                       | Some declared -> (
-                          match expr_kind skeleton result with
+                          match expr_kind predicates skeleton result with
                           | Some actual when actual <> declared ->
                               err "PASC-EP-E014" (expr_at result)
                                 (Printf.sprintf
@@ -434,8 +438,8 @@ and expand_top table : stmt -> (stmt list, error) result = function
       | Ok s -> Ok [ s ])
   | (Assign _ | Accept _ | Reject _ | ResultAssign _) as s -> Ok [ s ]
 
-let expand (prog : program) : (program, error) result =
-  match validate_routines prog.routines with
+let expand ~predicates (prog : program) : (program, error) result =
+  match validate_routines predicates prog.routines with
   | Error _ as e -> e
   | Ok table -> (
       let rec expand_body = function

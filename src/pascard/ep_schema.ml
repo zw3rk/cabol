@@ -39,7 +39,11 @@ type interval = {
 
 type leg =
   | Signed_by of { sigs_field : int }
-  | Starts_after of { range_field : int; interval : interval }
+  | Starts_after of {
+      range_field : int;
+      range_field_name : string;
+      interval : interval;
+    }
 
 type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
 
@@ -163,6 +167,30 @@ let check_payload_field case_name
 
 (* --- Resolution. --- *)
 
+type gate = {
+  gate_tag : int;
+  gate_arity : int;
+  gate_payload : (int * scalar_kind) list;
+}
+
+(* The named gate validates the scalar payload fields (Data needs no
+   check); record and variant fields are the locked stage's business
+   and stay unchecked here, as in M1. *)
+let gate_payload (case : case_shape) : (int * scalar_kind) list =
+  List.filter_map
+    (fun (index, (_, ftype)) ->
+      match scalar_kind_of_field ftype with
+      | None | Some K_data -> None
+      | Some kind -> Some (index, kind))
+    (List.mapi (fun index field -> (index, field)) case.case_fields)
+
+let gate_of_case (case : case_shape) : gate =
+  {
+    gate_tag = case.case_tag;
+    gate_arity = List.length case.case_fields;
+    gate_payload = gate_payload case;
+  }
+
 let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)
     ~(unit : Ep_units.unit_env) : (t, error) result =
   let not_context what = program_error params_at context what in
@@ -198,7 +226,6 @@ let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)
 and check_routines ~params_at ~unit
     ~(tx : Ep_units.record_shape) :
     ((string * predicate) list, error) result =
-  let seen_prim = ref [] in
   let predicates = ref [] in
   let rec go = function
     | [] -> Ok (List.rev !predicates)
@@ -221,18 +248,9 @@ and check_routines ~params_at ~unit
                     linkage argument(s), got %d"
                    unit.unit_name routine.routine_name
                    (Ep_prim.name prim) want_link got_link)
-            else if
-              List.exists
-                (fun (p, _) -> p = prim)
-                !seen_prim
-            then
-              unit_error routine.at
-                (Printf.sprintf
-                   "unit '%s' routine '%s': primitive '%s' is already \
-                    linked"
-                   unit.unit_name routine.routine_name
-                   (Ep_prim.name prim))
             else
+              (* Aliases share a prim: each routine resolves its own
+                 leg, so nothing is ambiguous. *)
               let want_call = Ep_prim.call_arity prim in
               let got_call = List.length routine.routine_params in
               if got_call <> want_call then
@@ -241,7 +259,6 @@ and check_routines ~params_at ~unit
                      "unit '%s' routine '%s' takes %d parameter(s), got %d"
                      unit.unit_name routine.routine_name want_call got_call)
               else (
-                seen_prim := (prim, routine.routine_name) :: !seen_prim;
                 match
                   check_linkage ~unit ~tx routine prim
                 with
@@ -354,6 +371,7 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                                   (Starts_after
                                      {
                                        range_field = index;
+                                       range_field_name = field;
                                        interval =
                                          {
                                            range_tag = range.constr_tag;
@@ -436,17 +454,6 @@ let find_predicate (schema : t) name =
 
 let predicate_names (schema : t) : string list =
   List.map (fun (n, _) -> n) schema.predicates
-
-(* The named gate validates the scalar payload fields (Data needs no
-   check); record and variant fields are the locked stage's business
-   and stay unchecked here, as in M1. *)
-let gate_payload (case : case_shape) : (int * scalar_kind) list =
-  List.filter_map
-    (fun (index, (_, ftype)) ->
-      match scalar_kind_of_field ftype with
-      | None | Some K_data -> None
-      | Some kind -> Some (index, kind))
-    (List.mapi (fun index field -> (index, field)) case.case_fields)
 
 (* The datum opening: the selector-named option field plus every other
    payload field checked in place. Total: the payload rules above

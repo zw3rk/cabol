@@ -38,10 +38,14 @@ let client_source =
    follow; public signatures and the installed unit inventory stay
    unchanged.
    EP-PASCARD M3 re-pin: one more private unit (Ep_routine) joins the
-   wrapped inventory; same story, no signature or inventory change. *)
-let lower_cmi_digest = "c50bac443d65307a323b34780da36cfa"
-let pascard_cmi_digest = "b1d01e5c4b7af33baa159745281a2fed"
-let surface_bridge_cmi_digest = "3279f9375cfafa8b4190bfc08478d10a"
+   wrapped inventory; same story, no signature or inventory change.
+   EP-PASCARD M4 re-pin: two more private units (Ep_prim, Ep_schema)
+   join the wrapped inventory and the Ep_* CMIs change shape; same
+   story, no signature or inventory change. M4 s4-b2 extraction moves
+   the pin again (Ep_types joins; Ep_check shrinks below budget). *)
+let lower_cmi_digest = "70b6da20f8fdbbe948f7d3b74ce0b59d"
+let pascard_cmi_digest = "8481e98d8b48dfe5b7b664a5840f4143"
+let surface_bridge_cmi_digest = "d156e0294f0257f95053753d4c645e68"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 let surface_bridge_unit = "Cabol_pascard__Surface_bridge"

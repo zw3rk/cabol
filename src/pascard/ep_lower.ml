@@ -214,10 +214,11 @@ let lower ~filename (c : Chk.checked) : C.program =
                 (let _ = ti_fields in
                  body ())))
     in
-    let with_datum_stage ~cast_name ~cast_at ~datum:(datum : Chk.datum_need)
-        ~scriptinfo_d (body : unit -> C.term) : C.term =
-      D.with_scriptinfo b ~scriptinfo_d
-        ~tag:P3.ScriptInfo.spending_tag ~arity:2
+    let with_datum_stage ~gate:(gate : Ep_schema.gate) ~cast_name ~cast_at
+        ~datum:(datum : Chk.datum_need) ~scriptinfo_d
+        (body : unit -> C.term) : C.term =
+      D.with_scriptinfo b ~scriptinfo_d ~tag:gate.gate_tag
+        ~arity:gate.gate_arity
         ~reject:
           (rej cast_at
              (Printf.sprintf
@@ -255,26 +256,39 @@ let lower ~filename (c : Chk.checked) : C.program =
                                   (let _ = fields in
                                    body ()))))))))
     in
-    let with_named_stage ~purpose ~at ~scriptinfo_d (body : unit -> C.term) :
-        C.term =
-      let tag, arity = U.script_info_shape purpose in
-      D.with_scriptinfo b ~scriptinfo_d ~tag ~arity
+    let with_named_stage ~purpose ~at ~gate:(gate : Ep_schema.gate)
+        ~scriptinfo_d (body : unit -> C.term) : C.term =
+      D.with_scriptinfo b ~scriptinfo_d ~tag:gate.gate_tag
+        ~arity:gate.gate_arity
         ~reject:
           (rej at
              (Printf.sprintf
                 "pascard locked: ScriptInfo cast to PlutusV3.%s failed"
                 (U.purpose_type_name purpose)))
         (fun si_fields ->
-          match purpose with
-          | U.Minting ->
-              D.proj_field b ~fields:si_fields ~index:0 (fun policy_d ->
-                  D.expect_bytes b ~d:policy_d
-                    ~reject:
-                      (rej at
-                         "pascard locked: malformed minting policy (want a \
-                          byte string)")
-                    (fun _ -> body ()))
-          | _ -> body ())
+          let rec check_payload = function
+            | [] -> body ()
+            | (index, kind) :: rest -> (
+                let reject_malformed =
+                  rej at
+                    (Printf.sprintf
+                       "pascard locked: malformed %s payload"
+                       (U.purpose_type_name purpose))
+                in
+                D.proj_field b ~fields:si_fields ~index (fun field_d ->
+                    match kind with
+                    | Ep_schema.K_bytes ->
+                        D.expect_bytes b ~d:field_d ~reject:reject_malformed
+                          (fun _ -> check_payload rest)
+                    | Ep_schema.K_int ->
+                        D.expect_int b ~d:field_d ~reject:reject_malformed
+                          (fun _ -> check_payload rest)
+                    | Ep_schema.K_bytes28 ->
+                        D.expect_bytes28 b ~d:field_d ~reject:reject_malformed
+                          (fun _ -> check_payload rest)
+                    | Ep_schema.K_data -> check_payload rest))
+          in
+          check_payload gate.gate_payload)
     in
     let body =
       D.with_scriptcontext b ~ctx:c.ctx_var
@@ -286,18 +300,18 @@ let lower ~filename (c : Chk.checked) : C.program =
           match (c.purpose_gate, c.datum) with
           | None, None ->
               with_txinfo_stage txinfo_d (fun () -> policy_term)
-          | Some (U.Spending, pspan), Some datum ->
-              with_datum_stage
-                ~cast_name:(U.purpose_type_name U.Spending)
+          | Some (purpose, pspan, gate), Some datum ->
+              with_datum_stage ~gate
+                ~cast_name:(U.purpose_type_name purpose)
                 ~cast_at:pspan ~datum ~scriptinfo_d (fun () ->
                   with_txinfo_stage txinfo_d (fun () -> policy_term))
-          | Some (purpose, at), None ->
-              with_named_stage ~purpose ~at ~scriptinfo_d (fun () ->
+          | Some (purpose, at, gate), None ->
+              with_named_stage ~purpose ~at ~gate ~scriptinfo_d (fun () ->
                   with_txinfo_stage txinfo_d (fun () -> policy_term))
           | _, Some _ ->
-              (* A datum need always rides with the spending gate: the
-                 datum cast requires a bound spending var, and R2 Datum
-                 reads are refused at check. *)
-              failwith "ep_lower: datum need without a spending gate")
+              (* A datum need always rides with a gate: the datum cast
+                 requires a bound script var, and R2 Datum reads are
+                 refused at check. *)
+              failwith "ep_lower: datum need without a gate")
     in
     B.Cps_builder.program ~name:c.name ~params:[ c.ctx_var ] ~body ()

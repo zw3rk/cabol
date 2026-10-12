@@ -39,6 +39,7 @@
   ep_compile
   ep_prim
   ep_schema
+  ep_types
   product_compile
   pretty
   host_eval
@@ -77,6 +78,7 @@
   ep_compile
   ep_prim
   ep_schema
+  ep_types
   product_compile
   route_capability
   value_predicates

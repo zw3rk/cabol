@@ -1,10 +1,12 @@
-(* EP-PASCARD — units (M1).
+(* EP-PASCARD — units (M4).
 
-   [uses X] resolves to a source unit. M1: the embedded library holds
-   [VestingDatumV1] (one Pascal type section in the form of LD-P2,
-   embedded from [src/pascard/lib/VestingDatumV1.pasunit]; a committed
-   test pins the embedded bytes equal to that file). [PlutusV3] stays an
-   OCaml table in this milestone. M3 adds unit files beside the source.
+   [uses X] resolves to a source unit: a file beside the source, then
+   the embedded library. The embedded library holds [VestingDatumV1]
+   (one Pascal type section in the form of LD-P2) and [PlutusV3] (the
+   M4 context schema); a committed test pins each embedded byte copy
+   equal to its file under [src/pascard/lib/]. The M1 OCaml table is
+   gone: every Plutus V3 name, tag, arity and index resolves from the
+   unit text ([Ep_schema]).
 
    The unit wrapper ([unit …; interface … implementation end.]) is
    PROVISIONAL: the design gives no unit text. *)
@@ -94,12 +96,18 @@ let plutus_v3_source =
   \  end;\n\
   function SignedBy(tx: TxInfo; key: PaymentKeyHash): Boolean; primitive signatories_member(signatories);\n\
   function StartsAtOrAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower(validity, Closed);\n\
+  function StartsAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower(validity, Closed);\n\
   implementation\n\
   end.\n"
 
 let plutus_v3_filename = "src/pascard/lib/PlutusV3.pasunit"
 
-(* --- PlutusV3 as an OCaml table (M1; M4 ships it as a unit). --- *)
+(* --- The kernel-ontology bridge (the only purpose names in OCaml).
+
+   A cast's case name maps to the kernel purpose for the envelope;
+   every tag, arity, index and member name resolves from the unit
+   ([Ep_schema]). The six spellings are the design's vocabulary (WO
+   M2), shared with the kernel's purpose ontology. *)
 
 type purpose =
   | Spending | Minting | Rewarding | Certifying | Voting | Proposing
@@ -129,31 +137,6 @@ let kernel_purpose = function
   | Certifying -> Cabol_kernel.Script_context.Certifying
   | Voting -> Cabol_kernel.Script_context.Voting
   | Proposing -> Cabol_kernel.Script_context.Proposing
-
-let is_script_context name =
-  String.equal (String.lowercase_ascii name) "scriptcontext"
-
-let is_plutus_v3 unit_name =
-  String.equal (String.lowercase_ascii unit_name) "plutusv3"
-
-(* Ledger shapes, from [Cabol_common.Plutus_v3] (single source of truth
-   for tags and arities). *)
-let script_info_shape purpose =
-  let module P = Cabol_common.Plutus_v3.ScriptInfo in
-  match purpose with
-  | Spending -> (P.spending_tag, 2)
-  | Minting -> (P.minting_tag, 1)
-  | Rewarding -> (P.rewarding_tag, 1)
-  | Certifying -> (P.certifying_tag, 2)
-  | Voting -> (P.voting_tag, 1)
-  | Proposing -> (P.proposing_tag, 2)
-
-(* The two locked predicates with their arities. *)
-let predicate_arity name =
-  match String.lowercase_ascii name with
-  | "signedby" -> Some 2
-  | "startsatorafter" | "startsafter" -> Some 2
-  | _ -> None
 
 (* --- Unit type environments. --- *)
 
@@ -564,9 +547,7 @@ let find_field (record : record_shape) name =
   in
   go 0 record.fields
 
-(* --- M3 uses resolution: file beside the source, then embedded. --- *)
-
-type resolved = Plutus_v3 | Datum_unit of unit_env
+(* --- M4 uses resolution: file beside the source, then embedded. --- *)
 
 type resolve_error =
   | Unknown of { name : string; at : span }
@@ -607,8 +588,13 @@ let load_file_unit ~dir (u : ident) : (unit_env, error) result option =
                  })
           else Some (env_of_unit_source unit_source))
 
+let load_embedded key : (unit_env, error) result option =
+  if String.equal key "vestingdatumv1" then Some (load_embedded_vesting_datum ())
+  else if String.equal key "plutusv3" then Some (load_embedded_plutus_v3 ())
+  else None
+
 let resolve_uses ?unit_dir (uses : ident list) :
-    ((string * resolved) list, resolve_error) result =
+    ((string * unit_env) list, resolve_error) result =
   let seen = ref [] in
   let envs = ref [] in
   let rec go = function
@@ -618,36 +604,52 @@ let resolve_uses ?unit_dir (uses : ident list) :
         if List.mem key !seen then Error (Duplicate { name = u.text; at = u.at })
         else (
           seen := key :: !seen;
-          if is_plutus_v3 u.text then (
-            envs := (u.text, Plutus_v3) :: !envs;
-            go rest)
-          else
-            let from_file =
-              match unit_dir with
-              | None -> None
-              | Some dir -> load_file_unit ~dir u
-            in
-            (match from_file with
-            | Some (Ok env) ->
-                envs := (u.text, Datum_unit env) :: !envs;
-                go rest
-            | Some (Error e) ->
-                Error
-                  (Broken { name = u.text; message = e.message; at = e.at })
-            | None ->
-                if String.equal key "vestingdatumv1" then
-                  match load_embedded_vesting_datum () with
-                  | Error e ->
-                      Error
-                        (Broken
-                           {
-                             name = u.text;
-                             message = e.message;
-                             at = e.at;
-                           })
-                  | Ok env ->
-                      envs := (u.text, Datum_unit env) :: !envs;
-                      go rest
-                else Error (Unknown { name = u.text; at = u.at })))
+          let from_file =
+            match unit_dir with
+            | None -> None
+            | Some dir -> load_file_unit ~dir u
+          in
+          (match from_file with
+          | Some (Ok env) ->
+              envs := (u.text, env) :: !envs;
+              go rest
+          | Some (Error e) ->
+              Error (Broken { name = u.text; message = e.message; at = e.at })
+          | None -> (
+              match load_embedded key with
+              | Some (Ok env) ->
+                  envs := (u.text, env) :: !envs;
+                  go rest
+              | Some (Error e) ->
+                  Error
+                    (Broken { name = u.text; message = e.message; at = e.at })
+              | None -> Error (Unknown { name = u.text; at = u.at }))))
   in
   go uses
+
+(* Routine names declared by a unit, for predicate resolution. *)
+let routine_names (env : unit_env) : string list =
+  List.map (fun (r : unit_routine_env) -> r.routine_name) env.routines
+
+(* The embedded context record name and script-info case names, for
+   dispatch (which reads the embedded schema; see [Ep_compile]). *)
+let embedded_context_names () : (string * string list) option =
+  match load_embedded_plutus_v3 () with
+  | Error _ -> None
+  | Ok env -> (
+      let is_context (r : record_shape) =
+        match r.fields with
+        | [ (_, F_record _); _; (_, F_variant _) ] -> true
+        | _ -> false
+      in
+      match List.find_opt is_context env.records with
+      | None -> None
+      | Some ctx -> (
+          match ctx.fields with
+          | [ _; _; (_, F_variant si) ] ->
+              Some
+                ( ctx.record_name,
+                  List.map
+                    (fun (c : variant_case_shape) -> c.case_name)
+                    si.cases )
+          | _ -> None))

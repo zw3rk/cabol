@@ -34,16 +34,38 @@ let is_locked_surface (src : string) : bool =
       in
       let has_params = List.mem Ep_lex.K_params kinds in
       let has_plutus = List.mem Ep_lex.K_plutus kinds in
-      let has_params_scriptcontext =
-        (* params <name> : <dotted>.ScriptContext ; *)
+      (* M4: dispatch reads the embedded schema. The params member must
+         name the embedded context record and a purpose cast must name
+         one of its cases; the checker re-validates against the
+         resolved (possibly shadowed) unit. File shadows keep these
+         names (shadows vary numbers), so dispatch never misroutes
+         them. *)
+      let embedded = Ep_units.embedded_context_names () in
+      let is_context_member seg =
+        match embedded with
+        | None -> false
+        | Some (ctx, _) ->
+            String.equal (String.lowercase_ascii seg)
+              (String.lowercase_ascii ctx)
+      in
+      let is_purpose_case seg =
+        match embedded with
+        | None -> false
+        | Some (_, cases) ->
+            List.exists
+              (fun c ->
+                String.equal (String.lowercase_ascii seg)
+                  (String.lowercase_ascii c))
+              cases
+      in
+      let has_params_context =
+        (* params <name> : <dotted>.<member> ; *)
         let rec go = function
           | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon :: rest ->
               let rec dotted = function
                 | Ep_lex.K_ident _ :: Ep_lex.K_dot :: tail -> dotted tail
                 | Ep_lex.K_ident seg :: Ep_lex.K_semi :: _ ->
-                    String.equal
-                      (String.lowercase_ascii seg)
-                      "scriptcontext"
+                    is_context_member seg
                 | _ -> false
               in
               dotted rest || go rest
@@ -52,7 +74,7 @@ let is_locked_surface (src : string) : bool =
         in
         go kinds
       in
-      (* A cast naming a known purpose type: [as ….<X>Script]. *)
+      (* A cast naming a purpose case: [as ….<Case>]. *)
       let has_known_purpose_cast =
         let rec dotted_last = function
           | Ep_lex.K_ident seg :: Ep_lex.K_dot :: tail -> (
@@ -65,8 +87,7 @@ let is_locked_surface (src : string) : bool =
         let rec go = function
           | Ep_lex.K_as :: rest -> (
               match dotted_last rest with
-              | Some seg when Ep_units.purpose_of_type_name seg <> None ->
-                  true
+              | Some seg when is_purpose_case seg -> true
               | _ -> go rest)
           | _ :: rest -> go rest
           | [] -> false
@@ -94,7 +115,7 @@ let is_locked_surface (src : string) : bool =
       let has_with = List.mem Ep_lex.K_with kinds in
       let legacy_markers = has_oldtype || has_purpose || has_with in
       let locked_or_named =
-        has_uses && has_params_scriptcontext
+        has_uses && has_params_context
         && (as_count >= 2 || has_known_purpose_cast)
         && not legacy_markers
       in
@@ -103,8 +124,7 @@ let is_locked_surface (src : string) : bool =
         && not legacy_markers
       in
       let r2 =
-        has_uses && has_params_scriptcontext && as_count = 0
-        && not legacy_markers
+        has_uses && has_params_context && as_count = 0 && not legacy_markers
       in
       locked_or_named || r1 || r2)
 
@@ -139,6 +159,35 @@ let internal_diagnostic where message : Diag.t =
 
 (* --- Pipeline. --- *)
 
+(* Predicate names for routine expansion: the resolved context
+   unit's routines when uses resolve, else the embedded routines. The
+   checker re-validates every call against the schema. *)
+let expansion_predicates ?unit_dir (prog : Ep_syntax.program) : string list =
+  let embedded () =
+    match Ep_units.load_embedded_plutus_v3 () with
+    | Error _ -> []
+    | Ok env -> Ep_units.routine_names env
+  in
+  match prog.Ep_syntax.params with
+  | None -> embedded ()
+  | Some (_, ptype) -> (
+      match ptype.Ep_syntax.segments with
+      | [] -> embedded ()
+      | head :: _ -> (
+          match Ep_units.resolve_uses ?unit_dir prog.Ep_syntax.uses with
+          | Error _ -> embedded ()
+          | Ok envs -> (
+              match
+                List.find_opt
+                  (fun (n, _) ->
+                    String.equal
+                      (String.lowercase_ascii n)
+                      (String.lowercase_ascii head))
+                  envs
+              with
+              | None -> embedded ()
+              | Some (_, env) -> Ep_units.routine_names env)))
+
 let parse_and_check ~filename (src : string) :
     (Ep_check.checked, Diag.t list) result =
   match Ep_lex.tokenize ~file:filename src with
@@ -147,10 +196,11 @@ let parse_and_check ~filename (src : string) :
       match Ep_parse.parse_program_tokens ~file:filename tokens with
       | Error e -> Error [ diagnostic_of_parse e ]
       | Ok prog -> (
-          match Ep_routine.expand prog with
+          let unit_dir = unit_dir_of_filename filename in
+          let predicates = expansion_predicates ?unit_dir prog in
+          match Ep_routine.expand ~predicates prog with
           | Error e -> Error [ diagnostic_of_routine e ]
           | Ok prog -> (
-              let unit_dir = unit_dir_of_filename filename in
               match Ep_check.check_program ?unit_dir prog with
               | Error e -> Error [ diagnostic_of_check e ]
               | Ok checked -> Ok checked)))
@@ -205,7 +255,7 @@ let compile_source ?config
               language_version;
               purpose =
                 Option.map
-                  (fun (p, _) -> Ep_units.kernel_purpose p)
+                  (fun (p, _, _) -> Ep_units.kernel_purpose p)
                   checked.Ep_check.purpose_gate;
               source_map_locs = None;
             }

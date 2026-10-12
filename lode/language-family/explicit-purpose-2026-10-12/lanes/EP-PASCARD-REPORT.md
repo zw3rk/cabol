@@ -2,9 +2,9 @@
 
 Status: IN PROGRESS
 - Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
-- M4 s0-s4b1 done: 24 M4 tests (7 red shadows); ep_prim +
-  ep_schema land (unused); swap pin red.
-- Next: s4-b2 checker rewire; s5 parameterized lower.
+- M4 s0-s4b2 done: 24 M4 tests (1 red: swap); names resolve
+  from the unit; gates carry schema tags; neighbors + pc03 green.
+- Next: s5 parameterized lower (option/ref/ctx/tx/interval).
 
 ## M1 — locked fixture compiles, real casts
 
@@ -90,9 +90,10 @@ gives no unit text); kept in ep_parse.parse_unit + the .pasunit file.
 ## Changed assertions
 
 test_qr: fail-closed -> compiles (M1 flip). test_pc03 re-pinned M1
-+M3 (new private units move wrapper CRC; signatures unchanged). M2
-rewrites: r2 verdicts -> E008; subrange R2 -> locked; E2319 test ->
-gating test. No language test weakened.
++M3+M4 (new private units move wrapper CRC; signatures unchanged).
+M2 rewrites: r2 verdicts -> E008; subrange R2 -> locked; E2319 test
+-> gating test. M4 keeps the StartsAfter alias as a unit routine.
+No language test weakened.
 
 ## Commands
 
