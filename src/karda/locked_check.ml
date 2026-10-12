@@ -1147,6 +1147,40 @@ let check_program ~(dir : string) (prog : program) : checked_program =
   in
   let noun = decl.Locked_lib.cnoun in
   let combinator_name = comb_name in
+  (* M4: the SI shape and subject rule come from the declaration's subject
+     clause (the lib parser validated both against nominal types). *)
+  let (cp_si_tag, cp_si_arity, cp_subject) =
+    match kind with
+    | KNoPurpose | KAnyPurpose -> (0, 0, SSelf)
+    | KSpending | KRewarding | KMinting | KCertifying | KVoting | KProposing -> (
+        match decl.Locked_lib.csubject with
+        | None -> assert false (* subjects are required for named purposes *)
+        | Some Locked_lib.SSelf -> (0, 0, SSelf)
+        | Some (Locked_lib.SField { sitype; sifield; just }) -> (
+            match !current_lib with
+            | None -> assert false
+            | Some lib -> (
+                match
+                  List.find_opt
+                    (fun (t : Locked_lib.typedef) -> t.Locked_lib.tname = sitype)
+                    lib.Locked_lib.ltypes
+                with
+                | None -> assert false
+                | Some td -> (
+                    match td.Locked_lib.ttag with
+                    | None -> assert false
+                    | Some tag ->
+                        let rec index_of i = function
+                          | [] -> assert false
+                          | (fname, _) :: rest ->
+                              if fname = sifield then i
+                              else index_of (i + 1) rest
+                        in
+                        let idx = index_of 0 td.Locked_lib.tfields in
+                        ( tag,
+                          List.length td.Locked_lib.tfields,
+                          (if just then SJustField idx else SField idx) )))))
+  in
   (* R1/R2 declare no datum type; the named combinators resolve theirs
      through the imported module (KRD-14). *)
   let (ctor_fields, ctor_name, cp_tag, cp_arity, cp_declared) =
@@ -1366,9 +1400,14 @@ let check_program ~(dir : string) (prog : program) : checked_program =
          "the export symbol `%s` names no binding in this artifact (KRD-05)"
          sym_name);
   { cp_kind = kind;
+    cp_combinator = comb_name;
+    cp_noun = noun;
     cp_declared;
     cp_tag;
     cp_arity;
+    cp_si_tag;
+    cp_si_arity;
+    cp_subject;
     cp_stmts = stmts;
     cp_final = final;
     cp_policy_span = policy.lspan;

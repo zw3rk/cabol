@@ -1158,6 +1158,109 @@ let test_combinator_shape_refusals _ =
     ~contains:"takes the policy alone"
     "c:PlutusV3.validator[VestingDatumV1.VestingDatum;logic];"
 
+(* ------------------------------------------------------------------ *)
+(* Step 3e: the decoder follows the combinator declaration        *)
+(* ------------------------------------------------------------------ *)
+
+let rewarding_policy ~label body =
+  artifacts_of ~label
+    (compile_auto ~path:(label ^ ".karda")
+       ("imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;cred]\n" ^ "  "
+      ^ body ^ "\n" ^ "  1b\n" ^ " };\n"
+      ^ "c:PlutusV3.rewardingValidator[VestingDatumV1.VestingDatum;logic];\n"
+      ^ "PlutusV3.exportValidator[`c;c];\n"))
+
+let test_rewarding_si_arity_unified _ =
+  (* The generic decoder checks the rewarding SI arity (1) like every
+     other purpose: a 2-field Constr-2 SI rejects even with a matching
+     credential. Intended verdict change (no suite covered it). *)
+  let label = "reward-arity" in
+  let arts = rewarding_policy ~label "require[\"x\";cred`deadline>=1500];" in
+  let cred =
+    M.constr 0 [ M.fb M.pkh_a; M.i 2000 ]
+  in
+  let base = M.context_of_purpose Cabol_kernel.Script_context.Rewarding in
+  let txinfo =
+    match base with
+    | U.Constr (_, [ tx; _; _ ]) -> tx
+    | _ -> assert_failure "not a context"
+  in
+  let ctx_of_si si =
+    U.Constr (Z.of_int P.ScriptContext.constr_tag, [ txinfo; M.i 0; si ])
+  in
+  assert_accept ~label arts
+    (ctx_of_si (M.constr P.ScriptInfo.rewarding_tag [ cred ]));
+  assert_reject ~label:(label ^ "-arity-2") arts
+    (ctx_of_si (M.constr P.ScriptInfo.rewarding_tag [ cred; M.i 0 ]))
+
+let test_subject_drives_decode _ =
+  (* A sibling spending combinator reading field 0 (the TxOutRef) as its
+     subject: the same context yields different datum fields than the
+     shipped spendingValidator, proving the subject clause drives. *)
+  with_temp_dir (fun dir ->
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        (Locked_lib_text.plutus_v3
+       ^ "combinator refSpend[spending; datum; 2; SpendingScript.txOutRef];\n"
+       ^ "refSpend:{[datumType;userFunc]\n" ^ "  userFunc[]\n" ^ " };\n");
+      let path = Filename.concat dir "refspend.karda" in
+      let src bound =
+        "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n"
+        ^ "  require[\"x\";datum`deadline>=" ^ bound ^ "];\n" ^ "  1b\n"
+        ^ " };\n" ^ "c:PlutusV3.refSpend[VestingDatumV1.VestingDatum;logic];\n"
+        ^ "PlutusV3.exportValidator[`c;c];\n"
+      in
+      (* The TxOutRef is Constr 0 ["in_tx"; 0]: field 1 (the output
+         index 0) reads as `deadline`. *)
+      let ctx =
+        M.context_of_purpose
+          ~datum:(Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+          ~signatories:[ M.fb M.pkh_a ] ~lower:(M.Finite 2000)
+          Cabol_kernel.Script_context.Spending
+      in
+      let arts0 = artifacts_of ~label:"refspend-0" (compile_auto ~path (src "0")) in
+      assert_accept ~label:"refspend-0" arts0 ctx;
+      let arts1 = artifacts_of ~label:"refspend-1" (compile_auto ~path (src "1")) in
+      assert_reject ~label:"refspend-1" arts1 ctx)
+
+let test_si_tag_drives_decode _ =
+  (* A sibling retagging SpendingScript to 9: spending programs reject
+     the tag-1 spending shape, proving the SI tag comes from the decl. *)
+  with_temp_dir (fun dir ->
+      let lines = String.split_on_char '\n' Locked_lib_text.plutus_v3 in
+      let buf = Buffer.create (String.length Locked_lib_text.plutus_v3) in
+      let rec emit = function
+        | [] -> ()
+        | line :: rest when line = "SpendingScript:PlutusV3.constrType[" -> (
+            Buffer.add_string buf line;
+            Buffer.add_char buf '\n';
+            (match rest with
+             | tag_line :: rest2 ->
+                 assert_equal ~msg:"retag: tag line" "  1;" tag_line;
+                 Buffer.add_string buf "  9;\n";
+                 emit rest2
+             | [] -> assert_failure "retag: truncated"))
+        | line :: rest ->
+            Buffer.add_string buf line;
+            Buffer.add_char buf '\n';
+            emit rest
+      in
+      emit lines;
+      write_file (Filename.concat dir "PlutusV3.karda") (Buffer.contents buf);
+      let path = Filename.concat dir "retag.karda" in
+      let src =
+        "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n"
+        ^ "  require[\"x\";datum`deadline>=1500];\n" ^ "  1b\n" ^ " };\n"
+        ^ "c:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;logic];\n"
+        ^ "PlutusV3.exportValidator[`c;c];\n"
+      in
+      let arts = artifacts_of ~label:"retag" (compile_auto ~path src) in
+      assert_reject ~label:"retag" arts
+        (M.context_of_purpose
+           ~datum:(Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+           ~signatories:[ M.fb M.pkh_a ] ~lower:(M.Finite 2000)
+           Cabol_kernel.Script_context.Spending))
+
 let suite =
   "ep-karda-m4"
   >::: [ "fixture-accepts-wellformed" >:: test_fixture_accepts_wellformed;
@@ -1211,6 +1314,9 @@ let suite =
          "unknown-combinator" >:: test_unknown_combinator;
          "custom-combinator-end-to-end" >:: test_custom_combinator_end_to_end;
          "dropped-combinator-refuses" >:: test_dropped_combinator_refuses;
-         "combinator-shape-refusals" >:: test_combinator_shape_refusals ]
+         "combinator-shape-refusals" >:: test_combinator_shape_refusals;
+         "rewarding-si-arity-unified" >:: test_rewarding_si_arity_unified;
+         "subject-drives-decode" >:: test_subject_drives_decode;
+         "si-tag-drives-decode" >:: test_si_tag_drives_decode ]
 
 let _ = run_test_tt_main suite

@@ -64,7 +64,10 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
       (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
          (H.bind_primop C.PFstPair [ C.TVar closure_pair ] closure_tag
             (H.bind_primop
-               C.PEq [ C.TVar closure_tag; C.TValue (C.VInt 1) ] closed
+               C.PEq
+                 [ C.TVar closure_tag;
+                   C.TValue (C.VInt Locked_prim.data_true_tag) ]
+                 closed
                (C.TIf (C.TVar closed,
                   C.TContApp (k_eff, [ C.TVar raw ]),
                   H.bind_primop
@@ -840,7 +843,10 @@ and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
               "karda locked surface: the spent output's payment credential \
                is not a script credential" ),
         C.TPrimApp
-          ( C.PEq, [ C.TVar cred_tag; C.TValue (C.VInt 1) ], k_tag ))
+          ( C.PEq,
+            [ C.TVar cred_tag;
+              C.TValue (C.VInt Locked_prim.credential_script_tag) ],
+            k_tag ))
     in
     let cred_fields =
       H.bind_primop C.PFstPair [ C.TVar cred_pair ] cred_tag tag_test

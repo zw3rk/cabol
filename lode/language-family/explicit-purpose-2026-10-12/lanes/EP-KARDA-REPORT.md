@@ -1,8 +1,8 @@
 ## Progress
 Status: IN PROGRESS
-- Done: baseline; M1-M3; M4-step0/1/2; M4-step3a-d (M4 51 tests OK; 7 route + M1/M2/M3 green).
-- In work: M4-step3e generic decoder from SI nominals, delete six decoders.
-- Next: full suite; baseline diff; sizes; DONE.
+- Done: baseline; M1-M3; M4-step0/1/2; M4-step3a-e (M4 54 tests OK; 7 route + M1/M2/M3 green).
+- In work: M4-final: full lane suite; baseline diff; UPLC sizes.
+- Next: DONE.
 
 ## Baseline (base 5fe1d6bcd, branch family/ep-karda)
 - Full per-file list: test/karda/ep_karda_baseline.txt (155 files x check+compile; the two commands agree everywhere).
@@ -43,6 +43,7 @@ Status: IN PROGRESS
 - Step3b: cast[T;x] to datum-module + explicit-field lib nominals (arity-only/opaque refused); nominal key reads incl. nested + helpers; R2 keys from ScriptContext decl (sibling rename moves them); ctx shape counts into Locked_prim. No verdict changes.
 - Step3c: TxInfo views resolve via lib view decls + Locked_prim registry (aliases work; unimplemented views refuse; mint availability declared, arg syntax stays grammar; bare [mint;asset] now E2827 not E2801). TTx=TxInfo link stays one literal. No verdict changes.
 - Step3d: parser combinator table deleted (generic PlutusV3.name[...] + lookahead); checker resolves via decls (purpose/noun/arity/subject); custom spending combinator E2E. kind_noun/is_named_kind deleted. Changed (WO-mandated): r1-no-datum-type E2801->E2830; 3 diag-*-parser pins E2801 8-name->E2830 decl wording. No verdict changes.
+- Step3e: six decoders deleted, one decl-driven decode_subject; kind_name deleted. Grep-proof: Plutus_v3 only in Locked_prim; closure/credential tags + ctx counts moved in. Verdict change (intended unification): 2-field Constr-2 rewarding SI now rejects (was: field-0 read, extras ignored).
 
 ## Diagnostic codes (new range KARD-E29xx)
 - KARD-E2900 R1 arity; KARD-E2901 R2 arity; KARD-E2902 context path; KARD-E2903 unnarrowed scriptInfo; KARD-E2904 checked-value misuse; KARD-E2905 call misuse; KARD-E2906 library shape. KARD-E2829 retired.

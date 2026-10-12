@@ -28,6 +28,12 @@ module Schema = P
 let script_context_field_count = 3
 let txinfo_field_count = 16
 
+(** Data-encoding tags the views compare (V3 Data Bools are Constr 0/1;
+    the payment credential is Constr 0 for a pubkey hash, Constr 1 for a
+    script hash). *)
+let data_true_tag = 1
+let credential_script_tag = 1
+
 (** View prims: TxInfo views lower through these, keyed by the
     library-declared dotted name (the view declaration's [vprim], after
     alias resolution). The checker reaches a view's lowering only through

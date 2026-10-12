@@ -170,16 +170,6 @@ type kind =
   | KNoPurpose  (* M1 R1: validator[f], f takes no parameters *)
   | KAnyPurpose (* M1 R2: anyValidator[f], f takes the raw context *)
 
-let kind_name = function
-  | KSpending -> "spendingValidator"
-  | KRewarding -> "rewardingValidator"
-  | KMinting -> "mintingValidator"
-  | KCertifying -> "certifyingValidator"
-  | KVoting -> "votingValidator"
-  | KProposing -> "proposingValidator"
-  | KNoPurpose -> "validator"
-  | KAnyPurpose -> "anyValidator"
-
 type combinator = {
   cbind : string;             (* binding name *)
   ccomb : string * S.span;    (* the spelled PlutusV3 combinator name *)
@@ -366,11 +356,23 @@ type checked_stmt =
   | CBind of string * lexpr * ty
   | CExpr of lexpr * S.span (* M2: a bare expression statement *)
 
+(** M4: which cell of the ScriptInfo the decoder checks against the
+    declared record — from the combinator declaration's subject clause. *)
+type subject =
+  | SSelf                    (* the ScriptInfo's own shape (minting law) *)
+  | SField of int            (* the subject cell at this SI field index *)
+  | SJustField of int        (* the required-Just subject at this SI index *)
+
 type checked_program = {
   cp_kind : kind;            (* the purpose the combinator fixed *)
+  cp_combinator : string;    (* the spelled combinator name *)
+  cp_noun : string;          (* the declared subject noun *)
   cp_declared : string;      (* "Module.Type" as the artifact spells it *)
   cp_tag : int;
   cp_arity : int;
+  cp_si_tag : int;           (* the declared SI Constr tag (named only) *)
+  cp_si_arity : int;         (* the declared SI field count (named only) *)
+  cp_subject : subject;      (* the subject cell rule (named only) *)
   cp_stmts : checked_stmt list;
   cp_final : lexpr option;   (* the Boolean result expression *)
   cp_policy_span : S.span;
