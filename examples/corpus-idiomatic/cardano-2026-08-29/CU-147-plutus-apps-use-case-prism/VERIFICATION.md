@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.clog:134:45-134:45: invalid character '['
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("CBL-30(3) default datum relocation rejected: it would re-pick the auth...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape / dead-consumer / machinery); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.

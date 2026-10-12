@@ -49,3 +49,7 @@
 ## R1 K3 provenance
 
 - CU-153-plutus-apps-use-case-uniswap.karda: combinator datum reference retargeted UniswapDatumV1.UniswapDatum -> UniswapDatumV1.uniswap_pool (the module declares the source's own two-constructor sum uniswap_factory/uniswap_pool; the Pool record is the arm the spending face's dispatched rows read); policy reads no datum field, net relation unchanged (0b fail-closed); datum-module paragraph updated; karda check now exits 0 (was KARD-E2830 at line 268).
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("Validator parameters usCoin/c plus the own script hash relocated to CB...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape / dead-consumer / machinery); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
