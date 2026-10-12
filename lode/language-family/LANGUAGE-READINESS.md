@@ -1,5 +1,19 @@
 # Language readiness matrix (living)
 
+> **RESIDUAL-CLOSURE R4-P0+P1 (2026-10-13, landed):** script
+> parameterization shipped end-to-end — the substrate core (compile-time
+> sidecar application, hash-after-apply, the shared SUB-PARAM-1 law) plus
+> sanctioned spellings in ALL FIVE languages (CBL-41 SCRIPT-PARAMETERS
+> section; PAS-26 typed params header; ABA-35 PARAMETER section; KRD-29
+> backtick block; CLG-28 param facts + canonical PARAM). The R4-P1 review
+> wave caught two real defects in the cabol lane (cross-parse table
+> contamination; write-guard holes) — both fixed and round-2-verified.
+> Sweep 770/770 HOLD. Remaining: R4-P2 re-expression (148
+> direct-beneficiary rows), P3 CC-0238 posture, the other census classes
+> (list traversal, mint-field views, map ops, reference inputs,
+> positional I/O, bytestring), RC corpus closure, final gate.
+
+
 > **RESIDUAL-CLOSURE R3 COMPLETE (2026-10-12):** ALL FOUR remaining
 > purposes — MINTING, CERTIFYING, VOTING, PROPOSING — are sanctioned +
 > implemented in ALL FIVE languages (goal §0.3 closed). Register tails:
