@@ -46,7 +46,7 @@ reviewer who wrote into this file in parallel; the unmerged 242-line text is `pa
   integer operand forms (`:166-213`). No locals, no boolean operators, no `if`, no functions.
 - `canonical_v2.ml` (2,381) picks **one** whole-program lowering (`:2187-2371`): `Validity_upper` (645) → `Gov_boundary` (888) →
   `Reward_cred` (871) → `Output_datum` (863) → `Value_predicates` (1,945) → `v2_teaching_core.ml` (1,002) → admitted family
-  shapes (`:1744-1976`). Mixing two lanes is refused `PASC-P5-E025`. Total `src/pascard`: 32,043 lines in 65 files.
+  shapes (`:1744-1976`). Mixing two lanes is refused `PASC-P5-E025`. Total `src/pascard`: 32,043 lines in 63 files.
 - **Well-typed, refused today** (`pascard-out/`, `p2/`): the fixture; `r2_timelock` (locked, literal bound) `PASC-E2001`;
   `locked_userfn` (Pascal `function`) `PASC-E2001`; `i_canon_if` (`if SignedBy(..) then accept else reject`) `PASC-P5-E012`;
   `fn_menhir_ctx` (a helper function beside a context read) `PC-LOWER`; the design's own LD-P2 type section and LD-P3 constant
@@ -80,13 +80,13 @@ reviewer who wrote into this file in parallel; the unmerged 242-line text is `pa
   (`PASC-P5-E013`); `use_teaching_route` `:1717-1731`. The default again at `value_predicates.ml:1748-1754` (re-exported by
   `validity_upper.ml:189`, `reward_cred.ml:289`, `gov_boundary.ml:330`; used by `output_datum.ml:774`) and
   `v2_teaching_core.ml:328-332`. Fixed spending gates: `value_predicates.ml:1880-1887`, `output_datum.ml:804-809`,
-  `validity_upper.ml:579-584`, and 15 `Guard_spending` sites in `canonical_v2.ml` and `family_fc_residual.ml`. A written
+  `validity_upper.ml:579-584`, and 14 `Guard_spending` sites (11 in `canonical_v2.ml`, 3 in `family_fc_residual.ml`). A written
   non-spending purpose with `accept` gives a gated residual (probe `purpose voting`: 1,080 bytes, tag test against 4).
 - **`WO-EP-PASCARD.md` at this HEAD:** `canonical_v2.ml:1722-1729` for the default is stale (now inside `use_teaching_route`);
   use `:1717-1776`. `route_capability.ml:37-61`, `product_compile.ml:575-618`, `parser.mly:1784-1802` (`PASC-E2330`): correct.
   - "52 files": reproduced (corpus 34, `examples/family` 10, `examples/pascard` top level 7, the fixture 1). The 25/19/8 split
     is not reproduced; by regexp the 34 corpus files are about 20 datum, 7 context only, 7 nothing.
-  - Missing: the seven other default sites above. Wrong premise: "gates on the inferred purpose, as today" (the cast gates nothing).
+  - Missing: the five other default sites above and the fixed gates. Wrong premise: "gates on the inferred purpose, as today" (the cast gates nothing).
     Item 5 keeps `PASC-E2330`, whose `None` arm (`parser.mly:1794-1802`) refuses a mint view with no purpose line: against item 2.
 - **`DECISION.md` samples:** the R2 TimeLock sample does not parse (`PASC-E2001`: the second operand must be a dotted name). The
   R1 sample, marked "new", already compiles to `(lam ctx_0 (con unit ()))`.
