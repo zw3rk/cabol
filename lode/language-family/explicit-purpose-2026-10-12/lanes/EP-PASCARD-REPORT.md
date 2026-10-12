@@ -408,3 +408,53 @@ route" and the test "dispatch: older surface with uses keeps its route
 (same UPLC)", which compiles CU-001 with and without `uses PlutusV3;` and
 compares the UPLC text. `test/pascard/dune` gained the CU-001 file as a
 dependency of that stanza (the glob does not reach it).
+
+## Deletion verified (controller: Claude Opus 5.5, 2026-10-13, at `a53d50d19`)
+
+The user approved the deletion on 2026-10-13 after a comparison of the two
+spellings: on the old route the cast was not fully checked (7 of 13
+malformed datum and reference shapes accepted). Result: the clause is done;
+milestone 4 is complete. All 29 commits on `02e4005a3` are signed; the
+worktree is clean. Not merged.
+
+Checked by the controller (not taken from the section above):
+
+- All 277 tracked `*.pascard` sources, compiler before the deletion
+  (`287036620`) against the compiler at this head: check exit, compile exit,
+  first diagnostic code and UPLC digest are identical for every row
+  (140 compile, 137 fail both).
+- Locked fixture: 177,547 bytes, digest `497e9ed8045c6f5c`, unchanged. A
+  program with a Pascal-style record in the file compiles to the same digest.
+- The retired spelling: `parse`, `check` and `compile` exit 1 with
+  `PASC-EP-E002` at the `type` keyword (5:1); the text names both
+  replacements.
+- `src/pascard/parser.mly`: 3,846 to 3,331 lines; no state-machine name is
+  left in `parser.mly`, `ast.ml` or `lower.ml`.
+- Lane test command, run by the controller: exit 1, 68 suites OK, 2 FAILED
+  (`flagship-envelope:5`, `threshold-v2:15`, both predate the lane),
+  1,208 tests.
+- Test changes: every rejection test stays, re-pinned to the new compiler's
+  code and location. One assertion is removed: "the old route accepts these
+  four malformed contexts"; that route is gone, and the half that says the
+  new compiler rejects them stays.
+
+Finding D-1 (found by a controller probe, fixed above): the first version
+of the deletion sent every source with a `uses` line to the new compiler,
+so an older-surface program with a `uses` line went from compiling to a
+refusal. After the fix, 11 probe programs (four corpus programs with and
+without an added `uses` line, and three header variants) give the same exit
+code, digest and first diagnostic as before the deletion.
+
+For the user:
+
+- Two constructors left the installed OCaml interface of `Pascard.Ast`
+  (`Cardano_signed_by_datum_ref`, `Cardano_validity_datum_ref`). Only the
+  deleted grammar built them; nothing else in the repository names them.
+  The interface digest pin moved for that reason.
+- On the older surface a `uses` line is still parsed and ignored, as before
+  the lane.
+- `pascard eval` and `pascard cost` do not serve the locked fixture (`eval`
+  prints `Failure("error term")`, `cost` fails). Both behave the same
+  before and after the deletion.
+- Size and cost of the new compiler against the deleted route:
+  `DEBT-EP-PASCARD-COST` in `lode/DEBT.md` (requested by the user).
