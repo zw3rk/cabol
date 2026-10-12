@@ -9,6 +9,9 @@ type compile_options = {
   source_map : bool;
   flagship : flagship option;
   native : native option;
+  (** R4-P1 (CLG-28): the deployment sidecar path ([--params FILE]).
+      Parameter values come ONLY from this file (SUB-PARAM-1). *)
+  params_sidecar : string option;
 }
 
 type compile_artifact = {
@@ -61,7 +64,29 @@ val parse_compile_args : string list -> (compile_options, string) result
 val compile_flagship : input_file:string -> flagship -> (compile_artifact, string) result
 val compile_bounded_auth : input_file:string -> (compile_artifact, string) result
 val compile_bounded_auth_structured :
-  input_file:string -> (compile_artifact, compile_failure) result
+  params_sidecar:string option ->
+  input_file:string ->
+  (compile_artifact, compile_failure) result
+(** [compile_bounded_auth_structured ~input_file] compiles through the
+    default route (bounded-auth, then family ports / the general surface).
+    [~params_sidecar] (R4-P1, CLG-28) binds the deployment sidecar against
+    the source's declared [PARAM name/1.] binders (SUB-PARAM-1: values come
+    only from the sidecar; unknown/missing/out-of-order names, count
+    mismatches and non-Data values are final located [BE-PARAM-*]
+    refusals). A program that declares no parameters refuses a non-empty
+    sidecar; a program that declares parameters and gets no sidecar
+    compiles to the declared-unvalued AUDIT form (not deployable) —
+    [declared_param_names] tells the caller when to print that audit
+    warning. *)
+
+(** The canonical [PARAM name/1.] declarations of a source, in declaration
+    order (R4-P1, CLG-28). Empty for programs the canonical grammar cannot
+    parse. *)
+val declared_param_names : string -> string list
+
+val read_file : string -> (string, string) result
+(** Read a file whole ([Error message] on IO failure). Shared by the CLI
+    audit-warning check and the sidecar reader. *)
 
 (** Exact public compile route.  [output_file] is the generated-file identity
     retained by the Source Map v3 artifact. *)
