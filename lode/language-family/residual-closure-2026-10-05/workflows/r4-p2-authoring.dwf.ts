@@ -51,7 +51,7 @@ function promptFor(lane: LaneSpec): string {
     `2. ${CAMP}/work-orders/${lane.wo} — your work order: mission, the dossier SS1 derivation method + SS4 R4-P2 mandate, the protection law (recorded-gap rows re-expressible; accepted rows bullet-sharpening only), the dispositions contract, method constraints, ACL, definition of done.`,
     `3. The R1/R2 lane reports and register rows your WO names (its Ground truth list; sections/<lang>.md is controller-owned — propose, never edit).`,
     ``,
-    `Discipline: root-cause first (quote the refusing code path file:line in your report); value-level tests for any lowered form (concrete-case semantics through the compiler, never structural smoke); located diagnostics for new refusals; serialized builds (DUNE_CACHE=enabled direnv exec . dune build -j 1; dune test -j 1); the full-suite failure-set gate vs ${CAMP}/base-test-failures.txt (17 signatures, no NEW, one rerun discriminates flakes — use --force, cached green runs mask breaks); the fixture pin check before and after (bytes AND five route exits unchanged); the language route sweep (0 REGRESS); small well-described commits (no attribution trailers, never push); the report at ${CAMP}/lanes/${lane.id}-REPORT.md committed on your branch with the REGISTER PROPOSAL (no coverage rows are owned this wave — a dispositions file is N/A).`,
+    `Discipline: root-cause first (quote the refusing code path file:line in your report); value-level tests for any lowered form (concrete-case semantics through the compiler, never structural smoke); located diagnostics for new refusals; serialized builds (DUNE_CACHE=enabled direnv exec . dune build -j 1; dune test -j 1); the full-suite failure-set gate vs ${CAMP}/base-test-failures.txt (17 signatures, no NEW, one rerun discriminates flakes — use --force, cached green runs mask breaks); the fixture pin check before and after (bytes AND five route exits unchanged); the language route sweep (0 REGRESS); small well-described commits (no attribution trailers, never push); the report at ${CAMP}/lanes/${lane.id}-REPORT.md committed on your branch with the REGISTER PROPOSAL + the dispositions JSON per your WO’s contract (this wave owns coverage rows — the controller flips the ledger scripted from your dispositions).`,
     ``,
     `Honesty law: if the gate cannot close inside your ACL, a forced flip (accepting an artifact whose parameter is genuinely identity, or whose shape does not parameterize), a byte change to an accepted row artifact, or a weakened gate never is; an honest refreshed gap note is finished work. Expect an independent GLM-5.3 review of your diff.`,
     ``,
@@ -59,7 +59,7 @@ function promptFor(lane: LaneSpec): string {
   ].join("\n");
 }
 
-artifact.board("r4p1-lanes", {
+artifact.board("r4p2-lanes", {
   title: "R4-P2 lanes",
   key: "lane",
   status: "status",
@@ -94,7 +94,7 @@ for (const lane of LANES) {
   }
   if (head.stdout.trim() !== base.stdout.trim()) {
     return {
-      conclusion: `Aborted before dispatch: worktree for lane ${lane.id} is not at the controller HEAD (lane ${head.stdout.trim().slice(0, 12)} vs controller ${base.stdout.trim().slice(0, 12)}) — fork the R4-P2 worktrees from the current controller HEAD (which includes the R4-P1 work orders) before dispatching.`,
+      conclusion: `Aborted before dispatch: worktree for lane ${lane.id} is not at the controller HEAD (lane ${head.stdout.trim().slice(0, 12)} vs controller ${base.stdout.trim().slice(0, 12)}) — fork the R4-P2 worktrees from the current controller HEAD (which includes the R4-P2 work orders) before dispatching.`,
       lanes: [], verified: [], notCovered: ["no lanes were dispatched"],
     };
   }
@@ -106,7 +106,7 @@ phase("Run the five re-expression lanes in parallel");
 
 const settled = await Promise.allSettled(
   LANES.map(async (lane) => {
-    report({ lane: lane.id, status: "working", summary: lane.mission, commits: 0, outcome: "" }, "r4p1-lanes");
+    report({ lane: lane.id, status: "working", summary: lane.mission, commits: 0, outcome: "" }, "r4p2-lanes");
     const result = await agent(`${lane.id} re-expression lane worker`, {
       system:
         "You are an expert OCaml compiler engineer implementing one corpus re-expression lane in an isolated worktree. " +
@@ -122,13 +122,13 @@ const settled = await Promise.allSettled(
     const laneCommits = count.exitCode === 0 ? parseInt(count.stdout.trim(), 10) || 0 : 0;
     report(
       { lane: lane.id, status: result.status, summary: result.summary, commits: laneCommits, outcome: result.outcome },
-      "r4p1-lanes",
+      "r4p2-lanes",
     );
     return { result, laneCommits, tipEvidence: tip.stdout.trim() };
   }),
 );
 
-phase("Verify controller-repo integrity and publish the R4-P1 batch summary");
+phase("Verify controller-repo integrity and publish the R4-P2 batch summary");
 
 const ctrlStatusAfter = await world.run("git", ["-C", CTRL, "status", "--porcelain"]);
 const ctrlUntouched =
@@ -150,7 +150,7 @@ const outcomes = settled.map((s, i) => {
 const done = outcomes.filter((o) => o.status === "done").length;
 
 await artifact.markdown(
-  "r4p1-summary",
+  "r4p2-summary",
   [
     `# R4-P2 authoring batch — ${done}/${LANES.length} lanes done`,
     "",
@@ -161,7 +161,7 @@ await artifact.markdown(
     "",
     `Per-lane reports: \`${CAMP}/lanes/\` on each branch. Reviews (GLM-5.3, fresh context) dispatch separately before any merge.`,
   ].join("\n"),
-  { title: "R4-P2 authoring batch summary", description: "Five Flash re-expression lanes driving the parameterization direct-beneficiary rows to terminal states on the landed spellings.
+  { title: "R4-P2 authoring batch summary", description: "Five Flash re-expression lanes driving the parameterization direct-beneficiary rows to terminal states on the landed spellings.",
   },
 );
 

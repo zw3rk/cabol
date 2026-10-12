@@ -18,7 +18,7 @@ Re-express adabasic's parameterization direct-beneficiary rows:
    LIMITATIONS.md bullets, take the sub-shape-(a) bullets whose homes are
    placeholder/instantiation/parametric-hash (the 148 class, NOT the
    datum-relocated 130, NOT identity-literal-blocked rows, NOT (b)/(c));
-   record the per-unit list in your report SS1 before editing.
+   record the per-unit list in your report SS1 before editing. Ledger reality: 0 recorded-gap rows in adabasic — if 0, item 3 (LIMITATIONS sharpening) IS the whole lane and that is a successful outcome.
 2. PER ROW (recorded-gap rows only are re-expressible per the R1 protection
    law): rewrite the artifact to declare parameters per the spelling and
    supply a deployment sidecar JSON next to it where the source's shape is
