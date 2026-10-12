@@ -107,23 +107,6 @@ let test_dispatch_fixture_is_locked _test_ctxt =
 
 let legacy_sources =
   [
-    ( "in-file type keeps the Menhir route",
-      {|program LockedDeclared;
-uses PlutusV3, VestingDatumV1;
-plutus v3;
-params ctx: PlutusV3.ScriptContext;
-type VestingDatum record beneficiary:PubKeyHash deadline:Integer
-var
-  SpendScript: PlutusV3.SpendingScript;
-  ClaimDatum: VestingDatumV1.VestingDatum;
-begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  ClaimDatum :=
-    SpendScript.Datum as VestingDatumV1.VestingDatum;
-  accept
-end.
-|} );
     (* P-4: the single-cast source formerly listed here is now the
        locked surface (test_dispatch_single_cast_locked). *)
     ("canonical route has no uses", {|program SharedSigner;
@@ -379,6 +362,32 @@ begin
 end.
 |}
 
+(* The retired one-line record spelling stays on the locked compiler,
+   which refuses it at the [type] keyword (E002, line 5 col 1). *)
+let test_dispatch_retired_record_spelling_refused _test_ctxt =
+  let src =
+    {|program LockedDeclared;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type VestingDatum record beneficiary:PubKeyHash deadline:Integer
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+  accept
+end.
+|}
+  in
+  assert_bool "retired spelling routes to the locked compiler"
+    (Ep_compile.is_locked_surface src);
+  assert_check_error_at ~label:"retired record spelling" ~code:"PASC-EP-E002"
+    ~line:5 ~col:1 src
+
 (* P-4: one cast that names no purpose is still the locked surface; the
    datum read needs the purpose cast. *)
 let test_dispatch_single_cast_locked _test_ctxt =
@@ -555,6 +564,8 @@ let () =
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
           "check: StartsAfter refused (P-1)" >:: test_check_starts_after_refused;
+          "dispatch: retired record spelling refused"
+          >:: test_dispatch_retired_record_spelling_refused;
           "dispatch: single cast is locked (P-4)"
           >:: test_dispatch_single_cast_locked;
            "units: embedded matches lib file"

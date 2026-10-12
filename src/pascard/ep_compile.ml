@@ -1,15 +1,14 @@
-(* EP-PASCARD — locked-surface compiler entry (M2).
+(* EP-PASCARD — locked-surface compiler entry.
 
    [is_locked_surface] is the dispatch predicate. The new compiler owns
-   three shapes (all without an old-spelling [type] section, [purpose]
-   line or [with…as…do] narrowing, which stay legacy): the locked/named
-   program ([uses] units, [params … : ….ScriptContext] and entry casts —
-   two, or one naming a known purpose); R1 ([plutus vN], no params, no
-   uses, no casts); and R2 ([uses] plus [params … : ….ScriptContext]
-   with no casts. Every other source keeps its route.
-   [check_source]/[compile_source] run the new lexer/parser/checker/
-   lowering; parse stays with the Menhir owner so [pascard parse]
-   output is unchanged. *)
+   every source that has a [uses] clause or the locked header
+   [params <name>: <Module>.<Type>;], whatever else the file holds: a
+   source the compiler cannot take (the retired one-line record
+   spelling, a wrong header) gets a located diagnostic from it. It also
+   owns R1 ([plutus vN], no params, no uses, no casts, no old-spelling
+   [type] section, [purpose] line or [with…as…do]). Every other source
+   keeps its route. [check_source]/[compile_source]/[parse_source] run
+   the new lexer/parser/checker/lowering. *)
 
 module Diag = Cabol_backend.Diagnostic
 module B = Cabol_backend
@@ -22,8 +21,9 @@ let language_version = "0.1.0-rc1"
 let is_locked_surface (src : string) : bool =
   match Ep_lex.tokenize ~file:"<dispatch>" src with
   | Error _ -> false
-  | Ok tokens -> (
+  | Ok tokens ->
       let kinds = List.map (fun (t : Ep_lex.token) -> t.kind) tokens in
+      (* [uses <Module>] *)
       let has_uses =
         let rec go = function
           | Ep_lex.K_uses :: Ep_lex.K_ident _ :: _ -> true
@@ -32,45 +32,28 @@ let is_locked_surface (src : string) : bool =
         in
         go kinds
       in
-      let has_params = List.mem Ep_lex.K_params kinds in
-      let has_plutus = List.mem Ep_lex.K_plutus kinds in
-      (* M4: dispatch reads the embedded schema. The params member must
-         name the embedded context record and a purpose cast must name
-         one of its cases; the checker re-validates against the
-         resolved (possibly shadowed) unit. File shadows keep these
-         names (shadows vary numbers), so dispatch never misroutes
-         them. *)
-      let embedded = Ep_units.embedded_context_names () in
-      let is_context_member seg =
-        match embedded with
-        | None -> false
-        | Some (ctx, _) ->
-            String.equal (String.lowercase_ascii seg)
-              (String.lowercase_ascii ctx)
-      in
-      let has_params_context =
-        (* params <name> : <dotted>.<member> ; *)
+      (* The locked spellings, wherever they stand: a module-qualified
+         binding [<name> : <Module> . <Type> ;] (the params line and the
+         typed var section), a cast to a qualified type [as <Module> .
+         <Type>], and the two-operand require
+         [require ( <Name> ( <a> . <b> ... , ]. *)
+      let has_locked_header =
         let rec go = function
-          | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon :: rest ->
-              let rec dotted = function
-                | Ep_lex.K_ident _ :: Ep_lex.K_dot :: tail -> dotted tail
-                | Ep_lex.K_ident seg :: Ep_lex.K_semi :: _ ->
-                    is_context_member seg
-                | _ -> false
-              in
-              dotted rest || go rest
+          | Ep_lex.K_ident _ :: Ep_lex.K_colon :: Ep_lex.K_ident _
+            :: Ep_lex.K_dot :: Ep_lex.K_ident _ :: Ep_lex.K_semi :: _ ->
+              true
+          | Ep_lex.K_as :: Ep_lex.K_ident _ :: Ep_lex.K_dot :: _ -> true
+          | Ep_lex.K_require :: Ep_lex.K_lparen :: Ep_lex.K_ident _
+            :: Ep_lex.K_lparen :: Ep_lex.K_ident _ :: Ep_lex.K_dot :: _ ->
+              true
           | _ :: rest -> go rest
           | [] -> false
         in
         go kinds
       in
-      let as_count =
-        List.fold_left
-          (fun n k -> if k = Ep_lex.K_as then n + 1 else n)
-          0 kinds
-      in
-      (* An old-spelling type section ([type X record…], no [=]) stays
-         legacy; the LD-P2 spelling ([type X = …]) routes new. *)
+      (* R1 has no params, uses or casts and none of the old-spelling
+         markers: a [type X] section without [=], a [purpose] line or
+         [with…as…do] narrowing. *)
       let has_oldtype =
         let rec go = function
           | Ep_lex.K_type :: Ep_lex.K_ident _ :: Ep_lex.K_eq :: rest ->
@@ -81,21 +64,19 @@ let is_locked_surface (src : string) : bool =
         in
         go kinds
       in
-      let has_purpose = List.mem Ep_lex.K_purpose kinds in
-      let has_with = List.mem Ep_lex.K_with kinds in
-      let legacy_markers = has_oldtype || has_purpose || has_with in
-      (* P-4: [uses] plus a context [params] with no legacy marker is the
-         locked surface whatever the number of casts; the checker
-         refuses a datum read that lacks its purpose cast. *)
-      let locked_or_named =
-        has_uses && has_params_context
-        && not legacy_markers
+      let legacy_markers =
+        has_oldtype
+        || List.mem Ep_lex.K_purpose kinds
+        || List.mem Ep_lex.K_with kinds
       in
       let r1 =
-        has_plutus && (not has_params) && (not has_uses) && as_count = 0
+        List.mem Ep_lex.K_plutus kinds
+        && (not (List.mem Ep_lex.K_params kinds))
+        && (not has_uses)
+        && (not (List.mem Ep_lex.K_as kinds))
         && not legacy_markers
       in
-      locked_or_named || r1)
+      has_locked_header || has_uses || r1
 
 (* --- Diagnostics. --- *)
 

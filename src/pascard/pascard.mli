@@ -149,28 +149,6 @@ module Ast : sig
         col_start : int;
         col_end : int;
       }
-    | Cardano_signed_by_datum_ref of {
-        record : string;
-        field : string;
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-      }
-        (** QR route-landing: locked-surface signer leg reading [field] of a
-            module-imported datum record ([uses] clause + [as] downcast). No
-            in-file record, no positional index — parses, and lowering
-            refuses it fail-closed. *)
-    | Cardano_validity_datum_ref of {
-        record : string;
-        field : string;
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-      }
-        (** QR route-landing validity twin of
-            [Cardano_signed_by_datum_ref]. *)
     | Cardano_signed_by_redeemer
         (** The required signer is the bound redeemer
             ([redeemer <name>: bytes]), decoded at run time, instead of a

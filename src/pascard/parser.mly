@@ -80,18 +80,6 @@ type param_spec =
   | Bare_param of string
   | Typed_datum of string * string
   | Script_param of script_param
-  | Locked_param of {
-      lp_name : string;
-          (** The context parameter name ([ctx] in the locked fixture). *)
-      lp_type : string;
-          (** The module-qualified type as written
-              (["PlutusV3.ScriptContext"]). *)
-      lp_start_p : Lexing.position;
-      lp_end_p : Lexing.position;
-    }
-        (** QR route-landing: the locked surface's dotted typed context
-            binding, parsed with its trailing [;]. Its own surface — never
-            the narrowing or script-argument record machinery. *)
 
 type hdr =
   | HParams of param_spec list * Lexing.position * Lexing.position
@@ -104,9 +92,6 @@ type hdr =
       * Lexing.position
   | HPlutus of Ast.target_version * Lexing.position * Lexing.position
       (** [plutus v1|v2|v3] plus its span. *)
-  | HUses of string list * Lexing.position * Lexing.position
-      (** QR route-landing: [uses <Module>, …;] — provenance module names,
-          validated for nonemptiness and duplicates; carried no further. *)
   | HRedeemer of redeemer_decl * Lexing.position * Lexing.position
   | HSchema of schema_decl * Lexing.position * Lexing.position
   | HType of type_decl
@@ -321,339 +306,6 @@ let plutus_version_of ~start_p ~end_p ~(word : string) : Ast.target_version =
       script_fail ~start_p ~end_p "PASC-E2301"
         (Printf.sprintf "unknown Plutus version %S (expected v1, v2, or v3)"
            other)
-
-(* -------------------------------------------------------------------------- *)
-(* QR route-landing (gap-closure 2026-10-03) — the locked FC01 surface.       *)
-(*                                                                            *)
-(* The locked fixture (test/family/locked_fc01/family_vesting_claim.pascard)  *)
-(* spells a header trio (uses modules; plutus vN with a trailing ';'; a       *)
-(* dotted typed context 'params ctx: <Mod>.ScriptContext;'), a typed [var]    *)
-(* section, [x := y.Sel as Mod.Type;] downcast assignments, and parenthesized *)
-(* two-operand requires [require(SignedBy(ctx.TxInfo, v.field));] /           *)
-(* [require(StartsAtOrAfter(ctx.TxInfo.Validity, v.field));]. Every form is   *)
-(* gated on the locked params line (this state) — no other surface sets it,   *)
-(* so acceptance is per-form additive: programs without the locked spellings  *)
-(* behave exactly as before. PASC-E2320/E2321 are this surface's codes.       *)
-(* -------------------------------------------------------------------------- *)
-
-(** What a locked [var] binding currently means. [Lock_declared_only]: typed
-    by the var section, not yet bound by an assignment. *)
-type locked_var_kind =
-  | Lock_declared_only
-  | Lock_spending_var
-  | Lock_datum_var
-
-(** The locked surface of the program being parsed, set by [apply_headers]
-    from the locked params line and consulted by the locked var/assignment/
-    require productions. Field type: the module-qualified type as written. *)
-type locked_surface = {
-  lock_ctx : string;
-  lock_ctx_start_p : Lexing.position;
-  lock_ctx_end_p : Lexing.position;
-  lock_vars : (string * string * locked_var_kind) list ref;
-  lock_spending_var : string option ref;
-  lock_datum_var : string option ref;
-  lock_datum_record : string option ref;
-      (** Last segment of the datum var's [as] type — the record name field
-          reads resolve against. *)
-}
-
-let current_locked : locked_surface option ref = ref None
-
-let locked_fail ~start_p ~end_p code msg =
-  Parse_diag.raise_at ~code ~message:msg ~start_p ~end_p ()
-
-let qualified_last_segment (qualified : string) : string =
-  match String.rindex_opt qualified '.' with
-  | Some i -> String.sub qualified (i + 1) (String.length qualified - i - 1)
-  | None -> qualified
-
-(** First duplicated element (by [String.equal]), if any. *)
-let find_string_dup (xs : string list) : string option =
-  let rec go seen = function
-    | [] -> None
-    | x :: rest ->
-        if List.exists (String.equal x) seen then Some x else go (x :: seen) rest
-  in
-  go [] xs
-
-(** Register a [var x: Mod.Type;] binding on the locked surface. *)
-let locked_register_var ~start_p ~end_p ~(names : string list)
-    ~(qualified_type : string) : unit =
-  match !current_locked with
-  | None ->
-      locked_fail ~start_p ~end_p "PASC-E2321"
-        (Printf.sprintf
-           "a typed var binding (%s: %s) belongs to the locked surface: \
-            declare 'params ctx: <Module>.ScriptContext;' first"
-           (String.concat ", " names)
-           qualified_type)
-  | Some locked -> (
-      let dup =
-        List.find_opt
-          (fun (name, _, _) -> List.exists (String.equal name) names)
-          !(locked.lock_vars)
-      in
-      match dup with
-      | Some (name, _, _) ->
-          locked_fail ~start_p ~end_p "PASC-E2321"
-            (Printf.sprintf "duplicate locked var binding %S" name)
-      | None ->
-          locked.lock_vars :=
-            List.fold_left
-              (fun acc name -> (name, qualified_type, Lock_declared_only) :: acc)
-              !(locked.lock_vars) names)
-
-(** The declared locked var row for [name], located on failure. *)
-let locked_var_of ~start_p ~end_p ~(name : string) :
-    string * locked_var_kind =
-  match !current_locked with
-  | None ->
-      locked_fail ~start_p ~end_p "PASC-E2321"
-        (Printf.sprintf
-           "%S is a locked-surface binding, but this program has no locked \
-            'params ctx: <Module>.ScriptContext;' line" name)
-  | Some locked -> (
-      match
-        List.find_opt (fun (n, _, _) -> String.equal n name) !(locked.lock_vars)
-      with
-      | Some (_, qualified_type, kind) -> (qualified_type, kind)
-      | None ->
-          locked_fail ~start_p ~end_p "PASC-E2321"
-            (Printf.sprintf
-               "%S is not a declared var binding (declared: %s)" name
-               (String.concat ", "
-                  (List.map (fun (n, _, _) -> n) !(locked.lock_vars)))))
-
-(** [target := subject.selector as Mod.Type;] — the locked downcast
-    assignment. The first assignment binds the spending script from the
-    context (selector ScriptInfo); the second binds the datum from the
-    spending script (selector Datum) and names the datum record. *)
-let locked_assignment ~start_p ~end_p ~(target : string) ~(subject : string)
-    ~(selector : string) ~(as_type : string) : unit =
-  let declared_type, kind = locked_var_of ~start_p ~end_p ~name:target in
-  if not (String.equal (canon declared_type) (canon as_type)) then
-    locked_fail ~start_p ~end_p "PASC-E2321"
-      (Printf.sprintf
-         "%s := … as %s does not match the declared var type %s" target
-         as_type declared_type)
-  else
-    match !current_locked with
-    | None -> assert false (* locked_var_of already refused *)
-    | Some locked -> (
-        match kind with
-        | Lock_datum_var ->
-            locked_fail ~start_p ~end_p "PASC-E2321"
-              (Printf.sprintf
-                 "%s is already bound to the datum; the locked surface binds \
-                  exactly the spending script and the datum" target)
-        | _ when !(locked.lock_datum_var) <> None ->
-            locked_fail ~start_p ~end_p "PASC-E2321"
-              (Printf.sprintf
-                 "the locked surface binds exactly two vars (the spending \
-                  script, then the datum); %s is a third binding" target)
-        | _ -> (
-            let canon_selector = canon selector in
-            match (!(locked.lock_spending_var), canon_selector) with
-            | None, "scriptinfo" ->
-                if not (String.equal subject locked.lock_ctx) then
-                  locked_fail ~start_p ~end_p "PASC-E2321"
-                    (Printf.sprintf
-                       "the spending script narrows the context: %s is not \
-                        the context parameter (bound as %S by the params line)"
-                       subject locked.lock_ctx)
-                else begin
-                  locked.lock_spending_var := Some target;
-                  locked.lock_vars :=
-                    List.map
-                      (fun (n, t, k) ->
-                        if String.equal n target then (n, t, Lock_spending_var)
-                        else (n, t, k))
-                      !(locked.lock_vars)
-                end
-            | None, _ ->
-                locked_fail ~start_p ~end_p "PASC-E2321"
-                  (Printf.sprintf
-                     "the first locked assignment narrows the context's \
-                      ScriptInfo: %s.%s is not a locked form (expected \
-                      %s.ScriptInfo as %s)" subject selector
-                     locked.lock_ctx declared_type)
-            | Some spending, "datum" ->
-                if not (String.equal subject spending) then
-                  locked_fail ~start_p ~end_p "PASC-E2321"
-                    (Printf.sprintf
-                       "the datum narrows the spending script: %s is not the \
-                        bound spending script (%s)" subject spending)
-                else begin
-                  locked.lock_datum_var := Some target;
-                  locked.lock_datum_record :=
-                    Some (qualified_last_segment as_type);
-                  locked.lock_vars :=
-                    List.map
-                      (fun (n, t, k) ->
-                        if String.equal n target then (n, t, Lock_datum_var)
-                        else (n, t, k))
-                      !(locked.lock_vars)
-                end
-            | Some spending, _ ->
-                locked_fail ~start_p ~end_p "PASC-E2321"
-                  (Printf.sprintf
-                     "the second locked assignment narrows the spending \
-                      script's Datum: %s.%s is not a locked form (expected \
-                      %s.Datum as <Module>.<Record>)" subject selector
-                     spending)))
-
-(** One operand of a locked two-operand require, with its span. *)
-type locked_operand = {
-  lo_root : string;
-  lo_sel : string;
-  lo_sel2 : string option;
-      (** [Some validity] for the three-segment [ctx.TxInfo.Validity]. *)
-  lo_start_p : Lexing.position;
-  lo_end_p : Lexing.position;
-}
-
-(** Build the statement for [require(Name(op1, op2));] on the locked surface:
-    SignedBy(ctx.TxInfo, datum.field) and the StartsAtOrAfter validity twin.
-    A field read resolves its positional index against an in-file declared
-    record; a record imported through [uses] has no in-file layout, so the
-    read parses into the fail-closed [_ref] predicate instead of guessing an
-    index. *)
-let locked_require_stmt ~start_p ~end_p ~(name : string)
-    ~(a1 : locked_operand) ~(a2 : locked_operand) : Ast.stmt =
-  let locked =
-    match !current_locked with
-    | Some locked -> locked
-    | None ->
-        locked_fail ~start_p ~end_p "PASC-E2321"
-          "the parenthesized two-operand require belongs to the locked \
-           surface: declare 'params ctx: <Module>.ScriptContext;' first"
-  in
-  let ctx_tx_operand (op : locked_operand) : unit =
-    if not (String.equal op.lo_root locked.lock_ctx) then
-      locked_fail ~start_p:op.lo_start_p ~end_p:op.lo_end_p "PASC-E2321"
-        (Printf.sprintf
-           "%S is not the context parameter (bound as %S by the params line)"
-           op.lo_root locked.lock_ctx)
-    else if not (String.equal (canon op.lo_sel) "txinfo") then
-      locked_fail ~start_p:op.lo_start_p ~end_p:op.lo_end_p "PASC-E2321"
-        (Printf.sprintf
-           "%s.%s is not a locked context operand (expected %s.TxInfo)"
-           op.lo_root op.lo_sel locked.lock_ctx)
-    else
-      match op.lo_sel2 with
-      | None -> ()
-      | Some sel2 ->
-          if not (String.equal (canon sel2) "validity") then
-            locked_fail ~start_p:op.lo_start_p ~end_p:op.lo_end_p
-              "PASC-E2321"
-              (Printf.sprintf
-                 "%s.%s.%s is not a locked context operand (expected \
-                  %s.TxInfo.Validity)" op.lo_root op.lo_sel sel2
-                 locked.lock_ctx)
-  in
-  let field_element (accepts : string) (op : locked_operand) :
-      datum_field_element =
-    if op.lo_sel2 <> None then
-      locked_fail ~start_p:op.lo_start_p ~end_p:op.lo_end_p "PASC-E2321"
-        (Printf.sprintf
-           "%s.%s.%s is not a datum field read (expected <datum>.<field>)"
-           op.lo_root op.lo_sel (Option.value op.lo_sel2 ~default:""))
-    else
-      let datum_var =
-            match !(locked.lock_datum_var) with
-            | Some v -> v
-            | None ->
-                locked_fail ~start_p:op.lo_start_p ~end_p:op.lo_end_p
-                  "PASC-E2321"
-                  (Printf.sprintf
-                     "%s.%s reads the datum before the locked assignment \
-                      bound one (bind the datum first: <spending>.Datum as \
-                      <Module>.<Record>)" op.lo_root op.lo_sel)
-          in
-          if not (String.equal op.lo_root datum_var) then
-            locked_fail ~start_p:op.lo_start_p ~end_p:op.lo_end_p
-              "PASC-E2321"
-              (Printf.sprintf
-                 "%S is not the datum binding (bound as %S by the locked \
-                  assignment)" op.lo_root datum_var);
-          if accepts = "Context.Tx.SignedBy" then Datum_field_bytes
-          else Datum_field_int
-  in
-  let field_use_loc (op : locked_operand) : string * int * int * int =
-    let f_start = op.lo_start_p in
-    let f_end = op.lo_end_p in
-    let col p = p.Lexing.pos_cnum - p.Lexing.pos_bol + 1 in
-    let filename =
-      if String.trim f_start.Lexing.pos_fname = "" then "<input>"
-      else f_start.Lexing.pos_fname
-    in
-    (filename, f_start.Lexing.pos_lnum, col f_start, col f_end)
-  in
-  let resolve_field ~(accepts : string) ~(element : datum_field_element)
-      (op : locked_operand) : Ast.cardano_predicate =
-    let record =
-      match !(locked.lock_datum_record) with
-      | Some r -> r
-      | None -> assert false (* the datum var is bound before a field read *)
-    in
-    let declared =
-      List.find_opt
-        (function
-          | Ast.Record { name; _ } -> String.equal name record
-          | Enum _ | Variant _ | Subrange _ -> false)
-        !current_types
-    in
-    let filename, line, col_start, col_end = field_use_loc op in
-    match declared with
-    | Some (Ast.Record { fields; _ }) ->
-        let index =
-          script_datum_field_index ~start_p:op.lo_start_p ~end_p:op.lo_end_p
-            ~field:op.lo_sel ~element ~accepts ~fields ~record
-        in
-        if element = Datum_field_bytes then
-          Ast.Cardano_signed_by_datum_record
-            { field = op.lo_sel; index; record; filename; line; col_start;
-              col_end }
-        else
-          Ast.Cardano_validity_datum_record
-            { field = op.lo_sel; index; record; filename; line; col_start;
-              col_end }
-    | _ ->
-        (* Module-imported record: no in-file layout, no honest index —
-           parse-accepted, fail-closed at lowering. *)
-        if element = Datum_field_bytes then
-          Ast.Cardano_signed_by_datum_ref
-            { record; field = op.lo_sel; filename; line; col_start; col_end }
-        else
-          Ast.Cardano_validity_datum_ref
-            { record; field = op.lo_sel; filename; line; col_start; col_end }
-  in
-  let predicate =
-    match canon name with
-    | "signedby" ->
-        ctx_tx_operand a1;
-        let element = field_element "Context.Tx.SignedBy" a2 in
-        resolve_field ~accepts:"Context.Tx.SignedBy" ~element a2
-    | "startsatorafter" ->
-        if a1.lo_sel2 = None then
-          locked_fail ~start_p:a1.lo_start_p ~end_p:a1.lo_end_p "PASC-E2321"
-            (Printf.sprintf
-               "the locked validity leg reads the interval: \
-                StartsAtOrAfter(%s.TxInfo.Validity, <datum>.<field>)"
-               locked.lock_ctx);
-        ctx_tx_operand a1;
-        let element = field_element "Context.Validity.StartsAtOrAfter" a2 in
-        resolve_field ~accepts:"Context.Validity.StartsAtOrAfter" ~element a2
-    | other ->
-        locked_fail ~start_p ~end_p "PASC-E2321"
-          (Printf.sprintf
-             "unknown locked require %S (the locked forms are \
-              SignedBy(%s.TxInfo, <datum>.<field>) and \
-              StartsAtOrAfter(%s.TxInfo.Validity, <datum>.<field>))"
-             other locked.lock_ctx locked.lock_ctx)
-  in
-  Ast.Require_cardano predicate
 
 (* -------------------------------------------------------------------------- *)
 (* WO 2026-08-20 m8 — the narrowing surface: one argument, paths from it,     *)
@@ -1162,7 +814,6 @@ let apply_headers (hs : hdr list) : header_prep =
   current_datum := None;
   current_script_record := None;
   current_narrow_surface := None;
-  current_locked := None;
   narrow_script_count := 0;
   narrow_redeemer_count := 0;
   narrow_purpose := None;
@@ -1189,14 +840,6 @@ let apply_headers (hs : hdr list) : header_prep =
           plutus_seen := true;
           Parse_type_meta.set_plutus_loc ~start_p ~end_p;
           target := Some v
-      | HUses (_, _, _) ->
-          (* QR route-landing: the uses clause is provenance only — the
-             module names are validated (nonempty, unduplicated) at the
-             header production and carried no further. The ledger ABIs the
-             names denote are not compiled in, which is exactly why locked
-             datum reads against module-imported records stay fail-closed
-             at lowering. *)
-          ()
       | HRedeemer (r, start_p, end_p) ->
           if !redeemer_seen then
             script_fail ~start_p ~end_p "PC-PARSE" "duplicate redeemer line";
@@ -1232,7 +875,7 @@ let apply_headers (hs : hdr list) : header_prep =
      List.filter_map
        (function
          | Typed_datum (name, typ) -> Some (name, typ)
-         | Bare_param _ | Script_param _ | Locked_param _ -> None)
+         | Bare_param _ | Script_param _ -> None)
        !params
    with
   | [] -> ()
@@ -1252,60 +895,6 @@ let apply_headers (hs : hdr list) : header_prep =
             (Printf.sprintf
                "params %s: %S is not a declared record type (expected 'type %s                 record field:Type …')"
                name typ typ)));
-  (* QR route-landing: the locked surface's dotted typed context binding.
-     Its own shell — exactly one binding on the line, the type's last
-     segment canonically ScriptContext, a declared plutus target, and (when
-     a purpose line exists) the Spending purpose, since the locked body
-     reads the spending datum. Never the narrowing or record surface. *)
-  (match
-     List.filter_map
-       (function
-         | Locked_param { lp_name; lp_type; lp_start_p; lp_end_p } ->
-             Some (lp_name, lp_type, lp_start_p, lp_end_p)
-         | Bare_param _ | Typed_datum _ | Script_param _ -> None)
-       !params
-  with
-  | [] -> ()
-  | (lp_name, lp_type, lp_start_p, lp_end_p) :: _ ->
-      if List.length !params > 1 then
-        script_fail ~start_p:lp_start_p ~end_p:lp_end_p "PASC-E2311"
-          (Printf.sprintf
-             "the locked params line is exactly '%s: %s;' — no other params \
-              items may share it"
-             lp_name lp_type)
-      else if
-        not (is_script_context_type (qualified_last_segment lp_type))
-      then
-        script_fail ~start_p:lp_start_p ~end_p:lp_end_p "PASC-E2321"
-          (Printf.sprintf
-             "params %s: %S is not a script-context binding (the locked form \
-              is 'params %s: <Module>.ScriptContext;')"
-             lp_name lp_type lp_name)
-      else if !target = None then
-        script_fail ~start_p:lp_start_p ~end_p:lp_end_p "PASC-E2321"
-          (Printf.sprintf
-             "the locked surface requires a declared era: add a \
-              'plutus v1|v2|v3' line before binding %s" lp_name)
-      else (
-        (match !purpose with
-        | Some p when p <> Cabol_kernel.Script_context.Spending ->
-            script_fail ~start_p:lp_start_p ~end_p:lp_end_p "PASC-E2303"
-              (Printf.sprintf
-                 "the locked surface reads the spending datum, but the \
-                  declared purpose is %s"
-                 (Cabol_kernel.Script_context.purpose_to_string p))
-        | _ -> ());
-        current_locked :=
-          Some
-            {
-              lock_ctx = lp_name;
-              lock_ctx_start_p = lp_start_p;
-              lock_ctx_end_p = lp_end_p;
-              lock_vars = ref [];
-              lock_spending_var = ref None;
-              lock_datum_var = ref None;
-              lock_datum_record = ref None;
-            }));
   (* Script-argument record surface. The params line is exactly one
      [Name: ScriptContext (of <Record>)?] binding; the redeemer line states
      bind-or-ignore; the datum may be named only under a spending purpose
@@ -1506,15 +1095,14 @@ let apply_headers (hs : hdr list) : header_prep =
     List.filter_map
       (function
         | Bare_param id -> Some id
-        | Typed_datum _ | Script_param _ | Locked_param _ -> None)
+        | Typed_datum _ | Script_param _ -> None)
         !params
   in
   let bare_params =
-    match (!current_narrow_surface, !current_script_record, !current_locked) with
-    | Some ns, _, _ -> [ ns.nv_ctx ]
-    | None, Some sr, _ -> [ sr.sr_ctx_name ]
-    | None, None, Some locked -> [ locked.lock_ctx ]
-    | None, None, None -> bare_params
+    match (!current_narrow_surface, !current_script_record) with
+    | Some ns, _ -> [ ns.nv_ctx ]
+    | None, Some sr -> [ sr.sr_ctx_name ]
+    | None, None -> bare_params
   in
   let legacy_redeemer_tag =
     match (!redeemer_decl, !current_script_record) with
@@ -1764,10 +1352,8 @@ let ident_operand_cardano ~context_start ~context_end ~start_p ~end_p ~(context 
     era shell (PAS-17 shell 4). On the script-argument record surface the
     legs do not compose (the record plan carries datum/redeemer operand
     reads only), so the view refuses located here instead of dying in an
-    unlocated plan error. The locked and narrowing surfaces never reach
-    this — their purpose laws refuse first (locked: Spending-only;
-    narrowing: no purpose line, so the None arm of the purpose gate
-    fires). *)
+    unlocated plan error. The narrowing surface never reaches this —
+    it has no purpose line, so the None arm of the purpose gate fires. *)
 let mint_view_surface_gate ~start_p ~end_p : unit =
   match !current_script_record with
   | Some sr ->
@@ -2454,16 +2040,6 @@ var_decl:
     {
       (* Qualify Ast.* — redeemer_tag also has Int/Bool constructors. *)
       match t with
-      | `Locked (m, ty) ->
-          (* QR route-landing: the locked surface's typed var section
-             (fixture:6-8). Pure parse-time registration — the bindings have
-             no runtime presence (the locked assignments are parse-time
-             narrowings; the predicates read the context directly), so no
-             Bind items are emitted and the scalar integer/boolean path
-             below is untouched. *)
-          locked_register_var ~start_p:$startpos ~end_p:$endpos ~names:ids
-            ~qualified_type:(m ^ "." ^ ty);
-          []
       | `Integer -> List.map (fun n -> Bind (n, Ast.Int 0)) ids
       | `Boolean -> List.map (fun n -> Bind (n, Ast.Bool false)) ids
     }
@@ -2472,11 +2048,6 @@ var_decl:
 var_type:
   | INTEGER_KW { `Integer }
   | BOOLEAN_KW { `Boolean }
-  (** QR route-landing: a module-qualified type ([PlutusV3.SpendingScript]).
-      Only the locked surface's [params ctx: <Module>.ScriptContext;] opens
-      this form; a dotted var type without the locked params line is a
-      located error ([locked_register_var]). *)
-  | m = IDENT DOT t = IDENT { `Locked (m, t) }
   ;
 
 (** Wirth declarations may have a trailing separator before [begin]. Keep
@@ -2485,26 +2056,6 @@ var_type:
 wirth_var_decl_opt:
   | { [] }
   | VAR_KW d = var_decl rest = wirth_var_decl_tail { d @ rest }
-  (** QR route-landing: the locked surface spells the var section
-      Pascal-style, [var] alone on its line with one [name: Type;] binding
-      per line (fixture:6-8). Each locked var line carries its mandatory
-      [;] and NEWLINE inside the production, so — unlike the inline form's
-      [wirth_var_decl_tail] — no separator ambiguity is added to the
-      grammar (the conflict count stays at the baseline). A var line
-      without the trailing [;], a blank line inside the block, and the
-      block directly followed by anything but [begin] (modulo separators)
-      stay rejected. *)
-  | VAR_KW NEWLINE d = locked_var_line rest = locked_var_lines { d @ rest }
-  ;
-
-(** One locked var-section line: [name, …: Type;] + NEWLINE. *)
-locked_var_line:
-  | d = var_decl SEMI NEWLINE { d }
-  ;
-
-locked_var_lines:
-  | { [] }
-  | d = locked_var_line rest = locked_var_lines { d @ rest }
   ;
 
 wirth_var_decl_tail:
@@ -2692,30 +2243,10 @@ header:
     { HParams (ps, $startpos, $endpos) }
   | PLUTUS v = plutus_version
     { HPlutus (v, $startpos, $endpos) }
-  (** QR route-landing: the locked surface terminates the era clause with a
-      [;] (fixture:3). The plain newline form above is untouched; a program
-      that parsed before parses identically. *)
+  (** The era clause may end with a [;]; the newline form above is
+      unchanged. *)
   | PLUTUS v = plutus_version SEMI
     { HPlutus (v, $startpos, $endpos) }
-  (** QR route-landing: [uses <Module>, <Module>;] — the locked header's
-      provenance clause (fixture:2). Deliberately IDENT-led rather than a
-      new reserved word: [uses] stays a legal identifier in expression
-      position on every existing surface. A leading IDENT that is not
-      [uses] is a located unknown-header error. *)
-  | id = IDENT names = separated_nonempty_list(COMMA, IDENT) SEMI
-    { if not (String.equal (canon id) "uses") then
-        script_fail ~start_p:$startpos(id) ~end_p:$endpos "PASC-E2320"
-          (Printf.sprintf
-             "unknown header %S (the IDENT-led header form is the locked \
-              surface's 'uses <Module>, …;')" id)
-      else
-        let modules = names in
-        (match find_string_dup modules with
-        | Some m ->
-            script_fail ~start_p:$startpos(id) ~end_p:$endpos "PASC-E2320"
-              (Printf.sprintf "duplicate uses module %S" m)
-        | None -> ());
-        HUses (modules, $startpos, $endpos) }
   | PURPOSE p = purpose_tok {
       (* R3 mint wave: recorded eagerly so body mint-view requires can gate
          on the declared purpose during the scan (the sanctioned shells
@@ -2836,17 +2367,6 @@ param_spec:
         Script_param
           { sp_name = id; sp_typ = typ; sp_datum_record = Some record_name;
             sp_start_p = $startpos(id); sp_end_p = $endpos(record_name) } }
-  (** QR route-landing: the locked surface's dotted typed context binding
-      with its trailing [;] (fixture:4, 'params ctx: PlutusV3.ScriptContext;').
-      The [;] is part of the production: the SEMI-separated [param_specs]
-      list cannot take an optional trailing separator without an S/R
-      conflict against the legacy multi-item form, and the dotted type makes
-      the shape unambiguous (a plain 'ctx: ScriptContext' never had a
-      trailing-[;] form — rejected stays rejected). *)
-  | id = IDENT COLON mod_ = IDENT DOT typ = IDENT SEMI
-    { Locked_param
-        { lp_name = id; lp_type = mod_ ^ "." ^ typ;
-          lp_start_p = $startpos(id); lp_end_p = $endpos(typ) } }
   ;
 
 (** [plutus v1|v2|v3] — the source states its compilation target. *)
@@ -3003,25 +2523,6 @@ semi_body_item:
   | CONST id = IDENT EQ e = wirth_expr { Bind (id, e) }
   | item = body_item { item }
   | id = IDENT ASSIGN e = wirth_expr { Bind (id, e) }
-  (** QR route-landing: the locked surface's downcast assignment
-      (fixture:11-12,14-15): [x := y.Sel as Mod.Type;]. Shape-gated — no
-      general dotted-expression grammar is added. The fixture breaks the
-      line after [:=], so the RHS may carry exactly one NEWLINE (the
-      second production); elsewhere the shape is single-line. The target
-      var is registered/validated by [locked_assignment]; the emitted Bind
-      carries the always-true Cardano placeholder, which
-      [rewrite_cardano_bools] substitutes away in [post_resolve], so the
-      lowered body is the clean require sequence — the locked vars have
-      exactly zero runtime presence, matching the var section's parse-time
-      registration. *)
-  | id = IDENT ASSIGN subject = IDENT DOT sel = IDENT AS m = IDENT DOT t = IDENT
-    { locked_assignment ~start_p:$startpos(id) ~end_p:$endpos(t) ~target:id
-        ~subject ~selector:sel ~as_type:(m ^ "." ^ t);
-      Bind (id, Ast.Cardano Ast.Cardano_always_accept) }
-  | id = IDENT ASSIGN NEWLINE subject = IDENT DOT sel = IDENT AS m = IDENT DOT t = IDENT
-    { locked_assignment ~start_p:$startpos(id) ~end_p:$endpos(t) ~target:id
-        ~subject ~selector:sel ~as_type:(m ^ "." ^ t);
-      Bind (id, Ast.Cardano Ast.Cardano_always_accept) }
   ;
 
 (** Block function body: ≥1 items (lets + full [stmt], so nested if/case).
@@ -3566,17 +3067,6 @@ stmt:
   | REJECT LPAREN msg = STRING RPAREN { Reject msg }
   | CALL f = IDENT args = call_args { Call_stmt (f, args) }
   | REQUIRE LPAREN e = wirth_expr RPAREN { Require (e, "require") }
-  (** QR route-landing: the locked surface's parenthesized two-operand
-      requires (fixture:17-18):
-      [require(SignedBy(ctx.TxInfo, <datum>.<field>));] and
-      [require(StartsAtOrAfter(ctx.TxInfo.Validity, <datum>.<field>));].
-      Shape-gated and state-checked in [locked_require_stmt]; the one-token
-      lookahead never confuses this with [require(<wirth_expr>)], because a
-      dotted read is not part of [wirth_primary] — only this production
-      shifts DOT here. *)
-  | REQUIRE LPAREN name = IDENT LPAREN a1 = locked_operand COMMA
-      a2 = locked_operand RPAREN RPAREN
-    { locked_require_stmt ~start_p:$startpos ~end_p:$endpos ~name ~a1 ~a2 }
   | r = require_chain { r }
   | IF c = wirth_expr THEN opt_sep th = stmt ELSE opt_sep el = stmt
     { If (c, th, el) }
@@ -3737,25 +3227,6 @@ with_claim:
 narrow_operand:
   | id = IDENT { id }
   | REDEEMER { "redeemer" }
-  ;
-
-(** QR route-landing: one operand of a locked two-operand require — the
-    context reads [ctx.TxInfo] / [ctx.TxInfo.Validity], the datum field read
-    [<datum>.<field>]. The two-segment shapes are distinguished
-    semantically, in [locked_require_stmt], by whether the root is the
-    context parameter or the bound datum var; the grammar only carries the
-    token shapes. *)
-locked_operand:
-  | root = IDENT DOT sel = IDENT
-    {
-      { lo_root = root; lo_sel = sel; lo_sel2 = None;
-        lo_start_p = $startpos(root); lo_end_p = $endpos(sel) }
-    }
-  | root = IDENT DOT mid = IDENT DOT sel2 = IDENT
-    {
-      { lo_root = root; lo_sel = mid; lo_sel2 = Some sel2;
-        lo_start_p = $startpos(root); lo_end_p = $endpos(sel2) }
-    }
   ;
 
 (** W6-012: [pat : stmt] arms for [case … of … end], separated by [;]/nl.

@@ -1,5 +1,5 @@
 
-** Conflict (shift/reduce) in state 459.
+** Conflict (shift/reduce) in state 482.
 ** Token involved: ELSE
 ** This state is reached from main after reading:
 
@@ -15,7 +15,7 @@ PROGRAM IDENT nl program_prep body_items
                               stmt 
                               (?)
 
-** In state 459, looking ahead at ELSE, shifting is permitted
+** In state 482, looking ahead at ELSE, shifting is permitted
 ** because of the following sub-derivation:
 
 IF_NE operand operand nl arm_body ELSE nl arm_body END_IF 
@@ -24,7 +24,7 @@ IF_NE operand operand nl arm_body ELSE nl arm_body END_IF
                          stmt 
                          IF wirth_expr THEN opt_sep stmt . ELSE opt_sep stmt 
 
-** In state 459, looking ahead at ELSE, reducing production
+** In state 482, looking ahead at ELSE, reducing production
 ** stmt -> IF wirth_expr THEN opt_sep stmt
 ** is permitted because of the following sub-derivation:
 
@@ -34,7 +34,7 @@ IF_NE operand operand nl arm_body ELSE nl arm_body END_IF // lookahead token app
                          stmt // lookahead token is inherited
                          IF wirth_expr THEN opt_sep stmt . 
 
-** Conflict (shift/reduce) in state 441.
+** Conflict (shift/reduce) in state 464.
 ** Tokens involved: SEMI NEWLINE
 ** The following explanations concentrate on token SEMI.
 ** This state is reached from main after reading:
@@ -51,21 +51,21 @@ PROGRAM IDENT nl program_prep body_items
                               stmt 
                               (?)
 
-** In state 441, looking ahead at SEMI, reducing production
+** In state 464, looking ahead at SEMI, reducing production
 ** opt_sep ->
 ** is permitted because of the following sub-derivation:
 
 CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because of_else_opt can vanish and opt_sep can begin with SEMI
                                    . 
 
-** In state 441, looking ahead at SEMI, shifting is permitted
+** In state 464, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
                                    sep 
                                    . SEMI 
 
-** Conflict (shift/reduce) in state 439.
+** Conflict (shift/reduce) in state 462.
 ** Tokens involved: SEMI NEWLINE
 ** The following explanations concentrate on token SEMI.
 ** This state is reached from main after reading:
@@ -82,21 +82,21 @@ PROGRAM IDENT nl program_prep body_items
                               stmt 
                               (?)
 
-** In state 439, looking ahead at SEMI, reducing production
+** In state 462, looking ahead at SEMI, reducing production
 ** opt_sep ->
 ** is permitted because of the following sub-derivation:
 
 CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because of_arms can vanish and opt_sep can begin with SEMI
                    . 
 
-** In state 439, looking ahead at SEMI, shifting is permitted
+** In state 462, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
                    sep 
                    . SEMI 
 
-** Conflict (shift/reduce) in state 434.
+** Conflict (shift/reduce) in state 457.
 ** Tokens involved: SEMI NEWLINE
 ** The following explanations concentrate on token SEMI.
 ** This state is reached from main after reading:
@@ -113,14 +113,14 @@ PROGRAM IDENT nl program_prep body_items
                               stmt 
                               (?)
 
-** In state 434, looking ahead at SEMI, reducing production
+** In state 457, looking ahead at SEMI, reducing production
 ** of_arms -> of_arm
 ** is permitted because of the following sub-derivation:
 
 CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because opt_sep can begin with SEMI
                            of_arm . 
 
-** In state 434, looking ahead at SEMI, shifting is permitted
+** In state 457, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
@@ -128,7 +128,7 @@ CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW
                                   sep 
                                   . SEMI 
 
-** Conflict (shift/reduce) in state 425.
+** Conflict (shift/reduce) in state 448.
 ** Tokens involved: SEMI NEWLINE
 ** The following explanations concentrate on token SEMI.
 ** This state is reached from main after reading:
@@ -145,21 +145,21 @@ PROGRAM IDENT nl program_prep body_items
                               stmt 
                               (?)
 
-** In state 425, looking ahead at SEMI, reducing production
+** In state 448, looking ahead at SEMI, reducing production
 ** opt_sep ->
 ** is permitted because of the following sub-derivation:
 
 CASE IDENT DOT REDEEMER OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because of_else_opt can vanish and opt_sep can begin with SEMI
                                            . 
 
-** In state 425, looking ahead at SEMI, shifting is permitted
+** In state 448, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 CASE IDENT DOT REDEEMER OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
                                            sep 
                                            . SEMI 
 
-** Conflict (shift/reduce) in state 420.
+** Conflict (shift/reduce) in state 443.
 ** Token involved: NEWLINE
 ** This state is reached from main after reading:
 
@@ -176,7 +176,7 @@ PROGRAM IDENT nl program_prep body_items
                               CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
                                                          (?)
 
-** In state 420, looking ahead at NEWLINE, shifting is permitted
+** In state 443, looking ahead at NEWLINE, shifting is permitted
 ** because of the following sub-derivation:
 
 of_arm seps of_arms 
@@ -184,7 +184,7 @@ when_pat COLON arm_body
                arm_items 
                arm_item . NEWLINE arm_items 
 
-** In state 420, looking ahead at NEWLINE, reducing production
+** In state 443, looking ahead at NEWLINE, reducing production
 ** arm_items -> arm_item
 ** is permitted because of the following sub-derivation:
 
@@ -193,7 +193,7 @@ when_pat COLON arm_body // lookahead token is inherited
                arm_items // lookahead token is inherited
                arm_item . 
 
-** Conflict (shift/reduce) in state 416.
+** Conflict (shift/reduce) in state 439.
 ** Tokens involved: SEMI NEWLINE
 ** The following explanations concentrate on token SEMI.
 ** This state is reached from main after reading:
@@ -210,7 +210,7 @@ PROGRAM IDENT nl program_prep body_items
                               stmt 
                               (?)
 
-** In state 416, looking ahead at SEMI, shifting is permitted
+** In state 439, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
@@ -219,7 +219,7 @@ CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW
                                       sep 
                                       . SEMI 
 
-** In state 416, looking ahead at SEMI, reducing production
+** In state 439, looking ahead at SEMI, reducing production
 ** seps -> sep
 ** is permitted because of the following sub-derivation:
 
@@ -227,7 +227,7 @@ CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahe
                            of_arm seps of_arms // lookahead token is inherited because of_arms can vanish
                                   sep . 
 
-** Conflict (shift/reduce) in state 359.
+** Conflict (shift/reduce) in state 382.
 ** Tokens involved: SEMI NEWLINE
 ** The following explanations concentrate on token SEMI.
 ** This state is reached from main after reading:
@@ -244,21 +244,21 @@ PROGRAM IDENT nl program_prep body_items
                               stmt 
                               (?)
 
-** In state 359, looking ahead at SEMI, reducing production
+** In state 382, looking ahead at SEMI, reducing production
 ** opt_sep ->
 ** is permitted because of the following sub-derivation:
 
 CASE IDENT DOT REDEEMER OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because of_arms can vanish and opt_sep can begin with SEMI
                            . 
 
-** In state 359, looking ahead at SEMI, shifting is permitted
+** In state 382, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 CASE IDENT DOT REDEEMER OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
                            sep 
                            . SEMI 
 
-** Conflict (shift/reduce) in state 358.
+** Conflict (shift/reduce) in state 381.
 ** Token involved: OF
 ** This state is reached from main after reading:
 
@@ -274,12 +274,12 @@ PROGRAM IDENT nl program_prep body_items
                               stmt 
                               (?)
 
-** In state 358, looking ahead at OF, shifting is permitted
+** In state 381, looking ahead at OF, shifting is permitted
 ** because of the following sub-derivation:
 
 CASE IDENT DOT REDEEMER . OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
 
-** In state 358, looking ahead at OF, reducing production
+** In state 381, looking ahead at OF, reducing production
 ** wirth_primary -> IDENT DOT REDEEMER
 ** is permitted because of the following sub-derivation:
 
@@ -291,7 +291,7 @@ CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahe
      wirth_primary // lookahead token is inherited
      IDENT DOT REDEEMER . 
 
-** Conflict (shift/reduce) in state 150.
+** Conflict (shift/reduce) in state 168.
 ** Token involved: SEMI
 ** This state is reached from main after reading:
 
@@ -304,7 +304,7 @@ main
 wirth_program EOF 
 (?)
 
-** In state 150, looking ahead at SEMI, reducing production
+** In state 168, looking ahead at SEMI, reducing production
 ** sep -> nl
 ** is permitted because of the following sub-derivation:
 
@@ -312,14 +312,14 @@ PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_op
                        sep // lookahead token is inherited
                        nl . 
 
-** In state 150, looking ahead at SEMI, shifting is permitted
+** In state 168, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
                        sep 
                        nl . SEMI 
 
-** Conflict (shift/reduce) in state 148.
+** Conflict (shift/reduce) in state 166.
 ** Tokens involved: SEMI NEWLINE
 ** The following explanations concentrate on token SEMI.
 ** This state is reached from main after reading:
@@ -333,7 +333,7 @@ main
 wirth_program EOF 
 (?)
 
-** In state 148, looking ahead at SEMI, shifting is permitted
+** In state 166, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
@@ -343,7 +343,7 @@ PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_op
                                                                                             sep wirth_var_decl_after_sep 
                                                                                             . SEMI 
 
-** In state 148, looking ahead at SEMI, reducing production
+** In state 166, looking ahead at SEMI, reducing production
 ** wirth_var_decl_tail ->
 ** is permitted because of the following sub-derivation:
 
@@ -353,7 +353,7 @@ PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_op
                                                                                    var_decl wirth_var_decl_tail // lookahead token is inherited
                                                                                             . 
 
-** Conflict (shift/reduce) in state 144.
+** Conflict (shift/reduce) in state 162.
 ** Tokens involved: SEMI NEWLINE
 ** The following explanations concentrate on token SEMI.
 ** This state is reached from main after reading:
@@ -367,7 +367,7 @@ main
 wirth_program EOF 
 (?)
 
-** In state 144, looking ahead at SEMI, shifting is permitted
+** In state 162, looking ahead at SEMI, shifting is permitted
 ** because of the following sub-derivation:
 
 PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
@@ -375,7 +375,7 @@ PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_op
                                                                                sep wirth_var_decl_after_sep 
                                                                                . SEMI 
 
-** In state 144, looking ahead at SEMI, reducing production
+** In state 162, looking ahead at SEMI, reducing production
 ** wirth_var_decl_tail ->
 ** is permitted because of the following sub-derivation:
 

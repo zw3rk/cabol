@@ -975,19 +975,6 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
         with
         | Error _ as error -> error
         | Ok () -> collect rest)
-    | ( Ast.Cardano_signed_by_datum_ref { record; field; _ }
-      | Ast.Cardano_validity_datum_ref { record; field; _ } ) :: _ ->
-        (* QR route-landing: the locked surface's field read against a
-           record imported through [uses]. The positional index is ledger
-           ABI the source does not carry, so the read stays fail-closed —
-           a declared in-file record lowers instead. *)
-        Error
-          (Printf.sprintf
-             "PasCard lower: locked-surface datum read %s.%s is fail-closed: \
-              record %s is imported through the uses clause, not declared in \
-              this program, so the field has no positional index here \
-              (declare 'type %s record …' in-file to compile)"
-             record field record record)
     | Ast.Cardano_validity_datum (field, index) :: rest -> (
         match
           add_once_option ~label:"datum-bound validity lower bound"
@@ -1324,17 +1311,6 @@ let script_record_plan (p : Ast.program)
             (match set_operand ~label:"validity" validity op with
              | Error _ as error -> error
              | Ok () -> collect rest))
-    | ( Ast.Cardano_signed_by_datum_ref { record; field; _ }
-      | Ast.Cardano_validity_datum_ref { record; field; _ } ) :: _ ->
-        (* QR route-landing: fail-closed module-imported datum read — see
-           the twin arm in [cardano_plan_of_predicates]. *)
-        Error
-          (Printf.sprintf
-             "PasCard lower: locked-surface datum read %s.%s is fail-closed: \
-              record %s is imported through the uses clause, not declared in \
-              this program, so the field has no positional index here \
-              (declare 'type %s record …' in-file to compile)"
-             record field record record)
     | Ast.Cardano_signed_by_redeemer :: rest -> (
         match set_operand ~label:"signer" signer Op_redeemer with
         | Error _ as error -> error
