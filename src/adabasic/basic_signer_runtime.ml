@@ -463,6 +463,8 @@ let rec first_signer_present_expression (expression : Core.expr) =
   (* Gap-closure 2026-10-03 lane T-A: the validity-end fence bound is
      PosixTime — it cannot hold a signer leg. *)
   | Core.Context_validity_end
+  | Core.Context_signers
+  | Core.Context_validity_start
   | Core.Validity_ends_at_or_before _
   | Core.Validity_ends_before _ -> None
   | Core.Output_paid_to _ | Core.Transaction_signed_by _

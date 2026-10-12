@@ -135,6 +135,11 @@ let validity_end_fence_operator = "ABAS-E2276"
 let validity_end_bound_type = "ABAS-E2277"
 let validity_end_field_name = "validityend"
 
+(* EP-ADABASIC M2: the general context reads. *)
+let signers_field_name = "signers"
+
+let validity_start_field_name = "validitystart"
+
 (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. ABAS-E2281.. are
    the next free codes in the register (checked against src/adabasic before
    assignment; ABAS-E2280 was then the purpose-line rejection — the R3-XA

@@ -232,8 +232,8 @@ let of_core_node (node : Core.expr_node) : requirement option =
   | Inputs_pay_asset_at_least _ | Mints_asset_at_least _
   | Output_paid_any_asset _ | Continuation_datum_int_at_least _
   | Continuation_datum_bytes_equal _ | Context_validity_end
-  | Validity_ends_at_or_before _ | Validity_ends_before _
-  | Transaction_outputs _ ->
+  | Context_signers | Context_validity_start | Validity_ends_at_or_before _
+  | Validity_ends_before _ | Transaction_outputs _ ->
       Some Transaction
   | Transaction_redeemer_message _ -> Some Redeemer
   | Own_script_credential_eq _ | Outputs_pay_asset_at_least_own_script _
@@ -346,6 +346,7 @@ let direct_reads (body : Core.expr) : reads * string list =
     | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Name _
     | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
     | Core.Transaction_mints_exactly_one | Core.Context_validity_end
+    | Core.Context_signers | Core.Context_validity_start
     | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
     | Core.Voter_is_committee | Core.Voter_is_drep
     | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
@@ -389,6 +390,144 @@ let function_reads (definitions : Core.function_definition list) :
       close map (round + 1)
   in
   close direct 0
+
+(* EP-ADABASIC M2, LD-A2: a construct with no lowering is refused by the
+   checker at its span. The fenced Ctx.ValidityEnd reads are converted to
+   fence nodes during checking, so any surviving Context_validity_end node
+   is a bare read with no lowering. *)
+let refuse_bare_validity_end (body : Core.statement list) : error option =
+  let failure = ref None in
+  let rec walk_expr (expression : Core.expr) =
+    if Option.is_some !failure then ()
+    else
+      (match expression.Core.node with
+      | Core.Context_validity_end ->
+          failure :=
+            Some
+              {
+                Syntax.code = "ABAS-E2401";
+                span = expression.Core.span;
+                message =
+                  "Ctx.ValidityEnd has no supported lowering outside a fence \
+                   comparison (write Ctx.ValidityEnd < bound or \
+                   Ctx.ValidityEnd <= bound)";
+              }
+      | _ -> walk_operands expression.Core.node)
+  and walk_operands = function
+    | Core.Call (_, arguments) -> List.iter walk_expr arguments
+    | Core.Signer_present { signers; signer } ->
+        walk_expr signers;
+        walk_expr signer
+    | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
+        walk_expr validity_lower;
+        walk_expr deadline
+    | Core.Output_paid_to { output; beneficiary } ->
+        walk_expr output;
+        walk_expr beneficiary
+    | Core.Transaction_signed_by { signer } -> walk_expr signer
+    | Core.Transaction_redeemer_message { message } -> walk_expr message
+    | Core.Transaction_authority_spent { tx_id; index } ->
+        walk_expr tx_id;
+        walk_expr index
+    | Core.Transaction_validity_starts_at_or_after { deadline }
+    | Core.Transaction_validity_starts_after { deadline } ->
+        walk_expr deadline
+    | Core.Validity_ends_at_or_before { bound }
+    | Core.Validity_ends_before { bound }
+    | Core.Reward_withdrawn_at_least { bound } ->
+        walk_expr bound
+    | Core.Value_paid_to_at_least { beneficiary; minimum } ->
+        walk_expr beneficiary;
+        walk_expr minimum
+    | Core.Sha2_256_equals { preimage; digest } ->
+        walk_expr preimage;
+        walk_expr digest
+    | Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound } ->
+        List.iter walk_expr [ beneficiary; policy; name; bound ]
+    | Core.Inputs_pay_asset_at_least { policy; name; bound }
+    | Core.Mints_asset_at_least { policy; name; bound } ->
+        List.iter walk_expr [ policy; name; bound ]
+    | Core.Output_paid_any_asset { beneficiary; policy; name } ->
+        List.iter walk_expr [ beneficiary; policy; name ]
+    | Core.Continuation_datum_int_at_least { party; bound; _ } ->
+        walk_expr party;
+        walk_expr bound
+    | Core.Continuation_datum_bytes_equal { party; own; _ } ->
+        walk_expr party;
+        walk_expr own
+    | Core.Own_script_credential_eq { credential }
+    | Core.Cert_credential_is { credential }
+    | Core.Voter_credential_is { credential } ->
+        walk_expr credential
+    | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
+        List.iter walk_expr [ policy; name; bound ]
+    | Core.Output_paid_any_asset_own_script { policy; name } ->
+        walk_expr policy;
+        walk_expr name
+    | Core.Reward_credential_eq { credential } -> walk_expr credential
+    | Core.Reward_pays_to_key { key = key_expr } -> walk_expr key_expr
+    | Core.Mints_own_asset_at_least { name; bound } ->
+        walk_expr name;
+        walk_expr bound
+    | Core.Mints_own_asset_present { name } -> walk_expr name
+    | Core.Mints_own_assets_exactly { count } -> walk_expr count
+    | Core.Cert_at_index { index } -> walk_expr index
+    | Core.Proposal_deposit_at_least { bound } -> walk_expr bound
+    | Core.Field_projection (receiver, _) -> walk_expr receiver
+    | Core.Parenthesized inner | Core.Unary (_, inner) -> walk_expr inner
+    | Core.Binary (_, left, right) ->
+        walk_expr left;
+        walk_expr right
+    | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Name _
+    | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+    | Core.Transaction_mints_exactly_one | Core.Context_validity_end
+    | Core.Context_signers | Core.Context_validity_start
+    | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
+    | Core.Voter_is_committee | Core.Voter_is_drep
+    | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
+        ()
+  and walk_stmts = function
+    | [] -> ()
+    | (statement : Core.statement) :: rest ->
+        if Option.is_some !failure then ()
+        else (
+          (match statement.Core.node with
+          | Core.Declare _ | Core.Accept | Core.Reject _ -> ()
+          | Core.Assign (_, expression)
+          | Core.Bind (_, expression) ->
+              walk_expr expression
+          | Core.If (condition, then_body, else_body) ->
+              walk_expr condition;
+              walk_stmts then_body;
+              walk_stmts else_body
+          | Core.Select (scrutinee, cases, otherwise) ->
+              walk_expr scrutinee;
+              List.iter
+                (fun (case : Core.case) ->
+                  walk_expr case.Core.pattern;
+                  walk_stmts case.Core.body)
+                cases;
+              Option.iter walk_stmts otherwise
+          | Core.For_each (_, iterable, loop_body) ->
+              walk_expr iterable;
+              walk_stmts loop_body
+          | Core.Reduce_transaction_outputs { predicate; contribution; _ } ->
+              walk_expr predicate;
+              walk_expr contribution
+          | Core.Require condition -> walk_expr condition
+          | Core.With_as (path, _, with_body) ->
+              walk_expr path;
+              walk_stmts with_body
+          | Core.Match_as (path, arms, default_body) ->
+              walk_expr path;
+              List.iter
+                (fun (arm : Core.match_arm) -> walk_stmts arm.Core.body)
+                arms;
+              walk_stmts default_body);
+          walk_stmts rest)
+  in
+  walk_stmts body;
+  !failure
 
 (* Enforce the table at every FUNCTION call in a checked validator body.
    Direct reads are enforced during checking; calls are enforced here so
@@ -487,6 +626,7 @@ let check_calls ~validator_purpose ~reads (body : Core.statement list) :
     | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Name _
     | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
     | Core.Transaction_mints_exactly_one | Core.Context_validity_end
+    | Core.Context_signers | Core.Context_validity_start
     | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
     | Core.Voter_is_committee | Core.Voter_is_drep
     | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->

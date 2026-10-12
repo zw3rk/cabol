@@ -201,6 +201,13 @@ and expr_node =
   | Context_validity_end
   | Validity_ends_at_or_before of { bound : expr }
   | Validity_ends_before of { bound : expr }
+  (* EP-ADABASIC M2: the readable signatories list (LIST OF
+     PaymentKeyHash) and the readable effective validity lower bound
+     (PosixTime: closed t reads t, open t reads t + 1; an infinite or
+     malformed lower bound rejects). The general lowering decodes both
+     before the body runs. *)
+  | Context_signers
+  | Context_validity_start
   | Value_paid_to_at_least of { beneficiary : expr; minimum : expr }
   | Sha2_256_equals of { preimage : expr; digest : expr }
   (* Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates in

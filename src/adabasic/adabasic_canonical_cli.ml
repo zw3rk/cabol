@@ -1211,7 +1211,8 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Transaction_mints_exactly_one
     | Core.Transaction_validity_starts_at_or_after _
     | Core.Transaction_validity_starts_after _
-    | Core.Context_validity_end | Core.Validity_ends_at_or_before _
+    | Core.Context_validity_end | Core.Context_signers
+    | Core.Context_validity_start | Core.Validity_ends_at_or_before _
     | Core.Validity_ends_before _
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
     | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
@@ -1284,6 +1285,8 @@ let normalize_compile_constants (contract : Core.contract) =
       | Core.Validity_ends_before { bound } ->
           Core.Validity_ends_before { bound = expression constants bound }
       | Core.Context_validity_end -> Core.Context_validity_end
+      | Core.Context_signers -> Core.Context_signers
+      | Core.Context_validity_start -> Core.Context_validity_start
       | Core.Value_paid_to_at_least { beneficiary; minimum } ->
           Core.Value_paid_to_at_least
             { beneficiary = expression constants beneficiary;
@@ -1506,7 +1509,19 @@ let compile_checked_contract ~output_file ~filename source
           context_lowering_outcome error
       | Basic_pure_cps.Not_applicable -> (
       match validator.Core.purpose with
-      | Some Core.Any -> e2401_outcome ~span:validator.span
+      (* EP-ADABASIC M2: R2 lowers through the general route (no
+         purpose check); what it declines stays honestly E2401. The
+         enrolled legs never see R1/R2. *)
+      | Some Core.Any -> (
+          match
+            Basic_general_cps.try_compile ~output_file ~filename ~source
+              contract validator
+          with
+          | Basic_general_cps.Compiled outcome -> outcome
+          | Basic_general_cps.Lowering_error error ->
+              context_lowering_outcome error
+          | Basic_general_cps.Not_applicable ->
+              e2401_outcome ~span:validator.span)
       | _ -> (
       match
         Basic_core_residual.try_compile ~output_file ~filename ~source contract
@@ -1618,17 +1633,27 @@ let compile_checked_contract ~output_file ~filename source
           ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
           | Core.Proposing ) ->
           e2402_outcome ~span:validator.span
-      (* EP-ADABASIC M1: R1/R2 never reach here (dispatched above). *)
-      | Some Core.Any | None -> e2401_outcome ~span:validator.span
+      (* EP-ADABASIC M2: R2 is dispatched to the general route
+         above (no purpose check); reaching here with ANY would be a
+         cascade defect, kept honestly E2401. R1 never reaches here. *)
+      | None | Some Core.Any -> e2401_outcome ~span:validator.span
       | Some Core.Spending -> (
           match validator.context with
           | Some _ -> (
               match
-                Ctx.compile_source_for_output ~output_file ~filename ~source
-                  contract
+                Basic_general_cps.try_compile ~output_file ~filename ~source
+                  contract validator
               with
-              | Ok outcome -> outcome
-              | Error error -> context_lowering_outcome error)
+              | Basic_general_cps.Compiled outcome -> outcome
+              | Basic_general_cps.Lowering_error error ->
+                  context_lowering_outcome error
+              | Basic_general_cps.Not_applicable -> (
+                  match
+                    Ctx.compile_source_for_output ~output_file ~filename
+                      ~source contract
+                  with
+                  | Ok outcome -> outcome
+                  | Error error -> context_lowering_outcome error))
           | None ->
               compile_structural_validator ~output_file ~filename source
                 contract validator)))))

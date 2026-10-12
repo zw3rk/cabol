@@ -1,10 +1,11 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: M1 complete (suite green except pre-existing fc05; baseline
-  identical 36/0). M2 research done (datum/validity decode mirrored).
-- In work: M2 tests first, then context decoders + general lowering.
-- Next: M3 modules; M4/M5 if time.
+- Done: M1 complete. M2 complete (fixture compiles, matrix + older-port
+  equality green; lane green except pre-existing fc05; corpus 36/0 →
+  47/47, no row regresses).
+- In work: M3 modules as files.
+- Next: M4/M5 if time.
 
 ## Baseline
 
@@ -56,7 +57,60 @@ DONE.
   bounded_for_each, signer_present, woi, adabasic (a3a/a3c shapes), ma,
   xr, xa, qr.
 
-## M2 (TODO)
+## M2 — One general lowering; the locked fixture compiles
+
+DONE.
+
+- Lane suite: green except `test_a4g_fc05_residual` "source map
+  references" (pre-existing, fails identically at base; its route is
+  untouched by this lane).
+- New tests: `test_ep_m2_general.ml` (9 tests: fixture checks, 17-case
+  verdict matrix, older-port equality on all 17, R2 time lock under all
+  six purposes × early/late, lone REJECT, const IF, user FUNCTION,
+  LD-A2 bare ValidityEnd, check/compile parity).
+- The locked fixture compiles: accept signed+after incl. boundary and
+  open (deadline-1); reject unsigned, early, datum absent, wrong tag,
+  wrong arity, infinite lower (neg/pos), malformed script info, and the
+  five other purposes. All 17 verdicts equal the older port
+  (`examples/family/contracts/FC01-vesting/adabasic/claim.abas`).
+- New private module `Basic_ctx_decode`: the one helper holding the
+  context decoders (ScriptContext triple + purpose tag/arity guard,
+  LD-A3 signatories validation with unListData + MAX 8, validity lower
+  closed t / open t+1 / infinite-rejects, validity upper as
+  (value, infinite-flag), spending datum Maybe-Just + Constr 0 + exact
+  arity + per-field unIData/unBData). Shapes mirror the enrolled legs.
+- New private module `Basic_general_cps`: rewrite (splice DATUM blocks,
+  point Context_signers/Context_validity_start at decoded names,
+  Validity_ends fences via the validity_end slot) + `try_compile`
+  reusing the `Basic_pure_cps` driver unchanged. Purpose guard runs
+  once from the purpose; R2 decodes with none.
+- Wired as the fallback: R2 at the cascade head (was E2401), SPENDING
+  CONTEXT just before the structural CONTEXT route. A body the driver
+  cannot lower DECLINES (choice, noted): base refusals
+  (ABAS-CTX-CORE/E2401/E2402) stand, so only fully-lowered shapes flip —
+  from refusal to artifact. MATCH, WITH … SCRIPT, WITH PAYLOAD,
+  parameters, non-spending named purposes, and context-free shapes all
+  decline.
+- Checker: learns `Ctx.Signers` (LIST OF PaymentKeyHash MAX 8) and
+  `Ctx.ValidityStart` (M2 meanings); posix-ms integer literals coerce
+  against `Ctx.ValidityStart` (the fence precedent; every other
+  Integer/PosixTime mix stays a mismatch). LD-A2: bare
+  `Ctx.ValidityEnd` refused at its span (ABAS-E2401), including in
+  fence-bound position.
+- Root causes fixed along the way: signatories field is Data, so the
+  LD-A3 loop and membership walk unListData first (was `nullList:
+  non-list arg`); R2 short-circuits before the cascade (wired there).
+- Flipped pins (all on purpose): qr fixture check (E2218 → exit 0);
+  installed-api `basic_core.mli` digest 2493666e… → 8e2973f9…
+  (Context_signers + Context_validity_start, additive only); ta
+  ValidityStart-unknown (now checks; unknown fields still E2218);
+  ta VE-CORE lowering refusal (now LD-A2 E2401 at the bound, col 32);
+  ox malformed-CONTEXT (lone ACCEPT now compiles, spending-only).
+- Corpus: 36/154 check + 0/154 compile → 47 check + 47 compile.
+  47 rows flipped refusal→success (11 from ABAS-E2218 via the new
+  reads: CU-020/029/035/058/112/148/231/233/235/236 + the fixture;
+  36 compile-only incl. CU-001 and the lone-REJECT set); zero rows
+  regressed. Rows: `test/adabasic/baseline_ep_adabasic.txt` (base).
 
 ## M3 (TODO)
 

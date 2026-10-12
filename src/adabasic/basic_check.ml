@@ -368,12 +368,35 @@ let rec check_expr resolver
                   (* Gap-closure 2026-10-03 lane T-A: the readable
                      validity-interval UPPER bound (finite case), typed
                      PosixTime. Only the fence shapes can decide the
-                     infinite-upper corner fail-closed; a bare read that
-                     reaches a route which cannot decode it is refused there
-                     with its own located diagnostic. *)
+                     infinite-upper corner fail-closed; a bare read is
+                     refused by the LD-A2 post-pass (ABAS-E2401). *)
                   gated Basic_purpose_read.Transaction (fun () ->
                       expr source.span Basic_core.PosixTime
                         Basic_core.Context_validity_end)
+                else if
+                  String.equal (key field.spelling)
+                    Basic_check_intrinsic.signers_field_name
+                then
+                  (* EP-ADABASIC M2: the readable signatories list. The
+                     lowering validates every element and enforces the
+                     approved MAX 8 (LD-A3), so 8 is the checked MAX. *)
+                  gated Basic_purpose_read.Transaction (fun () ->
+                      expr source.span
+                        (Basic_core.List
+                           ( { Basic_core.name = "Signers";
+                               span = field.span },
+                             Basic_core.PaymentKeyHash, Z.of_int 8 ))
+                        Basic_core.Context_signers)
+                else if
+                  String.equal (key field.spelling)
+                    Basic_check_intrinsic.validity_start_field_name
+                then
+                  (* EP-ADABASIC M2: the readable effective validity
+                     lower bound (closed t reads t, open t reads t + 1;
+                     infinite or malformed rejects). *)
+                  gated Basic_purpose_read.Transaction (fun () ->
+                      expr source.span Basic_core.PosixTime
+                        Basic_core.Context_validity_start)
                 else
                   error_at field.span unknown_field
                     (Printf.sprintf "unknown ScriptContext field %S"
@@ -571,17 +594,36 @@ let rec check_expr resolver
                 else if
                   right.Basic_core.node = Basic_core.Context_validity_end
                 then Basic_check_intrinsic.validity_end_mirrored source
-                else if Basic_check_type.same_type left.typ right.typ
-                   && (left.typ = Basic_core.Integer
-                      || left.typ = Basic_core.PosixTime
-                      || left.typ = Basic_core.Lovelace) then
-                  Ok
-                    (expr source.span Basic_core.Boolean
-                       (Basic_core.Binary
-                          (core_binary_operator operator,
-                            left, right )))
-                else invalid
-                    "ordering operands must both be Integer, Lovelace, or PosixTime"))
+                else
+                  (* EP-ADABASIC M2: a posix-ms integer literal against
+                     Ctx.ValidityStart coerces to PosixTime (the fence
+                     precedent); every other Integer/PosixTime mix stays a
+                     mismatch. *)
+                  let left, right =
+                    match left.Basic_core.node, right.Basic_core.node with
+                    | Basic_core.Context_validity_start, Basic_core.Int ms ->
+                        ( left,
+                          { right with
+                            Basic_core.node = Basic_core.Time ms;
+                            typ = Basic_core.PosixTime } )
+                    | Basic_core.Int ms, Basic_core.Context_validity_start ->
+                        ( { left with
+                            Basic_core.node = Basic_core.Time ms;
+                            typ = Basic_core.PosixTime },
+                          right )
+                    | _ -> (left, right)
+                  in
+                  if Basic_check_type.same_type left.typ right.typ
+                     && (left.typ = Basic_core.Integer
+                        || left.typ = Basic_core.PosixTime
+                        || left.typ = Basic_core.Lovelace) then
+                    Ok
+                      (expr source.span Basic_core.Boolean
+                         (Basic_core.Binary
+                            (core_binary_operator operator,
+                              left, right )))
+                  else invalid
+                      "ordering operands must both be Integer, Lovelace, or PosixTime"))
 
 let condition resolver
     ?(functions : function_environment = String_map.empty)
@@ -2008,7 +2050,15 @@ let check_validator resolver
                        flow.statements
                    with
                   | Some error -> Error error
-                  | None ->
+                  | None -> (
+                      (* EP-ADABASIC M2, LD-A2: bare Ctx.ValidityEnd reads
+                         have no lowering; refuse them here, at span. *)
+                      match
+                        Basic_purpose_read.refuse_bare_validity_end
+                          flow.statements
+                      with
+                      | Some error -> Error error
+                      | None -> (
                       let checked_validator : Basic_core.validator =
                         { name = validator.name.spelling;
                           purpose;
@@ -2021,7 +2071,7 @@ let check_validator resolver
                           body = flow.statements;
                           span = validator.span }
                       in
-                      Ok checked_validator)))
+                      Ok checked_validator)))))
 
 let source_type_names (program : Syntax_ast.program) =
   List.fold_left

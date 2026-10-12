@@ -120,7 +120,10 @@ let baseline_interfaces =
     (* EP-ADABASIC M1: the purpose is optional (R1) and ANY (R2) joins
        the purpose type; validator.purpose is a purpose option.
        Digest re-pinned on purpose. *)
-    ("basic_core.mli", "2493666e7f12f3b1ba3cf394842e38c6");
+    (* EP-ADABASIC M2: Context_signers and Context_validity_start join
+       expr_node (the general lowering decodes both). Additive only;
+       digest re-pinned on purpose. *)
+    ("basic_core.mli", "8e2973f96005e469015cdceeb2b80106");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are

@@ -1,0 +1,420 @@
+(** EP-ADABASIC M2: one general lowering; the fallback where the cascade ends.
+
+    A checked CONTEXT validator whose shape no enrolled route owns lowers
+    here: the purpose check runs once from the purpose (R2 decodes with
+    none), the context decoders of [Basic_ctx_decode] bind datum fields,
+    the signatories list and the validity bounds, context reads rewrite to
+    those bound names, and the [Basic_pure_cps] driver lowers the body
+    unchanged.
+
+    Shapes that stay with their existing route (or refusal) decline with
+    [Not_applicable]: R1 (pure), structural (no context), non-spending
+    named purposes (E2402), MATCH narrowing, WITH … SCRIPT narrowing,
+    WITH PAYLOAD, parameterized validators, and a second datum block over
+    a different record. A body the driver cannot lower also
+    declines: the base route's refusal (ABAS-CTX-CORE, E2401) stands,
+    so only fully-lowered shapes flip — from refusal to artifact. *)
+
+module Core = Basic_core
+module Builder = Cabol_backend.Cps_builder
+module Cps = Cabol_cps.Cps_ast
+module Input = Cabol_backend.Backend_input
+module Config = Cabol_backend.Backend_config
+module Artifacts = Cabol_backend.Backend_artifacts
+module Compile = Cabol_backend.Compile
+module Runtime = Basic_signer_runtime
+module Pure = Basic_pure_cps
+module Decode = Basic_ctx_decode
+
+type attempt =
+  | Not_applicable
+  | Compiled of Compile.compile_outcome
+  | Lowering_error of Syntax.error
+
+(* A shape this route does not own: the caller keeps the previous route
+   (or its refusal) so every existing artifact — and diagnostic — stays
+   put. Raised during the rewrite scan only. *)
+exception Decline
+
+(* The checker guarantees every validator body terminates; a body that
+   falls through is a lowering defect, never a shape to decline. *)
+exception Falls_through of Syntax.span
+
+let key = String.lowercase_ascii
+
+type needs = {
+  mutable datum : Core.record_declaration option;
+  mutable signers : bool;
+  mutable validity_start : bool;
+  mutable validity_end : bool;
+}
+
+let fresh_needs () =
+  { datum = None; signers = false; validity_start = false;
+    validity_end = false }
+
+let find_record (contract : Core.contract) name =
+  List.find_map
+    (function
+      | Core.Record_declaration record
+        when String.equal (key record.Core.record_name) (key name) ->
+          Some record
+      | _ -> None)
+    contract.Core.type_declarations
+
+let is_datum_path (path : Core.expr) =
+  match path.Core.node with
+  | Core.Name binding -> String.equal (key binding.Core.declared_name) "datum"
+  | _ -> false
+
+module String_set = Set.Make (String)
+
+(* Every name the author's own bindings declare, so the generated
+   context-reader names cannot shadow (or be shadowed by) them. *)
+let rec user_names_block names = function
+  | [] -> names
+  | statement :: rest ->
+      user_names_block (user_names_stmt names statement) rest
+
+and user_names_stmt names (statement : Core.statement) =
+  let bind names (binding : Core.binding) =
+    String_set.add (key binding.Core.declared_name) names
+  in
+  match statement.Core.node with
+  | Core.Declare binding | Core.Assign (binding, _) | Core.Bind (binding, _) ->
+      bind names binding
+  | Core.If (_, then_body, else_body) ->
+      user_names_block (user_names_block names then_body) else_body
+  | Core.Select (_, cases, default_body) ->
+      let names =
+        List.fold_left
+          (fun names (case : Core.case) ->
+            user_names_block names case.Core.body)
+          names cases
+      in
+      (match default_body with
+      | None -> names
+      | Some body -> user_names_block names body)
+  | Core.For_each (binding, _, body) ->
+      user_names_block (bind names binding) body
+  | Core.Reduce_transaction_outputs { output; accumulator; _ } ->
+      bind (bind names output) accumulator
+  | Core.Require _ | Core.Accept | Core.Reject _ -> names
+  | Core.With_as (_, _, inner) -> user_names_block names inner
+  | Core.Match_as (_, arms, default_body) ->
+      let names =
+        List.fold_left
+          (fun names (arm : Core.match_arm) ->
+            let names =
+              match arm.Core.binds with
+              | None -> names
+              | Some binds ->
+                  List.fold_left
+                    (fun names (binding, _) -> bind names binding)
+                    names binds
+            in
+            user_names_block names arm.Core.body)
+          names arms
+      in
+      user_names_block names default_body
+
+let pick_name taken base =
+  let rec probe candidate =
+    if String_set.mem (key candidate) taken then
+      probe (candidate ^ "_2")
+    else candidate
+  in
+  probe base
+
+let make_reader taken base (sample : Core.expr) =
+  let declared_name = pick_name taken base in
+  ( String_set.add (key declared_name) taken,
+    { Core.declared_name; typ = sample.Core.typ; kind = Core.Parameter;
+      span = sample.Core.span } )
+
+(* Rewrite one body: splice DATUM blocks, point context reads at the
+   generated reader names, and record which decoders must run. Raises
+   [Decline] on any shape owned elsewhere. *)
+let rewrite_body (contract : Core.contract) taken body =
+  let needs = fresh_needs () in
+  let taken = ref taken in
+  let signers_binding = ref None in
+  let start_binding = ref None in
+  let reader kind base sample target =
+    match !target with
+    | Some binding -> binding
+    | None ->
+        let taken', binding = make_reader !taken base sample in
+        taken := taken';
+        target := Some binding;
+        (match kind with
+        | `Signers -> needs.signers <- true
+        | `Start -> needs.validity_start <- true);
+        binding
+  in
+  let rec rewrite_expr (expression : Core.expr) : Core.expr =
+    match expression.Core.node with
+    | Core.Context_signers ->
+        let binding =
+          reader `Signers "m2_signers" expression signers_binding
+        in
+        { expression with Core.node = Core.Name binding }
+    | Core.Context_validity_start ->
+        let binding =
+          reader `Start "m2_start" expression start_binding
+        in
+        { expression with Core.node = Core.Name binding }
+    | Core.Validity_ends_at_or_before { bound } ->
+        needs.validity_end <- true;
+        { expression with
+          Core.node =
+            Core.Validity_ends_at_or_before { bound = rewrite_expr bound } }
+    | Core.Validity_ends_before { bound } ->
+        needs.validity_end <- true;
+        { expression with
+          Core.node = Core.Validity_ends_before { bound = rewrite_expr bound } }
+    | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
+        { expression with
+          Core.node =
+            Core.Validity_starts_at_or_after
+              { validity_lower = rewrite_expr validity_lower;
+                deadline = rewrite_expr deadline } }
+    | Core.Signer_present { signers; signer } ->
+        { expression with
+          Core.node =
+            Core.Signer_present
+              { signers = rewrite_expr signers; signer = rewrite_expr signer } }
+    | Core.Parenthesized inner ->
+        { expression with Core.node = Core.Parenthesized (rewrite_expr inner) }
+    | Core.Unary (operator, inner) ->
+        { expression with Core.node = Core.Unary (operator, rewrite_expr inner) }
+    | Core.Binary (operator, left, right) ->
+        { expression with
+          Core.node =
+            Core.Binary (operator, rewrite_expr left, rewrite_expr right) }
+    | Core.Call (signature, arguments) ->
+        { expression with
+          Core.node = Core.Call (signature, List.map rewrite_expr arguments) }
+    | _ -> expression
+  and rewrite_block in_datum (statements : Core.statement list) :
+      Core.statement list =
+    List.concat_map (rewrite_statement in_datum) statements
+  and rewrite_statement in_datum (statement : Core.statement) :
+      Core.statement list =
+    let node = statement.Core.node in
+    let single rewritten =
+      [ { statement with Core.node = rewritten } ]
+    in
+    match node with
+    | Core.With_as (path, typ, inner) -> (
+        match typ with
+        | Core.Record ref when is_datum_path path ->
+            if in_datum then raise Decline;
+            (match find_record contract ref.Core.name with
+            | None -> raise Decline
+            | Some record -> (
+                (match needs.datum with
+                | None -> needs.datum <- Some record
+                | Some existing
+                  when String.equal (key existing.Core.record_name)
+                         (key record.Core.record_name) ->
+                    ()
+                | Some _ -> raise Decline);
+                rewrite_block true inner))
+        | _ -> raise Decline)
+    | Core.Match_as _ -> raise Decline
+    | Core.Declare _ | Core.Accept | Core.Reject _ -> [ statement ]
+    | Core.Assign (binding, value) ->
+        single (Core.Assign (binding, rewrite_expr value))
+    | Core.Bind (binding, value) ->
+        single (Core.Bind (binding, rewrite_expr value))
+    | Core.Require condition ->
+        single (Core.Require (rewrite_expr condition))
+    | Core.If (test, then_body, else_body) ->
+        single
+          (Core.If
+             ( rewrite_expr test, rewrite_block in_datum then_body,
+               rewrite_block in_datum else_body ))
+    | Core.Select (scrutinee, cases, default_body) ->
+        let cases =
+          List.map
+            (fun (case : Core.case) ->
+              { case with
+                Core.pattern = rewrite_expr case.Core.pattern;
+                body = rewrite_block in_datum case.Core.body })
+            cases
+        in
+        let default_body =
+          Option.map (rewrite_block in_datum) default_body
+        in
+        single (Core.Select (rewrite_expr scrutinee, cases, default_body))
+    | Core.For_each (binding, iterable, body) ->
+        single
+          (Core.For_each
+             (binding, rewrite_expr iterable, rewrite_block in_datum body))
+    | Core.Reduce_transaction_outputs reduction ->
+        single
+          (Core.Reduce_transaction_outputs
+             { reduction with
+               predicate = rewrite_expr reduction.predicate;
+               contribution = rewrite_expr reduction.contribution })
+  in
+  let rewritten = rewrite_block false body in
+  (needs, !signers_binding, !start_binding, rewritten)
+
+let kernel_purpose = function
+  | Core.Spending -> Some Cabol_kernel.Script_context.Spending
+  | Core.Minting -> Some Cabol_kernel.Script_context.Minting
+  | Core.Certifying -> Some Cabol_kernel.Script_context.Certifying
+  | Core.Rewarding -> Some Cabol_kernel.Script_context.Rewarding
+  | Core.Voting -> Some Cabol_kernel.Script_context.Voting
+  | Core.Proposing -> Some Cabol_kernel.Script_context.Proposing
+  | Core.Any -> None
+
+let backend_config () =
+  let config = Config.default () in
+  { config with
+    language_id = "adabasic";
+    language_version = "checked-general";
+    compiler_version = "adabasic-checked-general";
+    deterministic_seed = "adabasic-checked-general";
+    emit_source_map = true;
+    residual_mode = Some Artifacts.Residual }
+
+let try_compile ~output_file ~filename ~source (contract : Core.contract)
+    (validator : Core.validator) : attempt =
+  match validator.Core.purpose, validator.Core.context with
+  | (None | Some (Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+     | Core.Proposing)), _ ->
+      (* R1 owns purport-free validators; the other named purposes keep
+         their enrolled routes and E2402. *)
+      Not_applicable
+  | (Some (Core.Any | Core.Spending), None) -> Not_applicable
+  | (Some (Core.Any | Core.Spending), Some _) -> (
+      if validator.Core.parameters <> [] then Not_applicable
+      else
+        (match
+           rewrite_body contract
+             (user_names_block String_set.empty validator.Core.body)
+             validator.Core.body
+         with
+        | exception Decline -> Not_applicable
+        | needs, signers_binding, start_binding, body -> (
+            try
+              let supply = Pure.make_supply () in
+              let info =
+                { Pure.supply = supply;
+                  Pure.enum_index = Pure.enum_index_of contract }
+              in
+              let span = validator.Core.span in
+              let with_datum decoded body_of =
+                match needs.datum with
+                | None -> body_of []
+                | Some record ->
+                    Decode.with_datum_fields supply span
+                      ~scriptinfo:decoded.Decode.scriptinfo ~record
+                      ~body:body_of
+              in
+              let with_signers decoded body_of =
+                if needs.signers then
+                  Decode.with_signers supply span ~txinfo:decoded.Decode.txinfo
+                    ~body:body_of
+                else body_of ""
+              in
+              let with_lower decoded body_of =
+                if needs.validity_start then
+                  Decode.with_validity_lower supply span
+                    ~txinfo:decoded.Decode.txinfo ~body:body_of
+                else body_of ""
+              in
+              let with_upper decoded body_of =
+                if needs.validity_end then
+                  Decode.with_validity_upper supply span
+                    ~txinfo:decoded.Decode.txinfo ~body:body_of
+                else body_of "" ""
+              in
+              let term =
+                Decode.with_context supply span
+                  ~purpose:validator.Core.purpose ~ctx_var:"ctx"
+                  ~body:(fun decoded ->
+                    with_datum decoded (fun field_vars ->
+                        with_signers decoded (fun signers_var ->
+                            with_lower decoded (fun start_var ->
+                                with_upper decoded (fun end_value end_infinite ->
+                                    let vars =
+                                      List.fold_left
+                                        (fun vars (field_name, var) ->
+                                          Pure.String_map.add (key field_name)
+                                            (Pure.Assigned var) vars)
+                                        Pure.empty_env.Pure.vars field_vars
+                                    in
+                                    let vars, signers =
+                                      match signers_binding with
+                                      | None -> (vars, None)
+                                      | Some binding ->
+                                          ( Pure.String_map.add
+                                              (key binding.Core.declared_name)
+                                              (Pure.Assigned signers_var) vars,
+                                            Some signers_var )
+                                    in
+                                    let vars =
+                                      match start_binding with
+                                      | None -> vars
+                                      | Some binding ->
+                                          Pure.String_map.add
+                                            (key binding.Core.declared_name)
+                                            (Pure.Assigned start_var) vars
+                                    in
+                                    let env =
+                                      { Pure.vars = vars;
+                                        Pure.signers = signers;
+                                        Pure.validity_end =
+                                          (if needs.validity_end then
+                                             Some (end_value, end_infinite)
+                                           else None) }
+                                    in
+                                    let _, falls, mk_body =
+                                      Pure.lower_block info env body
+                                    in
+                                    if falls then
+                                      raise (Falls_through span)
+                                    else
+                                      mk_body
+                                        (Builder.unit
+                                           (Runtime.builder_span span)))))))
+              in
+              let program =
+                Builder.program ~name:contract.Core.name ~params:[ "ctx" ]
+                  ~body:term ()
+              in
+              let locations = List.rev supply.Pure.locations in
+              let explicit =
+                { Input.loc_map = locations; use_locs = locations;
+                  use_site_names = List.map fst locations; output_file }
+              in
+              let program, locs =
+                Runtime.Cps_spans.attach_program
+                  ~program_loc:(Runtime.Cps_spans.loc_of_span span)
+                  ~explicit ~filename ~source program
+              in
+              let input =
+                { Input.program;
+                  source_files = [ { path = filename; content = Some source } ];
+                  field_strategy = Input.No_fields; language_id = "adabasic";
+                  language_version = "checked-general";
+                  purpose =
+                    (match validator.Core.purpose with
+                    | None -> None
+                    | Some purpose -> kernel_purpose purpose);
+                  source_map_locs = Some locs }
+              in
+              Compiled (Compile.compile_from_cps (backend_config ()) input)
+            with
+            | Falls_through span ->
+                Lowering_error
+                  { Syntax.code = "ABAS-E2401"; span;
+                    message =
+                      "checked CONTEXT validator body falls through (the \
+                       checker guarantees termination; this is a lowering \
+                       defect)" }
+            | Pure.Unlowered _ -> Not_applicable)))

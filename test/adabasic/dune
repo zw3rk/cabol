@@ -934,3 +934,13 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
    ounit2 zarith)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../examples/adabasic/always_accept.abas))
+
+; EP-ADABASIC M2: any well-typed program lowers.
+(test
+ (name test_ep_m2_general)
+ (modules test_ep_m2_general ep_purpose_context)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 zarith)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.abas
+       ../../examples/family/contracts/FC01-vesting/adabasic/claim.abas))

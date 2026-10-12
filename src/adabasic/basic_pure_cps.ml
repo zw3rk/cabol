@@ -48,9 +48,9 @@ type slot =
 
 type env = {
   vars : slot String_map.t;
-  (* M2: the decoded TxInfo.signatories Data list, fully validated at
-     decode time; [Signer_present] over exactly this var lowers to a
-     membership walk. *)
+  (* M2: the decoded TxInfo.signatories LIST value (unlisted from
+     Data, every element validated, at most 8); [Signer_present] over
+     exactly this var lowers to a membership walk. *)
   signers : Cps.var option;
   (* M2: the decoded validity upper bound as (value, infinite-flag);
      the fence nodes lower against this pair. *)
@@ -178,8 +178,8 @@ and lower_divide info env span left right k =
               [ left_value; Builder.var sp m ] k_num))
         (Builder.prim sp Cps.PMod [ left_value; right_value ] k_mod))
 
-(* First-match membership over the decoded signatories Data list. The
-   list was fully validated when M2 decoded it, so the walk only
+(* First-match membership over the decoded signatories list value.
+   The list was fully validated when M2 decoded it, so the walk only
    compares. Each element unBData-decodes (trapping fail-closed on a
    malformed element) and compares equal against the needle. *)
 and lower_signer_present info _env span signers_var needle k =
@@ -356,6 +356,7 @@ and lower_expr info env (expression : Core.expr) (k : Cps.term -> Cps.term) :
   | Core.Transaction_mints_exactly_one
   | Core.Transaction_validity_starts_at_or_after _
   | Core.Transaction_validity_starts_after _ | Core.Context_validity_end
+  | Core.Context_signers | Core.Context_validity_start
   | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
   | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
   | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _

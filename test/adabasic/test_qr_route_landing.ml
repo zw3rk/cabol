@@ -133,24 +133,26 @@ let test_locked_fixture_route_parses _ =
   assert_bool
     ("locked fixture summary names the validator and purpose: " ^ output)
     (contains ~needle:"validator 1: Claim (purpose: SPENDING" output);
-  (* Residual-closure 2026-10-05 lane AD closed the initialized datum-module
-     DIM gate: the fixture's `DIM ClaimDatum AS VestingDatum = Ctx.Datum`
-     resolves against the mined VestingDatumV1 module and its qualified
-     field reads lower. The checked route still honestly rejects the
-     fixture — its signer leg reads Ctx.Signers, which is not a sanctioned
+  (* EP-ADABASIC M2 changes this pin on purpose (WO-EP-ADABASIC): the
+     checker learned Ctx.Signers and Ctx.ValidityStart, so the locked
+     fixture now checks exit 0 and the old ABAS-E2218 refusal is gone.
+     The DIM still resolves (no E2201, no E2279 gate); the M2 suite
+     (test_ep_m2_general) pins the fixture's compile and verdicts.
+     (Prior: lane AD closed the DIM gate; the checked route then
+     honestly rejected the fixture — its signer leg reads Ctx.Signers, which is not a sanctioned
      ScriptContext read (the sanctioned spelling is TRANSACTION_SIGNED_BY
      over the datum field) — and the diagnostic has MOVED PAST the DIM: it
      is the located Ctx.Signers refusal at line 10, never the old
      unresolved-type refusal at line 7. *)
   let check_status, check_output = run_route "check" fixture_path in
-  assert_equal ~msg:"locked fixture check exit" ~printer:string_of_int 1
+  assert_equal ~msg:"locked fixture check exit" ~printer:string_of_int 0
     check_status;
   assert_bool
-    ("locked fixture check reports the unsanctioned Ctx.Signers read: "
-     ^ check_output)
-    (contains
-       ~needle:"[ABAS-E2218] unknown ScriptContext field \"Signers\""
-       check_output);
+    ("locked fixture check no longer refuses Ctx.Signers: " ^ check_output)
+    (not
+       (contains
+          ~needle:"[ABAS-E2218] unknown ScriptContext field \"Signers\""
+          check_output));
   assert_bool
     ("locked fixture check no longer refuses at the DIM: " ^ check_output)
     (not (contains ~needle:"[ABAS-E2201] unknown type \"VestingDatum\""

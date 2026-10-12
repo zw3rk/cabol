@@ -870,6 +870,8 @@ let map_expr f (expression : Core.expr) =
     | Core.Validity_ends_before { bound } ->
         Core.Validity_ends_before { bound = f bound }
     | Core.Context_validity_end -> Core.Context_validity_end
+    | Core.Context_signers -> Core.Context_signers
+    | Core.Context_validity_start -> Core.Context_validity_start
     | Core.Value_paid_to_at_least { beneficiary; minimum } ->
         Core.Value_paid_to_at_least
           { beneficiary = f beneficiary; minimum = f minimum }

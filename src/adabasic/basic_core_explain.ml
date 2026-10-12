@@ -61,7 +61,8 @@ let precedence (node : Basic_core.expr_node) =
   | Transaction_redeemer_message _ | Transaction_authority_spent _
   | Transaction_mints_exactly_one
   | Transaction_validity_starts_after _
-  | Context_validity_end | Validity_ends_at_or_before _
+  | Context_validity_end | Context_signers | Context_validity_start
+  | Validity_ends_at_or_before _
   | Validity_ends_before _
   | Value_paid_to_at_least _ | Sha2_256_equals _
   | Outputs_pay_asset_at_least _ | Inputs_pay_asset_at_least _
@@ -140,6 +141,8 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
         Printf.sprintf "TRANSACTION_VALIDITY_STARTS_AFTER(%s)"
           (expression deadline)
     | Context_validity_end -> "Ctx.ValidityEnd"
+    | Context_signers -> "Ctx.Signers"
+    | Context_validity_start -> "Ctx.ValidityStart"
     | Validity_ends_at_or_before { bound } ->
         Printf.sprintf "VALIDITY_ENDS_AT_OR_BEFORE(%s)" (expression bound)
     | Validity_ends_before { bound } ->
