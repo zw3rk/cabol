@@ -6,7 +6,11 @@ Status: IN PROGRESS
   after gate-v1 broke 34 teaching-scalar tests; 14-file byte-diff
   re-verified identical under gate-v2).
 - In work: M3 (functions/procedures/units).
-- Next: M3 tests-first; M4 PlutusV3 unit.
+- M3 tests-first committed red (9/10; unknown-unit E003 already green).
+  Routines inline at AST level (new ep_routine; ep_check is over budget
+  at 1166 lines and stays untouched); file units resolve beside the
+  source, then embedded.
+- Next: M3 implementation; M4 PlutusV3 unit.
 
 ## M1 — locked fixture compiles, real casts
 

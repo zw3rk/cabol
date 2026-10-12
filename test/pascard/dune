@@ -843,3 +843,18 @@
    (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+; EP-PASCARD M3: functions, procedures and file units.
+(test
+ (name test_ep_locked_m3)
+ (modules test_ep_locked_m3)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
