@@ -29,6 +29,8 @@
       "report": "EP-KARDA-REPORT.md",
       "work_order": "WO-EP-KARDA.md",
       "log": "muse-ep-karda.log",
+      "phase": "fix-up",
+      "review": "Reviewed by Claude Opus 5.5: M1 to M3 hold; M4 is half done (the library lambdas do not run) and mintingValidator takes its purpose from the user's record. Fix-up by Claude Sonnet 5.5 is running.",
       "milestones": [
         "The two missing purpose forms",
         "Lambdas that can be called, and smaller modules",

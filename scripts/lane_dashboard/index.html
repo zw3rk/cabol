@@ -41,6 +41,8 @@
           background: var(--done); margin-right: 6px; animation: pulse 1.6s infinite; }
   .pill.done { background: var(--done); border-color: var(--done); color: #fff; }
   .pill.blocked, .pill.stopped { color: var(--bad); border-color: var(--bad); }
+  .pill.review, .pill.fix-up { color: var(--work); border-color: var(--work); }
+  .pill.ready { color: var(--done); border-color: var(--done); }
   .steps { display: flex; gap: 4px; margin: 12px 0 6px; }
   .step { flex: 1; text-align: center; font-size: 11px; font-weight: 600; color: var(--soft); }
   .step b { display: block; height: 8px; border-radius: 4px; background: var(--todo); margin-bottom: 3px; }
@@ -160,6 +162,11 @@ function card(lane, index, now) {
     list.append(el("dt", null, label), value);
   }
   if (lane.loop.stop_reason) list.append(el("dt", null, "Loop"), el("dd", null, lane.loop.stop_reason));
+  if (lane.review) {
+    const review = el("dd", "review", lane.review);
+    review.title = lane.review;
+    list.append(el("dt", null, "Review"), review);
+  }
   node.append(list);
   node.append(el("div", "foot", lane.branch + (lane.work_order ? "  ·  " + lane.work_order : "")));
   return node;

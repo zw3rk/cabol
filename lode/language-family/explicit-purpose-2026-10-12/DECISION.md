@@ -19,7 +19,7 @@ the review finds. Nothing is merged without the user's word.
 | Lane | Work order | Branch | State on 2026-10-12 |
 |---|---|---|---|
 | CardaLog | `WO-EP-F1-CARDALOG-LIBRARY.md` | `family/ep-cardalog-lib` | running since 12:39 |
-| Karda | `WO-EP-KARDA.md` | `family/ep-karda` | running since 13:50 |
+| Karda | `WO-EP-KARDA.md` | `family/ep-karda` | lane ended 17:15 with status DONE (15 commits, signed by the controller). Reviewed by Claude Opus 5.5: M1 to M3 hold; M4 is half done (the library lambdas do not run) and `mintingValidator` takes its purpose from the user's record. Findings are in the `## Review` section of the lane report. Fix-up by a Claude Sonnet 5.5 subagent started 17:35. |
 | CABOL | `WO-EP-CABOL.md` | `family/ep-cabol` | running since 13:50 |
 | AdaBasic | `WO-EP-ADABASIC.md` | `family/ep-adabasic` | running since 14:03, on the base that holds the merged wave-2 lane XA |
 | PasCard | `WO-EP-PASCARD.md` | `family/ep-pascard` | started after its review, about 15:20 |

@@ -115,6 +115,15 @@ test("draws the fork of a lane that has no commit yet", async () => {
   assert.match(document.getElementById("cards").children[0].text(), /Setup: reading and baseline/);
 });
 
+test("shows the controller's phase and review note", async () => {
+  const reviewed = lane("Alpha", "i1", [commit("a1", 1200, "alpha one")], {activity: "fix-up", review: "Two defects; fix-up runs."});
+  const {document, tick} = page([state([reviewed])]);
+  await tick();
+  const card = document.getElementById("cards").children[0];
+  assert.match(card.text(), /Review.*Two defects; fix-up runs\./);
+  assert.equal(card.all((node) => node.className === "pill fix-up").length, 1);
+});
+
 test("highlights a commit that arrives between two polls", async () => {
   const before = [lane("Alpha", "i1", [commit("a1", 1200, "alpha one")])];
   const after = [lane("Alpha", "i1", [commit("a2", 1900, "alpha two"), commit("a1", 1200, "alpha one")])];

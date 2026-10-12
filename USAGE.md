@@ -625,6 +625,10 @@ commit is highlighted for two minutes.
 - `LANES_PORT=<n>` changes the port.
 - The milestone position is read from the free text of each report. It is
   the lane's own claim, not a review result.
+- After a lane leaves its loop, the controller sets two optional fields on
+  it in the lanes file: `phase` (for example `review`, `fix-up`, `ready`;
+  shown in place of the lane's state) and `review` (one line of result). The
+  server reads the file again on each refresh; no restart is needed.
 - `python3 scripts/lane_dashboard/lane_dashboard.py state --config <file>`
   prints the same state once, as JSON.
 - `make test-lane-dashboard` runs its tests.

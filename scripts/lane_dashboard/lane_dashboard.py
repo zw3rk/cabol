@@ -204,6 +204,7 @@ def lane_state(config, lane, log_dir, commands):
         "slug": lane.get("slug", lane["name"].lower()),
         "branch": lane.get("branch", ""),
         "work_order": lane.get("work_order", ""),
+        "review": lane.get("review", ""),
         "base": "",
         "exists": Path(worktree).is_dir(),
         "commits": [],
@@ -248,7 +249,10 @@ def lane_state(config, lane, log_dir, commands):
         activity = "stopped"
     else:
         activity = "between rounds"
-    state["activity"] = activity
+    # A lane that left its loop is in the controller's hands: the lanes file
+    # then names the phase ("review", "fix-up", "ready"), which the report
+    # of the lane cannot know.
+    state["activity"] = lane.get("phase") or activity
     return state
 
 
@@ -299,13 +303,15 @@ class Cache:
     the snapshot at hand, and a snapshot older than `seconds` starts one
     refresh in the background. Nothing runs while nobody asks."""
 
-    def __init__(self, config, log_dir, seconds=3.0):
-        self.config, self.log_dir, self.seconds = config, log_dir, seconds
+    def __init__(self, config, log_dir, seconds=3.0, reload=None):
+        self.config, self.log_dir, self.seconds, self.reload = config, log_dir, seconds, reload
         self.lock = threading.Lock()
         self.stamp, self.body, self.refreshing = 0.0, None, False
 
     def refresh(self):
         try:
+            if self.reload:  # an edit of the lanes file shows without a restart
+                self.config = self.reload()
             body = json.dumps(collect(self.config, self.log_dir)).encode("utf-8")
         except Exception as error:  # keep serving the last snapshot
             print(f"lane dashboard: refresh failed: {error}", file=sys.stderr, flush=True)
@@ -330,8 +336,8 @@ class Cache:
             return self.body or b"{}"
 
 
-def make_server(config, log_dir, port):
-    cache = Cache(config, log_dir)
+def make_server(config, log_dir, port, reload=None):
+    cache = Cache(config, log_dir, reload=reload)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):  # keep the terminal quiet
@@ -367,7 +373,7 @@ def load_config(path):
     config = json.loads(Path(path).read_text("utf-8"))
     for key in ("repo", "integration_branch", "lanes"):
         if key not in config:
-            raise SystemExit(f"{path}: missing key {key!r}")
+            raise ValueError(f"{path}: missing key {key!r}")
     return config
 
 
@@ -382,12 +388,15 @@ def main(argv=None):
             sub.add_argument("--port", type=int, default=8766)
             sub.add_argument("--no-open", action="store_true", help="do not open the browser")
     args = parser.parse_args(argv)
-    config = load_config(args.config)
+    try:
+        config = load_config(args.config)
+    except ValueError as error:
+        raise SystemExit(str(error))
     if args.command == "state":
         json.dump(collect(config, args.log_dir), sys.stdout, indent=1)
         print()
         return 0
-    server = make_server(config, args.log_dir, args.port)
+    server = make_server(config, args.log_dir, args.port, reload=lambda: load_config(args.config))
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     print(f"Lane dashboard: {url}  (read-only; Ctrl-C stops)", flush=True)
     if not args.no_open:

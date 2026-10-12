@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests for the lane dashboard: the free-text readings and the HTTP surface."""
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -114,6 +116,7 @@ class ServerTest(unittest.TestCase):
                   "lanes": [{"name": "X", "slug": "x", "worktree": str(lane), "branch": "family/x", "base": "master",
                              "report": "X.md", "log": "x.log", "milestones": ["one", "two", "three"]},
                             {"name": "Later", "worktree": str(root / "missing"), "base": "master", "milestones": ["one"]}]}
+        cls.config = config
         cls.server = ld.make_server(config, str(root), 0)
         cls.port = cls.server.server_address[1]
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
@@ -140,6 +143,28 @@ class ServerTest(unittest.TestCase):
         self.assertEqual([commit["subject"] for commit in state["integration"]["commits"]], ["base commit"])
         self.assertEqual(lane["base"], state["integration"]["commits"][0]["hash"])
         self.assertEqual((later["exists"], later["activity"], later["commits"]), (False, "not started", []))
+
+    def test_lanes_file_is_read_again(self):
+        """The controller's phase and review note come from the lanes file. An
+        edit shows without a restart, and a broken file keeps the last picture."""
+        edited = json.loads(json.dumps(self.config))
+        edited["lanes"][0].update(phase="fix-up", review="Two defects; fix-up runs.")
+        answers = [edited, ValueError("broken lanes file")]
+
+        def reload():
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        cache = ld.Cache(self.config, None, seconds=3600.0, reload=reload)
+        lane = json.loads(cache.get())["lanes"][0]
+        self.assertEqual((lane["activity"], lane["review"]), ("fix-up", "Two defects; fix-up runs."))
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            cache.refresh()
+        self.assertIn("broken lanes file", errors.getvalue())
+        self.assertEqual(json.loads(cache.get())["lanes"][0]["activity"], "fix-up")
 
     def test_page_and_refusals(self):
         self.assertIn(b"Lane dashboard", self.get("/").read())
