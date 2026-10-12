@@ -19,10 +19,10 @@ the review finds. Nothing is merged without the user's word.
 | Lane | Work order | Branch | State on 2026-10-12 |
 |---|---|---|---|
 | CardaLog | `WO-EP-F1-CARDALOG-LIBRARY.md` | `family/ep-cardalog-lib` | running since 12:39 |
-| Karda | `WO-EP-KARDA.md` | `family/ep-karda` | started after this record |
-| CABOL | `WO-EP-CABOL.md` | `family/ep-cabol` | started after this record |
-| PasCard | `WO-EP-PASCARD.md` | `family/ep-pascard` | waits for its review |
-| AdaBasic | `WO-EP-ADABASIC.md` | `family/ep-adabasic` | waits for the wave-2 lane XA to merge |
+| Karda | `WO-EP-KARDA.md` | `family/ep-karda` | running since 13:50 |
+| CABOL | `WO-EP-CABOL.md` | `family/ep-cabol` | running since 13:50 |
+| AdaBasic | `WO-EP-ADABASIC.md` | `family/ep-adabasic` | running since 14:03, on the base that holds the merged wave-2 lane XA |
+| PasCard | `WO-EP-PASCARD.md` | `family/ep-pascard` | started after its review, about 15:20 |
 
 Worktrees are `/Users/angerman/Projects/zw3rk/cabol-ep-<name>`. Each lane
 reports to `lanes/EP-<NAME>-REPORT.md`, with a `Status:` line at the top.
@@ -43,10 +43,11 @@ review showed larger gaps underneath:
 | AdaBasic | none: a cascade of whole-program shapes | fails `check` (`ABAS-E2218`) | 36 check, 0 compile | OCaml tables; `USES` reads an OCaml datum table |
 | Karda | general inside a small grammar | checks and compiles | 117 check and compile | a parser keyword; the library source exists only in the design text |
 | CardaLog | none: `compile` refuses every locked module | checks; does not compile | 140 check, 0 compile | hard-coded tables (EP-F1) |
-| PasCard | see `reviews/pascard.md` when it lands | | | |
+| PasCard | none: two shape-matched routes; the locked surface is a parse-time state machine for one program shape | does not check or compile | 152 parse, 116 check and compile; none uses the locked surface | none: `uses` names are parsed and dropped |
 
-The route sweep records `parse` for CABOL and AdaBasic and `check` for the
-others. Its "154 of 154" for CABOL and AdaBasic means that the files parse.
+The route sweep records `parse` for CABOL, AdaBasic and PasCard, and `check`
+for Karda and CardaLog. Its "154 of 154" for CABOL and AdaBasic means that
+the files parse.
 
 **2. The older surfaces are not in the lanes.** Removing their spending
 default by inference needs two things that no single-language lane may
@@ -80,6 +81,9 @@ express.**
   declares the context fields and intrinsics, each bound to a compiler
   primitive. AdaBasic cannot express the bodies (no sum type, option, raw
   data or map). That is also a language decision.
+- **PasCard:** the cast becomes a checked expression in a small compiler for
+  the locked surface; `uses` resolves to unit files; `PlutusV3` becomes a
+  PasCard unit last. The design gives no library text for PasCard.
 - **CardaLog:** EP-F1, below.
 
 **Other findings, recorded here so that they are not lost:**
@@ -88,6 +92,14 @@ express.**
   effect. `purpose: spending`, `purpose: minting` and no header compile to
   byte-identical UPLC, so a value-view program that declares minting has no
   purpose check (`src/karda/value_view.ml:1452-1473`, `:1742-1745`). Open.
+- **PasCard erases the cast.** `ctx.ScriptInfo as PlutusV3.MintingScript;
+  accept` compiles to a script that ignores its argument. The first PasCard
+  work order assumed that the cast already gates; it does not. In the PasCard
+  work order as milestone 1.
+- **PasCard ignores a written purpose on one branch.** 14 corpus files write
+  `purpose spending` or `purpose minting` and compile to a script that
+  ignores its argument (`src/pascard/product_compile.ml:367-378`). In the
+  PasCard work order, milestone 2.
 - **AdaBasic `format`** drops comments and rewrites a locked file into the
   older spelling. In the AdaBasic work order as its last milestone.
 - **CABOL `COPY`** searches the working directory first, against the design
@@ -225,7 +237,7 @@ END VALIDATOR
 ### PasCard
 
 ```
-(* R1, new: no params *)
+(* R1: this compiles today. New: a context read without params is refused. *)
 program AlwaysAccept;
 plutus v3;
 begin
@@ -234,7 +246,7 @@ end.
 ```
 
 ```
-(* R2: the spelling exists; the any-role meaning is new *)
+(* R2, new. Today the literal operand does not parse (PASC-E2001). *)
 program TimeLock;
 uses PlutusV3;
 plutus v3;
@@ -246,7 +258,8 @@ end.
 ```
 
 ```
-(* Named purpose, exists: the cast states it *)
+(* Named purpose: the cast states it. Today the cast is erased; it becomes
+   a checked expression. *)
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   ClaimDatum :=
