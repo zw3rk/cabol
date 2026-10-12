@@ -1,10 +1,16 @@
 ## Progress
 
-Status: BLOCKED
-- Done: M1, M2, M3 (lane green except pre-existing fc05; corpus
-  36/0 → 47/47, zero rows regressed). Above the WO minimum (M1+M2).
-- Cannot continue: M4/M5 sized this run (see below); each needs its
-  own run. Starting either now risks the green lane.
+Status: IN PROGRESS
+- Done: M1, M2 (partly, see review finding A-1), M3. Lane green except
+  pre-existing fc05; corpus 36/0 → 47/47, zero rows regressed.
+- Controller, 2026-10-12 18:10: the lane is unblocked. This run is the
+  "own run" that M4 and M5 asked for. Order of work:
+  1. Review findings A-1 and A-2 (section "Review" at the end).
+  2. M4, as sized in the proposal below.
+  3. M5. The check stays "formatting the locked fixture gives back the
+     fixture". If byte-identical output is out of reach in this run, keep
+     comments and the locked spelling, and list what still differs.
+- Next: A-2 (small), then A-1, then M4, then M5.
 
 ## Baseline
 
@@ -107,3 +113,59 @@ clarification.
 - Commands: lane `dune test test/adabasic` green-modulo-fc05 at
   M1/M2/M3; corpus sweeps 36/0 → 47/47 → 47/47; builds `dune build
   -j 8 …` (see -j note).
+
+## Review (controller: Claude Opus 5.5, 2026-10-12, at c549d54e4)
+
+This section does not count toward the report's line limit.
+
+Result: M1 and M3 hold. M2 holds for no purpose, any purpose and SPENDING;
+it is not done for the five other named purposes (A-1), and its decoder is
+laxer than the older port on two malformed contexts (A-2). M4 and M5 are
+not started.
+
+Checked by the reviewer (not taken from the report above):
+- Lane test command: exit 1, 80 suites OK, 1 FAILED, 1,062 tests. The one
+  failure is `a4g-fc05-residual:12:source map references`. The same test
+  fails in the integration checkout's build, so it predates the lane.
+- Corpus and fixture, 155 files: `check` 36 to 47, `compile` 0 to 47, no row
+  went from success to refusal. 36 of the 47 are reject-all skeletons
+  (SPENDING and a lone REJECT); 10 corpus policies and the fixture are new.
+- Write list respected. No locked fixture changed.
+- Purpose forms, evaluated on nine script infos: `VALIDATOR Main` + ACCEPT
+  compiles to `(lam ctx (con unit ()))` and accepts everything. The
+  `ANY CONTEXT` time lock accepts under all six purposes when the bound is
+  met and rejects when it is not. SPENDING accepts only a spending info.
+- Refusals: a context read under no purpose, `Ctx.Datum` under ANY
+  (`E2311`), `Ctx.Datum` under MINTING (`E2312`), `USES NoSuchModuleXyz`
+  (`E2285`).
+- The fixture and the older port agree on 14 of 17 more contexts
+  (up to 8 signers, 9 signers reject, open and infinite bounds, malformed
+  datum, Just and spending info).
+
+Findings:
+- **A-1 (M2 not complete):** the general lowering declines MINTING,
+  REWARDING, CERTIFYING, VOTING and PROPOSING
+  (`basic_general_cps.ml:292-297`). The time lock
+  `REQUIRE Ctx.ValidityStart >= 1790000000` compiles under ANY and SPENDING
+  and is refused under each of the five (`E2402`, `ABAS-XR-CORE`,
+  `ABAS-XA-CORE`). A lone ACCEPT under MINTING is refused too.
+  `Basic_ctx_decode.purpose_tag_arity` already holds all six shapes. The
+  work order asks for a lowering "for any checked program", with the
+  purpose check applied once from the purpose.
+- **A-2 (laxer than the older port):** `Basic_ctx_decode.with_context`
+  (`:110-118`) takes the three context fields by position and checks no
+  arity; nothing checks the TxInfo tag and its 16 fields. The fixture, the
+  ANY time lock and the SPENDING programs ACCEPT a context with four fields
+  and a TxInfo with 17 fields. The older port rejects both. Check exactly
+  three context fields, and TxInfo tag 0 with exactly 16 fields.
+- **A-3 (intended difference, record it):** a signatories list with a
+  non-bytes entry after the beneficiary rejects on the fixture and accepts
+  on the older port. That is LD-A3 (the whole list is validated).
+- **A-4 (rules):** builds ran with `-j 8`. The rule is `-j 1`; when a build
+  exceeds its timeout, raise the timeout. `basic_check.ml` grew to 2,342
+  lines.
+- **A-5 (small):** `assert_same_verdict` in `test_ep_m2_general.ml` counts
+  any success as accept; compare with `VConst Unit`.
+
+The probe is `test/adabasic/review_probe/` (untracked). Turn its cases into
+tests when you fix A-1 and A-2, then delete the directory.
