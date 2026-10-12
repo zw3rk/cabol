@@ -44,3 +44,7 @@
 ## R4-P2 R4P2C provenance
 
 - 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("MintingConfig(adminPubKeyHash, tokenName) has no locked parameterizati...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape / dead-consumer / machinery); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: parametric-policy bullet sharpened — named residual (admin leg is a PAS-26 shape but composes with MintsExactlyOne under purpose minting; PASC-E2303 refuses the params line; Canonical_v2 route admits no parameters; per-instantiation posture stands, FAM-2 unchanged). Artifact bytes NOT touched.

@@ -80,7 +80,7 @@ Lane uncertainties for the reviewer: purpose token spelled 'spending/minting' pe
 - Inline-OutputDatum requirement (:184-186) absorbed into typed Datum binding; inline-vs-hashed distinction inexpressible (CU-040 record)
 - require(<msg>) error strings dropped — failed require aborts silently, no reject channel (PAS-07)
 - Campaign-NFT mint entry (:674-776) unmapped — separate purpose; one program per file (PAS-01) and one artifact per lane
-- DonationMintingPolicy script (:143-245) unmapped — same scope; campaign-id script parameter has no surface form (PAS-21)
+- DonationMintingPolicy script (:143-245) unmapped — same scope; campaign-id script parameter has no surface form (PAS-21). R4-P2 parameter-channel check (2026-10-13): the channel now exists — PAS-26 typed `params` header + SUB-PARAM-1 deployment sidecar — but does not unblock this row: the campaign-id parameterizes the DonationMintingPolicy, which is not in this artifact (PAS-01 one program per file, bullet above); the PAS-26 consuming legs (SignedBy over PaymentKeyHash, StartsAtOrAfter over Integer) have no campaign-id consumer in the mapped spending validator, and a raw `Data` parameter would be applied by the sidecar yet has no consuming leg (PASC-E2323, probe-measured). The row's blocking form is unchanged and orthogonal: the bare two-datum-field comparison (PASC-P5-E010 `unknown v2 requirement "Datum"`, measured at 123:13 this session). Recorded-gap stands.
 - blake2b_256 campaign-id derivation (:714) unexpressible — hash family not evidenced (PAS-13)
 - Redeemer payload fields (amount, indices, Create's goal/recipient/deadline) unreadable — operands only via predicate checks (PAS-13)
 - Off-chain Contract/blueprint scaffolding (:784-817) not translated — no host-language code (A7)

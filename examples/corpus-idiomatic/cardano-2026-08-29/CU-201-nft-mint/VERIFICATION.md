@@ -44,3 +44,8 @@
 ## R1 C1 provenance
 
 - INSPECT target `TX-INPUT` is a reserved word (src/parser/lexer.mll:300): declared inputs field renamed `TX-INPUTS` with `FIELD-INDEX INPUTS` (CBL-11/GAP-M9), census spelled as the FC04 canonical `INSPECT TX-INPUTS TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO` (GAP-H8 outRef projection) — one-shot authorisation semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: TxId-literal bullet refreshed with the R4-P2 parameter-channel check (identity anchor, FAM-2; PAS-26 unreachable on the minting purpose — PASC-E2303 probe-measured; Canonical_v2 route admits no parameters; no AuthoritySpent parameter leg). Artifact CU-201-nft-mint.pascard NOT touched (recorded-gap rows are rewritten only on a flip; none here).
+- R4-P2 revise round (2026-10-13, review F1, wording only): the refreshed bullet's blocker history corrected — ONE R1 blocker stands (the 64-hex TxId decoder, PASC-P5-E010 at 37:37); the other R1 blocker (the mint-view parse refusal, PASC-E2001 at 36:39) was retired at R3 per the ledger's own R3-exit update, and the measured first error has moved past it. The round-1 refresh's "two R1 blockers" tail was wrong; artifact still untouched.
