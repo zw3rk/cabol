@@ -44,3 +44,7 @@
 ## R1 K3 provenance
 
 - CU-024-cardano-foundation-template-lottery-scal.karda: import swapped LotteryDatumV1 -> StateV1 and reference retargeted to StateV1.State (the module set's declaration of this unit's own State shape, mined from the unit banner :147-149; LotteryDatumV1 declares the CU-023 sibling shape); policy reads no datum field, net relation unchanged (0b fail-closed); datum-module paragraph updated; karda check now exits 0 (was KARD-E2830 at line 127).
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("WS-OWN-HASH is a disclosed placeholder (CBL-30(3), spending validators...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.

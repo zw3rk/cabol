@@ -49,3 +49,7 @@
 ## R1 K3 provenance
 
 - CU-146-plutus-apps-use-case-ping-pong.karda: combinator datum reference retargeted PingPongStateV1.PingPongState -> PingPongStateV1.pinged (the module's declared tag-0 record of the source's three-constructor nullary sum; no single-tag spelling exists for the sum); policy reads no datum field and admits nothing, so the decode narrowing never changes acceptance; combinator comment updated; karda check now exits 0 (was KARD-E2830 at line 144).
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("WS-OWN-HASH uses the CBL-30(3) VALUE SPACES deployment placeholder; if...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.

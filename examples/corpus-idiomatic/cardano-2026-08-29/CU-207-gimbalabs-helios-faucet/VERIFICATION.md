@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.pascard:68:8: error: [PASC-E2306] context parameter "Context" is declared but never read: require Context.Tx.SignedBy(…) / Context.Validity.StartsAtOrAfter(…) names it, or drop the script-argument binding
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, R2 fix round): cabol LIMITATIONS bullet derived at the R2 fix round (the round-1 SS1 mesh missed this gated (a)-home bullet; review finding 2) — the "ACCESS_TOKEN_SYMBOL/FAUCET_TOKEN_SYMBOL … unreferenced PIC X(28) VALUE SPACES parameters" bullet now carries the appended R4-P2 terminal note: the declared WS-ACCESS-TOKEN-SYMBOL/WS-FAUCET-TOKEN-SYMBOL carriers (.cabol:84-85) named as the dead-consumer residual (unreferenced; their only consumers are the recorded SPV value-lookup gap legs — a declared-but-unconsumed parameter adds sidecar obligation, not capability; the CU-031 wallet_script_hash class). Zero artifact bytes (accepted row, goal §0.7); LIMITATIONS.md and this provenance line are the only changes in this unit.
