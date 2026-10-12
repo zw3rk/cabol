@@ -5,9 +5,9 @@ Status: IN PROGRESS
 Steps done: M1, M2, M3; M4 code + pluc before/after
 (refs byte-identical, copy +13.3% cpu; ELSE evidence);
 M5 COPY (3/3 new tests, CLI check green).
-Step in work: golden attribution (96 red: harness
-early-exit masked them since M1; classifying lane vs
-pre-existing before selective re-pin).
+Step in work: golden attribution. Worktree WILL BE at
+detached 9a1a4a52c (lane base) for base-compiles; recovery
+is `git checkout family/ep-cabol` then rebuild.
 Next: base-compare; re-pin lane-moved goldens; sourcemap
 gate; compile-examples count; condense report <=120; DONE.
 
