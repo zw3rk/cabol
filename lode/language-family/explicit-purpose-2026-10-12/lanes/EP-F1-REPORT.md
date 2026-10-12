@@ -1,11 +1,9 @@
 ## Progress
 
-Status: IN PROGRESS
-Done: M1; M2; M3 (table empty, FC01 sizes 95993/56912, 47 M3
-tests, baseline 140/14). Lane suites green (lower/route/fixture/
-schema/aggregates/library).
-In work: M4 report + full lane suite (all M4 code done, 17 tests).
-Next: final lane suite; DONE.
+Status: DONE
+All four milestones done. M4: count folds, ground not/1,
+library fingerprint (17 M4 tests). Full lane suite green
+(67 exes, 0 failures); baseline 140/14; report 98 lines.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
 
