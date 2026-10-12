@@ -161,7 +161,8 @@ await artifact.markdown(
     "",
     `Per-lane reports: \`${CAMP}/lanes/\` on each branch. Reviews (GLM-5.3, fresh context) dispatch separately before any merge.`,
   ].join("\n"),
-  { title: "R4-P1 authoring batch summary", description: "Five Flash parameter-spelling lanes across the five languages on the SUB-PARM-1 seam.
+  { title: "R4-P1 authoring batch summary", description: "Five Flash parameter-spelling lanes across the five languages on the SUB-PARM-1 seam.",
+  },
 );
 
 return {
