@@ -343,6 +343,26 @@ let walk_list scope (span : Builder.span) elem_rep list_data row =
            (fix_app span (lambda self (lambda lst body)))
            (Builder.app span (Builder.var span loop) [ converted ])))
 
+(* Bind-or-test one member position inside a walk row: unbound
+   variables bind, bound variables and literals test (a miss tries the
+   next row), `_` skips. *)
+let bind_or_test_member scope (span : Builder.span) (loc : Syntax.span) bound
+    argument rep term ~fail k =
+  match argument with
+  | T.A_var "_" -> k bound
+  | T.A_var name when resolve_binding bound name = None ->
+      let x = fresh scope "m" in
+      let bound' = bind_name bound name (Builder.var span x) rep in
+      let* rest = k bound' in
+      Ok (Builder.let_ span x term rest)
+  | _ ->
+      let* arep, aterm = arg_term scope span loc bound argument in
+      if arep <> rep then
+        lower_error loc "cannot lower: member position has the wrong shape"
+      else
+        let* then_ = k bound in
+        if_eq scope span rep term aterm ~then_ ~else_:fail
+
 (* EP-F1 M3: the `list_member` builtin. The collection is Data; elements
    strict-decode to the declared element representation: membership when
    the element is bound, bounded search when it is not. *)
@@ -357,34 +377,90 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
           (Printf.sprintf "cannot lower: `%s` walks a Data list" name)
       else
         let elem_rep = rep_of_typ scope.env elem_typ in
-        (match elem_arg with
-        | T.A_var elem_name when resolve_binding bound elem_name = None ->
-            let key_name =
-              if String.equal elem_name "_" then fresh_src scope "key" else elem_name
-            in
-            walk_list scope span elem_rep list_term (fun element recurse ->
-                let x = fresh scope ("v_" ^ key_name) in
-                let bound' = bind_name bound key_name (Builder.var span x) elem_rep in
-                let* rest = k bound' in
-                Ok
-                  (Builder.let_ span x element
-                     (Builder.if_ span rest (true_term span) recurse)))
-        | _ ->
-            let* rep, elem_term = arg_term scope span loc bound elem_arg in
-            if rep <> elem_rep then
-              lower_error loc
-                (Printf.sprintf "cannot lower: the `%s` element is %s" name
-                   (string_of_rep elem_rep))
-            else
-              let* continue = k bound in
-              walk_list scope span elem_rep list_term (fun element recurse ->
-                  if_eq scope span elem_rep element elem_term ~then_:continue
-                    ~else_:recurse))
+        walk_list scope span elem_rep list_term (fun element recurse ->
+            bind_or_test_member scope span loc bound elem_arg elem_rep element
+              ~fail:recurse (fun bound' ->
+              let* rest = k bound' in
+              Ok (Builder.if_ span rest (true_term span) recurse)))
   | _ ->
       lower_error loc
         (Printf.sprintf
            "cannot lower: primitive `%s/2` needs a (collection in, element out) signature"
            name)
+
+(* A bounded walk over a Data-encoded map. The map Data converts to a
+   real list of pairs first ([unMapData]); [row] sees each decoded
+   key/value and the recurse term; the walk is false past the end. *)
+let walk_map scope (span : Builder.span) key_rep val_rep map_data row =
+  let loop = fresh scope "loop" in
+  let self = fresh scope "self" in
+  let pairs = fresh scope "pairs" in
+  let* body =
+    with_prim scope span C.PNullList [ Builder.var span pairs ] (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span pairs ] (fun head ->
+              with_prim scope span C.PTailList [ Builder.var span pairs ] (fun tail ->
+                  with_prim scope span C.PFstPair [ head ] (fun key_data ->
+                      with_prim scope span C.PSndPair [ head ] (fun val_data ->
+                          decode_to scope span key_rep key_data (fun key ->
+                              decode_to scope span val_rep val_data (fun value ->
+                                  row key value
+                                    (Builder.app span (C.TVar self) [ tail ])))))))
+        in
+        Ok (Builder.if_ span is_null (false_term span) nonempty))
+  in
+  with_prim scope span C.PUnMapData [ map_data ] (fun converted ->
+      Ok
+        (Builder.let_ span loop
+           (fix_app span (lambda self (lambda pairs body)))
+           (Builder.app span (Builder.var span loop) [ converted ])))
+
+(* EP-F1 M3: the `map_member` builtin enumerates key/value pairs,
+   testing the positions the caller bound. *)
+let lower_map_member scope (span : Builder.span) (loc : Syntax.span) bound
+    name args (signature : Locked_core.signature) k =
+  match (args, signature.Locked_core.sargs) with
+  | ( [ map_arg; key_arg; val_arg ],
+      [ (_, Locked_core.LIn); (key_typ, Locked_core.LOut); (val_typ, Locked_core.LOut) ] )
+    ->
+      let* rep, map_term = arg_term scope span loc bound map_arg in
+      if rep <> RData then
+        lower_error loc (Printf.sprintf "cannot lower: `%s` walks a Data map" name)
+      else
+        let key_rep = rep_of_typ scope.env key_typ in
+        let val_rep = rep_of_typ scope.env val_typ in
+        walk_map scope span key_rep val_rep map_term (fun key_term val_term recurse ->
+            bind_or_test_member scope span loc bound key_arg key_rep key_term
+              ~fail:recurse (fun bound1 ->
+              bind_or_test_member scope span loc bound1 val_arg val_rep val_term
+                ~fail:recurse (fun bound2 ->
+                let* rest = k bound2 in
+                Ok (Builder.if_ span rest (true_term span) recurse))))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/3` needs a (map in, key out, value out) signature"
+           name)
+
+(* EP-F1 M3: the `bytes_is_empty` builtin succeeds on the empty byte
+   string (the Ada currency symbol). *)
+let lower_bytes_is_empty scope (span : Builder.span) (loc : Syntax.span) bound
+    name args k =
+  match args with
+  | [ bytes_arg ] ->
+      let* rep, term = arg_term scope span loc bound bytes_arg in
+      if rep <> RBytes then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` tests a byte string" name)
+      else
+        with_prim scope span C.PEqualsByteString
+          [ term; Builder.value span (C.VByteString Bytes.empty) ]
+          (fun holds ->
+            let* then_ = k bound in
+            Ok (Builder.if_ span holds then_ (false_term span)))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
 
 (* An integer operand: a bound integer variable or an integer literal.
    The checker pins comparison operands integer; anything else refuses. *)
@@ -468,6 +544,10 @@ let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
       lower_current_context scope span loc bound name args k
   | Locked_primitive.Data_constr_tag when arity = 2 ->
       lower_data_constr_tag scope span loc bound name args signature k
+  | Locked_primitive.Map_member when arity = 3 ->
+      lower_map_member scope span loc bound name args signature k
+  | Locked_primitive.Bytes_is_empty when arity = 1 ->
+      lower_bytes_is_empty scope span loc bound name args k
   | _ ->
       lower_error loc
         (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"

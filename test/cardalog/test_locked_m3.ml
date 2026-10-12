@@ -28,24 +28,28 @@ let pos_inf = constr 0 [ constr 2 []; constr 1 [] ]
 
 let default_range = constr 0 [ closed_finite 1000; closed_finite 2000000 ]
 
-let txinfo_parts ~signatories ~range =
-  let out =
-    constr 0
-      [ constr 0 [ constr 0 [ b alice ]; constr 1 [] ];
-        U.Map [ (b (Bytes.of_string ""), U.Map [ (b (Bytes.of_string ""), i 1000) ]) ];
-        constr 0 [];
-        constr 1 [];
-      ]
-  in
-  let txin =
-    constr 0 [ constr 0 [ b (Bytes.of_string "in-tx-0123456789abcdef"); i 0 ]; out ]
-  in
+let pubkey_address pkh = constr 0 [ constr 0 [ b pkh ]; constr 1 [] ]
+let script_address hash = constr 0 [ constr 1 [ b hash ]; constr 1 [] ]
+let no_datum = constr 0 []
+let no_ref_script = constr 1 []
+let txout ~address ~value ~datum =
+  constr 0 [ address; value; datum; no_ref_script ]
+let ada_only lovelace =
+  U.Map [ (b (Bytes.of_string ""), U.Map [ (b (Bytes.of_string ""), i lovelace) ]) ]
+
+let default_output = txout ~address:(pubkey_address alice) ~value:(ada_only 1000) ~datum:no_datum
+let default_input =
   constr 0
-    [ list [ txin ];
+    [ constr 0 [ b (Bytes.of_string "in-tx-0123456789abcdef"); i 0 ];
+      default_output ]
+
+let txinfo_parts ~signatories ~range ~outputs ~inputs ~mint =
+  constr 0
+    [ list inputs;
       list [];
-      list [ out ];
+      list outputs;
       i 200;
-      U.Map [];
+      mint;
       list [];
       U.Map [];
       range;
@@ -59,13 +63,19 @@ let txinfo_parts ~signatories ~range =
       constr 1 [];
     ]
 
-let txinfo_raw signatories = txinfo_parts ~signatories ~range:default_range
+let txinfo_raw signatories =
+  txinfo_parts ~signatories ~range:default_range ~outputs:[ default_output ]
+    ~inputs:[ default_input ] ~mint:(U.Map [])
 
 let context_raw signatories script_info =
   constr 0 [ txinfo_raw signatories; i 0; script_info ]
 
-let context_full ~signatories ~range ~redeemer script_info =
-  constr 0 [ txinfo_parts ~signatories ~range; redeemer; script_info ]
+let context_full ~signatories ~range ~redeemer ?(outputs = [ default_output ])
+    ?(inputs = [ default_input ]) ?(mint = U.Map []) script_info =
+  constr 0
+    [ txinfo_parts ~signatories ~range ~outputs ~inputs ~mint;
+      redeemer;
+      script_info ]
 
 let context_range ~signatories ~range script_info =
   context_full ~signatories ~range ~redeemer:(i 0) script_info
@@ -485,6 +495,153 @@ run(script_context(_TxInfo, _Redeemer, _)) :-
   in
   expect_check_refusal "CLOG-E3009" source
 
+(* {1 Outputs and values} *)
+
+let cs_a = Bytes.of_string "cccccccccccccccccccccccccccc"
+let cs_a_hex = "63636363636363636363636363636363636363636363636363636363"
+let tn_x = Bytes.of_string "FairCoin"
+let tn_x_hex = "46616972436f696e"
+let script_h = Bytes.of_string "ssssssssssssssssssssssssssss"
+let script_h_hex = "73737373737373737373737373737373737373737373737373737373"
+
+let rich_alice =
+  txout
+    ~address:(pubkey_address alice)
+    ~value:
+      (U.Map
+         [ (b (Bytes.of_string ""), U.Map [ (b (Bytes.of_string ""), i 1000) ]);
+           (b cs_a, U.Map [ (b tn_x, i 5) ]);
+         ])
+    ~datum:no_datum
+
+let token_only_bob =
+  txout
+    ~address:(pubkey_address bob)
+    ~value:(U.Map [ (b cs_a, U.Map [ (b tn_x, i 7) ]) ])
+    ~datum:no_datum
+
+let at_script_output =
+  txout ~address:(script_address script_h) ~value:(ada_only 500) ~datum:no_datum
+
+let value_world =
+  context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+    ~outputs:[ rich_alice; token_only_bob; at_script_output ]
+    ~inputs:
+      [ constr 0
+          [ constr 0 [ b (Bytes.of_string "in-tx-0123456789abcdef"); i 0 ];
+            rich_alice ];
+      ]
+    ~mint:(U.Map [ (b cs_a, U.Map [ (b tn_x, i 42); (b (Bytes.of_string "Burn"), i (-2)) ]) ])
+    (constr 1 [])
+
+let value_source body = skeleton "run/1" ^ Printf.sprintf "\nrun(script_context(_TxInfo, _Redeemer, _)) :-\n    %s.\n" body
+let run_value body = verdict_of_eval (Eval.evaluate_validator_with_data (compile_source (value_source body)) value_world)
+let value_case label body expected =
+  assert_equal ~msg:label expected (run_value body) ~printer:string_of_verdict
+
+let test_output_value_rows _ =
+  value_case "alice token row"
+    (Printf.sprintf "tx_output_value(pkh('%s'), \"%s\", \"%s\", 5)" alice_hex cs_a_hex tn_x_hex)
+    Accept;
+  value_case "wrong qty"
+    (Printf.sprintf "tx_output_value(pkh('%s'), \"%s\", \"%s\", 6)" alice_hex cs_a_hex tn_x_hex)
+    Reject;
+  value_case "wrong party"
+    (Printf.sprintf "tx_output_value(pkh('%s'), \"%s\", \"%s\", 5)" bob_hex cs_a_hex tn_x_hex)
+    Reject;
+  value_case "alice ada row"
+    (Printf.sprintf
+       "tx_output_value(pkh('%s'), Cs, \"\", 1000), empty_currency_symbol(Cs)" alice_hex)
+    Accept;
+  value_case "bob has no ada row"
+    (Printf.sprintf
+       "tx_output_value(pkh('%s'), Cs, \"\", Amt), empty_currency_symbol(Cs)" bob_hex)
+    Reject
+
+let test_output_value_script_invisible _ =
+  (* The only unbound-search success comes from pubkey outputs; with
+     only script outputs the search fails. *)
+  let script_only =
+    context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+      ~outputs:[ at_script_output ] ~inputs:[] (constr 1 [])
+  in
+  let source = value_source "tx_output_value(_, _, _, _)" in
+  assert_equal ~msg:"no pubkey rows" Reject
+    (verdict_of_eval
+       (Eval.evaluate_validator_with_data (compile_source source) script_only))
+    ~printer:string_of_verdict
+
+let test_output_lovelace_view _ =
+  value_case "alice 1000 lovelace"
+    (Printf.sprintf "tx_output(pkh('%s'), 1000)" alice_hex)
+    Accept;
+  value_case "alice 999 lovelace"
+    (Printf.sprintf "tx_output(pkh('%s'), 999)" alice_hex)
+    Reject;
+  value_case "bob token-only has no lovelace row"
+    (Printf.sprintf "tx_output(pkh('%s'), Amt)" bob_hex)
+    Reject;
+  value_case "lovelace alias agrees"
+    (Printf.sprintf "tx_output_lovelace(pkh('%s'), 1000)" alice_hex)
+    Accept
+
+let test_input_value_rows _ =
+  (* The one input resolves to rich_alice. *)
+  value_case "input token row"
+    (Printf.sprintf "tx_input_value(pkh('%s'), \"%s\", \"%s\", 5)" alice_hex cs_a_hex tn_x_hex)
+    Accept;
+  value_case "input ada row"
+    (Printf.sprintf
+       "tx_input_value(pkh('%s'), Cs, \"\", Qty), empty_currency_symbol(Cs), Qty >= 1000"
+       alice_hex)
+    Accept;
+  value_case "no input from bob"
+    (Printf.sprintf "tx_input_value(pkh('%s'), Cs, Tn, Qty)" bob_hex)
+    Reject
+
+let test_mint_rows _ =
+  value_case "minted 42"
+    (Printf.sprintf "tx_mint(\"%s\", \"%s\", 42)" cs_a_hex tn_x_hex)
+    Accept;
+  value_case "burnt 2"
+    (Printf.sprintf "tx_mint(\"%s\", \"4275726e\", -2)" cs_a_hex)
+    Accept;
+  value_case "wrong qty"
+    (Printf.sprintf "tx_mint(\"%s\", \"%s\", 43)" cs_a_hex tn_x_hex)
+    Reject;
+  value_case "any row exists"
+    "tx_mint(_, _, _)"
+    Accept;
+  let no_mint =
+    context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+      ~outputs:[ rich_alice ] ~inputs:[] ~mint:(U.Map []) (constr 1 [])
+  in
+  let source = value_source "tx_mint(_, _, _)" in
+  assert_equal ~msg:"empty mint has no rows" Reject
+    (verdict_of_eval
+       (Eval.evaluate_validator_with_data (compile_source source) no_mint))
+    ~printer:string_of_verdict
+
+let test_at_script_rows _ =
+  value_case "script ada row"
+    (Printf.sprintf "tx_output_value_at_script(\"%s\", Cs, \"\", Amt), empty_currency_symbol(Cs)" script_h_hex)
+    Accept;
+  value_case "script 500"
+    (Printf.sprintf "tx_output_at_script(\"%s\", 500)" script_h_hex)
+    Accept;
+  value_case "script lovelace alias"
+    (Printf.sprintf "tx_output_lovelace_at_script(\"%s\", 500)" script_h_hex)
+    Accept;
+  value_case "wrong script"
+    (Printf.sprintf "tx_output_at_script(\"%s\", Amt)" policy_a_hex)
+    Reject;
+  value_case "pubkey outputs invisible at script"
+    (Printf.sprintf "tx_output_value_at_script(\"%s\", Cs, Tn, Qty)" policy_a_hex)
+    Reject;
+  value_case "input at script"
+    (Printf.sprintf "tx_input_value_at_script(\"%s\", Cs, Tn, Qty)" script_h_hex)
+    Reject
+
 let suite =
   "epf1-m3" >::: [
       "signers search present" >:: test_signers_search_present;
@@ -511,6 +668,12 @@ let suite =
       "minting policy match" >:: test_minting_policy_match;
       "minting policy bound from head" >:: test_minting_policy_bound_from_head;
       "minting needs bound context" >:: test_minting_needs_bound_context;
+      "output value rows" >:: test_output_value_rows;
+      "output value script invisible" >:: test_output_value_script_invisible;
+      "output lovelace view" >:: test_output_lovelace_view;
+      "input value rows" >:: test_input_value_rows;
+      "mint rows" >:: test_mint_rows;
+      "at script rows" >:: test_at_script_rows;
     ]
 
 let () = run_test_tt_main suite

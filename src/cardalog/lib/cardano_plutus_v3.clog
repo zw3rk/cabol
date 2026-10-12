@@ -330,3 +330,215 @@ minting_policy(script_context(_, _, minting_script(Policy)), Policy).
 mint_policy_id(Policy) :-
     context(Ctx),
     minting_policy(Ctx, Policy).
+
+% Transaction outputs (Plutus V3): TxOut = Constr 0 [Address, Value,
+% Datum, ReferenceScript]; Address = Constr 0 [Credential, Staking];
+% Credential = PubKeyCredential (0) | ScriptCredential (1); Value =
+% Map CurrencySymbol (Map TokenName Integer); Lovelace is the ("", "")
+% entry. TxInInfo = Constr 0 [OutRef, Resolved].
+:- constructor(tx_out, 0,
+    tx_out(address, map(currency_symbol, map(token_name, integer)),
+           output_datum, reference_script)).
+:- constructor(address, 0, address(credential, maybe(staking_credential))).
+:- constructor(credential, 0, pubkey_credential(payment_key_hash)).
+:- constructor(credential, 1, script_credential(script_hash)).
+:- constructor(output_datum, 0, no_output_datum).
+:- constructor(output_datum, 1, output_datum_hash(datum_hash)).
+:- constructor(output_datum, 2, output_datum(datum)).
+:- constructor(tx_in_info, 0, tx_in_info(tx_out_ref, tx_out)).
+
+:- predicate(outputs_member/2).
+:- argument(outputs_member/2, 1, list(tx_out), in).
+:- argument(outputs_member/2, 2, tx_out, out).
+:- determinism(outputs_member/2, nondet).
+:- primitive(outputs_member/2, list_member).
+
+:- predicate(inputs_member/2).
+:- argument(inputs_member/2, 1, list(tx_in_info), in).
+:- argument(inputs_member/2, 2, tx_in_info, out).
+:- determinism(inputs_member/2, nondet).
+:- primitive(inputs_member/2, list_member).
+
+:- predicate(currency_entry/3).
+:- argument(currency_entry/3, 1, map(currency_symbol, map(token_name, integer)), in).
+:- argument(currency_entry/3, 2, currency_symbol, out).
+:- argument(currency_entry/3, 3, map(token_name, integer), out).
+:- determinism(currency_entry/3, nondet).
+:- primitive(currency_entry/3, map_member).
+
+:- predicate(token_entry/3).
+:- argument(token_entry/3, 1, map(token_name, integer), in).
+:- argument(token_entry/3, 2, token_name, out).
+:- argument(token_entry/3, 3, integer, out).
+:- determinism(token_entry/3, nondet).
+:- primitive(token_entry/3, map_member).
+
+:- predicate(tx_info_outputs/2).
+:- argument(tx_info_outputs/2, 1, tx_info, in).
+:- argument(tx_info_outputs/2, 2, list(tx_out), out).
+:- determinism(tx_info_outputs/2, semidet).
+
+tx_info_outputs(
+    tx_info(_, _, Outs, _, _, _, _, _, _, _, _, _, _, _, _, _),
+    Outs).
+
+:- predicate(tx_info_inputs/2).
+:- argument(tx_info_inputs/2, 1, tx_info, in).
+:- argument(tx_info_inputs/2, 2, list(tx_in_info), out).
+:- determinism(tx_info_inputs/2, semidet).
+
+tx_info_inputs(
+    tx_info(Ins, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _),
+    Ins).
+
+:- predicate(tx_info_mint/2).
+:- argument(tx_info_mint/2, 1, tx_info, in).
+:- argument(tx_info_mint/2, 2, map(currency_symbol, map(token_name, integer)), out).
+:- determinism(tx_info_mint/2, semidet).
+
+tx_info_mint(
+    tx_info(_, _, _, _, Mint, _, _, _, _, _, _, _, _, _, _, _),
+    Mint).
+
+:- predicate(output_pubkey/2).
+:- argument(output_pubkey/2, 1, tx_out, in).
+:- argument(output_pubkey/2, 2, payment_key_hash, out).
+:- determinism(output_pubkey/2, semidet).
+
+output_pubkey(
+    tx_out(address(pubkey_credential(Pkh), _), _, _, _),
+    Pkh).
+
+:- predicate(output_script/2).
+:- argument(output_script/2, 1, tx_out, in).
+:- argument(output_script/2, 2, script_hash, out).
+:- determinism(output_script/2, semidet).
+
+output_script(
+    tx_out(address(script_credential(Hash), _), _, _, _),
+    Hash).
+
+:- predicate(output_value/2).
+:- argument(output_value/2, 1, tx_out, in).
+:- argument(output_value/2, 2, map(currency_symbol, map(token_name, integer)), out).
+:- determinism(output_value/2, semidet).
+
+output_value(tx_out(_, Value, _, _), Value).
+
+:- predicate(input_resolved/2).
+:- argument(input_resolved/2, 1, tx_in_info, in).
+:- argument(input_resolved/2, 2, tx_out, out).
+:- determinism(input_resolved/2, semidet).
+
+input_resolved(tx_in_info(_, Out), Out).
+
+:- predicate(output_value_at/5).
+:- argument(output_value_at/5, 1, tx_out, in).
+:- argument(output_value_at/5, 2, payment_key_hash, out).
+:- argument(output_value_at/5, 3, currency_symbol, out).
+:- argument(output_value_at/5, 4, token_name, out).
+:- argument(output_value_at/5, 5, integer, out).
+:- determinism(output_value_at/5, nondet).
+
+output_value_at(Out, Pkh, Cs, Tn, Qty) :-
+    output_pubkey(Out, Pkh),
+    output_value(Out, Value),
+    currency_entry(Value, Cs, Inner),
+    token_entry(Inner, Tn, Qty).
+
+:- predicate(output_value_at_script/5).
+:- argument(output_value_at_script/5, 1, tx_out, in).
+:- argument(output_value_at_script/5, 2, script_hash, out).
+:- argument(output_value_at_script/5, 3, currency_symbol, out).
+:- argument(output_value_at_script/5, 4, token_name, out).
+:- argument(output_value_at_script/5, 5, integer, out).
+:- determinism(output_value_at_script/5, nondet).
+
+output_value_at_script(Out, Hash, Cs, Tn, Qty) :-
+    output_script(Out, Hash),
+    output_value(Out, Value),
+    currency_entry(Value, Cs, Inner),
+    token_entry(Inner, Tn, Qty).
+
+:- predicate(input_value_at/5).
+:- argument(input_value_at/5, 1, tx_in_info, in).
+:- argument(input_value_at/5, 2, payment_key_hash, out).
+:- argument(input_value_at/5, 3, currency_symbol, out).
+:- argument(input_value_at/5, 4, token_name, out).
+:- argument(input_value_at/5, 5, integer, out).
+:- determinism(input_value_at/5, nondet).
+
+input_value_at(In, Pkh, Cs, Tn, Qty) :-
+    input_resolved(In, Out),
+    output_value_at(Out, Pkh, Cs, Tn, Qty).
+
+:- predicate(input_value_at_script/5).
+:- argument(input_value_at_script/5, 1, tx_in_info, in).
+:- argument(input_value_at_script/5, 2, script_hash, out).
+:- argument(input_value_at_script/5, 3, currency_symbol, out).
+:- argument(input_value_at_script/5, 4, token_name, out).
+:- argument(input_value_at_script/5, 5, integer, out).
+:- determinism(input_value_at_script/5, nondet).
+
+input_value_at_script(In, Hash, Cs, Tn, Qty) :-
+    input_resolved(In, Out),
+    output_value_at_script(Out, Hash, Cs, Tn, Qty).
+
+% The Ada currency symbol is the empty byte string; the locked surface
+% has no empty-literal spelling, so the test is a primitive.
+:- predicate(empty_currency_symbol/1).
+:- argument(empty_currency_symbol/1, 1, currency_symbol, in).
+:- determinism(empty_currency_symbol/1, semidet).
+:- primitive(empty_currency_symbol/1, bytes_is_empty).
+
+tx_output_value(Pkh, Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_value_at(Out, Pkh, Cs, Tn, Qty).
+
+% The lovelace view shares the outputs: an output with no Ada entry
+% has no row here, so the read fails closed.
+tx_output(Pkh, Amt) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_value_at(Out, Pkh, Cs, "", Amt),
+    empty_currency_symbol(Cs).
+
+tx_output_lovelace(Pkh, Amt) :-
+    tx_output(Pkh, Amt).
+
+tx_input_value(Pkh, Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    inputs_member(Ins, In),
+    input_value_at(In, Pkh, Cs, Tn, Qty).
+
+tx_mint(Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_mint(Tx, Mint),
+    currency_entry(Mint, Cs, Inner),
+    token_entry(Inner, Tn, Qty).
+
+tx_output_value_at_script(Hash, Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_value_at_script(Out, Hash, Cs, Tn, Qty).
+
+tx_output_at_script(Hash, Amt) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_value_at_script(Out, Hash, Cs, "", Amt),
+    empty_currency_symbol(Cs).
+
+tx_output_lovelace_at_script(Hash, Amt) :-
+    tx_output_at_script(Hash, Amt).
+
+tx_input_value_at_script(Hash, Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    inputs_member(Ins, In),
+    input_value_at_script(In, Hash, Cs, Tn, Qty).

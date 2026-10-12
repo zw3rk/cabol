@@ -1,13 +1,12 @@
 ## Progress
 
 Status: IN PROGRESS
-Done: M1; M2 (lane green, baseline 140/14). M3.1-3 (machinery, signers,
-validity). M3.4: redeemer_constr + mint_policy_id as clauses over
-data_constr_tag; M2 redeemer/mint arms deleted (dormant double-decode
-fixed); hex literals decode once at check (uniform bytes payloads).
-24 M3 tests, all locked suites green.
-In work: M3.5: outputs+values (maps, txout/credential decls).
-Next: sums, own-hash, datums; M4.
+Done: M1; M2 (lane green, baseline 140/14). M3.1-4. M3.5: outputs+values
+(txout/address/credential/in_info decls, map_member, bytes_is_empty,
+9 relations as clauses); 30 M3 tests, all locked suites green.
+Changed: unlowerable-goal test now uses count/2 (tx_output lowers).
+In work: M3.6: sums via sum-fold lowering.
+Next: own-hash, datums; M4.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
 

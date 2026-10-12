@@ -42,18 +42,26 @@ let test_missing_import_refused_on_import _ =
     (try ignore (Str.search_forward (Str.regexp_string "no_such_datum_v9") error.LL.message 0); true
      with Not_found -> false)
 
+(* EP-F1 M3: tx_output/2 lowers now, so the still-unlowerable goal is
+   a count aggregate (M4); the diagnostic still names it first. *)
 let test_unlowerable_goal_names_first _ =
   let source =
     skeleton "claim/1"
     ^ {|
+:- predicate(has_signer/1).
+:- argument(has_signer/1, 1, tx_info, in).
+:- determinism(has_signer/1, semidet).
+
+has_signer(TxInfo) :-
+    tx_signer(TxInfo, _Who).
+
 claim(script_context(TxInfo, _Redeemer, spending_script(_Ref, nothing))) :-
-    tx_signer(TxInfo, Who),
-    tx_output(Who, Amount).
+    count(has_signer(TxInfo), Total).
 |}
   in
-  let error = expect_lower_error "CLOG-E3103" 10 5 source in
+  let error = expect_lower_error "CLOG-E3103" 16 5 source in
   assert_bool "names the goal"
-    (try ignore (Str.search_forward (Str.regexp_string "tx_output/2") error.LL.message 0); true
+    (try ignore (Str.search_forward (Str.regexp_string "count") error.LL.message 0); true
      with Not_found -> false)
 
 let test_aggregate_refused _ =
