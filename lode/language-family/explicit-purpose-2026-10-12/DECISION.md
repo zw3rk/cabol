@@ -158,6 +158,24 @@ program that requires none runs in any role (R2), or has no context (R1).
 The user rejected two more verbose forms: a mandatory `purpose` line in
 PasCard, and a mandatory `minting_script(Policy)` head in CardaLog.
 
+**A written cast is always checked (decided 2026-10-12).** In PasCard the
+cast `ctx.ScriptInfo as PlutusV3.SpendingScript` rejects every other
+script-info shape at that expression, also when the program never reads its
+result. The user: "I believe the eager reading is right, if the user
+specificed a cast, they expect that." This confirms the September design
+(authority lines 321-327). The lazy reading, in which an unused cast checks
+nothing, is rejected: a validator that reads only the transaction could then
+not restrict itself to one role.
+
+Today the PasCard compiler ignores the cast. A cast followed only by `accept`
+compiles to a script that ignores its argument. In the fixture shape the
+spending check is hard-wired by the program shape, and the type name in the
+cast is never read: with `MintingScript` written in place of
+`SpendingScript`, the output is byte-identical (probed 2026-10-12 with the
+binary of 2026-10-08). No existing program is harmed, because no other shape
+compiles on the locked surface and no corpus file uses it. Milestone 1 of
+`WO-EP-PASCARD.md` makes the cast a checked expression.
+
 ## Layout
 
 Each language shows always-accept (R1), a time lock for any role (R2), and
