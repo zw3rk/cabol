@@ -219,3 +219,30 @@ For the user, not for the fix-up:
   * test_pc03_installed_api: the three CMI digests re-pinned, comment added.
 - Open: the two known failures (flagship-envelope:5, threshold-v2:15).
   `pascard parse` skips the routine/predicate checks by design (syntax only).
+
+## Fix-up verified (controller: Claude Opus 5.5, 2026-10-12, at 835ea774f)
+
+All four findings are fixed. Checked by the reviewer:
+- Lane test command: exit 1, 68 suites OK, 2 FAILED, 1,203 tests. The two
+  failures are still `flagship-envelope:5` and `threshold-v2:15`.
+- P-1: a `StartsAfter` call is refused at the call (`PASC-EP-E008`, 6:11).
+- P-2: `parse`, `check` and `compile` all give exit 0 on the fixture, the
+  R2 time lock, a procedure program, an `if … else` program and three more
+  locked programs. `parse` still prints the fixture's three summary lines.
+  A locked syntax error from `parse` is located (`PASC-EP-E002`).
+- P-3, with `SpendingScript: constr 6` in `src/pascard/lib/PlutusV3.pasunit`
+  and a rebuild: the fixture compiles to different bytes, equal to the
+  bytes of the same edit in a sibling unit. File restored; the rebuilt
+  binary is byte-equal to the fix-up binary.
+- P-4: the single-cast example is refused by the new compiler with a
+  located `PASC-EP-E002` (was `PASC-E2001` from the old parser).
+- Baseline, 260 sources (fixture, corpus, others, the review probes),
+  before against after the fix-up: 258 rows identical; the two that differ
+  are the `StartsAfter` probe and the single-cast example. All 155 that
+  compile on both give identical UPLC.
+- Changed pins: the lane's own pin of the P-4 gap is removed; the spot
+  `as-type mismatch` keeps its location 8:3 and is now `PASC-EP-E006`
+  (was `PASC-E2321`); three CMI digests re-pinned. The other
+  `PASC-E2320` / `PASC-E2321` pins pass unchanged.
+
+Still open, for the user: the deletion clause of M4 (see the review).
