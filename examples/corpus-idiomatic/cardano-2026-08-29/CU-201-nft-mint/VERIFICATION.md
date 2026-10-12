@@ -44,3 +44,7 @@
 ## R1 C1 provenance
 
 - INSPECT target `TX-INPUT` is a reserved word (src/parser/lexer.mll:300): declared inputs field renamed `TX-INPUTS` with `FIELD-INDEX INPUTS` (CBL-11/GAP-M9), census spelled as the FC04 canonical `INSPECT TX-INPUTS TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO` (GAP-H8 outRef projection) — one-shot authorisation semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: TxId-literal bullet refreshed with the R4-P2 parameter-channel check (identity anchor, FAM-2; PAS-26 unreachable on the minting purpose — PASC-E2303 probe-measured; Canonical_v2 route admits no parameters; no AuthoritySpent parameter leg). Artifact CU-201-nft-mint.pascard NOT touched (recorded-gap rows are rewritten only on a flip; none here).

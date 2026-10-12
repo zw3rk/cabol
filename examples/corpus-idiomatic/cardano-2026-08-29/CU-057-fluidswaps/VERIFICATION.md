@@ -49,3 +49,7 @@
 ## R1 K4 provenance
 
 - 2026-10-07 (lane K4, residual-closure R1): no artifact change — correct posture. The relocated keys `deadline` and `owner_ada_pubkey_hash` are outside every installed module's declared set (SwapDatumV1 declares the mined CU-056 12-field shape; FluidSwapDatumV1 is shape-unrecorded); no declared field can carry either policy slot, so the row is recorded-gap: KRD-06's located refusal stands, LIMITATIONS.md karda section sharpened with the blocking form and the unblocking controller decision.
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: external_user_chain_pubkey bullet sharpened — named residual (33-byte secp256k1 key outside the PAS-26 evidenced set; consumer is the gapped signature verb; FAM-2 unchanged). Identity-literal-blocked row: excluded from the lane's re-expression list per WO, sharpened for honesty. Artifact bytes NOT touched.

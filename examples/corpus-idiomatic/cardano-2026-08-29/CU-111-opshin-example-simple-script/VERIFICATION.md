@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: OpshinExampleSimpleScript | params: [Context] | body: [require; accept]
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: script-tree-parameter bullet sharpened — split verdict: tree-shape parameter stays structure-valued (SUB-PARAM-1 DATA ONLY, CC-0238 posture), the leaf's signer value is exactly the PAS-26 shape (PaymentKeyHash through SignedBy, probe-measured). Artifact bytes NOT touched.

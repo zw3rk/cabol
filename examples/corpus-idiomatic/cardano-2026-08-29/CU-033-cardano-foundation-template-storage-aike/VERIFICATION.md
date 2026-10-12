@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateStorage | params: [Context] | body: [require; accept]
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: 56-zero fail-closed device bullet sharpened — PAS-26 channel reaches this shape but the accept-nothing relation is the recorded policy; substitution changes it, preservation requires a never-witnessed sidecar key. Artifact bytes NOT touched.

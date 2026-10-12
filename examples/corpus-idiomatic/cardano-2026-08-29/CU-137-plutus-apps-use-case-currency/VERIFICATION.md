@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.clog:94:48-94:48: invalid character '['
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: OneShotCurrency bullet sharpened — named residual (no TxOutRef-parameter consuming leg; PAS-26 legs are SignedBy/StartsAtOrAfter only; params line refuses non-Spending purposes, PASC-E2303 probe-measured; raw-Data PASC-E2323). Artifact bytes NOT touched.

@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard:123:13: error: [PASC-P5-E010] unknown v2 requirement "Datum"
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: DonationMintingPolicy campaign-id bullet refreshed with the R4-P2 parameter-channel check (PAS-26 exists; campaign-id parameterizes a policy absent from the artifact per PAS-01; no consuming leg; raw-Data PASC-E2323 probe-measured; datum-view comparison blocker unchanged). Artifact CU-012-*.pascard NOT touched.

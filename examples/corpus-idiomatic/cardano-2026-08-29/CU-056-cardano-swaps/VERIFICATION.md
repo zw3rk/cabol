@@ -40,3 +40,7 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.clog:164:32-164:32: invalid character '['
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: dapp_hash bullet sharpened — named residual (ScriptHash outside the PAS-26 evidenced type set, PASC-E2322; parameter unconsumed in the mapped validator; raw-Data applies-but-unread PASC-E2323). Artifact bytes NOT touched.

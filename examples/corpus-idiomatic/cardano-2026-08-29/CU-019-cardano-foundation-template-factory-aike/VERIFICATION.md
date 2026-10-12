@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateFactory | params: [Context] | body: [require; require; accept]
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: owner-parameter bullet sharpened — PAS-26 + SUB-PARAM-1 sidecar now spell the sanctioned substitution channel for exactly this shape (PaymentKeyHash through SignedBy on the era-clause route; probe-measured applied instance carries the 28-byte sidecar constant, ctx-only binder). Artifact bytes NOT touched (accepted row, goal §0.7).
