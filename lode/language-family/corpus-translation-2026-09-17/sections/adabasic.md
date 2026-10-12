@@ -1114,3 +1114,185 @@ refuses it — ABAS-MA-CORE; a decoded payload with no stated policy never
 silently accepts).
 
 ---
+
+residual-closure R3 wave-2 lane XA (2026-10-08), reviewed ACCEPT after fix
+round (round-2 re-review), merged; ABA-32/33/34 as drafted, plus the ABA-20
+amendment. The round-2 reviewer's application-time corrections applied: the
+certifying DO exemplar measures 35,674 bytes (the report's 35,676 corrected
+— deterministic per the reviewer's two-binary measurement), and the
+`CERT_CREDENTIAL_IS` cert-kind list applied is the R3 fix round's corrected
+Conway table (the round-1 inverted draft is history in the report only).
+Its ABA-20 amendment (the non-spending-purposes row as amended by ABA-31)
+is applied below.
+
+**Amendment to the ABA-20 table row** (the non-spending-purposes row as
+amended by ABA-31 — replace the row):
+
+> | Non-spending purposes (MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING) | Only `SPENDING CONTEXT` was sanctioned (LD-A3); **REWARDING is sanctioned (lane X-R, ABA-28), MINTING is sanctioned (lane MA, ABA-31), and CERTIFYING/VOTING/PROPOSING are sanctioned as of residual-closure R3 wave 2 lane XA (2026-10-12, ABA-32/33/34): all six purpose lines are the canonical boundaries**; never write a purpose line for a word outside the six script purposes | Spell rewarding per ABA-28, minting per ABA-31, and the governance purposes per ABA-32/33/34 |
+
+**New rules:**
+
+**ABA-32 — The certifying boundary: `CERTIFYING CONTEXT Ctx`, the
+payload record, and the two certificate legs.** A validator serving the
+CERTIFYING script purpose opens with the purpose line `CERTIFYING
+CONTEXT Ctx` (the canonical purpose-constrained context line; sanctioned
+as of residual-closure R3 wave 2 lane XA, 2026-10-12 — the earlier
+"never by analogy" DON'T is superseded by this sanction). The policy
+view is the certificate itself — CertifyingScript (Constr 3 [Integer
+index, TxCert]), read from the transaction context only; the compiler
+never fabricates identity (FAM-2), so the legs carry **no identity
+operand** and no credential literal spelling exists (ABA-16). The body
+decodes the purpose payload once — `WITH PAYLOAD AS <Record>` (a
+certifying ScriptInfo carries no datum, so the payload rides the
+redeemer position every V3 purpose shares; exactly the declared field
+count, fields typed as declared; byte-typed, integer-typed, and
+`Credential`-typed fields are the sanctioned shapes) — and states the
+two sanctioned legs, one per `REQUIRE` (ABA-10), before `ACCEPT`:
+
+- `CERT_AT_INDEX(Index)` — ScriptInfo's certificate index equals the
+  operand exactly (a negative field operand is a well-formed "no";
+  a negative literal is ABAS-E2261). `Index` is a non-negative integer
+  literal or an Integer payload field.
+- `CERT_CREDENTIAL_IS(Credential)` — the certificate is one of the
+  Conway credential-carrying cert kinds (TxCert tags 0–6 and 9–10:
+  RegStaking, UnRegStaking, DelegStaking, RegDeleg, RegDRep, UpdateDRep,
+  UnRegDRep, AuthHotCommittee, ResignColdCommittee — the
+  `PlutusLedgerApi/V3/Data/Contexts.hs` declaration order; field 0 is a
+  Credential for each) whose Credential equals the Credential-typed
+  payload field (bytewise payload equality; ABAS-E2273). A pool
+  certificate (TxCertPoolRegister 7 / TxCertPoolRetire 8) carries no
+  Credential: a well-formed "no" — the policy rejects. An unknown or
+  negative certificate tag fails closed.
+
+Every missing or malformed shape on the path (wrong-purpose ScriptInfo,
+malformed payload, malformed certificate or credential) fails closed; no
+partly decoded payload reaches a leg. The initialized
+`DIM <name> AS <Type> = <Ctx>.Datum` stays SPENDING-only
+(ABA-27/ABA-30): under a `CERTIFYING CONTEXT` line it keeps the located
+ABAS-E2279 refusal — datum is a spending concept. DO (compiles
+end-to-end through the real CLI — 35,674 bytes of residual UPLC text,
+`compile` exit 0, mode=residual stamp=[RESIDUAL-SC]; the R3 fix round's
+corrected cert-kind gate; the round-1 figure 24,821 preceded the fix):
+
+```basic
+CONTRACT XaCert
+TARGET PlutusV3
+TYPE CertPayload AS RECORD
+  At AS Integer
+  Who AS Credential
+END TYPE
+VALIDATOR Cert
+    CERTIFYING CONTEXT Ctx
+    WITH PAYLOAD AS CertPayload
+        ' The certificate at the stated index registers the stated stake
+        ' credential (read from the transaction context only).
+        REQUIRE CERT_AT_INDEX(At)
+        REQUIRE CERT_CREDENTIAL_IS(Who)
+        ACCEPT
+    END WITH
+END VALIDATOR
+END CONTRACT
+```
+
+DON'T: a policy operand or credential literal on a cert leg (identity is
+read from the ScriptInfo certificate — FAM-2/ABA-16); a `WITH DATUM AS`
+under the certifying line (ABAS-E2279; a certifying context has no
+datum); folding a cert leg into an `IF` to smuggle it out of REQUIRE
+position; a `WITH PAYLOAD` body with no cert legs or with another
+purpose's legs (the route refuses it — ABAS-XA-CORE).
+
+**ABA-33 — The voting boundary: `VOTING CONTEXT Ctx`, the payload
+record, and the voter legs.** A validator serving the VOTING script
+purpose opens with the purpose line `VOTING CONTEXT Ctx` (sanctioned as
+of residual-closure R3 wave 2 lane XA, 2026-10-12). The policy view is
+the voter — VotingScript (Constr 4 [Voter]; Conway: CommitteeVoter 0
+[Credential], DRepVoter 1 [Credential], StakePoolVoter 2 [PubKeyHash]) —
+read from the transaction context only (FAM-2). The body decodes the
+purpose payload once (`WITH PAYLOAD AS <Record>`, the shared redeemer
+payload form) and states the sanctioned legs before `ACCEPT`:
+
+- `VOTER_IS_COMMITTEE` / `VOTER_IS_DREP` / `VOTER_IS_STAKE_POOL` — the
+  voter role probes (no operands): the decoded Voter tag equals the
+  probed role. An unknown voter tag fails closed at the decode.
+- `VOTER_CREDENTIAL_IS(Credential)` — the voter is a committee or DRep
+  voter whose Credential equals the Credential-typed payload field
+  (bytewise; ABAS-E2273); a stake-pool voter carries no credential: a
+  well-formed "no" — the policy rejects.
+
+The payload, fail-closed, and DIM laws are ABA-32's. DO (45,870 bytes
+residual UPLC, `compile` exit 0):
+
+```basic
+CONTRACT XaVote
+TARGET PlutusV3
+TYPE VotePayload AS RECORD
+  Who AS Credential
+END TYPE
+VALIDATOR Vote
+    VOTING CONTEXT Ctx
+    WITH PAYLOAD AS VotePayload
+        ' A DRep voter whose credential is the payload field.
+        REQUIRE VOTER_IS_DREP()
+        REQUIRE VOTER_CREDENTIAL_IS(Who)
+        ACCEPT
+    END WITH
+END VALIDATOR
+END CONTRACT
+```
+
+DON'T: a voter literal or key literal on a voter leg (the voter comes
+from ScriptInfo — FAM-2); expecting `VOTER_CREDENTIAL_IS` to match a
+stake-pool voter (it is a well-formed "no" — use VOTER_IS_STAKE_POOL
+for the role); a payload body with no voter legs (ABAS-XA-CORE).
+
+**ABA-34 — The proposing boundary: `PROPOSING CONTEXT Ctx`, the payload
+record, and the proposal legs.** A validator serving the PROPOSING
+script purpose opens with the purpose line `PROPOSING CONTEXT Ctx`
+(sanctioned as of residual-closure R3 wave 2 lane XA, 2026-10-12). The
+policy view is the proposal — ProposingScript (Constr 5 [Integer
+deposit, ProposalProcedure]; ProposalProcedure = Constr 0 [deposit,
+returnAddress, governanceAction]) — read from the transaction context
+only (FAM-2). The body decodes the purpose payload once
+(`WITH PAYLOAD AS <Record>`, the shared redeemer payload form) and
+states the sanctioned legs before `ACCEPT`:
+
+- `PROPOSAL_DEPOSIT_AT_LEAST(Bound)` — the proposal's deposit
+  (ScriptInfo's Integer, field 0) is >= the bound; `Bound` is a
+  non-negative integer literal or an Integer payload field (a negative
+  literal is ABAS-E2261; a field bound carries the runtime non-negative
+  guard — the ABA-25 bound law).
+- `PROPOSAL_ACTION_IS(Kind)` — the proposal procedure's governance
+  action has the named Conway kind; `Kind` is one of the seven
+  sanctioned words PARAMETER_CHANGE, HARD_FORK_INITIATION,
+  TREASURY_WITHDRAWALS, NO_CONFIDENCE, UPDATE_COMMITTEE,
+  NEW_CONSTITUTION, INFO (any other word is ABAS-E2299). A malformed
+  ProposalProcedure fails closed.
+
+The payload, fail-closed, and DIM laws are ABA-32's. DO (16,694 bytes
+residual UPLC, `compile` exit 0):
+
+```basic
+CONTRACT XaProp
+TARGET PlutusV3
+TYPE ProposalPayload AS RECORD
+  Bound AS Integer
+  Who AS Credential
+END TYPE
+VALIDATOR Propose
+    PROPOSING CONTEXT Ctx
+    WITH PAYLOAD AS ProposalPayload
+        ' Info action proposals carry at least the payload deposit bound.
+        REQUIRE PROPOSAL_ACTION_IS(INFO)
+        REQUIRE PROPOSAL_DEPOSIT_AT_LEAST(Bound)
+        ACCEPT
+    END WITH
+END VALIDATOR
+END CONTRACT
+```
+
+DON'T: a deposit or action literal that is not the sanctioned spellings
+(identity and amount come from ScriptInfo — FAM-2); a kind word outside
+the seven (ABAS-E2299); a payload body with no proposal legs
+(ABAS-XA-CORE).
+
+---
