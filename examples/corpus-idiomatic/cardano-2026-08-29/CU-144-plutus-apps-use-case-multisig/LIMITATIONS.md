@@ -30,7 +30,7 @@ Lane uncertainties for the reviewer: Parse/compile intentionally not run (lane l
 
 ## cardalog
 
-- Validator parameter MultiSig (signatories list + minNumSignatures integer) has no locked construct; rendered as declared deployment relations multisig_signer/1 + min_num_signatures/1 with values fixed at deployment and no fabricated literals (CU-019 disposition, CLG-19.3).
+- Validator parameter MultiSig (signatories list + minNumSignatures integer) has no locked construct; rendered as declared deployment relations multisig_signer/1 + min_num_signatures/1 with values fixed at deployment and no fabricated literals (CU-019 disposition, CLG-19.3). R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): min_num_signatures/1 is declarable as `:- param(min_num_signatures/1).` with its integer value bound at compile from the deployment sidecar (the locked-module compile publication stays the recorded A6/CLG-25 boundary); multisig_signer/1's key-hash values are identity — SUB-PARAM-1 forbids them in source AND sidecars — so the signer relation keeps the clauseless deployment-fact convention. This accepted artifact stays byte-frozen (goal §0.7).
 - As written (no deployment facts) the entry accepts no context; for any instantiated deployment (S, M) the acceptance relation equals the source's count check — neither weaker nor stronger (CLG-17 net-relation sentence in header).
 - traceIfFalse diagnostic text "not enough signatures" (source :65) has no attested relation; rejection is ordinary clause failure — the message is dropped.
 - count/2 aggregate is route-carried on the locked check route since the L2A aggregate landing (residual-closure 2026-10-05); the FC03:13 CLG-11 caveat is closed on this route.

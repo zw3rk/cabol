@@ -44,3 +44,13 @@
 ## R1 C1 provenance
 
 - INSPECT target `TX-INPUT` is a reserved word (src/parser/lexer.mll:300): declared inputs field renamed `TX-INPUTS` with `FIELD-INDEX INPUTS` (CBL-11/GAP-M9), census spelled as the FC04 canonical `INSPECT TX-INPUTS TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO` (GAP-H8 outRef projection) — authorising-UTxO semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
+
+## R4-P2 CU-203-nft-multisig provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the BUYER/SELLER bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.

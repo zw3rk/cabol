@@ -22,11 +22,14 @@
 %
 % Validator parameters (owner: VerificationKeyHash, waitTime: Int,
 % vault.ak:30) are applied at deployment (offchain/pycardano/vault.py:244-249
-% "Apply (owner: VerificationKeyHash, waitTime: Int)"). The locked surface
-% has no validator-parameter syntax (CLG-19.3), so the owner becomes the
-% deployment relation vault_owner/1 (CU-019 factory_owner/1 precedent) and
-% waitTime the deployment relation vault_wait_time/1. Both are clauseless
-% placeholders — values fixed at deployment, no fabricated literals. Datum
+% "Apply (owner: VerificationKeyHash, waitTime: Int)"). R4-P2 re-expression
+% (CLG-28/SUB-PARAM-1): waitTime is now the declared deployment fact
+% :- param(vault_wait_time/1). — its integer value binds at compile from the
+% deployment sidecar next to this artifact; owner stays the clauseless
+% deployment relation vault_owner/1 (CU-019 factory_owner/1 precedent)
+% because its value is a key hash and SUB-PARAM-1/FAM-2 forbid identity
+% literals in source AND sidecars (the checked key still arrives only from
+% the script context, via tx_signer/2). No fabricated literals. Datum
 % relocation was rejected for waitTime because the source bakes the
 % cool-down into the script address (vault.ak:17-18); moving it into the
 % datum would let each WITHDRAW re-stamp shorten it and change the policy.
@@ -91,9 +94,10 @@
 
 % Redeemer tag facts and dispatch (CLG-08); vault_owner/1 is a signer test
 % over the deployment-applied owner keys, so it consumes a key: in and
-% semidet (LD-D3). vault_wait_time/1 yields the deployment-applied cool-down
-% integer for the FINALIZE clock: out and semidet — exactly one deployment
-% value, not an enumeration.
+% semidet (LD-D3). vault_wait_time/1 is the CLG-28 declared deployment fact
+% (R4-P2 re-expression): exactly one deployment value, not an enumeration —
+% the same single-value cool-down producer the out/semidet LD-D3 triple
+% declared before; type-by-use pins it integer at the FINALIZE comparison.
 :- predicate(withdraw_tag/1).
 :- argument(withdraw_tag/1, 1, integer, in).
 :- determinism(withdraw_tag/1, semidet).
@@ -115,14 +119,17 @@
 :- predicate(vault_owner/1).
 :- argument(vault_owner/1, 1, payment_key_hash, in).
 :- determinism(vault_owner/1, semidet).
-:- predicate(vault_wait_time/1).
-:- argument(vault_wait_time/1, 1, integer, out).
-:- determinism(vault_wait_time/1, semidet).
+% R4-P2 (CLG-28): declared deployment fact — the cool-down integer binds
+% from the deployment sidecar at compile (SUB-PARAM-1); replaces the
+% predicate/argument/determinism out/semidet triple (same single-value
+% producer semantics, type-by-use at the comparison).
+:- param(vault_wait_time/1).
 
 % Action = WITHDRAW | FINALIZE | CANCEL — Constr 0/1/2 in declaration
-% order (vault.ak:20-24). The owner and wait-time deployment relations are
-% clauseless: values are fixed at deployment and no literals are fabricated
-% (CLG-19.3, CU-019 posture).
+% order (vault.ak:20-24). Neither deployment home carries a fabricated
+% value: vault_owner/1 is the clauseless relation (CLG-19.3, CU-019
+% posture) and vault_wait_time/1 the CLG-28 param whose value rides the
+% deployment sidecar (SUB-PARAM-1).
 withdraw_tag(0).
 finalize_tag(1).
 cancel_tag(2).

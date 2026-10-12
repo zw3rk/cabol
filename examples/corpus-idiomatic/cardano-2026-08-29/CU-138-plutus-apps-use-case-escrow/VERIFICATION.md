@@ -44,3 +44,13 @@
 ## R1 K3 provenance
 
 - CU-138-plutus-apps-use-case-escrow.karda: import swapped EscrowDatumV1 -> EscrowContributorDatumV1 and reference retargeted to EscrowContributorDatumV1.escrow_contributor_datum (the module declaring exactly the documented CU-148 relocation shape: tag 0, single contributor PubKeyHash field; EscrowDatumV1 declares the CU-017 initiation/active_escrow sum); policy reads no datum field, net relation unchanged (0b fail-closed); datum-module paragraph and policy comment updated; karda check now exits 0 (was KARD-E2830 at line 146).
+
+## R4-P2 CU-138-plutus-apps-use-case-escrow provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the escrowDeadline bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.

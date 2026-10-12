@@ -40,3 +40,13 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateSimpleWallet | params: [Context] | body: [case]
+
+## R4-P2 CU-031-cardano-foundation-template-simple-walle provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the funds_owner/1 bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.

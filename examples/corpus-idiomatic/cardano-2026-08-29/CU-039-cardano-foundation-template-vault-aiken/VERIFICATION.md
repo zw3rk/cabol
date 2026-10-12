@@ -40,3 +40,30 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateVault | params: [Context] | body: [case]
+
+## R4-P2 CU-039 provenance (lane R4P2L, 2026-10-13)
+
+- The cardalog artifact was re-expressed per CLG-28/SUB-PARAM-1: the
+  `vault_wait_time/1` `:- predicate/argument/determinism` out/semidet triple
+  became the declared deployment fact `:- param(vault_wait_time/1).`; the
+  `vault_owner/1` declaration and every clause are untouched (its key-hash
+  value is identity — SUB-PARAM-1/FAM-2 forbid it in sidecars, so the
+  clauseless deployment relation stays); header comment blocks updated to
+  match. Row state stays recorded-gap: the check route still refuses at the
+  infix `+` in `From > WaitTime + LockTime` (CLOG-LC2-E-PARSE, artifact
+  :185, the R1 L1 verified sole blocker — re-verified this lane: with the
+  comparison reduced to `From > LockTime` the module checks clean, exit 0,
+  manifest `declared_params: ["vault_wait_time/1"]`).
+- New file `CU-039-cardano-foundation-template-vault-aiken.deployment.json`
+  next to the artifact: `{"params":[{"name":"vault_wait_time","data":"190e10"}]}`
+  (representative deployment sample 3600 slots; the source fixes no default —
+  vault.py:244-249 applies per deployment; hex machine-validated through the
+  shared apply path — a fee-lock cabol compile with this data value emitted
+  the applied instance containing `(con data (i 3600))`). The check route
+  reads no sidecar; the sidecar is the compile-time deployment input.
+- LIMITATIONS.md cardalog section: three bullets sharpened (net-acceptance
+  wording, the validator-parameters bullet rewritten to the CLG-28 posture,
+  the LD-D3 declaration bullet updated to seven declared + one param), and
+  artifact line references in the _SpentDatum bullet re-anchored (+7 shift).
+- No other unit files touched; other-language artifacts and sections
+  untouched; row state unchanged (recorded-gap).
