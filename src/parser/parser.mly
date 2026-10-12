@@ -484,7 +484,33 @@ let r4p1c_validate_script_parameters env data_div params section_startpos
                    is the script context and CURRENT-* names the \
                    purpose-bound context roles."
                   name))
-        params
+        params;
+      (* Leaf law: an entry one level DEEPER than its predecessor is a
+         COBOL subordinate of it (the section entries are flat here —
+         the hierarchy builder only nests the four storage sections), so
+         subordination is readable straight off the level numbers.
+         Parameters are single leaf Data binders; a group parameter has
+         no spelling (the sidecar value may itself be a Constr). *)
+      let r4p1c_param_level (_name, e) =
+        match e.node with
+        | DataDescription d -> qr_level_to_int d.level
+        | ConditionName _ -> 88
+      in
+      (match params with
+       | [] | [ _ ] -> ()
+       | first :: rest ->
+           let rec walk prev_level = function
+             | [] -> ()
+             | (name, e) :: tl ->
+                 let lv = r4p1c_param_level (name, e) in
+                 if lv > prev_level then
+                   r4p1c_shape_error name e
+                     "a parameter is a single leaf Data binder — this \
+                      entry's level nests it under the preceding one, and \
+                      subordinate entries have no parameter spelling"
+                 else walk lv tl
+           in
+           walk (r4p1c_param_level first) rest)
 %}
 
 (* Parser conflicts documentation (audited 2026-06-18; re-audited for
