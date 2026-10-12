@@ -146,6 +146,9 @@ Done. 206 files + embedded programs; suite 29/29.
   failures, the rest pre-existing drift. No .uplc.golden
   re-pinned. test-example-sourcemaps: 1 stale
   (examples/aiken/multisig.uplc, proven stale at base).
+  23 non-spending examples/*.uplc pairs refreshed
+  (machine-regenerated, pluc-green) for the payload
+  binding; their .maps regenerated in place.
 - Gates: test-lsp needed one pin update (inlay 19->20 for
   the M2 exploded script-info root; the doc already
   describes it). Remaining reds proven pre-existing at
