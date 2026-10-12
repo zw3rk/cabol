@@ -241,6 +241,15 @@ type directive =
       span : Syntax.span;
     }
   | D_determinism of { relation : indicator; det : ldet; span : Syntax.span }
+  | D_param of { relation : indicator; span : Syntax.span }
+  (** R4-P1 (CLG-28): [:- param(name/1).] declares a deployment fact — a
+      unary relation whose single value is fixed AT DEPLOYMENT and supplied
+      ONLY by the deployment sidecar at compile time (SUB-PARAM-1; never
+      from source text). The declaration is clauseless BY LAW: deployment
+      extends the relation with the applied value, so a source clause for a
+      param relation would fabricate a value (the CLOG-19.3 DON'T class).
+      This is the locked-surface spelling of the CU-111 deployment-extended
+      clauseless relations and the CLG-10 constant-fact lineage. *)
 
 type comparison_goal = {
   left : Syntax.term Syntax.located;
@@ -459,6 +468,21 @@ let parse_directive st ~name ~name_span ~start_span =
       ignore (advance st);
       let close = expect_kind st Right_paren "`)` closing the determinism directive" in
       D_determinism { relation; det; span = whole close }
+  | "param" ->
+      (* R4-P1 (CLG-28): the declared deployment fact. One indicator;
+         the arity must be exactly 1 — one parameter carries ONE Plutus
+         Data value from the deployment sidecar (SUB-PARAM-1). *)
+      ignore (expect_kind st Left_paren "`(` after `param`");
+      let relation = parse_indicator st in
+      let close = expect_kind st Right_paren "`)` closing the param directive" in
+      if relation.iarity <> 1 then
+        raise
+          (failure st relation.ispan
+             (Printf.sprintf
+                "the deployment fact is unary (one parameter carries one Plutus \
+                 Data value), found arity %d in `param(%s/%d)`"
+                relation.iarity relation.iname relation.iarity))
+      else D_param { relation; span = whole close }
   | other ->
       (* A7 / CLG-02: the locked skeleton knows no `:- import/1`,
          `:- include/1`, `:- uses/1`, `:- purpose/1`, or any other
@@ -466,7 +490,7 @@ let parse_directive st ~name ~name_span ~start_span =
       raise
         (failure st name_span
            (Printf.sprintf
-              "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, and determinism/2"
+              "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, determinism/2, and param/1"
               other))
 
 let parse_atom_head st =
@@ -855,6 +879,10 @@ type summary = {
   entry : string;
   traversal_bounds : (string * string) list;
   declared_relations : string list;
+  (* R4-P1 (CLG-28): declared deployment facts (`:- param(name/1).`), in
+     declaration order. Their values ride the deployment sidecar at compile
+     time (SUB-PARAM-1); lowering stays accepted-pending-route (A6). *)
+  declared_params : string list;
   aggregates : (string * string * int * int) list;
   clauses : int;
   entry_clauses : int;
@@ -871,6 +899,9 @@ type check_state = {
   bounds : (string * int, Syntax.term Syntax.located * Syntax.span) Hashtbl.t;
   mutable declarations : declared_relation IndicatorMap.t;
   defined : (string * int, clause list) Hashtbl.t;
+  (* R4-P1 (CLG-28): declared deployment facts (:- param(name/1).), keyed
+     like [defined]/[declarations]; value = the directive span. *)
+  params : (string * int, Syntax.span) Hashtbl.t;
   schema : schema_state;
 }
 
@@ -1120,11 +1151,12 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
     imported_signature name = None
     && not (IndicatorMap.mem (name, arity) st.declarations)
     && not (Hashtbl.mem st.defined (name, arity))
+    && not (Hashtbl.mem st.params (name, arity))
   then
     Error
       (err "CLOG-E3008" atom.span
          (Printf.sprintf
-            "unknown relation `%s/%d`: not an imported `cardano_plutus_v3` relation, not declared with `:- predicate/1`, and not defined by a clause in this module"
+            "unknown relation `%s/%d`: not an imported `cardano_plutus_v3` relation, not declared with `:- predicate/1`, not a declared deployment fact (`:- param/1`), and not defined by a clause in this module"
             name arity))
   else (
     calls := (name, arity, atom.span) :: !calls;
@@ -1763,6 +1795,7 @@ let check_directives (st : check_state) (program : module_program) :
         else if
           IndicatorMap.mem (relation.iname, relation.iarity) st.declarations
           || Hashtbl.mem st.defined (relation.iname, relation.iarity)
+          || Hashtbl.mem st.params (relation.iname, relation.iarity)
         then
           Error
             (err "CLOG-E3006" span
@@ -1817,6 +1850,42 @@ let check_directives (st : check_state) (program : module_program) :
             | None ->
                 declaration.d_det <- Some (det, span);
                 Ok ()))
+    | Some (D_param { relation; span }) -> (
+        (* R4-P1 (CLG-28): the declared deployment fact. Same
+           reservation/re-declaration law as predicate declarations
+           (CLOG-E3006 class), plus the unary law enforced at parse; a param
+           must not also be predicate-declared — one declaration per
+           relation, one source of truth. *)
+        if List.mem relation.iname reserved_names then
+          Error
+            (err "CLOG-E3022" relation.ispan
+               (Printf.sprintf
+                  "param `%s` is reserved and cannot be declared (aggregate/arithmetic \
+                   builtins and schema constructors are not user-declarable)"
+                  relation.iname))
+        else if imported_signature relation.iname <> None then
+          Error
+            (err "CLOG-E3022" relation.ispan
+               (Printf.sprintf
+                  "param `%s` is an imported `cardano_plutus_v3` relation and cannot be \
+                   re-declared as a deployment fact (CLG-06)"
+                  relation.iname))
+        else if
+          Hashtbl.mem st.params (relation.iname, relation.iarity)
+          || IndicatorMap.mem (relation.iname, relation.iarity) st.declarations
+          || Hashtbl.mem st.defined (relation.iname, relation.iarity)
+        then
+          Error
+            (err "CLOG-E3022" span
+               (Printf.sprintf
+                  "duplicate declaration for deployment fact `%s` (a relation is \
+                   declared once — as `:- param(%s/1).` or by a predicate/argument \
+                   declaration, never both)"
+                  (indicator_string relation)
+                  relation.iname))
+        else (
+          Hashtbl.replace st.params (relation.iname, relation.iarity) span;
+          Ok ()))
     | None -> (
         match item.clause with
         | Some clause ->
@@ -1827,6 +1896,22 @@ let check_directives (st : check_state) (program : module_program) :
                   (err "CLOG-E3006" clause.head.node.predicate.span
                      (Printf.sprintf
                         "predicate `%s` is reserved (the aggregate and arithmetic builtins are not user-definable on the locked surface; CLG-11/CLG-15)"
+                        head_name))
+              else Ok ()
+            in
+            let* () =
+              (* R4-P1 (CLG-28, SUB-PARAM-1): a deployment fact is extended
+                 BY DEPLOYMENT (the sidecar value applied at compile time);
+                 a source clause for it would fabricate the value — the
+                 CLOG-19.3 DON'T class and the FAM-2 placeholder-mutation
+                 failure. The relation stays clauseless in source. *)
+              if Hashtbl.mem st.params (head_name, List.length clause.head.node.arguments)
+              then
+                Error
+                  (err "CLOG-E3023" clause.head.node.predicate.span
+                     (Printf.sprintf
+                        "deployment fact `%s` takes its value from the deployment \
+                         sidecar (SUB-PARAM-1); no source clause may define it"
                         head_name))
               else Ok ()
             in
@@ -2119,6 +2204,7 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
             bounds = Hashtbl.create 4;
             declarations = IndicatorMap.empty;
             defined = Hashtbl.create 16;
+            params = Hashtbl.create 4;
             schema =
               { datum_fields = Hashtbl.create 8; relation_params = Hashtbl.create 8 };
           }
@@ -2189,6 +2275,16 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
             st.declarations []
           |> List.rev
         in
+        (* R4-P1 (CLG-28): params in declaration order. Hashtbl is unordered,
+           so order comes from the source items, not the table. *)
+        let declared_params =
+          List.filter_map
+            (function
+              | { directive = Some (D_param { relation; _ }); _ } ->
+                  Some (Printf.sprintf "%s/%d" relation.iname relation.iarity)
+              | _ -> None)
+            program.items
+        in
         let bounds =
           Hashtbl.fold
             (fun (name, arity) (bound, _span) acc ->
@@ -2223,6 +2319,7 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
             entry = indicator_string entry;
             traversal_bounds = bounds;
             declared_relations = declared;
+            declared_params;
             aggregates;
             clauses = clause_count;
             entry_clauses;
@@ -2257,6 +2354,8 @@ let manifest_json ~input_file ~(source : string) (summary : summary) : string =
                summary.traversal_bounds) );
         ( "declared_relations",
           `List (List.map (fun r -> `String r) summary.declared_relations) );
+        ( "declared_params",
+          `List (List.map (fun r -> `String r) summary.declared_params) );
         ( "aggregates",
           `List
             (List.map

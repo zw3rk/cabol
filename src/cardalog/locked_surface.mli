@@ -25,7 +25,11 @@ val has_module_skeleton : string -> bool
     [traversal_bounds] pairs each bound relation with its bound term.
     [aggregates] records the CLG-11 bounded aggregates found in rule and
     entry bodies as (goal, counted-relation indicator, line, column), in
-    source order (L2a, residual-closure 2026-10-05). *)
+    source order (L2a, residual-closure 2026-10-05). [declared_params]
+    records the R4-P1 (CLG-28) declared deployment facts
+    (`:- param(name/1).`, in declaration order); their values ride the
+    deployment sidecar at compile time (SUB-PARAM-1), never source text,
+    and lowering stays accepted-pending-route (A6). *)
 type summary = {
   module_name : string;
   exports : string list;
@@ -33,6 +37,7 @@ type summary = {
   entry : string;
   traversal_bounds : (string * string) list;
   declared_relations : string list;
+  declared_params : string list;
   aggregates : (string * string * int * int) list;
   clauses : int;
   entry_clauses : int;

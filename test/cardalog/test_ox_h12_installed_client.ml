@@ -126,7 +126,14 @@ let remove_once ~lost_message ~needle text =
     each of the two exported outputs-sum entry points. The inferred base
     digest is the pre-H12 Relcore surface. *)
 let approved_relcore_max_outputs_label = "  ?max_outputs:int ->\n"
-let baseline_relcore_digest = "63f391e4fbf5490cec91aaf0e018a581"
+(* R4-P1 (residual-closure 2026-10-12) merged: re-pinned for the CLG-28
+   parameter carrier — compile_residual_param_threshold and its two
+   shape-identical walker helpers (the frozen W6 walker is untouched).
+   Assertion strength unchanged (the same exact-digest pin). Digest derived
+   through the h11 test's own pipeline: fresh `dune build @install`,
+   `ocamlc -i` over the installed relcore.ml, strip of the two approved
+   ?max_outputs labels, md5. *)
+let baseline_relcore_digest = "91cf678b6c27916d9557d88d68d4b89f"
 
 let relcore_baseline_interface interface =
   let lost = "installed Relcore interface lost an approved ?max_outputs label" in

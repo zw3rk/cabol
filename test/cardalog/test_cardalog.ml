@@ -3562,7 +3562,7 @@ let test_surface_resolve_defaults _ =
     | Error e -> assert_failure (Surface.parse_error_message e)
   in
   (match Surface.resolve prog with
-   | Ok { Surface.pred; col; threshold; base } ->
+   | Ok { Surface.pred; col; threshold; threshold_param = _; base } ->
      assert_equal ~msg:"resolve default pred" ~printer:(fun s -> s)
        "payment" pred;
      assert_equal ~msg:"resolve default col" ~printer:(fun n -> string_of_int n)
@@ -5053,7 +5053,7 @@ let test_surface_goal_threshold_resolve _ =
     | Error e -> assert_failure (Surface.parse_error_message e)
   in
   (match Surface.resolve_goal_threshold prog with
-   | Ok { Surface.pred; col; threshold; base } ->
+   | Ok { Surface.pred; col; threshold; threshold_param = _; base } ->
      assert_equal ~msg:"goal-threshold pred=first FACT" ~printer:(fun x -> x)
        "payment" pred;
      assert_equal ~msg:"goal-threshold col default 0" ~printer:string_of_int 0 col;

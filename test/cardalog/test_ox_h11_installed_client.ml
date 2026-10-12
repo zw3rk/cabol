@@ -194,7 +194,16 @@ let baseline_interfaces =
   [ ("bounded_auth_cps.mli", "64c5f2fc9a10c6d243e292539c4d6454");
     ("bounded_auth_plan.mli", "d9863f224156881010c892b8f16c81ee");
     ("cardalog.mli", "a1a9dd061712de8815e15596cc03f2b1");
-    ("cardalog_tooling.mli", "68017ace7d92c2ecbb31223b3dc8b602");
+    (* R4-P1 (residual-closure 2026-10-12) merged: re-pinned for the CLG-28
+       parameter spelling — the compile_options.params_sidecar field, the
+       params_sidecar argument on compile_bounded_auth_structured, and the
+       declared_param_names / read_file vals. Assertion strength unchanged
+       (the same exact-digest pin). Digest derived through this test's own
+       pipeline: fresh `dune build @install`, strip of the two approved
+       additions, md5 of the installed
+       _build/install/default/lib/cabol/cardalog/cardalog_tooling.mli,
+       which equals the source src/cardalog/cardalog_tooling.mli. *)
+    ("cardalog_tooling.mli", "004173c45e46254a448e437555faecf9");
     (* Gap-closure 2026-10-03 lanes V-L + R-L merged: digests re-pinned
        for the merged interfaces (V-L's relations, R-L's constr_redeemer_head).
        I-L merged: cardano_relations.mli re-pinned for the own-script identity
@@ -264,7 +273,14 @@ let baseline_interfaces =
        `dune build @install`, md5 of the installed
        _build/install/default/lib/cabol/cardalog/locked_surface.mli, which
        equals the source src/cardalog/locked_surface.mli. *)
-    ("locked_surface.mli", "9674a8389e493d5047a56653ebe00b05");
+    (* R4-P1 (residual-closure 2026-10-12) merged: re-pinned for the CLG-28
+       declared_params summary field (the locked `:- param(name/1).`
+       deployment-fact declarations). Assertion strength unchanged (the same
+       exact-digest pin). Digest derived through this test's own pipeline:
+       fresh `dune build @install`, md5 of the installed
+       _build/install/default/lib/cabol/cardalog/locked_surface.mli,
+       which equals the source src/cardalog/locked_surface.mli. *)
+    ("locked_surface.mli", "7fb10ced69d641d7c3bffd4f4a206ccb");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
     ("planner.mli", "64a8510f95065ab6733214a56bb8c84b");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
@@ -403,12 +419,26 @@ let baseline_inferred_interfaces =
     ("reference_aggregate.ml", "a19a43d5ca387a022edab747b364b205");
     ("reference_runtime.ml", "68eeeff638d37292331a6df814067cfd");
     ("reference_types.ml", "95f1df7456168519d4a18377ae4a1a5a");
-    ("relcore.ml", "63f391e4fbf5490cec91aaf0e018a581");
+    (* R4-P1 (residual-closure 2026-10-12) merged: re-pinned for the CLG-28
+       parameter carrier — compile_residual_param_threshold and its two
+       shape-identical walker helpers (the frozen W6 walker is untouched).
+       Assertion strength unchanged (the same exact-digest pin). Digest
+       derived through this test's own pipeline: fresh `dune build
+       @install`, `ocamlc -i` over the installed relcore.ml, strip of the
+       two approved ?max_outputs labels, md5. *)
+    ("relcore.ml", "91cf678b6c27916d9557d88d68d4b89f");
     ("residual_sc.ml", "647050cf74d7fb4e3a33575977965bbe");
     ("residual_sc_narrowing.ml", "53b626daa1c6be3d44e27841c830a2d2");
     ("residual_sc_surface.ml", "7124511eb2469af2d19607ce69faf367");
     ("smoke.ml", "2b745cfef82600f5058e43ae03cd7b6f");
-    ("surface.ml", "eac066ee214c0af817f2b765c47d0f82") ]
+    (* R4-P1 (residual-closure 2026-10-12) merged: re-pinned for the CLG-28
+       canonical `PARAM name/1.` statement — the Param stmt constructor, the
+       policy.threshold_param field, the ?script_params compile arguments.
+       Assertion strength unchanged (the same exact-digest pin). Digest
+       derived through this test's own pipeline: fresh `dune build
+       @install`, `ocamlc -i` over the installed surface.ml, strip of the
+       approved unescape helper, md5. *)
+    ("surface.ml", "a27f5927e7cfb0ac6b01ffc1364c5fd3") ]
 
 (* R-L approved facade addition (gap-closure 2026-10-03): the new public
    [constr_redeemer_head] module adds exactly one alias line to the
