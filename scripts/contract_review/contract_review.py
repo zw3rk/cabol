@@ -585,7 +585,7 @@ def main(argv=None, lister=None):
     if args.command == "serve":
         server = make_server(repo, store, args.port)
         url = f"http://127.0.0.1:{server.server_address[1]}/"
-        print(f"Contract review: {url}  (comments in {store.directory}; Ctrl-C stops)")
+        print(f"Contract review: {url}  (comments in {store.directory}; Ctrl-C stops)", flush=True)
         if not args.no_open:
             webbrowser.open(url)
         try:
