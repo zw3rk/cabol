@@ -224,3 +224,136 @@ defects (C-1 to C-5) for the fix-up.
   `test/backend/reg_A1_divide_truncating.ml`, and the refreshed example pairs.
 - Changed assertions in older tests are line shifts, the `BYTE-STRING`
   carrier, and added paragraphs. None is weakened.
+
+## Fix-up (Claude Sonnet 5.5, 2026-10-13)
+
+Mode: BUILD. Base for the fix-up: `4d68e6934`. One signed commit per defect
+(C-2 `8592a1005`, C-1 `2a91790d8`, C-4 `9a6897450`, C-3 `c5fecf273`,
+C-5 `ebde17cd4`). Eight tests added to `test/test_ep_purpose.ml` (32 to 40).
+
+### C-2 older-text non-spending bytes
+
+- `src/cps/transform.ml`, `generate_v3_preamble`: new local
+  `bind_payload_if_read`; the five untagged arms (minting, certifying,
+  rewarding, voting, proposing) emit the `PHeadList`/`PTailList` payload bind
+  only if `Optimize.free_vars_cps body` holds `datum_var`.
+- `bytes-check.sh` after the change: 116 files `same=116 differ=0`;
+  r1 list `same=6 differ=0`; same-files list `same=373 differ=2` (see C-1:
+  `nested_fields_test.cabol`, `optimization_test.cabol` changed for C-1, not C-2).
+- Test `c2-untagged-payload-read`: cu201 symbol twin with the purpose tag
+  removed reads `POLICY-SYMBOL` on the untagged route; accepts the minting
+  context, rejects spending and quantity 2 (same as the tagged original).
+- Artifacts: the 23 example `.uplc` pairs regenerate to the base bytes
+  (23 of 23 `.uplc` byte-identical to base). 12 of the 23 `.uplc.map` files
+  differ from base in the `names` list only (counter suffixes, e.g. `nil_180`
+  vs `nil_182`): the checked-in base maps were already stale against the base
+  compiler (the base compiler `cabol-integ.exe` writes the same map as the
+  fixed compiler). I restored all 46 files from `5fe1d6bcd`, so
+  `git diff 5fe1d6bcd -- <file>` is empty for every one of them.
+- Golden UPLC: the six minting files (cip68_mint_policy, iusd_policy,
+  lp_token_policy, nft-mint, vaa_nullifier_policy, vote_receipt_policy)
+  re-pinned from the fixed compiler with `CABOL_GOLDEN_UPDATE=1`; the other
+  files that run rewrote were reset. They are not base bytes: the base files
+  were older drift (they failed at base) and the lane had re-pinned them to
+  current output; they now differ from the lane pin only by the removed bind.
+  `check_golden_uplc.sh` before (lane exe): 9 passed / 88 failed / 18 skipped;
+  after: 9 / 88 / 18; per-file PASS/FAIL/SKIP set identical (diff empty), also
+  after C-1 to C-5.
+- Sourcemap fixture `nft-mint` (4 files) re-pinned. `test_golden_sourcemaps.sh`
+  before: 10 pass / 76 fail; after: 10 / 76; identical per-variant set.
+
+### C-1 qualified read of a script-info descendant
+
+- Cause: qualified names whose base is not a 01 record fell back to the bare
+  identifier, but call sites classify a LINKAGE read by whether
+  `Field_resolver.resolve_qualified_field` returns `Some`. The `None` made the
+  compare skip `unBData`, so a Data value reached `equalsByteString`.
+- `src/cps/field_resolver.ml`: `resolve_qualified_field` keeps the exact chain
+  first, then accepts any ancestors of one declaration, in order, with levels
+  skipped. Declarations are searched in record order (exploded roots first) and
+  get their full ancestors from the declared tree, so the result is the path the
+  bare name resolves to. New `linkage_declarations`, `qualifiers_match`,
+  `linkage_name_exists` (the last is exported in the `.mli`; signature of the
+  existing function unchanged; no other language uses `Field_resolver`).
+- `src/cps/transform_expr.ml`: a qualified name that names a LINKAGE item but
+  resolves to no declaration is a located error `Field not found in linkage
+  records: X OF Y ...` (new `qualification_unresolved`); the existing
+  `FieldNotFound` is kept (pinned by `reg_WOB_hygiene`) with the source
+  position appended (`field_not_found_located`).
+- pluc on probes (standard spending context): p41 and p42 `late spe=ACCEPT`,
+  all datum-row cells equal p44/p51 (bare); p43 rejects all; p44 accepts;
+  p50, p52 reject; p55 accepts. Compile errors located at 48:11 for
+  `TX-ID OF VESTING-DATUM`, `TX-ID OF TX-INFO`, and
+  `TX-ID OF SPENDING-REF OF VESTING-DATUM`.
+- Tests `c1-qualified-leaf-reads` (7 forms of `TX-ID` and 7 of `TX-INDEX`,
+  match accepts and no-match rejects, by the command-line steps) and
+  `c1-unresolved-qualification` (4 forms, compile error).
+- CU-050 and CU-056 now compile (before: `TX-ID OF SPENDING-INFO` error).
+  CU-132 compiled for the first time too. I did not evaluate them.
+- Side effect, two older-text files change bytes:
+  `test/contracts/nested_fields_test.cabol` and `optimization_test.cabol`.
+  Their qualified reads of nested LINKAGE items (`AMOUNT OF BACKUP`,
+  `MAX-VALUE OF CONFIG-DATA`) were classified as non-LINKAGE: no `unIData`
+  before the compare (ill-typed at run time), and `AMOUNT OF BACKUP` read the
+  first `AMOUNT` (PRIMARY). Now correct. Both still compile. No golden or
+  example pins these two files.
+
+### C-4 malformed Nothing
+
+- `src/cps/transform_si_walker.ml`, `walk_optional`: the Nothing branch checks
+  `nullList` of the Maybe fields, else `S-02A: invalid <purpose> Nothing arity`.
+- p60 `datum` row: `nothing=ACCEPT nothing+1=reject`. Fixture copy: all 14 rows
+  of `pluc_probe.py all` equal the pre-change rows (diff empty).
+- Test `c4-malformed-nothing` (Nothing with one and two fields rejects even
+  with an accepting ELSE; clean Nothing reaches ELSE; Just still accepts).
+
+### C-3 lone child
+
+- `src/cps/transform_si_walker.ml`, `positioned_children`: a group with a
+  purpose-word tag always maps child i to field i; the lone-child payload rule
+  stays only for groups without a word tag.
+- `src/validation/validator.ml`: new `PURP006` at the tag, raised when a
+  word-tagged script-info group has at least one child and the count is not 2
+  (spending, certifying, proposing) or 1 (minting, rewarding, voting). The
+  message names the group, declared count, needed count, and `FILLER USAGE DATA.`.
+- p03 and p04 now give `PURP006` (1 and 3 children). `cabol parse` on the
+  locked fixture exits 0.
+- Tests `c3-child-count-is-arity` and `c3-child-i-is-field-i` (`[REF, FILLER]`
+  checks position 0 and ignores the datum; `[FILLER, VESTING-DATUM]` reads the
+  datum at field 1 and ignores the ref).
+- Existing tests edited (added the `FILLER USAGE DATA.` line, no assertion
+  touched, no line pin moved): `co_88_omitted_source` in `test/test_features.ml`
+  and `qr_omission_source` in `test/test_qr_route_landing.ml`. The other tagged
+  groups in tests and fixtures already have the right count.
+- Corpus (153 files, CU-229 skipped): compile exit code equal to
+  `rows-head.txt` for 150; CU-050, CU-056, CU-132 changed from 1 to 0 (C-1).
+  No corpus file triggers `PURP006`.
+
+### C-5 no-purpose raw read
+
+- `src/cps/transform_expr.ml`, `r1_ledger_shaped_name`: also `CTX` and any name
+  that starts with `V3`. A declared data item of that name is still readable
+  (the known-names table is checked first).
+- `r1live-ctx.cabol` now: `11:4 ... CTX is not declared, and this program
+  declares no SCRIPT-PURPOSE and no LINKAGE context (R1) ...`.
+- Tests `c5-r1-raw-argument-unreadable` (`ctx`, `CTX`, `v3txInfo`, `V3TXINFO`,
+  `v3redeemer`, `v3datum`, `v3_scriptInfo`) and `c5-r1-declared-item-readable`.
+
+### Gates at the end
+
+- `dune build -j 1 src/cabol.exe` and `dune build -j 1 ./src`: clean.
+- `OUNIT_RUNNER=sequential dune build -j 1 @@test/runtest --force`: 62 suites OK,
+  1 FAILED (`test_blaster_theorem_keywords:2`, the Lean source pin, as before),
+  2,337 tests (2,329 + 8).
+- `GIT_OPTIONAL_LOCKS=0 git status --short` empty; all five commits show `G`.
+
+### Not done or not confirmed
+
+- CU-229 skipped (takes more than ten minutes on this host).
+- CU-050, CU-056, CU-132 compile now; I did not evaluate their scripts.
+- The 12 stale example maps stay as at base (not regenerated).
+- The six golden files are re-pinned to current output, not to base bytes.
+- C-1 picks the first matching declaration when a qualification is still
+  ambiguous (same rule as the bare name); no ambiguity diagnostic.
+- Not touched: exact arity below the script-info group, leaf length checks,
+  and the `IS NOT OMITTED` dominance rule (listed by the controller).
