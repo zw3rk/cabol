@@ -40,6 +40,9 @@ case "$slug" in
   x-*|mk-*) lang=all ;;  # cross-language purpose waves: full corpus
   # R4 lanes (design-review-first per goal §5)
   r4p0) lang=all ;;  # substrate parameterization core: full-corpus sweep (S-C precedent)
+  r4p1c) lang=cabol ;; r4p1p) lang=pascard ;; r4p1a) lang=adabasic ;;
+  r4p1k) lang=karda ;; r4p1l) lang=cardalog ;;
+  r4p1*) lang=all ;;  # cross-language parameter wave fallback
   # RC corpus lanes get explicit slugs here as they are defined
   res-all) lang=all ;;
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
