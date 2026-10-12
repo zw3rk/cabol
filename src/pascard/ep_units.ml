@@ -89,15 +89,35 @@ let predicate_arity name =
 
 (* --- Unit type environments. --- *)
 
-type scalar = Bytes28 | Int
+(* M4 provisional scalars for unit field types: [Data] is any Plutus
+   Data (opaque), [Bytes] any byte string, [Integer] any integer.
+   Programs still know PaymentKeyHash and PosixTime only. *)
+type scalar = Bytes28 | Int | Data | Bytes | Integer
 
 type field_type =
   | F_scalar of scalar
   | F_subrange of { lower : Z.t; upper : Z.t }
   | F_array of { index : string; element : field_type }
   | F_record of record_shape
+  | F_variant of variant_shape
+  | F_list of field_type
 
-and record_shape = { record_name : string; fields : (string * field_type) list }
+and record_shape = {
+  record_name : string;
+  constr_tag : int;
+  fields : (string * field_type) list;
+}
+
+and variant_shape = {
+  variant_name : string;
+  cases : variant_case_shape list;
+}
+
+and variant_case_shape = {
+  case_name : string;
+  case_tag : int;
+  case_fields : (string * field_type) list;
+}
 
 type array_shape = {
   array_name : string;
@@ -105,11 +125,23 @@ type array_shape = {
   element : field_type;
 }
 
+(* M4 provisional: a unit routine signature with its prim linkage. The
+   checker resolves the linkage against the unit's types. *)
+type unit_routine_env = {
+  routine_name : string;
+  routine_params : (string * string list) list;
+  routine_return : string list;
+  prim_name : string;
+  prim_args : string list;
+}
+
 type unit_env = {
   unit_name : string;
   records : record_shape list;
+  variants : variant_shape list;
   subranges : (string * (Z.t * Z.t)) list;
   arrays : array_shape list;
+  routines : unit_routine_env list;
 }
 
 type error = { message : string; at : span }
@@ -120,13 +152,16 @@ let scalar_of_nominal (d : dotted) : (scalar, error) result =
       match String.lowercase_ascii name with
       | "paymentkeyhash" -> Ok Bytes28
       | "posixtime" -> Ok Int
+      | "data" -> Ok Data
+      | "bytes" -> Ok Bytes
+      | "integer" -> Ok Integer
       | _ ->
           Error
             {
               message =
                 Printf.sprintf
                   "unknown type '%s': the locked surface knows \
-                   PaymentKeyHash and PosixTime"
+                   PaymentKeyHash, PosixTime, Data, Bytes and Integer"
                   name;
               at = d.at;
             })
@@ -139,10 +174,12 @@ let scalar_of_nominal (d : dotted) : (scalar, error) result =
           at = d.at;
         }
 
-(* A bare field type may name a subrange declared earlier in the same
-   section ([tries: AttemptCount]); anything else scalar resolves
-   through [scalar_of_nominal]. *)
-let rec field_type_of_expr ~subranges (t : type_expr) :
+(* A bare field type may name a subrange, record or variant declared
+   earlier in the same section ([tries: AttemptCount],
+   [validity: ValidityRange]); records and variants expand by value,
+   so declarations read leaves first and forward references are
+   refused. Anything else scalar resolves through [scalar_of_nominal]. *)
+let rec field_type_of_expr ~subranges ~records ~variants (t : type_expr) :
     (field_type, error) result =
   match t with
   | Nominal d -> (
@@ -157,22 +194,138 @@ let rec field_type_of_expr ~subranges (t : type_expr) :
           with
           | Some (_, (lower, upper)) ->
               Ok (F_subrange { lower; upper })
-          | None ->
-              Result.map (fun s -> F_scalar s) (scalar_of_nominal d))
+          | None -> (
+              match
+                List.find_opt
+                  (fun (r : record_shape) ->
+                    String.equal
+                      (String.lowercase_ascii r.record_name)
+                      (String.lowercase_ascii name))
+                  records
+              with
+              | Some record -> Ok (F_record record)
+              | None -> (
+                  match
+                    List.find_opt
+                      (fun (v : variant_shape) ->
+                        String.equal
+                          (String.lowercase_ascii v.variant_name)
+                          (String.lowercase_ascii name))
+                      variants
+                  with
+                  | Some variant -> Ok (F_variant variant)
+                  | None ->
+                      Result.map
+                        (fun s -> F_scalar s)
+                        (scalar_of_nominal d))))
       | _ -> Result.map (fun s -> F_scalar s) (scalar_of_nominal d))
   | Inline_subrange { lower; upper; at = _ } ->
       Ok (F_subrange { lower; upper })
   | T_array { index; element; at = _ } -> (
-      match field_type_of_expr ~subranges element with
+      match field_type_of_expr ~subranges ~records ~variants element with
       | Error _ as e -> e
       | Ok element_type ->
           Ok
             (F_array { index = index.text; element = element_type }))
+  | T_list { element; at = _ } -> (
+      match field_type_of_expr ~subranges ~records ~variants element with
+      | Error _ as e -> e
+      | Ok element_type -> Ok (F_list element_type))
+
+let convert_routines (routines : unit_routine list) :
+    (unit_routine_env list, error) result =
+  let seen = ref [] in
+  let rec go xs acc =
+    match xs with
+    | [] -> Ok (List.rev acc)
+    | (r : unit_routine) :: rest ->
+        let key = String.lowercase_ascii r.routine_name.text in
+        if List.mem key !seen then
+          Error
+            {
+              message =
+                Printf.sprintf "duplicate routine '%s'" r.routine_name.text;
+              at = r.routine_name.at;
+            }
+        else (
+          seen := key :: !seen;
+          let seen_params = ref [] in
+          let rec convert_params ps params_acc =
+            match ps with
+            | [] -> Ok (List.rev params_acc)
+            | ((p : ident), t) :: rest_ps ->
+                let pkey = String.lowercase_ascii p.text in
+                if List.mem pkey !seen_params then
+                  Error
+                    {
+                      message =
+                        Printf.sprintf "duplicate parameter '%s'" p.text;
+                      at = p.at;
+                    }
+                else (
+                  seen_params := pkey :: !seen_params;
+                  convert_params rest_ps ((p.text, t.segments) :: params_acc))
+          in
+          (match convert_params r.routine_params [] with
+          | Error _ as e -> e
+          | Ok params -> (
+              match r.routine_return.segments with
+              | [ ret ]
+                when String.equal (String.lowercase_ascii ret) "boolean" ->
+                  go rest
+                    (( {
+                         routine_name = r.routine_name.text;
+                         routine_params = params;
+                         routine_return = r.routine_return.segments;
+                         prim_name = r.prim_name.text;
+                         prim_args =
+                           List.map (fun (a : ident) -> a.text) r.prim_args;
+                       }
+                       : unit_routine_env )
+                    :: acc)
+              | _ ->
+                  Error
+                    {
+                      message =
+                        Printf.sprintf "routine '%s' returns Boolean"
+                          r.routine_name.text;
+                      at = r.routine_return.at;
+                    })))
+  in
+  go routines []
 
 let env_of_unit_source (u : unit_source) : (unit_env, error) result =
   let records = ref [] in
+  let variants = ref [] in
   let subranges = ref [] in
   let arrays = ref [] in
+  let convert_fields fields =
+    let seen = ref [] in
+    let conv (fname, ftype) =
+      let key = String.lowercase_ascii fname.text in
+      if List.mem key !seen then
+        Error
+          {
+            message = Printf.sprintf "duplicate field '%s'" fname.text;
+            at = fname.at;
+          }
+      else (
+        seen := key :: !seen;
+        Result.map
+          (fun ft -> (fname.text, ft))
+          (field_type_of_expr ~subranges:!subranges ~records:!records
+             ~variants:!variants ftype))
+    in
+    let rec collect xs fields_acc =
+      match xs with
+      | [] -> Ok (List.rev fields_acc)
+      | x :: rest -> (
+          match conv x with
+          | Error _ as e -> e
+          | Ok f -> collect rest (f :: fields_acc))
+    in
+    collect fields []
+  in
   let result =
     List.fold_left
       (fun acc decl ->
@@ -180,45 +333,82 @@ let env_of_unit_source (u : unit_source) : (unit_env, error) result =
         | Error _ as e -> e
         | Ok () -> (
             match decl with
-            | Record { name; fields } ->
-                let seen = ref [] in
-                let conv (fname, ftype) =
-                  let key = String.lowercase_ascii fname.text in
-                  if List.mem key !seen then
-                    Error
-                      {
-                        message =
-                          Printf.sprintf "duplicate field '%s'" fname.text;
-                        at = fname.at;
-                      }
-                  else (
-                    seen := key :: !seen;
-                    Result.map
-                      (fun ft -> (fname.text, ft))
-                      (field_type_of_expr ~subranges:!subranges ftype))
-                in
-                let rec collect xs fields_acc =
-                  match xs with
-                  | [] -> Ok (List.rev fields_acc)
-                  | x :: rest -> (
-                      match conv x with
-                      | Error _ as e -> e
-                      | Ok f -> collect rest (f :: fields_acc))
-                in
-                (match collect fields [] with
+            | Record { name; constr_tag; fields } -> (
+                match convert_fields fields with
                 | Error _ as e -> e
                 | Ok fs ->
                     records :=
                       !records
-                      @ [ { record_name = name.text; fields = fs } ];
+                      @ [
+                          {
+                            record_name = name.text;
+                            constr_tag;
+                            fields = fs;
+                          };
+                        ];
+                    Ok ())
+            | Variant { name; cases; at = _ } ->
+                let seen_cases = ref [] in
+                let seen_tags = ref [] in
+                let rec collect_cases xs cases_acc =
+                  match xs with
+                  | [] -> Ok (List.rev cases_acc)
+                  | (case : variant_case) :: rest -> (
+                      let key = String.lowercase_ascii case.case_name.text in
+                      if List.mem key !seen_cases then
+                        Error
+                          {
+                            message =
+                              Printf.sprintf "duplicate case '%s'"
+                                case.case_name.text;
+                            at = case.case_name.at;
+                          }
+                      else if List.mem case.constr_tag !seen_tags then
+                        Error
+                          {
+                            message =
+                              Printf.sprintf
+                                "duplicate constructor tag %d in variant \
+                                 '%s'"
+                                case.constr_tag name.text;
+                            at = case.case_name.at;
+                          }
+                      else (
+                        seen_cases := key :: !seen_cases;
+                        seen_tags := case.constr_tag :: !seen_tags;
+                        (match convert_fields case.payload with
+                        | Error _ as e -> e
+                        | Ok fs ->
+                            collect_cases rest
+                              (( {
+                                   case_name = case.case_name.text;
+                                   case_tag = case.constr_tag;
+                                   case_fields = fs;
+                                 }
+                                 : variant_case_shape )
+                              :: cases_acc))))
+                in
+                (match collect_cases cases [] with
+                | Error _ as e -> e
+                | Ok shapes ->
+                    variants :=
+                      !variants
+                      @ [
+                          {
+                            variant_name = name.text;
+                            cases = shapes;
+                          };
+                        ];
                     Ok ())
             | Subrange { name; lower; upper; at = _ } ->
                 subranges := !subranges @ [ (name.text, (lower, upper)) ];
                 Ok ()
             | Array { name; index_type; element_type; at = _ } -> (
-                (* Arrays are recorded, not lowered, in M1 (M4 opens
-                   traversals for the library). *)
-                match field_type_of_expr ~subranges:!subranges element_type with
+                (* Arrays are recorded, not lowered. *)
+                match
+                  field_type_of_expr ~subranges:!subranges ~records:!records
+                    ~variants:!variants element_type
+                with
                 | Error _ as e -> e
                 | Ok element ->
                     arrays :=
@@ -235,14 +425,19 @@ let env_of_unit_source (u : unit_source) : (unit_env, error) result =
   in
   match result with
   | Error _ as e -> e
-  | Ok () ->
-      Ok
-        {
-          unit_name = u.unit_name.text;
-          records = !records;
-          subranges = !subranges;
-          arrays = !arrays;
-        }
+  | Ok () -> (
+      match convert_routines u.routines with
+      | Error _ as e -> e
+      | Ok routines ->
+          Ok
+            {
+              unit_name = u.unit_name.text;
+              records = !records;
+              variants = !variants;
+              subranges = !subranges;
+              arrays = !arrays;
+              routines;
+            })
 
 let load_embedded_vesting_datum () : (unit_env, error) result =
   match
@@ -257,6 +452,27 @@ let find_record (env : unit_env) name =
     (fun r -> String.equal (String.lowercase_ascii r.record_name)
         (String.lowercase_ascii name))
     env.records
+
+let find_variant (env : unit_env) name =
+  List.find_opt
+    (fun (v : variant_shape) ->
+      String.equal (String.lowercase_ascii v.variant_name)
+        (String.lowercase_ascii name))
+    env.variants
+
+let find_routine (env : unit_env) name =
+  List.find_opt
+    (fun (r : unit_routine_env) ->
+      String.equal (String.lowercase_ascii r.routine_name)
+        (String.lowercase_ascii name))
+    env.routines
+
+let find_case (variant : variant_shape) name =
+  List.find_opt
+    (fun (c : variant_case_shape) ->
+      String.equal (String.lowercase_ascii c.case_name)
+        (String.lowercase_ascii name))
+    variant.cases
 
 let find_field (record : record_shape) name =
   let rec go index = function

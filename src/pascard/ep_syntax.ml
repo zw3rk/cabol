@@ -59,9 +59,24 @@ type type_expr =
   | Nominal of dotted
   | Inline_subrange of { lower : Z.t; upper : Z.t; at : span }
   | T_array of { index : ident; element : type_expr; at : span }
+  | T_list of { element : type_expr; at : span }
+
+(* M4 provisional: a variant case names its constructor tag and payload
+   ([case Just: constr 0 (payload: Data);]). *)
+type variant_case = {
+  case_name : ident;
+  constr_tag : int;
+  payload : (ident * type_expr) list;
+  at : span;
+}
 
 type type_decl =
-  | Record of { name : ident; fields : (ident * type_expr) list }
+  | Record of {
+      name : ident;
+      constr_tag : int;
+      fields : (ident * type_expr) list;
+    }
+  | Variant of { name : ident; cases : variant_case list; at : span }
   | Subrange of { name : ident; lower : Z.t; upper : Z.t; at : span }
   | Array of {
       name : ident;
@@ -127,10 +142,24 @@ type program = {
   at : span;
 }
 
-(* Unit source (.pasunit): one LD-P2 type section under a provisional
-   wrapper (see [Ep_units]). *)
+(* M4 provisional: a unit routine is a signature with primitive
+   linkage ([function F(...): Boolean; primitive name(args);]). The
+   linkage arguments name fields or constructors of the unit's types;
+   the checker resolves them (no bodies: the prim table implements). *)
+type unit_routine = {
+  routine_name : ident;
+  routine_params : (ident * dotted) list;
+  routine_return : dotted;
+  prim_name : ident;
+  prim_args : ident list;
+  at : span;
+}
+
+(* Unit source (.pasunit): one LD-P2 type section plus M4 routine
+   signatures under a provisional wrapper (see [Ep_units]). *)
 type unit_source = {
   unit_name : ident;
   type_decls : type_decl list;
+  routines : unit_routine list;
   at : span;
 }

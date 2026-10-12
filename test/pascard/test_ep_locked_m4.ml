@@ -269,10 +269,13 @@ type
     case Just: constr 0 (payload: Data);
   end;
 var
+  S: PlutusV3.SpendingScript;
   X: MyOption;
 begin
+  S :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   X :=
-    ctx.ScriptInfo as MyOption;
+    S.Datum as MyOption;
   accept
 end.
 |}

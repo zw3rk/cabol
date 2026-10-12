@@ -13,6 +13,7 @@ type kind =
   | K_const | K_if | K_then | K_else | K_and | K_or | K_not | K_function
   | K_procedure | K_unit | K_interface | K_implementation | K_purpose
   | K_with | K_do
+  | K_variant | K_case | K_constr | K_list | K_primitive
   | K_ident of string
   | K_int of string
   | K_string of string
@@ -39,6 +40,8 @@ let keywords =
     ("unit", K_unit); ("interface", K_interface);
     ("implementation", K_implementation); ("purpose", K_purpose);
     ("with", K_with); ("do", K_do);
+    ("variant", K_variant); ("case", K_case); ("constr", K_constr);
+    ("list", K_list); ("primitive", K_primitive);
   ]
 
 let keyword_of word = List.assoc_opt (String.lowercase_ascii word) keywords
@@ -59,6 +62,8 @@ let kind_name = function
   | K_unit -> "'unit'" | K_interface -> "'interface'"
   | K_implementation -> "'implementation'" | K_purpose -> "'purpose'"
   | K_with -> "'with'" | K_do -> "'do'"
+  | K_variant -> "'variant'" | K_case -> "'case'" | K_constr -> "'constr'"
+  | K_list -> "'list'" | K_primitive -> "'primitive'"
   | K_ident s -> "identifier '" ^ s ^ "'"
   | K_int s -> "integer '" ^ s ^ "'"
   | K_string s -> "string '" ^ s ^ "'"

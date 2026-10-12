@@ -18,12 +18,20 @@
 
    Unit grammar ([parse_unit], for .pasunit files):
      unit := 'unit' IDENT ';' 'interface' 'type' typedecl+
-            'implementation' 'end' '.' EOF
-     typedecl := IDENT '=' (record | subrange | array) ';'
-     record   := 'record' (IDENT ':' typename ';')+ 'end'
+            routinedecl* 'implementation' 'end' '.' EOF
+     typedecl := IDENT '=' (record | variant | subrange | array) ';'
+     record   := 'record' ('constr' INT)? (IDENT ':' typename ';')+ 'end'
+     variant  := 'variant' ('case' IDENT ':' 'constr' INT payload ';')+
+                'end'
+     payload  := '(' ')' | '(' IDENT ':' typename [';' IDENT ':'
+                typename] ')'     (* trailing ';' tolerated *)
      subrange := INT '..' INT
      array    := 'array' '[' IDENT ']' 'of' typename
-     typename := dotted | INT '..' INT *)
+     typename := dotted | INT '..' INT | 'list' 'of' typename
+     routinedecl := 'function' IDENT params ':' dotted ';'
+                    'primitive' IDENT '(' [IDENT [',' IDENT]] ')' ';'
+   The M4 forms (constr tags, variants, lists, routines) are
+   provisional: the design fixes no library text. *)
 
 open Ep_syntax
 open Ep_lex
@@ -484,7 +492,13 @@ let parse_params c =
 (* --- LD-P2 type declarations (shared by unit sources and the
    in-file type section). --- *)
 
-let rec parse_typename c =
+let rec typename_end = function
+  | Nominal d -> d.at.end_p
+  | Inline_subrange s -> s.at.end_p
+  | T_array a -> a.at.end_p
+  | T_list l -> l.at.end_p
+
+and parse_typename c =
   match (peek c).kind with
   | K_int _ ->
       let lower, lower_span = read_int c "subrange bound" in
@@ -500,7 +514,20 @@ let rec parse_typename c =
         }
   | K_ident _ -> Nominal (read_dotted c "type name")
   | K_array -> parse_array_typename c
+  | K_list -> parse_list_typename c
   | _ -> fail (peek c) "expected a type name"
+
+and parse_list_typename c =
+  let list_tok = advance c in
+  (match (peek c).kind with
+  | K_of -> ignore (advance c)
+  | _ -> fail (peek c) "expected 'of' after 'list'");
+  let element = parse_typename c in
+  T_list
+    {
+      element;
+      at = span list_tok.span.file list_tok.span.start_p (typename_end element);
+    }
 
 and parse_array_typename c =
   let array_tok = advance c in
@@ -515,18 +542,61 @@ and parse_array_typename c =
   | K_of -> ignore (advance c)
   | _ -> fail (peek c) "expected 'of' after the array index");
   let element = parse_typename c in
-  let element_at =
-    match element with
-    | Nominal d -> d.at
-    | Inline_subrange s -> s.at
-    | T_array a -> a.at
-  in
   T_array
     {
       index = index_type;
       element;
-      at = span array_tok.span.file array_tok.span.start_p element_at.end_p;
+      at =
+        span array_tok.span.file array_tok.span.start_p (typename_end element);
     }
+
+and parse_constr_tag c what =
+  (match (peek c).kind with
+  | K_constr -> ignore (advance c)
+  | _ -> fail (peek c) ("expected 'constr' " ^ what));
+  match (peek c).kind with
+  | K_int _ ->
+      let value, at = read_int c "constructor tag" in
+      if not (Z.fits_int value) then
+        raise
+          (Parse_failure
+             { message = "constructor tag out of range"; at });
+      Z.to_int value
+  | _ -> fail (peek c) "expected a constructor tag after 'constr'"
+
+and parse_optional_constr c =
+  match (peek c).kind with
+  | K_constr -> parse_constr_tag c "after 'record'"
+  | _ -> 0
+
+and parse_required_constr c = parse_constr_tag c "after the case name"
+
+and parse_ctor_payload c =
+  (match (peek c).kind with
+  | K_lparen -> ignore (advance c)
+  | _ -> fail (peek c) "expected '(' with the case payload");
+  let fields = ref [] in
+  let rec loop () =
+    match (peek c).kind with
+    | K_rparen -> ()
+    | K_ident _ ->
+        let fname = read_ident c "payload field name" in
+        (match (peek c).kind with
+        | K_colon -> ignore (advance c)
+        | _ -> fail (peek c) "expected ':' after the payload field name");
+        let ftype = parse_typename c in
+        fields := !fields @ [ (fname, ftype) ];
+        (match (peek c).kind with
+        | K_semi ->
+            ignore (advance c);
+            loop ()
+        | K_rparen -> ()
+        | _ -> fail (peek c) "expected ';' or ')' in the case payload")
+    | _ -> fail (peek c) "expected a payload field or ')'"
+  in
+  loop ();
+  ignore (advance c);
+  !fields
 
 and parse_type_decl c =
   let name = read_ident c "type name" in
@@ -536,6 +606,7 @@ and parse_type_decl c =
   match (peek c).kind with
   | K_record ->
       ignore (advance c);
+      let constr_tag = parse_optional_constr c in
       let fields = ref [] in
       let rec loop () =
         match (peek c).kind with
@@ -557,7 +628,49 @@ and parse_type_decl c =
       ignore (advance c);
       ignore
         (expect c "';'" (function K_semi -> true | _ -> false) : token);
-      Record { name; fields = !fields }
+      Record { name; constr_tag; fields = !fields }
+  | K_variant ->
+      ignore (advance c);
+      let cases = ref [] in
+      let rec loop () =
+        match (peek c).kind with
+        | K_end -> ()
+        | K_case ->
+            let case_tok = advance c in
+            let case_name = read_ident c "case name" in
+            (match (peek c).kind with
+            | K_colon -> ignore (advance c)
+            | _ -> fail (peek c) "expected ':' after the case name");
+            let constr_tag = parse_required_constr c in
+            let payload = parse_ctor_payload c in
+            let semi =
+              expect c "';'" (function K_semi -> true | _ -> false)
+            in
+            cases :=
+              !cases
+              @ [
+                  {
+                    case_name;
+                    constr_tag;
+                    payload;
+                    at =
+                      span case_tok.span.file case_tok.span.start_p
+                        semi.span.end_p;
+                  };
+                ];
+            loop ()
+        | _ -> fail (peek c) "expected a case or 'end'"
+      in
+      loop ();
+      let end_tok = advance c in
+      ignore
+        (expect c "';'" (function K_semi -> true | _ -> false) : token);
+      Variant
+        {
+          name;
+          cases = !cases;
+          at = span name.at.file name.at.start_p end_tok.span.end_p;
+        }
   | K_int _ ->
       let lower, lower_span = read_int c "subrange bound" in
       (match (peek c).kind with
@@ -597,7 +710,7 @@ and parse_type_decl c =
           at =
             span name.at.file name.at.start_p semi.span.end_p;
         }
-  | _ -> fail (peek c) "expected 'record', a subrange or 'array'"
+  | _ -> fail (peek c) "expected 'record', 'variant', a subrange or 'array'"
 (* --- Program const/type sections (M2). --- *)
 
 let hex_bytes (s : string) : string option =
@@ -899,7 +1012,7 @@ let parse_program ~file (src : string) : (program, error) result =
   | Ok tokens -> parse_program_tokens ~file tokens
 
 
-let parse_unit ~file (src : string) : (unit_source, error) result =
+let rec parse_unit ~file (src : string) : (unit_source, error) result =
   match Ep_lex.tokenize ~file src with
   | Error lex -> Error { message = lex.message; at = lex.at }
   | Ok tokens -> (
@@ -922,13 +1035,16 @@ let parse_unit ~file (src : string) : (unit_source, error) result =
         let decls = ref [] in
         let rec loop () =
           match (peek c).kind with
-          | K_implementation | K_eof -> ()
+          | K_implementation | K_eof | K_function -> ()
+          | K_procedure ->
+              fail (peek c) "a unit declares functions, not procedures"
           | K_ident _ ->
               decls := !decls @ [ parse_type_decl c ];
               loop ()
           | _ -> fail (peek c) "expected a type declaration"
         in
         loop ();
+        let routines = parse_unit_routines c in
         ignore
           (expect c "'implementation'"
              (function K_implementation -> true | _ -> false)
@@ -947,7 +1063,65 @@ let parse_unit ~file (src : string) : (unit_source, error) result =
           {
             unit_name;
             type_decls = !decls;
+            routines;
             at =
               span unit_tok.span.file unit_tok.span.start_p end_tok.span.end_p;
           }
       with Parse_failure err -> Error err)
+
+(* M4 provisional unit routines: signatures with primitive linkage,
+   between the type section and 'implementation'. *)
+and parse_unit_routines c =
+  let routines = ref [] in
+  let rec loop () =
+    match (peek c).kind with
+    | K_function ->
+        routines := !routines @ [ parse_unit_routine c ];
+        loop ()
+    | K_implementation | K_eof -> ()
+    | _ -> fail (peek c) "expected a function declaration"
+  in
+  loop ();
+  !routines
+
+and parse_unit_routine c =
+  let kw = expect c "'function'" (function K_function -> true | _ -> false) in
+  let name = read_ident c "routine name" in
+  let params = parse_routine_params c in
+  (match (peek c).kind with
+  | K_colon -> ignore (advance c)
+  | _ -> fail (peek c) "expected ':' with the return type");
+  let return_type = read_dotted c "return type" in
+  ignore
+    (expect c "';'" (function K_semi -> true | _ -> false) : token);
+  (match (peek c).kind with
+  | K_primitive -> ignore (advance c)
+  | _ -> fail (peek c) "expected 'primitive' with the prim linkage");
+  let prim_name = read_ident c "primitive name" in
+  (match (peek c).kind with
+  | K_lparen -> ignore (advance c)
+  | _ -> fail (peek c) "expected '(' with the linkage arguments");
+  let args = ref [] in
+  let rec rest () =
+    match (peek c).kind with
+    | K_rparen -> ignore (advance c)
+    | K_ident _ ->
+        args := !args @ [ read_ident c "linkage argument" ];
+        (match (peek c).kind with
+        | K_comma ->
+            ignore (advance c);
+            rest ()
+        | K_rparen -> ignore (advance c)
+        | _ -> fail (peek c) "expected ',' or ')' in the linkage")
+    | _ -> fail (peek c) "expected a linkage argument or ')'"
+  in
+  rest ();
+  let semi = expect c "';'" (function K_semi -> true | _ -> false) in
+  {
+    routine_name = name;
+    routine_params = params;
+    routine_return = return_type;
+    prim_name;
+    prim_args = !args;
+    at = span kw.span.file kw.span.start_p semi.span.end_p;
+  }

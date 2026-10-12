@@ -2,10 +2,9 @@
 
 Status: IN PROGRESS
 - Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
-- M4 s0-s1 done: before UPLC; schema-as-data; 14 M4 tests (11 red,
-  3 green: the 2 refusal pins + fixture guard).
-- Next: s2 provisional unit-grammar forms; s3 PlutusV3.pasunit +
-  env; s4-5 source-driven check/lower.
+- M4 s0-s2 done: 14 M4 tests (5 red, all s3+); neighbors green
+  (m1 10, m2 13, m3 10, units 21, qr OK).
+- Next: s3 PlutusV3.pasunit + env; s4-5 source-driven check/lower.
 
 ## M1 — locked fixture compiles, real casts
 

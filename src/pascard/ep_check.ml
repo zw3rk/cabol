@@ -170,6 +170,7 @@ let check_infile_types (types : type_decl list) :
     {
       unit_name = { text = "__infile__"; at = dummy_span };
       type_decls = types;
+      routines = [];
       at = dummy_span;
     }
   in
