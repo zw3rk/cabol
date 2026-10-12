@@ -122,11 +122,11 @@ retry_locked() {
   echo "GATE-FAIL: build-dir lock contention persisted through 12 retries" >&2
   return 1
 }
-retry_locked env DUNE_CACHE=enabled direnv exec . dune build -j 1
+retry_locked env DUNE_CACHE="${DUNE_CACHE:-enabled}" direnv exec . dune build -j 1
 # Full-suite gate: the repo carries a recorded pre-existing failure set at
 # the campaign base (base-test-failures.txt); the gate demands NO NEW
 # failing signature (suite:case) versus that record.
-if retry_locked env DUNE_CACHE=enabled direnv exec . dune test -j 1 > "/tmp/merge-test-${slug}.log" 2>&1; then
+if retry_locked env DUNE_CACHE="${DUNE_CACHE:-enabled}" direnv exec . dune test -j 1 > "/tmp/merge-test-${slug}.log" 2>&1; then
   echo "dune test: green"
 else
   python3 - "$root" "/tmp/merge-test-${slug}.log" <<'PY'
