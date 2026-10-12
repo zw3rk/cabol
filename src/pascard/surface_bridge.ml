@@ -834,6 +834,144 @@ let v2_requirement ~filename cursor start_token =
       ( S.V2_reward_cred_is_pub_key
           { context = first; span = v2_span start_token close },
         cursor )
+  (* XP lane (residual-closure R3 wave 2, 2026-10-08): the governance
+     boundaries — CERTIFYING / VOTING / PROPOSING policy legs, parsed as
+     two-component dotted forms so any context binding spelling works
+     (the context binding itself is validated at resolve time). Kind legs
+     take one identifier naming the ledger constructor (membership is
+     checked at resolve time against the fixed ledger spelling tables, so
+     an unknown name is a located refusal, not a silent parse); the key
+     legs take an ordinary bytes atom; the deposit bound is an Integer
+     slot (the multiplicative level parses here). *)
+  else if String.equal two_component_member "certkindis" then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"CertKindIs" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* kind, cursor =
+      v2_take_ident ~filename
+        ~what:
+          "a certificate kind (the sanctioned spellings are RegStaking, \
+           UnRegStaking, DelegStaking, RegDeleg, RegDRep, UpdateDRep, \
+           UnRegDRep, PoolRegister, PoolRetire, AuthHotCommittee, \
+           ResignCommittee)"
+        cursor
+    in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_cert_kind_is
+          { context = first; kind; span = v2_span start_token close },
+        cursor )
+  else if String.equal two_component_member "certcredis" then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"CertCredIs" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* expected, cursor = v2_atom ~filename cursor in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_cert_cred_is
+          { context = first; expected; span = v2_span start_token close },
+        cursor )
+  else if String.equal two_component_member "voterkindis" then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"VoterKindIs" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* kind, cursor =
+      v2_take_ident ~filename
+        ~what:
+          "a voter kind (the sanctioned spellings are Committee, DRep, \
+           StakePool)"
+        cursor
+    in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_voter_kind_is
+          { context = first; kind; span = v2_span start_token close },
+        cursor )
+  else if String.equal two_component_member "votercredis" then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"VoterCredIs" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* expected, cursor = v2_atom ~filename cursor in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_voter_cred_is
+          { context = first; expected; span = v2_span start_token close },
+        cursor )
+  else if String.equal two_component_member "proposalactionis" then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"ProposalActionIs" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* kind, cursor =
+      v2_take_ident ~filename
+        ~what:
+          "a governance action kind (the sanctioned spellings are \
+           ParameterChange, HardForkInitiation, TreasuryWithdrawals, \
+           NoConfidence, UpdateCommittee, NewConstitution, InfoAction)"
+        cursor
+    in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_proposal_action_is
+          { context = first; kind; span = v2_span start_token close },
+        cursor )
+  else if String.equal two_component_member "proposaldepositatleast" then
+    let* _, cursor =
+      v2_take ~filename ~what:"'.'" (fun t -> t.token = Parser.DOT) cursor
+    in
+    let* _member, cursor =
+      v2_take_ident ~filename ~what:"ProposalDepositAtLeast" cursor
+    in
+    let* _, cursor =
+      v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor
+    in
+    let* minimum, cursor = v2_int_expr ~filename cursor in
+    let* close, cursor =
+      v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor
+    in
+    Ok
+      ( S.V2_proposal_deposit_at_least
+          { context = first; minimum; span = v2_span start_token close },
+        cursor )
   else
   let lower = String.lowercase_ascii first.S.spelling in
   match lower with

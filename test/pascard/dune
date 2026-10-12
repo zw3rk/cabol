@@ -72,6 +72,18 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; XP lane (residual-closure R3 wave 2, 2026-10-08): governance boundary
+; tests (CERTIFYING / VOTING / PROPOSING). Dedicated stanza so the
+; focused executable runs sequentially (host-load law).
+(test
+ (name test_xp_gov_boundaries)
+ (modules test_xp_gov_boundaries)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-8: CLI compile FILE -o equals Pascard.compile_source. Dedicated
 ; stanza so PASCARD_GEN8_CLI is injected (the grouped (tests names) stanza
 ; cannot setenv per executable).

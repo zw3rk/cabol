@@ -39,6 +39,7 @@
   value_predicates
   validity_upper
   reward_cred
+  gov_boundary
   script_record
   family_fc_residual
   measurement_tools
@@ -60,6 +61,7 @@
   validity_upper
   output_datum
   reward_cred
+  gov_boundary
   lexer
   parser)
  ; Seal teaching/datum cores into public facades (backend pluc_process pattern).

@@ -125,6 +125,15 @@ let predicate_has_read = function
   | P.V2_withdraws_from { cred; _ } -> bytes_has_read cred
   | P.V2_withdraws_at_least { cred; minimum; _ } ->
       bytes_has_read cred || int_has_read minimum
+  (* XP family (2026-10-08): enumerated so the governance boundaries
+     cannot silently bypass the scan; their guards compose-refuse below
+     when the program carries output-datum reads. *)
+  | P.V2_cert_kind_is _ -> false
+  | P.V2_cert_cred_is { expected; _ } -> bytes_has_read expected
+  | P.V2_voter_kind_is _ -> false
+  | P.V2_voter_cred_is { expected; _ } -> bytes_has_read expected
+  | P.V2_proposal_action_is _ -> false
+  | P.V2_proposal_deposit_at_least { minimum; _ } -> int_has_read minimum
 
 let compose_refusal what span =
   Refuse
@@ -195,6 +204,14 @@ let supported_leg (pred : P.v2_predicate) : (unit, S.span * string) result
       Error (span, "a WithdrawsFrom leg")
   | P.V2_withdraws_at_least { span; _ } ->
       Error (span, "a WithdrawsAtLeast leg")
+  | P.V2_cert_kind_is { span; _ } -> Error (span, "a CertKindIs leg")
+  | P.V2_cert_cred_is { span; _ } -> Error (span, "a CertCredIs leg")
+  | P.V2_voter_kind_is { span; _ } -> Error (span, "a VoterKindIs leg")
+  | P.V2_voter_cred_is { span; _ } -> Error (span, "a VoterCredIs leg")
+  | P.V2_proposal_action_is { span; _ } ->
+      Error (span, "a ProposalActionIs leg")
+  | P.V2_proposal_deposit_at_least { span; _ } ->
+      Error (span, "a ProposalDepositAtLeast leg")
 
 let scan_program (program : P.v2_program) : scan =
   (* First read anywhere, noting whether it sits under a case dispatch. *)

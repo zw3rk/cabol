@@ -1950,6 +1950,109 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           { context = expect_context context;
             cred = expect_bytes_operand cred;
             minimum = minimum_value; span }
+    (* XP lane (residual-closure R3 wave 2, 2026-10-08): the governance
+       boundaries. Kind identifiers resolve against the fixed ledger
+       spelling tables — an unknown name refuses located (E005) instead of
+       parsing to a silent tag; the expected keys resolve like any bytes
+       operand (quoted hex literal or typed const); the deposit bound is
+       an ordinary integer operand with the non-negative law. *)
+    | S.V2_cert_kind_is { context; kind; span; _ } -> (
+        match
+          Gov_boundary.kind_of_name ~table:Gov_boundary.cert_kinds
+            kind.S.spelling
+        with
+        | Some tag ->
+            P.V2_cert_kind_is
+              {
+                context = expect_context context;
+                kind = tag;
+                kind_name = kind.S.spelling;
+                span;
+              }
+        | None ->
+            add "PASC-P5-E005" kind.S.span
+              (Printf.sprintf "unknown certificate kind %S (the sanctioned \
+                               spellings are %s)"
+                 kind.S.spelling
+                 (Gov_boundary.sanctioned_spellings
+                    ~table:Gov_boundary.cert_kinds));
+            P.V2_cert_kind_is
+              {
+                context = expect_context context;
+                kind = -1;
+                kind_name = kind.S.spelling;
+                span;
+              })
+    | S.V2_cert_cred_is { context; expected; span; _ } ->
+        P.V2_cert_cred_is
+          { context = expect_context context;
+            expected = expect_bytes_operand expected; span }
+    | S.V2_voter_kind_is { context; kind; span; _ } -> (
+        match
+          Gov_boundary.kind_of_name ~table:Gov_boundary.voter_kinds
+            kind.S.spelling
+        with
+        | Some tag ->
+            P.V2_voter_kind_is
+              {
+                context = expect_context context;
+                kind = tag;
+                kind_name = kind.S.spelling;
+                span;
+              }
+        | None ->
+            add "PASC-P5-E005" kind.S.span
+              (Printf.sprintf
+                 "unknown voter kind %S (the sanctioned spellings are %s)"
+                 kind.S.spelling
+                 (Gov_boundary.sanctioned_spellings
+                    ~table:Gov_boundary.voter_kinds));
+            P.V2_voter_kind_is
+              {
+                context = expect_context context;
+                kind = -1;
+                kind_name = kind.S.spelling;
+                span;
+              })
+    | S.V2_voter_cred_is { context; expected; span; _ } ->
+        P.V2_voter_cred_is
+          { context = expect_context context;
+            expected = expect_bytes_operand expected; span }
+    | S.V2_proposal_action_is { context; kind; span; _ } -> (
+        match
+          Gov_boundary.kind_of_name ~table:Gov_boundary.action_kinds
+            kind.S.spelling
+        with
+        | Some tag ->
+            P.V2_proposal_action_is
+              {
+                context = expect_context context;
+                kind = tag;
+                kind_name = kind.S.spelling;
+                span;
+              }
+        | None ->
+            add "PASC-P5-E005" kind.S.span
+              (Printf.sprintf
+                 "unknown governance action kind %S (the sanctioned \
+                  spellings are %s)"
+                 kind.S.spelling
+                 (Gov_boundary.sanctioned_spellings
+                    ~table:Gov_boundary.action_kinds));
+            P.V2_proposal_action_is
+              {
+                context = expect_context context;
+                kind = -1;
+                kind_name = kind.S.spelling;
+                span;
+              })
+    | S.V2_proposal_deposit_at_least { context; minimum; span; _ } ->
+        let minimum_value = expect_int_operand minimum in
+        validate_int_operand "PASC-P5-E009" "proposal deposit bound"
+          (S.span_of_expr minimum) minimum_value;
+        P.V2_proposal_deposit_at_least
+          { context = expect_context context;
+            minimum = minimum_value; span }
   in
   let fallback_action =
     { P.id = -1; spelling = "<unknown-action>"; constructors = [];
