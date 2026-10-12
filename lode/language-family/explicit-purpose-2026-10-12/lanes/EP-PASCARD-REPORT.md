@@ -2,9 +2,9 @@
 
 Status: IN PROGRESS
 - Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
-- M4 s0-s3 done: 19 M4 tests (3 red: shadows); PlutusV3
-  embedded + pinned; neighbors green (m1 10, units 21).
-- Next: s4 schema resolve in check; s5 parameterized lower.
+- M4 s0-s4a done: 23 M4 tests (6 red shadows); prim/case
+  shadow pins added (extra-case green).
+- Next: s4-b schema resolve in check; s5 parameterized lower.
 
 ## M1 — locked fixture compiles, real casts
 

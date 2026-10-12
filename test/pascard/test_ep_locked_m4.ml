@@ -352,6 +352,105 @@ let test_m4_shadow_missing_routine_is_e012 _test_ctxt =
         ^ String.concat "," (error_codes_of out))
         (List.mem "PASC-EP-E012" (error_codes_of out)))
 
+(* A shadow PlutusV3 naming an unknown primitive: a located E012. *)
+let test_m4_shadow_unknown_prim_is_e012 _test_ctxt =
+  let shipped = shipped_plutus_or_fail () in
+  let shadow =
+    replace_all ~needle:"primitive signatories_member(signatories)"
+      ~replacement:"primitive frobnicate(signatories)" shipped
+  in
+  assert_bool "surgery rewrote the prim" (shadow <> shipped);
+  with_tmpdir_plutus ~plutus_src:shadow ~prog_src:(fixture_src ())
+    (fun prog ->
+      let out = Cabol_pascard.Pascard.compile_file prog in
+      assert_bool
+        ("unknown prim is E012, got: "
+        ^ String.concat "," (error_codes_of out))
+        (List.mem "PASC-EP-E012" (error_codes_of out)))
+
+(* A shadow PlutusV3 with a short linkage: a located E012. *)
+let test_m4_shadow_short_linkage_is_e012 _test_ctxt =
+  let shipped = shipped_plutus_or_fail () in
+  let shadow =
+    replace_all ~needle:"primitive interval_lower(validity, Closed)"
+      ~replacement:"primitive interval_lower(validity)" shipped
+  in
+  assert_bool "surgery shortened the linkage" (shadow <> shipped);
+  with_tmpdir_plutus ~plutus_src:shadow ~prog_src:(fixture_src ())
+    (fun prog ->
+      let out = Cabol_pascard.Pascard.compile_file prog in
+      assert_bool
+        ("short linkage is E012, got: "
+        ^ String.concat "," (error_codes_of out))
+        (List.mem "PASC-EP-E012" (error_codes_of out)))
+
+(* A shadow PlutusV3 without the MintingScript case: a minting cast is
+   E005 (the case must exist in the unit, not just name a purpose). *)
+let test_m4_shadow_dropped_case_is_e005 _test_ctxt =
+  let shipped = shipped_plutus_or_fail () in
+  let lines = String.split_on_char '\n' shipped in
+  let kept =
+    List.filter (fun l -> not (contains l "case MintingScript:")) lines
+  in
+  assert_bool "surgery dropped the case" (List.length kept < List.length lines);
+  let shadow = String.concat "\n" kept in
+  let minting_prog =
+    {|program MintingGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  MintScript: PlutusV3.MintingScript;
+begin
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  accept
+end.
+|}
+  in
+  with_tmpdir_plutus ~plutus_src:shadow ~prog_src:minting_prog (fun prog ->
+      let out = Cabol_pascard.Pascard.compile_file prog in
+      assert_bool
+        ("dropped case is E005, got: "
+        ^ String.concat "," (error_codes_of out))
+        (List.mem "PASC-EP-E005" (error_codes_of out)))
+
+(* A shadow PlutusV3 with a seventh case: a cast to it is E005 (a case
+   the six purposes do not know). Green now and after (pin). *)
+let test_m4_shadow_extra_case_is_e005 _test_ctxt =
+  let shipped = shipped_plutus_or_fail () in
+  let shadow =
+    replace_all ~needle:"    case VotingScript: constr 4 (voter: Data);"
+      ~replacement:
+        "    case VotingScript: constr 4 (voter: Data);\n\
+        \    case StakingScript: constr 6 (pool: Data);"
+      shipped
+  in
+  assert_bool "surgery added the case" (shadow <> shipped);
+  let staking_prog =
+    {|program StakingGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  MintScript: PlutusV3.MintingScript;
+  StakeScript: PlutusV3.StakingScript;
+begin
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  StakeScript :=
+    ctx.ScriptInfo as PlutusV3.StakingScript;
+  accept
+end.
+|}
+  in
+  with_tmpdir_plutus ~plutus_src:shadow ~prog_src:staking_prog (fun prog ->
+      let out = Cabol_pascard.Pascard.compile_file prog in
+      assert_bool
+        ("extra case is E005, got: "
+        ^ String.concat "," (error_codes_of out))
+        (List.mem "PASC-EP-E005" (error_codes_of out)))
+
 (* A shadow PlutusV3 renaming the validity field end to end: the
    program follows the new spelling and keeps its verdicts. *)
 let test_m4_shadow_renamed_validity _test_ctxt =
@@ -543,6 +642,10 @@ let suite =
          "fixture_verdicts_hold" >:: test_m4_fixture_verdicts_hold;
          "shadow_tag_flips_gate" >:: test_m4_shadow_tag_flips_gate;
          "shadow_missing_routine_is_e012" >:: test_m4_shadow_missing_routine_is_e012;
+         "shadow_unknown_prim_is_e012" >:: test_m4_shadow_unknown_prim_is_e012;
+         "shadow_short_linkage_is_e012" >:: test_m4_shadow_short_linkage_is_e012;
+         "shadow_dropped_case_is_e005" >:: test_m4_shadow_dropped_case_is_e005;
+         "shadow_extra_case_is_e005" >:: test_m4_shadow_extra_case_is_e005;
          "shadow_renamed_validity" >:: test_m4_shadow_renamed_validity;
        ]
 
