@@ -27,13 +27,6 @@ let decode_subject ~(combinator : string) ~(noun : string) ~(si_tag : int)
        the combinator fixes the purpose at its call site"
       combinator si_tag si_arity
   in
-  let wrong_self_message =
-    Printf.sprintf
-      "karda %s: the ScriptInfo does not have the declared record %s \
-       (expected Constr tag %d with exactly %d fields) — the combinator \
-       fixes the purpose at its call site"
-      combinator declared_spelling declared_tag declared_arity
-  in
   let wrong_type_message =
     Printf.sprintf
       "karda %s: the %s does not have the declared type %s (expected \
@@ -97,13 +90,16 @@ let decode_subject ~(combinator : string) ~(noun : string) ~(si_tag : int)
   in
   match subject with
   | SSelf ->
-      (* The minting law: the ScriptInfo's own shape against the declared
-         record; the policy reads the ScriptInfo's own field list. *)
+      (* The minting law: the ScriptInfo must first be the library's
+         MintingScript (Constr 0 with exactly one field — never taken from
+         the user's record); the declared record is then checked against
+         the SAME cell (a record that cannot match rejects on every
+         context). The policy reads the ScriptInfo's own field list. *)
       C.TLetCont (k_body, [ k_flds ], body ~flds:k_flds,
         unpack_si
-          (si_dispatch ~expected_tag:declared_tag
-             ~expected_arity:declared_arity ~reject:wrong_self_message
-             ~fields_term:(C.TContApp (k_body, [ C.TVar si_fields ]))))
+          (si_dispatch ~expected_tag:Schema.ScriptInfo.minting_tag
+             ~expected_arity:1 ~reject:wrong_shape_message
+             ~fields_term:(check_cell ~cell:scriptinfo)))
   | SField idx ->
       let cell = H.fresh_var "lk_subject" in
       C.TLetCont (k_body, [ k_flds ], body ~flds:k_flds,

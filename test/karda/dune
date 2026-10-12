@@ -537,3 +537,12 @@
    ounit2 unix ep_karda_purpose)
  (flags (:standard -I src/karda/.cabol_karda.objs/byte))
  (package cabol))
+
+; EP-KARDA fix-up: R-2 (minting purpose from the library) and R-1 probes.
+(test
+ (name test_ep_karda_fixup)
+ (modules test_ep_karda_fixup)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
+ (package cabol))
