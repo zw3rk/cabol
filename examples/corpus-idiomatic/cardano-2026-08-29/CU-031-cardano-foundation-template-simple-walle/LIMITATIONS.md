@@ -36,7 +36,7 @@ Lane uncertainties for the reviewer: intent.ak's comment says the intent is read
 
 ## cardalog
 
-- owner: VerificationKeyHash parameter relocated to deployment relation funds_owner/1 (no validator-parameter construct; datum relocation would change policy — spent datum Option<Data> ignored); values fixed at deployment, none fabricated (CLG-19.3)
+- owner: VerificationKeyHash parameter relocated to deployment relation funds_owner/1 (no validator-parameter construct; datum relocation would change policy — spent datum Option<Data> ignored); values fixed at deployment, none fabricated (CLG-19.3). R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): the declaration is now spellable (`:- param(funds_owner/1).`), but the parameter's value is a key hash and SUB-PARAM-1 forbids identity literals in source AND sidecars, so the clauseless deployment relation remains funds_owner's honest home; this accepted artifact stays byte-frozen (goal §0.7).
 - wallet_script_hash: ScriptHash parameter has no call site — it feeds only intent-input/value/mint checks with no attested relation (CU-019 factory_marker_policy precedent)
 - ExecuteTx exactly-one intent-input selection (inputs |> inputs_with + expect, funds.ak:35-36) inexpressible: no tx-inputs relation on the locked surface
 - ExecuteTx inline-datum decode of the intent UTxO (funds.ak:37) inexpressible

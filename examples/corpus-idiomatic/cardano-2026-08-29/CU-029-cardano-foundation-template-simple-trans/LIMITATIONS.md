@@ -27,7 +27,7 @@ Lane uncertainties for the reviewer: No parse/build was run (lane prohibition; c
 
 ## cardalog
 
-- Source validator parameter receiver: VerificationKeyHash has no locked-surface module-parameter form; instantiated as receiver(pkh('000...0')) 56-zero placeholder (CU-019 lane convention), disclosed in the artifact header — not a value taken from the source.
+- Source validator parameter receiver: VerificationKeyHash has no locked-surface module-parameter form; instantiated as receiver(pkh('000...0')) 56-zero placeholder (CU-019 lane convention), disclosed in the artifact header — not a value taken from the source. R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): the placeholder instantiation is now declarable as `:- param(receiver/1).`, but the deployment value is a key hash and SUB-PARAM-1 forbids identity literals in source AND sidecars, so the placeholder fact (or the clauseless-relation alternative) remains the honest spelling of this deployment-side value — the CLG-28 channel cannot carry it; this accepted artifact stays byte-frozen (goal §0.7).
 - Datum presence accepted via named ignored variable _DatumOpt because the source ignores Option<Data>; the locked surface has no attested nothing/0 spelling, so the just(...)+nothing clause-pair alternative was not used.
 - key_signed(self.extra_signatories, receiver) is rendered as imported tx_signer/2 (TxInfo field-8 signatories per Phase 8); any extra_signatories-vs-signatories wire nuance belongs to the schema-module contract and could not be checked against the vodka helper body.
 - No datum module imported (deviation from the CLG-02 skeleton's third line): the source defines no datum schema to import.

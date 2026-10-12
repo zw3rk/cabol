@@ -44,3 +44,13 @@
 ## R1 C2 provenance
 
 - 2026-10-07 (residual-closure R1 lane C2): re-leveled the SCRIPT-CONTEXT LINKAGE record from the mixed integer level family 01/02/03/04(+05/06) to the canonical identity family 01/05/10/15/20/25 — CBL-33 one-consistent-family law (the mixed spelling refused with PARSE-041: a 05/06 child desugars back onto the 02/03 levels and would re-nest the tree); tree shape, names, usages, tags, PICs all unchanged; depth-5/6 entries re-indented (cols 17/19) so every level number lexes before column 20; route after: `dune exec cabol -- parse <artifact>` exit 0.
+
+## R4-P2 CU-011-cardano-foundation-template-crowdfund-ai provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the beneficiary/deadline deployment-relations bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.

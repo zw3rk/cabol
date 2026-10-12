@@ -45,7 +45,7 @@ Lane uncertainties for the reviewer: Vodka helper semantics (key_signed, has_nft
 
 ## cardalog
 
-- Validator parameters owner/factory_marker_policy have no locked-surface syntax: owner modeled as deployment relation factory_owner/1 (clauseless, values fixed at deployment, no fabricated literal); marker policy has no call site — it feeds only gapped value checks.
+- Validator parameters owner/factory_marker_policy have no locked-surface syntax: owner modeled as deployment relation factory_owner/1 (clauseless, values fixed at deployment, no fabricated literal); marker policy has no call site — it feeds only gapped value checks. R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): the declaration is now spellable (`:- param(factory_owner/1).`), but the parameter's value is a key hash and SUB-PARAM-1 forbids identity literals in source AND sidecars, so the clauseless deployment relation remains factory_owner's honest home; this accepted artifact stays byte-frozen (goal §0.7).
 - Own-input identity + marker check (find_input + has_nft_strict "FACTORY_MARKER") has no attested value relation — recorded CLG-15 gap, not translated.
 - Exactly-one continuing output at the factory address carrying the marker (outputs_at |> outputs_with, expect singleton) — no attested output-enumeration relation — recorded gap.
 - Mint check only_minted_token(mint, product_policy_id, product_id, 1) — no attested mint relation — recorded gap.

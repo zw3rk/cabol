@@ -40,3 +40,13 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.clog:93:59-93:59: invalid
+
+## R4-P2 CU-035-cardano-foundation-template-token-transf provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the token_receiver/1 bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.

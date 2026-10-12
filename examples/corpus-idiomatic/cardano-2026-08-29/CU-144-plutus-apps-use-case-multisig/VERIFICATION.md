@@ -50,3 +50,13 @@
 - CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.clog: header provenance lines updated — the CLG-11 aggregate forms (count/2, sum/3) are route-carried on the locked check route since the L2A aggregate landing (residual-closure 2026-10-05); the stale pre-landing "pending-route" claims were corrected. Clause bodies unchanged. Route: `cardalog check` exit 0.
 - LIMITATIONS.md: cardalog-section gap bullets updated — the CLG-11 aggregate (and locked-surface route) claims now record the route-carried status from the L2A landing; historical lane-uncertainty paragraphs left as written.
 - VERIFICATION.md: cardalog section re-gated at the L2A HEAD (exit 0, manifest recorded); prior parse-rejected-route-prelock state superseded.
+
+## R4-P2 CU-144-plutus-apps-use-case-multisig provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the MultiSig parameter bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.

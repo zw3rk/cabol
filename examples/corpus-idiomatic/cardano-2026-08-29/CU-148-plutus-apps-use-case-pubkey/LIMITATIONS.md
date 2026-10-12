@@ -27,7 +27,7 @@ Lane uncertainties for the reviewer: Purpose token classified spending from the 
 
 ## cardalog
 
-- Validator-parameter key has no literal in the source; translated as a 56-zero pkh/1 instantiation placeholder fact (CU-029 disposition) — each deployment instantiates a distinct program
+- Validator-parameter key has no literal in the source; translated as a 56-zero pkh/1 instantiation placeholder fact (CU-029 disposition) — each deployment instantiates a distinct program. R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): the instantiation is now declarable as `:- param(key/1).`, but the deployment value is a key hash and SUB-PARAM-1 forbids identity literals in source AND sidecars, so the placeholder fact (or the clauseless-relation alternative) remains the honest spelling — the CLG-28 channel cannot carry this value; this accepted artifact stays byte-frozen (goal §0.7).
 - Off-chain PAB driver pubKeyContract (lock/submit/awaitTxConfirmed, PubKey.hs:66-116) has no on-chain locked-surface counterpart; not translated (off-chain scaffolding)
 - Chain-index sync workaround awaitChainIndexSlot (PubKey.hs:118-132) is off-chain indexer logic; not translated
 - PubKeyError/AsPubKeyError (PubKey.hs:54-64) is an off-chain error type; no on-chain counterpart

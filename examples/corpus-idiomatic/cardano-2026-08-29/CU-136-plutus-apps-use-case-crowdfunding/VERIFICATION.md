@@ -44,3 +44,13 @@
 ## R1 L2B provenance
 
 - CU-136-plutus-apps-use-case-crowdfunding.clog: R1 L2B (residual-closure 2026-10-05) re-declared the deployment-parameter relations campaign_deadline/1 and campaign_collection_deadline/1 as `integer::out` producers (header mode sentence updated accordingly; campaign_owner/1 stays `::in`, correctly consuming the tx_signer-bound Owner) — the artifact called them with a fresh variable, the located CLOG-E3009 In-not-bound refusal at 184:34-184:52; with no context producer for a deployment constant, `::out` is the sanctioned spelling (CLG-21/LD-D3), and the clauseless relations still carry no facts so the reject-all posture is unchanged. Route re-run: `dune exec cardalog -- check` exits 0 (cardalog.locked.manifest.v1 rendered). Sibling-language artifacts untouched.
+
+## R4-P2 CU-136-plutus-apps-use-case-crowdfunding provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the Campaign parameters bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.

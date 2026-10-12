@@ -61,7 +61,7 @@ Lane uncertainties for the reviewer: Three reviewer-facing calls: (1) fail-close
 ## cardalog
 
 - mustMintValue (inv ucToken) token burn (source:74) has no locked-surface relation (TxInfo mint field unexposed; CU-084/CU-014/CU-016/CU-020 sweeps) — carried by clauseless carrier credential_token_burned/1; the RevokeCredential leg is permanently fail-closed (CLG-17 b).
-- Validator parameters have no locked construct (CLG-19.3): ucAddress/credAuthority become clauseless deployment relations credential_holder/1 and credential_authority/1 (values fixed at deployment, no literals fabricated) — instance/trust-model disclosure: per-credential compile-time constants move to deployment configuration.
+- Validator parameters have no locked construct (CLG-19.3): ucAddress/credAuthority become clauseless deployment relations credential_holder/1 and credential_authority/1 (values fixed at deployment, no literals fabricated) — instance/trust-model disclosure: per-credential compile-time constants move to deployment configuration. R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): both relations' values are key hashes — SUB-PARAM-1 forbids identity literals in source AND sidecars — so the clauseless deployment relations remain the honest homes even under CLG-28; this accepted artifact stays byte-frozen (goal §0.7).
 - credName/ucToken have no cardalog call site (they feed only the gapped burn) — no deployment fact fabricated (CU-019 no-call-site convention).
 - State-machine continuation/value write-back (pinned OnChain.hs S3/S5) has no per-clause counterpart — framework mechanics described in header prose only.
 - tx_redeemer_constr/1 tag dispatch is pre-lock attested (FC05/FC06 dispatch.clog), pending-route on the locked surface.

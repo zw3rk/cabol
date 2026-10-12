@@ -44,3 +44,13 @@
 ## R1 K4 provenance
 
 - 2026-10-07 (lane K4, residual-closure R1): no artifact change — correct posture. The relocated keys `owner`/`tranche1Date`/`tranche2Date` are outside the installed VestingDatumV1 declared set {beneficiary, deadline}; the declared set has a single POSIXTime slot, so no field-name alignment can carry two distinct tranche fences (substituting `deadline` would silently re-write the policy), and the row is recorded-gap: KRD-06's located refusal stands, LIMITATIONS.md karda section sharpened with the blocking form and the unblocking controller decision.
+
+## R4-P2 CU-154-plutus-apps-use-case-vesting provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the two-tranches-plus-owner bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.
