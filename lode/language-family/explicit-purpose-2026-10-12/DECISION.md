@@ -298,9 +298,41 @@ This is follow-up work (EP-F1), not part of the work orders. Until then, new
 schema knowledge goes into the one existing table, not into scattered
 special cases, so that it can move into the module later.
 
-### The declaration syntax is open
+### The declaration syntax (decided 2026-10-12)
 
-Three candidates, each shown for the script info:
+Data is declared with one Prolog-shaped directive per shape:
+
+```
+:- constructor(script_info, 0, minting_script(currency_symbol)).
+:- constructor(script_info, 1, spending_script(tx_out_ref, maybe(datum))).
+:- constructor(script_info, 2, rewarding_script(credential)).
+
+:- constructor(maybe(T), 0, just(T)).
+:- constructor(maybe(T), 1, nothing).
+```
+
+`:- constructor(Type, Index, Term).` reads: `Term` is a shape of `Type`, and
+on chain it is the Plutus Data constructor `Index` with these field types in
+this order.
+
+Rules of the form:
+
+- **The index is written, never derived from order.** The ledger fixes it,
+  and order would get it wrong: Plutus encodes `just` as 0 and `nothing` as 1
+  (`src/common/plutus_v3.ml:134-138`), the reverse of the usual declaration
+  order.
+- **A type is closed in its module.** All constructors of a type are declared
+  in one module. The compiler treats the set as complete there, so it can
+  report a validator that misses a shape. Two constructors of one type cannot
+  share an index.
+- **Fields are positional,** as the head patterns already are
+  (`vesting_datum(Beneficiary, Deadline)`). The form has no field names.
+- **Every declared type is on-chain data.** The index makes it encodable, so
+  the form needs no `deriving` clause.
+
+This syntax is not built. It is the form to use when EP-F1 is built.
+
+Two alternatives were considered and not chosen:
 
 ```
 % A. The original plan (dossier 09, section 6.2). Never built.
@@ -311,25 +343,23 @@ data script_info =
   deriving plutus_data.
 ```
 
+A shows the whole type in one statement, in the notation Cardano developers
+know from Haskell and Aiken, has braces for named fields, and makes the
+on-chain encoding an opt-in. Against it: it is not Prolog syntax, so the
+parser needs a second grammar, and it takes the index from the order.
+
 ```
-% B. Mercury style. The locked design forbids Mercury declaration grammar
-%    (LD-D3, register CLG-12).
+% B. Mercury style.
 :- type script_info
     --->  minting_script(currency_symbol)
     ;     spending_script(tx_out_ref, maybe(datum))
     ;     rewarding_script(credential).
 ```
 
-```
-% C. Prolog-shaped directives, in the style of CLG-12. A sketch.
-:- constructor(script_info, 0, minting_script(currency_symbol)).
-:- constructor(script_info, 1, spending_script(tx_out_ref, maybe(datum))).
-:- constructor(script_info, 2, rewarding_script(credential)).
-```
-
-A and B take the constructor index from the order of the alternatives. C
-states it. For ledger types the index is fixed by the ledger (minting is 0,
-spending is 1), so an explicit index is safer.
+B also shows the whole type in one statement and is a valid Prolog term.
+Against it: the locked design forbids Mercury declaration grammar (LD-D3,
+register CLG-12), it takes the index from the order, and it does not state
+the encoding.
 
 The same question exists for the `PlutusV3` modules of the other languages
 (`uses PlutusV3`, ``imports:`PlutusV3``, `USES`). That is not decided here.
