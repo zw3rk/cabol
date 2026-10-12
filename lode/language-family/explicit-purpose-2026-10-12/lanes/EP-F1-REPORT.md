@@ -1,11 +1,10 @@
 ## Progress
 
 Status: IN PROGRESS
-Done: M1; M2 (lane green, baseline 140/14). M3.1-4. M3.5: outputs+values
-(txout/address/credential/in_info decls, map_member, bytes_is_empty,
-9 relations as clauses); 30 M3 tests, all locked suites green.
-Changed: unlowerable-goal test now uses count/2 (tx_output lowers).
-In work: M3.6: sums via sum-fold lowering.
+Done: M1; M2 (lane green, baseline 140/14). M3.1-5. M3.6prep: lowerer
+split (common 599 + spine 505, green). Table at 8 (sums, own-hash,
+datums remain). 30 M3 tests green.
+In work: M3.6: mode threading + fold spine + sum clauses.
 Next: own-hash, datums; M4.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
