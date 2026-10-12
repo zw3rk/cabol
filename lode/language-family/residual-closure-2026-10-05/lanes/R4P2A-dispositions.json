@@ -1,0 +1,9 @@
+[
+  {
+    "unit_id": "CU-019-cardano-foundation-template-factory-aike",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.abas",
+    "disposition": "accepted",
+    "note": "R4P2A terminal posture: row STAYS accepted, artifact byte-frozen (sha256 80c839bb5b1329da0bef630a9b5b62825e68d3746e137fbc526525f2b8d86f76), state unchanged per goal SS0.7 — adabasic owns 0 recorded-gap rows, so this wave's deliverable is LIMITATIONS sharpening. SS1 (DESIGN-REVIEW section 1 method): the unit's adabasic LIMITATIONS carries the language's only instantiation-home parameterization bullet — 'translated as monomorphic VALIDATOR Factory, parameters named only in comments' (one-instance rendering of the two-parameter source; validator parameters had no locked-surface spelling at authoring time, ABA-20). Sharpened: the carrier exists since R4-P1 — ABA-35 leading PARAMETER section bound from the --params deployment sidecar (SUB-PARAM-1; values are deployment configuration, never source literals, FAM-2 unchanged). owner (VerificationKeyHash) maps to the PaymentKeyHash decode-surface scalar and its signer leg would spell REQUIRE TRANSACTION_SIGNED_BY(Owner); factory_marker_policy (PolicyId) keeps a named residual — PolicyId is not one of ABA-35's six declared parameter types (Integer, ByteString, PaymentKeyHash, PosixTime, Lovelace, TxId). Re-expression not taken this wave (accepted-row artifacts are byte-frozen); a future row action may declare the section and supply the sidecar.",
+    "provenance": "no artifact change — correct posture; LIMITATIONS.md adabasic bullets 1-2 sharpened (the parameter-spelling blockers only), one-line provenance under '## R4-P2 R4P2A provenance' in the unit VERIFICATION.md; adabasic parse route exit 0 before and after; lane commit c709467e1"
+  }
+]
