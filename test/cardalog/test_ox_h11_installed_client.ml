@@ -258,13 +258,16 @@ let baseline_interfaces =
        interface, pinned at its round-1 content. L2A (residual-closure
        2026-10-05, R1 fix) merged: re-pinned for the CLG-11 bounded
        aggregates — the summary record's [aggregates] field (goal,
-       counted-relation indicator, line, column, source order). Assertion
-       strength unchanged (the same exact-digest pin, not an approved
-       addition). Digest derived through this test's own pipeline: fresh
-       `dune build @install`, md5 of the installed
+       counted-relation indicator, line, column, source order). EP-F1
+       (language family 2026-10-12) merged: re-pinned for the error
+       types moving to [Locked_core], the summary record's
+       [library_fingerprint] field, and [check_program_typed].
+       Assertion strength unchanged (the same exact-digest pin, not an
+       approved addition). Digest derived through this test's own
+       pipeline: fresh `dune build @install`, md5 of the installed
        _build/install/default/lib/cabol/cardalog/locked_surface.mli, which
        equals the source src/cardalog/locked_surface.mli. *)
-    ("locked_surface.mli", "9674a8389e493d5047a56653ebe00b05");
+    ("locked_surface.mli", "e731dcf93b6839e10139fa0c9b111b4c");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
     ("planner.mli", "64a8510f95065ab6733214a56bb8c84b");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
@@ -289,6 +292,22 @@ let approved_tooling_qr_route_addition =
    \    exactly as before. *)\n\
    val check_route_structured :\n\
    \  input_file:string -> (string, compile_failure) result\n"
+
+(* EP-F1 approved tooling addition (language family 2026-10-12): the
+   locked compile route entry points. Strip the exact approved addition
+   before comparing the pre-EP-F1 baseline digest; do not replace the
+   whole digest. *)
+let approved_tooling_epf1_locked_addition =
+  "\n(** EP-F1 M2: the locked route. [prepare_locked_if_module] compiles a\n\
+   \    locked module ([None] when the file is not one); [cost_locked] and\n\
+   \    [map_locked] project it like their bounded-auth twins. *)\n\
+   type locked_prepared\n\
+   \n\
+   val prepare_locked_if_module :\n\
+   \  input_file:string -> (locked_prepared option, compile_failure) result\n\
+   val cost_locked_with_status :\n\
+   \  locked_prepared -> string list -> string * bounded_auth_status\n\
+   val map_locked : locked_prepared -> string\n"
 
 (* Q-R approved syntax additions (gap-closure 2026-10-03, route landing):
    the shared token stream ([token_kind]/[token]/[lex_tokens]) and the
@@ -365,9 +384,22 @@ let baseline_public_cmis =
     "cabol_cardalog__Fc05_dispatch_plan.cmi";
     "cabol_cardalog__Fc06_dispatch_family.cmi";
     "cabol_cardalog__Fc_live_common.cmi";
+    (* EP-F1 approved public additions (language family 2026-10-12):
+       the compiler-with-a-standard-library lane ships its checker,
+       lowering, fold, schema, and embedded-library modules public. *)
+    "cabol_cardalog__Locked_core.cmi";
+    "cabol_cardalog__Locked_fold.cmi";
+    "cabol_cardalog__Locked_heads.cmi";
+    "cabol_cardalog__Locked_library_data.cmi";
+    "cabol_cardalog__Locked_lower.cmi";
+    "cabol_cardalog__Locked_lower_common.cmi";
+    "cabol_cardalog__Locked_parse.cmi";
+    "cabol_cardalog__Locked_primitive.cmi";
+    "cabol_cardalog__Locked_schema.cmi";
     (* Q-R approved public addition (gap-closure 2026-10-03, route
        landing): the locked-surface reader ships as a public module. *)
     "cabol_cardalog__Locked_surface.cmi";
+    "cabol_cardalog__Locked_typed.cmi";
     "cabol_cardalog__Nongoal.cmi";
     "cabol_cardalog__Planner.cmi";
     "cabol_cardalog__Planner_aggregate.cmi";
@@ -425,6 +457,22 @@ let approved_facade_constr_redeemer_alias =
 let approved_facade_locked_surface_alias =
   "module Locked_surface = Cabol_cardalog__Locked_surface\n"
 
+(* EP-F1 approved facade additions (language family 2026-10-12): each
+   new public lane module adds exactly one alias line to the generated
+   facade wrapper. Strip the exact approved aliases before comparing
+   the pre-EP-F1 baseline digest; do not replace the whole digest. *)
+let approved_facade_epf1_aliases =
+  [ "module Locked_core = Cabol_cardalog__Locked_core\n";
+    "module Locked_fold = Cabol_cardalog__Locked_fold\n";
+    "module Locked_heads = Cabol_cardalog__Locked_heads\n";
+    "module Locked_library_data = Cabol_cardalog__Locked_library_data\n";
+    "module Locked_lower = Cabol_cardalog__Locked_lower\n";
+    "module Locked_lower_common = Cabol_cardalog__Locked_lower_common\n";
+    "module Locked_parse = Cabol_cardalog__Locked_parse\n";
+    "module Locked_primitive = Cabol_cardalog__Locked_primitive\n";
+    "module Locked_schema = Cabol_cardalog__Locked_schema\n";
+    "module Locked_typed = Cabol_cardalog__Locked_typed\n" ]
+
 let remove_private_wrapper_alias text =
   let stripped_private =
     text |> String.split_on_char '\n'
@@ -440,11 +488,20 @@ let remove_private_wrapper_alias text =
         "generated facade lost the approved R-L Constr_redeemer_head alias"
       ~needle:approved_facade_constr_redeemer_alias stripped_private
   in
-  let stripped =
+  let stripped_qr =
     remove_once
       ~lost_message:
         "generated facade lost the approved Q-R Locked_surface alias"
       ~needle:approved_facade_locked_surface_alias stripped_constr_redeemer
+  in
+  let stripped =
+    List.fold_left
+      (fun text needle ->
+        remove_once
+          ~lost_message:
+            "generated facade lost an approved EP-F1 module alias"
+          ~needle text)
+      stripped_qr approved_facade_epf1_aliases
   in
   assert_bool
     "facade gained Constr_redeemer_head lines beyond the approved R-L alias"
@@ -452,6 +509,15 @@ let remove_private_wrapper_alias text =
   assert_bool
     "facade gained Locked_surface lines beyond the approved Q-R alias"
     (not (contains_text ~needle:"Locked_surface" stripped));
+  List.iter
+    (fun name ->
+      assert_bool
+        (Printf.sprintf "facade gained %s lines beyond the approved EP-F1 alias"
+           name)
+        (not (contains_text ~needle:name stripped)))
+    [ "Locked_core"; "Locked_fold"; "Locked_heads"; "Locked_library_data";
+      "Locked_lower"; "Locked_lower_common"; "Locked_parse";
+      "Locked_primitive"; "Locked_schema"; "Locked_typed" ];
   stripped
 
 let inferred_interface source_filename =
@@ -568,6 +634,11 @@ let test_exact_public_api_delta _ =
                  "installed cardalog_tooling interface lost the approved \
                   Q-R check-route addition"
                ~needle:approved_tooling_qr_route_addition
+          |> remove_once
+               ~lost_message:
+                 "installed cardalog_tooling interface lost the approved \
+                  EP-F1 locked-route addition"
+               ~needle:approved_tooling_epf1_locked_addition
         else if String.equal filename "syntax.mli" then
           remove_once
             ~lost_message:

@@ -71,15 +71,14 @@ Baseline 140/14 unchanged.
 
 ## M4 — Completeness
 
-Done. `count/2` folds (bag: each solution path counts once; absent
-rows count zero). `not/1` takes a ground call (named vars bound,
-`_` stays) and lowers as count-and-zero on both spines; nested and
-aggregate-defined inners refuse (`CLOG-E3021`). The manifest gains
-`library_fingerprint` (pinned `f4eab64a…`; `build_fingerprint`
-stays `Digest(UPLC)` — verified downstream). 17 M4 tests.
-Changed assertions: lower "aggregate refused" is now "count in
-helper compiles"; "names first" uses an atom goal. Baseline
-140/14 unchanged.
+Done. `count/2` folds (bag: each solution path counts once;
+absent rows count zero). `not/1` takes a ground call and lowers
+as count-and-zero on both spines; nested/aggregate inners refuse
+(`CLOG-E3021`). The manifest gains `library_fingerprint`
+(pinned `f4eab64a…`). 17 M4 tests.
+Changed assertions: lower "aggregate refused"→"count in helper
+compiles", "names first"→atom goal; ox-h11 inventory +2 mli
+pins extended for the 10 lane modules. Baseline 140/14 unchanged.
 
 ## Diagnostics (one new range: CLOG-E31xx)
 
