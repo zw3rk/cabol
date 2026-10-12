@@ -75,6 +75,57 @@ let script_context_nominal ~(span : S.span) : nominal =
                 "the PlutusV3 ScriptContext must declare explicit fields (tx, \
                  redeemer, scriptInfo)"))
 
+(** M4: resolve a TxInfo view path through the library's view declarations
+    (never source text): the path must match a declared [TxInfo.*] view,
+    and the view's prim must resolve through the primitive table.
+    [code] is the caller's diagnostic code (E2827 under [tx], E2902 under
+    [ctx]); [spelling] renders the path as written. *)
+let tx_view ~(code : string) ~(span : S.span) ~(spelling : string)
+    (keys : string list) : lexpr * ty =
+  let lib =
+    match !current_lib with
+    | None -> assert false (* check_program always loads the library *)
+    | Some lib -> lib
+  in
+  let declared =
+    List.filter_map
+      (fun (v : Locked_lib.view_decl) ->
+        if v.Locked_lib.vtype = "TxInfo" then
+          Some ("TxInfo." ^ String.concat "." v.Locked_lib.vpath)
+        else None)
+      lib.Locked_lib.lviews
+  in
+  let listing =
+    if declared = [] then "the PlutusV3 library declares no TxInfo views"
+    else "the declared TxInfo views are " ^ String.concat ", " declared
+  in
+  match
+    List.find_opt
+      (fun (v : Locked_lib.view_decl) ->
+        v.Locked_lib.vtype = "TxInfo" && v.Locked_lib.vpath = keys)
+      lib.Locked_lib.lviews
+  with
+  | None ->
+      refuse code span
+        (Printf.sprintf "unknown TxInfo view `%s`: %s; unknown keys fail \
+                        checking and there is no fallback to a global name \
+                        (KRD-06)" spelling listing)
+  | Some v -> (
+      match Locked_prim.view_prim_of_name v.Locked_lib.vprim with
+      | Some Locked_prim.V_signatories -> (LTxSignatories, TBytesList)
+      | Some Locked_prim.V_validity_from -> (LValidityFrom, TPosix)
+      | Some Locked_prim.V_validity_to -> (LValidityTo, TPosix)
+      | Some Locked_prim.V_mint_asset ->
+          refuse code span
+            (Printf.sprintf
+               "the view `%s` takes the token name argument, as in \
+                tx[`mint;`asset(`script;\"<token-name>\")]" spelling)
+      | None ->
+          refuse code span
+            (Printf.sprintf
+               "the view `%s` is declared but the primitive table implements \
+                no such view" spelling))
+
 (** [check_expr] → (lowered, type).
     [noun] is the checked second parameter's name — "datum" under
     spendingValidator, "credential" under rewardingValidator (the X-R
@@ -119,15 +170,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl subject in
       match sty with
       | TTx ->
-          if key = "signatories" then (LTxSignatories, TBytesList)
-          else
-            refuse code_tx_view span
-              (Printf.sprintf
-                 "unknown TxInfo key `%s: the locked surface's documented \
-                  TxInfo views are tx`signatories and tx[`validity;`from] / \
-                  tx[`validity;`to]; unknown keys fail checking and there \
-                  is no fallback to a global name (KRD-06)"
-                 key)
+          tx_view ~code:code_tx_view ~span ~spelling:("tx`" ^ key) [ key ]
       | TDatum -> (
           let rec field_at index = function
             | [] -> None
@@ -224,25 +267,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~find_module ~stack ~prefix ~statetbl subject in
       ignore se;
       match sty, keys with
-      | TTx, [ "validity"; "from" ] -> (LValidityFrom, TPosix)
-      | TTx, [ "validity"; "to" ] -> (LValidityTo, TPosix)
-      | TTx, [ "validity"; other ] ->
-          refuse code_tx_view span
-            (Printf.sprintf
-               "unknown validity endpoint `%s: the sanctioned index-at-depth \
-                views are tx[`validity;`from] and tx[`validity;`to] (KRD-06, \
-                KRD-20)" other)
-      | TTx, "validity" :: _ ->
-          refuse code_tx_view span
-            "the validity index-at-depth view takes exactly two keys, as in \
-             tx[`validity;`from] (KRD-06, KRD-20)"
-      | TTx, other :: _ ->
-          refuse code_tx_view span
-            (Printf.sprintf
-               "unknown index-at-depth view tx[`%s; …]: the sanctioned views \
-                are tx[`validity;`from] and tx[`validity;`to] (KRD-06, \
-                KRD-20)" other)
-      | TTx, [] -> assert false (* the parser keeps at least two keys *)
+      | TTx, keys ->
+          tx_view ~code:code_tx_view ~span
+            ~spelling:
+              ("tx["
+              ^ String.concat ";" (List.map (fun k -> "`" ^ k) keys)
+              ^ "]")
+            keys
       | TCtx, first :: rest -> (
           (* M4: the first key resolves through the ScriptContext
              declaration; the TxInfo sub-path generalizes through view
@@ -263,24 +294,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               refuse code_ctx_path span
                 (Printf.sprintf "ctx`%s is raw data: it takes no sub-reads"
                    first)
-          | Some (_, NFChecked TTx) -> (
-              match rest with
-              | [ "validity"; "from" ] -> (LValidityFrom, TPosix)
-              | [ "validity"; "to" ] -> (LValidityTo, TPosix)
-              | [ "signatories" ] -> (LTxSignatories, TBytesList)
-              | [ "validity"; other ] ->
-                  refuse code_ctx_path span
-                    (Printf.sprintf
-                       "unknown validity endpoint `%s: the sanctioned R2 \
-                        context paths are ctx[`%s;`validity;`from], \
-                        ctx[`%s;`validity;`to] and ctx[`%s;`signatories]"
-                       other first first first)
-              | _ ->
-                  refuse code_ctx_path span
-                    (Printf.sprintf
-                       "the sanctioned R2 context paths under `%s` are \
-                        ctx[`%s;`validity;`from], ctx[`%s;`validity;`to] and \
-                        ctx[`%s;`signatories]" first first first first))
+          | Some (_, NFChecked TTx) ->
+              tx_view ~code:code_ctx_path ~span
+                ~spelling:
+                  ("ctx["
+                  ^ String.concat ";" (List.map (fun k -> "`" ^ k) (first :: rest))
+                  ^ "]")
+                rest
           | Some (_, (NFChecked _ | NFNominal _)) ->
               refuse code_ctx_path span
                 (Printf.sprintf
@@ -312,6 +332,23 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         refuse code_ctx_path span
           "the mint view reads the transaction, but this policy takes no \
            context (an R1 validator policy takes no parameters)";
+      (* M4: the mint view is available only when the library declares a
+         view lowering through the mint prim (the argument-carrying syntax
+         stays grammar; availability is declared). *)
+      let mint_declared =
+        match !current_lib with
+        | None -> assert false (* check_program always loads the library *)
+        | Some lib ->
+            List.exists
+              (fun (v : Locked_lib.view_decl) ->
+                Locked_prim.view_prim_of_name v.Locked_lib.vprim
+                = Some Locked_prim.V_mint_asset)
+              lib.Locked_lib.lviews
+      in
+      if not mint_declared then
+        refuse code_lib span
+          "the PlutusV3 library declares no mint view: the \
+           tx[`mint;`asset(`script;\"<token-name>\")] view is unavailable";
       (* The mint view (R3-MK's policy leg).  Policy slot: identity from
          context ONLY (FAM-2) — the symbolic `script; KRD-12 leaves identity
          literals unspelled on this surface, so any other slot refuses. *)

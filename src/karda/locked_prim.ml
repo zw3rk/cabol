@@ -28,6 +28,19 @@ module Schema = P
 let script_context_field_count = 3
 let txinfo_field_count = 16
 
+(** View prims: TxInfo views lower through these, keyed by the
+    library-declared dotted name (the view declaration's [vprim], after
+    alias resolution). The checker reaches a view's lowering only through
+    this registry — never source text. *)
+type view_prim = V_signatories | V_validity_from | V_validity_to | V_mint_asset
+
+let view_prim_of_name = function
+  | "TxInfo.signatories" -> Some V_signatories
+  | "TxInfo.validity.from" -> Some V_validity_from
+  | "TxInfo.validity.to" -> Some V_validity_to
+  | "TxInfo.mint.asset" -> Some V_mint_asset
+  | _ -> None
+
 (** Calls the checker resolves through the primitive table when no
     lambda or projection of that name is in scope. *)
 let expression_prims =

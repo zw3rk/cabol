@@ -836,6 +836,161 @@ let test_ctx_missing_script_context _ =
            assert_bool "missing ctx: named has artifacts"
              (outcome.artifacts <> None)))
 
+(* ------------------------------------------------------------------ *)
+(* Step 3c: views resolve through library declarations            *)
+(* ------------------------------------------------------------------ *)
+
+let named_policy_in ~dir ~label body =
+  artifacts_of ~label
+    (compile_auto ~path:(Filename.concat dir (label ^ ".karda"))
+       ("imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n" ^ "  "
+      ^ body ^ "\n" ^ "  1b\n" ^ " };\n"
+      ^ "c:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;logic];\n"
+      ^ "PlutusV3.exportValidator[`c;c];\n"))
+
+let spend_ctx ~signatories ~lower =
+  M.context_of_purpose
+    ~datum:(Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
+    ~signatories ~lower Cabol_kernel.Script_context.Spending
+
+let test_view_alias_signatories _ =
+  (* A sibling alias view resolves through its vprim: tx`sigs reads the
+     signatories. *)
+  with_temp_dir (fun dir ->
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        (Locked_lib_text.plutus_v3 ^ "view TxInfo.sigs = TxInfo.signatories;\n");
+      let label = "view-alias" in
+      let arts =
+        named_policy_in ~dir ~label
+          "require[\"unauthorized\";datum`beneficiary in tx`sigs];"
+      in
+      assert_accept ~label arts
+        (spend_ctx ~signatories:[ M.fb M.pkh_a ] ~lower:(M.Finite 2000));
+      assert_reject ~label:(label ^ "-absent") arts
+        (spend_ctx ~signatories:[ M.fb M.pkh_b ] ~lower:(M.Finite 2000)))
+
+let test_view_alias_validity _ =
+  (* A single-key alias for a validity endpoint lowers as a fence. *)
+  with_temp_dir (fun dir ->
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        (Locked_lib_text.plutus_v3 ^ "view TxInfo.vfrom = TxInfo.validity.from;\n");
+      let label = "view-alias-from" in
+      let arts =
+        named_policy_in ~dir ~label "require[\"too early\";tx`vfrom>=1500];"
+      in
+      assert_accept ~label arts
+        (spend_ctx ~signatories:[ M.fb M.pkh_a ] ~lower:(M.Finite 2000));
+      assert_reject ~label:(label ^ "-early") arts
+        (spend_ctx ~signatories:[ M.fb M.pkh_a ] ~lower:(M.Finite 1000)))
+
+let test_view_missing_signatories _ =
+  (* A minimal sibling without views: tx`signatories refuses, listing no
+     views. NOTE 3d: extend the decl with a subject clause when the
+     grammar gains it. *)
+  with_temp_dir (fun dir ->
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        ("module PlutusV3;\n"
+       ^ "combinator spendingValidator[spending; datum; 2];\n"
+       ^ "spendingValidator:{[datumType;userFunc]\n" ^ "  userFunc[]\n"
+       ^ " };\n");
+      let path = Filename.concat dir "noview.karda" in
+      let src =
+        "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n"
+        ^ "  require[\"x\";datum`beneficiary in tx`signatories];\n" ^ "  1b\n"
+        ^ " };\n"
+        ^ "c:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;logic];\n"
+        ^ "PlutusV3.exportValidator[`c;c];\n"
+      in
+      (match compile_auto ~path src with
+       | Ok _ -> assert_failure "no views: expected refusal, compiled cleanly"
+       | Error message ->
+           assert_bool
+             ("no views: expected KARD-E2827 in: " ^ message)
+             (contains_sub ~sub:"KARD-E2827" message);
+           assert_bool
+             ("no views: expected the empty view list in: " ^ message)
+             (contains_sub ~sub:"declares no TxInfo views" message)))
+
+let test_view_unimplemented _ =
+  (* A declared view the primitive table does not implement refuses. *)
+  with_temp_dir (fun dir ->
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        (Locked_lib_text.plutus_v3 ^ "view TxInfo.qux;\n");
+      let path = Filename.concat dir "qux.karda" in
+      let src =
+        "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n"
+        ^ "  require[\"x\";datum`beneficiary in tx`qux];\n" ^ "  1b\n" ^ " };\n"
+        ^ "c:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;logic];\n"
+        ^ "PlutusV3.exportValidator[`c;c];\n"
+      in
+      (match compile_auto ~path src with
+       | Ok _ ->
+           assert_failure "unimplemented view: expected refusal, compiled cleanly"
+       | Error message ->
+           assert_bool
+             ("unimplemented view: expected KARD-E2827 in: " ^ message)
+             (contains_sub ~sub:"KARD-E2827" message);
+           assert_bool
+             ("unimplemented view: expected the registry wording in: "
+             ^ message)
+             (contains_sub ~sub:"the primitive table implements no such view"
+                message)))
+
+let test_view_mint_needs_argument _ =
+  (* The [mint;asset] path without the asset argument refuses (it needs
+     the token name), even though the view is declared. *)
+  let src =
+    "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n"
+    ^ "  require[\"x\";tx[`mint;`asset]>=1];\n" ^ "  1b\n" ^ " };\n"
+    ^ "c:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;logic];\n"
+    ^ "PlutusV3.exportValidator[`c;c];\n"
+  in
+  (match compile_auto ~path:"mint-noarg.karda" src with
+   | Ok _ -> assert_failure "mint-noarg: expected refusal, compiled cleanly"
+   | Error message ->
+       assert_bool
+         ("mint-noarg: expected KARD-E2827 in: " ^ message)
+         (contains_sub ~sub:"KARD-E2827" message);
+       assert_bool
+         ("mint-noarg: expected the argument wording in: " ^ message)
+         (contains_sub ~sub:"takes the token name argument" message))
+
+let test_view_mint_undeclared _ =
+  (* A sibling without either mint view: the mint view refuses E2906. *)
+  with_temp_dir (fun dir ->
+      let lines = String.split_on_char '\n' Locked_lib_text.plutus_v3 in
+      let stripped =
+        List.filter
+          (fun line ->
+            line <> "view TxInfo.mint.asset;"
+            && line <> "view ScriptContext.mint.asset = TxInfo.mint.asset;")
+          lines
+      in
+      assert_equal ~msg:"two mint lines stripped"
+        (List.length lines - 2)
+        (List.length stripped);
+      write_file
+        (Filename.concat dir "PlutusV3.karda")
+        (String.concat "\n" stripped);
+      let path = Filename.concat dir "nomint.karda" in
+      let src =
+        "imports:`PlutusV3`VestingDatumV1;\n" ^ "logic:{[tx;datum]\n"
+        ^ "  require[\"x\";tx[`mint;`asset(`script;\"6e6674\")]>=1];\n" ^ "  1b\n"
+        ^ " };\n"
+        ^ "c:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum;logic];\n"
+        ^ "PlutusV3.exportValidator[`c;c];\n"
+      in
+      (match compile_auto ~path src with
+       | Ok _ -> assert_failure "no mint: expected refusal, compiled cleanly"
+       | Error message ->
+           assert_bool
+             ("no mint: expected KARD-E2906 in: " ^ message)
+             (contains_sub ~sub:"KARD-E2906" message)))
+
 let suite =
   "ep-karda-m4"
   >::: [ "fixture-accepts-wellformed" >:: test_fixture_accepts_wellformed;
@@ -877,6 +1032,12 @@ let suite =
          "cast-through-helper" >:: test_cast_through_helper;
          "cast-refusals" >:: test_cast_refusals;
          "ctx-keys-follow-lib" >:: test_ctx_keys_follow_lib;
-         "ctx-missing-script-context" >:: test_ctx_missing_script_context ]
+         "ctx-missing-script-context" >:: test_ctx_missing_script_context;
+         "view-alias-signatories" >:: test_view_alias_signatories;
+         "view-alias-validity" >:: test_view_alias_validity;
+         "view-missing-signatories" >:: test_view_missing_signatories;
+         "view-unimplemented" >:: test_view_unimplemented;
+         "view-mint-needs-argument" >:: test_view_mint_needs_argument;
+         "view-mint-undeclared" >:: test_view_mint_undeclared ]
 
 let _ = run_test_tt_main suite

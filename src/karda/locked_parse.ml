@@ -127,12 +127,18 @@ and parse_postfix p =
              | Some TSemi -> (
                  ignore (ptake p);
                  match ppeek p with
-                 | Some (TSym "asset") when k1 = "mint" -> (
+                 | Some (TSym "asset") when k1 = "mint"
+                    && p.idx + 1 < Array.length p.toks
+                    && (match p.toks.(p.idx + 1).tok with
+                       | TLParen -> true
+                       | _ -> false) -> (
                      (* The mint view (R3-MK's policy leg):
                         tx[`mint;`asset(`script;"<hex tn>")].  The policy
                         slot parses generically (symbol or literal) so the
                         checker refuses non-`script` slots located with the
-                        FAM-2/KRD-12 wording. *)
+                        FAM-2/KRD-12 wording.  Without the argument paren the
+                        path falls through to the generic index arm: the
+                        checker refuses it (the view needs its token name). *)
                      ignore (ptake p);
                      ignore
                        (pexpect p TLParen
