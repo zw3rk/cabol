@@ -2,13 +2,14 @@
 
 Status: IN PROGRESS
 
-Steps done: M1-M5 code; M4 pluc before/after (refs
-identical, copy +13.3% cpu); goldens: 8 lane re-pinned,
-88 proven same-as-base (pre-existing, left red).
-Step in work: sourcemap gate (selective re-pin), then
-pluc-integration/unit/integration/lsp gates.
-Next: compile-examples count; condense report <=120 lines;
-final full-suite re-run; DONE.
+Steps done: M1-M5 code; M4 pluc before/after;
+goldens 8 re-pinned (88 pre-existing left red); maps 5
+re-pinned (76 pre-existing left); unit/integration green;
+lsp 1 + pluc 2 pre-existing reds.
+Step in work: incremental examples/corpus sweep (make
+compile-examples timed out with no count; resumable at
+/tmp/epcabol_sweep_out.txt), then final runtest + report.
+Next: DONE.
 
 ## Baseline (spec: parse/compile locked fixture + 154 corpus)
 
