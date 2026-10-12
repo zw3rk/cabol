@@ -185,13 +185,14 @@ let effective_purpose ?purpose (prog : Ast.program) :
          stay distinguishable from an omitted override). *)
       | Some override -> override)
 
-(* EP-PASCARD M2: the one old-route fix. A written purpose is enforced:
-   the gate prefix proves the stated ScriptInfo shape, so the artifact
-   checks it instead of ignoring its argument. Undeclared programs keep
-   the spending default (stamp, no gate). *)
+(* EP-PASCARD M2: the one old-route fix. A written purpose is enforced
+   on a ledger-targeted program: the gate prefix proves the stated
+   ScriptInfo shape, so the artifact checks it instead of ignoring its
+   argument. The [plutus …] line is part of the WO's state; teaching
+   scalars without it (and undeclared programs) keep prior behavior. *)
 let gate_written_purpose prog cps =
-  match prog.Ast.purpose with
-  | Some declared ->
+  match (prog.Ast.purpose, prog.Ast.target) with
+  | Some declared, Some _ ->
       Purpose_gate.gate_program
         ~reject:
           (Printf.sprintf
@@ -200,7 +201,7 @@ let gate_written_purpose prog cps =
              (Cabol_kernel.Script_context.purpose_to_string declared))
         ~purpose:(Purpose_gate.of_kernel_purpose declared)
         cps
-  | None -> cps
+  | Some _, None | None, _ -> cps
 
 let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
     (plan : Lower.cardano_plan) : Compile.compile_outcome =

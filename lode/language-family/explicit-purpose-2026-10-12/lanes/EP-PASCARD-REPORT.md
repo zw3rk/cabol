@@ -1,12 +1,12 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: M1 COMPLETE (lane suite: all green except 2 pre-existing
-  size pins verified identical at base). M2 implementation COMPLETE:
-  13 M2 + 10 M1 + 21 units green focused; legacy gate verified by
-  pre/post UPLC byte-diff (exactly the WO's 14 files differ).
-- In work: lane suite run for M2 sign-off.
-- Next: M2 commit; M3 units/functions; M4 PlutusV3 unit.
+- Done: M1 COMPLETE. M2 COMPLETE (lane suite: all green except the
+  2 pre-existing pins; gate-v2 scoped to plutus-targeted programs
+  after gate-v1 broke 34 teaching-scalar tests; 14-file byte-diff
+  re-verified identical under gate-v2).
+- In work: M3 (functions/procedures/units).
+- Next: M3 tests-first; M4 PlutusV3 unit.
 
 ## M1 — locked fixture compiles, real casts
 
@@ -46,8 +46,9 @@ purpose), R1 (plutus, no params/uses/casts), R2 (uses + params-SC, 0
 casts); old-spelling type sections, purpose lines and with stay
 legacy.
 Legacy fix (the one old-route change): both Cps branches of
-product_compile gate a WRITTEN purpose via Purpose_gate.gate_program;
-undeclared keeps the stamp, no gate. The 14 corpus artifacts now
+product_compile gate a WRITTEN purpose on plutus-targeted programs
+via Purpose_gate.gate_program; plutus-less teaching scalars and
+undeclared programs keep prior behavior. The 14 corpus artifacts now
 check: CU-001 -025 -026 -064 -081 -083 -084 -086 -087 -104(minting)
 -113 -124 -152 -207 (rest spending; dir
 examples/corpus-idiomatic/cardano-2026-08-29/). Verified: pre/post
@@ -89,11 +90,17 @@ shipped; the WO's fix is the gate). No language test weakened.
 ## Commands
 
 Lane cmd: OUNIT_RUNNER=sequential timeout 3600 dune build -j 1
-@test/pascard/runtest --force. M1 focused all OK (m1 10, units 21,
-qr 11, ox 22, pc03 3, m27 3). Sweep: changed=1 (fixture only).
+@test/pascard/runtest --force, after dune build -j 1 @install (the
+installed-client test needs cabol.install; a clean _build races it
+— pre-existing order dependence, not this lane). M1 focused all OK
+(m1 10, units 21, qr 11, ox 22, pc03 3, m27 3). M2: m2 13, m1 10,
+units 21, pascard 414, l-p2 5, installed-client 7; lane green
+except the 2 pins. Sweep: changed=1 (fixture only); gate byte-diff:
+exactly the 14 listed above (117 compiled files compared).
 
 ## Open problems
 
-Pre-existing (fail identically at base, canonical route, not this
-lane): flagship-envelope:5 (FC01 pretty 245323 vs pin 243781),
-threshold-v2:15. M2 must widen dispatch without stealing routes.
+Pre-existing (fail identically at base/M1, not this lane):
+flagship-envelope:5 (FC01 pretty 245323 vs pin 243781),
+threshold-v2:15 (FC03 pretty envelope). Dispatch widening guarded
+by the no-corpus-routes-locked sweep (green).
