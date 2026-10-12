@@ -197,4 +197,15 @@ sweep-r2-final.jsonl: 770 HOLD / 0 IMPROVE / 0 REGRESS. Stage outcomes:
 goal §0.2 items — cardalog compile = recorded-with-design (terminal),
 cabol IS OMITTED = shipped, adabasic DIM = shipped.
 
-## Stages R3–RC, final gate — R3 next
+### R3 CLOSED 2026-10-12 — all four purposes ×5 languages
+
+Wave 2 lanes all merged (xc/xp/xk/xl via drain; xa at eb5d97d after the
+Conway-table fix round b37adb707 + round-2 ACCEPT eb59804ea). Registers:
+CBL-40/PAS-25 (case-insensitivity ruling)/KRD-28 + KRD-15(2) closure/
+CLG-27 (9a1a4a52c) + ABA-32/33/34 corrected-Conway (5c5bbaf19). Final
+sweep sweep-r3-final.jsonl 770/770 HOLD. 22 recorded-gap notes refreshed
+(c34d674b6). Zombie-runner incident found+fixed (13 orphaned d2 trees
+from the XA reviewer's scratch base-check, 3d18h of standing load — the
+driver route-timeout flake class's persistent component).
+
+## Stages R4–RC, final gate — R4 next (parameterization design review FIRST)

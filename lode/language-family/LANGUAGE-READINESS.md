@@ -1,5 +1,17 @@
 # Language readiness matrix (living)
 
+> **RESIDUAL-CLOSURE R3 COMPLETE (2026-10-12):** ALL FOUR remaining
+> purposes — MINTING, CERTIFYING, VOTING, PROPOSING — are sanctioned +
+> implemented in ALL FIVE languages (goal §0.3 closed). Register tails:
+> CBL-40, PAS-25, ABA-34, KRD-28 (KRD-15(2) closed — every purpose
+> carries a karda locked-surface boundary), CLG-27. The wave caught one
+> real semantic defect (adabasic's Conway TxCert table inverted vs the
+> authoritative encoding) — fixed against the fetched Plutus source and
+> re-verified. Final R3 sweep 770/770 HOLD. Remaining campaign stages:
+> R4 census classes (parameterization needs substrate design review
+> first), RC corpus closure, final gate (census re-run expected to DROP).
+
+
 > **RESIDUAL-CLOSURE R3 wave 1 (2026-10-08, MINTING landed):** the
 > minting purpose is sanctioned + implemented in ALL FIVE languages
 > (goal §0.3 first tranche complete): cabol CBL-39 (boundary verified
