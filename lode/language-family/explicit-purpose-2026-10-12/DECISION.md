@@ -1,0 +1,307 @@
+# Explicit script purpose — decision record
+
+Date: 2026-10-12. Decided by the user in session. Origin: contract review
+comment CR-0001 (`lode/contract-review/comments.jsonl`), which asked why the
+AdaBasic always-accept sample names a purpose.
+
+Status: decided, not implemented. Work orders: `work-orders/WO-EP-*.md`.
+Measured at HEAD `d7605a38f`. No build or test was run for this record.
+
+## The model
+
+A Plutus V3 script receives one argument,
+`ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]`. Only `ScriptInfo`
+differs by purpose (Minting 0, Spending 1, Rewarding 2, Certifying 3,
+Voting 4, Proposing 5; `src/kernel/script_context.mli`).
+
+**The purpose of a validator is the shape of `ScriptInfo` that it requires.**
+The shape check is also the role restriction: a validator that requires the
+spending shape rejects every other shape, so its hash cannot serve as a
+minting policy. That check is the S-02 purpose gate
+(`src/backend/purpose_gate.mli`).
+
+## Rules
+
+- **R1. No purpose stated: no context.** The validator cannot read `TxInfo`,
+  the redeemer, or `ScriptInfo`. It accepts or rejects in any role. The
+  compiled script has no purpose gate and decodes nothing.
+- **R2. Purpose "any": the raw context.** The validator may read `TxInfo` and
+  the redeemer. `ScriptInfo` is an unnarrowed value. Purpose-specific data
+  (datum, own input, policy id, credential, certificate, voter, proposal) is
+  readable only after the program narrows `ScriptInfo`. The compiled script
+  has no purpose gate and runs in any role.
+- **R3. No implicit purpose.** No compiler assumes spending. A
+  purpose-specific read without a stated or inferable purpose is a located
+  compile error.
+- **R4. One statement per language.** The purpose is stated in the form the
+  language already uses (table below). Where a language has two statements of
+  the purpose, they must agree; a mismatch is a located compile error.
+
+| Language | How the purpose is stated |
+|---|---|
+| CABOL | `SCRIPT-PURPOSE.` paragraph, and a named tag on the script-info group |
+| AdaBasic | the purpose line, `SPENDING CONTEXT Ctx` |
+| Karda | the combinator, `PlutusV3.spendingValidator[…]` |
+| PasCard | inferred: the cast `as PlutusV3.SpendingScript`, or a datum read |
+| CardaLog | inferred by unification: the head pattern, or a reserved relation |
+
+**Inference** (PasCard, CardaLog, the older Karda surface): the purpose is the
+one that the program's casts, patterns and purpose-specific reads require. A
+program that requires none runs in any role (R2), or has no context (R1).
+
+The user rejected two more verbose forms: a mandatory `purpose` line in
+PasCard, and a mandatory `minting_script(Policy)` head in CardaLog.
+
+## Layout
+
+Each language shows always-accept (R1), a time lock for any role (R2), and
+the vesting claim for spending. "exists" is a locked spelling of today; "new"
+exists in no compiler yet.
+
+### CABOL
+
+```
+      * R1, new: no paragraph, no LINKAGE context, no USING.
+       PROCEDURE DIVISION.
+       MAIN.
+           ACCEPT.
+       END CONTRACT ALWAYS-ACCEPT.
+```
+
+```
+      * R2, new: SCRIPT-PURPOSE. ANY. and an untagged script-info item.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TIME-LOCK.
+       SCRIPT-PURPOSE. ANY.
+      * ...
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+      *      ... the TxInfo fields, as in the locked fixture
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+          02 REDEEMER          USAGE DATA.
+          02 SCRIPT-INFO       USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN.
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER UNLOCK-TIME
+           ACCEPT.
+```
+
+```
+      * Named purpose: the paragraph, and the tag by name (both new here).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. FAMILY-VESTING-CLAIM.
+       SCRIPT-PURPOSE. SPENDING.
+      * ...
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+```
+
+### AdaBasic
+
+```
+' R1, new
+VALIDATOR Main
+    ACCEPT
+END VALIDATOR
+```
+
+```
+' R2, new: ANY CONTEXT
+VALIDATOR Main
+    ANY CONTEXT Ctx
+    REQUIRE Ctx.ValidityStart >= 1790000000
+    ACCEPT
+END VALIDATOR
+```
+
+```
+' Named purpose, exists
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
+    ACCEPT
+END VALIDATOR
+```
+
+### PasCard
+
+```
+(* R1, new: no params *)
+program AlwaysAccept;
+plutus v3;
+begin
+  accept
+end.
+```
+
+```
+(* R2: the spelling exists; the any-role meaning is new *)
+program TimeLock;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1790000000));
+  accept
+end.
+```
+
+```
+(* Named purpose, exists: the cast states it *)
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+```
+
+### Karda
+
+```
+/ R1, new: validator, a lambda with no parameters
+alwaysAccept:{[] 1b};
+compiledValidator:PlutusV3.validator[alwaysAccept];
+```
+
+```
+/ R2, new: anyValidator, a lambda over the raw context
+timeLock:{[ctx]
+  require["too early";ctx[`tx;`validity;`from]>=1790000000];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[timeLock];
+```
+
+```
+/ Named purpose, exists
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  claimLogic
+ ];
+```
+
+### CardaLog
+
+```
+% R1, new
+main(_).
+```
+
+```
+% R2: the checker accepts an unmatched script info today
+main(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-
+    tx_validity_start(TxInfo, From),
+    From >= 1790000000.
+```
+
+```
+% Named purpose, exists: the head pattern destructures the script info
+claim(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(Beneficiary, Deadline)))
+    )
+) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
+    From >= Deadline.
+```
+
+## What this replaces
+
+- The CABOL default: a missing `SCRIPT-PURPOSE.` paragraph means spending
+  (`src/parser/parser.mly:432-437`).
+- The PasCard default: no purpose means spending
+  (`src/pascard/canonical_v2.ml:1722-1729`).
+- Spending defaults in older strata, to be checked by each lane for reach
+  from a public route: `src/adabasic/basic_ir.ml:1298`,
+  `src/karda/array_core.ml:2511`.
+- The September rule for locked CABOL that the paragraph "cannot accompany
+  this linkage description" (register `sections/cabol.md:67-79`, Phase 8
+  LD-C3). It is reversed: the paragraph is required.
+- The AdaBasic rule that a validator must name a purpose (`ABAS-E2101`).
+
+Unchanged: the S-02 gate for every named purpose; `ABAS-E2402` (a named
+MINTING validator with no mint requirement stays refused); FAM-2 (identity
+comes from the context, never from a literal).
+
+## Measured impact
+
+| Language | Finding |
+|---|---|
+| CABOL | 187 files have no paragraph: 154 corpus, 26 `test/contracts`, 7 `test/family` (the locked fixture is one). 25 corpus files state a non-spending purpose by tag (21 minting, 2 rewarding, 1 voting, 1 proposing) and are compiled as spending today. `CU-201-nft-mint.cabol` is refused for that reason. |
+| PasCard | 52 files have no purpose line. By what the body reads: 25 the datum (spending), 19 only the transaction or redeemer (any role; spending-only today), 8 nothing. |
+| Karda | Outside the corpus, 18 older-surface files have no `purpose:` header: about 7 read the datum or script info, about 10 read only the transaction or redeemer, 1 reads nothing. |
+| CardaLog | Outside the corpus, 21 older-surface files: 3 state a purpose, about 3 read the datum or mint, about 13 read only the transaction or redeemer, 2 read nothing. |
+| AdaBasic | No file changes meaning: a purpose is mandatory today. |
+
+The Karda and CardaLog rows are regular-expression estimates. Each lane
+produces the exact list.
+
+## Behaviour changes
+
+Approved by the user on 2026-10-12:
+
+1. The locked CABOL fixture changes (paragraph and named tag). Its digest
+   pins and the Phase 8 authority text follow.
+2. The 19 PasCard files that read only the transaction or redeemer become
+   any-role.
+
+To confirm: the same consequence for the older Karda surface (about 10
+files) and the older CardaLog surfaces (about 13 files).
+
+## Controller-owned steps
+
+- **Locked CABOL fixture.** The five fixtures are generated from
+  `lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html`
+  (`scripts/test/family/check_locked_fc01_sources.py`). Change the authority
+  text, regenerate, and update the pins:
+  `test/family/locked_fc01/manifest.json`,
+  `corpus-idiomatic/cardano-2026-08-29/campaign.lock.json`
+  (`locked_fixture_digests`),
+  `lode/language-family/residual-closure-2026-10-05/fixture-pins-stage0.txt`.
+- **Corpus ledger.** `coverage.jsonl` holds an artifact digest per row. The
+  154 CABOL rows change; re-baseline them and the route sweep.
+- **Registers.** Amend the purpose rules in
+  `lode/language-family/corpus-translation-2026-09-17/sections/*.md`.
+- **Shared AST.** The CABOL purpose type lives in `src/common/ast.ml(i)`,
+  outside a frontend lane's write list.
+- **Sequencing.** The residual-closure wave-2 lanes (`family/x?-res01`) work
+  on the same purpose boundaries, and that goal freezes the five fixtures.
+  Land these work orders after wave 2 merges, or amend that goal's pin first.
+- **Blaster.** The 24 defect fixtures already carry the paragraph, so their
+  text does not change. A parser or transform change still starts a new proof
+  revision.
+
+## Rules for every lane
+
+- Work in an isolated worktree on a `family/ep-<language>` branch. Write only
+  inside the listed paths.
+- For each new form add a failing case and a passing case. Evaluate compiled
+  scripts on concrete V3 contexts: R1 and R2 scripts accept under all six
+  purposes; a named purpose accepts under its own and rejects each other and
+  a malformed `ScriptInfo`.
+- Diagnostics are located and carry stable codes.
+- Change a pinned test only where this record changes behaviour. List each
+  change in the lane report.
+- Do not edit the shared substrate (`src/kernel`, `src/backend`,
+  `src/common`). If the work needs it, stop and report.
+- Report to `lanes/EP-<LANGUAGE>-REPORT.md` in this folder: what shipped, what
+  was refused, exact file lists, and the commands run with their results.
+
+## Open points
+
+- **Role branching under R2.** AdaBasic and Karda have no locked construct to
+  narrow a raw `ScriptInfo`. The work orders ship R2 without it and ask for a
+  proposal. CABOL (`EVALUATE MATCHING`), PasCard (the cast) and CardaLog (head
+  patterns) have one.
+- **CardaLog library.** `spending_script/2` and the other schema terms are
+  built into the checker; `cardano_plutus_v3` is a module name, not a file.
+  Once the module is real, purpose relations can be ordinary library clauses
+  over the schema terms. That is follow-up work, not part of these orders.
