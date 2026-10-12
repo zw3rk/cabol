@@ -28,6 +28,19 @@ let cli_stamp_of_option = function
   | None -> "[HOST-FOLD]" (* legacy unstamped = host fold *)
   | Some m -> cli_stamp_of_residual_mode m
 
+(* R4-P0 compile-time parameter stamp (design-review option i-a). *)
+type params_mode = Params_applied | Params_audit
+
+let string_of_params_mode = function
+  | Params_applied -> "applied"
+  | Params_audit -> "audit"
+
+type params_info = {
+  params_digest : string;
+  params_names : string list;
+  params_mode : params_mode;
+}
+
 type t = {
   uplc_program : Cabol_uplc.Uplc_ast.program;
   uplc_text : string;
@@ -40,4 +53,6 @@ type t = {
      which may exceed the caller's request (residual artifacts are forced
      to O3+ when they ship without a source map — see Compile step 4). *)
   effective_optimization : Cabol_common.Optimization_level.t;
+  (* R4-P0: Some _ iff the compile declared script parameters. *)
+  script_params_info : params_info option;
 }

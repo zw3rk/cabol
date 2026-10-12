@@ -24,6 +24,31 @@ type target =
 
 val string_of_target : target -> string
 
+(** One declared compile-time script parameter (R4-P0; design-review option
+    i-a: compile-time parameter application from a deployment sidecar).
+
+    - [sp_name] is the DECLARED leading binder name. The ordered
+      [script_params] list of a compile call must equal the leading entries
+      of the CPS program's [Cps_ast.program.params] (binder-order law:
+      parameter binders are LEADING; application removes leading binders;
+      the program's remaining entry binders follow).
+    - [sp_data] is the parameter's deployment value:
+      - [Some d] — apply [d] (raw Plutus Data) to this binder at compile
+        time, PRE-optimize; the emitted instance is the deployable artifact
+        and its hash (hash-after-apply) is the deployment hash.
+      - [None] — declared but unvalued: the compile emits the full curried
+        audit form with a [BE-PARAM-AUDIT] warning that it is not
+        deployable.
+    - Values ride the deployment sidecar ([Apply_params.parse_sidecar] /
+      [Apply_params.bind]; CLI flag wiring lands with the R4-P1 language
+      spellings). They are deployment configuration, NEVER source text —
+      the parameter channel carries values only and must not become a
+      channel for identity literals (FAM-2 stays context-only). *)
+type script_param = {
+  sp_name : string;
+  sp_data : Cabol_uplc.Uplc_ast.data option;
+}
+
 type t = {
   target : target;
   optimization : Cabol_common.Optimization_level.t;
@@ -45,6 +70,9 @@ type t = {
   (** Reserved for per-call name supply seeding once globals are removed. *)
   residual_mode : Backend_artifacts.residual_mode option;
   (** W5-014 residual honesty mode stamped onto artifacts ([None] = unknown). *)
+  script_params : script_param list;
+  (** Ordered compile-time script parameters ([] = plain compile,
+      byte-identical to the pre-R4-P0 routes). See [script_param]. *)
 }
 
 (** Default Cardano V3 config: O1, pretty print, no optional emits. *)

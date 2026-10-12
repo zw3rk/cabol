@@ -10,6 +10,7 @@
   diagnostic
   family_diagnostic_emit
   backend_artifacts
+  apply_params
   compile
   mock
   cps_builder
