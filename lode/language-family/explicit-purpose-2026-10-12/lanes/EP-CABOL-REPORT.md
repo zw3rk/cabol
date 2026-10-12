@@ -2,9 +2,11 @@
 
 Status: IN PROGRESS
 
-Steps done: brief read; base builds; baseline recorded (test/baseline_ep_cabol.txt).
-Step in work: M1 failing tests (fixture copies + test_ep_purpose.ml).
-Next: M1 impl (purpose.ml, AST wrapper, parser, validator PURP001-4, transform, cip57); M2; M3; M4; M5.
+Steps done: brief read; base builds; baseline recorded; M1 tests+impl done,
+test_ep_purpose 17/17 green, affected libs build clean.
+Step in work: M1 lane test commands (@@test/runtest running).
+Next: M1 report + corpus re-record; M2 tests (written) + impl (R1/R2
+preamble, gates, in-arm flag); M3; M4; M5.
 
 ## Baseline (spec: parse/compile locked fixture + 154 corpus)
 

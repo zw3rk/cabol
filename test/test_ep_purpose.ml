@@ -475,6 +475,305 @@ let test_cu201_reject_wrong_qty _ =
   in
   assert_reject ~label:"cu201 mint qty 2" artifact qty2
 
+let cu161_any_src () = read_file "test/fixtures/ep_purpose/cu161_any.cabol"
+
+(* ------------------------------------------------------------------ *)
+(* M2: R1 (no purpose, no context)                                    *)
+(* ------------------------------------------------------------------ *)
+
+(** R1 always-accept: the decision record's shape with full divisions. *)
+let r1_accept_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. ALWAYS-ACCEPT.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-X PIC 9(2) VALUE 0.
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+END CONTRACT ALWAYS-ACCEPT.
+|}
+
+let r1_signature_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R1-SIG.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-X PIC 9(2) VALUE 0.
+PROCEDURE DIVISION.
+MAIN.
+    VALIDATE SIGNATURE OF WS-X.
+    ACCEPT.
+END CONTRACT R1-SIG.
+|}
+
+let r1_call_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R1-CALL.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
+01 WS-H PIC X(56) VALUE "00".
+PROCEDURE DIVISION.
+MAIN.
+    CALL "count-tx-inputs-at-script" USING WS-H RETURNING WS-N.
+    ACCEPT.
+END CONTRACT R1-CALL.
+|}
+
+let r1_current_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R1-CURRENT.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-P PIC X(56).
+PROCEDURE DIVISION.
+MAIN.
+    MOVE CURRENT-POLICY-ID TO WS-P.
+    ACCEPT.
+END CONTRACT R1-CURRENT.
+|}
+
+let r1_linkage_field_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R1-FIELD.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-X PIC 9(2) VALUE 0.
+PROCEDURE DIVISION.
+MAIN.
+    MOVE TX-INFO TO WS-X.
+    ACCEPT.
+END CONTRACT R1-FIELD.
+|}
+
+(** Compile must fail with a located error mentioning [needle]. *)
+let assert_cli_rejected ~label ~needle source =
+  let program = parse_ok ~label source in
+  assert_valid ~label program;
+  match
+    (try Ok (Cabol_cps.Transform.transform_program program)
+     with Cabol_cps.Transform_error.Error e ->
+       Error (Cabol_cps.Transform_error.to_string e))
+  with
+  | Ok _ -> assert_failure (label ^ ": expected compile failure, got success")
+  | Error message ->
+      assert_bool
+        (Printf.sprintf "%s: error must mention %s, got: %s" label needle
+           message)
+        (contains message needle)
+
+let non_constr_arg = U.I (Z.of_int 5)
+
+let test_r1_matrix _ =
+  let artifact = compile_cli ~label:"r1-accept" r1_accept_src in
+  let base = spending_base_ctx () in
+  List.iter
+    (fun purpose ->
+      assert_accept ~label:("r1 " ^ purpose_label purpose) artifact
+        (context_of_purpose base purpose))
+    known_purposes;
+  assert_accept ~label:"r1 non-constructor argument" artifact non_constr_arg
+
+let test_r1_reject_ledger_reads _ =
+  assert_cli_rejected ~label:"r1-sig" ~needle:"(R1" r1_signature_src;
+  assert_cli_rejected ~label:"r1-call" ~needle:"(R1" r1_call_src;
+  assert_cli_rejected ~label:"r1-current" ~needle:"(R1" r1_current_src;
+  assert_cli_rejected ~label:"r1-field" ~needle:"(R1" r1_linkage_field_src
+
+(* ------------------------------------------------------------------ *)
+(* M2: R2 (ANY) — decision-record time lock                           *)
+(* ------------------------------------------------------------------ *)
+
+let r2_timelock_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. TIME-LOCK.
+SCRIPT-PURPOSE. ANY.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-PARAMS.
+   05 UNLOCK-TIME PIC S9(18) USAGE COMP-5 VALUE 1000.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+      03 FILLER USAGE DATA.
+   02 REDEEMER USAGE DATA.
+   02 SCRIPT-INFO USAGE DATA.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+MAIN.
+    VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+        IS AT OR AFTER UNLOCK-TIME
+    ACCEPT.
+END CONTRACT TIME-LOCK.
+|}
+
+let r2_current_top_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R2-CURRENT-TOP.
+SCRIPT-PURPOSE. ANY.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-P PIC X(56).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+   02 REDEEMER USAGE DATA.
+   02 SCRIPT-INFO USAGE DATA.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+MAIN.
+    MOVE CURRENT-POLICY-ID TO WS-P.
+    ACCEPT.
+END CONTRACT R2-CURRENT-TOP.
+|}
+
+(** Purpose-specific name inside a MATCHING arm on the script-info
+    item: the arm binds the CURRENT-* spelling positionally. *)
+let r2_current_arm_src =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. R2-CURRENT-ARM.
+SCRIPT-PURPOSE. ANY.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+   02 REDEEMER USAGE DATA.
+   02 SCRIPT-INFO USAGE DATA.
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+MAIN.
+    EVALUATE MATCHING SCRIPT-INFO
+       WHEN CONSTR 2 (CURRENT-STAKE-CRED)
+          ACCEPT
+       WHEN OTHER
+          REJECT BECAUSE "NOT REWARDING"
+    END-EVALUATE.
+END CONTRACT R2-CURRENT-ARM.
+|}
+
+let timelock_late base = base
+
+let timelock_early () =
+  Fx.to_script_context_data ~signatories:[] ~validity_lower:0
+    (Fx.c01_accept_fixture ())
+
+let test_r2_timelock_matrix _ =
+  let artifact = compile_cli ~label:"time-lock" r2_timelock_src in
+  let late = timelock_late (spending_base_ctx ()) in
+  let early = timelock_early () in
+  List.iter
+    (fun purpose ->
+      assert_accept ~label:("time-lock late " ^ purpose_label purpose) artifact
+        (context_of_purpose late purpose);
+      assert_reject ~label:("time-lock early " ^ purpose_label purpose) artifact
+        (context_of_purpose early purpose))
+    known_purposes
+
+let test_r2_malformed_script_info _ =
+  let artifact = compile_cli ~label:"time-lock" r2_timelock_src in
+  assert_reject ~label:"time-lock malformed script info" artifact
+    (malformed_ctx (spending_base_ctx ()))
+
+let test_r2_current_top_rejected _ =
+  assert_cli_rejected ~label:"r2-current-top" ~needle:"ANY" r2_current_top_src
+
+let test_r2_current_arm _ =
+  let artifact = compile_cli ~label:"r2-arm" r2_current_arm_src in
+  let base = spending_base_ctx () in
+  List.iter
+    (fun purpose ->
+      let label = purpose_label purpose in
+      let data = context_of_purpose base purpose in
+      match purpose with
+      | Purpose.Rewarding -> assert_accept ~label artifact data
+      | _ -> assert_reject ~label artifact data)
+    known_purposes
+
+(* ------------------------------------------------------------------ *)
+(* M2: CU-161 as ANY                                                  *)
+(* ------------------------------------------------------------------ *)
+
+let with_redeemer redeemer ctx =
+  match ctx with
+  | U.Constr (tag, [ txinfo; _; script_info ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "not a ScriptContext Constr"
+
+let with_withdrawals pairs ctx =
+  match ctx with
+  | U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ]) ->
+      let fields =
+        List.mapi
+          (fun index field ->
+            if index = P.TxInfo.withdrawals then U.Map pairs else field)
+          fields
+      in
+      U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ])
+  | _ -> assert_failure "not a ScriptContext Constr"
+
+let transfer_redeemer =
+  U.Constr (Z.zero, [ U.Constr (Z.zero, []); U.I Z.zero ])
+
+let cu161_base_ctx () =
+  spending_base_ctx ()
+  |> with_redeemer transfer_redeemer
+  |> with_withdrawals [ (pubkey_credential "w-cred", U.I Z.one) ]
+
+let test_cu161_compiles _ =
+  assert_valid ~label:"cu161" (parse_ok ~label:"cu161" (cu161_any_src ()));
+  ignore (compile_cli ~label:"cu161" (cu161_any_src ()))
+
+let test_cu161_transfer_act _ =
+  let artifact = compile_cli ~label:"cu161" (cu161_any_src ()) in
+  let base = cu161_base_ctx () in
+  List.iter
+    (fun purpose ->
+      let label = "cu161 transfer " ^ purpose_label purpose in
+      let data = context_of_purpose base purpose in
+      match purpose with
+      | Purpose.Rewarding -> assert_accept ~label artifact data
+      | _ -> assert_reject ~label artifact data)
+    known_purposes
+
 let suite =
   "EP-CABOL purpose"
   >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
@@ -493,6 +792,14 @@ let suite =
          "fc01-matches-ref" >:: test_fc01_matches_ref;
          "cu201-accept-mint" >:: test_cu201_accept_mint;
          "cu201-reject-spending" >:: test_cu201_reject_spending;
-         "cu201-reject-wrong-qty" >:: test_cu201_reject_wrong_qty ]
+         "cu201-reject-wrong-qty" >:: test_cu201_reject_wrong_qty;
+         "r1-matrix" >:: test_r1_matrix;
+         "r1-reject-ledger-reads" >:: test_r1_reject_ledger_reads;
+         "r2-timelock-matrix" >:: test_r2_timelock_matrix;
+         "r2-malformed-script-info" >:: test_r2_malformed_script_info;
+         "r2-current-top-rejected" >:: test_r2_current_top_rejected;
+         "r2-current-arm" >:: test_r2_current_arm;
+         "cu161-compiles" >:: test_cu161_compiles;
+         "cu161-transfer-act" >:: test_cu161_transfer_act ]
 
 let () = run_test_tt_main suite

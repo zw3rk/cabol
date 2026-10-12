@@ -31,6 +31,7 @@
  (deps
   fixtures/ep_purpose/fc01_spending.cabol
   fixtures/ep_purpose/cu201_mint.cabol
+  fixtures/ep_purpose/cu161_any.cabol
   family/locked_fc01/family_vesting_claim.cabol
   ../../examples/family/contracts/FC01-vesting/cabol/ref.cabol)
  (action
