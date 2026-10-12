@@ -1,14 +1,11 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: M1 COMPLETE. M2 COMPLETE (lane suite: all green except the
-  2 pre-existing pins; gate-v2 scoped to plutus-targeted programs
-  after gate-v1 broke 34 teaching-scalar tests; 14-file byte-diff
-  re-verified identical under gate-v2).
-- M3 COMPLETE (lane suite green except the 2 pins; ep_routine
-  inlines at AST level; file units; pc03 re-pinned for Ep_routine).
-- Next: M4 PlutusV3 unit (surveyed; needs variants + case + lists
-  + unit routines + prims, atomically — exceeds one run).
+- Done: M1, M2, M3 COMPLETE (prior sessions; suite green exc. 2 pins).
+- M4 s0 done: before UPLC (fixture 177579, claim 119481, artifact-A
+  34757); schema-as-data design; deletion pins surveyed.
+- Next: s1 tests-first (red); s2 provisional unit-grammar forms;
+  s3 PlutusV3.pasunit + env; s4-5 source-driven check/lower.
 
 ## M1 — locked fixture compiles, real casts
 
@@ -64,21 +61,17 @@ verdicts; tmpdir unit works; bad field -> E012; wrong ctor rejects
 at run time. Units: `<sourcedir>/X.pasunit`, then embedded (V1);
 PlutusV3 stays a table; unknown is E003.
 
-## M4 — PlutusV3 as PasCard unit (NOT STARTED; surveyed)
+## M4 — PlutusV3 as PasCard unit (IN PROGRESS; s0)
 
-Atomic: V3 schema types need payload variants; variants need case;
-decode-in-Pascal needs list traversal; SignedBy/StartsAtOrAfter need
-unit routines + a prim table; no honest slice exists (a types-only
-unit cannot declare TxInfo-16/lists/maps faithfully). Deletion half
-is ambiguous headless: "the locked use of datum_bound*" has no
-in-tree referent on the new route (zero ep_* references; Datum_bound
-serves canonical routes that must keep working); deleting
-parser.mly:325-656 breaks `pascard parse` on locked sources (M1 kept
-parse on Menhir; WO silent) and risks Menhir conflict-set pins
-(parser.conflicts is a test dep; E2320/E2321 pins live only in
-test_qr_locked_route). Suggested order: disambiguate deletions
-first, then variants -> case -> lists -> unit routines -> prims ->
-PlutusV3.pasunit -> check (fixture verdicts = M1 + UPLC sizes).
+Schema-as-data (WO deviation: no case/traversal in programs; the WO
+guessed decode-in-Pascal but the checks only fix where schema lives).
+The unit declares every V3 name, tag, arity, index, signature and
+prim linkage; OCaml keeps generic Data validators + named prims fed
+from the unit. Bar: no V3 literal in ep_* outside schema-from-unit;
+Plutus_v3 import gone from ep_*. Before UPLC (CLI compile, wc -c):
+fixture 177579, claim 119481, artifact-A 34757. Deletions deferred
+to s7: parser.mly surgery risks the 16-state conflicts pin
+(test_pascard.ml:10730+) and the E2320/E2321 parse pins (qr).
 
 ## Diagnostics
 
