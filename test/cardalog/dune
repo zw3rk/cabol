@@ -636,3 +636,10 @@
  (deps ../../src/cardalog/cardalog_main.exe
        ../../test/family/locked_fc01/family_vesting_claim.clog)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M1: the standard library — embedded texts, schema parsing,
+; resolution, and the shipped declarations.
+(test
+ (name test_locked_library)
+ (modules test_locked_library)
+ (libraries cabol.cardalog ounit2 unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

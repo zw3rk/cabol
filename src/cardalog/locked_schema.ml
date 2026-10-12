@@ -1,0 +1,693 @@
+(* EP-F1 M1 — the CardaLog standard library as data.
+   |
+   |  Schema files (`src/cardalog/lib/*.clog`, embedded in the binary, and
+   |  sibling datum modules beside an importing file) are bare directive
+   |  files: `:- constructor/3`, `:- scalar/2`, `:- predicate/1`,
+   |  `:- argument/4`, `:- determinism/2`. This module parses them, resolves
+   |  `:- use_module(name).` (sibling file first, then the embedded library),
+   |  and serves the declarations the checker and the lowerer read.
+   |
+   |  Modes, determinisms, and the compiler-primitive table live here so the
+   |  checker holds no hard-coded schema. The M1 primitive table marks the
+   |  relations whose meaning stays in the compiler; M3 empties it family by
+   |  family as library clauses take over. *)
+
+type mode = LIn | LOut
+type det = LDet | LSemidet | LMulti | LNondet
+
+(* Schema-level types. [SVar] is a declaration-site type parameter
+   (uppercase in source, e.g. the T in `maybe(T)`); every type the checker
+   pins is ground. *)
+type styp =
+  | SInteger
+  | SString
+  | SNamed of string
+  | SApp of string * styp list
+  | SVar of string
+
+type scalar_repr = Scalar_bytes | Scalar_integer
+
+type constructor_decl = {
+  type_head : string;
+  type_args : string list;
+  index : int;
+  ctor_name : string;
+  field_types : styp list;
+  span : Syntax.span;
+  source : string;
+}
+
+type relation_sig = {
+  rargs : (styp * mode) list;
+  rdet : det;
+}
+
+type error = {
+  code : string;
+  span : Syntax.span;
+  message : string;
+}
+
+let schema_error span message = Error { code = "CLOG-E3100"; span; message }
+
+type schema_file = {
+  module_name : string;
+  scalars : (string * scalar_repr) list;
+  constructors : constructor_decl list;
+  relations : (string * relation_sig) list;
+}
+
+let find_constructor_in (file : schema_file) name arity =
+  List.find_opt
+    (fun decl ->
+      String.equal decl.ctor_name name
+      && List.length decl.field_types = arity)
+    file.constructors
+
+let find_scalar_in (file : schema_file) name = List.assoc_opt name file.scalars
+
+let find_relation_in (file : schema_file) name = List.assoc_opt name file.relations
+
+(* {1 Schema-file parser} *)
+
+type pstate = {
+  toks : Syntax.token array;
+  mutable idx : int;
+  filename : string;
+}
+
+exception Schema_parse_failure of Syntax.span * string
+
+let peek st = st.toks.(st.idx)
+
+let advance st =
+  let tok = st.toks.(st.idx) in
+  if st.idx < Array.length st.toks - 1 then st.idx <- st.idx + 1;
+  tok
+
+let at_kind st kind =
+  let open Syntax in
+  match (peek st).kind, kind with
+  | Ident a, Ident b -> String.equal a b
+  | Integer_token a, Integer_token b -> String.equal a b
+  | a, b -> a = b
+
+let token_description (tok : Syntax.token) =
+  let open Syntax in
+  match tok.kind with
+  | Ident s -> Printf.sprintf "identifier `%s`" s
+  | Integer_token s -> Printf.sprintf "integer `%s`" s
+  | String_token _ -> "string literal"
+  | Quoted_atom s -> Printf.sprintf "quoted atom `%s`" s
+  | Left_bracket -> "`[`"
+  | Right_bracket -> "`]`"
+  | Slash -> "`/`"
+  | Greater -> "`>`"
+  | Left_paren -> "`(`"
+  | Right_paren -> "`)`"
+  | Comma -> "`,`"
+  | Dot -> "`.`"
+  | Neck -> "`:-`"
+  | Query_mark -> "`?-`"
+  | Colon -> "`:`"
+  | Double_colon -> "`::`"
+  | Question -> "`?`"
+  | Greater_equal_token -> "`>=`"
+  | Less_equal_token -> "`<=`"
+  | Eof -> "end of input"
+
+let is_lower_name s =
+  let length = String.length s in
+  length > 0 && s.[0] >= 'a' && s.[0] <= 'z'
+  &&
+  let rec scan index =
+    if index = length then true
+    else
+      ((s.[index] >= 'a' && s.[index] <= 'z')
+      || (s.[index] >= '0' && s.[index] <= '9')
+      || s.[index] = '_')
+      && scan (index + 1)
+  in
+  scan 1
+
+let is_type_variable s =
+  String.length s > 0 && ((s.[0] >= 'A' && s.[0] <= 'Z') || s.[0] = '_')
+
+let failure_here st span message =
+  let line = span.Syntax.start_pos.Syntax.line in
+  let column = span.Syntax.start_pos.Syntax.column in
+  raise (Schema_parse_failure (Syntax.point_span st.filename line column, message))
+
+let expect_kind st kind description =
+  if at_kind st kind then advance st
+  else
+    failure_here st (peek st).Syntax.span
+      (Printf.sprintf "expected %s, found %s" description
+         (token_description (peek st)))
+
+let rec parse_type st =
+  let open Syntax in
+  match (peek st).kind with
+  | Ident "integer" ->
+      ignore (advance st);
+      SInteger
+  | Ident "string" ->
+      ignore (advance st);
+      SString
+  | Ident name when is_lower_name name -> (
+      let name_tok = advance st in
+      ignore name_tok;
+      if at_kind st Left_paren then (
+        ignore (advance st);
+        let arguments = parse_type_arguments st in
+        ignore (expect_kind st Right_paren "`)` closing the type application");
+        SApp (name, arguments))
+      else SNamed name)
+  | Ident name when is_type_variable name ->
+      ignore (advance st);
+      SVar name
+  | _ ->
+      failure_here st (peek st).span
+        (Printf.sprintf
+           "expected a type (integer, string, a named type, a type application, or a type variable); found %s"
+           (token_description (peek st)))
+
+and parse_type_arguments st =
+  let open Syntax in
+  if at_kind st Right_paren then []
+  else
+    let rec more acc =
+      let typ = parse_type st in
+      if at_kind st Comma then (
+        ignore (advance st);
+        if at_kind st Right_paren then
+          failure_here st (peek st).span "expected a type after `,`";
+        more (typ :: acc))
+      else List.rev (typ :: acc)
+    in
+    more []
+
+let parse_indicator st =
+  let open Syntax in
+  let name_tok = peek st in
+  let name =
+    match name_tok.kind with
+    | Ident name when is_lower_name name -> name
+    | _ ->
+        failure_here st name_tok.span
+          "expected a lower_snake_case predicate name in a predicate indicator"
+  in
+  ignore (advance st);
+  ignore (expect_kind st Slash "`/` in the predicate indicator `name/arity`");
+  let arity_tok = peek st in
+  let arity =
+    match arity_tok.kind with
+    | Integer_token text -> (
+        try Z.to_int (Z.of_string text)
+        with _ ->
+          failure_here st arity_tok.span
+            (Printf.sprintf "invalid predicate indicator arity `%s`" text))
+    | _ ->
+        failure_here st arity_tok.span
+          "expected the arity after `/` in the predicate indicator `name/arity`"
+  in
+  ignore (advance st);
+  if arity < 0 then
+    failure_here st arity_tok.span
+      "predicate indicator arity must be non-negative";
+  (name, arity)
+
+let parse_nat st description =
+  let open Syntax in
+  let tok = peek st in
+  match tok.kind with
+  | Integer_token text -> (
+      ignore (advance st);
+      try
+        let value = Z.to_int (Z.of_string text) in
+        if value < 0 then
+          failure_here st tok.span (Printf.sprintf "%s must be non-negative" description)
+        else value
+      with _ ->
+        failure_here st tok.span (Printf.sprintf "invalid %s `%s`" description text))
+  | _ ->
+      failure_here st tok.span
+        (Printf.sprintf "expected %s, found %s" description
+           (token_description (peek st)))
+
+type raw_directive =
+  | Constructor of {
+      typ : styp;
+      index : int;
+      ctor : string;
+      fields : styp list;
+      span : Syntax.span;
+    }
+  | Scalar of {
+      name : string;
+      repr : scalar_repr;
+      span : Syntax.span;
+    }
+  | Predicate of {
+      name : string;
+      arity : int;
+      span : Syntax.span;
+    }
+  | Argument of {
+      name : string;
+      arity : int;
+      index : int;
+      typ : styp;
+      mode : mode;
+      span : Syntax.span;
+    }
+  | Determinism of {
+      name : string;
+      arity : int;
+      det : det;
+      span : Syntax.span;
+    }
+
+let parse_directive st =
+  let open Syntax in
+  let neck = expect_kind st Neck "`:-` opening a schema directive" in
+  let name_tok = peek st in
+  let name =
+    match name_tok.kind with
+    | Ident value -> value
+    | _ -> failure_here st name_tok.span "expected a directive name after `:-`"
+  in
+  ignore (advance st);
+  let whole close = { start_pos = neck.span.start_pos; end_pos = close.span.end_pos } in
+  let directive =
+    match name with
+    | "constructor" ->
+        ignore (expect_kind st Left_paren "`(` after `constructor`");
+        let typ = parse_type st in
+        ignore (expect_kind st Comma "`,` between the type and its index");
+        let index = parse_nat st "the constructor index" in
+        ignore (expect_kind st Comma "`,` between the index and the shape");
+        let ctor_tok = peek st in
+        let ctor, fields =
+          match ctor_tok.kind with
+          | Ident ctor_name when is_lower_name ctor_name -> (
+              ignore (advance st);
+              if at_kind st Left_paren then (
+                ignore (advance st);
+                let fields = parse_type_arguments st in
+                ignore
+                  (expect_kind st Right_paren
+                     "`)` closing the constructor shape");
+                (ctor_name, fields))
+              else (ctor_name, []))
+          | _ ->
+              failure_here st ctor_tok.span
+                "expected a constructor shape `name(...)` or a bare constructor name"
+        in
+        let close = expect_kind st Right_paren "`)` closing the constructor directive" in
+        Constructor { typ; index; ctor; fields; span = whole close }
+    | "scalar" ->
+        ignore (expect_kind st Left_paren "`(` after `scalar`");
+        let name_tok = peek st in
+        let scalar_name =
+          match name_tok.kind with
+          | Ident value when is_lower_name value -> value
+          | _ -> failure_here st name_tok.span "expected a lower_snake_case scalar name"
+        in
+        ignore (advance st);
+        ignore (expect_kind st Comma "`,` between the scalar name and its representation");
+        let repr_tok = peek st in
+        let repr =
+          match repr_tok.kind with
+          | Ident "bytes" -> Scalar_bytes
+          | Ident "integer" -> Scalar_integer
+          | _ ->
+              failure_here st repr_tok.span
+                "invalid scalar representation: expected `bytes` or `integer`"
+        in
+        ignore (advance st);
+        let close = expect_kind st Right_paren "`)` closing the scalar directive" in
+        Scalar { name = scalar_name; repr; span = whole close }
+    | "predicate" ->
+        ignore (expect_kind st Left_paren "`(` after `predicate`");
+        let name, arity = parse_indicator st in
+        let close = expect_kind st Right_paren "`)` closing the predicate directive" in
+        Predicate { name; arity; span = whole close }
+    | "argument" ->
+        ignore (expect_kind st Left_paren "`(` after `argument`");
+        let name, arity = parse_indicator st in
+        ignore (expect_kind st Comma "`,` between the relation and its argument index");
+        let index = parse_nat st "the 1-based argument index" in
+        if index < 1 then
+          failure_here st (peek st).span "the argument index is 1-based";
+        ignore (expect_kind st Comma "`,` between the argument index and its type");
+        let typ = parse_type st in
+        ignore (expect_kind st Comma "`,` between the type and its mode");
+        let mode_tok = peek st in
+        let mode =
+          match mode_tok.kind with
+          | Ident "in" -> LIn
+          | Ident "out" -> LOut
+          | _ -> failure_here st mode_tok.span "invalid mode: expected `in` or `out`"
+        in
+        ignore (advance st);
+        let close = expect_kind st Right_paren "`)` closing the argument directive" in
+        Argument { name; arity; index; typ; mode; span = whole close }
+    | "determinism" ->
+        ignore (expect_kind st Left_paren "`(` after `determinism`");
+        let name, arity = parse_indicator st in
+        ignore (expect_kind st Comma "`,` between the relation and its determinism");
+        let det_tok = peek st in
+        let det =
+          match det_tok.kind with
+          | Ident "det" -> LDet
+          | Ident "semidet" -> LSemidet
+          | Ident "multi" -> LMulti
+          | Ident "nondet" -> LNondet
+          | _ ->
+              failure_here st det_tok.span
+                "invalid determinism: expected `det`, `semidet`, `multi`, or `nondet`"
+        in
+        ignore (advance st);
+        let close = expect_kind st Right_paren "`)` closing the determinism directive" in
+        Determinism { name; arity; det; span = whole close }
+    | other ->
+        failure_here st name_tok.span
+          (Printf.sprintf
+             "unknown schema directive `:- %s`: a schema file holds constructor/3, scalar/2, predicate/1, argument/4, and determinism/2"
+             other)
+  in
+  ignore (expect_kind st Dot "`.` closing the directive");
+  directive
+
+let parse_directives ~filename source =
+  match Syntax.lex_tokens ~filename source with
+  | Error error -> schema_error error.Syntax.span error.Syntax.message
+  | Ok tokens -> (
+      let st = { toks = Array.of_list tokens; idx = 0; filename } in
+      try
+        let rec items acc =
+          if at_kind st Syntax.Eof then Ok (List.rev acc)
+          else
+            match (peek st).Syntax.kind with
+            | Syntax.Neck -> items (parse_directive st :: acc)
+            | _ ->
+                failure_here st (peek st).Syntax.span
+                  "a schema file holds directives only (`:- ... .`); clauses are not declarations"
+        in
+        items []
+      with Schema_parse_failure (span, message) -> schema_error span message)
+
+(* {1 Closedness and environment} *)
+
+let head_of_type = function
+  | SNamed name -> Some (name, [])
+  | SApp (name, args) ->
+      let params =
+        List.map
+          (fun argument ->
+            match argument with SVar param -> Some param | _ -> None)
+          args
+      in
+      if List.for_all Option.is_some params then
+        Some (name, List.filter_map Fun.id params)
+      else None
+  | _ -> None
+
+let build_file ~filename:_ ~module_name (directives : raw_directive list) :
+    (schema_file, error) result =
+  let errors = ref [] in
+  let record span message =
+    errors := { code = "CLOG-E3100"; span; message } :: !errors
+  in
+  let scalars = ref [] in
+  let constructors = ref [] in
+  let predicates = Hashtbl.create 16 in
+  let arguments = Hashtbl.create 32 in
+  let determinisms = Hashtbl.create 16 in
+  List.iter
+    (fun directive ->
+      match directive with
+      | Scalar { name; repr; span } ->
+          if List.mem_assoc name !scalars then
+            record span (Printf.sprintf "duplicate scalar declaration `%s`" name)
+          else scalars := (name, repr) :: !scalars
+      | Constructor { typ; index; ctor; fields; span } -> (
+          match head_of_type typ with
+          | None ->
+              record span
+                "the constructor's type must be a named type or a type application over distinct type variables"
+          | Some (type_head, type_args) ->
+              let distinct =
+                List.sort_uniq String.compare type_args
+                |> List.length = List.length type_args
+              in
+              if not distinct then
+                record span
+                  (Printf.sprintf "type parameters of `%s` must be distinct" type_head)
+              else if
+                List.exists
+                  (fun decl ->
+                    String.equal decl.type_head type_head && decl.index = index)
+                  !constructors
+              then
+                record span
+                  (Printf.sprintf
+                     "duplicate constructor index %d for type `%s`: a type is closed in its module and two constructors of one type cannot share an index"
+                     index type_head)
+              else if
+                List.exists
+                  (fun decl ->
+                    String.equal decl.ctor_name ctor
+                    && List.length decl.field_types = List.length fields)
+                  !constructors
+              then
+                record span
+                  (Printf.sprintf "duplicate constructor `%s/%d`" ctor
+                     (List.length fields))
+              else
+                constructors :=
+                  { type_head; type_args; index; ctor_name = ctor;
+                    field_types = fields; span; source = module_name }
+                  :: !constructors)
+      | Predicate { name; arity; span } ->
+          if Hashtbl.mem predicates (name, arity) then
+            record span
+              (Printf.sprintf "duplicate `:- predicate(%s/%d).`" name arity)
+          else Hashtbl.replace predicates (name, arity) span
+      | Argument { name; arity; index; typ; mode; span } ->
+          if not (Hashtbl.mem predicates (name, arity)) then
+            record span
+              (Printf.sprintf
+                 "argument directive for undeclared relation `%s/%d`" name arity)
+          else if index < 1 || index > arity then
+            record span
+              (Printf.sprintf "argument index %d out of range for `%s/%d`" index
+                 name arity)
+          else if Hashtbl.mem arguments (name, arity, index) then
+            record span
+              (Printf.sprintf "duplicate argument declaration at position %d for `%s/%d`"
+                 index name arity)
+          else Hashtbl.replace arguments (name, arity, index) (typ, mode)
+      | Determinism { name; arity; det; span } ->
+          if not (Hashtbl.mem predicates (name, arity)) then
+            record span
+              (Printf.sprintf
+                 "determinism directive for undeclared relation `%s/%d`" name arity)
+          else if Hashtbl.mem determinisms (name, arity) then
+            record span
+              (Printf.sprintf "duplicate determinism declaration for `%s/%d`" name
+                 arity)
+          else Hashtbl.replace determinisms (name, arity) det)
+    directives;
+  (match !errors with
+  | error :: _ -> Error error
+  | [] -> (
+      let relations = ref [] in
+      Hashtbl.iter
+        (fun (name, arity) pred_span ->
+          let missing_argument =
+            List.find_opt
+              (fun index -> not (Hashtbl.mem arguments (name, arity, index)))
+              (List.init arity (fun index -> index + 1))
+          in
+          match missing_argument with
+          | Some index ->
+              record pred_span
+                (Printf.sprintf
+                   "incomplete declaration of `%s/%d`: position %d has no `:- argument/4` directive"
+                   name arity index)
+          | None -> (
+              match Hashtbl.find_opt determinisms (name, arity) with
+              | None ->
+                  record pred_span
+                    (Printf.sprintf
+                       "incomplete declaration of `%s/%d`: no `:- determinism/2` directive"
+                       name arity)
+              | Some det ->
+                  let rargs =
+                    List.init arity (fun position ->
+                        Hashtbl.find arguments (name, arity, position + 1))
+                  in
+                  relations := (name, { rargs; rdet = det }) :: !relations))
+        predicates;
+      (match !errors with
+      | error :: _ -> Error error
+      | [] ->
+          Ok
+            { module_name;
+              scalars = List.rev !scalars;
+              constructors = List.rev !constructors;
+              relations = List.rev !relations })))
+
+let parse_schema ~filename ~module_name source =
+  match parse_directives ~filename source with
+  | Error _ as error -> error
+  | Ok directives -> build_file ~filename ~module_name directives
+
+(* {1 Resolution} *)
+
+let embedded_text = function
+  | "cardano_plutus_v3" -> Some Locked_library_data.cardano_plutus_v3
+  | "vesting_datum_v1" -> Some Locked_library_data.vesting_datum_v1
+  | _ -> None
+
+let embedded name =
+  match embedded_text name with
+  | None ->
+      Error
+        { code = "CLOG-E3100";
+          span = Syntax.point_span "<embedded>" 1 1;
+          message = Printf.sprintf "no embedded library module `%s`" name }
+  | Some text ->
+      parse_schema
+        ~filename:(Printf.sprintf "%s.clog (embedded)" name)
+        ~module_name:name text
+
+type resolution =
+  | Embedded of string
+  | File of string
+  | Missing
+
+let resolve_import ~importing_file name =
+  let sibling =
+    Filename.concat (Filename.dirname importing_file) (name ^ ".clog")
+  in
+  if
+    (try Sys.file_exists sibling with Sys_error _ -> false)
+    &&
+    try not (Sys.is_directory sibling) with Sys_error _ -> false
+  then File sibling
+  else if embedded_text name <> None then Embedded name
+  else Missing
+
+let read_file path =
+  try
+    let channel = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr channel)
+      (fun () ->
+        let length = in_channel_length channel in
+        Ok (really_input_string channel length))
+  with Sys_error message -> Error message
+
+let load_import ~importing_file name =
+  match resolve_import ~importing_file name with
+  | Missing -> Ok None
+  | Embedded embedded_name -> (
+      match embedded embedded_name with
+      | Ok file -> Ok (Some file)
+      | Error _ as error -> error)
+  | File path -> (
+      match read_file path with
+      | Error message ->
+          Error
+            { code = "CLOG-E3100";
+              span = Syntax.point_span path 1 1;
+              message = Printf.sprintf "cannot read `%s`: %s" path message }
+      | Ok text -> (
+          match parse_schema ~filename:path ~module_name:name text with
+          | Ok file -> Ok (Some file)
+          | Error _ as error -> error))
+
+(* {1 Instantiation} *)
+
+let rec substitute subst = function
+  | SVar param -> (
+      match List.assoc_opt param subst with Some typ -> typ | None -> SVar param)
+  | SApp (name, arguments) -> SApp (name, List.map (substitute subst) arguments)
+  | (SInteger | SString | SNamed _) as ground -> ground
+
+let rec contains_variable = function
+  | SVar _ -> true
+  | SApp (_, arguments) -> List.exists contains_variable arguments
+  | SInteger | SString | SNamed _ -> false
+
+(* Match [decl] against the expected head type: the head names must agree and
+   the declaration's parameters bind to ground types. [None] is not an error —
+   the caller falls back (datum inference) or reports the mismatch. *)
+let instantiate_fields (decl : constructor_decl) (expected : styp) :
+    styp list option =
+  let actual_arguments =
+    match expected with
+    | SNamed name when String.equal name decl.type_head -> Some []
+    | SApp (name, arguments)
+      when String.equal name decl.type_head
+           && List.length arguments = List.length decl.type_args ->
+        Some arguments
+    | _ -> None
+  in
+  match actual_arguments with
+  | None -> None
+  | Some arguments ->
+      if List.exists contains_variable arguments then None
+      else
+        let subst = List.combine decl.type_args arguments in
+        let fields = List.map (substitute subst) decl.field_types in
+        if List.exists contains_variable fields then None else Some fields
+
+(* {1 Compiler primitives (M1)} *)
+
+(* The imported relations whose meaning stays in the compiler in M1. M3
+   empties this table family by family as library clauses take over. *)
+let primitive_relations =
+  [ ("tx_signer", 2); ("tx_validity_start", 2); ("tx_validity_end", 2);
+    ("tx_validity_strict_after", 1); ("tx_redeemer_constr", 1);
+    ("tx_output", 2); ("tx_output_value", 4); ("tx_output_lovelace", 2);
+    ("tx_input_value", 4); ("tx_mint", 3); ("sum_output_asset", 4);
+    ("sum_input_asset", 4); ("own_script_hash", 1);
+    ("tx_output_at_script", 2); ("tx_output_lovelace_at_script", 2);
+    ("tx_output_value_at_script", 4); ("tx_input_value_at_script", 4);
+    ("sum_output_asset_at_script", 4); ("sum_input_asset_at_script", 4);
+    ("tx_output_datum", 2); ("tx_output_datum_integer", 4);
+    ("tx_output_datum_bytes", 4) ]
+
+let is_primitive name arity = List.mem (name, arity) primitive_relations
+
+(* {1 Purpose} *)
+
+(* R1: no context. R2: the raw context. Named: one script-info shape. *)
+type purpose =
+  | Purpose_none
+  | Purpose_any
+  | Purpose_named of string
+
+type purpose_requirement =
+  | Req_any
+  | Req_named
+  | Req_specific of string
+
+let purpose_allows purpose requirement =
+  match (purpose, requirement) with
+  | Purpose_none, _ -> false
+  | _, Req_any -> true
+  | Purpose_any, _ -> false
+  | Purpose_named _, Req_named -> true
+  | Purpose_named name, Req_specific wanted -> String.equal name wanted
+
+(* M1: every imported relation reads the transaction or the redeemer, hence
+   runs in any role — except the own-script identity, whose derivation is
+   per-purpose and which requires a narrowed ScriptInfo. *)
+let purpose_requirement_of_relation = function
+  | "own_script_hash" -> Req_named
+  | _ -> Req_any

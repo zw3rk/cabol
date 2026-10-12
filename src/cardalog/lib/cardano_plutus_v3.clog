@@ -1,0 +1,163 @@
+% cardano_plutus_v3 — the CardaLog standard library schema module.
+%
+% Bare directive file (no module header, no clauses): it declares the Plutus
+% V3 script-context schema and the signatures of the imported relations.
+% The checker reads these declarations; nothing here is hard-coded in the
+% compiler. Indices are the ledger's (src/common/plutus_v3.ml).
+%
+% Data declarations (decided 2026-10-12):
+%   :- constructor(Type, Index, Term).
+% reads "Term is a shape of Type, on chain the Plutus Data constructor
+% Index with these field types in this order". Type parameters (uppercase)
+% substitute at the use site.
+
+% Named types with no on-chain wrapper (provisional spelling, M1):
+% a scalar is plain bytes or a plain integer on chain.
+:- scalar(payment_key_hash, bytes).
+:- scalar(currency_symbol, bytes).
+:- scalar(token_name, bytes).
+:- scalar(script_hash, bytes).
+
+% ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo].
+:- constructor(script_context, 0, script_context(tx_info, redeemer, script_info)).
+
+% ScriptInfo shapes at the ledger's indices.
+:- constructor(script_info, 0, minting_script(currency_symbol)).
+:- constructor(script_info, 1, spending_script(tx_out_ref, maybe(datum))).
+:- constructor(script_info, 2, rewarding_script(credential)).
+:- constructor(script_info, 3, certifying_script(integer, certificate)).
+:- constructor(script_info, 4, voting_script(voter)).
+:- constructor(script_info, 5, proposing_script(integer, proposal)).
+
+% Maybe = Just (Constr 0 [a]) | Nothing (Constr 1 []).
+:- constructor(maybe(T), 0, just(T)).
+:- constructor(maybe(T), 1, nothing).
+
+% Imported relation signatures (M1: meanings stay compiler primitives).
+:- predicate(tx_signer/2).
+:- argument(tx_signer/2, 1, tx_info, in).
+:- argument(tx_signer/2, 2, payment_key_hash, out).
+:- determinism(tx_signer/2, nondet).
+
+:- predicate(tx_validity_start/2).
+:- argument(tx_validity_start/2, 1, tx_info, in).
+:- argument(tx_validity_start/2, 2, integer, out).
+:- determinism(tx_validity_start/2, semidet).
+
+:- predicate(tx_validity_end/2).
+:- argument(tx_validity_end/2, 1, tx_info, in).
+:- argument(tx_validity_end/2, 2, integer, out).
+:- determinism(tx_validity_end/2, semidet).
+
+:- predicate(tx_validity_strict_after/1).
+:- argument(tx_validity_strict_after/1, 1, integer, in).
+:- determinism(tx_validity_strict_after/1, semidet).
+
+:- predicate(tx_redeemer_constr/1).
+:- argument(tx_redeemer_constr/1, 1, integer, out).
+:- determinism(tx_redeemer_constr/1, semidet).
+
+:- predicate(tx_output/2).
+:- argument(tx_output/2, 1, payment_key_hash, out).
+:- argument(tx_output/2, 2, integer, out).
+:- determinism(tx_output/2, nondet).
+
+:- predicate(tx_output_value/4).
+:- argument(tx_output_value/4, 1, payment_key_hash, out).
+:- argument(tx_output_value/4, 2, currency_symbol, out).
+:- argument(tx_output_value/4, 3, token_name, out).
+:- argument(tx_output_value/4, 4, integer, out).
+:- determinism(tx_output_value/4, nondet).
+
+:- predicate(tx_output_lovelace/2).
+:- argument(tx_output_lovelace/2, 1, payment_key_hash, out).
+:- argument(tx_output_lovelace/2, 2, integer, out).
+:- determinism(tx_output_lovelace/2, nondet).
+
+:- predicate(tx_input_value/4).
+:- argument(tx_input_value/4, 1, payment_key_hash, out).
+:- argument(tx_input_value/4, 2, currency_symbol, out).
+:- argument(tx_input_value/4, 3, token_name, out).
+:- argument(tx_input_value/4, 4, integer, out).
+:- determinism(tx_input_value/4, nondet).
+
+:- predicate(tx_mint/3).
+:- argument(tx_mint/3, 1, currency_symbol, out).
+:- argument(tx_mint/3, 2, token_name, out).
+:- argument(tx_mint/3, 3, integer, out).
+:- determinism(tx_mint/3, nondet).
+
+:- predicate(sum_output_asset/4).
+:- argument(sum_output_asset/4, 1, payment_key_hash, in).
+:- argument(sum_output_asset/4, 2, currency_symbol, in).
+:- argument(sum_output_asset/4, 3, token_name, in).
+:- argument(sum_output_asset/4, 4, integer, out).
+:- determinism(sum_output_asset/4, det).
+
+:- predicate(sum_input_asset/4).
+:- argument(sum_input_asset/4, 1, payment_key_hash, in).
+:- argument(sum_input_asset/4, 2, currency_symbol, in).
+:- argument(sum_input_asset/4, 3, token_name, in).
+:- argument(sum_input_asset/4, 4, integer, out).
+:- determinism(sum_input_asset/4, det).
+
+:- predicate(own_script_hash/1).
+:- argument(own_script_hash/1, 1, script_hash, out).
+:- determinism(own_script_hash/1, semidet).
+
+:- predicate(tx_output_at_script/2).
+:- argument(tx_output_at_script/2, 1, script_hash, in).
+:- argument(tx_output_at_script/2, 2, integer, out).
+:- determinism(tx_output_at_script/2, nondet).
+
+:- predicate(tx_output_lovelace_at_script/2).
+:- argument(tx_output_lovelace_at_script/2, 1, script_hash, in).
+:- argument(tx_output_lovelace_at_script/2, 2, integer, out).
+:- determinism(tx_output_lovelace_at_script/2, nondet).
+
+:- predicate(tx_output_value_at_script/4).
+:- argument(tx_output_value_at_script/4, 1, script_hash, in).
+:- argument(tx_output_value_at_script/4, 2, currency_symbol, out).
+:- argument(tx_output_value_at_script/4, 3, token_name, out).
+:- argument(tx_output_value_at_script/4, 4, integer, out).
+:- determinism(tx_output_value_at_script/4, nondet).
+
+:- predicate(tx_input_value_at_script/4).
+:- argument(tx_input_value_at_script/4, 1, script_hash, in).
+:- argument(tx_input_value_at_script/4, 2, currency_symbol, out).
+:- argument(tx_input_value_at_script/4, 3, token_name, out).
+:- argument(tx_input_value_at_script/4, 4, integer, out).
+:- determinism(tx_input_value_at_script/4, nondet).
+
+:- predicate(sum_output_asset_at_script/4).
+:- argument(sum_output_asset_at_script/4, 1, script_hash, in).
+:- argument(sum_output_asset_at_script/4, 2, currency_symbol, in).
+:- argument(sum_output_asset_at_script/4, 3, token_name, in).
+:- argument(sum_output_asset_at_script/4, 4, integer, out).
+:- determinism(sum_output_asset_at_script/4, det).
+
+:- predicate(sum_input_asset_at_script/4).
+:- argument(sum_input_asset_at_script/4, 1, script_hash, in).
+:- argument(sum_input_asset_at_script/4, 2, currency_symbol, in).
+:- argument(sum_input_asset_at_script/4, 3, token_name, in).
+:- argument(sum_input_asset_at_script/4, 4, integer, out).
+:- determinism(sum_input_asset_at_script/4, det).
+
+:- predicate(tx_output_datum/2).
+:- argument(tx_output_datum/2, 1, payment_key_hash, out).
+:- argument(tx_output_datum/2, 2, integer, out).
+:- determinism(tx_output_datum/2, nondet).
+
+:- predicate(tx_output_datum_integer/4).
+:- argument(tx_output_datum_integer/4, 1, payment_key_hash, in).
+:- argument(tx_output_datum_integer/4, 2, integer, in).
+:- argument(tx_output_datum_integer/4, 3, integer, in).
+:- argument(tx_output_datum_integer/4, 4, integer, out).
+:- determinism(tx_output_datum_integer/4, semidet).
+
+:- predicate(tx_output_datum_bytes/4).
+:- argument(tx_output_datum_bytes/4, 1, payment_key_hash, in).
+:- argument(tx_output_datum_bytes/4, 2, integer, in).
+:- argument(tx_output_datum_bytes/4, 3, integer, in).
+:- argument(tx_output_datum_bytes/4, 4, string, out).
+:- determinism(tx_output_datum_bytes/4, semidet).
