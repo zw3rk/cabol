@@ -168,8 +168,129 @@ let test_incomplete_relation_refused _ =
     ":- predicate(partial/1).\n:- argument(partial/1, 1, integer, in).\n"
   |> ignore
 
-let test_non_directive_refused _ =
+(* EP-F1 M3: schema files hold directives and library clauses. A
+   clause for a declared relation parses and lands in the file; a clause
+   for anything else is a located refusal. *)
+let test_library_clause_accepted _ =
+  let file =
+    expect_schema_ok ~module_name:"tiny_lib"
+      (":- predicate(next/2).\n\
+       :- argument(next/2, 1, integer, in).\n\
+       :- argument(next/2, 2, integer, out).\n\
+       :- determinism(next/2, det).\n\
+       next(A, B) :- int_add(A, 1, B).\n")
+  in
+  assert_equal ~msg:"clause count" 1 (List.length file.Schema.clauses);
+  let clause = List.hd file.Schema.clauses in
+  assert_equal ~msg:"clause head" "next" clause.head.node.predicate.node
+
+let test_library_clause_undeclared_refused _ =
   expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib" "fact(1).\n" |> ignore
+
+let test_library_clause_reserved_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    (":- predicate(sum/3).\n\
+     :- argument(sum/3, 1, integer, in).\n\
+     :- argument(sum/3, 2, integer, in).\n\
+     :- argument(sum/3, 3, integer, out).\n\
+     :- determinism(sum/3, det).\n\
+     sum(A, B, C).\n")
+  |> ignore
+
+let primitive_decls =
+  ":- predicate(members/2).\n\
+   :- argument(members/2, 1, list(integer), in).\n\
+   :- argument(members/2, 2, integer, out).\n\
+   :- determinism(members/2, nondet).\n"
+
+let test_primitive_accepted _ =
+  let file =
+    expect_schema_ok ~module_name:"tiny_lib"
+      (primitive_decls ^ ":- primitive(members/2, list_member).\n")
+  in
+  assert_equal
+    ~msg:"primitive binding"
+    (Some Cabol_cardalog.Locked_primitive.List_member)
+    (Schema.find_primitive_in file "members")
+
+let test_primitive_unknown_builtin_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    (primitive_decls ^ ":- primitive(members/2, no_such_builtin).\n")
+  |> ignore
+
+let test_primitive_undeclared_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    ":- primitive(ghost/1, list_member).\n"
+  |> ignore
+
+let test_primitive_duplicate_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    (primitive_decls
+    ^ ":- primitive(members/2, list_member).\n:- primitive(members/2, map_member).\n")
+  |> ignore
+
+let test_primitive_with_clauses_refused _ =
+  (* The locked term grammar has no list syntax; a plain clause trips the
+     clauses-or-primitive law. *)
+  let error =
+    expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+      (primitive_decls
+      ^ ":- primitive(members/2, list_member).\n\
+         members(A, B).\n")
+  in
+  assert_bool "names the conflict"
+    (try ignore (Str.search_forward (Str.regexp_string "never both") error.Schema.message 0); true
+     with Not_found -> false)
+
+let test_list_map_argument_types _ =
+  let file =
+    expect_schema_ok ~module_name:"tiny_lib"
+      (":- predicate(pairs/3).\n\
+       :- argument(pairs/3, 1, map(integer, list(integer)), in).\n\
+       :- argument(pairs/3, 2, integer, out).\n\
+       :- argument(pairs/3, 3, list(integer), out).\n\
+       :- determinism(pairs/3, nondet).\n")
+  in
+  let signature = Option.get (Schema.find_relation_in file "pairs") in
+  assert_equal
+    [ (Schema.SApp ("map", [ Schema.SInteger; Schema.SApp ("list", [ Schema.SInteger ]) ]), Schema.LIn);
+      (Schema.SInteger, Schema.LOut);
+      (Schema.SApp ("list", [ Schema.SInteger ]), Schema.LOut) ]
+    signature.Schema.rargs;
+  let checked = Schema.signature_of_schema signature in
+  assert_equal
+    [ (Cabol_cardalog.Locked_core.LMap
+          (Cabol_cardalog.Locked_core.LInteger, Cabol_cardalog.Locked_core.LList
+             Cabol_cardalog.Locked_core.LInteger), Cabol_cardalog.Locked_core.LIn);
+      (Cabol_cardalog.Locked_core.LInteger, Cabol_cardalog.Locked_core.LOut);
+      (Cabol_cardalog.Locked_core.LList Cabol_cardalog.Locked_core.LInteger, Cabol_cardalog.Locked_core.LOut)
+    ]
+    checked.Cabol_cardalog.Locked_core.sargs
+
+let test_list_arity_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    (":- predicate(bad/1).\n:- argument(bad/1, 1, list(integer, integer), in).\n")
+  |> ignore
+
+let test_map_arity_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    (":- predicate(bad/1).\n:- argument(bad/1, 1, map(integer), in).\n")
+  |> ignore
+
+let test_unground_argument_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    (":- predicate(bad/1).\n:- argument(bad/1, 1, list(T), in).\n")
+  |> ignore
+
+let test_unbound_constructor_variable_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    ":- constructor(maybe(T), 0, just(U)).\n"
+  |> ignore
+
+let test_list_constructor_refused _ =
+  expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
+    ":- constructor(list(T), 0, nil).\n"
+  |> ignore
 
 let test_unknown_schema_directive_refused _ =
   expect_schema_refusal "CLOG-E3100" ~module_name:"bad_lib"
@@ -321,7 +442,20 @@ let suite =
       "duplicate index refused" >:: test_duplicate_index_refused;
       "duplicate constructor refused" >:: test_duplicate_constructor_refused;
       "incomplete relation refused" >:: test_incomplete_relation_refused;
-      "non-directive refused" >:: test_non_directive_refused;
+      "library clause accepted" >:: test_library_clause_accepted;
+      "library clause undeclared refused" >:: test_library_clause_undeclared_refused;
+      "library clause reserved refused" >:: test_library_clause_reserved_refused;
+      "primitive accepted" >:: test_primitive_accepted;
+      "primitive unknown builtin refused" >:: test_primitive_unknown_builtin_refused;
+      "primitive undeclared refused" >:: test_primitive_undeclared_refused;
+      "primitive duplicate refused" >:: test_primitive_duplicate_refused;
+      "primitive with clauses refused" >:: test_primitive_with_clauses_refused;
+      "list map argument types" >:: test_list_map_argument_types;
+      "list arity refused" >:: test_list_arity_refused;
+      "map arity refused" >:: test_map_arity_refused;
+      "unground argument refused" >:: test_unground_argument_refused;
+      "unbound constructor variable refused" >:: test_unbound_constructor_variable_refused;
+      "list constructor refused" >:: test_list_constructor_refused;
       "unknown schema directive refused" >:: test_unknown_schema_directive_refused;
       "sibling resolution wins" >:: test_sibling_resolution_wins;
       "library fallback" >:: test_library_fallback;

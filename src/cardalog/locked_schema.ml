@@ -55,6 +55,11 @@ type schema_file = {
   scalars : (string * scalar_repr) list;
   constructors : constructor_decl list;
   relations : (string * relation_sig) list;
+  (* EP-F1 M3: `:- primitive/2` bindings (relation name to builtin) and
+     library clauses in source order. A relation has clauses or a
+     primitive, never both. *)
+  primitives : (string * Locked_primitive.builtin) list;
+  clauses : Locked_parse.clause list;
 }
 
 let find_constructor_in (file : schema_file) name arity =
@@ -68,9 +73,13 @@ let find_scalar_in (file : schema_file) name = List.assoc_opt name file.scalars
 
 let find_relation_in (file : schema_file) name = List.assoc_opt name file.relations
 
+let find_primitive_in (file : schema_file) name = List.assoc_opt name file.primitives
+
 (* {1 Schema-file parser} *)
 
-type pstate = {
+(* EP-F1 M3: the cursor is the shared clause-parser cursor, so one
+   file loop can interleave schema directives and library clauses. *)
+type pstate = Locked_parse.pstate = {
   toks : Syntax.token array;
   mutable idx : int;
   filename : string;
@@ -267,6 +276,12 @@ type raw_directive =
       det : det;
       span : Syntax.span;
     }
+  | Primitive of {
+      name : string;
+      arity : int;
+      builtin : string;
+      span : Syntax.span;
+    }
 
 let parse_directive st =
   let open Syntax in
@@ -371,31 +386,51 @@ let parse_directive st =
         ignore (advance st);
         let close = expect_kind st Right_paren "`)` closing the determinism directive" in
         Determinism { name; arity; det; span = whole close }
+    | "primitive" ->
+        ignore (expect_kind st Left_paren "`(` after `primitive`");
+        let name, arity = parse_indicator st in
+        ignore (expect_kind st Comma "`,` between the relation and its builtin");
+        let builtin_tok = peek st in
+        let builtin =
+          match builtin_tok.kind with
+          | Ident value when is_lower_name value -> value
+          | _ ->
+              failure_here st builtin_tok.span
+                "expected a lower_snake_case builtin name in the primitive directive"
+        in
+        ignore (advance st);
+        let close = expect_kind st Right_paren "`)` closing the primitive directive" in
+        Primitive { name; arity; builtin; span = whole close }
     | other ->
         failure_here st name_tok.span
           (Printf.sprintf
-             "unknown schema directive `:- %s`: a schema file holds constructor/3, scalar/2, predicate/1, argument/4, and determinism/2"
+             "unknown schema directive `:- %s`: a schema file holds constructor/3, scalar/2, predicate/1, argument/4, determinism/2, and primitive/2"
              other)
   in
   ignore (expect_kind st Dot "`.` closing the directive");
   directive
 
+(* EP-F1 M3: a schema file holds directives and library clauses,
+   interleaved. Clauses define declared relations (and only those); the
+   checker reads them with the same walk as user code. *)
 let parse_directives ~filename source =
   match Syntax.lex_tokens ~filename source with
   | Error error -> schema_error error.Syntax.span error.Syntax.message
   | Ok tokens -> (
       let st = { toks = Array.of_list tokens; idx = 0; filename } in
       try
-        let rec items acc =
-          if at_kind st Syntax.Eof then Ok (List.rev acc)
+        let rec items directives clauses =
+          if at_kind st Syntax.Eof then Ok (List.rev directives, List.rev clauses)
           else
             match (peek st).Syntax.kind with
-            | Syntax.Neck -> items (parse_directive st :: acc)
-            | _ ->
-                failure_here st (peek st).Syntax.span
-                  "a schema file holds directives only (`:- ... .`); clauses are not declarations"
+            | Syntax.Neck -> items (parse_directive st :: directives) clauses
+            | _ -> (
+                try items directives (Locked_parse.parse_clause st :: clauses)
+                with Locked_parse.Locked_parse_failure (span, message) ->
+                  schema_error span
+                    (Printf.sprintf "library clause: %s" message))
         in
-        items []
+        items [] []
       with Schema_parse_failure (span, message) -> schema_error span message)
 
 (* {1 Closedness and environment} *)
@@ -414,8 +449,35 @@ let head_of_type = function
       else None
   | _ -> None
 
-let build_file ~filename:_ ~module_name (directives : raw_directive list) :
-    (schema_file, error) result =
+let rec contains_variable = function
+  | SVar _ -> true
+  | SApp (_, arguments) -> List.exists contains_variable arguments
+  | SInteger | SString | SNamed _ -> false
+
+(* EP-F1 M3: `list` takes one argument and `map` two, everywhere a
+   type is written. Returns the complaint, if any. *)
+let list_map_arity_problem = function
+  | SApp ("list", [ _ ]) | SApp ("map", [ _; _ ]) -> None
+  | SApp ("list", arguments) ->
+      Some
+        (Printf.sprintf "`list` takes exactly one type argument, found %d"
+           (List.length arguments))
+  | SApp ("map", arguments) ->
+      Some
+        (Printf.sprintf "`map` takes exactly two type arguments, found %d"
+           (List.length arguments))
+  | _ -> None
+
+let rec type_shape_problem = function
+  | (SInteger | SString | SNamed _ | SVar _) -> None
+  | SApp (_, arguments) as whole -> (
+      match list_map_arity_problem whole with
+      | Some _ as problem -> problem
+      | None ->
+          List.find_map type_shape_problem arguments)
+
+let build_file ~filename:_ ~module_name (directives : raw_directive list)
+    (clauses : Locked_parse.clause list) : (schema_file, error) result =
   let errors = ref [] in
   let record span message =
     errors := { code = "CLOG-E3100"; span; message } :: !errors
@@ -425,6 +487,7 @@ let build_file ~filename:_ ~module_name (directives : raw_directive list) :
   let predicates = Hashtbl.create 16 in
   let arguments = Hashtbl.create 32 in
   let determinisms = Hashtbl.create 16 in
+  let primitives = Hashtbl.create 16 in
   List.iter
     (fun directive ->
       match directive with
@@ -445,31 +508,55 @@ let build_file ~filename:_ ~module_name (directives : raw_directive list) :
               if not distinct then
                 record span
                   (Printf.sprintf "type parameters of `%s` must be distinct" type_head)
-              else if
-                List.exists
-                  (fun decl ->
-                    String.equal decl.type_head type_head && decl.index = index)
-                  !constructors
-              then
+              else if String.equal type_head "list" || String.equal type_head "map" then
                 record span
                   (Printf.sprintf
-                     "duplicate constructor index %d for type `%s`: a type is closed in its module and two constructors of one type cannot share an index"
-                     index type_head)
-              else if
-                List.exists
-                  (fun decl ->
-                    String.equal decl.ctor_name ctor
-                    && List.length decl.field_types = List.length fields)
-                  !constructors
-              then
-                record span
-                  (Printf.sprintf "duplicate constructor `%s/%d`" ctor
-                     (List.length fields))
+                     "`%s` is a primitive type: constructors cannot extend it" type_head)
               else
-                constructors :=
-                  { type_head; type_args; index; ctor_name = ctor;
-                    field_types = fields; span; source = module_name }
-                  :: !constructors)
+                let unbound =
+                  let bound param = List.mem param type_args in
+                  let rec free = function
+                    | SVar param when not (bound param) -> Some param
+                    | SApp (_, inner) -> List.find_map free inner
+                    | _ -> None
+                  in
+                  List.find_map free fields
+                in
+                (match unbound with
+                | Some param ->
+                    record span
+                      (Printf.sprintf
+                         "unbound type variable `%s` in the fields of `%s`: field variables come from the type's parameters"
+                         param ctor)
+                | None -> (
+                    match List.find_map type_shape_problem fields with
+                    | Some problem -> record span problem
+                    | None ->
+                        if
+                          List.exists
+                            (fun decl ->
+                              String.equal decl.type_head type_head && decl.index = index)
+                            !constructors
+                        then
+                          record span
+                            (Printf.sprintf
+                               "duplicate constructor index %d for type `%s`: a type is closed in its module and two constructors of one type cannot share an index"
+                               index type_head)
+                        else if
+                          List.exists
+                            (fun decl ->
+                              String.equal decl.ctor_name ctor
+                              && List.length decl.field_types = List.length fields)
+                            !constructors
+                        then
+                          record span
+                            (Printf.sprintf "duplicate constructor `%s/%d`" ctor
+                               (List.length fields))
+                        else
+                          constructors :=
+                            { type_head; type_args; index; ctor_name = ctor;
+                              field_types = fields; span; source = module_name }
+                            :: !constructors)))
       | Predicate { name; arity; span } ->
           if Hashtbl.mem predicates (name, arity) then
             record span
@@ -488,7 +575,15 @@ let build_file ~filename:_ ~module_name (directives : raw_directive list) :
             record span
               (Printf.sprintf "duplicate argument declaration at position %d for `%s/%d`"
                  index name arity)
-          else Hashtbl.replace arguments (name, arity, index) (typ, mode)
+          else if contains_variable typ then
+            record span
+              (Printf.sprintf
+                 "argument %d of `%s/%d` is not ground: relation argument types carry no type variables"
+                 index name arity)
+          else
+            (match type_shape_problem typ with
+            | Some problem -> record span problem
+            | None -> Hashtbl.replace arguments (name, arity, index) (typ, mode))
       | Determinism { name; arity; det; span } ->
           if not (Hashtbl.mem predicates (name, arity)) then
             record span
@@ -498,7 +593,27 @@ let build_file ~filename:_ ~module_name (directives : raw_directive list) :
             record span
               (Printf.sprintf "duplicate determinism declaration for `%s/%d`" name
                  arity)
-          else Hashtbl.replace determinisms (name, arity) det)
+          else Hashtbl.replace determinisms (name, arity) det
+      | Primitive { name; arity; builtin; span } ->
+          if not (Hashtbl.mem predicates (name, arity)) then
+            record span
+              (Printf.sprintf
+                 "primitive directive for undeclared relation `%s/%d`" name arity)
+          else if Hashtbl.mem primitives (name, arity) then
+            record span
+              (Printf.sprintf "duplicate primitive declaration for `%s/%d`" name
+                 arity)
+          else
+            (match Locked_primitive.of_string builtin with
+            | None ->
+                let known =
+                  String.concat ", "
+                    (List.map Locked_primitive.to_string Locked_primitive.all)
+                in
+                record span
+                  (Printf.sprintf "unknown builtin `%s`: the compiler knows %s"
+                     builtin known)
+            | Some builtin -> Hashtbl.replace primitives (name, arity) builtin))
     directives;
   (match !errors with
   | error :: _ -> Error error
@@ -531,19 +646,56 @@ let build_file ~filename:_ ~module_name (directives : raw_directive list) :
                   in
                   relations := (name, { rargs; rdet = det }) :: !relations))
         predicates;
+      List.iter
+        (fun (clause : Locked_parse.clause) ->
+          let name = clause.head.node.predicate.node in
+          let arity = List.length clause.head.node.arguments in
+          if not (Hashtbl.mem predicates (name, arity)) then
+            record clause.head.span
+              (Printf.sprintf
+                 "clause for undeclared relation `%s/%d`: declare it with `:- predicate/1`, `:- argument/4`, and `:- determinism/2` first"
+                 name arity)
+          else if Locked_parse.reserved_builtin_name name then
+            record clause.head.span
+              (Printf.sprintf
+                 "clause for reserved builtin `%s`: aggregates and arithmetic builtins are not library-definable"
+                 name)
+          else if
+            List.exists
+              (fun decl -> String.equal decl.ctor_name name)
+              !constructors
+          then
+            record clause.head.span
+              (Printf.sprintf
+                 "clause for schema constructor `%s`: constructors are patterns, not relations"
+                 name)
+          else if Hashtbl.mem primitives (name, arity) then
+            record clause.head.span
+              (Printf.sprintf
+                 "clause for `%s/%d`, which is declared a compiler primitive: a relation has clauses or a primitive, never both"
+                 name arity))
+        clauses;
       (match !errors with
       | error :: _ -> Error error
       | [] ->
+          let primitive_list =
+            Hashtbl.fold
+              (fun (name, _arity) builtin acc -> (name, builtin) :: acc)
+              primitives []
+            |> List.sort (fun (a, _) (b, _) -> String.compare a b)
+          in
           Ok
             { module_name;
               scalars = List.rev !scalars;
               constructors = List.rev !constructors;
-              relations = List.rev !relations })))
+              relations = List.rev !relations;
+              primitives = primitive_list;
+              clauses })))
 
 let parse_schema ~filename ~module_name source =
   match parse_directives ~filename source with
   | Error _ as error -> error
-  | Ok directives -> build_file ~filename ~module_name directives
+  | Ok (directives, clauses) -> build_file ~filename ~module_name directives clauses
 
 (* {1 Resolution} *)
 
@@ -617,11 +769,6 @@ let rec substitute subst = function
       match List.assoc_opt param subst with Some typ -> typ | None -> SVar param)
   | SApp (name, arguments) -> SApp (name, List.map (substitute subst) arguments)
   | (SInteger | SString | SNamed _) as ground -> ground
-
-let rec contains_variable = function
-  | SVar _ -> true
-  | SApp (_, arguments) -> List.exists contains_variable arguments
-  | SInteger | SString | SNamed _ -> false
 
 (* Match [decl] against the expected head type: the head names must agree and
    the declaration's parameters bind to ground types. [None] is not an error —
@@ -748,6 +895,48 @@ let flatten_type = function
   | SNamed name -> `Named name
   | SApp (name, _) -> `Named name
   | SVar param -> `Named param
+
+(* {1 Checker bridge} *)
+
+(* EP-F1 M3: the schema-signature converters, moved here from
+   [Locked_core] so the core depends on nothing. `list(T)` and `map(K,
+   V)` are structural in the checker; every other application flattens
+   to its head name. *)
+let rec ltyp_of_styp = function
+  | SInteger -> Locked_core.LInteger
+  | SString -> Locked_core.LString
+  | SNamed name -> Locked_core.LNamed name
+  | SApp ("list", [ element ]) -> Locked_core.LList (ltyp_of_styp element)
+  | SApp ("map", [ key; value ]) ->
+      Locked_core.LMap (ltyp_of_styp key, ltyp_of_styp value)
+  | SApp (name, _) -> Locked_core.LNamed name
+  | SVar param -> Locked_core.LNamed param
+
+(* The inverse on ground types: relation argument and constructor field
+   types round-trip exactly, so helper-head patterns can read the schema
+   type back from a declaration. *)
+let rec styp_of_ltyp = function
+  | Locked_core.LInteger -> SInteger
+  | Locked_core.LString -> SString
+  | Locked_core.LNamed name -> SNamed name
+  | Locked_core.LList element -> SApp ("list", [ styp_of_ltyp element ])
+  | Locked_core.LMap (key, value) -> SApp ("map", [ styp_of_ltyp key; styp_of_ltyp value ])
+
+let lmode_of_schema = function LIn -> Locked_core.LIn | LOut -> Locked_core.LOut
+
+let ldet_of_schema = function
+  | LDet -> Locked_core.LDet
+  | LSemidet -> Locked_core.LSemidet
+  | LMulti -> Locked_core.LMulti
+  | LNondet -> Locked_core.LNondet
+
+let signature_of_schema (signature : relation_sig) : Locked_core.signature =
+  { sargs =
+      List.map
+        (fun (typ, mode) -> (ltyp_of_styp typ, lmode_of_schema mode))
+        signature.rargs;
+    sdet = ldet_of_schema signature.rdet;
+  }
 
 let rec string_of_styp = function
   | SInteger -> "integer"

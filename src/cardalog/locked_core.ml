@@ -1,14 +1,22 @@
 (* EP-F1 M1 — shared foundation of the locked checker, moved out of
    [Locked_surface] so that module does not grow: errors, the checker's
-   nominal types, the variable/pinning environments, and the
-   schema-signature converters. [Locked_heads] and [Locked_surface] both
-   build on this. *)
+   nominal types, and the variable/pinning environments. [Locked_heads],
+   [Locked_schema], and [Locked_surface] all build on this; it depends on
+   nothing, so the schema bridge can live in [Locked_schema]. *)
 
 module StringSet = Set.Make (String)
 
 type lmode = LIn | LOut
 type ldet = LDet | LSemidet | LMulti | LNondet
-type ltyp = LInteger | LString | LNamed of string
+
+(* EP-F1 M3: `list(T)` and `map(K, V)` are structural types. Every other
+   type application flattens to its head name (as before). *)
+type ltyp =
+  | LInteger
+  | LString
+  | LNamed of string
+  | LList of ltyp
+  | LMap of ltyp * ltyp
 
 type error_kind = [ `Parse | `Checked ]
 
@@ -26,47 +34,32 @@ let string_of_error = format_error
 
 let err ?(kind : error_kind = `Checked) code span message = { code; span; message; kind }
 
-let string_of_ltyp = function
+let rec string_of_ltyp = function
   | LInteger -> "integer"
   | LString -> "string"
   | LNamed name -> name
+  | LList element -> Printf.sprintf "list(%s)" (string_of_ltyp element)
+  | LMap (key, value) ->
+      Printf.sprintf "map(%s, %s)" (string_of_ltyp key) (string_of_ltyp value)
 
 let string_of_lmode = function LIn -> "in" | LOut -> "out"
 
-let ltyp_equal left right =
+let rec ltyp_equal left right =
   match (left, right) with
   | LInteger, LInteger | LString, LString -> true
   | LNamed a, LNamed b -> String.equal a b
+  | LList a, LList b -> ltyp_equal a b
+  | LMap (a_key, a_value), LMap (b_key, b_value) ->
+      ltyp_equal a_key b_key && ltyp_equal a_value b_value
   | _ -> false
 
 let named name = LNamed name
 
 type signature = { sargs : (ltyp * lmode) list; sdet : ldet }
 
-let ltyp_of_flattened = function
-  | `Integer -> LInteger
-  | `String -> LString
-  | `Named name -> LNamed name
-
-let ltyp_of_styp styp = ltyp_of_flattened (Locked_schema.flatten_type styp)
-
-let lmode_of_schema = function
-  | Locked_schema.LIn -> LIn
-  | Locked_schema.LOut -> LOut
-
-let ldet_of_schema = function
-  | Locked_schema.LDet -> LDet
-  | Locked_schema.LSemidet -> LSemidet
-  | Locked_schema.LMulti -> LMulti
-  | Locked_schema.LNondet -> LNondet
-
-let signature_of_schema (signature : Locked_schema.relation_sig) : signature =
-  { sargs =
-      List.map
-        (fun (typ, mode) -> (ltyp_of_styp typ, lmode_of_schema mode))
-        signature.Locked_schema.rargs;
-    sdet = ldet_of_schema signature.Locked_schema.rdet;
-  }
+(* EP-F1 M3: the schema-signature converters lived here; they moved to
+   [Locked_schema] with the type bridge, so this module depends on
+   nothing and [Locked_schema] can use the shared clause parser. *)
 
 let is_lower_name s =
   let length = String.length s in

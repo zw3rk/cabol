@@ -56,71 +56,27 @@ let indicator_string { iname; iarity; _ } = Printf.sprintf "%s/%d" iname iarity
 
 
 
-let point_line_column (span : Syntax.span) =
-  (span.Syntax.start_pos.Syntax.line, span.Syntax.start_pos.Syntax.column)
-
 (* {1 Token-level parser for the locked module surface} *)
 
-type pstate = {
+(* EP-F1 M3: the clause grammar moved to [Locked_parse], shared with the
+   library files. The cursor and the clause AST stay available here under
+   their old names; [parse] still converts the failure into CLOG-LC2-E-PARSE. *)
+type pstate = Locked_parse.pstate = {
   toks : Syntax.token array;
   mutable idx : int;
   filename : string;
 }
 
-let peek st = st.toks.(st.idx)
+let peek = Locked_parse.peek
+let advance = Locked_parse.advance
+let at = Locked_parse.at
 
-let advance st =
-  let tok = st.toks.(st.idx) in
-  if st.idx < Array.length st.toks - 1 then st.idx <- st.idx + 1;
-  tok
+exception Locked_parse_failure = Locked_parse.Locked_parse_failure
 
-let at st (kind : Syntax.token_kind) =
-  let open Syntax in
-  match (peek st).kind, kind with
-  | Ident a, Ident b -> String.equal a b
-  | Integer_token a, Integer_token b -> String.equal a b
-  | Quoted_atom a, Quoted_atom b -> String.equal a b
-  | a, b -> a = b
-
-let token_description (tok : Syntax.token) =
-  let open Syntax in
-  match tok.kind with
-  | Ident s -> Printf.sprintf "identifier `%s`" s
-  | Integer_token s -> Printf.sprintf "integer `%s`" s
-  | String_token _ -> "string literal"
-  | Quoted_atom s -> Printf.sprintf "quoted atom `%s`" s
-  | Left_bracket -> "`[`"
-  | Right_bracket -> "`]`"
-  | Slash -> "`/`"
-  | Greater -> "`>`"
-  | Left_paren -> "`(`"
-  | Right_paren -> "`)`"
-  | Comma -> "`,`"
-  | Dot -> "`.`"
-  | Neck -> "`:-`"
-  | Query_mark -> "`?-`"
-  | Colon -> "`:`"
-  | Double_colon -> "`::`"
-  | Question -> "`?`"
-  | Greater_equal_token -> "`>=`"
-  | Less_equal_token -> "`<=`"
-  | Eof -> "end of input"
-
-(* Local parse-shape exception for the locked reader; [parse] converts it
-   into the route's CLOG-LC2-E-PARSE envelope. *)
-exception Locked_parse_failure of Syntax.span * string
-
-let failure st (span : Syntax.span) message =
-  let line, column = point_line_column span in
-  Locked_parse_failure (Syntax.point_span st.filename line column, message)
-
-let expect_kind st (kind : Syntax.token_kind) description =
-  if at st kind then advance st
-  else
-    raise
-      (failure st (peek st).span
-         (Printf.sprintf "expected %s, found %s" description
-            (token_description (peek st))))
+let failure = Locked_parse.failure
+let expect_kind = Locked_parse.expect_kind
+let parse_term = Locked_parse.parse_term
+let reserved_builtin_name = Locked_parse.reserved_builtin_name
 
 let parse_indicator st =
   let open Syntax in
@@ -202,21 +158,18 @@ type directive =
     }
   | D_determinism of { relation : indicator; det : ldet; span : Syntax.span }
 
-type comparison_goal = {
+type comparison_goal = Locked_parse.comparison_goal = {
   left : Syntax.term Syntax.located;
   operator : Syntax.span;
   op : [ `Ge | `Gt | `Le ];
   right : Syntax.term Syntax.located;
 }
 
-(* L2a (residual-closure 2026-10-05) — the CLG-11 bounded aggregates land on
-   the check route: `count(Rel(args), Total)` and
-   `sum(Rel(args), Value, Total)`. The counted target is a plain relation
-   call; the result (and the sum's value selector) are variables governed by
-   the aggregate mode law in [check_aggregate]. *)
-type aggregate_kind = ACount | ASum
+type aggregate_kind = Locked_parse.aggregate_kind =
+  | ACount
+  | ASum
 
-type aggregate_goal = {
+type aggregate_goal = Locked_parse.aggregate_goal = {
   aggregate_kind : aggregate_kind;
   aggregate_name_span : Syntax.span;
   inner : Syntax.atom Syntax.located;
@@ -225,12 +178,12 @@ type aggregate_goal = {
   span : Syntax.span;
 }
 
-type goal =
+type goal = Locked_parse.goal =
   | G_call of Syntax.atom Syntax.located
   | G_compare of comparison_goal
   | G_aggregate of aggregate_goal
 
-type clause = {
+type clause = Locked_parse.clause = {
   head : Syntax.atom Syntax.located;
   body : goal list;
   span : Syntax.span;
@@ -245,58 +198,6 @@ type item = {
   clause : clause option;
   span : Syntax.span;
 }
-
-let rec parse_term st =
-  let open Syntax in
-  match (peek st).kind with
-  | Integer_token text ->
-      let tok = advance st in
-      let value =
-        try Z.of_string text
-        with _ -> raise (failure st tok.span (Printf.sprintf "invalid integer term `%s`" text))
-      in
-      { node = Integer_literal value; span = tok.span }
-  | String_token value ->
-      let tok = advance st in
-      { node = String_literal value; span = tok.span }
-  | Quoted_atom value ->
-      let tok = advance st in
-      { node = Atom value; span = tok.span }
-  | Ident name when is_lower_name name ->
-      let name_tok = advance st in
-      if at st Left_paren then (
-        ignore (advance st);
-        let arguments = parse_term_arguments st in
-        let close = expect_kind st Right_paren "`)` closing the compound term" in
-        {
-          node = Compound { name = { node = name; span = name_tok.span }; arguments };
-          span = { start_pos = name_tok.span.start_pos; end_pos = close.span.end_pos };
-        })
-      else { node = Atom name; span = name_tok.span }
-  | Ident name when is_variable_name name ->
-      let tok = advance st in
-      { node = Variable name; span = tok.span }
-  | _ ->
-      let tok = peek st in
-      raise
-        (failure st tok.span
-           (Printf.sprintf
-              "invalid term: expected a lower-case atom, variable, integer, string, or compound term; found %s"
-              (token_description tok)))
-
-and parse_term_arguments st =
-  let open Syntax in
-  if at st Right_paren then []
-  else
-    let rec more acc =
-      let term = parse_term st in
-      if at st Comma then (
-        ignore (advance st);
-        if at st Right_paren then raise (failure st (peek st).span "expected a term after `,`");
-        more (term :: acc))
-      else List.rev (term :: acc)
-    in
-    more []
 
 let parse_directive st ~name ~name_span ~start_span =
   let open Syntax in
@@ -430,201 +331,6 @@ let parse_directive st ~name ~name_span ~start_span =
               "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, and determinism/2"
               other))
 
-let parse_atom_head st =
-  let open Syntax in
-  let name_tok = peek st in
-  let name =
-    match name_tok.kind with
-    | Ident value when is_lower_name value -> value
-    | _ -> raise (failure st name_tok.span "expected a lower_snake_case predicate name")
-  in
-  ignore (advance st);
-  if at st Left_paren then (
-    ignore (advance st);
-    let arguments = parse_term_arguments st in
-    let close = expect_kind st Right_paren "`)` closing the clause head" in
-    {
-      node =
-        {
-          predicate = { node = name; span = name_tok.span };
-          arguments;
-        };
-      span = { start_pos = name_tok.span.start_pos; end_pos = close.span.end_pos };
-    })
-  else
-    {
-      node = { predicate = { node = name; span = name_tok.span }; arguments = [] };
-      span = name_tok.span;
-    }
-
-let is_comparison_operator (kind : Syntax.token_kind) =
-  let open Syntax in
-  match kind with
-  | Greater_equal_token | Greater | Less_equal_token -> true
-  | _ -> false
-
-(* L2a: the reserved aggregate/arithmetic builtin names. They carry their
-   built-in meaning in goal position and may not be counted over, summed
-   over, or defined by user clauses (CLG-11; the M-L reserved-name law). *)
-let reserved_builtin_name name =
-  match name with "count" | "sum" | "mul" | "div" | "mod" -> true | _ -> false
-
-let aggregate_kind_of_name = function
-  | "count" -> Some ACount
-  | "sum" -> Some ASum
-  | _ -> None
-
-(* L2a: parse `count(Rel(args), Total)` / `sum(Rel(args), Value, Total)`.
-   The counted target must be a plain relation call; the reserved builtins
-   refuse as targets (no aggregate over an aggregate), and the result must
-   be a variable token (the mode law itself is checked, not parsed). *)
-let parse_aggregate_goal st =
-  let open Syntax in
-  let builtin_tok = peek st in
-  let builtin =
-    match builtin_tok.kind with
-    | Ident name -> name
-    | _ -> assert false
-  (* parse_goal only dispatches here for count/sum followed by `(` *)
-  in
-  ignore (advance st);
-  ignore (expect_kind st Left_paren (Printf.sprintf "`(` after the aggregate builtin `%s`" builtin));
-  let inner_tok = peek st in
-  let inner_call_follows =
-    match
-      (if st.idx + 1 < Array.length st.toks then Some st.toks.(st.idx + 1).kind else None)
-    with
-    | Some Left_paren -> true
-    | _ -> false
-  in
-  let inner =
-    match inner_tok.kind with
-    | Ident inner_name when reserved_builtin_name inner_name ->
-        raise
-          (failure st inner_tok.span
-             (Printf.sprintf
-                "aggregate over the reserved builtin `%s` is not a bounded enumeration (CLG-11: count/2 and sum/3 run over finite helper relations)"
-                inner_name))
-    | Ident _ when inner_call_follows -> parse_atom_head st
-    | _ ->
-        raise
-          (failure st inner_tok.span
-             "the aggregate target must be a relation call, e.g. `count(helper(_), Total)`")
-  in
-  ignore
-    (expect_kind st Comma (Printf.sprintf "`,` after the aggregate target of `%s`" builtin));
-  let parse_result () =
-    let tok = peek st in
-    match tok.kind with
-    | Ident value when is_variable_name value ->
-        ignore (advance st);
-        { node = Variable value; span = tok.span }
-    | _ ->
-        raise
-          (failure st tok.span
-             (Printf.sprintf "the result of `%s` must be a variable (CLG-11)" builtin))
-  in
-  let value, result =
-    match builtin with
-    | "count" -> (None, parse_result ())
-    | "sum" ->
-        let value = parse_term st in
-        ignore (expect_kind st Comma "`,` after the sum value selector");
-        (Some value, parse_result ())
-    | _ -> assert false
-  in
-  let close = expect_kind st Right_paren (Printf.sprintf "`)` closing the `%s` aggregate" builtin) in
-  G_aggregate
-    { aggregate_kind = (match aggregate_kind_of_name builtin with Some kind -> kind | None -> assert false);
-      aggregate_name_span = builtin_tok.span;
-      inner;
-      value;
-      result;
-      span =
-        { start_pos = builtin_tok.span.start_pos; end_pos = close.span.end_pos };
-    }
-
-let parse_goal st =
-  let open Syntax in
-  let start = peek st in
-  let call_follows =
-    match
-      (if st.idx + 1 < Array.length st.toks then Some st.toks.(st.idx + 1).kind else None)
-    with
-    | Some Left_paren -> true
-    | _ -> false
-  in
-  let refuse_here message =
-    let line, column = point_line_column start.span in
-    raise
-      (Locked_parse_failure (Syntax.point_span st.filename line column, message))
-  in
-  match start.kind with
-  | Ident "not" ->
-      ignore (advance st);
-      refuse_here
-        "negation (`not/1`) is not part of the locked module surface; a leg that cannot be stated fails closed as a clause head no admissible context matches (CLG-15, CLG-17)"
-  | Ident ("count" | "sum") when call_follows ->
-      (* L2a: the CLG-11 bounded aggregates land on the check route. *)
-      parse_aggregate_goal st
-  | Ident ("mul" | "div" | "mod") when call_follows ->
-      ignore (advance st);
-      refuse_here
-        (Printf.sprintf
-           "arithmetic evaluation `%s` is not accepted on the locked module surface (pending-route typed-route form; CLG-15)"
-           (match start.kind with Ident value -> value | _ -> "?"))
-  | Ident _ when call_follows ->
-      let atom = parse_atom_head st in
-      if is_comparison_operator (peek st).kind then
-        let line, column = point_line_column atom.span in
-        raise
-          (Locked_parse_failure
-             ( Syntax.point_span st.filename line column,
-               "locked-surface comparisons take variable or integer operands; bind the compound term's field to a head variable first (CLG-04)" ))
-      else G_call atom
-  | _ -> (
-      let left = parse_term st in
-      match left.node with
-      | Variable _ | Integer_literal _ ->
-          let operator_tok = peek st in
-          if not (is_comparison_operator operator_tok.kind) then
-            raise
-              (failure st operator_tok.span
-                 (Printf.sprintf "expected a comparison operator (`>=`, `>`, or `<=`), found %s"
-                    (token_description operator_tok)));
-          ignore (advance st);
-          let op =
-            match operator_tok.kind with
-            | Syntax.Greater_equal_token -> `Ge
-            | Syntax.Greater -> `Gt
-            | Syntax.Less_equal_token -> `Le
-            | _ -> assert false
-          in
-          let right = parse_term st in
-          (match right.node with
-           | Variable _ | Integer_literal _ ->
-               G_compare { left; operator = operator_tok.span; op; right }
-           | _ ->
-               raise
-                 (failure st right.span
-                    "locked-surface comparisons take variable or integer operands"))
-      | _ ->
-          raise
-            (failure st left.span
-               "locked-surface goals are relation calls or variable/integer comparisons; found a compound term in operand position"))
-
-let parse_goals st =
-  let open Syntax in
-  let rec more acc =
-    let goal = parse_goal st in
-    if at st Comma then (
-      ignore (advance st);
-      if at st Dot then raise (failure st (peek st).span "expected a goal after `,`");
-      more (goal :: acc))
-    else List.rev (goal :: acc)
-  in
-  more []
-
 let parse_item st =
   let open Syntax in
   if at st Neck then (
@@ -645,18 +351,8 @@ let parse_item st =
       span = { start_pos = neck.span.start_pos; end_pos = dot.span.end_pos };
     })
   else
-    let head = parse_atom_head st in
-    let whole close = { start_pos = head.span.start_pos; end_pos = close.span.end_pos } in
-    if at st Dot then
-      let dot = advance st in
-      { directive = None; clause = Some { head; body = []; span = whole dot }; span = whole dot }
-    else if at st Neck then (
-      ignore (advance st);
-      if at st Dot then raise (failure st (peek st).span "expected a goal after `:-`");
-      let body = parse_goals st in
-      let dot = expect_kind st Dot "`.` closing the clause" in
-      { directive = None; clause = Some { head; body; span = whole dot }; span = whole dot })
-    else raise (failure st (peek st).span "expected `.` for a fact or `:-` for a rule")
+    let clause = Locked_parse.parse_clause st in
+    { directive = None; clause = Some clause; span = clause.span }
 
 type module_program = { items : item list }
 
@@ -753,7 +449,7 @@ type check_state = {
 let imported_signature (st : check_state) name =
   match Locked_schema.find_relation st.schema_env name with
   | None -> None
-  | Some signature -> Some (signature_of_schema signature)
+  | Some signature -> Some (Locked_schema.signature_of_schema signature)
 
 (* A declared schema constructor (any arity), or the `pkh/1` typed
    constant (LD-D4): head/fact patterns, never callable or declarable. *)

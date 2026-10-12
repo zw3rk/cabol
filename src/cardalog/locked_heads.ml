@@ -114,7 +114,7 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
       if String.equal name "_" then Ok Locked_typed.P_ignore
       else (
         env.bound <- StringSet.add name env.bound;
-        let typ = ltyp_of_styp expected in
+        let typ = Locked_schema.ltyp_of_styp expected in
         let* () = pin_variable schema env name typ term.span in
         Ok (Locked_typed.P_var { name; typ = Some typ; span = term.span }))
   | Integer_literal value -> (
@@ -195,7 +195,7 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
     match field.node with
     | Variable "_" -> Ok Locked_typed.P_ignore
     | Variable name ->
-        let typ = ltyp_of_styp expected in
+        let typ = Locked_schema.ltyp_of_styp expected in
         let* () = bind_position name typ field.span in
         Ok (Locked_typed.P_var { name; typ = Some typ; span = field.span })
     | _ ->
@@ -210,7 +210,7 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
     match datum_option.node with
     | Variable "_" -> Ok Locked_typed.P_ignore
     | Variable value ->
-        let typ = ltyp_of_styp (Locked_schema.SApp ("maybe", [ element ])) in
+        let typ = Locked_schema.ltyp_of_styp (Locked_schema.SApp ("maybe", [ element ])) in
         let* () = bind_position value typ datum_option.span in
         Ok (Locked_typed.P_var { name = value; typ = Some typ; span = datum_option.span })
     | Atom "nothing" -> (
@@ -276,7 +276,7 @@ let walk_entry_context ~(schema_env : Locked_schema.env) ~(schema : Locked_core.
     match purpose.node with
     | Variable "_" -> Ok (Locked_schema.Purpose_any, Locked_typed.P_ignore)
     | Variable value ->
-        let typ = ltyp_of_styp script_info_ty in
+        let typ = Locked_schema.ltyp_of_styp script_info_ty in
         let* () = bind_position value typ purpose.span in
         Ok
           ( Locked_schema.Purpose_any,

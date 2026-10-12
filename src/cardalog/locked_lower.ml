@@ -63,6 +63,8 @@ let bind_name bound name term rep =
 let rep_of_typ (env : Locked_schema.env) = function
   | Locked_core.LInteger -> RInt
   | Locked_core.LString -> RBytes
+  (* EP-F1 M3: lists and maps are Data on chain. *)
+  | Locked_core.LList _ | Locked_core.LMap _ -> RData
   | Locked_core.LNamed name -> (
       match Locked_schema.find_scalar env name with
       | Some Locked_schema.Scalar_bytes -> RBytes
