@@ -2,14 +2,91 @@
 
 lane: R4P2C (RESIDUAL-CLOSURE 2026-10-05, stage R4-P2)
 worktree: `/Users/angerman/Projects/zw3rk/cabol-r4p2c-res01`, branch
-`family/r4p2c-res01`, base `483e2800d` (controller HEAD at dispatch), lane
-HEAD `04caa6dd2` (3 lane commits: `bbdbfac60` v1
-sharpening batch, `17186a935` SS1 derivation correction + 35 further rows,
-`04caa6dd2` report + dispositions).
+`family/r4p2c-res01`, base `483e2800d` (controller HEAD at dispatch),
+round-1 lane HEAD `0ede801f0` (3 round-1 commits: `bbdbfac60` v1
+sharpening batch, `17186a935` SS1 derivation correction + 35 further
+rows, `0ede801f0` report + dispositions; CORRECTION at review: the
+round-1 text recorded lane HEAD `04caa6dd2` — a pre-amend hash
+invalidated when the report commit was amended to insert it; the
+amended report commit is `0ede801f0`). Two R2 fix-round commits sit on
+top: `8a73204cd` corpus corrections + this report commit.
 binding design: `…/R4-parameterization-design/DESIGN-REVIEW.md` SS1 method
 + SS4 R4-P2 mandate; work order `work-orders/WO-R4P2C.md`; common laws
 `work-orders/COMMON-LAWS.md`; landed law SUB-PARAM-1 (STYLE-GUIDE.md:2129)
 + CBL-41 (sections/cabol.md, R4P1C proposal applied).
+
+R2 fix round (2026-10-13, responder to the REVISE review at
+`lode/critical-review/residual-closure-r4/r4p2c/REVIEW.md`, corpus fix
+commit `8a73204cd`, this report commit): the review's findings 1–3 were
+all real and are fixed; the round-1 text below is kept as history, with
+the corrections named here.
+
+- **Finding 1 (HIGH) — the CU-045 clause was substantively wrong.** The
+  round-1 clause sanctioned WS-POOL-HASH — the pool address's OWN script
+  hash (artifact `.cabol:105-106`; the censuses' key at :79) — as sidecar
+  "external configuration": barred by SUB-PARAM-1/CBL-41 under BOTH
+  readings of the disclosed §5.4 ambiguity, contradicting the artifact
+  and this report's own "mixed" table row. FIXED (commit `8a73204cd`):
+  the clause is rewritten to the CU-044/CU-212 pattern — the NFT/LP/Admin
+  asset identities (other policies' policy ids and token names; live
+  consumers `.cabol:388-530`) named as the served external-config
+  component; WS-POOL-HASH named as the own-identity (FAM-2) residual
+  (SUB-PARAM-1 forbids the channel standing in for owning-policy
+  identity; hash-after-apply fixpoint; no self-hash binding); the seven
+  deliberately-undeclared parameters unchanged (dead consumers = the
+  recorded gaps). The review's mechanical count of the delivered clauses
+  (36 external / 10 mixed vs the report's 35/11) is thereby closed: the
+  delivered set is now exactly the round-1 table's claimed taxonomy
+  (35 external / 16 own-identity / 11 mixed / 2 shape / 1 dead / 1
+  machinery for the 66 round-1 rows), with CU-045 mixed as the table
+  always said. CU-045's VERIFICATION.md gained the dated correction line
+  under the keyed provenance heading.
+- **Finding 2 (MEDIUM) — two gated (a) bullets had no recorded outcome.**
+  CU-214#6 ("govActionId parameter is undeclared…; expiry/ownerPkh are
+  disclosed deployment placeholders…") and CU-207#9
+  ("ACCESS_TOKEN_SYMBOL/FAUCET_TOKEN_SYMBOL … rendered as unreferenced
+  PIC X(28) VALUE SPACES parameters (CBL-30 disclosed-placeholder)") are
+  gated, sub-shape (a), placeholder-home under the published method, but
+  sat in NEITHER the 66 derived rows NOR the 41 itemized exclusions —
+  the "every remaining (a) bullet was read and classified" claim was
+  incomplete at the margin. FIXED (commit `8a73204cd`): both derived,
+  with keyed provenance lines added to their VERIFICATION.md:
+  - `CU-214-reward-governance-votes` (1 row) — mixed:
+    WS-EXPIRY/WS-OWNER-PKH are served external configuration (a
+    deployment deadline + the reward owner's payment key hash; live
+    consumers `.cabol:267/:277`); govActionId is the dead-consumer
+    residual (undeclared; its only consumer is the gapped vote lookup —
+    the recorded gaps, not the parameter channel).
+  - `CU-207-gimbalabs-helios-faucet` (1 row) — dead-consumer residual:
+    WS-ACCESS-TOKEN-SYMBOL/WS-FAUCET-TOKEN-SYMBOL declared `.cabol:84-85`,
+    unreferenced; their only consumers are the recorded SPV
+    value-lookup gap legs (the CU-031 wallet_script_hash class).
+  **Corrected derivation of record: 68 rows / 65 units** (was 66/63) —
+  35 external-config, 16 own-identity, 12 mixed (11 own-identity-mixed +
+  CU-214's served+dead mix), 2 shape, 2 dead-consumer, 1 machinery —
+  plus **39 excluded bullets with recorded reasons** (was 41; the two
+  bullets move from unrecorded to derived). 68 + 39 = the same 107 (a)
+  bullets. The round-1 §1 counts and table stay as history; this section
+  is the corrected partition.
+- **Finding 3 (LOW) — stale self-HEAD.** The round-1 header cited lane
+  HEAD `04caa6dd2`, a pre-amend hash (the report commit was first created
+  with "(this commit)" in that line, then amended to insert the hash,
+  invalidating it; content delta to `0ede801f0`: exactly the 2 header
+  lines). FIXED in the header above — the round-1 lane record now cites
+  `0ede801f0` with the cause named, and the fix-round commits are
+  enumerated without citing a hash the report commit cannot know of
+  itself.
+
+Fix-round gates (run this session at the fix tree; the only later change
+is this report file, which no gate reads): build exit 0; route sweep
+cabol HOLD 154 / IMPROVE 0 / REGRESS 0; the five fixture pins
+byte-identical to §GATE RESULTS; docs-only diff of commit `8a73204cd` =
+exactly 6 files (3 × LIMITATIONS.md + 3 × VERIFICATION.md), zero
+`.cabol/.pascard/.abas/.karda/.clog` bytes, zero `src/`/`test/`/ledger
+files; the three LIMITATIONS lines are verbatim-original + appended/
+rewritten R4-P2 clause inside the `## cabol` sections only, the three
+VERIFICATION diffs are pure appends under the keyed heading; dispositions
+stay `[]` (contract-valid; nothing flippable changed).
 
 ## 0. Summary
 
