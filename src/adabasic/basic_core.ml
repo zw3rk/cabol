@@ -118,6 +118,7 @@ type purpose =
   | Rewarding
   | Voting
   | Proposing
+  | Any
 
 type target = PlutusV3
 
@@ -415,7 +416,7 @@ and case = {
 
 type validator = {
   name : string;
-  purpose : purpose;
+  purpose : purpose option;
   parameters : binding list;
   context : string option;
   body : statement list;
@@ -455,5 +456,6 @@ let purpose_name = function
   | Rewarding -> "REWARDING"
   | Voting -> "VOTING"
   | Proposing -> "PROPOSING"
+  | Any -> "ANY"
 
 let binding_name (binding : binding) = binding.declared_name

@@ -925,3 +925,12 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (modules test_qr_route_landing)
  (libraries cabol.adabasic cabol.backend zarith ounit2)
  (deps ../../src/adabasic/adabasic_main.exe))
+
+; EP-ADABASIC M1: the purpose is a checked property.
+(test
+ (name test_ep_m1_purpose)
+ (modules test_ep_m1_purpose ep_purpose_context)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 zarith)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../examples/adabasic/always_accept.abas))

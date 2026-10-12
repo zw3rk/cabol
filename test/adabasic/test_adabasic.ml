@@ -7017,13 +7017,15 @@ let a3a_assert_parse_error ~label ~filename ~code source =
     filename error.span.start.filename
 
 let a3a_purpose_shape = function
-  | Syntax_ast.Spending -> "SPENDING"
-  | Syntax_ast.Minting -> "MINTING"
-  | Syntax_ast.Certifying -> "CERTIFYING"
-  | Syntax_ast.Rewarding -> "REWARDING"
-  | Syntax_ast.Voting -> "VOTING"
-  | Syntax_ast.Proposing -> "PROPOSING"
-  | Syntax_ast.Unsupported_purpose identifier ->
+  | None -> "NONE"
+  | Some Syntax_ast.Spending -> "SPENDING"
+  | Some Syntax_ast.Minting -> "MINTING"
+  | Some Syntax_ast.Certifying -> "CERTIFYING"
+  | Some Syntax_ast.Rewarding -> "REWARDING"
+  | Some Syntax_ast.Voting -> "VOTING"
+  | Some Syntax_ast.Proposing -> "PROPOSING"
+  | Some Syntax_ast.Any -> "ANY"
+  | Some (Syntax_ast.Unsupported_purpose identifier) ->
       "UNSUPPORTED:" ^ identifier.spelling
 
 let a3a_syntax_shape (program : Syntax_ast.program) =
@@ -7209,7 +7211,11 @@ and a3a_core_statements_shape statements =
 
 let a3a_core_shape (contract : Basic_core.contract) =
   let validator_shape (validator : Basic_core.validator) =
-    validator.name ^ ":" ^ Basic_core.purpose_name validator.purpose ^ ":"
+    validator.name ^ ":"
+    ^ (match validator.purpose with
+      | None -> "NONE"
+      | Some purpose -> Basic_core.purpose_name purpose)
+    ^ ":"
     ^ String.concat ","
         (List.map
            (fun binding -> a3a_binding_shape binding)
@@ -8268,13 +8274,15 @@ let a3c_literal_shape = function
       "CONSTRUCTOR(" ^ identifier.spelling ^ ")"
 
 let a3c_purpose_shape = function
-  | Syntax_ast.Spending -> "SPENDING"
-  | Syntax_ast.Minting -> "MINTING"
-  | Syntax_ast.Certifying -> "CERTIFYING"
-  | Syntax_ast.Rewarding -> "REWARDING"
-  | Syntax_ast.Voting -> "VOTING"
-  | Syntax_ast.Proposing -> "PROPOSING"
-  | Syntax_ast.Unsupported_purpose identifier ->
+  | None -> "NONE"
+  | Some Syntax_ast.Spending -> "SPENDING"
+  | Some Syntax_ast.Minting -> "MINTING"
+  | Some Syntax_ast.Certifying -> "CERTIFYING"
+  | Some Syntax_ast.Rewarding -> "REWARDING"
+  | Some Syntax_ast.Voting -> "VOTING"
+  | Some Syntax_ast.Proposing -> "PROPOSING"
+  | Some Syntax_ast.Any -> "ANY"
+  | Some (Syntax_ast.Unsupported_purpose identifier) ->
       "UNSUPPORTED(" ^ identifier.spelling ^ ")"
 
 let rec a3c_block_shape (block : Syntax_ast.block) =

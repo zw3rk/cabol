@@ -111,13 +111,15 @@ let route_source ~filename source =
       probe 1 physical_lines)
 
 let located_purpose = function
-  | Syntax_ast.Spending -> "SPENDING"
-  | Syntax_ast.Minting -> "MINTING"
-  | Syntax_ast.Certifying -> "CERTIFYING"
-  | Syntax_ast.Rewarding -> "REWARDING"
-  | Syntax_ast.Voting -> "VOTING"
-  | Syntax_ast.Proposing -> "PROPOSING"
-  | Syntax_ast.Unsupported_purpose identifier -> identifier.spelling
+  | None -> "NONE"
+  | Some Syntax_ast.Spending -> "SPENDING"
+  | Some Syntax_ast.Minting -> "MINTING"
+  | Some Syntax_ast.Certifying -> "CERTIFYING"
+  | Some Syntax_ast.Rewarding -> "REWARDING"
+  | Some Syntax_ast.Voting -> "VOTING"
+  | Some Syntax_ast.Proposing -> "PROPOSING"
+  | Some Syntax_ast.Any -> "ANY"
+  | Some (Syntax_ast.Unsupported_purpose identifier) -> identifier.spelling
 
 let located_target (program : Syntax_ast.program) =
   match program.target with
@@ -1011,10 +1013,13 @@ let compile_structural_validator ~output_file ~filename source
     | [] -> e2401_outcome ~span:validator.span
   in
   match validator.purpose with
-  | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
-  | Core.Proposing ->
+  | Some
+      ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+      | Core.Proposing ) ->
       e2402_outcome ~span:validator.span
-  | Core.Spending -> (
+  | Some Core.Any | None ->
+      e2401_outcome ~span:validator.span
+  | Some Core.Spending -> (
       match parameterized_structural_plan validator with
       | Some plan ->
           compile_parameterized_structural ~output_file ~filename ~source
@@ -1491,6 +1496,18 @@ let compile_checked_contract ~output_file ~filename source
       in
       e2401_outcome ~span:primary
   | [ validator ] -> (
+      (* EP-ADABASIC M1: R1 validators (no purpose) lower through the
+         pure route, which ignores the context argument. R2 (ANY) has
+         no lowering yet (M2 wires it); it is honestly E2401. *)
+      match Basic_pure_cps.try_compile ~output_file ~filename ~source contract
+              validator with
+      | Basic_pure_cps.Compiled outcome -> outcome
+      | Basic_pure_cps.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_pure_cps.Not_applicable -> (
+      match validator.Core.purpose with
+      | Some Core.Any -> e2401_outcome ~span:validator.span
+      | _ -> (
       match
         Basic_core_residual.try_compile ~output_file ~filename ~source contract
           validator
@@ -1597,10 +1614,13 @@ let compile_checked_contract ~output_file ~filename source
          ACCEPT and CONTEXT minting with no mint REQUIRE) stay ABAS-E2402.
          Spending empty ACCEPT stays the structural route below. *)
       match validator.purpose with
-      | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
-      | Core.Proposing ->
+      | Some
+          ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+          | Core.Proposing ) ->
           e2402_outcome ~span:validator.span
-      | Core.Spending -> (
+      (* EP-ADABASIC M1: R1/R2 never reach here (dispatched above). *)
+      | Some Core.Any | None -> e2401_outcome ~span:validator.span
+      | Some Core.Spending -> (
           match validator.context with
           | Some _ -> (
               match
@@ -1611,7 +1631,7 @@ let compile_checked_contract ~output_file ~filename source
               | Error error -> context_lowering_outcome error)
           | None ->
               compile_structural_validator ~output_file ~filename source
-                contract validator)))
+                contract validator)))))
 
 let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"

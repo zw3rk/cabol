@@ -32,12 +32,15 @@ let fragment_result span result =
     result
 
 let guard_purpose = function
-  | Core.Spending -> Fragment.Guard_spending
-  | Core.Minting -> Fragment.Guard_minting
-  | Core.Certifying -> Fragment.Guard_certifying
-  | Core.Rewarding -> Fragment.Guard_rewarding
-  | Core.Voting -> Fragment.Guard_voting
-  | Core.Proposing -> Fragment.Guard_proposing
+  | Some Core.Spending -> Fragment.Guard_spending
+  | Some Core.Minting -> Fragment.Guard_minting
+  | Some Core.Certifying -> Fragment.Guard_certifying
+  | Some Core.Rewarding -> Fragment.Guard_rewarding
+  | Some Core.Voting -> Fragment.Guard_voting
+  | Some Core.Proposing -> Fragment.Guard_proposing
+  (* EP-ADABASIC M1: R1/R2 validators never reach this lowering. *)
+  | None | Some Core.Any ->
+      invalid_arg "basic_context_residual: R1/R2 has no guard purpose"
 
 let datum_element typ =
   match typ with
@@ -415,7 +418,7 @@ let lower_validator operands (contract : Core.contract) (validator : Core.valida
   if validator.context = None then
     error_at validator.span malformed_core
       "Basic_context_residual requires a CONTEXT validator"
-  else if validator.purpose <> Core.Spending then
+  else if validator.purpose <> Some Core.Spending then
     error_at validator.span malformed_core
       "Basic_context_residual currently supports SPENDING CONTEXT validators"
   else

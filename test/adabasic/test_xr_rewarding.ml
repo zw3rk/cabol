@@ -261,7 +261,7 @@ let test_parse_positive _ =
       | [ validator ] -> (
           (* The purpose line fixed the purpose and the context name. *)
           match validator.Ast.purpose with
-          | Ast.Rewarding -> (
+          | Some Ast.Rewarding -> (
               match validator.Ast.context with
               | Some ctx -> assert_equal ~printer:(fun s -> s) "Ctx" ctx.spelling
               | None -> assert_failure "expected the REWARDING CONTEXT name")
@@ -537,7 +537,7 @@ let test_parse_diagnostics _ =
       | Ok program -> (
           match program.validators with
           | [ validator ] ->
-              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") expected
+              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") (Some expected)
                 validator.Ast.purpose;
               assert_equal ~msg:(purpose ^ " CONTEXT: context") "Ctx"
                 (match validator.Ast.context with
@@ -700,7 +700,7 @@ let test_format_round_trip _ =
           match reparsed.validators with
           | [ validator ] -> (
               match validator.Ast.purpose with
-              | Ast.Rewarding -> (
+              | Some Ast.Rewarding -> (
                   match validator.Ast.context with
                   | Some ctx ->
                       assert_equal ~printer:(fun s -> s) "Ctx" ctx.spelling

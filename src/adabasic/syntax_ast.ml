@@ -171,6 +171,7 @@ type purpose =
   | Rewarding
   | Voting
   | Proposing
+  | Any
   | Unsupported_purpose of identifier
 
 type parameter = {
@@ -196,7 +197,7 @@ type function_declaration = {
 
 type validator = {
   name : identifier;
-  purpose : purpose;
+  purpose : purpose option;
   parameters : parameter list;
   context : identifier option;
   items : item list;

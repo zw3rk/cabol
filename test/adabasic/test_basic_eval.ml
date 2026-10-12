@@ -133,7 +133,7 @@ let hand_contract ?(types = []) ?(functions = []) parameters body =
     type_declarations = types;
     functions;
     validators =
-      [ { name = "V"; purpose = Basic_core.Spending; parameters; context = None; body; span } ];
+      [ { name = "V"; purpose = Some Basic_core.Spending; parameters; context = None; body; span } ];
     span }
 
 let test_dim_assignment_and_immutable_fail_closed _ =

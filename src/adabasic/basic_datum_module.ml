@@ -418,8 +418,30 @@ let expand_validator ~uses ~type_declarations ~(validator : Syntax_ast.validator
         | Error error -> Error error
         | Ok None -> Ok None
         | Ok Some resolution -> (
+            (* EP-ADABASIC M1: a datum DIM needs SPENDING. A resolved
+               type under any other purpose reports the table refusal,
+               never the shape gate. *)
+            let core_purpose =
+              match validator.purpose with
+              | None -> Some None
+              | Some Syntax_ast.Any -> Some (Some Basic_core.Any)
+              | Some Syntax_ast.Spending -> None
+              | Some Syntax_ast.Minting -> Some (Some Basic_core.Minting)
+              | Some Syntax_ast.Certifying -> Some (Some Basic_core.Certifying)
+              | Some Syntax_ast.Rewarding -> Some (Some Basic_core.Rewarding)
+              | Some Syntax_ast.Voting -> Some (Some Basic_core.Voting)
+              | Some Syntax_ast.Proposing -> Some (Some Basic_core.Proposing)
+              | Some (Syntax_ast.Unsupported_purpose _) -> None
+            in
+            match core_purpose with
+            | Some validator_purpose ->
+                Error
+                  (Basic_purpose_read.refuse dim_span ~validator_purpose
+                     ~read:"DIM … = … .Datum"
+                     (Basic_purpose_read.Named Basic_core.Spending))
+            | None ->
             let sanctioned_shape =
-              validator.purpose = Spending
+              validator.purpose = Some Spending
               && (match validator.context with
                   | Some context -> is_context_datum_read context init_expr
                   | None -> false)

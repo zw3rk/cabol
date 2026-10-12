@@ -173,7 +173,7 @@ let test_locked_fixture_parse_tree _ =
   assert_equal 1 (List.length program.validators);
   let validator = List.hd program.validators in
   assert_equal "Claim" validator.name.spelling;
-  assert_equal Ast.Spending validator.purpose;
+  assert_equal (Some Ast.Spending) validator.Ast.purpose;
   (match validator.context with
    | Some context -> assert_equal "Ctx" context.spelling
    | None -> assert_failure "locked fixture lost its SPENDING CONTEXT name");
@@ -308,7 +308,7 @@ let test_purpose_context_line _ =
   assert_equal 1 (List.length program.validators);
   let validator = List.hd program.validators in
   assert_equal "Claim" validator.name.spelling;
-  assert_equal Ast.Spending validator.purpose;
+  assert_equal (Some Ast.Spending) validator.Ast.purpose;
   (match validator.context with
    | Some context -> assert_equal "Ctx" context.spelling
    | None -> assert_failure "purpose line lost the context name");
@@ -329,11 +329,13 @@ let test_purpose_context_line _ =
   let duplicate = parse_error ~filename:"purpose.abas" with_second_context in
   assert_equal ~msg:"duplicate context: code" "ABAS-E2101" duplicate.code;
   assert_equal ~msg:"duplicate context: line" 5 duplicate.span.start.line;
-  (* A two-token header with no purpose line still rejects, located at the
-     offending line. *)
-  expect_located_parse_error ~label:"missing purpose line"
-    ~filename:"purpose.abas" ~line:4 ~column:3 ~code:"ABAS-E2101"
-    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  (* EP-ADABASIC M1: a two-token header with no purpose line is the
+     purpose-free (R1) validator — this pin flipped on purpose. *)
+  let r1 =
+    parse_ok ~filename:"purpose.abas"
+      "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  assert_equal None (List.hd r1.validators).Ast.purpose
 
 (* ABA-20 (amended through the residual-closure R3 waves: lane MA minting,
    lane XA governance): all six script-purpose lines are sanctioned —
@@ -358,7 +360,7 @@ let test_purpose_line_spending_only _ =
       | Ok program -> (
           match program.validators with
           | [ validator ] ->
-              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") expected
+              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") (Some expected)
                 validator.Ast.purpose;
               assert_equal ~msg:(purpose ^ " CONTEXT: context") "Ctx"
                 (match validator.Ast.context with
@@ -477,7 +479,7 @@ let test_dim_init_format_round_trip _ =
   assert_equal [ "DatumV1" ]
     (List.map identifier_spelling reparsed.uses);
   let validator = List.hd reparsed.validators in
-  assert_equal Ast.Spending validator.purpose;
+  assert_equal (Some Ast.Spending) validator.Ast.purpose;
   (match validator.context with
    | Some context -> assert_equal "Ctx" context.spelling
    | None -> assert_failure "round trip lost the context");

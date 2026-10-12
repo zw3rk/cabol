@@ -1204,10 +1204,14 @@ let purpose_of_token (token : Syntax.token) : (Syntax_ast.purpose, error) result
       | "REWARDING" -> Ok Syntax_ast.Rewarding
       | "VOTING" -> Ok Syntax_ast.Voting
       | "PROPOSING" -> Ok Syntax_ast.Proposing
+      (* EP-ADABASIC M1: `VALIDATOR V ANY` is the header spelling of the
+         R2 purpose (the purpose line `ANY CONTEXT <name>` is the
+         primary form). *)
+      | "ANY" -> Ok Syntax_ast.Any
       | _ -> Ok (Syntax_ast.Unsupported_purpose identifier))
  | _ ->
      error_at token.span malformed
-       "expected a validator purpose (SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, or PROPOSING)"
+       "expected a validator purpose (SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING, or ANY)"
 
 let parse_parameter_line (line : Syntax.logical_line) :
     (Syntax_ast.parameter, error) result =
@@ -1317,6 +1321,8 @@ let validator_purpose_word (token : Syntax.token) :
        | "REWARDING" -> Some Syntax_ast.Rewarding
        | "VOTING" -> Some Syntax_ast.Voting
        | "PROPOSING" -> Some Syntax_ast.Proposing
+       (* EP-ADABASIC M1: the R2 purpose line. *)
+       | "ANY" -> Some Syntax_ast.Any
        | _ -> None)
   | _ -> None
 
@@ -1343,7 +1349,8 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
                   "the validator purpose line requires a context name \
                    (SPENDING CONTEXT <name>, MINTING CONTEXT <name>, \
                    CERTIFYING CONTEXT <name>, REWARDING CONTEXT <name>, \
-                   VOTING CONTEXT <name>, or PROPOSING CONTEXT <name>)")
+                   VOTING CONTEXT <name>, PROPOSING CONTEXT <name>, or ANY \
+                   CONTEXT <name>)")
          | Some name -> Some (Ok (purpose, name))))
   | purpose_token :: _ when
       (match validator_purpose_word purpose_token with
@@ -1353,7 +1360,8 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
         (error_at purpose_token.span malformed
            "the validator purpose line requires exactly SPENDING CONTEXT <name>, \
             MINTING CONTEXT <name>, CERTIFYING CONTEXT <name>, REWARDING CONTEXT \
-            <name>, VOTING CONTEXT <name>, or PROPOSING CONTEXT <name>")
+            <name>, VOTING CONTEXT <name>, PROPOSING CONTEXT <name>, or ANY \
+            CONTEXT <name>")
   | _ -> None
 
 (* Shared tail of both validator header forms: find END VALIDATOR, split the
@@ -1459,41 +1467,39 @@ let parse_canonical_validator lines index =
           (match parameters (index + 1) [] with
            | Error error -> Error error
            | Ok (body_start, parameters) ->
-               finish_canonical_validator lines validator_token name purpose
-                 None parameters body_start))
+               finish_canonical_validator lines validator_token name
+                 (Some purpose) None parameters body_start))
  (* Route landing 2026-10-03 lane QR-A: the locked fixture's two-token header
      — `VALIDATOR Claim` — takes its purpose from the following
      `SPENDING CONTEXT Ctx` line. Parameters may still follow the purpose
      line (they then hit the CONTEXT/PARAMETER mutual-exclusion law in the
-     shared tail, exactly like the pre-lock form). *)
+     shared tail, exactly like the pre-lock form).
+     EP-ADABASIC M1: when the following line is not a purpose line, the
+     two-token header is the purpose-free (R1) validator. *)
  | validator_token :: name_token :: []
    when is_keyword Syntax.Validator validator_token -> (
      match identifier_of_token name_token with
      | Error error -> Error error
      | Ok name ->
          if index + 1 >= Array.length lines then
-           error_at (eof_span filename (Array.to_list lines)) malformed
-             "VALIDATOR requires a purpose (VALIDATOR <name> <PURPOSE>, or a \
-              following SPENDING CONTEXT <name> or REWARDING CONTEXT <name> \
-              line)"
+           finish_canonical_validator lines validator_token name None None []
+             (index + 1)
          else
            let purpose_line = lines.(index + 1) in
            (match parse_purpose_context_line purpose_line with
-            | None ->
-                error_at
-                  (first_token_span_with filename (Array.to_list lines)
-                     (line_tokens purpose_line))
-                  malformed
-                  "VALIDATOR requires a purpose (VALIDATOR <name> <PURPOSE>, \
-                   or a following SPENDING CONTEXT <name> or REWARDING CONTEXT \
-                   <name> line)"
+            | None -> (
+                match parameters (index + 1) [] with
+                | Error error -> Error error
+                | Ok (body_start, parameters) ->
+                    finish_canonical_validator lines validator_token name None
+                      None parameters body_start)
             | Some (Error error) -> Error error
             | Some (Ok (purpose, context_name)) ->
                 (match parameters (index + 2) [] with
                  | Error error -> Error error
                  | Ok (body_start, parameters) ->
                      finish_canonical_validator lines validator_token name
-                       purpose (Some context_name) parameters body_start)))
+                       (Some purpose) (Some context_name) parameters body_start)))
  | token :: _ ->
      error_at token.span malformed
        "VALIDATOR requires a name and purpose"

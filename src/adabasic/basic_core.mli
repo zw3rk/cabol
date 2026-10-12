@@ -87,6 +87,9 @@ type purpose =
   | Rewarding
   | Voting
   | Proposing
+  (* EP-ADABASIC M1: [ANY CONTEXT <name>] — transaction and redeemer
+     reads under no purpose check. *)
+  | Any
 
 type target = PlutusV3
 
@@ -337,7 +340,8 @@ and case = {
 
 type validator = {
   name : string;
-  purpose : purpose;
+  (* EP-ADABASIC M1: [None] is the purpose-free (R1) validator. *)
+  purpose : purpose option;
   parameters : binding list;
   context : string option;
   body : statement list;

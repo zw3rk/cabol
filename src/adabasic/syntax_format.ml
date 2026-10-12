@@ -277,11 +277,21 @@ let format program =
         | Rewarding -> "REWARDING"
         | Voting -> "VOTING"
         | Proposing -> "PROPOSING"
+        | Any -> "ANY"
         | Unsupported_purpose identifier -> identifier.spelling
       in
       let validator_lines (validator : Syntax_ast.validator) =
+        (* EP-ADABASIC M1: R1 prints no purpose; R2 keeps its
+           purpose-line spelling. *)
         let header =
-          "VALIDATOR " ^ validator.name.spelling ^ " " ^ purpose validator.purpose
+          match validator.purpose, validator.context with
+          (* R2 with a context keeps the purpose-line spelling: the
+             header stays two-token and the line below carries ANY. *)
+          | (None, _ | Some Any, Some _) ->
+              "VALIDATOR " ^ validator.name.spelling
+          | Some validator_purpose, _ ->
+              "VALIDATOR " ^ validator.name.spelling ^ " "
+              ^ purpose validator_purpose
         in
         let parameters =
           List.map
@@ -294,8 +304,13 @@ let format program =
         let context =
           match validator.context with
           | None -> []
-          | Some name ->
-              [ indent 1 ("CONTEXT " ^ name.spelling ^ " AS SCRIPTCONTEXT") ]
+          | Some name -> (
+              match validator.purpose with
+              | Some Any ->
+                  [ indent 1 ("ANY CONTEXT " ^ name.spelling) ]
+              | _ ->
+                  [ indent 1 ("CONTEXT " ^ name.spelling ^ " AS SCRIPTCONTEXT") ]
+              )
         in
         header
         :: context @ parameters

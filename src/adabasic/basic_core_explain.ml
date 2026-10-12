@@ -434,14 +434,23 @@ and render_statement ~level (statement : Basic_core.statement) =
 let render_validator_lines (validator : Basic_core.validator) =
   [line ~level:2
      (located validator.span
-        (Printf.sprintf "VALIDATOR %s %s" validator.name
-           (purpose_name validator.purpose)))]
+        (match validator.purpose with
+         (* EP-ADABASIC M1: the new forms. *)
+         | None ->
+             Printf.sprintf "VALIDATOR %s (no purpose)" validator.name
+         | Some purpose ->
+             Printf.sprintf "VALIDATOR %s %s" validator.name
+               (purpose_name purpose)))]
   @ (match validator.context with
      | None -> []
      | Some name ->
          [ line ~level:4
              (located validator.span
-                (Printf.sprintf "CONTEXT %s AS SCRIPTCONTEXT" name)) ])
+                (match validator.purpose with
+                 | Some Basic_core.Any ->
+                     Printf.sprintf "ANY CONTEXT %s" name
+                 | _ ->
+                     Printf.sprintf "CONTEXT %s AS SCRIPTCONTEXT" name)) ])
   @ List.map
       (fun (parameter : Basic_core.binding) ->
         line ~level:4

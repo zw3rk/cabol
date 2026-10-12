@@ -311,9 +311,9 @@ let check_error ~filename src =
 
 let test_parse_positive _ =
   let cases =
-    [ (cert_source "CERT_AT_INDEX(At)", Ast.Certifying);
-      (vote_source "VOTER_IS_COMMITTEE()", Ast.Voting);
-      (propose_source "PROPOSAL_DEPOSIT_AT_LEAST(Bound)", Ast.Proposing) ]
+    [ (cert_source "CERT_AT_INDEX(At)", Some Ast.Certifying);
+      (vote_source "VOTER_IS_COMMITTEE()", Some Ast.Voting);
+      (propose_source "PROPOSAL_DEPOSIT_AT_LEAST(Bound)", Some Ast.Proposing) ]
   in
   List.iter
     (fun (src, expected_purpose) ->
@@ -916,7 +916,7 @@ let test_format_round_trip _ =
       | Ok reparsed -> (
           match reparsed.validators with
           | [ validator ] -> (
-              if validator.Ast.purpose <> Ast.Certifying then
+              if validator.Ast.purpose <> Some Ast.Certifying then
                 assert_failure "reparse lost the Certifying purpose"
               else
                 match validator.Ast.context with

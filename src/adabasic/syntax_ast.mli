@@ -167,6 +167,9 @@ type purpose =
   | Rewarding
   | Voting
   | Proposing
+  (* EP-ADABASIC M1: [ANY CONTEXT <name>] — the validator reads the
+     transaction and the redeemer under no purpose check. *)
+  | Any
   | Unsupported_purpose of identifier
 
 type parameter = {
@@ -192,7 +195,9 @@ type function_declaration = {
 
 type validator = {
   name : identifier;
-  purpose : purpose;
+  (* EP-ADABASIC M1: [None] is the purpose-free (R1) validator — no
+     purpose line, no context reads. *)
+  purpose : purpose option;
   parameters : parameter list;
   context : identifier option;
   items : item list;
