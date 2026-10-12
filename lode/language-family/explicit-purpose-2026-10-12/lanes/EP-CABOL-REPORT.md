@@ -18,7 +18,46 @@ wrong-purpose gate), 1 BE-CODEGEN. `make compile-examples`: 0 pass / 252 fail.
 
 ## M1 — Named purpose on the locked text
 
-TBD.
+Done. Fixture copy + CU-201 copy in test/fixtures/ep_purpose/; 17/17
+test_ep_purpose M1 tests green (CLI steps + 6-purpose matrix +
+malformed + ref.cabol verdict parity).
+
+- Type: `program_purpose = No_context | Any_purpose | Named of
+  script_purpose` (ast.mli/ml); 6-way matches stay valid.
+  `data_description` gains `tag : (tag_clause * loc) option` and
+  `optional_item`; `procedure_division` gains `procedure_using`.
+- Defaults removed: parser (None -> No_context), empty_context
+  (No_context), ast_pp (prints paragraph iff not No_context).
+- Tag kept+checked at validation: PURP001 (context, no paragraph),
+  PURP002 (number on script-info tag, names the word), PURP003
+  (paragraph/tag mismatch, at the tag), PURP004 (USING not the 01
+  record), PURP005 (purpose word off the script-info group).
+  `cabol parse` still accepts the locked fixture.
+- USING name captured; BYTE-STRING maps to Data (Cardano leaf;
+  TARGET007 untouched for OCTET-VECTOR, everywhere incl LINKAGE).
+- Blueprint: new `purpose` field (single value, or oneOf six for
+  R1/R2 with title suffix `any`). Provisional spellings in
+  src/common/purpose.ml.
+- Transform: Named identical to before; No_context+context keeps
+  the legacy spending preamble for direct (validation-bypassing)
+  callers only — CLI rejects via PURP001; Any_purpose fails closed
+  until M2. Blaster: `named_contract_purpose`, non-Named reports
+  "models named script purposes only".
+- Changed assertions: test_qr_route_landing BYTE-STRING carrier
+  (-> Data); paragraphs added to CLI-path fixtures
+  (test_batch_cli x3, test_ox_d03 x2). Pre-existing red (not mine,
+  proven byte-identical at base): blaster_theorem_keywords lean pin.
+- Corpus after M1: parse 155/155; compile 0/155, all PURP001 (the 7
+  previously passing fail WO-mandated until M3; listed per file in
+  /tmp/baseline_m1.txt vs test/baseline_ep_cabol.txt).
+- Incidental fix: qr_source_levels moved to Syntax_helper, cleared
+  per parse (structural-hashtable leak across parses misfired
+  PARSE-041; my suite exposed it).
+- Exact new fixture text for the controller: copy at
+  test/fixtures/ep_purpose/fc01_spending.cabol; diff vs the locked
+  fixture is exactly: insert `       SCRIPT-PURPOSE. SPENDING.`
+  after line 2, and line 34 `TAG 1` -> `TAG SPENDING` (plus a
+  trailing newline the locked file lacks).
 
 ## M2 — R1/R2
 
