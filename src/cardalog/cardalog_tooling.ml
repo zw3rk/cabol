@@ -1357,18 +1357,64 @@ let prepare_bounded_auth_structured ~input_file =
   | Ok source -> (
       match Syntax.parse ~filename:input_file source with
       | Error parse_error ->
-          (* Mirror Bounded_auth_plan.parse_error_result without double work. *)
-          (match Bounded_auth_plan.build_structured ~filename:input_file source with
-           | Error error -> Error (failure_of_structured_error error)
-           | Ok _ ->
-               (* build should not succeed if parse failed; keep parse envelope. *)
-               Error
-                 {
-                   phase = Phase_parse;
-                   code = "CLOG-LC2-E-PARSE";
-                   span = parse_error.span;
-                   message = parse_error.message;
-                 })
+          (* R4-P1 (CLG-28): a canonical source declaring PARAM binders is
+             not a typed-grammar file. Without this branch it would die in
+             the typed parser with a misleading lower_snake_case complaint;
+             it gets its own located route-boundary refusal instead: the
+             default compile route does not lower the canonical parameter
+             surface yet (accepted-pending-route, A6), the carrier itself is
+             proven at the compile invocation (Surface.compile
+             ~script_params), and the applied instance is the only
+             deployable artifact (SUB-PARAM-1). *)
+          (match Surface.parse source with
+           | Ok prog when List.exists (function Surface.Param _ -> true | _ -> false) prog -> (
+               match
+                 List.find_map
+                   (function Surface.Param { name; line } -> Some (name, line) | _ -> None)
+                   prog
+               with
+               | Some (_name, line) ->
+                   Error
+                     {
+                       phase = Phase_parse;
+                       code = "CLOG-CANONICAL-PARAM";
+                       span =
+                         { Syntax.start_pos =
+                             { filename = input_file; line; column = 1 };
+                           end_pos = { filename = input_file; line; column = 1 };
+                         };
+                       message =
+                         Printf.sprintf
+                           "canonical PARAM declaration at line %d: cardalog \
+                            compile does not lower the canonical parameter \
+                            surface yet (accepted-pending-route, A6); the \
+                            declared deployment fact compiles through the \
+                            compile invocation with its bound script_params, \
+                            and the applied instance is the only deployable \
+                            artifact (SUB-PARAM-1)"
+                           line;
+                     }
+               | None ->
+                   Error
+                     {
+                       phase = Phase_parse;
+                       code = "CLOG-LC2-E-PARSE";
+                       span = parse_error.Syntax.span;
+                       message = parse_error.Syntax.message;
+                     })
+           | _ ->
+               (* Mirror Bounded_auth_plan.parse_error_result without double work. *)
+               (match Bounded_auth_plan.build_structured ~filename:input_file source with
+                | Error error -> Error (failure_of_structured_error error)
+                | Ok _ ->
+                    (* build should not succeed if parse failed; keep parse envelope. *)
+                    Error
+                      {
+                        phase = Phase_parse;
+                        code = "CLOG-LC2-E-PARSE";
+                        span = parse_error.span;
+                        message = parse_error.message;
+                      }))
       | Ok syntax -> (
           let formatted_source = Syntax.pretty syntax in
           match Bounded_auth_plan.build_structured ~filename:input_file source with
