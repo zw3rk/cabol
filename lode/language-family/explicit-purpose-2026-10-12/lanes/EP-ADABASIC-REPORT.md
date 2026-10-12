@@ -1,16 +1,13 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: M1, M2 (partly, see review finding A-1), M3. Lane green except
-  pre-existing fc05; corpus 36/0 → 47/47, zero rows regressed.
-- Controller, 2026-10-12 18:10: the lane is unblocked. This run is the
-  "own run" that M4 and M5 asked for. Order of work:
-  1. Review findings A-1 and A-2 (section "Review" at the end).
-  2. M4, as sized in the proposal below.
-  3. M5. The check stays "formatting the locked fixture gives back the
-     fixture". If byte-identical output is out of reach in this run, keep
-     comments and the locked spelling, and list what still differs.
-- Next: A-2 (small), then A-1, then M4, then M5.
+- Done: M1, M2 (incl. review A-1, A-2, A-5), M3. Probe converted to
+  tests, probe dir deleted. Focused suites green (m1/m2/m3, ma, gen7,
+  xr, xa). Full lane gate + corpus sweep pending for this step.
+- Order (controller): A-1/A-2 first, then M4 (as sized below), then
+  M5 (comments + locked spelling; list what still differs if the
+  byte-identical check is out of reach).
+- Next: lane gate + sweep for A-1/A-2, then M4, then M5.
 
 ## Baseline
 

@@ -1487,6 +1487,21 @@ let normalize_compile_constants (contract : Core.contract) =
   in
   { contract with validators }
 
+(* Review A-1: the general lowering is the fallback for every named
+   purpose, not just SPENDING. A shape the enrolled routes refuse but
+   the general route lowers compiles; anything else keeps the original
+   refusal ([refused]), so existing artifacts and diagnostics stay
+   put. *)
+let general_fallback ~output_file ~filename ~source contract validator
+    ~refused =
+  match
+    Basic_general_cps.try_compile ~output_file ~filename ~source contract
+      validator
+  with
+  | Basic_general_cps.Compiled outcome -> outcome
+  | Basic_general_cps.Lowering_error _ | Basic_general_cps.Not_applicable ->
+      refused ()
+
 let compile_checked_contract ~output_file ~filename source
     (contract : Core.contract) =
   let contract = normalize_compile_constants contract in
@@ -1584,7 +1599,8 @@ let compile_checked_contract ~output_file ~filename source
       with
       | Basic_rewarding_residual.Compiled outcome -> outcome
       | Basic_rewarding_residual.Lowering_error error ->
-          context_lowering_outcome error
+          general_fallback ~output_file ~filename ~source contract validator
+            ~refused:(fun () -> context_lowering_outcome error)
       | Basic_rewarding_residual.Not_applicable ->
       (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
          owns every MINTING CONTEXT validator whose body decodes WITH
@@ -1618,7 +1634,8 @@ let compile_checked_contract ~output_file ~filename source
       with
       | Basic_governance_residual.Compiled outcome -> outcome
       | Basic_governance_residual.Lowering_error error ->
-          context_lowering_outcome error
+          general_fallback ~output_file ~filename ~source contract validator
+            ~refused:(fun () -> context_lowering_outcome error)
       | Basic_governance_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
@@ -1627,14 +1644,29 @@ let compile_checked_contract ~output_file ~filename source
          CERTIFYING / REWARDING / VOTING / PROPOSING, and GEN-10 CONTEXT
          minting / CONTEXT hashlock+signer of enrolled legs are owned by
          [try_compile] and must not fall through here. Remaining
-         non-Spending CONTEXT/structural shapes (including empty MINTING
-         ACCEPT and CONTEXT minting with no mint REQUIRE) stay ABAS-E2402.
-         Spending empty ACCEPT stays the structural route below. *)
+         non-Spending structural shapes stay ABAS-E2402; remaining
+         CONTEXT shapes try the general lowering first (review A-1) and
+         keep E2402 only when it declines. Spending empty ACCEPT stays
+         the structural route below. *)
       match validator.purpose with
       | Some
           ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
-          | Core.Proposing ) ->
-          e2402_outcome ~span:validator.span
+          | Core.Proposing ) -> (
+          (* Review A-1: CONTEXT validators the enrolled routes decline
+             fall through to the general lowering; structural ones keep
+             E2402, as does anything the general route declines. *)
+          match validator.context with
+          | None -> e2402_outcome ~span:validator.span
+          | Some _ -> (
+              match
+                Basic_general_cps.try_compile ~output_file ~filename ~source
+                  contract validator
+              with
+              | Basic_general_cps.Compiled outcome -> outcome
+              | Basic_general_cps.Lowering_error error ->
+                  context_lowering_outcome error
+              | Basic_general_cps.Not_applicable ->
+                  e2402_outcome ~span:validator.span))
       (* EP-ADABASIC M2: R2 is dispatched to the general route
          above (no purpose check); reaching here with ANY would be a
          cascade defect, kept honestly E2401. R1 never reaches here. *)

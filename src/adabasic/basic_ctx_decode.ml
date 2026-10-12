@@ -7,8 +7,10 @@
     decoded variables to [body].
 
     Shapes mirror the enrolled legs exactly (same verdicts):
-    - ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo].
-    - TxInfo tag 0; valid_range field 7, signatories field 8.
+    - ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo], exactly
+      three fields (A-2).
+    - TxInfo tag 0 with exactly 16 fields (A-2); valid_range field 7,
+      signatories field 8.
     - Interval = Constr 0 [Lower, Upper]; Bound = Constr 0 [Extended,
       Closure]; Extended NegInf 0 / Finite 1 [t] / PosInf 2; Closure
       False 0 / True 1.
@@ -105,37 +107,59 @@ type context = {
   scriptinfo : Cps.var;
 }
 
+(* Review A-2: every general-lowered script pins the TxInfo envelope —
+   tag 0 with exactly the 16 Plutus V3 fields — before any read, so a
+   lone ACCEPT is as strict as the older port. *)
+let check_txinfo_shape supply span txinfo_var body =
+  with_unconstr supply span txinfo_var (fun pair ->
+      with_fst supply span pair (fun tag ->
+          check_tag supply span tag Pv3.TxInfo.constr_tag
+            "AdaBasic TxInfo constructor tag mismatch"
+            (with_snd supply span pair (fun fields ->
+                 exact supply span fields
+                   (Pv3.TxInfo.treasury_donation + 1)
+                   "AdaBasic TxInfo field list is malformed" body))))
+
 (* Decode the ScriptContext triple and, for a named purpose, check the
-   purpose tag and exact arity once. R2 decodes with no purpose check. *)
+   purpose tag and exact arity once. R2 decodes with no purpose check.
+   The envelope is strict: exactly three context fields (A-2). *)
 let with_context supply span ~purpose ~ctx_var ~body =
   with_unconstr supply span ctx_var (fun pair ->
       with_fst supply span pair (fun tag ->
           check_tag supply span tag Pv3.ScriptContext.constr_tag
             "AdaBasic ScriptContext constructor tag mismatch"
             (with_snd supply span pair (fun fields ->
-                 nth supply span fields 0 (fun txinfo ->
-                     nth supply span fields 1 (fun redeemer ->
-                         nth supply span fields 2 (fun scriptinfo ->
-                             let decoded = { txinfo; redeemer; scriptinfo } in
-                             match purpose with
-                             | None | Some Core.Any -> body decoded
-                             | Some named ->
-                                 let tag, arity =
-                                   purpose_tag_arity named
-                                 in
-                                 let reject =
-                                   "AdaBasic wrong script purpose"
-                                 in
-                                 with_unconstr supply span scriptinfo
-                                   (fun si_pair ->
-                                     with_fst supply span si_pair (fun si_tag ->
-                                         check_tag supply span si_tag tag
-                                           reject
-                                           (with_snd supply span si_pair
-                                              (fun si_fields ->
-                                                exact supply span si_fields
-                                                  arity reject
-                                                  (body decoded))))))))))))
+                 exact supply span fields 3
+                   "AdaBasic ScriptContext field list is malformed"
+                   (nth supply span fields 0 (fun txinfo ->
+                        check_txinfo_shape supply span txinfo
+                          (nth supply span fields 1 (fun redeemer ->
+                               nth supply span fields 2 (fun scriptinfo ->
+                                   let decoded =
+                                     { txinfo; redeemer; scriptinfo }
+                                   in
+                                   match purpose with
+                                   | None | Some Core.Any -> body decoded
+                                   | Some named ->
+                                       let tag, arity =
+                                         purpose_tag_arity named
+                                       in
+                                       let reject =
+                                         "AdaBasic wrong script purpose"
+                                       in
+                                       with_unconstr supply span scriptinfo
+                                         (fun si_pair ->
+                                           with_fst supply span si_pair
+                                             (fun si_tag ->
+                                               check_tag supply span si_tag
+                                                 tag reject
+                                                 (with_snd supply span
+                                                    si_pair
+                                                    (fun si_fields ->
+                                                      exact supply span
+                                                        si_fields arity
+                                                        reject
+                                                        (body decoded))))))))))))))
 
 (* LD-A3: validate the whole signatories list. The TxInfo field is
    Data, and the list builtins need a list value (never Data), so

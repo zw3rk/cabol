@@ -8,12 +8,12 @@
     unchanged.
 
     Shapes that stay with their existing route (or refusal) decline with
-    [Not_applicable]: R1 (pure), structural (no context), non-spending
-    named purposes (E2402), MATCH narrowing, WITH … SCRIPT narrowing,
-    WITH PAYLOAD, parameterized validators, and a second datum block over
-    a different record. A body the driver cannot lower also
-    declines: the base route's refusal (ABAS-CTX-CORE, E2401) stands,
-    so only fully-lowered shapes flip — from refusal to artifact. *)
+    [Not_applicable]: R1 (pure), structural (no context), MATCH
+    narrowing, WITH … SCRIPT narrowing, WITH PAYLOAD, parameterized
+    validators, and a second datum block over a different record. A
+    body the driver cannot lower also declines: the base route's
+    refusal (ABAS-CTX-CORE, E2401, E2402, XR/XA-CORE) stands, so only
+    fully-lowered shapes flip — from refusal to artifact. *)
 
 module Core = Basic_core
 module Builder = Cabol_backend.Cps_builder
@@ -290,13 +290,13 @@ let backend_config () =
 let try_compile ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) : attempt =
   match validator.Core.purpose, validator.Core.context with
-  | (None | Some (Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
-     | Core.Proposing)), _ ->
-      (* R1 owns purport-free validators; the other named purposes keep
-         their enrolled routes and E2402. *)
+  | None, _ ->
+      (* R1 owns purpose-free validators. *)
       Not_applicable
-  | (Some (Core.Any | Core.Spending), None) -> Not_applicable
-  | (Some (Core.Any | Core.Spending), Some _) -> (
+  | Some _, None ->
+      (* Structural validators keep the structural route (or E2402). *)
+      Not_applicable
+  | Some _, Some _ -> (
       if validator.Core.parameters <> [] then Not_applicable
       else
         (match

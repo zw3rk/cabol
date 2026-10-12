@@ -113,6 +113,42 @@ let just datum = constr Pv3.Maybe.just_tag [ datum ]
 
 let nothing = constr Pv3.Maybe.nothing_tag []
 
+(* Review A-2: envelope surgery — an extra ScriptContext field, an extra
+   TxInfo field. *)
+let with_extra_scriptcontext_field extra = function
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info; extra ])
+  | _ -> assert_failure "expected ScriptContext Constr"
+
+let with_extra_txinfo_field extra = function
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) -> (
+      match txinfo with
+      | U.Constr (tx_tag, fields) ->
+          U.Constr
+            (tag, [ U.Constr (tx_tag, fields @ [ extra ]); redeemer;
+                    script_info ])
+      | _ -> assert_failure "expected TxInfo Constr")
+  | _ -> assert_failure "expected ScriptContext Constr"
+
+let with_signatories_data entries = function
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) ->
+      let fields = txinfo_fields txinfo in
+      let fields =
+        replace_at Pv3.TxInfo.signatories (U.DataList entries) fields
+      in
+      U.Constr (tag, [ U.Constr (Z.zero, fields); redeemer; script_info ])
+  | _ -> assert_failure "expected ScriptContext Constr"
+
+let with_script_info info = function
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; info ])
+  | _ -> assert_failure "expected ScriptContext Constr"
+
+let spending_outref_and_datum = function
+  | U.Constr (_, [ _; _; U.Constr (_, [ outref; maybe ]) ]) ->
+      (outref, maybe)
+  | _ -> assert_failure "expected Spending ScriptInfo Constr"
+
 (* The M2 matrix contexts. Deadline 1_000; beneficiary "ben". *)
 let deadline = 1_000
 
@@ -188,16 +224,20 @@ let compile_older_port () =
   Ctx.compile_ok "older port claim.abas" ~filename:"claim.abas"
     (older_port_source ())
 
+(* Review A-5: accept is unit success only — a non-unit success is a
+   malformed outcome and fails the test. *)
 let assert_same_verdict label new_arts old_arts context =
   let open Cabol_backend.Eval_reference in
-  let verdict arts =
+  let verdict side arts =
     match evaluate_validator_with_data arts context with
-    | Success _ -> true
+    | Success (VConst U.Unit) -> true
+    | Success _ -> assert_failure (label ^ " " ^ side ^ ": non-unit success")
     | Failure _ -> false
-    | Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
+    | Unsupported message ->
+        assert_failure (label ^ " " ^ side ^ " unsupported: " ^ message)
   in
   assert_equal ~msg:("older-port equality: " ^ label) ~printer:string_of_bool
-    (verdict old_arts) (verdict new_arts)
+    (verdict "older" old_arts) (verdict "locked" new_arts)
 
 let test_fixture_matrix _ =
   let arts = compile_fixture () in
@@ -314,6 +354,195 @@ let test_user_function _ =
   Ctx.accept_only arts "user FUNCTION" Purpose.Spending
 
 (* ------------------------------------------------------------------ *)
+(* Review A-1: the general lowering serves every named purpose           *)
+
+let locked_source ~purpose_line body_lines =
+  String.concat "\n"
+    ([ "CONTRACT T"; "TARGET PlutusV3"; "VALIDATOR V"; "  " ^ purpose_line ]
+    @ List.map (fun line -> "  " ^ line) body_lines
+    @ [ "END VALIDATOR"; "END CONTRACT"; "" ])
+
+let named_time_locks =
+  [ ("MINTING", Purpose.Minting); ("REWARDING", Purpose.Rewarding);
+    ("CERTIFYING", Purpose.Certifying); ("VOTING", Purpose.Voting);
+    ("PROPOSING", Purpose.Proposing) ]
+
+(* The probe's time lock under each of the five purposes: compiles, and
+   gates on its own purpose once the bound is met. *)
+let test_a1_time_lock_named_purposes _ =
+  List.iter
+    (fun (token, purpose) ->
+      let src =
+        locked_source ~purpose_line:(token ^ " CONTEXT Ctx")
+          [ "REQUIRE Ctx.ValidityStart >= 1790000000"; "ACCEPT" ]
+      in
+      (match Check.check_source ~filename:"m2.abas" src with
+      | Ok _ -> ()
+      | Error error ->
+          assert_failure
+            (token ^ " time lock check failed: "
+            ^ Syntax.error_to_string error));
+      let arts =
+        Ctx.compile_ok (token ^ " time lock") ~filename:"m2.abas" src
+      in
+      List.iter
+        (fun other ->
+          let met =
+            Ctx.context_of_purpose other |> with_lower_time 1790000000
+          in
+          let early =
+            Ctx.context_of_purpose other |> with_lower_time 1789999999
+          in
+          if other = purpose then (
+            Ctx.accept arts
+              (Printf.sprintf "%s time lock accepts its own purpose" token)
+              met;
+            Ctx.reject arts
+              (Printf.sprintf "%s time lock rejects early" token)
+              early)
+          else (
+            Ctx.reject arts
+              (Printf.sprintf "%s time lock rejects under %s" token
+                 (Ctx.purpose_name other))
+              met;
+            Ctx.reject arts
+              (Printf.sprintf "%s time lock rejects early under %s" token
+                 (Ctx.purpose_name other))
+              early))
+        Ctx.known_purposes;
+      Ctx.reject arts
+        (Printf.sprintf "%s time lock rejects malformed script info" token)
+        (Ctx.malformed_context () |> with_lower_time 1790000000))
+    named_time_locks
+
+(* The probe's lone ACCEPT under each named purpose, CONTEXT form:
+   compiles and gates on its own purpose. *)
+let test_a1_lone_accept_named_purposes _ =
+  let cases =
+    ("SPENDING", Purpose.Spending) :: named_time_locks
+  in
+  List.iter
+    (fun (token, purpose) ->
+      let src = locked_source ~purpose_line:(token ^ " CONTEXT Ctx") [ "ACCEPT" ] in
+      let arts =
+        Ctx.compile_ok (token ^ " lone ACCEPT") ~filename:"m2.abas" src
+      in
+      Ctx.accept_only arts (token ^ " lone ACCEPT") purpose)
+    cases
+
+(* ------------------------------------------------------------------ *)
+(* Review A-2: the envelope is strict                                    *)
+
+(* Every general-lowered script checks exactly three ScriptContext fields
+   and TxInfo tag 0 with exactly 16 fields — like the older port. *)
+let test_a2_strict_envelope _ =
+  let extra = U.I Z.zero in
+  let fixture = compile_fixture () in
+  Ctx.reject fixture "fixture rejects a context with four fields"
+    (with_extra_scriptcontext_field extra accept_ctx);
+  Ctx.reject fixture "fixture rejects a TxInfo with 17 fields"
+    (with_extra_txinfo_field extra accept_ctx);
+  let lock = Ctx.compile_ok "R2 time lock" ~filename:"m2.abas" r2_time_lock in
+  List.iter
+    (fun purpose ->
+      let met = Ctx.context_of_purpose purpose |> with_lower_time 1790000000 in
+      Ctx.reject lock
+        (Printf.sprintf "R2 time lock rejects a 4-field context under %s"
+           (Ctx.purpose_name purpose))
+        (with_extra_scriptcontext_field extra met);
+      Ctx.reject lock
+        (Printf.sprintf "R2 time lock rejects a 17-field TxInfo under %s"
+           (Ctx.purpose_name purpose))
+        (with_extra_txinfo_field extra met))
+    Ctx.known_purposes;
+  let const_if =
+    Ctx.compile_ok "const IF" ~filename:"m2.abas"
+      (spending_source [ "IF 1 < 2 THEN"; "  ACCEPT"; "ELSE";
+        "  REJECT \"no\""; "END IF" ])
+  in
+  let spending = Ctx.context_of_purpose Purpose.Spending in
+  Ctx.reject const_if "SPENDING const IF rejects a 4-field context"
+    (with_extra_scriptcontext_field extra spending);
+  Ctx.reject const_if "SPENDING const IF rejects a 17-field TxInfo"
+    (with_extra_txinfo_field extra spending);
+  (* A context that is not a Constr rejects everywhere. *)
+  Ctx.reject fixture "fixture rejects a non-Constr context" (U.I Z.zero);
+  Ctx.reject lock "R2 time lock rejects a non-Constr context" (U.I Z.zero);
+  Ctx.reject const_if "SPENDING const IF rejects a non-Constr context"
+    (U.I Z.zero)
+
+(* The review probe's locked-vs-older cases, committed. All agree except
+   the LD-A3 whole-list validation (A-3, intended): a non-bytes signatory
+   after the beneficiary rejects on the fixture and accepts on the older
+   port. *)
+let test_a2_probe_parity _ =
+  let arts = compile_fixture () in
+  let old = compile_older_port () in
+  let other k = String.make 28 (Char.chr (Char.code 'A' + k)) in
+  let eight_last = List.init 7 (fun k -> other k) @ [ beneficiary ] in
+  let nine_first = beneficiary :: List.init 8 (fun k -> other k) in
+  let nine_last = List.init 8 (fun k -> other k) @ [ beneficiary ] in
+  let outref, maybe = spending_outref_and_datum accept_ctx in
+  let three_field_info = constr 1 [ outref; maybe; U.I Z.zero ] in
+  let equal_cases =
+    [ ("two signers, beneficiary second",
+        vesting_ctx ~signatories:[ other 0; beneficiary ] ());
+      ("8 signers, beneficiary last", vesting_ctx ~signatories:eight_last ());
+      ("9 signers, beneficiary first", vesting_ctx ~signatories:nine_first ());
+      ("9 signers, beneficiary last", vesting_ctx ~signatories:nine_last ());
+      ("open lower at deadline - 2",
+        vesting_ctx ~lower:(open_finite (deadline - 2)) ());
+      ("27-byte signer after the beneficiary",
+        vesting_ctx () |> with_signatories_data
+          [ U.B (Bytes.of_string beneficiary);
+            U.B (Bytes.of_string (String.make 27 'x')) ]);
+      ("datum with a third field",
+        vesting_ctx
+          ~maybe:
+            (just
+               (constr 0
+                  [ U.B (Bytes.of_string beneficiary);
+                    U.I (Z.of_int deadline); U.I Z.zero ]))
+          ());
+      ("deadline is bytes",
+        vesting_ctx
+          ~maybe:
+            (just
+               (constr 0
+                  [ U.B (Bytes.of_string beneficiary);
+                    U.B (Bytes.of_string "x") ]))
+          ());
+      ("Just with two fields",
+        vesting_ctx
+          ~maybe:(constr 0 [ vesting_datum ~beneficiary ~deadline; U.I Z.zero ])
+          ());
+      ("spending info with three fields",
+        vesting_ctx () |> with_script_info three_field_info);
+      ("non-Constr script info",
+        vesting_ctx () |> with_script_info (U.I (Z.of_int 3)));
+      ("TxInfo with 17 fields",
+        vesting_ctx () |> with_extra_txinfo_field (U.I Z.zero));
+      ("context with four fields",
+        vesting_ctx () |> with_extra_scriptcontext_field (U.I Z.zero)) ]
+  in
+  List.iter
+    (fun (label, context) -> assert_same_verdict label arts old context)
+    equal_cases;
+  (* A-3, the one intended difference. *)
+  let non_bytes =
+    vesting_ctx () |> with_signatories_data
+      [ U.B (Bytes.of_string beneficiary); U.I (Z.of_int 7) ]
+  in
+  Ctx.reject arts "fixture rejects a non-bytes signatory" non_bytes;
+  (match
+     Cabol_backend.Eval_reference.evaluate_validator_with_data old non_bytes
+   with
+  | Cabol_backend.Eval_reference.Success
+      (Cabol_backend.Eval_reference.VConst U.Unit) ->
+      ()
+  | _ -> assert_failure "older port accepts a non-bytes signatory")
+
+(* ------------------------------------------------------------------ *)
 (* LD-A2: no lowering, no check                                         *)
 
 let test_bare_validity_end_refused _ =
@@ -379,6 +608,10 @@ let suite =
          "lone REJECT" >:: test_lone_reject;
          "const IF" >:: test_const_if;
          "user FUNCTION" >:: test_user_function;
+         "A-1 time lock named purposes" >:: test_a1_time_lock_named_purposes;
+         "A-1 lone ACCEPT named purposes" >:: test_a1_lone_accept_named_purposes;
+         "A-2 strict envelope" >:: test_a2_strict_envelope;
+         "A-2 probe parity" >:: test_a2_probe_parity;
          "LD-A2 bare ValidityEnd" >:: test_bare_validity_end_refused;
          "check/compile parity" >:: test_parity;
        ]
