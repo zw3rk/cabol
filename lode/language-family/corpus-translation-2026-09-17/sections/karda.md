@@ -1123,3 +1123,84 @@ recorded-gap rows' hosting gap is closed (their remaining legs are
 assessed in the R3-MK lane report §5).
 
 ---
+
+residual-closure R3 wave-2 lane XK (2026-10-08), reviewed ACCEPT, merged; KRD-28 as drafted, with its KRD-15(2) closure amendment below.
+
+**KRD-28 — The certifying, voting, and proposing purpose boundaries
+(`certifyingValidator`, `votingValidator`, `proposingValidator`).**
+The locked four-part module form (KRD-03) extends additively: the
+purpose combinator family gains
+`name:PlutusV3.certifyingValidator[Module.Type; policy];`,
+`name:PlutusV3.votingValidator[Module.Type; policy];`, and
+`name:PlutusV3.proposingValidator[Module.Type; policy];` with the
+policy lambda exactly `{[tx;cert]}` / `{[tx;voter]}` /
+`{[tx;proposal]}`.  Each combinator fixes ITS purpose's ScriptInfo
+shape (certifying: Constr 3 [Integer; TxCert], exact arity 2; voting:
+Constr 4 [Voter], exact arity 1; proposing: Constr 5 [Integer;
+ProposalProcedure], exact arity 2) and the declared record is the
+DATUM-DECLARED SUBJECT CELL: the declared Constr tag + exact arity are
+fixed at runtime against the purpose's cell — the certifying TxCert
+(field 1), the voting Voter (field 0), the proposing ProposalProcedure
+(field 1; the V3 shape is Constr 0 [deposit; returnAddr;
+governanceAction], so a record declares it field-order-mapped) — a
+wrong-purpose ScriptInfo, a wrong ScriptInfo arity, and a subject
+shape the declared record cannot have all reject fail-closed at the
+boundary (the declared shape IS the runtime predicate: "which cert
+kind" / "which role voted" — the rewarding credential law).  The
+policy's second parameter reads the subject's declared fields
+(`cert`field`` / `voter`field`` / `proposal`field``; unknown keys
+refuse `KARD-E2826` located with the certificate/voter/proposal
+noun).  The policy body keeps every locked law (KRD-06/07/08/09/10).
+Context-only value legs (FAM-2): a bytes-typed subject field walks
+`tx`signatories` membership (`voter`key in tx`signatories` — "the
+voter signed this tx"); a bare-Integer field fences
+(`proposal`lockUntil>=500` on the REAL lovelace deposit); the validity
+fence
+works under all three.  A field whose runtime value is a nested
+Constr (a Credential; the governance action) is opaque: a byte use
+compares false, an integer use fails the CEK — fail-closed (the
+governance action has NO shape views on this surface; record the
+gap, KRD-17).  The mint view checks under these purposes and fails
+closed at runtime (no derivable own policy id — FAM-2; KRD-27's
+mint boundary is untouched).  Exactly one purpose combinator per
+artifact (spending XOR rewarding XOR minting XOR certifying XOR
+voting XOR proposing, KRD-05); the export names the combinator
+binding.
+
+DO (a voting policy: accept only when a committee-member voter whose
+key signs this transaction voted):
+
+```
+/ voting policy: the committee voter must have signed this tx
+imports:`PlutusV3`BeneficiaryDatumV1;
+committeeSigns:{[tx;voter]
+  require["the voter did not sign";voter`beneficiary in tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.votingValidator[
+  BeneficiaryDatumV1.BeneficiaryDatum;
+  committeeSigns
+ ];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+```
+
+DON'T: declare a voter/procedure record whose field order does not map
+the V3 cell's positional shape (a `[price; vendor; owner]` record under
+proposing reads the return address from the GOVERNANCE ACTION slot —
+the field mapping is positional, KRD-14's declared-shape law); expect
+a governance-action leg (`proposal`beneficiary = …` on its Constr never
+passes — no shape views; record the gap, KRD-17); read the certifying
+ScriptInfo's Integer index (no surface spelling — the boundary's honest
+extent); apply both purpose combinators in one artifact (`KARD-E2831`).
+
+**Amendment to KRD-15(2).** The non-Spending purposes row CLOSES:
+`rewardingValidator` (X-R), `mintingValidator` (KRD-27), and now
+`certifyingValidator` / `votingValidator` / `proposingValidator`
+(KRD-28) are all sanctioned — every Plutus V3 script purpose carries a
+locked-surface boundary.  The row's recorded remainder is empty; the
+K1 recorded-gap rows of these purposes keep their artifact-level
+dispositions (their residual blocking forms — multi-entry modules,
+constructor dispatch, data traversal, identity literals — are the
+R4/queued classes, not purpose-hosting gaps).
+
+---

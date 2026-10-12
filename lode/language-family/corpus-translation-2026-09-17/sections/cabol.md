@@ -1474,4 +1474,88 @@ identity names under non-owning purposes now refuse located (the gate
 matches spellings, not resolved references — fail-closed; zero
 in-tree effect at merge).
 
+### XC-cabol proposal (CBL-40 as drafted)
+
+residual-closure R3 wave-2 lane XC (2026-10-08), reviewed ACCEPT, merged; CBL-40 as drafted.
+
+---
+
+**CBL-40 — The certifying, voting, and proposing purpose boundaries:
+the identity names from the context, the values through the Data
+destructuring family.** A certifying/voting/proposing contract declares
+`SCRIPT-PURPOSE. CERTIFYING.` / `VOTING.` / `PROPOSING.` (CBL-04); the
+preamble validates CertifyingScript = `Constr 3 [Integer, TxCert]`,
+VotingScript = `Constr 4 [Voter]`, ProposingScript = `Constr 5
+[Integer, ProposalProcedure]` — tag, exact arity, and (for the integer
+index fields) a UnIData+PIData roundtrip, the same fail-closed S-02A
+gates every purpose uses — and binds the purpose's identity names:
+`CURRENT-CERTIFICATE` (the raw TxCert Data) and `CURRENT-CERT-INDEX`
+(the unwrapped integer), `CURRENT-VOTER` (the raw Voter Data),
+`CURRENT-PROPOSAL` (the raw ProposalProcedure Data) and
+`CURRENT-PROPOSAL-INDEX` (the unwrapped integer). A program run against
+a sibling purpose's ScriptInfo fails at the tag gate before any policy
+leg runs. The value legs read the bound Data with the generic
+destructuring family: `data-constr-tag` for the certificate kind / the
+voter role / the governance-action kind, `data-constr-field-data` for
+the certificate's field-0 Credential, the voter's field-0 Credential,
+and the proposal's field-2 GovAction, `data-constr-field-int` for the
+proposal's field-0 deposit; credential comparisons compose with
+`script-credential-equals`, the declared side riding a `USAGE DATA`
+redeemer field (FAM-2 — identity from context only; the I-C
+own-identity forms are compile-time rejects under these three purposes
+because their ScriptInfo carries no own credential). The bare identity
+names are per-purpose compile-time gated per CBL-39: any of the five
+spelled under a purpose that does not bind it is a located
+compile-time reject naming the owning purpose, dead uses included.
+
+DO (one-shot certifying registration guard, the value-level oracle
+shape):
+
+```cobol
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XC-CERT-POLICY.
+       SCRIPT-PURPOSE. CERTIFYING.
+      * (DATA: WS-CERT-INDEX/WS-CERT-TAG/WS-IS-EXPECTED COMP-5;
+      *  WS-CERT-CRED PIC X(200);
+      *  LINKAGE 05 CERT-REDEEMER. 10 EXPECTED-CRED USAGE DATA.)
+       PROCEDURE DIVISION.
+           MAIN.
+               MOVE CURRENT-CERT-INDEX TO WS-CERT-INDEX.
+               IF WS-CERT-INDEX IS NOT EQUAL TO 0
+                  REJECT BECAUSE "certificate is not at the sanctioned index"
+               END-IF.
+               CALL "data-constr-tag"
+                    USING CURRENT-CERTIFICATE
+                    RETURNING WS-CERT-TAG.
+               IF WS-CERT-TAG IS NOT EQUAL TO 0
+                  REJECT BECAUSE "only stake registrations are sanctioned"
+               END-IF.
+               CALL "data-constr-field-data"
+                    USING CURRENT-CERTIFICATE 0
+                    RETURNING WS-CERT-CRED.
+               CALL "script-credential-equals"
+                    USING EXPECTED-CRED OF CERT-REDEEMER WS-CERT-CRED
+                    RETURNING WS-IS-EXPECTED.
+               IF WS-IS-EXPECTED IS NOT EQUAL TO 1
+                  REJECT BECAUSE "certificate key is not the declared credential"
+               END-IF.
+               ACCEPT.
+```
+
+DON'T: spell a sibling purpose's identity name (CBL-39's located
+reject); read the certificate's key with `data-constr-field-bytes`
+straight on `CURRENT-CERTIFICATE` field 0 — field 0 is a Credential
+Constr and the UnBData walk faults the machine (go through
+`data-constr-field-data` first, then compare at the credential level or
+walk the Credential's own field 0); expect dedicated cert/vote/prop
+CALL probes on the model of `reward-credential` — none exist, the
+generic family is the sanctioned carrier; treat the txInfo-side
+CERTIFICATES/VOTES/PROPOSAL-PROCEDURES views (fields 5/12/13) as part
+of this boundary (they are the R4 census class — a spending contract
+auditing governance reads them there, this row does not speak to it);
+pin certificate tags 4-7, GovAction payloads, or DRep variants a policy
+never reads (only load-bearing indices belong in fixtures — CU-166's
+numbering law); or rely on DCE to drop a wrong-purpose spelling in dead
+code (the spelling is the refusal, CBL-39).
+
 ---

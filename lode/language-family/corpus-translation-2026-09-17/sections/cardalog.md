@@ -1319,3 +1319,105 @@ any_asset(T, Q) :- tx_mint_asset(Unbound, T, Q).      % unground In key — CLOG
 clash :- mint_policy_id(P), tx_signatory(P).          % currency_symbol ≠ payment_key_hash — CLOG-E2004
 ```
 
+residual-closure R3 wave-2 lane XL (2026-10-08), reviewed ACCEPT, merged; CLG-27 as drafted, with its CLG-15 amendment block below.
+
+Amendment to the **CLG-15** gap row (the cardalog bullet in the
+per-language gap list):
+
+> **CLG-15 amendment (XL, 2026-10-08) — certifying/voting/proposing
+> purpose boundaries (pending-route, checked in the reference model).**
+> The "no non-spending purpose constructors" gap no longer holds for any
+> purpose at the checked relation level: the imported `cardano_plutus_v3`
+> set carries the reserved minting family (CLG-26) and now the reserved
+> certifying, voting, and proposing families — `cert_kind/1`,
+> `cert_pubkey_credential/1`, `cert_script_credential/1`,
+> `voter_role/1`, `voter_pubkey_credential/1`,
+> `voter_script_credential/1`, `proposal_action/1`, and
+> `proposal_deposit/1` (rule CLG-27 below). The locked-surface in-head
+> spellings (`certifying_script(...)` beside `spending_script(...)` in a
+> `script_context` head) are still the QR-banked located refusal —
+> pending-route, unchanged.
+
+### CLG-27 — The certifying, voting, and proposing purpose boundaries:
+the certificate, the voter, and the proposal (checked relations,
+pending-route)
+
+**DO** state a CERTIFYING, VOTING, or PROPOSING policy with the reserved
+purpose-head family — each relation is an exact registry-enforced
+declaration, and every identity comes from the transaction context only
+(FAM-2), never a literal:
+
+```prolog
+pred cert_kind(integer::out) is semidet.
+pred cert_pubkey_credential(payment_key_hash::out) is semidet.
+pred authority(payment_key_hash::in) is semidet.
+authority("3c3c…(56 hex)").                 % the deployment's own authorizer
+pred delegate_registered() is semidet.
+delegate_registered :- cert_kind(_K),
+                      cert_pubkey_credential(P), authority(P).
+
+pred voter_role(integer::out) is semidet.
+pred voter_pubkey_credential(payment_key_hash::out) is semidet.
+pred committee_voted() is semidet.
+committee_voted :- voter_role(_R), voter_pubkey_credential(_P).
+
+pred proposal_action(integer::out) is semidet.
+pred proposal_deposit(integer::out) is semidet.
+pred funded_proposal() is semidet.
+funded_proposal :- proposal_action(_A), proposal_deposit(D), D >= 1.
+```
+
+- **Which certificate**: `cert_kind(K)` binds the TxCert constructor tag
+  the CERTIFYING ScriptInfo carries; `cert_pubkey_credential(P)` /
+  `cert_script_credential(S)` bind the certificate's credential payload
+  under its kind (a V3 TxCert carries exactly one credential; the
+  wrong-kind view has no row and the policy fails closed). Equality
+  against a deployment-declared authority is the CLG-10 fact join over a
+  quoted typed constant; the join is **bytewise** on the decoded 28-byte
+  payload (uppercase and lowercase hex spellings are the same key).
+- **Which voter**: `voter_role(R)` binds the Voter constructor tag
+  (committee-hot / DRep / stake pool); `voter_pubkey_credential(P)` /
+  `voter_script_credential(S)` bind the voter's key payload. A
+  stake-pool voter's bare pool key hash rides the pubkey view (the same
+  28-byte pubkey-domain bytestring at the ScriptInfo data level).
+- **Which proposal**: `proposal_action(A)` binds the GovAction
+  constructor tag; `proposal_deposit(D)` binds the deposit (a Coin —
+  non-negative).
+- Every view is **semidet** and identity-from-context only: a
+  non-matching context materializes zero rows and the clause fails —
+  no default certificate, voter, or proposal is ever fabricated.
+
+**DON'T** define any of the eight relations in source (facts or rule
+heads are the located `CLOG-E2508` reserved-definition refusal), DON'T
+expect a `certifying_script(...)` / `voting_script(...)` /
+`proposing_script(...)` head constructor on the locked route (still the
+located non-spending-purpose refusal there; the families are the checked
+route's spelling), DON'T demand a `det` head view — an absent context
+fails the clause, it never reports a default tag — and DON'T span one
+variable across an integer tag and a credential nominal (the located
+`CLOG-E2004`).
+Status: checked and reference-executed; **not yet lowered by a public
+CLI route** — artifacts using the families are `accepted-pending-route`
+(A6).
+
+Minimal DO example (verified in this lane through the library check
+surface `Cardano_relations.analyze_source` — the CLG-22/CLG-26 evidence
+shape: checks clean, and under a certifying fixture the reference
+executor yields exactly one `certified` solution):
+
+```prolog
+pred cert_kind(integer::out) is semidet.
+pred cert_pubkey_credential(payment_key_hash::out) is semidet.
+pred certified() is semidet.
+certified :- cert_kind(K), K >= 0, cert_pubkey_credential(_P).
+```
+
+DON'T counter-example:
+
+```prolog
+% DON'T: fabricate the certificate identity (FAM-2) or cross the
+% integer tag nominal with a signer nominal.
+cert_kind(2).                              % reserved — CLOG-E2508
+clash :- cert_kind(P), tx_signatory(P).    % integer ≠ payment_key_hash — CLOG-E2004
+```
+

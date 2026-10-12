@@ -1258,3 +1258,68 @@ the purpose line dropped) refuse `PASC-E2330` at the leg; a short
 source TxId (`AuthoritySpent("abc123", 0)`) refuses `PASC-P5-E010` at
 the literal — both recorded, never written around.
 
+residual-closure R3 wave-2 lane XP (2026-10-08), reviewed ACCEPT, merged; PAS-25 as drafted, with the reviewer's application-time correction folded into the applied text: kind spellings resolve case-insensitively (both sides lowercased, `gov_boundary.ml:125-131`), so the "exact spellings" claims state the case-insensitive law.
+
+### PAS-25 — Governance boundaries: certifying, voting, proposing (sanctioned forms; kind spellings resolve case-insensitively)
+
+**DO** — state the certifying / voting / proposing policy as flat-body
+`require` guards (PAS-07) in a `purpose certifying` / `purpose voting`
+/ `purpose proposing` program (PAS-17 shells 1–2), one boundary per
+program, reading the boundary subject — the certificate, the voter, or
+the proposal procedure the purpose's ScriptInfo carries
+(`CertifyingScript = Constr 3 [Integer, TxCert]`,
+`VotingScript = Constr 4 [Voter]`,
+`ProposingScript = Constr 5 [Integer, ProposalProcedure]`) — through
+the dotted family:
+
+```pascard
+program CertGate;
+params Context
+purpose certifying;
+const target: PaymentKeyHash = "1111111111111111111111111111111111111111111111111111";
+begin
+  require Context.CertKindIs(DelegStaking);
+  require Context.CertCredIs(target);
+  accept
+end.
+```
+
+Kind spellings are the complete ledger constructor tables, resolved at
+check time case-insensitively — both sides lowercased
+(`gov_boundary.ml:125-131`); the mixed-case spellings below are the
+sanctioned canonical names, not case-exact tokens: `CertKindIs` takes
+RegStaking, UnRegStaking, DelegStaking, RegDeleg, RegDRep, UpdateDRep,
+UnRegDRep, PoolRegister, PoolRetire, AuthHotCommittee, ResignCommittee;
+`VoterKindIs` takes Committee, DRep, StakePool; `ProposalActionIs` takes
+ParameterChange, HardForkInitiation, TreasuryWithdrawals, NoConfidence,
+UpdateCommittee, NewConstitution, InfoAction. `CertCredIs(x)` /
+`VoterCredIs(x)` compare the subject's governing-key payload bytes
+against the EXPECTED key (a quoted 56-hex literal or a typed const)
+under all three ledger encodings — wrapped pubkey credential, wrapped
+script credential, or the raw pool pubkey; `ProposalDepositAtLeast(n)`
+demands the proposal deposit be at least the non-negative integer
+bound. The guards' subjects are read from the ScriptInfo at run time
+(identity from context only — FAM-2, never a literal, never
+fabricated); a residual carries the runtime purpose gate of its family,
+so a foreign-purpose fixture rejects; a wrong, default, or
+cross-boundary declared purpose refuses located (`PASC-P5-E013`);
+mixing boundaries, case dispatch, or datum/redeemer/own-hash/
+output-datum operands refuse located (`PASC-P5-E025`) — a governance
+ScriptInfo carries no spending datum.
+
+**DON'T** — no invented kind spellings (a name whose lowercased spelling
+matches no sanctioned table entry refuses located at the identifier,
+`PASC-P5-E005`, naming the sanctioned tables — never padded to a tag);
+no expected-key literals in any other slot (the SUBJECT is
+context-derived; only the EXPECTED key may be a literal/const); no
+two-dot spelling of the one-dot forms (`Context.Cert.KindIs(...)` is
+not the form and parse-refuses); no boundary mixing (CertKindIs +
+VoterKindIs in one program refuses); negative deposit bounds refuse
+(`PASC-P5-E009`); and the certificate / proposal INDEX fields stay
+unread — do not spell an index leg (no carrier; recorded per PAS-15).
+
+DON'T counter-example: the same guards under `purpose spending` (or
+with the purpose line dropped) refuse `PASC-P5-E013` at the program
+span; `CertKindIs(UnDeleg)` refuses `PASC-P5-E005` at the identifier —
+both recorded, never written around.
+
