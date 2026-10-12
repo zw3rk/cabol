@@ -1,9 +1,13 @@
 ## Progress
 
 Status: IN PROGRESS
-- Done: read LANE-RULES + WO-EP-PASCARD; created report; surveying sources.
-- In work: baseline build + read AUTH design lines, locked-surface sources.
-- Next: baseline record (check/compile on fixture+154 corpus); M1 tests; M1 compiler.
+- Done: brief+AUTH read; baseline recorded (test/pascard/ep_pascard_baseline.txt:
+  fixture check/compile=1 [PC-LOWER], corpus 116 pass/38 refused); sources
+  surveyed; M1 dispatch designed (token shape: uses+params-ScriptContext+2 as,
+  no type/purpose/with; keeps all pinned routes).
+- In work: M1 tests-first (test_ep_locked_m1.ml), then Ep_* compiler modules.
+- Next: wire dispatch in product_compile; flip fixture to compile; corpus
+  re-sweep; M2 purpose forms; M3 units/functions; M4 PlutusV3 unit.
 
 ## M1 — locked fixture compiles, real casts
 
