@@ -4,6 +4,11 @@ Decision: `../DECISION.md` (binding; read it first, including "Rules for
 every lane"). Worktree `/Users/angerman/Projects/zw3rk/cabol-ep-cardalog`,
 branch `family/ep-cardalog`.
 
+**Overlap with EP-F1.** `WO-EP-F1-CARDALOG-LIBRARY.md` (dispatched
+2026-10-12) does items 1 to 4 as part of moving the schema into the library.
+If its branch `family/ep-cardalog-lib` has merged, this order keeps item 5
+only. If not, do not start items 1 to 4 here; ask the controller.
+
 ## Mission
 
 CardaLog infers its purpose by unification. Make that complete on the locked

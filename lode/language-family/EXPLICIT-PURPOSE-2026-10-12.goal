@@ -110,8 +110,10 @@ Keep these. They protect behaviour, not ceremony.
 
 - Role branching under "any" for AdaBasic and Karda: a proposal in the lane
   report, no implementation.
-- EP-F1, the real `cardano_plutus_v3` module.
-- CardaLog `compile` for locked modules.
+- EP-F1, the real `cardano_plutus_v3` module, and CardaLog `compile` for
+  locked modules. That is a separate lane with its own work order
+  (`WO-EP-F1-CARDALOG-LIBRARY.md`, branch `family/ep-cardalog-lib`). It also
+  does items 1 to 4 of WO-EP-CARDALOG; see the note at the top of that order.
 - Anything in residual-closure R4 or RC.
 
 ## Kickoff

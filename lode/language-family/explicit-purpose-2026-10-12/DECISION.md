@@ -286,17 +286,92 @@ mint(Context) :- mint_policy_id(Context, Policy), ...
 
 ### What EP-F1 needs
 
-CardaLog lacks three things today:
+This is follow-up work (EP-F1) with its own work order,
+`work-orders/WO-EP-F1-CARDALOG-LIBRARY.md`. It is not part of the five
+explicit-purpose work orders. Until it lands, new schema knowledge goes into
+the one existing table, not into scattered special cases, so that it can move
+into the module later.
 
-- **Data declarations in source,** with their on-chain encoding.
+**Dispatch (user-directed, 2026-10-12).** The user asked, verbatim: "Could we
+prepare this as a full work order, and hand this off to `muse` cli in a
+separate worktree to fully implement, and then have use review the work, and
+fixup the remaining issues with a sonnet-5.5 subagent?" So, for this lane
+only:
+
+- **Implementation:** the `muse` CLI (provider `meta`, model
+  `muse-spark-1.3-contributor`, effort `max`, from the user's muse settings),
+  in the worktree `/Users/angerman/Projects/zw3rk/cabol-ep-cardalog-lib` on
+  branch `family/ep-cardalog-lib`.
+- **Review:** the controller session (Claude Opus 5.5), which is not the
+  author.
+- **Fix-up:** a Claude Sonnet 5.5 subagent in the same worktree.
+
+The base includes the CardaLog wave-2 lane (XL, merged at `61f4c951f`). This
+does not change the provider rules of any other campaign.
+
+**Language pieces the library needs** (the first is decided, the rest are
+open):
+
+- **Data declarations in source:** the `:- constructor` form below.
+- **Named types with no on-chain wrapper.** A key hash is plain bytes on
+  chain, so `:- constructor`, which always states a constructor index, cannot
+  declare it. The checker special-cases this today: `pkh/1` is a "typed
+  constant" in its schema list (`src/cardalog/locked_surface.ml:804-808`).
+  The library needs a second directive, for example
+  `:- scalar(payment_key_hash, bytes).` (a sketch, not decided).
+- **Lists and maps with bounded traversal.** The signatories are a list and
+  a value is a map of maps. `tx_signer(TxInfo, Key)` means "Key is a member
+  of the signatory list". To write it as a library clause, the language needs
+  a list type and a bounded membership primitive. The original plan drafted
+  this as `set<T, max N>` and `bag<T, max N>`.
 - **Patterns in the heads of helper clauses.** The checker allows the schema
   patterns in the exported validator's head. Helper clauses were not checked
   in detail for this record.
-- **Modules that resolve to files.**
+- **A declaration for primitives.** The bottom layer cannot be written in
+  CardaLog: comparisons, arithmetic, hashes, signature checks and Plutus Data
+  decoding are UPLC builtins. The library needs a way to declare a relation
+  as one builtin, with its modes and determinism, so that the compiler holds
+  one small primitive table and nothing else.
 
-This is follow-up work (EP-F1), not part of the work orders. Until then, new
-schema knowledge goes into the one existing table, not into scattered
-special cases, so that it can move into the module later.
+Without the second and third pieces, only the script-info shapes can move
+into the library. The key-hash types and the transaction relations would
+stay in the compiler.
+
+**Compiler pieces** (analysis of 2026-10-12, not decided):
+
+- **General lowering.** Today `cardalog compile` matches a list of program
+  shapes (`src/cardalog/family_ports.ml`) and refuses every locked module
+  (`CLOG-LOCKED-ROUTE`). A library needs clauses compiled in general: a head
+  pattern becomes decode-and-check, a `semidet` goal a test, a `nondet` goal
+  over a bounded collection a bounded search, an aggregate a fold, and a
+  helper relation is inlined (there is no recursion).
+- **Modules that resolve to files,** with the library shipped beside the
+  compiler.
+- **One checker for user and library code,** with no reserved-name special
+  cases.
+- **The library version in the artifact.** The script hash depends on the
+  library text.
+
+**What exists to build on:** the planner (modes, strata, a mode-safe
+schedule), helper-rule unfolding, and the shared backend fragments.
+
+**There is no oracle for locked modules.** No executor reads a locked module.
+The reference executor runs the older typed surface on fact tables, not on a
+script context. Expected verdicts come from hand-written cases on concrete
+contexts and from the artifacts of today's shape matchers for the same
+policy.
+
+**Datum schemas do not exist either.** The checker infers datum field types
+from use and pins no constructor index. The corpus imports 79 datum modules
+that exist nowhere (measured 2026-10-12: 154 files, 80 distinct imports, one
+of them `cardano_plutus_v3`). EP-F1 writes one, for the locked fixture. A
+program whose datum module is missing checks as today and does not compile.
+
+**One recorded design changes.** Register rule CLG-25 stages the lowering of
+locked modules in four steps. Its step 2 pins the semantics of the 22
+imported relations in a compiler table. Under this decision those semantics
+move into library clauses over the primitives, so CLG-25 needs a revision
+before it is built.
 
 ### The declaration syntax (decided 2026-10-12)
 
