@@ -636,3 +636,16 @@
  (deps ../../src/cardalog/cardalog_main.exe
        ../../test/family/locked_fc01/family_vesting_claim.clog)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; R4-P1 lane L (residual-closure 2026-10-05): the CLG-28 cardalog parameter
+; spelling on the SUB-PARAM-1 seam — value-level applied-instance evidence
+; through Surface.compile + Eval_reference, located BE-PARAM-* refusals
+; through the tooling CLI seam, and the locked :- param(name/1). check
+; admission. Golden applied-instance bytes under test/golden/params
+; (make update-r4p1l-params-golden / make test-r4p1l-params-golden).
+(test
+ (name test_r4p1_params)
+ (modules test_r4p1_params)
+ (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common ounit2 zarith)
+ (deps (glob_files ../golden/params/*))
+ (package cabol))

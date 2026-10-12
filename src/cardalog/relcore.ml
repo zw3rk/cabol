@@ -1206,21 +1206,30 @@ let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
     none), so a param-bearing program can never compile as a plain,
     declaration-free artifact. *)
 
-(** Parameter threshold test continuation: [PLte <param> sum → unit | error].
+(** Parameter threshold test continuation: [PLte (unIData <param>) sum →
+    unit | error].
 
     The bound operand is the leading binder [param_name]; after
-    [Apply_params.apply_leading] it is the applied [con data (i N)] value. *)
+    [Apply_params.apply_leading] it is the applied [con data (i N)] value.
+    Deployment fact values are DATA (SUB-PARAM-1), so the comparison
+    unwraps the integer with [PUnIData] — the same read every fact row gets
+    in the walk above. A non-integer deployment value fails the [unIData]
+    at evaluation (the policy's type expectation, not the channel's). *)
 let residual_param_threshold_check (sp : Cps_builder.span)
     ~(reject_message : string) ~(param_name : string) (acc_var : string) :
     Cps_ast.term =
+  let k_uni = "k_p_uni" in
   let k_lte = "k_lte" in
-  Cps_builder.letcont sp k_lte [ "ok" ]
-    (Cps_builder.if_ sp (Cps_builder.var sp "ok")
-       (Cps_builder.halt sp (Cps_builder.unit sp))
-       (Cps_builder.error sp reject_message))
-    (Cps_builder.prim sp Cps_ast.PLte
-       [ Cps_builder.var sp param_name; Cps_builder.var sp acc_var ]
-       k_lte)
+  Cps_builder.letcont sp k_uni [ "p_int" ]
+    (Cps_builder.letcont sp k_lte [ "ok" ]
+       (Cps_builder.if_ sp (Cps_builder.var sp "ok")
+          (Cps_builder.halt sp (Cps_builder.unit sp))
+          (Cps_builder.error sp reject_message))
+       (Cps_builder.prim sp Cps_ast.PLte
+          [ Cps_builder.var sp "p_int"; Cps_builder.var sp acc_var ]
+          k_lte))
+    (Cps_builder.prim sp Cps_ast.PUnIData
+       [ Cps_builder.var sp param_name ] k_uni)
 
 (** Unrolled residual walk ending in the parameter threshold check.
 

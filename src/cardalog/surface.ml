@@ -1257,19 +1257,20 @@ let compile_policy ?(name = "CardaLog-surface-residual") ?config
     Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
       ~col:p.col ~threshold:p.threshold ()
   | Some param_name ->
-    let declared_here =
-      not (List.exists
-             (fun (sp : Backend_config.script_param) ->
-               String.equal sp.Backend_config.sp_name param_name)
-             script_params)
-    in
     let script_params =
-      if declared_here then
-        (* No caller-supplied value for the declared parameter: the
-           declared-unvalued AUDIT declaration. The artifact is the curried
-           form, flagged not-deployable by [BE-PARAM-AUDIT]. *)
+      match script_params with
+      | [] ->
+        (* The caller supplied no values: the declared-unvalued AUDIT
+           declaration. The artifact is the curried form, flagged
+           not-deployable by [BE-PARAM-AUDIT]. *)
         [ { Backend_config.sp_name = param_name; sp_data = None } ]
-      else script_params
+      | caller_supplied ->
+        (* The caller bound SOMETHING. Pass the caller's declarations
+           through untouched: if none of them names this program's
+           parameter, [Compile]'s binder-order law refuses with
+           [BE-PARAM-BINDER] — a caller-supplied binding is never silently
+           dropped or replaced. *)
+        caller_supplied
     in
     let config =
       match config with
