@@ -42,29 +42,25 @@ let test_missing_import_refused_on_import _ =
     (try ignore (Str.search_forward (Str.regexp_string "no_such_datum_v9") error.LL.message 0); true
      with Not_found -> false)
 
-(* EP-F1 M3: tx_output/2 lowers now, so the still-unlowerable goal is
-   a count aggregate (M4); the diagnostic still names it first. *)
+(* EP-F1 M4: count lowers now, so the still-unlowerable goal is an
+   atom argument (`check` accepts it; atoms have no on-chain meaning).
+   The diagnostic still names the first bad goal. *)
 let test_unlowerable_goal_names_first _ =
   let source =
     skeleton "claim/1"
     ^ {|
-:- predicate(has_signer/1).
-:- argument(has_signer/1, 1, tx_info, in).
-:- determinism(has_signer/1, semidet).
-
-has_signer(TxInfo) :-
-    tx_signer(TxInfo, _Who).
-
 claim(script_context(TxInfo, _Redeemer, spending_script(_Ref, nothing))) :-
-    count(has_signer(TxInfo), Total).
+    tx_signer(TxInfo, _Who),
+    tx_signer(TxInfo, foo).
 |}
   in
-  let error = expect_lower_error "CLOG-E3103" 16 5 source in
-  assert_bool "names the goal"
-    (try ignore (Str.search_forward (Str.regexp_string "count") error.LL.message 0); true
+  let error = expect_lower_error "CLOG-E3103" 10 5 source in
+  assert_bool "names the atom"
+    (try ignore (Str.search_forward (Str.regexp_string "foo") error.LL.message 0); true
      with Not_found -> false)
 
-let test_aggregate_refused _ =
+(* EP-F1 M4: a count inside a helper folds now. *)
+let test_count_in_helper_compiles _ =
   let source =
     skeleton "claim/1"
     ^ {|
@@ -78,7 +74,10 @@ claim(script_context(TxInfo, _Redeemer, spending_script(_Ref, nothing))) :-
     has_signer(TxInfo).
 |}
   in
-  expect_lower_error "CLOG-E3103" 12 23 source |> ignore
+  match LL.compile ~filename:"epf1-lower.clog" source with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure ("count in helper should lower: " ^ error.LL.message)
 
 let test_undeclared_datum_refused _ =
   let source =
@@ -166,7 +165,7 @@ let suite =
   "epf1-lower" >::: [
       "missing import refused on import" >:: test_missing_import_refused_on_import;
       "unlowerable goal names first" >:: test_unlowerable_goal_names_first;
-      "aggregate refused" >:: test_aggregate_refused;
+      "count in helper compiles" >:: test_count_in_helper_compiles;
       "undeclared datum refused" >:: test_undeclared_datum_refused;
       "undeclared datum in resolved module refused"
       >:: test_undeclared_datum_in_resolved_module_refused;

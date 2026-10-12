@@ -178,10 +178,11 @@ and lower_goal scope (goal : T.goal) bound k =
   | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
       Locked_fold.lower_sum scope (loc_of_span span) span bound ~inner ~value
         ~result k
+  | T.G_aggregate { aggregate = "count"; inner; result; span; _ } ->
+      Locked_fold.lower_count scope (loc_of_span span) span bound ~inner ~result k
   | T.G_aggregate { aggregate; span; _ } ->
       lower_error span
-        (Printf.sprintf
-           "cannot lower: `%s` aggregates lower as folds in milestone M4" aggregate)
+        (Printf.sprintf "cannot lower: unknown aggregate `%s`" aggregate)
   | T.G_call { name; arity; args; kind; span } -> (
       let loc = loc_of_span span in
       match kind with

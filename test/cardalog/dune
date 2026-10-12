@@ -671,3 +671,9 @@
  (modules test_locked_m3)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M4: completeness — count folds, ground negation, fingerprint.
+(test
+ (name test_locked_m4)
+ (modules test_locked_m4)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

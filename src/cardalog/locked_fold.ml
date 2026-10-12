@@ -1,4 +1,4 @@
-(* EP-F1 M3 — aggregate folds over library relations.
+(* EP-F1 M3/M4 — aggregate folds over library relations.
 
    A `sum(Inner, Value, Result)` goal folds the inner goal's solutions:
    each solution contributes its value once (a seen-list of IData
@@ -6,14 +6,20 @@
    Set semantics), and the total binds the result. Absent rows total
    zero: the fold starts from the empty seen-list.
 
+   A `count(Inner, Result)` goal folds the same way but counts every
+   solution path once (bag semantics, as in mainstream Datalog: row
+   identities do not exist on chain, so fully-identical tuples count
+   once per derivation, unlike the reference's table-set counting).
+
    The fold spine mirrors the boolean spine with a fold continuation
-   ([fk]) that carries the running seen-list: tests fail to it, walks
-   thread it through an accumulator lambda, and single clauses run
-   straight through. A multi-clause inline folds one clause per path
-   and runs the rest after each — correct because the dedup collapses
-   repeats (every library sum is single-clause, so no run repeats).
-   A nested aggregate is a scalar: its own self-contained fold binds
-   one value per outer row. *)
+   ([fk]) that carries the running accumulator: tests fail to it,
+   walks thread it through an accumulator lambda, and single clauses
+   run straight through. A multi-clause inline folds one clause per
+   path and runs the rest after each — correct for sums because the
+   dedup collapses repeats (every library sum is single-clause, so no
+   run repeats), and for counts because each path counts once. A
+   nested aggregate is a scalar: its own self-contained fold binds one
+   value per outer row. *)
 
 open Locked_lower_common
 
@@ -74,15 +80,10 @@ let walk_map_fold scope (span : Builder.span) key_rep val_rep map_data ~init row
            (fix_app span (lambda self (lambda pairs (lambda acc body))))
            (Builder.app span (Builder.var span loop) [ converted; init ])))
 
-let fold_mode_acc loc mode =
-  match mode with
-  | Fold { acc; value } -> Ok (acc, value)
-  | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
-
 (* The `list_member` builtin in a fold row. *)
 let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
     mode name args (signature : Locked_core.signature) (fk : fk) =
-  let* acc0, value = fold_mode_acc loc mode in
+  let* acc0 = acc_of_mode loc mode in
   match (args, signature.Locked_core.sargs) with
   | ( [ list_arg; elem_arg ],
       [ (_, Locked_core.LIn); (elem_typ, Locked_core.LOut) ] ) ->
@@ -95,7 +96,8 @@ let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
           (fun element acc_in recurse_with ->
             bind_or_test_member scope span loc bound elem_arg elem_rep element
               ~fail:(recurse_with acc_in) (fun bound1 ->
-              let* rest = fk (Fold { acc = acc_in; value }) bound1 in
+              let* row_mode = with_acc loc mode acc_in in
+              let* rest = fk row_mode bound1 in
               Ok (recurse_with rest)))
   | _ ->
       lower_error loc
@@ -106,7 +108,7 @@ let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
 (* The `map_member` builtin in a fold row. *)
 let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
     mode name args (signature : Locked_core.signature) (fk : fk) =
-  let* acc0, value = fold_mode_acc loc mode in
+  let* acc0 = acc_of_mode loc mode in
   match (args, signature.Locked_core.sargs) with
   | ( [ map_arg; key_arg; val_arg ],
       [ (_, Locked_core.LIn); (key_typ, Locked_core.LOut); (val_typ, Locked_core.LOut) ] )
@@ -123,7 +125,8 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
               ~fail:(recurse_with acc_in) (fun bound1 ->
               bind_or_test_member scope span loc bound1 val_arg val_rep val_term
                 ~fail:(recurse_with acc_in) (fun bound2 ->
-                let* rest = fk (Fold { acc = acc_in; value }) bound2 in
+                let* row_mode = with_acc loc mode acc_in in
+                let* rest = fk row_mode bound2 in
                 Ok (recurse_with rest))))
   | _ ->
       lower_error loc
@@ -135,13 +138,13 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
    the first match ends the walk. *)
 let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
     mode name args (signature : Locked_core.signature) (fk : fk) =
-  let* acc0, value = fold_mode_acc loc mode in
+  let* acc0 = acc_of_mode loc mode in
   let* map_term, key_rep, key_term, val_rep, val_arg =
     map_lookup_args scope span loc bound name args signature
   in
   walk_map_fold scope span key_rep val_rep map_term ~init:acc0
     (fun key_value val_value acc_in recurse_with ->
-      let row_mode = Fold { acc = acc_in; value } in
+      let* row_mode = with_acc loc mode acc_in in
       let* then_ =
         out_unify scope ~mode:row_mode span loc bound val_arg val_rep val_value
           (fun bound' -> fk row_mode bound')
@@ -151,10 +154,20 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
 
 (* Cons this row's value onto the seen-list unless it is already
    there (a PEqualsData walk over the IData integers). *)
+(* Count this row: one plus the running count. *)
+let cons_one scope (span : Builder.span) (loc : Syntax.span) mode :
+    (C.term, error) result =
+  match mode with
+  | Count { acc } ->
+      with_prim scope span C.PAdd
+        [ acc; Builder.integer span Z.one ]
+        (fun total -> Ok total)
+  | Bool | Fold _ -> lower_error loc "cannot lower: count cons outside a count fold"
+
 let cons_value scope (span : Builder.span) (loc : Syntax.span) mode bound :
     (C.term, error) result =
   match mode with
-  | Bool -> lower_error loc "cannot lower: fold cons outside a fold"
+  | Bool | Count _ -> lower_error loc "cannot lower: sum cons outside a sum fold"
   | Fold { acc; value } -> (
       match resolve_binding bound value with
       | Some (RInt, value_term) ->
@@ -187,6 +200,14 @@ let cons_value scope (span : Builder.span) (loc : Syntax.span) mode bound :
       | _ ->
           lower_error loc
             (Printf.sprintf "cannot lower: sum value `%s` is not an integer" value))
+
+(* After one solution path, extend the accumulator for the next: a sum
+   row conses its value, a count row adds one. *)
+let cons_row scope (span : Builder.span) (loc : Syntax.span) mode bound =
+  match mode with
+  | Fold _ -> cons_value scope span loc mode bound
+  | Count _ -> cons_one scope span loc mode
+  | Bool -> lower_error loc "cannot lower: fold cons outside a fold"
 
 (* Sum a seen-list of IData integers. *)
 let sum_seen scope (span : Builder.span) seen k =
@@ -228,10 +249,12 @@ and fold_goal scope (goal : T.goal) bound mode (fk : fk) : (C.term, error) resul
          binds one value per outer row. *)
       lower_sum scope (loc_of_span span) span bound ~inner ~value ~result
         (fun bound' -> fk mode bound')
+  | T.G_aggregate { aggregate = "count"; inner; result; span; _ } ->
+      lower_count scope (loc_of_span span) span bound ~inner ~result
+        (fun bound' -> fk mode bound')
   | T.G_aggregate { aggregate; span; _ } ->
       lower_error span
-        (Printf.sprintf
-           "cannot lower: `%s` aggregates lower as folds in milestone M4" aggregate)
+        (Printf.sprintf "cannot lower: unknown aggregate `%s`" aggregate)
   | T.G_call { name; arity; args; kind; span } -> (
       let loc = loc_of_span span in
       match kind with
@@ -304,17 +327,19 @@ and fold_clauses scope (span : Builder.span) (loc : Syntax.span) bound mode
   | clause :: rest -> (
       match mode with
       | Bool -> lower_error loc "cannot lower: fold inline outside a fold"
-      | Fold { value; _ } ->
+      | (Fold _ | Count _) as fold_mode ->
           (* After each path of this clause, fold the rest: every path
-             conses once, and repeats collapse in the dedup. *)
-          fold_clause scope span loc bound mode clause actuals
+             contributes once (a sum row conses, a count row adds one;
+             sum repeats collapse in the dedup). *)
+          fold_clause scope span loc bound fold_mode clause actuals
             (fun mode1 bound1 ->
-              let* acc_after_this = cons_value scope span loc mode1 bound1 in
+              let* acc_after_this = cons_row scope span loc mode1 bound1 in
               let seen_var = fresh scope "seen" in
+              let* rest_mode =
+                with_acc loc mode1 (Builder.var span seen_var)
+              in
               let* rest_term =
-                fold_clauses scope span loc bound1
-                  (Fold { acc = Builder.var span seen_var; value })
-                  rest actuals fk
+                fold_clauses scope span loc bound1 rest_mode rest actuals fk
               in
               Ok (Builder.let_ span seen_var acc_after_this rest_term)))
 
@@ -349,3 +374,12 @@ and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
           sum_seen scope span seen (fun total ->
               out_unify scope span loc bound (T.A_var result) RInt total k))
   | _ -> lower_error loc "cannot lower: the sum value selector is not a variable"
+
+and lower_count scope (span : Builder.span) (loc : Syntax.span) bound
+    ~inner:(inner : T.goal) ~result:(result : string) k =
+  let* counted =
+    fold_goals scope [ inner ] bound
+      (Count { acc = Builder.integer span Z.zero })
+      (fun mode _bound -> cons_one scope span loc mode)
+  in
+  out_unify scope span loc bound (T.A_var result) RInt counted k

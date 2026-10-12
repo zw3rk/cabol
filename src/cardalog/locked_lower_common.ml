@@ -117,13 +117,29 @@ let if_eq scope (span : Builder.span) rep left right ~then_ ~else_ =
 let false_term (span : Builder.span) = Builder.bool span false
 let true_term (span : Builder.span) = Builder.bool span true
 
-(* The lowering mode: boolean goals fail to false, fold rows fail to
-   the running seen-list. Scalar flows default to boolean; the fold
-   spine passes its mode explicitly. *)
-type mode = Bool | Fold of { acc : C.term; value : string }
+(* The lowering mode: boolean goals fail to false, sum-fold rows fail
+   to the running seen-list, count-fold rows to the running count.
+   Scalar flows default to boolean; the fold spine passes its mode
+   explicitly. *)
+type mode = Bool | Fold of { acc : C.term; value : string } | Count of { acc : C.term }
 
 let fail_term mode (span : Builder.span) =
-  match mode with Bool -> false_term span | Fold { acc; _ } -> acc
+  match mode with
+  | Bool -> false_term span
+  | Fold { acc; _ } -> acc
+  | Count { acc } -> acc
+
+(* Read or replace the running accumulator of a fold mode. *)
+let acc_of_mode loc mode =
+  match mode with
+  | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
+  | Fold { acc; _ } | Count { acc } -> Ok acc
+
+let with_acc loc mode acc =
+  match mode with
+  | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
+  | Fold { value; _ } -> Ok (Fold { acc; value })
+  | Count _ -> Ok (Count { acc })
 
 let decode_to scope (span : Builder.span) rep scrutinee f =
   match rep with
