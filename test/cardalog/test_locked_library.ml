@@ -139,7 +139,7 @@ let test_vesting_datum_declaration _ =
    until their family moves. *)
 let moved_to_library =
   [ "tx_signer"; "tx_validity_start"; "tx_validity_end";
-    "tx_validity_strict_after" ]
+    "tx_validity_strict_after"; "tx_redeemer_constr"; "mint_policy_id" ]
 
 let test_primitives_cover_library_relations _ =
   let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
@@ -161,7 +161,7 @@ let test_primitives_cover_library_relations _ =
         assert_bool (Printf.sprintf "%s/%d is a compiler primitive" name arity)
           (Schema.is_primitive name arity))
     imported_arities;
-  assert_equal ~msg:"primitive count" 19 (List.length Schema.primitive_relations);
+  assert_equal ~msg:"primitive count" 17 (List.length Schema.primitive_relations);
   assert_equal
     ~msg:"signatories_member is the list_member primitive"
     (Some Cabol_cardalog.Locked_primitive.List_member)

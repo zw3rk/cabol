@@ -297,3 +297,36 @@ tx_validity_strict_after(Fence) :-
     own_tx_info(Tx),
     tx_validity_start(Tx, Lower),
     Lower > Fence.
+
+% The Constr tag of a Data value: redeemer shapes here, datum tags
+% with the datum family.
+:- predicate(redeemer_constr_tag/2).
+:- argument(redeemer_constr_tag/2, 1, redeemer, in).
+:- argument(redeemer_constr_tag/2, 2, integer, out).
+:- determinism(redeemer_constr_tag/2, semidet).
+:- primitive(redeemer_constr_tag/2, data_constr_tag).
+
+:- predicate(context_redeemer/2).
+:- argument(context_redeemer/2, 1, script_context, in).
+:- argument(context_redeemer/2, 2, redeemer, out).
+:- determinism(context_redeemer/2, semidet).
+
+context_redeemer(script_context(_, Redeemer, _), Redeemer).
+
+tx_redeemer_constr(Tag) :-
+    context(Ctx),
+    context_redeemer(Ctx, Redeemer),
+    redeemer_constr_tag(Redeemer, Tag).
+
+% Minting: the policy is the minting ScriptInfo's field (decision
+% record, "What the library holds").
+:- predicate(minting_policy/2).
+:- argument(minting_policy/2, 1, script_context, in).
+:- argument(minting_policy/2, 2, currency_symbol, out).
+:- determinism(minting_policy/2, semidet).
+
+minting_policy(script_context(_, _, minting_script(Policy)), Policy).
+
+mint_policy_id(Policy) :-
+    context(Ctx),
+    minting_policy(Ctx, Policy).

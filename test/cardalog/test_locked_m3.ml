@@ -64,8 +64,11 @@ let txinfo_raw signatories = txinfo_parts ~signatories ~range:default_range
 let context_raw signatories script_info =
   constr 0 [ txinfo_raw signatories; i 0; script_info ]
 
+let context_full ~signatories ~range ~redeemer script_info =
+  constr 0 [ txinfo_parts ~signatories ~range; redeemer; script_info ]
+
 let context_range ~signatories ~range script_info =
-  constr 0 [ txinfo_parts ~signatories ~range; i 0; script_info ]
+  context_full ~signatories ~range ~redeemer:(i 0) script_info
 
 let any_purpose = context_raw
 
@@ -353,6 +356,135 @@ run(script_context(_TxInfo, _Redeemer, _)) :-
   in
   expect_check_refusal "CLOG-E3009" source
 
+(* {1 Redeemer} *)
+
+let redeemer_at_least tag =
+  skeleton "run/1"
+  ^ Printf.sprintf
+      {|
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    tx_redeemer_constr(Tag),
+    Tag >= %d.
+|}
+      tag
+
+let redeemer_is tag =
+  skeleton "run/1"
+  ^ Printf.sprintf
+      {|
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    tx_redeemer_constr(%d).
+|}
+      tag
+
+let test_redeemer_tag_read _ =
+  let arts = compile_source (redeemer_at_least 2) in
+  let run redeemer =
+    verdict_of_eval
+      (Eval.evaluate_validator_with_data arts
+         (context_full ~signatories:[] ~range:default_range ~redeemer
+            (constr 1 [])))
+  in
+  assert_equal ~msg:"tag 3" Accept (run (constr 3 [ i 7 ])) ~printer:string_of_verdict;
+  assert_equal ~msg:"tag 0" Reject (run (constr 0 [ b alice ])) ~printer:string_of_verdict;
+  assert_equal ~msg:"non-constr" Reject (run (i 5)) ~printer:string_of_verdict
+
+let test_redeemer_tag_bound _ =
+  let arts = compile_source (redeemer_is 3) in
+  let run redeemer =
+    verdict_of_eval
+      (Eval.evaluate_validator_with_data arts
+         (context_full ~signatories:[] ~range:default_range ~redeemer
+            (constr 1 [])))
+  in
+  assert_equal ~msg:"tag 3 matches" Accept (run (constr 3 [])) ~printer:string_of_verdict;
+  assert_equal ~msg:"tag 0 differs" Reject (run (constr 0 [])) ~printer:string_of_verdict
+
+let test_redeemer_tag_needs_bound_data _ =
+  let source =
+    skeleton "run/1"
+    ^ {|
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    redeemer_constr_tag(R, _Tag).
+|}
+  in
+  expect_check_refusal "CLOG-E3009" source
+
+(* {1 Minting} *)
+
+let policy_a = Bytes.of_string "aaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+let policy_a_hex = "61616161616161616161616161616161616161616161616161616161"
+
+let minting_module policy_hex =
+  {|
+:- module(epf1_m3_test, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(mint/1).
+|}
+  ^ Printf.sprintf
+      {|
+mint(script_context(_TxInfo, _Redeemer, minting_script(_Policy))) :-
+    mint_policy_id("%s").
+|}
+      policy_hex
+
+let test_minting_policy_match _ =
+  let arts = compile_source (minting_module policy_a_hex) in
+  let run script_info =
+    verdict_of_eval
+      (Eval.evaluate_validator_with_data arts
+         (context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+            script_info))
+  in
+  assert_equal ~msg:"policy matches" Accept
+    (run (constr 0 [ b policy_a ])) ~printer:string_of_verdict;
+  assert_equal ~msg:"policy differs" Reject
+    (run (constr 0 [ b bob ])) ~printer:string_of_verdict;
+  assert_equal ~msg:"spending purpose" Reject
+    (run
+       (constr 1
+          [ constr 0 [ b (Bytes.of_string "t"); i 0 ];
+            constr 0 [ constr 0 [ b alice; i 0 ] ] ]))
+    ~printer:string_of_verdict;
+  assert_equal ~msg:"malformed info" Reject (run (constr 0 []))
+    ~printer:string_of_verdict
+
+let test_minting_policy_bound_from_head _ =
+  (* The head-bound policy and the relation read agree by construction;
+     a spending context still rejects at the head. *)
+  let source =
+    {|
+:- module(epf1_m3_test, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(mint/1).
+
+mint(script_context(_TxInfo, _Redeemer, minting_script(Policy))) :-
+    mint_policy_id(Policy).
+|}
+  in
+  check_ok source;
+  let arts = compile_source source in
+  assert_equal ~msg:"minting accepts" Accept
+    (verdict_of_eval
+       (Eval.evaluate_validator_with_data arts
+          (context_full ~signatories:[] ~range:default_range ~redeemer:(i 0)
+             (constr 0 [ b policy_a ]))))
+    ~printer:string_of_verdict
+
+let test_minting_needs_bound_context _ =
+  let source =
+    skeleton "run/1"
+    ^ {|
+run(script_context(_TxInfo, _Redeemer, _)) :-
+    minting_policy(Ctx, _Policy).
+|}
+  in
+  expect_check_refusal "CLOG-E3009" source
+
 let suite =
   "epf1-m3" >::: [
       "signers search present" >:: test_signers_search_present;
@@ -373,6 +505,12 @@ let suite =
       "strict after" >:: test_strict_after;
       "arithmetic direct" >:: test_arithmetic_direct;
       "arithmetic needs bound operands" >:: test_arithmetic_needs_bound_operands;
+      "redeemer tag read" >:: test_redeemer_tag_read;
+      "redeemer tag bound" >:: test_redeemer_tag_bound;
+      "redeemer tag needs bound data" >:: test_redeemer_tag_needs_bound_data;
+      "minting policy match" >:: test_minting_policy_match;
+      "minting policy bound from head" >:: test_minting_policy_bound_from_head;
+      "minting needs bound context" >:: test_minting_needs_bound_context;
     ]
 
 let () = run_test_tt_main suite

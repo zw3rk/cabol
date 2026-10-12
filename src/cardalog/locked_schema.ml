@@ -797,9 +797,9 @@ let instantiate_fields (decl : constructor_decl) (expected : styp) :
 
 (* The imported relations whose meaning stays in the compiler in M1. M3
    empties this table family by family as library clauses take over;
-   signers and validity moved, the rest follow. *)
+   signers, validity, redeemer, and minting moved; the rest follow. *)
 let primitive_relations =
-  [ ("tx_redeemer_constr", 1);
+  [
     ("tx_output", 2); ("tx_output_value", 4); ("tx_output_lovelace", 2);
     ("tx_input_value", 4); ("tx_mint", 3); ("sum_output_asset", 4);
     ("sum_input_asset", 4); ("own_script_hash", 1);
@@ -807,7 +807,7 @@ let primitive_relations =
     ("tx_output_value_at_script", 4); ("tx_input_value_at_script", 4);
     ("sum_output_asset_at_script", 4); ("sum_input_asset_at_script", 4);
     ("tx_output_datum", 2); ("tx_output_datum_integer", 4);
-    ("tx_output_datum_bytes", 4); ("mint_policy_id", 1) ]
+    ("tx_output_datum_bytes", 4) ]
 
 let is_primitive name arity = List.mem (name, arity) primitive_relations
 

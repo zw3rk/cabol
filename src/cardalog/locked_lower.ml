@@ -152,18 +152,8 @@ let decode_constr scope (span : Builder.span) ~scrutinee ~index ~arity k =
               in
               Ok (Builder.if_ span tag_ok yes false_))))
 
-(* Project field [idx] of a Constr without re-validating the envelope
-   (the head validated the context once). Malformed data fails a
-   builtin and the validator rejects. *)
-let field_of scope (span : Builder.span) data idx k =
-  let rec tails n data k =
-    if n = 0 then k data
-    else with_prim scope span C.PTailList [ data ] (fun tail -> tails (n - 1) tail k)
-  in
-  with_prim scope span C.PUnConstrData [ data ] (fun pair ->
-      with_prim scope span C.PSndPair [ pair ] (fun fields ->
-          tails idx fields (fun rest ->
-              with_prim scope span C.PHeadList [ rest ] k)))
+(* EP-F1 M3: context projection moved into library clauses over the
+   `current_context` primitive; the M2 field projector is deleted. *)
 
 let false_term (span : Builder.span) = Builder.bool span false
 let true_term (span : Builder.span) = Builder.bool span true
@@ -187,30 +177,9 @@ let unify_var scope (span : Builder.span) (loc : Syntax.span) bound name rep val
         let* then_ = k bound in
         if_eq scope span rep value previous_term ~then_ ~else_:(false_term span)
 
-let hex_to_bytes hex =
-  let length = String.length hex in
-  if length mod 2 <> 0 then None
-  else
-    let digit c =
-      match c with
-      | '0' .. '9' -> Some (Char.code c - Char.code '0')
-      | 'a' .. 'f' -> Some (Char.code c - Char.code 'a' + 10)
-      | 'A' .. 'F' -> Some (Char.code c - Char.code 'A' + 10)
-      | _ -> None
-    in
-    let bytes = Bytes.create (length / 2) in
-    let rec fill index =
-      if index = length then Some bytes
-      else
-        match (digit hex.[index], digit hex.[index + 1]) with
-        | Some high, Some low ->
-            Bytes.set bytes (index / 2) (Char.chr ((high lsl 4) + low));
-            fill (index + 2)
-        | _ -> None
-    in
-    fill 0
-
 (* {1 Patterns} *)
+
+let hex_to_bytes = Locked_core.hex_to_bytes
 
 let rec lower_pattern scope (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
@@ -459,6 +428,32 @@ let lower_current_context scope (span : Builder.span) (loc : Syntax.span) bound
       lower_error loc
         (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
 
+(* EP-F1 M3: the `data_constr_tag` builtin reads a Constr tag. The data
+   argument is Data; the tag unifies as an integer. (The tag comes out
+   of `unConstrData` an integer already; no second decode.) *)
+let lower_data_constr_tag scope (span : Builder.span) (loc : Syntax.span) bound
+    name args (signature : Locked_core.signature) k =
+  let tag_is_integer =
+    match signature.Locked_core.sargs with
+    | [ (_, Locked_core.LIn); (tag, Locked_core.LOut) ] ->
+        Locked_core.ltyp_equal tag Locked_core.LInteger
+    | _ -> false
+  in
+  match args with
+  | [ data_arg; tag_arg ] when tag_is_integer ->
+      let* rep, data_term = arg_term scope span loc bound data_arg in
+      if rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` reads a Data value" name)
+      else
+        with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
+            with_prim scope span C.PFstPair [ pair ] (fun tag_term ->
+                out_unify scope span loc bound tag_arg RInt tag_term k))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (data in, integer out)" name)
+
 let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
     (builtin : Locked_primitive.builtin) name arity args
     (signature : Locked_core.signature) k =
@@ -471,6 +466,8 @@ let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
       lower_int_add scope span loc bound name args signature C.PSub k
   | Locked_primitive.Current_context when arity = 1 ->
       lower_current_context scope span loc bound name args k
+  | Locked_primitive.Data_constr_tag when arity = 2 ->
+      lower_data_constr_tag scope span loc bound name args signature k
   | _ ->
       lower_error loc
         (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"
@@ -491,25 +488,11 @@ let lower_compare scope (span : Builder.span) (loc : Syntax.span) bound
       let* then_ = k bound in
       Ok (Builder.if_ span holds then_ (false_term span)))
 
-(* tx_redeemer_constr/1: unify the redeemer Constr tag. *)
-let lower_redeemer_constr scope (span : Builder.span) (loc : Syntax.span) bound
-    tag k =
-  field_of scope span (Builder.var span context_var) 1 (fun redeemer ->
-      with_prim scope span C.PUnConstrData [ redeemer ] (fun pair ->
-          with_prim scope span C.PFstPair [ pair ] (fun tag_term ->
-              with_prim scope span C.PUnIData [ tag_term ] (fun tag_int ->
-                  out_unify scope span loc bound tag RInt tag_int k))))
-
-(* mint_policy_id/1: the caller runs for the minting purpose (checked);
-   unify the minting ScriptInfo's policy. Anything else is false. *)
-let lower_mint_policy scope (span : Builder.span) (loc : Syntax.span) bound
-    policy k =
-  field_of scope span (Builder.var span context_var) 2 (fun script_info ->
-      decode_constr scope span ~scrutinee:script_info ~index:0 ~arity:1 (function
-        | [ policy_data ] ->
-            with_prim scope span C.PUnBData [ policy_data ] (fun policy_bytes ->
-                out_unify scope span loc bound policy RBytes policy_bytes k)
-        | _ -> Ok (false_term span)))
+(* EP-F1 M3: the redeemer and minting lowerings moved into library
+   clauses; the M2 arms are deleted. (The M2 redeemer arm decoded the
+   tag twice — `unIData` over the integer `unConstrData` already
+   returns. It never evaluated, so the bug was dormant; the primitive
+   does not repeat it.) *)
 
 (* {1 Helpers} *)
 
@@ -699,16 +682,10 @@ and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name ar
   | None -> (
       match Locked_schema.find_primitive scope.env name with
       | Some builtin -> lower_primitive scope span loc bound builtin name arity args signature k
-      | None -> lower_legacy scope span loc bound name arity args k)
-
-and lower_legacy scope (span : Builder.span) (loc : Syntax.span) bound name arity
-    args k =
-  match (name, arity, args) with
-  | "tx_redeemer_constr", 1, [ tag ] -> lower_redeemer_constr scope span loc bound tag k
-  | "mint_policy_id", 1, [ policy ] -> lower_mint_policy scope span loc bound policy k
-  | _ ->
-      lower_error loc
-        (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family" name arity)
+      | None ->
+          lower_error loc
+            (Printf.sprintf "cannot lower: goal `%s/%d` lowers with its M3 family"
+               name arity))
 
 (* Inline a helper call: freshen the clause, unify the head with the
    actuals, lower the body, and disjoin over the helper's clauses.

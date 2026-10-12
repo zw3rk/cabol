@@ -134,7 +134,10 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
       in
       match hex_literal_problem flat value with
       | Some problem -> Error (err "CLOG-E3011" term.span problem)
-      | None -> Ok (Locked_typed.P_string { value; span = term.span }))
+      | None ->
+          Ok
+            (Locked_typed.P_string
+               { value = literal_payload flat value; span = term.span }))
   | Atom value -> (
       (* EP-F1 M3: a bare atom in a declared position is a 0-arity
          constructor when one is declared (`closed`, `neg_inf`); an

@@ -545,7 +545,11 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
                 | Some (typ, _mode) -> (
                     match hex_literal_problem (string_of_ltyp typ) value with
                     | Some problem -> Error (err "CLOG-E3011" argument.span problem)
-                    | None -> Ok (Locked_typed.A_string value :: collected)))
+                    | None ->
+                        Ok
+                          (Locked_typed.A_string
+                             (literal_payload (string_of_ltyp typ) value)
+                          :: collected)))
             | Atom value -> Ok (Locked_typed.A_atom value :: collected)
             | Compound { name = constructor_name; arguments = [ inner ]; _ }
               when constructor_name.node = "pkh" -> (

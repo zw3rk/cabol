@@ -79,9 +79,53 @@ let is_variable_name s =
 let is_hex_string s =
   String.for_all (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false) s
 
+(* EP-F1 M3: the bytes-scalar types whose quoted literals are hex text.
+   The checker decodes them once, at validation; the typed AST carries
+   bytes payloads, and the lowerer treats every `A_string`/`P_string`
+   payload as raw bytes. *)
+let is_hex_scalar_name = function
+  | "payment_key_hash" | "currency_symbol" | "script_hash" | "datum_hash"
+  | "token_name" ->
+      true
+  | _ -> false
+
+let hex_to_bytes hex =
+  let length = String.length hex in
+  if length mod 2 <> 0 then None
+  else
+    let digit c =
+      match c with
+      | '0' .. '9' -> Some (Char.code c - Char.code '0')
+      | 'a' .. 'f' -> Some (Char.code c - Char.code 'a' + 10)
+      | 'A' .. 'F' -> Some (Char.code c - Char.code 'A' + 10)
+      | _ -> None
+    in
+    let bytes = Bytes.create (length / 2) in
+    let rec fill index =
+      if index >= length then Some bytes
+      else
+        match (digit hex.[index], digit hex.[index + 1]) with
+        | Some high, Some low ->
+            Bytes.set bytes (index / 2) (Char.chr ((high * 16) + low));
+            fill (index + 2)
+        | _ -> None
+    in
+    fill 0
+
+(* The typed-AST payload of a validated quoted literal: hex bytes at
+   the hex-scalar positions, the raw text everywhere else. The [None]
+   fallback is unreachable — validation passed — and keeps today's
+   reading if it ever fires. *)
+let literal_payload type_name value =
+  if is_hex_scalar_name type_name then
+    match hex_to_bytes value with
+    | Some bytes -> Bytes.to_string bytes
+    | None -> value
+  else value
+
 let hex_literal_problem type_name value =
   match type_name with
-  | "payment_key_hash" | "currency_symbol" | "script_hash" ->
+  | "payment_key_hash" | "currency_symbol" | "script_hash" | "datum_hash" ->
       if String.length value = 56 && is_hex_string value then None
       else
         Some
