@@ -647,6 +647,7 @@ let vars_in_goals (goals : T.goal list) : string list =
         add_goal inner;
         (match value with Some value -> add_arg value | None -> ());
         Hashtbl.replace seen result ()
+    | T.G_not { inner; _ } -> add_goal inner
   in
   List.iter add_goal goals;
   Hashtbl.fold (fun name () acc -> name :: acc) seen []
@@ -716,6 +717,8 @@ let rec rewrite_goal (rename : T.call_arg StringMap.t) (goal : T.goal) : T.goal 
              the caller with a suffix test; the rewrite keeps the name
              and the caller freshenes it first. *)
           T.G_aggregate { aggregate with inner; value })
+  | T.G_not negation ->
+      T.G_not { negation with inner = rewrite_goal rename negation.inner }
 
 (* Unify two entities, extending the bound map for unbound variables and
    collecting boolean test terms for the rest. [k] receives the extended

@@ -244,6 +244,9 @@ and fold_goal scope (goal : T.goal) bound mode (fk : fk) : (C.term, error) resul
   | T.G_compare { left; op; right; span } ->
       lower_compare scope ~mode (loc_of_span span) span bound left op right
         (fun bound' -> fk mode bound')
+  | T.G_not { inner; span } ->
+      lower_negation scope ~mode (loc_of_span span) span bound ~inner
+        (fun bound' -> fk mode bound')
   | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
       (* A nested aggregate is a scalar: its own self-contained fold
          binds one value per outer row. *)
@@ -383,3 +386,13 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span) bound
       (fun mode _bound -> cons_one scope span loc mode)
   in
   out_unify scope span loc bound (T.A_var result) RInt counted k
+
+(* EP-F1 M4: ground negation holds exactly when the inner goal has no
+   solutions: count them (bag and set agree on emptiness) and test for
+   zero. The inner goal is ground, so no binding escapes. *)
+and lower_negation scope ~mode (span : Builder.span) (loc : Syntax.span) bound
+    ~inner:(inner : T.goal) k =
+  let n = fresh_src scope "neg" in
+  lower_count scope span loc bound ~inner ~result:n (fun bound' ->
+      lower_compare scope ~mode span loc bound' (T.A_var n) `Le
+        (T.A_int Z.zero) k)

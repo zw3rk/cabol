@@ -78,6 +78,10 @@ type goal =
       result : string;
       span : Syntax.span;
     }
+  | G_not of {
+      inner : goal;
+      span : Syntax.span;
+    }
 
 type clause = {
   head_name : string;

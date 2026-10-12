@@ -99,10 +99,16 @@ type aggregate_goal = {
   span : Syntax.span;
 }
 
+type not_goal = {
+  inner : Syntax.atom Syntax.located;
+  span : Syntax.span;
+}
+
 type goal =
   | G_call of Syntax.atom Syntax.located
   | G_compare of comparison_goal
   | G_aggregate of aggregate_goal
+  | G_not of not_goal
 
 type clause = {
   head : Syntax.atom Syntax.located;
@@ -197,9 +203,12 @@ let is_comparison_operator (kind : Syntax.token_kind) =
 
 (* L2a: the reserved aggregate/arithmetic builtin names. They carry their
    built-in meaning in goal position and may not be counted over, summed
-   over, or defined by user clauses (CLG-11; the M-L reserved-name law). *)
+   over, or defined by user clauses (CLG-11; the M-L reserved-name law).
+   EP-F1 M4: `not` joins them (negation is a goal form, not a relation). *)
 let reserved_builtin_name name =
-  match name with "count" | "sum" | "mul" | "div" | "mod" -> true | _ -> false
+  match name with
+  | "count" | "sum" | "mul" | "div" | "mod" | "not" -> true
+  | _ -> false
 
 let aggregate_kind_of_name = function
   | "count" -> Some ACount
@@ -276,6 +285,44 @@ let parse_aggregate_goal st =
         { start_pos = builtin_tok.span.start_pos; end_pos = close.span.end_pos };
     }
 
+(* EP-F1 M4: parse `not(Rel(args))`. The negated target is a plain
+   relation call: the reserved builtins (aggregates, arithmetic, `not`
+   itself) refuse as targets, and anything else that is not a call
+   refuses too. Groundness is checked, not parsed. *)
+let parse_not_goal st =
+  let open Syntax in
+  let not_tok = peek st in
+  ignore (advance st);
+  ignore (expect_kind st Left_paren "`(` after `not`");
+  let inner_tok = peek st in
+  let inner_call_follows =
+    match
+      (if st.idx + 1 < Array.length st.toks then Some st.toks.(st.idx + 1).kind else None)
+    with
+    | Some Left_paren -> true
+    | _ -> false
+  in
+  let inner =
+    match inner_tok.kind with
+    | Ident inner_name when reserved_builtin_name inner_name ->
+        raise
+          (failure st inner_tok.span
+             (Printf.sprintf
+                "negation over the reserved builtin `%s` is not ground negation (M4: `not` takes a plain relation call)"
+                inner_name))
+    | Ident _ when inner_call_follows -> parse_atom_head st
+    | _ ->
+        raise
+          (failure st inner_tok.span
+             "the negated target must be a relation call, e.g. `not(helper(X))`")
+  in
+  let close = expect_kind st Right_paren "`)` closing the `not` goal" in
+  G_not
+    { inner;
+      span =
+        { start_pos = not_tok.span.start_pos; end_pos = close.span.end_pos };
+    }
+
 let parse_goal st =
   let open Syntax in
   let start = peek st in
@@ -292,10 +339,15 @@ let parse_goal st =
       (Locked_parse_failure (Syntax.point_span st.filename line column, message))
   in
   match start.kind with
+  | Ident "not" when call_follows ->
+      (* EP-F1 M4: `not(Rel(args))` lands on the check route: ground
+         negation in the reference executor's shape (a plain relation
+         call; aggregates, comparisons, and nesting refuse here). *)
+      parse_not_goal st
   | Ident "not" ->
       ignore (advance st);
       refuse_here
-        "negation (`not/1`) is not part of the locked module surface; a leg that cannot be stated fails closed as a clause head no admissible context matches (CLG-15, CLG-17)"
+        "negation is `not(Rel(args))` on the locked module surface (M4: a plain relation call inside)"
   | Ident ("count" | "sum") when call_follows ->
       (* L2a: the CLG-11 bounded aggregates land on the check route. *)
       parse_aggregate_goal st

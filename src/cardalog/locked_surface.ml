@@ -178,10 +178,16 @@ type aggregate_goal = Locked_parse.aggregate_goal = {
   span : Syntax.span;
 }
 
+type not_goal = Locked_parse.not_goal = {
+  inner : Syntax.atom Syntax.located;
+  span : Syntax.span;
+}
+
 type goal = Locked_parse.goal =
   | G_call of Syntax.atom Syntax.located
   | G_compare of comparison_goal
   | G_aggregate of aggregate_goal
+  | G_not of not_goal
 
 type clause = Locked_parse.clause = {
   head : Syntax.atom Syntax.located;
@@ -749,6 +755,64 @@ let check_sum_value (st : check_state) (env : var_env) (inner : Syntax.atom Synt
    `threshold_met(Count) :- count(present(_), Count), 2 <= Count.` lets the
    aggregate produce the head's Out value, while any other bound variable is
    a reused (mis-moded) result. *)
+(* A relation with an aggregate rule has no inspectable absence: neither
+   an aggregate nor a negation may run over it (CLG-11 boundary, M4). *)
+let has_aggregate_rule clauses =
+  List.exists
+    (fun (clause : locked_clause) ->
+      List.exists (function G_aggregate _ -> true | _ -> false) clause.body)
+    clauses
+
+(* EP-F1 M4: ground negation in the reference executor's shape. Every
+   named argument is bound or a ground literal (`_` binds nothing and
+   stays); the inner call runs in a child scope so no binding escapes,
+   and an aggregate-defined inner refuses (no inspectable absence). *)
+let check_not (st : check_state) (env : var_env) (negation : not_goal)
+    (purpose : Locked_schema.purpose option)
+    (calls : (string * int * Syntax.span) list ref) :
+    (Locked_typed.goal, locked_error) result =
+  let open Syntax in
+  let* () =
+    List.fold_left
+      (fun result (argument : Syntax.term Syntax.located) ->
+        let* () = result in
+        match argument.node with
+        | Variable name
+          when (not (String.equal name "_")) && not (StringSet.mem name env.bound)
+          ->
+            Error
+              (err "CLOG-E3009" argument.span
+                 (Printf.sprintf
+                    "negated goal variable `%s` is not bound before this goal (M4: negation is ground — bind every variable first)"
+                    name))
+        | _ -> Ok ())
+      (Ok ())
+      negation.inner.node.arguments
+  in
+  let child_env = { env with bound = env.bound } in
+  let* inner = check_call st child_env negation.inner purpose calls in
+  let inner_name = negation.inner.node.predicate.node in
+  let inner_arity = List.length negation.inner.node.arguments in
+  let* () =
+    match Hashtbl.find_opt st.defined (inner_name, inner_arity) with
+    | Some clauses when has_aggregate_rule clauses ->
+        Error
+          (err "CLOG-E3021" negation.inner.span
+             (Printf.sprintf
+                "negation over `%s/%d` has no inspectable absence: the relation is itself defined by an aggregate rule (M4: ground negation needs a bounded enumeration)"
+                inner_name inner_arity))
+    | _ -> (
+        match Hashtbl.find_opt st.library_defined (inner_name, inner_arity) with
+        | Some clauses when has_aggregate_rule clauses ->
+            Error
+              (err "CLOG-E3021" negation.inner.span
+                 (Printf.sprintf
+                    "negation over `%s/%d` has no inspectable absence: the relation is itself defined by an aggregate rule (M4: ground negation needs a bounded enumeration)"
+                    inner_name inner_arity))
+        | _ -> Ok ())
+  in
+  Ok (Locked_typed.G_not { inner; span = negation.span })
+
 let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
     (aggregate : aggregate_goal)
     (purpose : Locked_schema.purpose option)
@@ -821,12 +885,6 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
   in
   let inner_name = aggregate.inner.node.predicate.node in
   let inner_arity = List.length aggregate.inner.node.arguments in
-  let has_aggregate_rule clauses =
-    List.exists
-      (fun (clause : locked_clause) ->
-        List.exists (function G_aggregate _ -> true | _ -> false) clause.body)
-      clauses
-  in
   (* EP-F1 M3: the boundary covers library relations too — a sum over a
      sum-defined library relation is the same nested aggregate. *)
   let* () =
@@ -925,6 +983,7 @@ let check_clause_body (st : check_state) (env : var_env) (head_out_vars : String
           | G_aggregate aggregate ->
               aggregates := aggregate :: !aggregates;
               check_aggregate st env head_out_vars aggregate purpose calls
+          | G_not negation -> check_not st env negation purpose calls
         in
         Ok (typed :: collected))
       (Ok [])
@@ -1476,7 +1535,10 @@ let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
               | G_compare _ -> ()
               (* L2a: a counted goal walks its relation — the bound is used. *)
               | G_aggregate aggregate ->
-                  Hashtbl.replace used aggregate.inner.node.predicate.node true)
+                  Hashtbl.replace used aggregate.inner.node.predicate.node true
+              (* EP-F1 M4: a negated goal walks its relation too. *)
+              | G_not negation ->
+                  Hashtbl.replace used negation.inner.node.predicate.node true)
             clause.body)
         clauses)
     st.defined;
@@ -1590,6 +1652,14 @@ let check_no_recursion ?(is_local : (check_state -> string -> int -> bool) optio
                     let carity = List.length aggregate.inner.node.arguments in
                     if is_local st cname carity then
                       Some ((cname, carity), aggregate.inner.span)
+                    else None
+                (* EP-F1 M4: a negated goal is a call edge too — negation
+                   over a (transitively) recursive relation stays outside. *)
+                | G_not negation ->
+                    let cname = negation.inner.node.predicate.node in
+                    let carity = List.length negation.inner.node.arguments in
+                    if is_local st cname carity then
+                      Some ((cname, carity), negation.inner.span)
                     else None)
               clause.body)
           clauses
