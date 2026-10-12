@@ -4,11 +4,79 @@ lane: R4P1C (RESIDUAL-CLOSURE 2026-10-05, stage R4-P1)
 worktree: `/Users/angerman/Projects/zw3rk/cabol-r4p1c-res01`, branch
 `family/r4p1c-res01`, base `0412c7034` (dispatch HEAD), lane HEAD
 `67352d85a` (4 lane commits: b4198dccd spelling+CLI, d87c37ff5 tests,
-0261b3e5c report, 67352d85a message tightening + committed leaf law).
+0261b3e5c report, 67352d85a message tightening + committed leaf law;
+CORRECTION at review: the branch carried 5 round-1 commits —
+7025f719c, the report-HEAD record itself, sits on top of the four
+enumerated here).
 binding design: `…/R4-parameterization-design/DESIGN-REVIEW.md` §3(iv) +
 §4 items 3–4; shared law SUB-PARAM-1 (STYLE-GUIDE.md, committed by
 R4-P0); carrier seam `Backend_config.script_params` + `Apply_params`
 (R4-P0, carrier deviation accepted there §2).
+
+R1 fix round (2026-10-13, responder to the REVISE review at
+`lode/critical-review/residual-closure-r4/r4p1c/REVIEW.md`, fix commit
+`8fba337a2`): the review's findings 1–2 were both real and are fixed;
+the round-1 text below is kept as history, with the corrections named
+here.
+
+- **§2.1's "Zero behavior change for any program without the section,
+  proven by the gates in §7" was FALSE as written.** Mechanism: the
+  parse-global carrier table `r4p1c_params_by_division`
+  (parser.mly:164) is keyed by the `data_division` node VALUE and is
+  consumed find-only, never cleared. A bare `DATA DIVISION.` lowers to
+  an all-empty-fields record that the OCaml compilers statically
+  allocate ONCE per process, so every such division — in this parse or
+  the next — shares one physical Hashtbl key. A params-only program
+  whose data division is otherwise empty therefore contaminated a
+  LATER same-process parse: reproduced at round-1 HEAD through the
+  public `cabol batch` route twice — a param-free program's artifact
+  gained a phantom `(lam FEE_THRESHOLD_0` leading binder (differs from
+  its alone-compile at char 21), and a bare-division MIDNIGHT program
+  was refused with a spurious cross-file PARSE-045 pointing at the
+  OTHER file's coordinates. The §7 gates are per-process and cannot see
+  same-process contamination, which is why they stayed green. The same
+  unsoundness would leak after a mid-parse failure (the code comment's
+  own scenario); a remove-after-consume alone would not close that.
+  FIXED: `r4p1c_reset_params` (Hashtbl.reset) is called from the
+  `identification_division` reduction — `program` has a single
+  production beginning with that nonterminal, so the reset provably
+  runs before the same parse's `data_division` store and before the
+  `program` rule consume, for every `Parser.program` caller, covering
+  both the successful-parse and mid-parse-failure leaks. Batch
+  regression tests added in test_call_cps (the CLI's own path, twice
+  in-process): params-then-plain is byte-identical to its
+  alone-compile with no phantom binder; params-then-Midnight parses
+  clean with no inherited declarations. Both fail on the pre-fix
+  sources (verified: exactly the 2 new call_cps + 3 new features tests
+  fail there).
+- **§3's row "writes to NAME | none — refused" and the CBL-41 draft's
+  "never write it" were NOT true at round-1 HEAD.** The write guard's
+  catch-all exempted INSPECT and CALL forms: `INSPECT FEE-THRESHOLD
+  REPLACING …`, `INSPECT … TALLYING FEE-THRESHOLD FOR <identifier> …`
+  and `CALL … RETURNING FEE-THRESHOLD` all compiled exit-0 and rebound
+  the parameter binder (TLet target_var / tally_var / result). (The
+  TALLYING counter IS reachable — the review's probe spelled a string
+  literal in the FOR slot, which the grammar rejects as an
+  identifier-only operand.) FIXED: the guard covers all three write
+  targets; each refuses located at the statement, exit 1, no artifact;
+  reads are unchanged. Three located-refusal tests added in
+  test_features. The drafted CBL-41 law is TRUE as written at this
+  fix HEAD.
+- **§2.3 (batch verb) stands unchanged**: a parameterized program
+  batch-compiled today still receives `script_params = []` and emits
+  the curried form WITHOUT the audit warning (re-verified at the fix
+  HEAD: batch artifact head `(lam FEE_THRESHOLD_0`, zero
+  BE-PARAM-AUDIT warnings) — the controller one-liners are still
+  wanted at merge.
+- Gates re-run serialized at the fix HEAD: build exit 0;
+  test_call_cps 252 OK (+2), test_features 63 OK (+3); forced
+  full-suite failure-set gate = all 17 recorded base signatures, 0 NEW
+  persistent (driver-d2 identities move across two reruns at load
+  13–28 — the recorded process-wait flake class; the reg-c07 flake is
+  A/B-identical pre/post fix, fails-fails-OK in both configurations);
+  route_sweep cabol 154 HOLD / 0 IMPROVE / 0 REGRESS; the five
+  locked-fixture shas byte-identical to §4; the five route exits 0;
+  menhir conflict audit unchanged (10 s/r + 8 r/r states).
 
 ---
 
