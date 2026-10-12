@@ -795,16 +795,8 @@ let instantiate_fields (decl : constructor_decl) (expected : styp) :
 
 (* {1 Compiler primitives (M1)} *)
 
-(* The imported relations whose meaning stays in the compiler in M1. M3
-   empties this table family by family as library clauses take over;
-   only sums, own-script identity, and datums remain. *)
-let primitive_relations =
-  [ ("sum_output_asset", 4); ("sum_input_asset", 4); ("own_script_hash", 1);
-    ("sum_output_asset_at_script", 4); ("sum_input_asset_at_script", 4);
-    ("tx_output_datum", 2); ("tx_output_datum_integer", 4);
-    ("tx_output_datum_bytes", 4) ]
-
-let is_primitive name arity = List.mem (name, arity) primitive_relations
+(* EP-F1 M3: the M1 compiler-primitive table is empty and deleted —
+   every imported relation is library clauses over the 10 builtins now. *)
 
 (* {1 Purpose} *)
 

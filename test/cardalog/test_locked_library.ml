@@ -101,12 +101,13 @@ let imported_arities =
     ("tx_output_value_at_script", 4); ("tx_input_value_at_script", 4);
     ("sum_output_asset_at_script", 4); ("sum_input_asset_at_script", 4);
     ("tx_output_datum", 2); ("tx_output_datum_integer", 4);
-    ("tx_output_datum_bytes", 4); ("mint_policy_id", 1) ]
+    ("tx_output_datum_bytes", 4); ("mint_policy_id", 1);
+    ("tx_mint_asset", 3) ]
 
 let test_imported_relations_declared _ =
   let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
       (Option.get (Schema.embedded_text "cardano_plutus_v3")) in
-  assert_equal ~msg:"relation count" 23 (List.length imported_arities);
+  assert_equal ~msg:"relation count" 24 (List.length imported_arities);
   List.iter
     (fun (name, arity) ->
       match Schema.find_relation_in file name with
@@ -134,37 +135,20 @@ let test_vesting_datum_declaration _ =
     [ Schema.SNamed "payment_key_hash"; Schema.SInteger ]
     decl.Schema.field_types
 
-(* EP-F1 M3: the compiler-primitive table empties family by family.
-   Moved relations are library clauses; the rest stay compiler-known
-   until their family moves. *)
-let moved_to_library =
-  [ "tx_signer"; "tx_validity_start"; "tx_validity_end";
-    "tx_validity_strict_after"; "tx_redeemer_constr"; "mint_policy_id";
-    "tx_output"; "tx_output_value"; "tx_output_lovelace"; "tx_input_value";
-    "tx_mint"; "tx_output_at_script"; "tx_output_lovelace_at_script";
-    "tx_output_value_at_script"; "tx_input_value_at_script" ]
-
+(* EP-F1 M3: the compiler-primitive table is empty — every imported
+   relation is library clauses over the primitives now. *)
 let test_primitives_cover_library_relations _ =
   let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
       (Option.get (Schema.embedded_text "cardano_plutus_v3")) in
   List.iter
-    (fun name ->
-      let arity = List.assoc name imported_arities in
-      assert_bool (Printf.sprintf "%s/%d is library clauses now" name arity)
-        (not (Schema.is_primitive name arity));
-      assert_bool (Printf.sprintf "%s has library clauses" name)
+    (fun (name, arity) ->
+      assert_bool
+        (Printf.sprintf "%s/%d has library clauses" name arity)
         (List.exists
            (fun (clause : Cabol_cardalog.Locked_parse.clause) ->
              String.equal clause.head.node.predicate.node name)
            file.Schema.clauses))
-    moved_to_library;
-  List.iter
-    (fun (name, arity) ->
-      if not (List.mem name moved_to_library) then
-        assert_bool (Printf.sprintf "%s/%d is a compiler primitive" name arity)
-          (Schema.is_primitive name arity))
     imported_arities;
-  assert_equal ~msg:"primitive count" 8 (List.length Schema.primitive_relations);
   assert_equal
     ~msg:"signatories_member is the list_member primitive"
     (Some Cabol_cardalog.Locked_primitive.List_member)

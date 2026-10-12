@@ -1,11 +1,11 @@
 ## Progress
 
 Status: IN PROGRESS
-Done: M1; M2 (lane green, baseline 140/14). M3.1-8: all 10
-primitives lower on both spines; every declared relation has clauses
-(datums, keyed mint view). 47 M3 tests green. M3 families complete.
-In work: M3.9: comparisons/sizes spot-check; then M4.
-Next: count/negation/fingerprint; lane suite.
+Done: M1; M2; M3 (table empty, FC01 sizes 95993/56912, 47 M3
+tests, baseline 140/14). Lane suites green (lower/route/fixture/
+schema/aggregates/library).
+In work: M4: count fold.
+Next: ground negation, library-hash fingerprint; lane suite.
 
 # EP-F1 report — CardaLog as a compiler with a standard library
 
@@ -67,7 +67,17 @@ route" (plan/eval/explain/format) + "served on route"
 
 ## M3 — Relation meanings in the library
 
-(TBD)
+Done. `:- primitive(Name/Arity, Builtin).`, `list(T)`/`map(K,V)` types,
+and 10 builtins lowering on the boolean spine and the fold spine
+(`Locked_fold`; `sum/3` folds with set semantics, absent rows total
+zero). All 24 imported relations are library clauses: signers,
+validity, redeemer/minting, outputs/values, sums, own-hash (own input,
+policy, credential), datums, keyed mint view. The M1 primitive table is
+deleted. FC01 verdicts still agree with the older port; UPLC text
+95993 bytes (locked) vs 56912 (older) — measured only. 47 M3 tests.
+Changed assertions: library "primitive count" 23→8→deleted, "relation
+count" 23→24; lower-suite aggregate pin now names `count` (M4).
+Baseline 140/14 unchanged.
 
 ## M4 — Completeness
 
