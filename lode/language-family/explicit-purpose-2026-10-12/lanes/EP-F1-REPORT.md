@@ -21,24 +21,14 @@ CU-183, CU-204). Re-checked after every milestone (script in /tmp).
 
 ## M1 — Library files and declarations
 
-Done. `cardano_plutus_v3.clog` declares the V3 schema (script_context, six
-script-info shapes at ledger indices, maybe, 4 scalars) and 23 relations;
-`vesting_datum_v1.clog` declares `vesting_datum/2` at index 0
-(payment_key_hash, integer) from the FC01 port + CABOL fixture. Texts are
-embedded at build time; `use_module` resolves sibling-first, then embedded.
-The checker reads all of it (`Locked_schema.env`); `imported_relations` and
-`schema_constructors` are deleted. `mint_policy_id/1` added (older surface:
-currency_symbol out, semidet) as the purpose-specific relation M1's
-cross-purpose check needs. Purpose forms: `main(_)` checks, body may call no
-imported relation; variable/`_` script info checks (tx/redeemer reads);
-all six shapes check with declared arity, refuse otherwise; cross-purpose
-(spending head + `mint_policy_id`) refused (`CLOG-E3101`, located).
-A (constructor, arity) no resolved module declares keeps inference at
-`check` (CU-041/CU-164 keep checking); `compile` will be strict (M2).
-`pkh/1` kept as the payment_key_hash scalar instance. Baseline unchanged.
-Changed assertion: `test_locked_route` "unattested purpose constructor"
-(minting refused) is now "minting purpose constructor" (minting checks) +
-"minting purpose wrong arity" (refuses).
+Done. `cardano_plutus_v3.clog` (V3 schema, six script-info shapes,
+maybe, 4 scalars, 23 relations) + `vesting_datum_v1.clog`, embedded
+at build time; `use_module` resolves sibling-first, then embedded.
+The checker reads it all; `imported_relations`/`schema_constructors`
+deleted. Purpose forms check per shape; cross-purpose refused
+(`CLOG-E3101`). Undeclared (ctor, arity) keeps inference at `check`.
+Changed assertion: route "unattested purpose constructor" is now
+"minting purpose constructor" + "minting purpose wrong arity".
 
 ## M2 — General lowering
 
@@ -76,12 +66,20 @@ policy, credential), datums, keyed mint view. The M1 primitive table is
 deleted. FC01 verdicts still agree with the older port; UPLC text
 95993 bytes (locked) vs 56912 (older) — measured only. 47 M3 tests.
 Changed assertions: library "primitive count" 23→8→deleted, "relation
-count" 23→24; lower-suite aggregate pin now names `count` (M4).
+count" 23→24; lower-suite aggregate pin named `count` (flipped in M4).
 Baseline 140/14 unchanged.
 
 ## M4 — Completeness
 
-(TBD)
+Done. `count/2` folds (bag: each solution path counts once; absent
+rows count zero). `not/1` takes a ground call (named vars bound,
+`_` stays) and lowers as count-and-zero on both spines; nested and
+aggregate-defined inners refuse (`CLOG-E3021`). The manifest gains
+`library_fingerprint` (pinned `f4eab64a…`; `build_fingerprint`
+stays `Digest(UPLC)` — verified downstream). 17 M4 tests.
+Changed assertions: lower "aggregate refused" is now "count in
+helper compiles"; "names first" uses an atom goal. Baseline
+140/14 unchanged.
 
 ## Diagnostics (one new range: CLOG-E31xx)
 
@@ -94,4 +92,8 @@ Baseline 140/14 unchanged.
 
 ## Open problems
 
-- None yet.
+- Rewarding/withdrawals + governance (cert/voter/proposal) views are
+  not declared in the library (M1 stopped at datums); `map_lookup`
+  awaits a second keyed view beyond mint.
+- `not/1` counts all solutions (no short-circuit); the Ada symbol
+  has no literal spelling (witness-row only).
