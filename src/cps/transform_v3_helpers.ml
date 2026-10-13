@@ -5711,6 +5711,22 @@ let vc_count_value_assets_under_policy ~prefix pairs_var
             TApp (TVar outer_walker,
               [TVar pairs; TVar outer_zero]))))))
 
+(** [count-mint-assets] over an explicit mint pair-list term — the
+    shape for hosts that carry the TxInfo variable themselves (the
+    karda locked surface); unbounded complete walk. *)
+let count_mint_assets_pairs ~prefix pairs_term =
+  let pairs_var = fresh_var (prefix ^ "pairs") in
+  TLet (pairs_var, pairs_term, vc_count_value_assets ~prefix pairs_var)
+
+(** [count-mint-assets-under-policy policy] over an explicit mint
+    pair-list term — the shape for hosts that carry the TxInfo variable
+    themselves (the karda locked surface); unbounded complete walk. *)
+let count_mint_assets_under_policy_pairs ~prefix pairs_term
+    ~policy_data_term =
+  let pairs_var = fresh_var (prefix ^ "pairs") in
+  TLet (pairs_var, pairs_term,
+    vc_count_value_assets_under_policy ~prefix pairs_var policy_data_term)
+
 (** [count-mint-assets-under-policy policy] — number of distinct
     token names [txInfo.mint] carries under [policy]. An absent
     policy reads 0. The spending-side per-policy mint census:

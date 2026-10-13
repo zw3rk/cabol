@@ -438,6 +438,12 @@ type expr =
   | EIndex of expr * string * string * S.span
       (* x[`k1;`k2] — index-at-depth (the validity views) *)
   | EMintAsset of mint_slot * string * S.span
+  | EMintCountAt of mint_slot * S.span
+      (* tx[`mint;`count_at(`script)] — the distinct token names minted
+         under the context-derived own policy id (R4MV census). *)
+  | EMintCount of S.span
+      (* tx[`mint;`count] — the distinct (policy, token) assets of the
+         whole mint map (R4MV census). *)
       (* tx[`mint;`asset(`script;"<hex tn>")] — the minted quantity of one
          token under the context-derived own policy id (R3-MK) *)
   | EIn of expr * expr * S.span
@@ -698,6 +704,55 @@ and parse_postfix p =
                        span_of ~line ~start_col:col ~end_col:close.end_col
                      in
                      loop (EMintAsset (slot, tn, sp)))
+                 | Some (TSym "count_at") when k1 = "mint" -> (
+                     (* The per-policy mint census (R4MV):
+                        tx[`mint;`count_at(`script)] — the distinct token
+                        names minted under the policy slot ([`script] = the
+                        context-derived own policy id).  The policy slot
+                        parses generically so the checker refuses
+                        non-`script` slots with the FAM-2/KRD-12 wording. *)
+                     ignore (ptake p);
+                     ignore
+                       (pexpect p TLParen
+                          "`(` (the mint census spells tx[`mint;`count_at(`script)])");
+                     let slot =
+                       match pcurrent p with
+                       | Some { tok = TSym "script"; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotScript (span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TSym name; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotSym (name, span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TStr text; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotBytes (text, span_of ~line ~start_col:col ~end_col)
+                       | Some u ->
+                           pfail (tok_span u)
+                             "the mint census's policy slot is the symbolic `script, as in tx[`mint;`count_at(`script)]"
+                       | None ->
+                           pfail (tok_span open_t)
+                             "the mint census's policy slot is missing"
+                     in
+                     ignore
+                       (pexpect p TRParen
+                          "`)` closing the mint census's arguments");
+                     let close = pexpect p TRbrack "`]` closing the mint census" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     loop (EMintCountAt (slot, sp)))
+                 | Some (TSym "count") when k1 = "mint" ->
+                     (* The whole-mint census (R4MV): tx[`mint;`count] — the
+                        number of distinct (policy, token) assets the whole
+                        mint map carries. *)
+                     let t2 = Option.get (pcurrent p) in
+                     ignore (ptake p);
+                     let close = pexpect p TRbrack "`]` closing the mint census" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     ignore t2;
+                     loop (EMintCount sp)
                  | Some (TSym k2) ->
                      let t2 = Option.get (pcurrent p) in
                      let _t2 = t2 in
@@ -871,7 +926,7 @@ let parse_lambda_body (p : parser_state) :
             match value with
             | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, _, sp)
-            | EMintAsset (_, _, sp)
+            | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
             | ECall (_, _, sp) -> sp
@@ -893,7 +948,7 @@ let parse_lambda_body (p : parser_state) :
           match value with
           | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, _, sp)
-          | EMintAsset (_, _, sp)
+          | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
           | ECall (_, _, sp) -> sp
@@ -1221,6 +1276,10 @@ type lexpr =
   | LMintAsset of Bytes.t  (* tx[`mint;`asset(`script;"<hex tn>")] — the minted
                               quantity of one token under the context-derived
                               own policy id (the R3-MK policy leg) *)
+  | LMintCountAt           (* tx[`mint;`count_at(`script)] — the distinct token
+                              names minted under the own policy id (R4MV) *)
+  | LMintCount             (* tx[`mint;`count] — the distinct (policy, token)
+                              assets of the whole mint map (R4MV) *)
   | LIn of lexpr * lexpr                (* scalar membership *)
   | LInVec of lexpr * lexpr             (* list-left membership: a vector *)
   | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
@@ -1269,7 +1328,8 @@ let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
-  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo ->
+  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LMintCountAt | LMintCount
+  | LValidityFrom | LValidityTo ->
       RInt
   | LTxSignatories -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _ -> RData
@@ -1444,6 +1504,21 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 "the mint view's token name is even-length hex up to 32 \
                  bytes, possibly empty (KRD-20's value-view identity law); \
                  `%s` is not" tn)))
+  | EMintCountAt (slot, _span) -> (
+      (* The per-policy mint census (R4MV): identity from context ONLY
+         (FAM-2), exactly the mint view's law. *)
+      (match slot with
+       | SlotScript _ -> ()
+       | SlotSym (spelling, sspan) | SlotBytes (spelling, sspan) ->
+           refuse code_tx_view sspan
+             (Printf.sprintf
+                "the mint census's policy slot is the symbolic `script — \
+                 the census reads under the transaction context's own \
+                 policy id (FAM-2: identity from context only); KRD-12 \
+                 leaves identity literals unspelled on the locked surface, \
+                 and `%s` in the policy slot would fabricate one" spelling));
+      (LMintCountAt, TInt))
+  | EMintCount _span -> (LMintCount, TInt)
   | EIn (left, right, span) ->
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env right in
       (match rty with
@@ -1619,9 +1694,9 @@ type checked_program = {
     only when a mint view consumes it). *)
 let rec expr_mentions_mint (e : lexpr) : bool =
   match e with
-  | LMintAsset _ -> true
+  | LMintAsset _ | LMintCountAt -> true
   | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories | LDatumField _
-  | LValidityFrom | LValidityTo ->
+  | LValidityFrom | LValidityTo | LMintCount ->
       false
   | LIn (a, b) | LInVec (a, b) | LCmpInt (_, a, b) | LEqBytes (a, b)
   | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
@@ -1656,7 +1731,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
                 through the lambda's parameters and bindings; there is no \
                 fallback to a global name (KRD-06)" n)
     | EKey (s, _, _) | EIndex (s, _, _, _) -> names_of s
-    | EMintAsset _ -> ()
+    | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
     | EAdd (l, r, _) ->
         names_of l;
@@ -2349,6 +2424,38 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
                      (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
                         (C.TVar mint_pairs))),
                 k amt))))
+  | LMintCountAt -> (
+      (* The per-policy mint census (R4MV): the distinct token names the
+         mint map carries under the context-derived own policy id
+         (FAM-2); an absent policy reads 0.  Complete two-level walk —
+         the same walker the checked route and the cabol probes use. *)
+      match own_policy with
+      | None ->
+          invalid_arg
+            "locked_surface: mint census without the derived own policy id"
+      | Some own -> (
+          let mint_d = H.fresh_var "lk_mcnt_d" in
+          let mint_pairs = H.fresh_var "lk_mcnt_pairs" in
+          let cnt = H.fresh_var "lk_mcnt" in
+          C.TLet (cnt,
+              H.count_mint_assets_under_policy_pairs ~prefix:"lk_mcnt"
+                (H.extract_txinfo_field txinfo P.TxInfo.mint mint_d
+                   (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
+                      (C.TVar mint_pairs)))
+                ~policy_data_term:(C.TVar own),
+              k cnt)))
+  | LMintCount ->
+      (* The whole-mint census (R4MV): the number of distinct (policy,
+         token) assets the whole mint map carries; an absent mint reads 0. *)
+      let mint_d = H.fresh_var "lk_mall_d" in
+      let mint_pairs = H.fresh_var "lk_mall_pairs" in
+      let cnt = H.fresh_var "lk_mall" in
+      C.TLet (cnt,
+          H.count_mint_assets_pairs ~prefix:"lk_mall"
+            (H.extract_txinfo_field txinfo P.TxInfo.mint mint_d
+               (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
+                  (C.TVar mint_pairs))),
+          k cnt)
   | LIn (needle, list_side) ->
       emit_as_data ~path ~env ~datum_flds ~txinfo ~own_policy needle
         ~k:(fun nd ->
@@ -2456,8 +2563,8 @@ and emit_as_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
-  | LValidityTo ->
+  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
+  | LMintCount | LValidityFrom | LValidityTo ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then

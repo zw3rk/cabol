@@ -449,6 +449,11 @@ val count_mint_assets_lookup : Transform_context.context -> Cps_ast.term
 val count_mint_assets_under_policy_lookup :
   Transform_context.context ->
   policy_data_term:Cps_ast.term -> Cps_ast.term
+val count_mint_assets_pairs :
+  prefix:string -> Cps_ast.term -> Cps_ast.term
+val count_mint_assets_under_policy_pairs :
+  prefix:string ->
+  Cps_ast.term -> policy_data_term:Cps_ast.term -> Cps_ast.term
 val vc_nth_side_asset_lookup :
   Transform_context.context ->
   prefix:string ->

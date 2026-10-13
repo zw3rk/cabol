@@ -227,6 +227,9 @@ let rec operation_text operation =
        | T.View_count_at (side, party) ->
            Printf.sprintf "view:count_at:%s:%s"
              (string_of_side side) (party_text party)
+       | T.View_mint_count_at policy ->
+           Printf.sprintf "view:mint_count_at:%s" (identity_text policy)
+       | T.View_mint_count -> "view:mint_count"
        | T.View_datum_tag party ->
            Printf.sprintf "view:datum_tag_at:%s"
              (party_text party)
