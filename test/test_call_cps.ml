@@ -13163,6 +13163,297 @@ let test_sp_batch_isolation_params_then_midnight _ =
                         inherited script parameters"
         [] ast.Cabol_common.Ast.script_parameters
 
+(* ------------------------------------------------------------------ *)
+(* R4RI — reference-input census probes (2026-10-13):                  *)
+(* count-tx-reference-inputs / count-tx-reference-inputs-at-script.    *)
+(* Value-level tests through the real pipeline (compile_from_cps +     *)
+(* Eval_reference) on concrete V3 teaching contexts, plus the located  *)
+(* usage refusals.                                                     *)
+(* ------------------------------------------------------------------ *)
+
+(* TxOut = Constr 0 [Address; Value; OutputDatum; Maybe ScriptHash] —
+   the real ledger shape; the at-script walker reads field 0 (Address),
+   the Address walker reads field 0 (Credential), typed tag + payload. *)
+let ri_txout ~(cred_tag : int) ~(cred_hash : string) =
+  let address =
+    Mc_uplc.Constr
+      ( Z.zero,
+        [ Mc_uplc.Constr
+            (Z.of_int cred_tag, [ Mc_uplc.B (Bytes.of_string cred_hash) ]);
+          Mc_uplc.Constr (Z.of_int 2, []) ] )
+  in
+  Mc_uplc.Constr
+    ( Z.zero,
+      [ address; Mc_uplc.Map []; Mc_uplc.Constr (Z.of_int 0, []);
+        Mc_uplc.Constr (Z.of_int 1, []) ] )
+
+(* TxInInfo = Constr 0 [TxOutRef = Constr 0 [B txid; I ix]; TxOut]. *)
+let ri_txin ~(tx_id : string) ~(index : int) ~(cred_tag : int)
+    ~(cred_hash : string) =
+  Mc_uplc.Constr
+    ( Z.zero,
+      [ Mc_uplc.Constr
+          ( Z.zero,
+            [ Mc_uplc.B (Bytes.of_string tx_id);
+              Mc_uplc.I (Z.of_int index) ] );
+        ri_txout ~cred_tag ~cred_hash ] )
+
+(* TxInfo = Constr 0 [16 canonical fields]; field 1 carries the
+   caller's reference inputs. The spending ScriptInfo is the canonical
+   Just-datum shape the spending preamble destructures. *)
+let ri_txinfo ~(ref_inputs : Mc_uplc.data list) =
+  Mc_uplc.Constr
+    ( Z.zero,
+      [ Mc_uplc.DataList []; (*  0 inputs *)
+        Mc_uplc.DataList ref_inputs; (*  1 referenceInputs — side under test *)
+        Mc_uplc.DataList []; (*  2 outputs *)
+        Mc_uplc.I Z.zero; (*  3 fee *)
+        Mc_uplc.Map []; (*  4 mint *)
+        Mc_uplc.DataList []; (*  5 certificates *)
+        Mc_uplc.Map []; (*  6 wdrl *)
+        Mc_uplc.Constr
+          ( Z.zero,
+            [ Mc_uplc.Constr
+                ( Z.zero,
+                  [ Mc_uplc.Constr (Z.one, [ Mc_uplc.I Z.zero ]);
+                    tc_closed_cl ] );
+              Mc_uplc.Constr (Z.zero, [ tc_pos_inf_ext; tc_closed_cl ]) ] );
+        (*  7 valid_range *)
+        Mc_uplc.DataList []; (*  8 signatories *)
+        Mc_uplc.Map []; (*  9 redeemers *)
+        Mc_uplc.Map []; (* 10 datums *)
+        Mc_uplc.B Bytes.empty; (* 11 txId *)
+        Mc_uplc.Map []; (* 12 votes *)
+        Mc_uplc.DataList []; (* 13 proposalProcedures *)
+        Mc_uplc.Constr (Z.one, []); (* 14 treasury (Nothing) *)
+        Mc_uplc.Constr (Z.one, []) (* 15 donation (Nothing) *) ] )
+
+let ri_ctx ~(ref_inputs : Mc_uplc.data list)
+    ~(redeemer : Mc_uplc.data) : Mc_uplc.data =
+  let scriptinfo =
+    Mc_uplc.Constr
+      ( Z.one,
+        [ Mc_uplc.Constr
+            ( Z.zero,
+              [ Mc_uplc.B (Bytes.of_string "own_tx");
+                Mc_uplc.I Z.zero ] );
+          Mc_uplc.Constr
+            ( Z.zero,
+              [ Mc_uplc.Constr
+                  (Z.zero, [ Mc_uplc.I Z.zero; Mc_uplc.I Z.zero ]) ] ) ] )
+  in
+  Mc_uplc.Constr
+    (Z.zero, [ ri_txinfo ~ref_inputs; redeemer; scriptinfo ])
+
+(* The census policy: the transaction must carry exactly two reference
+   inputs total, and exactly one reference input resolved at the
+   redeemer-declared config script's credential. *)
+let ri_config_program_of ?(tx_decl = "   10 FILLER PIC X(1).") () =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4RI-REF-COUNT.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-REF-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-AT-CONFIG PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+%s
+05 SPEND-REDEEMER.
+   10 EXPECTED-SCRIPT USAGE DATA.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-reference-inputs" RETURNING WS-REF-COUNT.
+        IF WS-REF-COUNT IS NOT EQUAL TO 2
+           REJECT BECAUSE "reference-input census mismatch"
+        END-IF.
+        CALL "count-tx-reference-inputs-at-script"
+             USING EXPECTED-SCRIPT OF SPEND-REDEEMER
+             RETURNING WS-AT-CONFIG.
+        IF WS-AT-CONFIG IS NOT EQUAL TO 1
+           REJECT BECAUSE "config reference input not present exactly once"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4RI-REF-COUNT.
+|}
+    tx_decl
+
+let ri_config_program = ri_config_program_of ()
+
+let ri_eval source ctx =
+  match Parse.parse_string ~filename:"r4ri_ref_count.cabol" source with
+  | Error err -> `Compile_failed ("parse: " ^ Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Transform.transform_program ast in
+        let field_info = Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        match
+          (Cabol_backend.Compile.compile_from_cps
+             (Cabol_backend.Backend_config.default ())
+             input).artifacts
+        with
+        | None -> `Compile_failed "compile_from_cps produced no artifacts"
+        | Some arts -> (
+            match Tc_eval.evaluate_validator_with_data arts ctx with
+            | Tc_eval.Success _ -> `Accept
+            | Tc_eval.Failure msg -> `Reject msg
+            | Tc_eval.Unsupported msg -> `Unsupported msg)
+      with
+      | Cabol_cps.Transform_error.Error e ->
+          `Compile_failed (Cabol_cps.Transform_error.to_string e))
+
+let ri_expect_accept ~label source ctx =
+  match ri_eval source ctx with
+  | `Accept -> ()
+  | `Reject msg | `Unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | `Compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* An evaluator gap must never count as a rejection (no faked gates). *)
+let ri_expect_reject ~label source ctx =
+  match ri_eval source ctx with
+  | `Reject _ -> ()
+  | `Accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | `Unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | `Compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+let ri_config_script_hash = "configscript5678"
+
+let ri_redeemer_of hash =
+  Mc_uplc.Constr (Z.zero, [ Mc_uplc.B (Bytes.of_string hash) ])
+
+(* Concrete fixture: two reference inputs — one script-credentialed at
+   the config hash (credential tag 1), one pubkey-credentialed (tag 0). *)
+let ri_two_ref_ctx ~script_hash =
+  ri_ctx
+    ~ref_inputs:
+      [ ri_txin ~tx_id:"cfg" ~index:0 ~cred_tag:1 ~cred_hash:script_hash;
+        ri_txin ~tx_id:"roy" ~index:1 ~cred_tag:0
+          ~cred_hash:"somepubkeyhash000000000000000000000000" ]
+    ~redeemer:(ri_redeemer_of script_hash)
+
+let test_r4ri_ref_count_accepts_exactly_one_at_config _ =
+  ri_expect_accept
+    ~label:"ref-input census accepts 2 total / exactly 1 at config"
+    ri_config_program (ri_two_ref_ctx ~script_hash:ri_config_script_hash)
+
+let test_r4ri_ref_count_at_script_rejects_absent_script _ =
+  (* The census total still reads 2 (both pubkey-credentialed), but no
+     reference input is resolved at the declared config script's
+     credential — the exactly-once leg fails. *)
+  let absent_ctx =
+    ri_ctx
+      ~ref_inputs:
+        [ ri_txin ~tx_id:"roy" ~index:0 ~cred_tag:0
+            ~cred_hash:"somepubkeyhash000000000000000000000000";
+          ri_txin ~tx_id:"misc" ~index:1 ~cred_tag:0
+            ~cred_hash:"otherpubkeyhash0000000000000000000000" ]
+      ~redeemer:(ri_redeemer_of ri_config_script_hash)
+  in
+  ri_expect_reject
+    ~label:"ref-input at-script count 0 rejects the exactly-once policy"
+    ri_config_program absent_ctx
+
+let test_r4ri_ref_count_rejects_empty_reference_input_set _ =
+  (* Zero reference inputs: the total-count leg fails first. *)
+  ri_expect_reject
+    ~label:"empty reference-input set rejects the census policy"
+    ri_config_program
+    (ri_ctx ~ref_inputs:[]
+       ~redeemer:(ri_redeemer_of ri_config_script_hash))
+
+let test_r4ri_ref_count_pubkey_reference_inputs_do_not_count_at_script _ =
+  (* A pubkey-credentialed reference input at the SAME hash bytes never
+     matches the script-credential probe (typed credential equality). *)
+  let pubkey_only_ctx =
+    ri_ctx
+      ~ref_inputs:
+        [ ri_txin ~tx_id:"impostor" ~index:0 ~cred_tag:0
+            ~cred_hash:ri_config_script_hash;
+          ri_txin ~tx_id:"other" ~index:1 ~cred_tag:0
+            ~cred_hash:"somepubkeyhash000000000000000000000000" ]
+      ~redeemer:(ri_redeemer_of ri_config_script_hash)
+  in
+  ri_expect_reject
+    ~label:"pubkey reference input at the config hash does not count"
+    ri_config_program pubkey_only_ctx
+
+let test_r4ri_ref_count_bounded_declaration_compiles_and_evaluates _ =
+  (* A declared FIELD-INDEX REFERENCE-INPUTS OCCURS 2 bound takes the
+     bounded-scan path; the value-level census inside the declared
+     bound is unchanged. *)
+  let bounded =
+    ri_config_program_of
+      ~tx_decl:
+        "   10 SCR-REF-INPUTS FIELD-INDEX REFERENCE-INPUTS OCCURS 2 TIMES."
+      ()
+  in
+  ri_expect_accept
+    ~label:"bounded declaration keeps the census value"
+    bounded (ri_two_ref_ctx ~script_hash:ri_config_script_hash)
+
+let test_r4ri_ref_count_usage_refusals_are_located _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-r4ri-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-r4ri-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "count-tx-reference-inputs takes no USING params and requires a \
+     RETURNING variable"
+    18 8
+    (malformed_call
+       {|
+        CALL "count-tx-reference-inputs" USING WS-A RETURNING WS-B.|});
+  vc_expect_located_error
+    "count-tx-reference-inputs-at-script requires (script-hash) and a \
+     RETURNING variable"
+    18 8
+    (malformed_call
+       {|
+        CALL "count-tx-reference-inputs-at-script" USING WS-A.|})
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -13656,6 +13947,18 @@ let suite =
     "SP per-parse isolation: params program does not contaminate a \
      later Midnight parse" >::
       test_sp_batch_isolation_params_then_midnight;
+    "R4RI ref-input census accepts 2 total / exactly 1 at config" >::
+      test_r4ri_ref_count_accepts_exactly_one_at_config;
+    "R4RI ref-input at-script count rejects the absent config script" >::
+      test_r4ri_ref_count_at_script_rejects_absent_script;
+    "R4RI ref-input census rejects an empty reference-input set" >::
+      test_r4ri_ref_count_rejects_empty_reference_input_set;
+    "R4RI pubkey reference inputs never count at the script probe" >::
+      test_r4ri_ref_count_pubkey_reference_inputs_do_not_count_at_script;
+    "R4RI declared REFERENCE-INPUTS OCCURS bound keeps the census value" >::
+      test_r4ri_ref_count_bounded_declaration_compiles_and_evaluates;
+    "R4RI ref-input probe usage refusals are located" >::
+      test_r4ri_ref_count_usage_refusals_are_located;
   ]
 
 let () =

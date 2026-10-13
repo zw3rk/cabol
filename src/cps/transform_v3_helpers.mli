@@ -197,7 +197,7 @@ val value_paid_to_pubkey_lookup :
   policy_data_term:Cps_ast.term ->
   name_data_term:Cps_ast.term -> Cps_ast.term
 val bounded_count_inputs_at_script_lookup :
-  Transform_context.context ->
+  ?side:int -> Transform_context.context ->
   hash_data_term:Cps_ast.term -> int -> Cps_ast.term
 val bounded_inputs_at_script_count_is_limit_lookup :
   Transform_context.context ->
@@ -225,6 +225,11 @@ val bounded_two_inputs_at_script_count_one_value_status_lookup :
   name_data_term:Cps_ast.term ->
   expected:int -> Cps_ast.term
 val count_inputs_at_script_lookup :
+  ?side:int -> Transform_context.context ->
+  hash_data_term:Cps_ast.term -> Cps_ast.term
+val count_reference_inputs_lookup :
+  Transform_context.context -> Cps_ast.term
+val count_reference_inputs_at_script_lookup :
   Transform_context.context ->
   hash_data_term:Cps_ast.term -> Cps_ast.term
 val sum_input_value_at_script_lookup :

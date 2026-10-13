@@ -1122,7 +1122,13 @@ let value_paid_to_pubkey_lookup ctx
                 TApp (TVar walker_fn,
                   [TVar outputs_l; TVar zero_v]))))))))
 
-let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
+(** [?side] names the TxInfo list field the walk reads: the spending
+    inputs (field 0, the historical default) or the reference inputs
+    (field 1, the R4RI reference-input census probes). The walk shape is
+    identical — both fields carry TxInInfo rows whose resolved TxOut is
+    field 1 of the row. *)
+let bounded_count_inputs_at_script_lookup ?(side = Cabol_common.Plutus_v3.TxInfo.inputs)
+    ctx ~hash_data_term limit =
   let txinfo_var = find_txinfo_var ctx in
   let inputs_d = fresh_var "cti_bound_ins_d" in
   let inputs_l = fresh_var "cti_bound_ins_l" in
@@ -1193,7 +1199,7 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
   with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
     (TLet (one_v, mk_value (VInt 1),
       extract_txinfo_field_cached ctx txinfo_var
-        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        side inputs_d
         (bind_primop PUnListData [TVar inputs_d] inputs_l
           (TLet (zero_v, mk_value (VInt 0),
             scan inputs_l limit (TVar zero_v))))))
@@ -1678,11 +1684,11 @@ let bounded_two_inputs_at_script_count_one_value_status_lookup ctx
     but with a simpler accumulator (acc + 1 on match) and
     a different per-iteration check (Script credential
     instead of PubKey credential, with hash equality). *)
-let count_inputs_at_script_lookup ctx ~hash_data_term =
-  match txinfo_occurs_bound ctx.linkage_records
-          Cabol_common.Plutus_v3.TxInfo.inputs with
+let count_inputs_at_script_lookup ?(side = Cabol_common.Plutus_v3.TxInfo.inputs)
+    ctx ~hash_data_term =
+  match txinfo_occurs_bound ctx.linkage_records side with
   | Some limit ->
-      bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit
+      bounded_count_inputs_at_script_lookup ctx ~hash_data_term ~side limit
   | None ->
   let txinfo_var = find_txinfo_var ctx in
   let inputs_d   = fresh_var "cti_ins_d"   in
@@ -1770,11 +1776,108 @@ let count_inputs_at_script_lookup ctx ~hash_data_term =
   TLet (hash_var, hash_data_term,
     TLet (one_v, mk_value (VInt 1),
       extract_txinfo_field_cached ctx txinfo_var
-        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        side inputs_d
         (bind_primop PUnListData [TVar inputs_d] inputs_l
           (TLet (walker_fn, fix_term,
             TLet (zero_v, mk_value (VInt 0),
               TApp (TVar walker_fn, [TVar inputs_l; TVar zero_v])))))))
+
+(** {2 count-tx-reference-inputs lookup}
+
+    Total reference-input count: folds over [txInfo.reference_inputs]
+    (field 1) counting EVERY entry — reference inputs are read, not
+    spent, so no credential filter applies. A declared
+    [FIELD-INDEX REFERENCE-INPUTS OCCURS n] bound makes the scan
+    bounded (the same declared-bound discipline as the at-script
+    count); without a declaration the walker is the complete fix-point
+    traversal with no numeric cap. Returns a CPS term evaluating to
+    the integer count. *)
+let count_reference_inputs_lookup ctx =
+  match txinfo_occurs_bound ctx.linkage_records
+          Cabol_common.Plutus_v3.TxInfo.reference_inputs with
+  | Some limit ->
+      let txinfo_var = find_txinfo_var ctx in
+      let inputs_d = fresh_var "cri_bound_ins_d" in
+      let inputs_l = fresh_var "cri_bound_ins_l" in
+      let zero_v = fresh_var "cri_bound_zero" in
+      let one_v = fresh_var "cri_bound_one" in
+      let rec scan current_list remaining acc_term =
+        if remaining <= 0 then acc_term
+        else
+          let is_empty = fresh_var "cri_bound_empty" in
+          let new_acc = fresh_var "cri_bound_acc1" in
+          let tail_lst = fresh_var "cri_bound_tail" in
+          let k_empty = fresh_cont "cri_bound_empk" in
+          let k_add = fresh_cont "cri_bound_addk" in
+          let after_add =
+            if remaining = 1 then TVar new_acc
+            else
+              bind_primop PTailList [TVar current_list] tail_lst
+                (scan tail_lst (remaining - 1) (TVar new_acc))
+          in
+          TLetCont (k_empty, [is_empty],
+            TIf (TVar is_empty, acc_term,
+              TLetCont (k_add, [new_acc], after_add,
+                TPrimApp (PAdd, [acc_term; TVar one_v], k_add))),
+            TPrimApp (PNullList, [TVar current_list], k_empty))
+      in
+      TLet (one_v, mk_value (VInt 1),
+        extract_txinfo_field_cached ctx txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.reference_inputs inputs_d
+          (bind_primop PUnListData [TVar inputs_d] inputs_l
+            (TLet (zero_v, mk_value (VInt 0),
+              scan inputs_l limit (TVar zero_v)))))
+  | None ->
+  let txinfo_var = find_txinfo_var ctx in
+  let inputs_d  = fresh_var "cri_ins_d"  in
+  let inputs_l  = fresh_var "cri_ins_l"  in
+  let walker_fn = fresh_var "cri_walker" in
+  let self_var  = fresh_var "cri_self"   in
+  let lst_var   = fresh_var "cri_lst"    in
+  let acc_var   = fresh_var "cri_acc"    in
+  let zero_v    = fresh_var "cri_zero"   in
+  let one_v     = fresh_var "cri_one"    in
+  let new_acc   = fresh_var "cri_acc1"   in
+  let tail_lst  = fresh_var "cri_tail"   in
+  let is_empty  = fresh_var "cri_empty"  in
+  let k_empty   = fresh_cont "cri_empk"  in
+  let k_add     = fresh_cont "cri_addk"  in
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var,
+        TLetCont (k_add, [new_acc],
+          bind_primop PTailList [TVar lst_var] tail_lst
+            (TApp (TVar self_var, [TVar tail_lst; TVar new_acc])),
+          TPrimApp (PAdd, [TVar acc_var; TVar one_v], k_add))),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  TLet (one_v, mk_value (VInt 1),
+    extract_txinfo_field_cached ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.reference_inputs inputs_d
+      (bind_primop PUnListData [TVar inputs_d] inputs_l
+        (TLet (walker_fn, fix_term,
+          TLet (zero_v, mk_value (VInt 0),
+            TApp (TVar walker_fn, [TVar inputs_l; TVar zero_v]))))))
+
+(** {2 count-tx-reference-inputs-at-script lookup}
+
+    [count_inputs_at_script_lookup ~side:reference_inputs] — counts the
+    reference inputs whose resolved output's payment credential is a
+    [ScriptCredential] matching [hash_data_term]. Same walker
+    template, same declared-bound discipline, read side field 1. *)
+let count_reference_inputs_at_script_lookup ctx ~hash_data_term =
+  count_inputs_at_script_lookup ctx ~hash_data_term
+    ~side:Cabol_common.Plutus_v3.TxInfo.reference_inputs
 
 (** {2 sum-input-value-at-script lookup}
 
