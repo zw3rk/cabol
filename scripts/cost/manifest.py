@@ -108,10 +108,10 @@ def declared_gap(case: Case) -> bool:
 # Each accepting name was accepted by pluc on the bin3 compilers.
 # An empty accepting tuple is a gap: the note says what was tried.
 _FACTORY = (
-    "no accepting context yet: adabasic refuses --params for this factory "
-    "PARAMETER binding (ABAS-PARAM-SIDECAR-SCOPE). The unapplied script "
-    "accepts every context, including an empty one, so that run is not "
-    "the parameterized contract"
+    "unsupported: adabasic refuses --params for this factory PARAMETER "
+    "binding (ABAS-PARAM-SIDECAR-SCOPE). The one-argument program returns "
+    "a function, not a unit result, so it is excluded until a fully "
+    "applied validator exists"
 )
 
 _FAMILY_CASES: tuple[Case, ...] = (

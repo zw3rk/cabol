@@ -17,8 +17,11 @@ from typing import Optional, Sequence
 from cost.fee import double_cbor_wrap, sha256_bytes, sha256_file, witness_size
 
 
-COST_RE = re.compile(r"cpu:\s*(\d+)\s*\|\s*mem:\s*(\d+)")
-UNIT_MARK = "(con unit ())"
+# OCaml int on a 64-bit runtime. The cost grammar in pluc_process.ml rejects
+# a decimal that does not fit, and it rejects zero.
+_MAX_COST = 2**62 - 1
+_UNIT_TERM = "(con unit ())"
+_PROGRAM_RE = re.compile(r"\(program\s+(\d+\.\d+\.\d+)\s+(.*)\)\s*$")
 
 
 def compiler_path(compiler: str, bindir: Optional[Path]) -> Path:
@@ -138,6 +141,124 @@ def script_sizes(uplc: Path, pluc: str = "pluc") -> dict:
     }
 
 
+def parse_cost_line(line: str) -> Optional[tuple[int, int]]:
+    """One complete cost line, the grammar in ``src/backend/pluc_process.ml``.
+
+    The line must be ``({cpu: <positive> | mem: <positive>})`` and nothing
+    else. A cost-like string inside a result is not a cost line.
+    """
+    index = 0
+    length = len(line)
+
+    def skip() -> None:
+        nonlocal index
+        while index < length and line[index] in " \t\r":
+            index += 1
+
+    def expect_char(expected: str) -> bool:
+        nonlocal index
+        skip()
+        if index >= length or line[index] != expected:
+            return False
+        index += 1
+        return True
+
+    def expect_literal(expected: str) -> bool:
+        nonlocal index
+        skip()
+        end = index + len(expected)
+        if line[index:end] != expected:
+            return False
+        index = end
+        return True
+
+    def positive_decimal() -> Optional[int]:
+        nonlocal index
+        skip()
+        value = 0
+        saw_digit = False
+        while index < length and "0" <= line[index] <= "9":
+            saw_digit = True
+            digit = ord(line[index]) - 48
+            if value > (_MAX_COST - digit) // 10:
+                return None
+            value = value * 10 + digit
+            index += 1
+        if not saw_digit or value <= 0:
+            return None
+        return value
+
+    if not (
+        expect_char("(")
+        and expect_char("{")
+        and expect_literal("cpu")
+        and expect_char(":")
+    ):
+        return None
+    cpu = positive_decimal()
+    if cpu is None or not (
+        expect_char("|") and expect_literal("mem") and expect_char(":")
+    ):
+        return None
+    memory = positive_decimal()
+    if memory is None or not (expect_char("}") and expect_char(")")):
+        return None
+    skip()
+    if index != length:
+        return None
+    return cpu, memory
+
+
+def _balanced_term(term: str) -> bool:
+    depth = 0
+    for character in term:
+        if character == "(":
+            depth += 1
+        elif character == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0 and term.startswith("(")
+
+
+def program_term(line: str) -> Optional[str]:
+    """The term of one ``(program VERSION TERM)`` line, or None."""
+    match = _PROGRAM_RE.fullmatch(line.strip(" \t\r"))
+    if match is None:
+        return None
+    term = match.group(2)
+    if not _balanced_term(term):
+        return None
+    return term
+
+
+def _classify_success(stdout: str, stderr: str) -> tuple[str, Optional[str], Optional[int], Optional[int]]:
+    """Exit 0: one program term and one cost line, or an experiment error."""
+    if stderr.strip(" \t\r\n"):
+        return "error", "malformed_output", None, None
+    costs: list[tuple[int, int]] = []
+    terms: list[str] = []
+    for line in stdout.splitlines():
+        if line.strip(" \t\r") == "":
+            continue
+        cost = parse_cost_line(line)
+        if cost is not None:
+            costs.append(cost)
+            continue
+        term = program_term(line)
+        if term is None:
+            return "error", "malformed_output", None, None
+        terms.append(term)
+    if len(costs) == 0:
+        return "error", "missing_cost", None, None
+    if len(costs) != 1 or len(terms) != 1:
+        return "error", "ambiguous_cost" if len(costs) != 1 else "malformed_output", None, None
+    cpu, memory = costs[0]
+    if terms[0] == _UNIT_TERM:
+        return "accept", None, cpu, memory
+    return "reject", "non_unit", cpu, memory
+
+
 def _diagnostic(stdout: str, stderr: str) -> str:
     text = (stderr or stdout).strip()
     if len(text) > 2000:
@@ -157,12 +278,7 @@ def classify(returncode: int, stdout: str, stderr: str) -> tuple[str, Optional[s
     if returncode < 0:
         return "error", "signal", None, None
     if returncode == 0:
-        match = COST_RE.search(stdout) or COST_RE.search(stderr)
-        cpu = int(match.group(1)) if match else None
-        memory = int(match.group(2)) if match else None
-        if UNIT_MARK in stdout:
-            return "accept", None, cpu, memory
-        return "reject", "non_unit", cpu, memory
+        return _classify_success(stdout, stderr)
     blob = stdout + "\n" + stderr
     if "Parse error" in blob or "Error parsing" in blob:
         return "error", "parse", None, None

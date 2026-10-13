@@ -10,6 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import shutil
+import subprocess
+
+from cost.contexts import i, render_arg
 from cost.evaluate import classify, evaluate_arg
 from cost.guard import build_matrix, compare_matrices
 from cost.manifest import Case, cases, declared_gap
@@ -103,6 +107,105 @@ class EvaluateFailureTest(unittest.TestCase):
         self.assertIsNone(outcome["reject_kind"])
 
 
+class ExactResultTest(unittest.TestCase):
+    def test_unit_with_one_cost_line_accepts(self) -> None:
+        stdout = "(program 1.1.0 (con unit ()))\n({cpu: 64100 | mem: 500})\n"
+        self.assertEqual(classify(0, stdout, ""), ("accept", None, 64100, 500))
+
+    def test_residual_lambda_is_not_unit(self) -> None:
+        stdout = "(program 1.1.0 (lam x (con unit ())))\n({cpu: 64100 | mem: 500})\n"
+        self.assertEqual(classify(0, stdout, ""), ("reject", "non_unit", 64100, 500))
+
+    def test_unit_inside_a_string_does_not_accept_or_steal_the_cost(self) -> None:
+        stdout = (
+            '(program 1.1.0 (con string "(con unit ()) cpu: 1 | mem: 2"))\n'
+            "({cpu: 64100 | mem: 500})\n"
+        )
+        self.assertEqual(classify(0, stdout, ""), ("reject", "non_unit", 64100, 500))
+
+    def test_non_unit_bytestring_keeps_the_real_cost(self) -> None:
+        stdout = "(program 1.1.0 (con bytestring #))\n({cpu: 180568 | mem: 1104})\n"
+        self.assertEqual(classify(0, stdout, ""), ("reject", "non_unit", 180568, 1104))
+
+    def test_missing_cost_is_an_error(self) -> None:
+        verdict, category, cpu, memory = classify(0, "(program 1.1.0 (con unit ()))\n", "")
+        self.assertEqual((verdict, category), ("error", "missing_cost"))
+        self.assertIsNone(cpu)
+        self.assertIsNone(memory)
+
+    def test_two_cost_lines_are_ambiguous(self) -> None:
+        stdout = (
+            "({cpu: 1 | mem: 2})\n"
+            "(program 1.1.0 (con unit ()))\n"
+            "({cpu: 100 | mem: 200})\n"
+        )
+        verdict, category, _, _ = classify(0, stdout, "")
+        self.assertEqual(verdict, "error")
+        self.assertEqual(category, "ambiguous_cost")
+
+    def test_a_stray_cost_like_line_is_not_a_result(self) -> None:
+        stdout = (
+            "cpu: 1 | mem: 2\n"
+            "(program 1.1.0 (con unit ()))\n"
+            "({cpu: 100 | mem: 200})\n"
+        )
+        verdict, category, cpu, memory = classify(0, stdout, "")
+        self.assertEqual(verdict, "error")
+        self.assertEqual(category, "malformed_output")
+        self.assertIsNone(cpu)
+        self.assertIsNone(memory)
+
+    def test_a_cost_only_on_stderr_is_missing(self) -> None:
+        verdict, category, _, _ = classify(
+            0,
+            "(program 1.1.0 (con unit ()))\n",
+            "({cpu: 10 | mem: 20})\n",
+        )
+        self.assertEqual((verdict, category), ("error", "malformed_output"))
+
+
+class RealPlucResultTest(unittest.TestCase):
+    def setUp(self) -> None:
+        if shutil.which("pluc") is None:
+            self.skipTest("pluc is not on PATH")
+
+    def _run(self, script: str) -> dict:
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / "term.uplc"
+            path.write_text(script + "\n", encoding="utf-8")
+            return evaluate_arg(path, render_arg(i(0)))
+
+    def test_residual_lambda(self) -> None:
+        outcome = self._run("(program 1.1.0 (lam ctx (lam x (con unit ()))))")
+        self.assertEqual(outcome["verdict"], "reject")
+        self.assertEqual(outcome["reject_kind"], "non_unit")
+        self.assertEqual(outcome["cpu"], 64100)
+        self.assertEqual(outcome["memory"], 500)
+
+    def test_string_does_not_fabricate_acceptance(self) -> None:
+        script = '(program 1.1.0 (lam ctx (con string "(con unit ()) cpu: 1 | mem: 2")))'
+        outcome = self._run(script)
+        self.assertEqual(outcome["verdict"], "reject")
+        self.assertEqual(outcome["reject_kind"], "non_unit")
+        self.assertEqual((outcome["cpu"], outcome["memory"]), (64100, 500))
+
+    def test_argument_parse_error_is_not_a_rejection(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / "term.uplc"
+            path.write_text("(program 1.1.0 (lam ctx (error)))\n", encoding="utf-8")
+            proc = subprocess.run(
+                ["pluc", "--costs-stdout", str(path), "--arg", "(con data (Constr 0 [))"],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        self.assertEqual(proc.returncode, 1)
+        verdict, category, _, _ = classify(proc.returncode, proc.stdout, proc.stderr)
+        self.assertEqual(verdict, "error")
+        self.assertEqual(category, "parse")
+
+
 class ExperimentCompareTest(unittest.TestCase):
     def test_error_on_a_rejecting_row_is_not_equivalent(self) -> None:
         before = {
@@ -183,6 +286,8 @@ class DeclaredGapTest(unittest.TestCase):
         self.assertEqual(rows[0]["status"], "excluded")
         self.assertIsNone(rows[0]["verdict"])
         self.assertIsNone(rows[0]["reject_kind"])
+        self.assertNotIn("accepts every context", rows[0]["note"] or "")
+        self.assertIn("function", rows[0]["note"] or "")
 
 
 if __name__ == "__main__":
