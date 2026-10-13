@@ -58,7 +58,7 @@ let check (program : Midnight_syntax.program) =
       upper program.parameters.name, argument_id ]
   in
   let rec expression (expr : Midnight_syntax.expression) =
-    let span = match expr with
+    let _span = match expr with
       | Boolean (_, span) | Integer (_, span) | Reference (_, span)
       | Not (_, span) | And (_, _, span) | Or (_, _, span)
       | Equal (_, _, span) | Not_equal (_, _, span) -> span
