@@ -73939,16 +73939,16 @@ let test_midnight_transcript_repr_edge_cases _ =
   tr_assert_fields ~msg:"Ins uncached n=1 is 0x91"
     [ tr_zi 0x91 ]
     (Tr.encode_op (Tr.Ins { cached = false; n = 1 }));
+  (* Stack encodes key=-1 in the selected scalar field. *)
+  let stack_key = Z.pred (Z.of_string Cabol_midnight.Field_policy.modulus) in
   tr_assert_fields ~msg:"Idx cached is the 0x60 arm"
-    [ tr_zi 0x60 ]
+    [ tr_zi 0x60; stack_key ]
     (Tr.encode_op
        (Tr.Idx { cached = true; push_path = false; path = [ Tr.Stack ] }));
   tr_assert_fields ~msg:"Idx cached+pushPath is the 0x80 arm"
-    [ tr_zi 0x80 ]
+    [ tr_zi 0x80; stack_key ]
     (Tr.encode_op
        (Tr.Idx { cached = true; push_path = true; path = [ Tr.Stack ] }));
-  (* Stack encodes key=-1 in the selected scalar field. *)
-  let stack_key = Z.pred (Z.of_string Cabol_midnight.Field_policy.modulus) in
   tr_assert_fields ~msg:"Idx Stack path carries the field encoding of -1"
     [ tr_zi 0x50; stack_key ]
     (Tr.encode_op
