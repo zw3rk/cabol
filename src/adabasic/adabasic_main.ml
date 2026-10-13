@@ -52,8 +52,8 @@ let version_string =
 let usage () =
   List.iter prerr_endline
     [ "Usage:";
-      "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual] [--params SIDECAR.json]";
-      "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT";
+      "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual] [--params SIDECAR.json] [-O LEVEL | --no-optimize]";
+      "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]";
       "  adabasic contract compile FILE.abas --validator NAME [policy flags] -o OUT.uplc [--emit-flat]";
       "  adabasic contract check FILE.abas --validator VALIDATOR [policy flags]";
       "  adabasic contract eval FILE.abas --validator VALIDATOR [policy flags] [live-context flags]";
@@ -1060,7 +1060,9 @@ let main () =
   | _ :: "cost" :: _ ->
       prerr_endline "Usage: adabasic cost FILE.abas";
       1
-  | _ :: "contract" :: "compile" :: rest -> Adabasic_contract_cli.run rest
+  | _ :: "contract" :: "compile" :: rest ->
+      Backend_config.run_with_optimization_flags ~tool:"adabasic contract compile"
+        ~error_exit:1 rest (fun rest -> Adabasic_contract_cli.run rest)
   | _ :: "contract" :: "check" :: rest ->
       Adabasic_contract_cli.run ~operation:Adabasic_contract_cli.Check rest
   | _ :: "contract" :: "eval" :: rest ->
@@ -1081,16 +1083,24 @@ let main () =
   | _ :: "program" :: "eval" :: path :: rest -> cmd_eval path rest
   | _ :: "program" :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "program" :: "compile" :: rest ->
-      run_legacy_compile ~command:"program compile" rest
+      Backend_config.run_with_optimization_flags ~tool:"adabasic program compile"
+        ~error_exit:1 rest (fun rest ->
+          run_legacy_compile ~command:"program compile" rest)
   | _ :: "compile" :: rest ->
-      if List.mem "--source" rest then
-        (match parse_public_compile_args rest with
-        | Error message ->
-            prerr_endline message;
-            2
-        | Ok profile -> cmd_compile_public_profile profile)
-      else run_legacy_compile ~command:"compile" rest
-  | _ :: "compile-contract" :: rest -> Adabasic_contract_cli.run rest
+      Backend_config.run_with_optimization_flags ~tool:"adabasic compile"
+        ~error_exit:(if List.mem "--source" rest then 2 else 1)
+        rest
+        (fun rest ->
+          if List.mem "--source" rest then
+            (match parse_public_compile_args rest with
+            | Error message ->
+                prerr_endline message;
+                2
+            | Ok profile -> cmd_compile_public_profile profile)
+          else run_legacy_compile ~command:"compile" rest)
+  | _ :: "compile-contract" :: rest ->
+      Backend_config.run_with_optimization_flags ~tool:"adabasic compile-contract"
+        ~error_exit:1 rest (fun rest -> Adabasic_contract_cli.run rest)
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);
       usage ();

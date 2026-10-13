@@ -987,3 +987,17 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
    (setenv ADABASIC_MODULE_FILE %{dep:../../src/adabasic/lib/VestingDatumV1.abas}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+; -O LEVEL / --no-optimize on `adabasic compile` (CLI option test).
+(test
+ (name test_optflag_cli)
+ (modules test_optflag_cli)
+ (libraries ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.abas)
+ (package cabol)
+ (action
+  (setenv ADABASIC_OPTFLAG_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_OPTFLAG_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.abas}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
