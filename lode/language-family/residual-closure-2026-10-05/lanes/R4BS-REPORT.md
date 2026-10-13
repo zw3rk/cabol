@@ -599,8 +599,11 @@ the correction and cites `sections/karda.md:1113-1123` (verified at those
 lines: "the K2 recorded-gap rows' hosting gap is closed"). The dossier says
 the module form is named later in the same notes; it is not in either note,
 so it is not added (the module/shape requirement stays in section 6.2 as the
-cross-lane finding). The in-repo LIMITATIONS bullets of CU-095/CU-108 do not
-carry the stale phrase (checked).
+cross-lane finding). [WRONG, corrected in Fix round 2 (section 10): the
+in-repo LIMITATIONS of CU-095/CU-108 DO carry the stale "no minting
+combinator" phrase, at CU-095 lines 51 and 85 and CU-108 lines 50 and 79 (the
+two R4-P2 residual sections lead with it); those belong to an earlier lane and
+stay as historical text.]
 
 **4. LOW, section 6.6 scope.** Bracketed correction added in section 6.6.
 Evidence: the pre-ship parser (`git show 6e733691a:src/karda/locked_parse.ml`,
@@ -660,6 +663,206 @@ byte-frozen; a re-expression is a controller decision. (c) The borderline
 bullets listed in item 1 are not censused. (d) No sweep or build was re-run:
 no compiler source or artifact byte changed. (e) Register amendments remain
 drafts; the controller owns the final numbers.
+
+## 10. Fix round 2 (2026-10-13)
+
+Round-2 review (gpt-6.1-sol via codex, `lode/critical-review/residual-closure-r4/
+r4bs/REVIEW-R2.md`, head `b6e5f3484`): REVISE. Documentation and census only;
+no compiler, test, register, ledger or artifact byte changed; no build or sweep
+run. Session mode: BUILD. Probe files are in the session scratchpad
+`takeover/r4bs/`; the binaries are the built ones of this worktree.
+
+**New counts** (script-counted from `R4BS-dispositions.json`; all row states
+are the existing ledger states, no flips):
+
+| | cabol | karda | pascard | adabasic | cardalog | rows | accepted | recorded-gap | units |
+|---|---|---|---|---|---|---|---|---|---|
+| after fix round 1 | 19 | 22 | 19 | 19 | 22 | 101 | 88 | 13 | 31 |
+| added | 5 | 5 | 5 | 5 | 6 | 26 | 26 | 0 | 2 new (CU-149, CU-225) |
+| fix round 2 | 24 | 27 | 24 | 24 | 28 | 127 | 114 | 13 | 33 |
+
+**R2-F1 (HIGH), 25 missing rows.** All 25 are added (each from its actual
+bullet, with the compiler behaviour probed where the note makes a claim), plus
+one of my own: CU-063 adabasic (`LIMITATIONS.md:38`, "byte split"). The three
+earlier exclusions the reviewer rejects (CU-106 karda:62, CU-114 cardalog:95,
+CU-228 cabol:12) are in. I did not keep any of the 25 out. Row list:
+CU-001 pascard; CU-014 cabol, karda, cardalog; CU-024 adabasic, cardalog,
+karda, pascard; CU-106 karda; CU-114 cardalog; CU-128 cabol, adabasic,
+cardalog; CU-149 all five; CU-213 pascard; CU-225 cabol, pascard, adabasic,
+karda; CU-228 cabol; CU-229 cardalog; CU-063 adabasic. CU-014 karda, CU-024
+karda and CU-225 karda also got an in-repo sharpening (the byte prefix,
+length and take fragments are now spellable) with a `## R4BS fix round 2
+provenance` section in the VERIFICATION.md of those units. The CU-149 cabol
+row records a bullet I did NOT re-derive (see the note in the row): the
+catalogue has INTEGER-TO-BYTES, so a cabol lane should re-check "no builtin".
+
+*Systematic pass* (script `takeover/r4bs/pass2.py`, repeatable: it reads the
+dispositions JSON and every `LIMITATIONS.md` under
+`examples/corpus-idiomatic/cardano-2026-08-29/`). It scans the 154 files, 7,990
+language-attributed list bullets (the reviewer counts 8,122 with a wider bullet
+definition), cuts the trailing "R4BS sharpening" suffix of a bullet before
+matching, and joins hits by (unit, language). Case-insensitive terms and
+bullet hits:
+- T1 (102): `concat*`, `append[-_ ]?(byte|string)*`, `APPEND-BYTES`,
+  `slic(e|ing)*`, `take(`, `take/drop`, `bytearray.drop`, `replicateByte`,
+  `consByteString`, `substr*`, `index[-_]?byte*`, `(token name|byte*|name)
+  .. prefix*`, `prefix* .. (scan|byte|token)`.
+- T2 (28): `byte length`, `bytearray length`, `bytestring length`,
+  `length_of`, `lengthOfByteString`, `LENGTH-BYTES`, `(preimage|key|byte*|token
+  name)[- ]length`, `length === *.length`, `N-byte (key-)length(s)`.
+- T3 (13): `bytearray_lt`, `byte(array|string)s? (ordering|comparison|compar*)`,
+  `lexicograph*`, `LT-BYTES`, `compare_asset`, `bytes? comparison`, `ordering
+  (of|over) bytes`.
+- T4 (49): `big/little endian`, `bytearray_to_int`, `bsToInteger`, `from_utf8`,
+  `to_int_big`, `integer-to-byte*`, `int-to-(bytes|bytestring|string|ident)`,
+  `packInteger`, `convert_int`, `bytes_big`, `decimal .. string`, `str(`,
+  `BYTES-TO-INTEGER`, `bytestring-to-integer`, `unsigned_int_from`.
+- T5 (29): `framing`, `byte(string|array) builtins`, `bytes? builtins`,
+  `byte-level`, `byte split`, `byte slic*`.
+- T6 (39): `WithPrefix`, `CIP-67/68`, `base-256`, `token name .. (decode|
+  -to-integer|to integer|bytes[)`, `(decode|derivation|derive*) .. token
+  name`, `label .. (++|prefix)`.
+Result: 153 distinct (unit, language) rows hit (260 bullet hits). Before this
+round 96 were census rows; after it 122 are; 31 are exclusions, each with a
+reason below. Hits that are not byte operations (width and type bullets such
+as "28-byte PIC", empty-sentinel equality, "variable-length byte-array leaf")
+are not terms of the net by design; the loose first draft of T2/T3 that
+caught them was narrowed.
+
+Exclusions (31 rows from the pass; one-line reasons):
+- Empty-sentinel equality or name enumeration, no byte operation: CU-005
+  cabol; CU-008 cabol (data-equals against a zero-length operand; token-name
+  enumeration).
+- Text numeric parsing (`int.from_utf8`, ASCII-decimal `bytearray_to_int`),
+  not a bytestring builtin of this class (the binary decode is the censused
+  operation; CU-023 cabol's row records the distinction): CU-023 adabasic,
+  cardalog, karda, pascard; CU-045 cabol, cardalog, pascard (the reviewer's
+  INFO also lists CU-045 adabasic and karda, which the script does not hit;
+  same reason).
+- List operations, not byte operations: CU-047 cabol, pascard (output-list
+  slicing); CU-062 adabasic (installment list take/drop).
+- No named byte operation (generic "bytearray ops", type spellings, or prose
+  constants): CU-048 cabol, cardalog, pascard; CU-062 cabol (CIP-68 name swap),
+  cardalog (prefix constants in prose); CU-116 cardalog, karda, pascard (a
+  CIP68 Union type); CU-225 cardalog (reference-input read; prefix only in a
+  name).
+- Hash-derived name only: CU-061 cardalog (blake2b_256 of a cbor).
+- Equality plus mint access (reviewer concurs): CU-227 pascard.
+- False positives of the terms ("byte-level layout", "framing" of a state
+  machine, byte-level greps, MlResult carriers, a value-of-mint-asset flag):
+  CU-029 cabol; CU-131 cabol; CU-142 adabasic; CU-143 pascard; CU-145 pascard;
+  CU-147 adabasic; CU-201 cabol; CU-230 cabol.
+Not hit by the script, left out as in the reviewer's table: CU-060 pascard:27
+("ByteArray decoding", a type carrier) and CU-203 karda:48 (mint/Value
+carrier). If the next reviewer wants the text-parsing family in the class, it
+is 9 rows (CU-023 x4, CU-045 x5) and would be posture rows.
+
+**R2-F2 (MEDIUM), false blockers.**
+- CU-057: `LIMITATIONS.md:61` (suffix) and the dispositions row now name the
+  real forms: encode (`bytes[`fromint(28;1)]` refuses `KARD-E2801 line 3,
+  column 24-line 3, column 32: unknown byte view bytes[`fromint…]: the byte
+  domain spells bytes[`len(x)], bytes[`at(x;i)], bytes[`slice(x;from;to)],
+  bytes[`concat(x;y)], and bytes[`int(x)]`), hashes and ECDSA (each refuses
+  `KARD-E2905 line 3, column 16-line 3, column 26: unknown function `keccak_256`:
+  calls apply a lambda defined in this artifact (KRD-06: no fallback to a
+  global name)`; same for sha2_256, sha3_256, blake2b_256, verify_secp256k1_ecdsa),
+  and the redeemer-carried operands (`KARD-E2821 ... unknown name `redeemer``).
+  The dyadic-or claim is dropped: `(bytes[`len(datum`asset_name)] >= 4) |
+  (datum`seller in tx`signatories)` prints `ok: c_or.karda`, exit 0, and
+  `karda compile` prints `stamp=[RESIDUAL-SC] ok`. The pre-existing bullet's
+  own "no dyadic or" is flagged stale in the suffix.
+- CU-060: `LIMITATIONS.md:55` suffix and the dispositions row: the "no
+  certifying combinator" claim is dropped (`certifyingValidator[BankDatumV1.
+  BankDatum; p]` prints `ok`, exit 0; compile `stamp=[RESIDUAL-SC] ok`).
+  The real shape blocker: an artifact applying certifyingValidator and
+  rewardingValidator prints `KARD-E2831 line 7, column 1-line 7, column 2:
+  exactly one entry is selected: this artifact applies a purpose combinator
+  more than once (certifyingValidator and rewardingValidator) (KRD-05)`; the
+  actual artifact prints `KARD-E2832 ... this artifact applies none`.
+
+**R2-F3 (MEDIUM), CU-106 cabol.** The ed25519-gap claim is dropped.
+`FUNCTION VERIFY-ED25519-SIGNATURE(WS-PUBKEY, WS-MESSAGE, WS-SIGNATURE)`
+compiles (exit 0, `verifyEd25519Signature` in the UPLC). The row now names the
+decimal message construction (`FUNCTION INTEGER-TO-STRING` prints `error:
+[BE-CODEGEN] Builtin INTEGER-TO-STRING not yet mapped`; the catalogue has only
+INTEGER-TO-BYTES), the key operand (28-byte PAYMENT-KEY-HASH datum field vs
+the 32-byte verification key; artifact comments lines 109-114) and the batch
+traversal (CBL-25).
+
+**R2-F4 (MEDIUM), CU-095 / CU-108.** Dispositions rows rewritten (and CU-108
+cabol, see below). In the `[tx;policy]` `mintingValidator` channel
+`redeemer` prints `KARD-E2821 ... unknown name `redeemer``; under
+`anyValidator` `constrTag[ctx`redeemer]` prints `ok`, exit 0; the missing piece
+is the payload projection (`bytes[`len(first constrFields ctx`redeemer)] = 28`
+prints `locked_surface: emit_as_rawbytes on a non-bytes operand`, exit 1) and
+script-info narrowing (`KARD-E2903 ... the script info is unnarrowed under
+anyValidator (R2): narrow it to one purpose before reading below it`;
+`KARD-E2905 ... the script info is a checked value, not data: it cannot be
+passed as a call argument`). Whole-mint versus scalar mint is explicit:
+`tx[`mint;`asset(`script;"6e6674")] >= 1` checks green; `tx`mint` prints
+`KARD-E2827 ... unknown TxInfo view `tx`mint``; a computed token name
+(`tx[`mint;`asset(`script;datum`asset_name)]`) prints `KARD-E2801 line 3,
+column 44-line 3, column 49: expected the token name string in the mint view,
+as in tx[`mint;`asset(`script;"6e6674")]`. So CU-095's computed
+`collection_name ++ ... ++ convert_int_to_bytes(count)` name has no mint-view
+spelling.
+
+**R2-F5 (LOW).** Section 9 item 3 now carries a bracketed correction (line
+numbers above). Remaining historical text: 52 `LIMITATIONS.md` files still
+contain a "no (minting|certifying)? combinator" sentence from earlier lanes
+(R4-P2 residual sections and original bullets); this round does not rewrite
+them. Where a R4BS suffix sits on such a bullet the suffix now says what is
+live.
+
+**General blocker audit (the defect class found three times).** I read every
+blocker statement that rounds 1 and 2 added (dispositions notes, LIMITATIONS
+suffixes) and probed the compiler-facing ones. Further wrong statements found
+and corrected beyond the reviewer's list:
+- Round-1 suffixes at `CU-095/LIMITATIONS.md:55` and `CU-108:55` said "the
+  minting host still blocks"; wrong (the minting host is live). Corrected,
+  with the real blockers (string-literal-only mint view, input views).
+- `CU-108:9` and the CU-108 cabol row said a "minting-host form" is missing;
+  the cabol artifact already uses `MINTING-POLICY-OF` and `SCRIPT-PURPOSE.
+  MINTING`. Replaced by the initial-spend input membership the unit's own
+  bullets record.
+- `CU-001:80` and the CU-001 karda row ("minting host"), the CU-016 karda row
+  and `CU-016:62` ("minting-host legs"/"host legs"), `CU-113:60` ("dual-
+  purpose host"), `CU-226:70` ("tri-purpose host") and `CU-088:67`
+  ("library-only host"): the minting host wording removed or replaced by the
+  probed form (`mintingValidator[BankDatumV1.BankDatum; p]` prints `ok`;
+  `tx`outputs`, `tx`mint`, `tx`inputs` print `KARD-E2827`; a library-only
+  artifact prints `KARD-E2832`; no hex literal: `0x6e66` prints `KARD-E2801 line
+  3, column 38-line 3, column 43: expected `]` closing the require`). The
+  dual- and tri-purpose claims stay as the units' own sections state them and
+  are marked not re-derived.
+- CU-053, CU-128 karda rows: "redeemer dispatch/unreachable" scoped to the
+  `[tx;datum]` channel; "mint/value inspection" scoped (scalar view exists);
+  CU-128's "input indexing is unreachable" replaced by the probed `tx`inputs`
+  refusal.
+Non-karda posture rows were spot-probed on the real routes: pascard `Concat`,
+`Take`, `<` and `Blake2b256` in a require all refuse (`[PASC-EP-E008] expected
+a value operand here` or `comparisons compare integer operands`); adabasic
+`CONCAT`, `SLICE`, `SHA256` print `[ABAS-E2226] ... unknown function` and
+`<` on a key hash prints `[ABAS-E2207] ... ordering operands must both be
+Integer, Lovelace, or PosixTime`; cardalog `bytes_concat/3`, `bytes_slice/4`,
+`bytes_lt/2`, `blake2b_256/2`, `bytes_length/2` print `CLOG-E3008 ... unknown
+relation`. Cabol capability rows: a fixture using LENGTH-BYTES,
+BYTES-TO-INTEGER, INTEGER-TO-BYTES, APPEND-BYTES, SLICE-BYTES and LT-BYTES
+compiles (`Wrote cb_ok.uplc`, exit 0); the CU-228, CU-053, CU-043, CU-114 and
+CU-024 cabol artifacts parse (exit 0).
+
+**Dossier claims that did not hold.** None of the five findings was wrong. Two
+points differ in detail: the dossier says R2-F5's stale text is "at :85/:79 of
+the R4P2 sections"; it is also in the original bullets at CU-095:51 and
+CU-108:50 (same lines it lists). The reviewer's INFO CU-045 adabasic and karda
+rows are not hit by my terms (their bullets are phrased differently); I list
+them under the same exclusion.
+
+**Left open.** (a) The CU-149 cabol bullet ("no builtin") is not re-derived;
+(b) the CU-113/CU-226 dual- and tri-purpose statements and the 52 historical
+"no combinator" sentences of earlier lanes are not re-derived; (c) the
+text-parsing family (9 rows) is the one judgement call a reviewer may reverse;
+(d) accepted CU-008/CU-082/CU-128 karda artifacts stay byte-frozen.
 
 ---
 

@@ -63,7 +63,7 @@ Lane uncertainties for the reviewer: purpose: records 'spending' — the rendere
 - SpendAction dispatch (:45-49, :270) unreachable: locked policy ABI is [tx;datum] only, no redeemer view (KRD-15(4)); TransferOwnership/RevokeDelegate/RevokeAttribute arms cannot be selected.
 - TransferOwnership new-owner countersignature (:285-289) inexpressible: newOwnerPkh is redeemer payload.
 - TransferOwnership token-return legs (:292-307) inexpressible: output-at-index, value quantityOf and output inline-datum decode are unsanctioned views (KRD-15(5)/(6)).
-- findTokenWithPrefix 'i'/'d'/'a' token-name recovery (:353-367) inexpressible: no Value-to-token-map traversal view.
+- findTokenWithPrefix 'i'/'d'/'a' token-name recovery (:353-367) inexpressible: no Value-to-token-map traversal view. — R4BS fix round 2 (2026-10-13): the byte-prefix part is spellable now (bytes[`slice(datum`asset_name; 0; 1)] = "i" checks green, KRD-30 proposal); the Value-to-token-map traversal gap stands (tx`mint and tx`outputs refuse KARD-E2827). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - findIdentityOwner reference-input owner lookup (:370-384) inexpressible: no referenceInputs view (KRD-15(6)).
 - Exact -1 burn checks (:322-326, :340-344) and Burn's all-quantities-negative rule (:246-251) inexpressible: no tx.mint view.
 - Delegation validity window (:204-211) rides the unmapped mint endpoint; the finite-upper-bound fence has no sanctioned TxInfo view even as spelling; the >= lower fence would keep >= under KRD-16 were it reachable.
