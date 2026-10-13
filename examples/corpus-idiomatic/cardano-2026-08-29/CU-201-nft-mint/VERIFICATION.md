@@ -49,3 +49,7 @@
 
 - LIMITATIONS.md pascard section only: TxId-literal bullet refreshed with the R4-P2 parameter-channel check (identity anchor, FAM-2; PAS-26 unreachable on the minting purpose — PASC-E2303 probe-measured; Canonical_v2 route admits no parameters; no AuthoritySpent parameter leg). Artifact CU-201-nft-mint.pascard NOT touched (recorded-gap rows are rewritten only on a flip; none here).
 - R4-P2 revise round (2026-10-13, review F1, wording only): the refreshed bullet's blocker history corrected — ONE R1 blocker stands (the 64-hex TxId decoder, PASC-P5-E010 at 37:37); the other R1 blocker (the mint-view parse refusal, PASC-E2001 at 36:39) was retired at R3 per the ledger's own R3-exit update, and the measured first error has moved past it. The round-1 refresh's "two R1 blockers" tail was wrong; artifact still untouched.
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): karda LIMITATIONS bullet sharpened — the whole-mint singleton census landed (KRD-30); the artifact's comment-only posture and standing refusal are unchanged (route re-run `dune exec karda -- check` exit 1, 'karda vector: empty').
