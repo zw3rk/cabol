@@ -62,7 +62,7 @@ Lane uncertainties for the reviewer: Three judgment calls for the reviewer: (1) 
 ## karda
 
 - MINTING endpoint init (masterpiece.pebble:103-161) has no render: no minting combinator exists on the locked surface (KRD-15(2)); its exact-mint (:113-117), nursery/root output (:119-158), and genesis-CID (:146-152) checks additionally need unsanctioned mint/value/output/byte views — no minting entry registered (CU-084/CU-201 posture).
-- LeafNode.edit (:264-336) dropped: stewardship-holder signature checks need reference-input traversal (:301-305), pixel-gap enforcement needs std.bytes.slice byte equality (:328-334), CID integrity needs cidV1Raw (:289) — all unsanctioned; no render under the one-file interlock. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-30 proposal); the slice byte-equality fragment landed; the reference-input traversal and cidV1Raw crypto still block the leg. The recorded decision stands as history (goal §0.7); no artifact byte changes.
+- LeafNode.edit (:264-336) dropped: stewardship-holder signature checks need reference-input traversal (:301-305), pixel-gap enforcement needs std.bytes.slice byte equality (:328-334), CID integrity needs cidV1Raw (:289) — all unsanctioned; no render under the one-file interlock. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-34 proposal); the slice byte-equality fragment landed; the reference-input traversal and cidV1Raw crypto still block the leg. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Nursery.hatch (:345-391) dropped: marker-count and continuing-nursery checks need value/inline-datum output views (:356-386); the 12096-byte all-white chunk has no literal spelling (:69-72, KRD-15(1)).
 - Subject choice: RootNft.commit rendered as the artifact's spending policy (the CIP-68 anchor); edit/hatch/init are disclosed dropped paths — sibling languages should reconcile the subject (KRD-18 discipline).
 - Transposition: the source pins version==1 on the genesis (:154) and CONTINUING (:244) root datum; the artifact asserts it on the SPENT datum (implied by the source's chain of custody) — recorded deviation.
@@ -123,13 +123,13 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   join the existing fold (`sum-reference-input-value-of-asset`), reads
   (`read-reference-input-datum-field-{int,bytes,data}`) and the
   token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
-  selection (CBL-42 proposal; value-level tests in
+  selection (CBL-44 proposal; value-level tests in
   test/test_call_cps.ml). This artifact keeps its recorded posture and
   its bytes; the reference-input census legs of the bullets above are
   surface-expressible as of this landing, and every other named
   co-blocker stands as recorded.
 - karda — census form LANDED this wave: the `reference_inputs`
-  checked-view domain (KRD-30 proposal) —
+  checked-view domain (KRD-31 proposal) —
   ``tx[`reference_inputs;`count_at(party)]``,
   ``tx[`reference_inputs;`lovelace_at(party)]``,
   ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less

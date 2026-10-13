@@ -82,3 +82,7 @@ artifacts this wave).
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-160-wsc-programmable-token-proof-of-concept.cabol: purpose `spending+rewarding` -> `spending/rewarding`; CU-160-wsc-programmable-token-proof-of-concept.karda: purpose `spending+rewarding (base spending validator plus two withdraw-zero stake validators; no locked combinator for rewarding -- no entry registered)` -> `spending/rewarding (base spending validator plus two withdraw-zero stake validators; no locked combinator for rewarding -- no entry registered)`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## R4 register numbering provenance
+
+- 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): CBL-42 → CBL-44, KRD-30 → KRD-31.

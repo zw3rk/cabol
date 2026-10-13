@@ -65,7 +65,7 @@ Lane uncertainties for the reviewer: StandaloneEvacuationCommitmentOnchain field
 - Whole-Value algebra (onlyNonAdaAsset :174, containsCurrencySymbol, getLovelace, value sums/equality :512-526) unsanctioned (KRD-15(5)).
 - ed25519 verification over serialiseData - head multisig :270-289 and sparse position-aligned coil quorum :301-333 - has no locked spelling (no crypto primitive).
 - Validity upper bound (Vote :261-265) is not a documented view; Tally's inclusive lower fence (:498-505) is unreachable - its deadline lives in the treasury reference datum.
-- CIP-67 beacon/regime prefixes (01349900/012be4e0, RuleBasedTreasuryScript.scala:135/:138) and token-name take(4) tests (:221/:239/:475/:567) need byte literals and take - none attested (KRD-12). — R4BS fix round 2 (2026-10-13): take is spellable now (bytes[`slice(datum`asset_name; 0; 4)] = "abcd" checks green, KRD-30 proposal); the hex prefix bytes still have no literal (0x6e66 refuses KARD-E2801; only quoted-string text operands exist). The recorded decision stands as history (goal §0.7); no artifact byte changes.
+- CIP-67 beacon/regime prefixes (01349900/012be4e0, RuleBasedTreasuryScript.scala:135/:138) and token-name take(4) tests (:221/:239/:475/:567) need byte literals and take - none attested (KRD-12). — R4BS fix round 2 (2026-10-13): take is spellable now (bytes[`slice(datum`asset_name; 0; 4)] = "abcd" checks green, KRD-34 proposal); the hex prefix bytes still have no literal (0x6e66 refuses KARD-E2801; only quoted-string text operands exist). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Constructor dispatch on VoteStatus (phase ladder :188-206, maxVote :633-650) and RuleBasedTreasuryDatum (Unresolved checks :246-252/:485-490/:575-579) is pre-lock route only (KRD-15(4)); branching unsanctioned (KRD-07), so maxVote stays header contract.
 - Integer arithmetic (residualAda = max(0, removed ADA - tx.fee), :512-515) unattested on the locked set.
 - AwaitingVote signer membership (:191/:610) expressible in form but the peer key is a VoteStatus constructor payload with no module carrier and the leg is arm-specific - unsound redeemer-blind (CU-145 reasoning), deliberately not spelled.
@@ -116,13 +116,13 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   join the existing fold (`sum-reference-input-value-of-asset`), reads
   (`read-reference-input-datum-field-{int,bytes,data}`) and the
   token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
-  selection (CBL-42 proposal; value-level tests in
+  selection (CBL-44 proposal; value-level tests in
   test/test_call_cps.ml). This artifact keeps its recorded posture and
   its bytes; the reference-input census legs of the bullets above are
   surface-expressible as of this landing, and every other named
   co-blocker stands as recorded.
 - karda — census form LANDED this wave: the `reference_inputs`
-  checked-view domain (KRD-30 proposal) —
+  checked-view domain (KRD-31 proposal) —
   ``tx[`reference_inputs;`count_at(party)]``,
   ``tx[`reference_inputs;`lovelace_at(party)]``,
   ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less

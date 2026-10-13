@@ -71,7 +71,7 @@ Lane uncertainties for the reviewer: License is recorded verbatim as `unknown` p
 - Auth-NFT mint/burn/no-mint checks (494-530; util.py:20-30) need the mint field — pre-lock only (KRD-15(6)).
 - ScriptCredential owner signer leg via the withdrawals view (util.py:143-150) — withdrawal inspection unsanctioned (KRD-15(6)).
 - Whole-validity-range containment in the exclusive slot interval (83-108; make_ex_range 70-80) — only the effective finite lower bound tx[`validity;`from] is sanctioned (CU-089/CU-103 precedent); the KRD-16 opshin-contains pinning never arises because no bound comparison is spellable.
-- sha2_256 block-hash and commit-reveal legs (176-180, 256-263, 463-467; util.py:181-186), CBOR serialization (to_cbor/serialise_data), and byte concatenation (bytes_big_from_unsigned_int) — no locked counterparts (sha256' view is pre-lock route only). — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-30 proposal); concatenation landed; bytes_big_from_unsigned_int (the encode direction) has no spelling, and sha2_256-over-CBOR stays the crypto/serialization class. The recorded decision stands as history (goal §0.7); no artifact byte changes.
+- sha2_256 block-hash and commit-reveal legs (176-180, 256-263, 463-467; util.py:181-186), CBOR serialization (to_cbor/serialise_data), and byte concatenation (bytes_big_from_unsigned_int) — no locked counterparts (sha256' view is pre-lock route only). — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-34 proposal); concatenation landed; bytes_big_from_unsigned_int (the encode direction) has no spelling, and sha2_256-over-CBOR stays the crypto/serialization class. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Weighted-sample slot-leader election (185-211; utils/random.py:21-35) — loops/recursion/early-return inexpressible (KRD-07/KRD-15).
 - Registry list surgery (remove-at-index, slice-concat, prepend, hash rotation 713-717) and List-typed datum fields — operands unreachable and list field spellings unattested in constrType (module-record-owned).
 - Scalar *, %, and floor arithmetic behind the register-fee, reward-distribution (266-284), and slot-multiple legs (167-169) — outside the attested operator set (CU-110 precedent).
@@ -118,13 +118,13 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   join the existing fold (`sum-reference-input-value-of-asset`), reads
   (`read-reference-input-datum-field-{int,bytes,data}`) and the
   token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
-  selection (CBL-42 proposal; value-level tests in
+  selection (CBL-44 proposal; value-level tests in
   test/test_call_cps.ml). This artifact keeps its recorded posture and
   its bytes; the reference-input census legs of the bullets above are
   surface-expressible as of this landing, and every other named
   co-blocker stands as recorded.
 - karda — census form LANDED this wave: the `reference_inputs`
-  checked-view domain (KRD-30 proposal) —
+  checked-view domain (KRD-31 proposal) —
   ``tx[`reference_inputs;`count_at(party)]``,
   ``tx[`reference_inputs;`lovelace_at(party)]``,
   ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
