@@ -424,6 +424,63 @@ let test_ambiguous_scalar_kind_refused _ =
           "`borrowed_integer` as integer"; "`borrowed_bytes` as bytes";
           "does not take a field kind from another schema" ]
 
+(* A second imported constructor of the same type name does not remove
+   the check. The reviewer's extended program, and the same imports
+   reversed. Valid controls keep empty bytes and a negative index.
+   The three named reference failures and the wrong field kinds reject
+   on the explicit error term. *)
+
+let one_byte = b (Bytes.of_string "x")
+
+let constructor_cases =
+  [ ("empty id and negative index", constr 0 [ b Bytes.empty; i (-1) ], true);
+    ("32-byte id and index 0", constr 0 [ b bytes32; i 0 ], true);
+    ("reference tag 1", constr 1 [ b bytes32; i 0 ], false);
+    ("reference extra field", constr 0 [ b bytes32; i 0; i 0 ], false);
+    ("reference integer", i 7, false);
+    ("id is integer", constr 0 [ i 7; i 0 ], false);
+    ("index is bytes", constr 0 [ one_byte; b Bytes.empty ], false);
+    ("both fields the wrong kind", constr 0 [ i 0; b Bytes.empty ], false) ]
+
+let check_constructor label filename =
+  let arts = require_probe filename in
+  List.iter
+    (fun (name, reference, accept) ->
+      let ctx = ctx_with_ref reference in
+      if accept then assert_unit (label ^ " / " ^ name) arts ctx
+      else assert_error_term (label ^ " / " ^ name) arts ctx)
+    constructor_cases
+
+let test_constructor_after_library _ =
+  check_constructor "constructor after library" "extended.clog"
+
+let test_constructor_before_library _ =
+  check_constructor "constructor before library" "extended_reversed.clog"
+
+let test_unresolved_record_refused _ =
+  let filename = "unresolved_record.clog" in
+  let path = probe_path filename in
+  match compile_probe filename with
+  | Ok _ -> assert_failure "unresolved record ownership must be refused"
+  | Error (_, error) ->
+      let start = error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax.start_pos in
+      assert_equal ~msg:"refusal code" "CLOG-E3103" error.Cabol_cardalog.Locked_lower.code;
+      assert_equal ~msg:"refusal file" path start.Cabol_cardalog.Syntax.filename;
+      assert_equal ~msg:"refusal line" 7 start.Cabol_cardalog.Syntax.line;
+      let message = error.Cabol_cardalog.Locked_lower.message in
+      List.iter
+        (fun needle ->
+          assert_bool
+            (Printf.sprintf "diagnostic must mention %s; got %s" needle message)
+            (let rec contains from =
+               let n = String.length needle in
+               from + n <= String.length message
+               && (String.sub message from n = needle || contains (from + 1))
+             in
+             contains 0))
+        [ "record `tx_out_ref`"; "schema `boundary_spending`"; "cardano_plutus_v3";
+          "extra_record"; "does not lower unchecked" ]
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -448,6 +505,9 @@ let suite =
       "scalar collision before the standard library" >:: test_scalar_before_library;
       "scalar collision after the standard library" >:: test_scalar_after_library;
       "ambiguous scalar kind is a located refusal" >:: test_ambiguous_scalar_kind_refused;
+      "extra constructor after the standard library" >:: test_constructor_after_library;
+      "extra constructor before the standard library" >:: test_constructor_before_library;
+      "unresolved record ownership is a located refusal" >:: test_unresolved_record_refused;
     ]
 
 let () = run_test_tt_main suite

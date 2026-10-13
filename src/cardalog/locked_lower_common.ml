@@ -214,29 +214,10 @@ type record_check =
     }
   | Refuse_record of string
 
-let constructors_of_type (env : Locked_schema.env) type_head =
-  List.concat_map
-    (fun (file : Locked_schema.schema_file) ->
-      List.filter
-        (fun (decl : Locked_schema.constructor_decl) ->
-          String.equal decl.type_head type_head)
-        file.constructors)
-    env.modules
-
-let same_decl (left : Locked_schema.constructor_decl) (right : Locked_schema.constructor_decl) =
-  String.equal left.ctor_name right.ctor_name
-  && left.index = right.index
-  && String.equal left.type_head right.type_head
-  && String.equal left.source right.source
-  && left.span = right.span
-
-(* The schema file that declares [decl]. Import order is irrelevant:
-   the declaration carries its module name. *)
-let file_owning (env : Locked_schema.env) (decl : Locked_schema.constructor_decl) =
-  List.find_opt
-    (fun (file : Locked_schema.schema_file) ->
-      List.exists (same_decl decl) file.constructors)
-    env.modules
+let constructors_in (file : Locked_schema.schema_file) type_head =
+  List.filter
+    (fun (decl : Locked_schema.constructor_decl) -> String.equal decl.type_head type_head)
+    file.constructors
 
 (* A field kind as declared by [file], not by the first import that
    happens to use the same scalar name. *)
@@ -312,30 +293,54 @@ let resolve_owned_kinds (env : Locked_schema.env) ~owner (decl : Locked_schema.c
   in
   walk decl.field_types [] [] false
 
-(* A script-info field whose library type is one constructor of scalar
-   fields. Today that is [tx_out_ref]: Constr [tag] with one bytes field
-   and one integer field. The datum option and the other purpose payloads
-   are not records of scalars, so they stay on their own decode. The
-   field kinds are the ones in the schema that declares that constructor. *)
-let script_info_scalar_record (env : Locked_schema.env) ~type_head field_ty =
+(* Constructors of [type_head] declared by a schema other than the one
+   that owns the matched script_info constructor. *)
+let foreign_record_modules (env : Locked_schema.env) ~boundary type_head =
+  List.filter_map
+    (fun (file : Locked_schema.schema_file) ->
+      if String.equal file.module_name boundary.Locked_schema.module_name then None
+      else
+        match constructors_in file type_head with
+        | [] -> None
+        | _ -> Some file.module_name)
+    env.modules
+
+let unresolved_record_message ~record ~boundary modules =
+  Printf.sprintf
+    "cannot lower: record `%s` is not declared by schema `%s`, which owns the matched script_info constructor; other imports declare it (%s). Ownership is unresolved, so the spent-reference check does not lower unchecked"
+    record boundary
+    (String.concat ", " modules)
+
+(* A script-info field whose type, in the schema that owns the matched
+   constructor, is one constructor of scalar fields. Today that is
+   [tx_out_ref]: Constr [tag] with one bytes field and one integer
+   field. The datum option and the other purpose payloads are not
+   records of scalars, so they stay on their own decode. Another
+   import's constructor of the same type name is not part of this
+   record. A type the boundary does not declare, but some other import
+   does, has no owner here and is refused. A sum in the boundary
+   (credential, for example) is not this record. *)
+let script_info_scalar_record (env : Locked_schema.env) ~boundary ~type_head field_ty =
   if not (String.equal type_head "script_info") then Skip_record
   else
     match field_ty with
     | Locked_schema.SNamed name -> (
-        match constructors_of_type env name with
+        match constructors_in boundary name with
         | [ decl ] -> (
-            match file_owning env decl with
-            | None ->
+            match resolve_owned_kinds env ~owner:boundary decl with
+            | `Kinds kinds -> Check_record { tag = decl.index; kinds }
+            | `Not_scalar -> Skip_record
+            | `Borrowed found ->
                 Refuse_record
-                  (Printf.sprintf
-                     "cannot lower: record `%s` has no owning schema module" name)
-            | Some owner -> (
-                match resolve_owned_kinds env ~owner decl with
-                | `Kinds kinds -> Check_record { tag = decl.index; kinds }
-                | `Not_scalar -> Skip_record
-                | `Borrowed found ->
-                    Refuse_record
-                      (borrowed_kind_message ~record:name ~owner:owner.module_name found)))
+                  (borrowed_kind_message ~record:name ~owner:boundary.Locked_schema.module_name
+                     found))
+        | [] -> (
+            match foreign_record_modules env ~boundary name with
+            | [] -> Skip_record
+            | modules ->
+                Refuse_record
+                  (unresolved_record_message ~record:name
+                     ~boundary:boundary.Locked_schema.module_name modules))
         | _ -> Skip_record)
     | _ -> Skip_record
 
@@ -411,10 +416,19 @@ let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee boun
           unify_var scope ~mode loc span bound name rep value k)
   | T.P_constr { ctor; index; type_head; fields; span } ->
       let loc = loc_of_span span in
-      let declared =
-        match Locked_schema.find_constructor scope.env ctor (List.length fields) with
-        | Some decl -> decl.Locked_schema.field_types
-        | None -> []
+      (* The matched library boundary is the schema that supplied this
+         constructor, the same first-import resolution as the checker. *)
+      let boundary, declared =
+        match
+          List.find_map
+            (fun (file : Locked_schema.schema_file) ->
+              match Locked_schema.find_constructor_in file ctor (List.length fields) with
+              | None -> None
+              | Some decl -> Some (file, decl.Locked_schema.field_types))
+            scope.env.modules
+        with
+        | Some (file, types) -> (Some file, types)
+        | None -> (None, [])
       in
       decode_constr scope ~mode loc ~scrutinee ~index ~arity:(List.length fields)
         (fun field_terms ->
@@ -430,9 +444,10 @@ let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee boun
                   lower_pattern scope ~mode field ~scrutinee:field_term bound continue
                 in
                 match
-                  match field_ty with
-                  | None -> Skip_record
-                  | Some ty -> script_info_scalar_record scope.env ~type_head ty
+                  match (field_ty, boundary) with
+                  | Some ty, Some file ->
+                      script_info_scalar_record scope.env ~boundary:file ~type_head ty
+                  | _ -> Skip_record
                 with
                 | Skip_record -> lower ()
                 | Refuse_record message -> lower_error span message
