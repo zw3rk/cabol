@@ -1,0 +1,2 @@
+:- constructor(script_info, 6, custom_script(only_here)).
+:- constructor(only_here, 0, only_here(borrowed_scalar, integer)).

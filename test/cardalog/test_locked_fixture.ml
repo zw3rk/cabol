@@ -350,6 +350,80 @@ let test_spent_ref_on_second_program _ =
       | None -> assert_failure "second program compile returned no artifacts"
       | Some arts -> check_spent_ref "second program" arts)
 
+(* {1 Record ownership}
+
+   The reviewer's probe programs. A scalar of the same name in another
+   import, before or after the standard library, does not change the
+   library record's field kinds. A kind the owning schema does not
+   declare is a located refusal, not a different law. *)
+
+let probe_path name =
+  Filename.concat project_root (Filename.concat "test/cardalog/spent_ref" name)
+
+let compile_probe filename =
+  let path = probe_path filename in
+  let source = read_file path in
+  match Cabol_cardalog.Locked_lower.compile ~filename:path source with
+  | Error error -> Error (path, error)
+  | Ok compiled -> (
+      match compiled.Cabol_cardalog.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+      | None -> assert_failure (filename ^ ": compile returned no artifacts")
+      | Some arts -> Ok arts)
+
+let require_probe filename =
+  match compile_probe filename with
+  | Ok arts -> arts
+  | Error (_, error) ->
+      assert_failure
+        (Printf.sprintf "%s must lower: %s: %s" filename error.Cabol_cardalog.Locked_lower.code
+           error.Cabol_cardalog.Locked_lower.message)
+
+let bytes32 = Bytes.make 32 'x'
+
+let ownership_cases =
+  [ ("empty id and negative index", constr 0 [ b Bytes.empty; i (-1) ], true);
+    ("32-byte id and index 0", constr 0 [ b bytes32; i 0 ], true);
+    ("integer id", constr 0 [ i 7; i 0 ], false) ]
+
+let check_ownership label filename =
+  let arts = require_probe filename in
+  List.iter
+    (fun (name, reference, accept) ->
+      let ctx = ctx_with_ref reference in
+      if accept then assert_unit (label ^ " / " ^ name) arts ctx
+      else assert_error_term (label ^ " / " ^ name) arts ctx)
+    ownership_cases
+
+let test_scalar_before_library _ = check_ownership "scalar before library" "scalar_shadow.clog"
+
+let test_scalar_after_library _ =
+  check_ownership "scalar after library" "scalar_shadow_after.clog"
+
+let test_ambiguous_scalar_kind_refused _ =
+  let filename = "ambiguous_kind.clog" in
+  let path = probe_path filename in
+  match compile_probe filename with
+  | Ok _ -> assert_failure "ambiguous scalar kind must be refused"
+  | Error (_, error) ->
+      let start = error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax.start_pos in
+      assert_equal ~msg:"refusal code" "CLOG-E3103" error.Cabol_cardalog.Locked_lower.code;
+      assert_equal ~msg:"refusal file" path start.Cabol_cardalog.Syntax.filename;
+      assert_equal ~msg:"refusal line" 8 start.Cabol_cardalog.Syntax.line;
+      let message = error.Cabol_cardalog.Locked_lower.message in
+      List.iter
+        (fun needle ->
+          assert_bool
+            (Printf.sprintf "diagnostic must mention %s; got %s" needle message)
+            (let rec contains from =
+               let n = String.length needle in
+               from + n <= String.length message
+               && (String.sub message from n = needle || contains (from + 1))
+             in
+             contains 0))
+        [ "record `only_here`"; "schema `kind_boundary`"; "`borrowed_scalar`";
+          "`borrowed_integer` as integer"; "`borrowed_bytes` as bytes";
+          "does not take a field kind from another schema" ]
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -371,6 +445,9 @@ let suite =
       "wider contexts (18)" >:: test_wide_contexts;
       "spent output reference on the fixture" >:: test_spent_ref_on_fixture;
       "spent output reference on a second program" >:: test_spent_ref_on_second_program;
+      "scalar collision before the standard library" >:: test_scalar_before_library;
+      "scalar collision after the standard library" >:: test_scalar_after_library;
+      "ambiguous scalar kind is a located refusal" >:: test_ambiguous_scalar_kind_refused;
     ]
 
 let () = run_test_tt_main suite

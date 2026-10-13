@@ -676,7 +676,8 @@
  (modules test_locked_fixture)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
  (deps ../../test/family/locked_fc01/family_vesting_claim.clog
-       ../../examples/family/contracts/FC01-vesting/cardalog/claim.clog)
+       ../../examples/family/contracts/FC01-vesting/cardalog/claim.clog
+       (glob_files spent_ref/*.clog))
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 ; EP-F1 M3: relation families as library clauses — hand-written verdicts
 ; per family on concrete V3 contexts.

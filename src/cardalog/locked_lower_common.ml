@@ -203,16 +203,16 @@ let data_tag_bytes = 4
 
 type scalar_kind = Sk_bytes | Sk_int
 
-let scalar_kind_of_field (env : Locked_schema.env) (typ : Locked_schema.styp) =
-  match typ with
-  | Locked_schema.SInteger -> Some Sk_int
-  | Locked_schema.SString -> Some Sk_bytes
-  | Locked_schema.SNamed name -> (
-      match Locked_schema.find_scalar env name with
-      | Some Locked_schema.Scalar_bytes -> Some Sk_bytes
-      | Some Locked_schema.Scalar_integer -> Some Sk_int
-      | None -> None)
-  | Locked_schema.SApp _ | Locked_schema.SVar _ -> None
+(* What to do with one script_info field. [Skip_record] lowers the field
+   as before. [Check_record] is the spent-reference law. [Refuse_record]
+   is a located compile failure: ownership of that law is not resolved. *)
+type record_check =
+  | Skip_record
+  | Check_record of {
+      tag : int;
+      kinds : scalar_kind list;
+    }
+  | Refuse_record of string
 
 let constructors_of_type (env : Locked_schema.env) type_head =
   List.concat_map
@@ -223,23 +223,121 @@ let constructors_of_type (env : Locked_schema.env) type_head =
         file.constructors)
     env.modules
 
+let same_decl (left : Locked_schema.constructor_decl) (right : Locked_schema.constructor_decl) =
+  String.equal left.ctor_name right.ctor_name
+  && left.index = right.index
+  && String.equal left.type_head right.type_head
+  && String.equal left.source right.source
+  && left.span = right.span
+
+(* The schema file that declares [decl]. Import order is irrelevant:
+   the declaration carries its module name. *)
+let file_owning (env : Locked_schema.env) (decl : Locked_schema.constructor_decl) =
+  List.find_opt
+    (fun (file : Locked_schema.schema_file) ->
+      List.exists (same_decl decl) file.constructors)
+    env.modules
+
+(* A field kind as declared by [file], not by the first import that
+   happens to use the same scalar name. *)
+let scalar_kind_in (file : Locked_schema.schema_file) (typ : Locked_schema.styp) =
+  match typ with
+  | Locked_schema.SInteger -> Some Sk_int
+  | Locked_schema.SString -> Some Sk_bytes
+  | Locked_schema.SNamed name -> (
+      match Locked_schema.find_scalar_in file name with
+      | Some Locked_schema.Scalar_bytes -> Some Sk_bytes
+      | Some Locked_schema.Scalar_integer -> Some Sk_int
+      | None -> None)
+  | Locked_schema.SApp _ | Locked_schema.SVar _ -> None
+
+let string_of_scalar_repr = function
+  | Locked_schema.Scalar_bytes -> "bytes"
+  | Locked_schema.Scalar_integer -> "integer"
+
+(* Scalars of [name] declared by schemas other than the record's owner. *)
+let foreign_scalars (env : Locked_schema.env) ~owner name =
+  List.filter_map
+    (fun (file : Locked_schema.schema_file) ->
+      if String.equal file.module_name owner.Locked_schema.module_name then None
+      else
+        match Locked_schema.find_scalar_in file name with
+        | None -> None
+        | Some repr -> Some (file.module_name, repr))
+    env.modules
+
+let borrowed_kind_message ~record ~owner found =
+  let parts =
+    List.map
+      (fun (field_name, decls) ->
+        let listed =
+          String.concat ", "
+            (List.map
+               (fun (module_name, repr) ->
+                 Printf.sprintf "`%s` as %s" module_name (string_of_scalar_repr repr))
+               decls)
+        in
+        Printf.sprintf "`%s` (%s)" field_name listed)
+      found
+  in
+  Printf.sprintf
+    "cannot lower: record `%s` in schema `%s` has scalar fields declared only by other imports: %s. The spent-reference check does not take a field kind from another schema"
+    record owner
+    (String.concat "; " parts)
+
+(* Kinds from the schema that owns the record. A name that is a scalar
+   only in some other import is not a kind of this record: using it
+   would follow import order and emit a different law. A field that is
+   not a scalar anywhere means this constructor is not a scalar record. *)
+let resolve_owned_kinds (env : Locked_schema.env) ~owner (decl : Locked_schema.constructor_decl)
+    =
+  let rec walk types resolved borrowed structural =
+    match types with
+    | [] ->
+        if structural then `Not_scalar
+        else (
+          match borrowed with
+          | [] -> `Kinds (List.rev resolved)
+          | found -> `Borrowed (List.rev found))
+    | typ :: rest -> (
+        match scalar_kind_in owner typ with
+        | Some kind -> walk rest (kind :: resolved) borrowed structural
+        | None -> (
+            match typ with
+            | Locked_schema.SNamed field_name -> (
+                match foreign_scalars env ~owner field_name with
+                | [] -> walk rest resolved borrowed true
+                | decls -> walk rest resolved ((field_name, decls) :: borrowed) structural)
+            | _ -> walk rest resolved borrowed true))
+  in
+  walk decl.field_types [] [] false
+
 (* A script-info field whose library type is one constructor of scalar
    fields. Today that is [tx_out_ref]: Constr [tag] with one bytes field
    and one integer field. The datum option and the other purpose payloads
-   are not records of scalars, so they stay on their own decode. *)
+   are not records of scalars, so they stay on their own decode. The
+   field kinds are the ones in the schema that declares that constructor. *)
 let script_info_scalar_record (env : Locked_schema.env) ~type_head field_ty =
-  if not (String.equal type_head "script_info") then None
+  if not (String.equal type_head "script_info") then Skip_record
   else
     match field_ty with
     | Locked_schema.SNamed name -> (
         match constructors_of_type env name with
-        | [ decl ] ->
-            let kinds = List.map (scalar_kind_of_field env) decl.field_types in
-            if List.for_all Option.is_some kinds then
-              Some (decl.index, List.map Option.get kinds)
-            else None
-        | _ -> None)
-    | _ -> None
+        | [ decl ] -> (
+            match file_owning env decl with
+            | None ->
+                Refuse_record
+                  (Printf.sprintf
+                     "cannot lower: record `%s` has no owning schema module" name)
+            | Some owner -> (
+                match resolve_owned_kinds env ~owner decl with
+                | `Kinds kinds -> Check_record { tag = decl.index; kinds }
+                | `Not_scalar -> Skip_record
+                | `Borrowed found ->
+                    Refuse_record
+                      (borrowed_kind_message ~record:name ~owner:owner.module_name found)))
+        | _ -> Skip_record)
+    | _ -> Skip_record
 
 (* Require Data tag [want] by [PChooseData]. A different kind runs the
    mode's reject; [unConstrData] is not asked to fault. *)
@@ -333,11 +431,12 @@ let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee boun
                 in
                 match
                   match field_ty with
-                  | None -> None
+                  | None -> Skip_record
                   | Some ty -> script_info_scalar_record scope.env ~type_head ty
                 with
-                | None -> lower ()
-                | Some (record_tag, record_kinds) ->
+                | Skip_record -> lower ()
+                | Refuse_record message -> lower_error span message
+                | Check_record { tag = record_tag; kinds = record_kinds } ->
                     (* The spending reference is checked from its declared
                        record even when the pattern ignores the field. *)
                     expect_scalar_record scope loc mode ~scrutinee:field_term

@@ -1,0 +1,1 @@
+:- scalar(tx_out_id, integer).
