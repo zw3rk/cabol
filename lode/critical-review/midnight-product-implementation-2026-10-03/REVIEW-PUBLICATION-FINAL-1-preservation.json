@@ -1,0 +1,13 @@
+{
+  "allDriverAstExceptWriteJsonUnchanged": true,
+  "protectedAcceptanceFiles": {
+    "test/midnight_product/acceptance/mock_cli.py": true,
+    "test/midnight_product/acceptance/test_compatibility_gate.py": true,
+    "test/midnight_product/acceptance/test_driver.py": true,
+    "test/midnight_product/acceptance/test_driver_signals.py": true,
+    "test/midnight_product/acceptance/test_make_targets.py": true,
+    "test/midnight_product/acceptance/test_sdk_gate.py": true
+  },
+  "baselineDriverSha256": "72db56aa0f3893eab1e481985588da5c9f199f1ce8cc67ddcfcee8a0c52cfea1",
+  "currentDriverSha256": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201"
+}

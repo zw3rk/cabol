@@ -1,0 +1,1675 @@
+{
+ "generated": "2026-10-04",
+ "extractor": "reviews/verify-op-tables.extract.mjs (balanced-span textual parse; no eval)",
+ "contracts": {
+  "C0-scalar-control": {
+   "file": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/contract/index.js",
+   "descriptors": {
+    "_descriptor_0": "new __compactRuntime.CompactTypeUnsignedInteger(18446744073709551615n, 8)",
+    "_descriptor_1": "__compactRuntime.CompactTypeBoolean",
+    "_descriptor_2": "new __compactRuntime.CompactTypeBytes(32)",
+    "_descriptor_3": "new _Either_0()",
+    "_descriptor_4": "new __compactRuntime.CompactTypeUnsignedInteger(340282366920938463463374607431768211455n, 16)",
+    "_descriptor_5": "new _ContractAddress_0()",
+    "_descriptor_6": "new __compactRuntime.CompactTypeUnsignedInteger(255n, 1)"
+   },
+   "sites": [
+    {
+     "callLine": 154,
+     "callStart": 154,
+     "callEnd": 163,
+     "container": "initialState(",
+     "ops": [
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_6",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_6"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(0n), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": true,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(0n), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "cached": false,
+       "n": 1
+      }
+     ],
+     "opLines": [
+      {
+       "start": 157,
+       "end": 159
+      },
+      {
+       "start": 160,
+       "end": 162
+      },
+      {
+       "start": 163,
+       "end": 163
+      }
+     ],
+     "oneLiner": "push{storage:false,cell _descriptor_6(0n)}; push{storage:true,cell _descriptor_0(0n)}; ins{cached:false,n:1}"
+    },
+    {
+     "callLine": 172,
+     "callStart": 172,
+     "callEnd": 181,
+     "container": "_write_0(",
+     "ops": [
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_6",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_6"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(v_0), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": true,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(v_0), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "v_0",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "cached": false,
+       "n": 1
+      }
+     ],
+     "opLines": [
+      {
+       "start": 175,
+       "end": 177
+      },
+      {
+       "start": 178,
+       "end": 180
+      },
+      {
+       "start": 181,
+       "end": 181
+      }
+     ],
+     "oneLiner": "push{storage:false,cell _descriptor_6(0n)}; push{storage:true,cell _descriptor_0(v_0)}; ins{cached:false,n:1}"
+    },
+    {
+     "callLine": 185,
+     "callStart": 185,
+     "callEnd": 196,
+     "container": "_read_0(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "cached": false,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 188,
+       "end": 188
+      },
+      {
+       "start": 189,
+       "end": 194
+      },
+      {
+       "start": 195,
+       "end": 196
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; popeq{cached:false,result:undefined}"
+    },
+    {
+     "callLine": 214,
+     "callStart": 214,
+     "callEnd": 225,
+     "container": "get value(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "cached": false,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 217,
+       "end": 217
+      },
+      {
+       "start": 218,
+       "end": 223
+      },
+      {
+       "start": 224,
+       "end": 225
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; popeq{cached:false,result:undefined}"
+    }
+   ],
+   "iteratorBodies": []
+  },
+  "C1-map-rw": {
+   "file": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/contract/index.js",
+   "descriptors": {
+    "_descriptor_0": "new __compactRuntime.CompactTypeBytes(32)",
+    "_descriptor_1": "new __compactRuntime.CompactTypeUnsignedInteger(18446744073709551615n, 8)",
+    "_descriptor_2": "__compactRuntime.CompactTypeBoolean",
+    "_descriptor_3": "new _Either_0()",
+    "_descriptor_4": "new __compactRuntime.CompactTypeUnsignedInteger(340282366920938463463374607431768211455n, 16)",
+    "_descriptor_5": "new _ContractAddress_0()",
+    "_descriptor_6": "new __compactRuntime.CompactTypeUnsignedInteger(255n, 1)"
+   },
+   "sites": [
+    {
+     "callLine": 173,
+     "callStart": 173,
+     "callEnd": 183,
+     "container": "initialState(",
+     "ops": [
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_6",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_6"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode() } }",
+       "storage": true,
+       "valueExpr": "__compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode()",
+       "kind": "newMap"
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "cached": false,
+       "n": 1
+      }
+     ],
+     "opLines": [
+      {
+       "start": 176,
+       "end": 178
+      },
+      {
+       "start": 179,
+       "end": 182
+      },
+      {
+       "start": 183,
+       "end": 183
+      }
+     ],
+     "oneLiner": "push{storage:false,cell _descriptor_6(0n)}; push{storage:true,newMap}; ins{cached:false,n:1}"
+    },
+    {
+     "callLine": 192,
+     "callStart": 192,
+     "callEnd": 208,
+     "container": "_insert_0(",
+     "ops": [
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": true,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "k_0",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(v_0), alignment: _descriptor_1.alignment() }).encode() } }",
+       "storage": true,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(v_0), alignment: _descriptor_1.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_1",
+       "arg": "v_0",
+       "alignmentDesc": "_descriptor_1"
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "cached": false,
+       "n": 1
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: true, n: 1 } }",
+       "cached": true,
+       "n": 1
+      }
+     ],
+     "opLines": [
+      {
+       "start": 195,
+       "end": 200
+      },
+      {
+       "start": 201,
+       "end": 203
+      },
+      {
+       "start": 204,
+       "end": 206
+      },
+      {
+       "start": 207,
+       "end": 207
+      },
+      {
+       "start": 208,
+       "end": 208
+      }
+     ],
+     "oneLiner": "idx{cached:false,pushPath:true,path:[value _descriptor_6(0n)]}; push{storage:false,cell _descriptor_0(k_0)}; push{storage:true,cell _descriptor_1(v_0)}; ins{cached:false,n:1}; ins{cached:true,n:1}"
+    },
+    {
+     "callLine": 212,
+     "callStart": 212,
+     "callEnd": 229,
+     "container": "_read_0(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_0",
+         "arg": "k_0",
+         "alignmentDesc": "_descriptor_0"
+        }
+       ]
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "cached": false,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 215,
+       "end": 215
+      },
+      {
+       "start": 216,
+       "end": 221
+      },
+      {
+       "start": 222,
+       "end": 227
+      },
+      {
+       "start": 228,
+       "end": 229
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; idx{cached:false,pushPath:false,path:[value _descriptor_0(k_0)]}; popeq{cached:false,result:undefined}"
+    },
+    {
+     "callLine": 251,
+     "callStart": 251,
+     "callEnd": 267,
+     "container": "isEmpty(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size'"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_1",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_1"
+      },
+      {
+       "op": "string",
+       "value": "eq",
+       "src": "'eq'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 254,
+       "end": 254
+      },
+      {
+       "start": 255,
+       "end": 260
+      },
+      {
+       "start": 261,
+       "end": 261
+      },
+      {
+       "start": 262,
+       "end": 264
+      },
+      {
+       "start": 265,
+       "end": 265
+      },
+      {
+       "start": 266,
+       "end": 267
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; 'size'; push{storage:false,cell _descriptor_1(0n)}; 'eq'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 273,
+     "callStart": 273,
+     "callEnd": 285,
+     "container": "size(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 276,
+       "end": 276
+      },
+      {
+       "start": 277,
+       "end": 282
+      },
+      {
+       "start": 283,
+       "end": 283
+      },
+      {
+       "start": 284,
+       "end": 285
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; 'size'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 299,
+     "callStart": 299,
+     "callEnd": 314,
+     "container": "member(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "key_0",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "string",
+       "value": "member",
+       "src": "'member'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 302,
+       "end": 302
+      },
+      {
+       "start": 303,
+       "end": 308
+      },
+      {
+       "start": 309,
+       "end": 311
+      },
+      {
+       "start": 312,
+       "end": 312
+      },
+      {
+       "start": 313,
+       "end": 314
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; push{storage:false,cell _descriptor_0(key_0)}; 'member'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 328,
+     "callStart": 328,
+     "callEnd": 345,
+     "container": "lookup(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_0",
+         "arg": "key_0",
+         "alignmentDesc": "_descriptor_0"
+        }
+       ]
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "cached": false,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 331,
+       "end": 331
+      },
+      {
+       "start": 332,
+       "end": 337
+      },
+      {
+       "start": 338,
+       "end": 343
+      },
+      {
+       "start": 344,
+       "end": 345
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; idx{cached:false,pushPath:false,path:[value _descriptor_0(key_0)]}; popeq{cached:false,result:undefined}"
+    }
+   ],
+   "iteratorBodies": [
+    {
+     "startLine": 347,
+     "endLine": 353,
+     "hasQueryLedgerState": false,
+     "readsStateDirectly": true
+    }
+   ]
+  },
+  "C2-member-guard": {
+   "file": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/contract/index.js",
+   "descriptors": {
+    "_descriptor_0": "new __compactRuntime.CompactTypeBytes(32)",
+    "_descriptor_1": "new __compactRuntime.CompactTypeUnsignedInteger(18446744073709551615n, 8)",
+    "_descriptor_2": "__compactRuntime.CompactTypeBoolean",
+    "_descriptor_3": "new _Either_0()",
+    "_descriptor_4": "new __compactRuntime.CompactTypeUnsignedInteger(340282366920938463463374607431768211455n, 16)",
+    "_descriptor_5": "new _ContractAddress_0()",
+    "_descriptor_6": "new __compactRuntime.CompactTypeUnsignedInteger(255n, 1)"
+   },
+   "sites": [
+    {
+     "callLine": 135,
+     "callStart": 135,
+     "callEnd": 145,
+     "container": "initialState(",
+     "ops": [
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_6",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_6"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode() } }",
+       "storage": true,
+       "valueExpr": "__compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode()",
+       "kind": "newMap"
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "cached": false,
+       "n": 1
+      }
+     ],
+     "opLines": [
+      {
+       "start": 138,
+       "end": 140
+      },
+      {
+       "start": 141,
+       "end": 144
+      },
+      {
+       "start": 145,
+       "end": 145
+      }
+     ],
+     "oneLiner": "push{storage:false,cell _descriptor_6(0n)}; push{storage:true,newMap}; ins{cached:false,n:1}"
+    },
+    {
+     "callLine": 154,
+     "callStart": 154,
+     "callEnd": 169,
+     "container": "_insert_0(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "k_0",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "string",
+       "value": "member",
+       "src": "'member'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 157,
+       "end": 157
+      },
+      {
+       "start": 158,
+       "end": 163
+      },
+      {
+       "start": 164,
+       "end": 166
+      },
+      {
+       "start": 167,
+       "end": 167
+      },
+      {
+       "start": 168,
+       "end": 169
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; push{storage:false,cell _descriptor_0(k_0)}; 'member'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 171,
+     "callStart": 171,
+     "callEnd": 187,
+     "container": "_insert_0(",
+     "ops": [
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": true,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "k_0",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(v_0), alignment: _descriptor_1.alignment() }).encode() } }",
+       "storage": true,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(v_0), alignment: _descriptor_1.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_1",
+       "arg": "v_0",
+       "alignmentDesc": "_descriptor_1"
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "cached": false,
+       "n": 1
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: true, n: 1 } }",
+       "cached": true,
+       "n": 1
+      }
+     ],
+     "opLines": [
+      {
+       "start": 174,
+       "end": 179
+      },
+      {
+       "start": 180,
+       "end": 182
+      },
+      {
+       "start": 183,
+       "end": 185
+      },
+      {
+       "start": 186,
+       "end": 186
+      },
+      {
+       "start": 187,
+       "end": 187
+      }
+     ],
+     "oneLiner": "idx{cached:false,pushPath:true,path:[value _descriptor_6(0n)]}; push{storage:false,cell _descriptor_0(k_0)}; push{storage:true,cell _descriptor_1(v_0)}; ins{cached:false,n:1}; ins{cached:true,n:1}"
+    },
+    {
+     "callLine": 210,
+     "callStart": 210,
+     "callEnd": 226,
+     "container": "isEmpty(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size'"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_1",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_1"
+      },
+      {
+       "op": "string",
+       "value": "eq",
+       "src": "'eq'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 213,
+       "end": 213
+      },
+      {
+       "start": 214,
+       "end": 219
+      },
+      {
+       "start": 220,
+       "end": 220
+      },
+      {
+       "start": 221,
+       "end": 223
+      },
+      {
+       "start": 224,
+       "end": 224
+      },
+      {
+       "start": 225,
+       "end": 226
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; 'size'; push{storage:false,cell _descriptor_1(0n)}; 'eq'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 232,
+     "callStart": 232,
+     "callEnd": 244,
+     "container": "size(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 235,
+       "end": 235
+      },
+      {
+       "start": 236,
+       "end": 241
+      },
+      {
+       "start": 242,
+       "end": 242
+      },
+      {
+       "start": 243,
+       "end": 244
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; 'size'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 258,
+     "callStart": 258,
+     "callEnd": 273,
+     "container": "member(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "key_0",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "string",
+       "value": "member",
+       "src": "'member'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 261,
+       "end": 261
+      },
+      {
+       "start": 262,
+       "end": 267
+      },
+      {
+       "start": 268,
+       "end": 270
+      },
+      {
+       "start": 271,
+       "end": 271
+      },
+      {
+       "start": 272,
+       "end": 273
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; push{storage:false,cell _descriptor_0(key_0)}; 'member'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 287,
+     "callStart": 287,
+     "callEnd": 304,
+     "container": "lookup(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_0",
+         "arg": "key_0",
+         "alignmentDesc": "_descriptor_0"
+        }
+       ]
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "cached": false,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 290,
+       "end": 290
+      },
+      {
+       "start": 291,
+       "end": 296
+      },
+      {
+       "start": 297,
+       "end": 302
+      },
+      {
+       "start": 303,
+       "end": 304
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; idx{cached:false,pushPath:false,path:[value _descriptor_0(key_0)]}; popeq{cached:false,result:undefined}"
+    }
+   ],
+   "iteratorBodies": [
+    {
+     "startLine": 306,
+     "endLine": 312,
+     "hasQueryLedgerState": false,
+     "readsStateDirectly": true
+    }
+   ]
+  },
+  "C3-absent-read": {
+   "file": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.js",
+   "descriptors": {
+    "_descriptor_0": "new __compactRuntime.CompactTypeBytes(32)",
+    "_descriptor_1": "new __compactRuntime.CompactTypeUnsignedInteger(18446744073709551615n, 8)",
+    "_descriptor_2": "__compactRuntime.CompactTypeBoolean",
+    "_descriptor_3": "new _Either_0()",
+    "_descriptor_4": "new __compactRuntime.CompactTypeUnsignedInteger(340282366920938463463374607431768211455n, 16)",
+    "_descriptor_5": "new _ContractAddress_0()",
+    "_descriptor_6": "new __compactRuntime.CompactTypeUnsignedInteger(255n, 1)"
+   },
+   "sites": [
+    {
+     "callLine": 165,
+     "callStart": 165,
+     "callEnd": 175,
+     "container": "initialState(",
+     "ops": [
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_6",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_6"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode() } }",
+       "storage": true,
+       "valueExpr": "__compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode()",
+       "kind": "newMap"
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "cached": false,
+       "n": 1
+      }
+     ],
+     "opLines": [
+      {
+       "start": 168,
+       "end": 170
+      },
+      {
+       "start": 171,
+       "end": 174
+      },
+      {
+       "start": 175,
+       "end": 175
+      }
+     ],
+     "oneLiner": "push{storage:false,cell _descriptor_6(0n)}; push{storage:true,newMap}; ins{cached:false,n:1}"
+    },
+    {
+     "callLine": 185,
+     "callStart": 185,
+     "callEnd": 201,
+     "container": "_seed_0(",
+     "ops": [
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": true,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "k_0",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(tmp_0), alignment: _descriptor_1.alignment() }).encode() } }",
+       "storage": true,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(tmp_0), alignment: _descriptor_1.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_1",
+       "arg": "tmp_0",
+       "alignmentDesc": "_descriptor_1"
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "cached": false,
+       "n": 1
+      },
+      {
+       "op": "ins",
+       "src": "{ ins: { cached: true, n: 1 } }",
+       "cached": true,
+       "n": 1
+      }
+     ],
+     "opLines": [
+      {
+       "start": 188,
+       "end": 193
+      },
+      {
+       "start": 194,
+       "end": 196
+      },
+      {
+       "start": 197,
+       "end": 199
+      },
+      {
+       "start": 200,
+       "end": 200
+      },
+      {
+       "start": 201,
+       "end": 201
+      }
+     ],
+     "oneLiner": "idx{cached:false,pushPath:true,path:[value _descriptor_6(0n)]}; push{storage:false,cell _descriptor_0(k_0)}; push{storage:true,cell _descriptor_1(tmp_0)}; ins{cached:false,n:1}; ins{cached:true,n:1}"
+    },
+    {
+     "callLine": 205,
+     "callStart": 205,
+     "callEnd": 222,
+     "container": "_read_absent_0(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_0",
+         "arg": "k_0",
+         "alignmentDesc": "_descriptor_0"
+        }
+       ]
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "cached": false,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 208,
+       "end": 208
+      },
+      {
+       "start": 209,
+       "end": 214
+      },
+      {
+       "start": 215,
+       "end": 220
+      },
+      {
+       "start": 221,
+       "end": 222
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; idx{cached:false,pushPath:false,path:[value _descriptor_0(k_0)]}; popeq{cached:false,result:undefined}"
+    },
+    {
+     "callLine": 244,
+     "callStart": 244,
+     "callEnd": 260,
+     "container": "isEmpty(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size'"
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_1",
+       "arg": "0n",
+       "alignmentDesc": "_descriptor_1"
+      },
+      {
+       "op": "string",
+       "value": "eq",
+       "src": "'eq'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 247,
+       "end": 247
+      },
+      {
+       "start": 248,
+       "end": 253
+      },
+      {
+       "start": 254,
+       "end": 254
+      },
+      {
+       "start": 255,
+       "end": 257
+      },
+      {
+       "start": 258,
+       "end": 258
+      },
+      {
+       "start": 259,
+       "end": 260
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; 'size'; push{storage:false,cell _descriptor_1(0n)}; 'eq'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 266,
+     "callStart": 266,
+     "callEnd": 278,
+     "container": "size(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 269,
+       "end": 269
+      },
+      {
+       "start": 270,
+       "end": 275
+      },
+      {
+       "start": 276,
+       "end": 276
+      },
+      {
+       "start": 277,
+       "end": 278
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; 'size'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 292,
+     "callStart": 292,
+     "callEnd": 307,
+     "container": "member(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "push",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode() } }",
+       "storage": false,
+       "valueExpr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode()",
+       "kind": "cell",
+       "toValueDesc": "_descriptor_0",
+       "arg": "key_0",
+       "alignmentDesc": "_descriptor_0"
+      },
+      {
+       "op": "string",
+       "value": "member",
+       "src": "'member'"
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "cached": true,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 295,
+       "end": 295
+      },
+      {
+       "start": 296,
+       "end": 301
+      },
+      {
+       "start": 302,
+       "end": 304
+      },
+      {
+       "start": 305,
+       "end": 305
+      },
+      {
+       "start": 306,
+       "end": 307
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; push{storage:false,cell _descriptor_0(key_0)}; 'member'; popeq{cached:true,result:undefined}"
+    },
+    {
+     "callLine": 321,
+     "callStart": 321,
+     "callEnd": 338,
+     "container": "lookup(",
+     "ops": [
+      {
+       "op": "dup",
+       "src": "{ dup: { n: 0 } }",
+       "n": 0
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_6",
+         "arg": "0n",
+         "alignmentDesc": "_descriptor_6"
+        }
+       ]
+      },
+      {
+       "op": "idx",
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } }] } }",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "toValueDesc": "_descriptor_0",
+         "arg": "key_0",
+         "alignmentDesc": "_descriptor_0"
+        }
+       ]
+      },
+      {
+       "op": "popeq",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "cached": false,
+       "result": "undefined"
+      }
+     ],
+     "opLines": [
+      {
+       "start": 324,
+       "end": 324
+      },
+      {
+       "start": 325,
+       "end": 330
+      },
+      {
+       "start": 331,
+       "end": 336
+      },
+      {
+       "start": 337,
+       "end": 338
+      }
+     ],
+     "oneLiner": "dup{n:0}; idx{cached:false,pushPath:false,path:[value _descriptor_6(0n)]}; idx{cached:false,pushPath:false,path:[value _descriptor_0(key_0)]}; popeq{cached:false,result:undefined}"
+    }
+   ],
+   "iteratorBodies": [
+    {
+     "startLine": 340,
+     "endLine": 346,
+     "hasQueryLedgerState": false,
+     "readsStateDirectly": true
+    }
+   ]
+  }
+ }
+}

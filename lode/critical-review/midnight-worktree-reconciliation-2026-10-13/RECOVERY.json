@@ -1,0 +1,1078 @@
+{
+  "files": [
+    {
+      "destination": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-result.json",
+      "sha256": "a46f821cc7ef1bc9a68c4f00609fbc4166b99f9f8ce0b33ce8603f3f68e17d4d",
+      "bytes": 6848,
+      "source_commit": "5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4",
+      "source_path": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-result.json"
+    },
+    {
+      "destination": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-2.json",
+      "sha256": "bd87707e45f65d18ceb7b61041123907b8d9a20dfb69288380c3f37caa75cb9a",
+      "bytes": 16935,
+      "source_commit": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+      "source_path": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-2.json"
+    },
+    {
+      "destination": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue-result.json",
+      "sha256": "14bb40f3526ce96ea96761afa23fd6420724bf22048244baac39043ba998c4c7",
+      "bytes": 16263,
+      "source_commit": "001eeb5dc98be177ab8a14b14ccc492162f5d80a",
+      "source_path": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue-result.json"
+    },
+    {
+      "destination": "lode/midnight-product-work-orders/H-wallet-replay-observation-revise-result.json",
+      "sha256": "a69a5d1f96c73c9bf19eb004294409bd28cc789d239414fca5f680b05aefd409",
+      "bytes": 19508,
+      "source_commit": "6443a5262c36b389381718f56cf2d4f915fe7b75",
+      "source_path": "lode/midnight-product-work-orders/H-wallet-replay-observation-revise-result.json"
+    },
+    {
+      "destination": "lode/midnight-product-work-orders/H-wallet-replay-count-elapsed-result.json",
+      "sha256": "e9ab42462fda99dfda8dd51960c67341f0745b30dd8480362bb5ec0f55cc97ae",
+      "bytes": 17416,
+      "source_commit": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+      "source_path": "lode/midnight-product-work-orders/H-wallet-replay-count-elapsed-result.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1-mocks.log",
+      "sha256": "33ab1af706b6a86e5bb6e461848bbfda8e54ca3ccefb6af01ff741b77dd1093b",
+      "bytes": 33337,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-final-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1-mocks.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2-mocks.log",
+      "sha256": "3fb1dfec99aacdbe46391bbae351c8a671bc59193e77fe53dc3ce32cb95dd339",
+      "bytes": 30015,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-second-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2-mocks.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-full72-run.json",
+      "sha256": "aa330a3cfeec27e5a6ac90c253fc1a1304648c3cb9aeb75148e37f83905b9476",
+      "bytes": 818,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-full72-run.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-full72.log",
+      "sha256": "37d2e7291a9a1e0635376ba774a71af1674c416aa6b5b91ed16d7d01350143d2",
+      "bytes": 35164,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-full72.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-input.json",
+      "sha256": "826e458110ac054a4864b95824aa3ff8649e05afed17603a2c2a2dcfa339d815",
+      "bytes": 49497,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-input.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-attempt1.json",
+      "sha256": "d61901802ffe8467416ad0d9b319498dff0ab8678be29e1e2de51b455c56155c",
+      "bytes": 5073,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-attempt1.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-probe.json",
+      "sha256": "87bc7b9efa5da885f842945d64a2f19ad59438748f4db9e432ffe6bc0dd63ef0",
+      "bytes": 1669,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-probe.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-probe.py",
+      "sha256": "e9109c15b0708df146624f2dab8dd38500fee51999b89afecfba750b125407ab",
+      "bytes": 3843,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-probe.py"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-preservation.json",
+      "sha256": "0e70b87b81088f4747c1cc0cb9a609a3719734745b67572e2db5553a6a471c08",
+      "bytes": 665,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-preservation.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe-run.json",
+      "sha256": "86fa46ec62845844f48858c4f915da6ae2735273050f2f034176a984b8c68589",
+      "bytes": 629,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe-run.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+      "sha256": "1d07232356253c22faa148ef157a71a469a310438291571245b3fb0c8a0517ec",
+      "bytes": 10558,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probes.json",
+      "sha256": "25be1e878835eb936c9cba62c42b9db2f82d051d0efa7ed73f8d3a19f6cc6db4",
+      "bytes": 59042,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probes.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probes.log",
+      "sha256": "f9be33150362db8792b0099b36a79dcc8a29acd2bb1ad863fb6f32a84981abf2",
+      "bytes": 3560,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probes.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/INVENTORY.sha256",
+      "sha256": "5c25f4b91f22f966286ab5054bef5d3ca7710e7ec4ea1fdc244f5e434a6c338c",
+      "bytes": 35342,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/INVENTORY.sha256"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/analysis/info-diff.md",
+      "sha256": "2fff5d9364b4b08893bb5359ebec1f1a6f0a10f97b9c8e75786e2cf347b5b426",
+      "bytes": 4673,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/analysis/info-diff.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/analysis/ir-diff-C1-C0.md",
+      "sha256": "f38217ce8e8e2c07797f158a6f13a2b542eb8ef6a11a9cdae1e8e3f83ad754fd",
+      "bytes": 6957,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/analysis/ir-diff-C1-C0.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/analysis/ir-diff-C2-C0.md",
+      "sha256": "79f5f887e8a7a1229e67d9d585c43209a669d27484c7ee4987b646425995abbe",
+      "bytes": 10424,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/analysis/ir-diff-C2-C0.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/analysis/ir-diff-C3-C0.md",
+      "sha256": "cc4304351c2a6febf7c243d948975fb938588ed700546089c4a3cc27ace505d0",
+      "bytes": 6535,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/analysis/ir-diff-C3-C0.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/analysis/ir-inventory.md",
+      "sha256": "e814c9e0c18ac9945e781e3ed6d7bb574e266e96a1f318987766f8d7801b2be2",
+      "bytes": 8621,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/analysis/ir-inventory.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/analysis/op-tables.json",
+      "sha256": "34597e279ab3eaf7578d16d947d03b5d87f3dacc5f08e76f7f9444aae98bb11f",
+      "bytes": 51116,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/analysis/op-tables.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/analysis/op-tables.md",
+      "sha256": "f8dbe45d5c6db2e206780b58e2cc849c7edc55a171c96a6c37132b841e94af7d",
+      "bytes": 13673,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/analysis/op-tables.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/compile-attempts.log",
+      "sha256": "8b02400382337708b1acb25d8a5338703329b291f178c687ceeacce0f1566622",
+      "bytes": 853,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/compile-attempts.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/compiler/contract-info.json",
+      "sha256": "c55faed3449c14dca82062ef3ad4829fcec93a0ca64671dc607ec328de86ff62",
+      "bytes": 930,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/compiler/contract-info.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/contract/index.d.ts",
+      "sha256": "ab2ee983c0d97d89e60d0e3891d0b9495e4a3951bfe0efbb61e940a2745b5226",
+      "bytes": 1552,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/contract/index.d.ts"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/contract/index.js",
+      "sha256": "dad84c733c43c274899c70ca3a79c227ff4e18b853d07bd1a7b22ab49d251d7a",
+      "bytes": 12550,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/contract/index.js"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/contract/index.js.map",
+      "sha256": "acd7ebe69b6f1f4adeaba0f78360d37395205c3b336e473ddcede29d02260fca",
+      "bytes": 657,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/contract/index.js.map"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/keys/read.verifier",
+      "sha256": "ea0442871fd83cda0b6eb00de3f81de8b99c8f39fd9341ac7fe15d7169142418",
+      "bytes": 1351,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/keys/read.verifier"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/keys/write.verifier",
+      "sha256": "d652c04e5faddd9de0783b994b362333427226da44c70487bc6023b9176f64e5",
+      "bytes": 1351,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/keys/write.verifier"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/zkir/read.bzkir",
+      "sha256": "0bbd8ff3cb9c8c4368bc172d2faa50b761d3ee3c27431caaf671e4ec79745883",
+      "bytes": 73,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/zkir/read.bzkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/zkir/read.zkir",
+      "sha256": "9e1a606cab98ce72d3a07742179155aff71917cc2fc64c4739e4a5445428e41c",
+      "bytes": 992,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/zkir/read.zkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/zkir/write.bzkir",
+      "sha256": "fa75eadb372626e24434cf829bcf9a7ce7c6585c4f7cc1571cd19d7ed5742368",
+      "bytes": 77,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/zkir/write.bzkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/out/zkir/write.zkir",
+      "sha256": "beca67a72d7da9f044cd9f061102186e3af119b2e41322d8b94bb87229fe6d15",
+      "bytes": 1057,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/zkir/write.zkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C0-scalar-control/src/c0_scalar_control.compact",
+      "sha256": "f1b15eacfe42587dd085252735f69dfa305208d94293db531b430f6a613b001a",
+      "bytes": 232,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/src/c0_scalar_control.compact"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/compiler/contract-info.json",
+      "sha256": "b7262ee30568578c5fc578ab9b83bcc22badd656e2821a432fceb28d767f092e",
+      "bytes": 1271,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/compiler/contract-info.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/contract/index.d.ts",
+      "sha256": "5ecc5721a3682ee083d589ec1d598d6509dd628b85d5dc00c817c0b0fbbe6e94",
+      "bytes": 1876,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/contract/index.d.ts"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/contract/index.js",
+      "sha256": "188d586741f35f44536e1f287cba7f577dd107ae0568695b810b71bfeed7e8ff",
+      "bytes": 22460,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/contract/index.js"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/contract/index.js.map",
+      "sha256": "c94a1f55930dcd312b3a7cef8f465392dc5a319467cbc04c3aefde0bb802a389",
+      "bytes": 914,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/contract/index.js.map"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/keys/insert.verifier",
+      "sha256": "0d0ea59df26e9be20a2a5a9ed031604bca4202277bb8070f4e017ed69c2f1691",
+      "bytes": 1351,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/keys/insert.verifier"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/keys/read.verifier",
+      "sha256": "f03adbde6b44eee72b32c06f79ccd091ebb1f50b369d1c5c50950ec5521bc153",
+      "bytes": 1351,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/keys/read.verifier"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/zkir/insert.bzkir",
+      "sha256": "3e2d9e88dc5d78a8ea58d25efaf226c5ecf15d55251602c12e585a8e7ba282b7",
+      "bytes": 112,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/zkir/insert.bzkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/zkir/insert.zkir",
+      "sha256": "2bee9654ca0d786200beacef2c14c75095b5df66b607c4f1a64f649e8e6d8dad",
+      "bytes": 1652,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/zkir/insert.zkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/zkir/read.bzkir",
+      "sha256": "ffeaf110273de0aa7cc9e26e733a3b36b2581f30011e693ac08470f257a01b33",
+      "bytes": 96,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/zkir/read.bzkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/out/zkir/read.zkir",
+      "sha256": "a32e5799ba1b268133a4fc015258e676f5471fd0d4472aad50930618a5eb3d50",
+      "bytes": 1413,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/zkir/read.zkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C1-map-rw/src/c1_map_rw.compact",
+      "sha256": "fab3a959edf4bdd3bb4570201ca661018918f623a7ab803f34ebf4bc91c212af",
+      "bytes": 302,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/src/c1_map_rw.compact"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C2-member-guard/out/compiler/contract-info.json",
+      "sha256": "983f8850adcc67cc769cf9fb20234752eb8e174cd1b709c6d0f4919e04739154",
+      "bytes": 939,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/compiler/contract-info.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C2-member-guard/out/contract/index.d.ts",
+      "sha256": "1f64298437f3da6a2c00a1764904723353fb6c582b3c0f2709283e6b923eef5b",
+      "bytes": 1600,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/contract/index.d.ts"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C2-member-guard/out/contract/index.js",
+      "sha256": "370290184b24a5dfa1ee17fc6a658a7dd2d151a6aa1308588e300f2f5cd1fe27",
+      "bytes": 20924,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/contract/index.js"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C2-member-guard/out/contract/index.js.map",
+      "sha256": "e8b99613a7cae3782939866013c8486898b64131c4389166f20d9ba2064651ff",
+      "bytes": 806,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/contract/index.js.map"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C2-member-guard/out/keys/guarded_insert.verifier",
+      "sha256": "823f5eedf822b5e4383a5acb0324bbcfb8f32cef83795e170ff1b4b17b6bedea",
+      "bytes": 1351,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/keys/guarded_insert.verifier"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C2-member-guard/out/zkir/guarded_insert.bzkir",
+      "sha256": "fa42a1ba7c69d28cc65004ec7a80eae9183a72d706d24b9948eee33d9e1f5f3c",
+      "bytes": 181,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/zkir/guarded_insert.bzkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C2-member-guard/out/zkir/guarded_insert.zkir",
+      "sha256": "30b0686f614baeb588b690a952f6836d47dc8ec8cae240d55de062d3c93e1c77",
+      "bytes": 2915,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/zkir/guarded_insert.zkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C2-member-guard/src/c2_member_guard.compact",
+      "sha256": "530002dc01cfc504cc6bcd059e2c153e1ccd215cf2442a393b05ed647a963c69",
+      "bytes": 277,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/src/c2_member_guard.compact"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/compiler/contract-info.json",
+      "sha256": "8abbe169dbcddfdd3ddfbf8f73abd2cc4a87db1516a9ba1a68bf532f08e0380e",
+      "bytes": 1124,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/compiler/contract-info.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/contract/index.d.ts",
+      "sha256": "8d065a3c0b2941504e92bfbd2e152b621fd67b395d2d065a43c7297c41eb2974",
+      "bytes": 1798,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.d.ts"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/contract/index.js",
+      "sha256": "50beb48a80bcfb07d44192149781b251bcc768cbc5cd16fc17bc8ea7012f45eb",
+      "bytes": 22038,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.js"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/contract/index.js.map",
+      "sha256": "f6e001b139a9c2522fd2e6875aa37a05e79a95c4e823f86efe24fcd61aaadf8e",
+      "bytes": 884,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.js.map"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/keys/read_absent.verifier",
+      "sha256": "f03adbde6b44eee72b32c06f79ccd091ebb1f50b369d1c5c50950ec5521bc153",
+      "bytes": 1351,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/keys/read_absent.verifier"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/keys/seed.verifier",
+      "sha256": "28e35b67a1d73d4d9366eaf5767f165dbc048463a88b8f449bd4c1cb4cfbd56c",
+      "bytes": 1351,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/keys/seed.verifier"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/zkir/read_absent.bzkir",
+      "sha256": "ffeaf110273de0aa7cc9e26e733a3b36b2581f30011e693ac08470f257a01b33",
+      "bytes": 96,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/zkir/read_absent.bzkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/zkir/read_absent.zkir",
+      "sha256": "a32e5799ba1b268133a4fc015258e676f5471fd0d4472aad50930618a5eb3d50",
+      "bytes": 1413,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/zkir/read_absent.zkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/zkir/seed.bzkir",
+      "sha256": "a0503929d24464be657f39d472ade1b48699cbc5f330e974f4bfd0131ff00158",
+      "bytes": 108,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/zkir/seed.bzkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/out/zkir/seed.zkir",
+      "sha256": "f9f293f0c331c56bd5a453374dd76fcfd47bd1f7f3af1fcbd15e4e14cc42e99e",
+      "bytes": 1597,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/zkir/seed.zkir"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/contracts/C3-absent-read/src/c3_absent_read.compact",
+      "sha256": "9316997ea236ff7f161b2a25d8d2a52d5a101335ae5a974074d308c8cddb101a",
+      "bytes": 284,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/src/c3_absent_read.compact"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M1/REPORT.md",
+      "sha256": "25c2ba2de69913a60dacf09ae14b6bf2d2a2c41a0d6fd7d3bdf0b8263371a44c",
+      "bytes": 16749,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M1/REPORT.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M1/REVIEW.md",
+      "sha256": "5ebbaa1cc9408015b98d9c19fda9d5df09468c6d9a018cd2c81081029ad871ef",
+      "bytes": 12292,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M1/REVIEW.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M1/golden.diff",
+      "sha256": "0bec04ab11895fb8d464dabb40269f6217db141f94be793a91cb4969087e3c4f",
+      "bytes": 4984,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M1/golden.diff"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2a/REPORT.md",
+      "sha256": "6bd1e2322fe6fb47aa1fe1854bd6258d60efdf16ae7d7cdb5de98ee6e7c8029e",
+      "bytes": 15119,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M2a/REPORT.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2a/REVIEW.md",
+      "sha256": "3e5bce5026b0806959aaec072b52d08a295a90739cad57d206e3f44e8a422127",
+      "bytes": 15349,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M2a/REVIEW.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/REVIEW.md",
+      "sha256": "045b4b7fe4a3948d6adcecab98984ad265c4090d4980c8ff48553b481f644ccc",
+      "bytes": 22271,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M2b/REVIEW.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/accessors/REPORT.md",
+      "sha256": "51b03854e5d306778f6976f28bbf5333d24021deed69fc58f6bf6d1b7eb57d6f",
+      "bytes": 11810,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M2b/accessors/REPORT.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/bugs/REPORT.md",
+      "sha256": "bd01375e729cee6b84cc17d9c1472cf8ff62b08604f6eee77351284e9348e52d",
+      "bytes": 9528,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M2b/bugs/REPORT.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/finisher/REPORT.md",
+      "sha256": "aeeec64b5294d1e7e317f281294d0791aaba66b317696a6ca5634767efa72805",
+      "bytes": 13781,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M2b/finisher/REPORT.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/finisher/goldens/JUSTIFICATIONS.md",
+      "sha256": "d713dc6ae6cf025ecbd9c76a6abe03960cd5ff367efe80ce28ff19481dce2195",
+      "bytes": 3102,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M2b/finisher/goldens/JUSTIFICATIONS.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/transcript/REPORT.md",
+      "sha256": "88ad5c90e71db5585f6fbc720c155f9368bc0dc57dd29f45a5bab16b72c01619",
+      "bytes": 8487,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M2b/transcript/REPORT.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M3/REVIEW.md",
+      "sha256": "b2c075e3767e2f2bffb03d36ac6496e9b5d2cc09a1b063404bbb688a7f4bce60",
+      "bytes": 25859,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M3/REVIEW.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M3/encoder/REPORT.md",
+      "sha256": "173b0399f68929d4b5860b4f8e5bf1ab3c1fa381ea820d6211f8540751de58b5",
+      "bytes": 3121,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M3/encoder/REPORT.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M3/replay/REPORT.md",
+      "sha256": "793efecf6f5b6a72186172d2a8fcfda893998c5010f1961bbee46c8ae340ef42",
+      "bytes": 12198,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/lanes/M3/replay/REPORT.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/final-review.md",
+      "sha256": "4cb722c37b3df5e384d778bd251cbc1fb83931292cb2c243acfdea7e893a46da",
+      "bytes": 19758,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/final-review.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/verify-claims.md",
+      "sha256": "fde4733be6d8d96eeb1081610e2efa2af54e39073694881e627712f820c3e2fd",
+      "bytes": 9215,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/verify-claims.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/verify-controls.md",
+      "sha256": "8c1eed5c24b0989fff426657fccfa6064fe13831b8679ef6cf0451e305092446",
+      "bytes": 7284,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/verify-controls.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/verify-inventory.md",
+      "sha256": "8d31aca1ad8ee1bc1bb8ec60a3667615535d530c75480003d94a80e995d2caf1",
+      "bytes": 5166,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/verify-inventory.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/verify-op-tables.diff.mjs",
+      "sha256": "2b412fcc4103000c4c9d6fe9a2d3e21c860654d28b8d9d21e9854b2ecfaf4992",
+      "bytes": 13681,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/verify-op-tables.diff.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/verify-op-tables.diff.txt",
+      "sha256": "6efe03578093d63aee903868c9c4bfe0d0620812c4d17f3e10ca97033136eb5e",
+      "bytes": 14372,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/verify-op-tables.diff.txt"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/verify-op-tables.extract.mjs",
+      "sha256": "2624cab3033caa4ec7a00e0967ccbc2d638f7c787f90dff159479123af081f0d",
+      "bytes": 7941,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/verify-op-tables.extract.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/verify-op-tables.extraction.json",
+      "sha256": "f620d0ef63346e85c51da0c27de98fb6f8096dc27fccadb7a3f417303b94eaff",
+      "bytes": 46129,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/verify-op-tables.extraction.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/reviews/verify-op-tables.md",
+      "sha256": "203ccc835359133a03b5c6f0a4c944a4101f17f40f1040760c7a55577198cbf2",
+      "bytes": 13968,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/reviews/verify-op-tables.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/decode-check.mjs",
+      "sha256": "01ccea96215eeceb9ef329e005c318260383df4de7b377456e7424267fa750c0",
+      "bytes": 1124,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/decode-check.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/lib.mjs",
+      "sha256": "af257b7a4df7dac7e1417eec465bfb1947aace7c7cca63708e326ac4e3acd013",
+      "bytes": 5650,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/lib.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/probe-absent.mjs",
+      "sha256": "3baa99368150ae1c445c95b23c6f6aec166ba3df8c843a97936951efc11942d6",
+      "bytes": 2575,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/probe-absent.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/probe-gas.mjs",
+      "sha256": "b7c39c5b539edd628970039df423a40d080bbe8eca85f46b1ad02a7a53a50ddd",
+      "bytes": 1865,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/probe-gas.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/probe-initialstate.mjs",
+      "sha256": "2d53dfb263d091a3d31df99392589d096115b8f059f32c3b692df95fa01fad67",
+      "bytes": 1636,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/probe-initialstate.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/probe-nullvalue.mjs",
+      "sha256": "30dfcf72b2726e0dddf100b3c864b8fd0b7ad8749cb8479b7bd4503027f99083",
+      "bytes": 1548,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/probe-nullvalue.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/probe-zkir.mjs",
+      "sha256": "f27dd32ee8d90c7c63aaa69f6264963dec96f3d0806d45c7e5a311f244f80f2b",
+      "bytes": 859,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/probe-zkir.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s5-s6-ABSENT-SEMANTICS.md",
+      "sha256": "1cbf7dc25f6f3f2ba5302c98efba2904109619a7fb9a981e6e63b37fabdf3bcd",
+      "bytes": 3678,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s5-s6-ABSENT-SEMANTICS.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s1-c0-write-read/c0read-lie.check-body",
+      "sha256": "d2f7b0273beaaa0e212f60582b6de8868b0f7e5a63f717088071fb416d0fbf77",
+      "bytes": 188,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/c0read-lie.check-body"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s1-c0-write-read/c0read.check-body",
+      "sha256": "3e52a0c6b3201ed042cd1b3b42ffe77945a43bc4049611d894ea70625e4fc827",
+      "bytes": 188,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/c0read.check-body"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s1-c0-write-read/driver.mjs",
+      "sha256": "ca1252aff6574d863e1fb78cbd52e92cc403702e59d9bdce614a2438b1b07550",
+      "bytes": 2385,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/driver.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s1-c0-write-read/gather.log",
+      "sha256": "28b682925d711873b2fe0e2ad8d690f0103f2ee24a9475ce9166f3eda2ef4c09",
+      "bytes": 1032,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/gather.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s1-c0-write-read/input-output.json",
+      "sha256": "c7e03a1f78eaf1642964edf8daa6888418b2baccba2dd5ea85510d93ab92a3be",
+      "bytes": 878,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/input-output.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s1-c0-write-read/transcript.json",
+      "sha256": "576dc1a7b999d2a1b8f35c284dc89e4896939984db9704c60cfc23454e60d6b8",
+      "bytes": 1335,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/transcript.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s2-c1-insert-read-present/c1insert.check-body",
+      "sha256": "95accd6bd4561acf15a08c285574705bce21f196eab58d82b089c1aa99f6f1c8",
+      "bytes": 305,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1insert.check-body"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s2-c1-insert-read-present/c1read-lie.check-body",
+      "sha256": "7ee6a00cfd18d16f8de0ab78f7f644daeefd45756401e9ed6bf45dfe5ab0696c",
+      "bytes": 283,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1read-lie.check-body"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s2-c1-insert-read-present/c1read.check-body",
+      "sha256": "98003d170fed0c7a54102ac75f5bb357cd510560902a788b5d1a1203aaff79ad",
+      "bytes": 283,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1read.check-body"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s2-c1-insert-read-present/driver.mjs",
+      "sha256": "d59e95262d5e1efd3705dfea52e782e52f7d579f1250def09b47fb0c6deb2a60",
+      "bytes": 3590,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/driver.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s2-c1-insert-read-present/gather.log",
+      "sha256": "3af0523e5378535a4762979979ed3087019d2b3140e7139ce712ca2a04b1445a",
+      "bytes": 1709,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/gather.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s2-c1-insert-read-present/input-output.json",
+      "sha256": "e7eb169aef82bf4b6f86b95576ab9b8a8f47ff895c1d4465da02262a4a83dbe7",
+      "bytes": 2184,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/input-output.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s2-c1-insert-read-present/replay-controls.log",
+      "sha256": "b11e62167e31710adbe96a75ce4c034d30189aecb54c0b0f5c5dbae8645f681a",
+      "bytes": 259,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/replay-controls.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s2-c1-insert-read-present/transcript.json",
+      "sha256": "290e7f369b3229f12b4cb171ea9b873965f28a935f629950002825690be1712a",
+      "bytes": 2963,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/transcript.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s3-c2-guarded-insert-absent/c2guarded-lie-member.check-body",
+      "sha256": "a2b6c498459d88e45dd6cb131878b986386aa84b623119acc888919a910caee0",
+      "bytes": 432,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/c2guarded-lie-member.check-body"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s3-c2-guarded-insert-absent/c2guarded.check-body",
+      "sha256": "33ee95bb7cb8b09029f07a63f5e30e5025eb7038780f347b13059d86a6390ea8",
+      "bytes": 432,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/c2guarded.check-body"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s3-c2-guarded-insert-absent/driver.mjs",
+      "sha256": "40477528059db494e3f954ad43150b7446eff97e3bdf8596d805e86f8fd7946d",
+      "bytes": 4134,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/driver.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s3-c2-guarded-insert-absent/gather.log",
+      "sha256": "684aa36031a5ee0838df5248c6c3e66466d3f0d49e01f213cacb2fc3661cebef",
+      "bytes": 2458,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/gather.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s3-c2-guarded-insert-absent/input-output.json",
+      "sha256": "1febeb3b7c51f27f1efdaeff0373e9aae934a06b7612571d47571819538ca919",
+      "bytes": 1519,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/input-output.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s3-c2-guarded-insert-absent/replay-controls.log",
+      "sha256": "16d1442fef5ae2e313a389d3da777cb9f99a7d2f62be5dffb8fd59152d36baa1",
+      "bytes": 820,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/replay-controls.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s3-c2-guarded-insert-absent/transcript.json",
+      "sha256": "03182da2ede4ac42efefc9766d4d9c7e27f00610ea5a59d39a43d474ba0d7ae6",
+      "bytes": 2869,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/transcript.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s4-c2-guarded-insert-present/driver.mjs",
+      "sha256": "3ae80b891fe1ecc3f83c69012bbced788cd01d31e0f778e92078ab4503682a4e",
+      "bytes": 1516,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s4-c2-guarded-insert-present/driver.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s4-c2-guarded-insert-present/gather.log",
+      "sha256": "302a209acf31b969a3ffe96425f59f64d55000edac5999839d4606fb398fa8a1",
+      "bytes": 1502,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s4-c2-guarded-insert-present/gather.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s5-c3-read-absent-fresh/driver.mjs",
+      "sha256": "42ff9705ac2d055e97184353ca50420eb9df55a99cb60f7ad179c1e933280446",
+      "bytes": 1878,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s5-c3-read-absent-fresh/driver.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s5-c3-read-absent-fresh/gather.log",
+      "sha256": "1edb49cedc34b37c80a06a2f2c50ea84e32bd681bc7cec3a3273605c0bda1ab8",
+      "bytes": 1273,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s5-c3-read-absent-fresh/gather.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s6-c3-read-absent-other-seeded/driver.mjs",
+      "sha256": "f5761cefd1b9ff219cc566fcc8fc8daeaf968de710a4a8b8cc214353f940c7e9",
+      "bytes": 2570,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s6-c3-read-absent-other-seeded/driver.mjs"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s6-c3-read-absent-other-seeded/gather.log",
+      "sha256": "878f0767698f069f74e6d66f8d6d885f3b46b0ccfaed07c223067e86061f864c",
+      "bytes": 1485,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s6-c3-read-absent-other-seeded/gather.log"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s6-c3-read-absent-other-seeded/input-output.json",
+      "sha256": "9892cecfb92b8233e416f2590721cf9a8c8f8b0f3703204af149d10b6bfd840f",
+      "bytes": 690,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s6-c3-read-absent-other-seeded/input-output.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/scenarios/s6-c3-read-absent-other-seeded/transcript.json",
+      "sha256": "5c4a7e05bbd8cd52d2467624dfbcf63ec7cb1949d42dc4516bd66b5d585d7e11",
+      "bytes": 1582,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s6-c3-read-absent-other-seeded/transcript.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-direct-fullcycle-2026-10-01/captured/g4-clear_message.prove.bin",
+      "sha256": "ee86ac26a97ac36600401ccc30c86bf35f86f2b580130bee402066ff4a3fb3ac",
+      "bytes": 4508,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/g4/evidence/g4-clear_message.prove.bin"
+    },
+    {
+      "destination": "lode/critical-review/midnight-direct-fullcycle-2026-10-01/captured/g4-post_message.prove.bin",
+      "sha256": "6deebe6c81c138e04755788091d8b75b4803aedbd315f1a8910bb11ce5b62238",
+      "bytes": 4508,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/g4/evidence/g4-post_message.prove.bin"
+    },
+    {
+      "destination": "lode/critical-review/midnight-direct-fullcycle-2026-10-01/captured/g4-run-attempt1.jsonl",
+      "sha256": "0290b779396d6d83df6442984c2fd85e405553615257fd4ceee0233d0550c01c",
+      "bytes": 2025,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/g4/evidence/g4-run-attempt1.jsonl"
+    },
+    {
+      "destination": "lode/critical-review/midnight-direct-fullcycle-2026-10-01/captured/g4-run.jsonl",
+      "sha256": "0312b94a1dcce0db2e3c0bb581fc61453321bce5fdc10e9e16f3f558fc6f39fe",
+      "bytes": 6419,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/g4/evidence/g4-run.jsonl"
+    },
+    {
+      "destination": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/captured/g5-clear_message.prove.bin",
+      "sha256": "02cb80073ad0775fa80480bb4b92395b24373395de493dbfaeb94a0240286ce9",
+      "bytes": 4508,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-preprod-g5/evidence/g5-clear_message.prove.bin"
+    },
+    {
+      "destination": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/captured/g5-post_message.prove.bin",
+      "sha256": "183ca02d1ab69bce7f9528ae3a34fed629017b0097557a51307be1033351b32a",
+      "bytes": 4508,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-preprod-g5/evidence/g5-post_message.prove.bin"
+    },
+    {
+      "destination": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/captured/g5-run.jsonl",
+      "sha256": "2f31665fe9bf77fb90744f548e86ed5715b6212e4a3b4cfaf397903615129803",
+      "bytes": 6728,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-preprod-g5/evidence/g5-run.jsonl"
+    },
+    {
+      "destination": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/captured/step0-balance.json",
+      "sha256": "3d4d494a9fb2f33ae57ef95fa2a85852bee0541354edab64c3709600c2fe12ef",
+      "bytes": 280,
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-preprod-g5/evidence/step0-balance.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/captured/privacy_bulletin_board.cabol",
+      "sha256": "cf03713dd50d196aac6dfbe90e47cf662dfcdb560e4122243a1304e30fea6ac2",
+      "bytes": 2437,
+      "source": "c45461eae:examples/midnight/privacy_bulletin_board.cabol"
+    },
+    {
+      "destination": "lode/critical-review/midnight-worktree-reconciliation-2026-10-13/references/zcode-2026-09-16/MIDNIGHT_FINDINGS.md",
+      "sha256": "4f168e654bdf6a5887ad323644cc1f8a1dacfbafc222d67c6eef414fa7a605cf",
+      "bytes": 40356,
+      "source": "/Users/angerman/.zcode/workspace/default/midnight/MIDNIGHT_FINDINGS.md"
+    },
+    {
+      "destination": "lode/critical-review/midnight-worktree-reconciliation-2026-10-13/references/zcode-2026-09-16/midnight-contracts-report.html",
+      "sha256": "e99842bdf2ae34a721821423ac4dc91e13a304a70147eeb0b439ddaacf73d080",
+      "bytes": 92890,
+      "source": "/Users/angerman/.zcode/workspace/default/midnight/midnight-contracts-report.html"
+    }
+  ],
+  "skipped": [
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runA-m2-capture.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runB-m2-verify.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runC-dossier-review.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runM1-exec-cells.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runM1-review.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runM2a-js-ops.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runM2a-review.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runM2b-finisher.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runM2b-review.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runM2b-transcript.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runM3-repr.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/runMS-scope.workflow.ts",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/.zcode/workflow-runs/.gitignore",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/.zcode/workflow-runs/dwfeval-5105ce55-4fc0-4d1f-8f2c-1d14044bf473.mjs",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/.zcode/workflow-runs/dwfrun-b86aeab7-f1df-45a8-9f43-685e50d53d1a.mjs",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/.zcode/workflow-runs/dwfrun-bd122901-d290-4ebd-83d9-54083a38bd48.mjs",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/keys/read.prover",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/keys/write.prover",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/keys/insert.prover",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/keys/read.prover",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/keys/guarded_insert.prover",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/keys/read_absent.prover",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/keys/seed.prover",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/c0read-lie.prove-body",
+      "reason": "private prove body or preimage excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/c0read-lie.prove-body",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/c0read.prove-body",
+      "reason": "private prove body or preimage excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s1-c0-write-read/c0read.prove-body",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1insert.prove-body",
+      "reason": "private prove body or preimage excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1insert.prove-body",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1read-lie.prove-body",
+      "reason": "private prove body or preimage excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1read-lie.prove-body",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1read.prove-body",
+      "reason": "private prove body or preimage excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s2-c1-insert-read-present/c1read.prove-body",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/c2guarded-lie-member.prove-body",
+      "reason": "private prove body or preimage excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/c2guarded-lie-member.prove-body",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/c2guarded.prove-body",
+      "reason": "private prove body or preimage excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s3-c2-guarded-insert-absent/c2guarded.prove-body",
+      "reason": "outside explicit MRE public capture allowlist"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/g4/evidence/g4-clear_message.preimage.bin",
+      "reason": "private preimage artifact excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/g4/evidence/g4-post_message.preimage.bin",
+      "reason": "private preimage artifact excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-preprod-g5/evidence/g5-clear_message.preimage.bin",
+      "reason": "private preimage artifact excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-preprod-g5/evidence/g5-post_message.preimage.bin",
+      "reason": "private preimage artifact excluded by scope"
+    },
+    {
+      "source": "/Users/angerman/.zcode/workspace/default/midnight/MIDNIGHT_FINDINGS.md",
+      "reason": "inspected; public research text mentions the devnet genesis seed 0x00..001 and mnemonic funding mode, but contains no wallet credentials, private key, or actual seed"
+    },
+    {
+      "source": "/Users/angerman/.zcode/workspace/default/midnight/midnight-contracts-report.html",
+      "reason": "inspected; public research text mentions the devnet genesis seed 0x00..001 and mnemonic funding mode, but contains no wallet credentials, private key, or actual seed"
+    },
+    {
+      "source": "/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/INVENTORY.sha256",
+      "reason": "preserved byte-exact; historical partial inventory only, not asserted to cover every present scratch file"
+    }
+  ],
+  "verified_existing": [
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-3.json",
+      "sha256": "4eb8e60036b798b635135007847d7a457dd1c0d2ca635810533c350535604289",
+      "bytes": 825658,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-audit-checklist-third-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-3.json"
+    },
+    {
+      "destination": "test/midnight_product/digest_provider/dune",
+      "sha256": "1650a2f78d2cf504a04edc2b22f61c57444a4eca42ce693668ddd362455b3338",
+      "bytes": 107,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/test/midnight_product/digest_provider/dune"
+    },
+    {
+      "destination": "test/midnight_product/digest_provider/test_digest_provider.ml",
+      "sha256": "2313b676c1d8221dfe3b3b5384be238f17bd80de8edd56dbc78eb938a1386467",
+      "bytes": 9629,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/test/midnight_product/digest_provider/test_digest_provider.ml"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ACCEPTANCE-V2-SDK-1.json",
+      "sha256": "f9c805a95a2dce2512a8975fceb01d338c91092b1988b03a81a4bfb34af1d108",
+      "bytes": 67557,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-acceptance-v2-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ACCEPTANCE-V2-SDK-1.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1.json",
+      "sha256": "0e668aa90e8a782361e4c971f5ae37f62cbb9579f84b54817fc9dcf409832332",
+      "bytes": 95479,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-final-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2.json",
+      "sha256": "d36e9461d27118f46359276b8bcc810ac2f02b9873611c16ec3f566dbfcb8406",
+      "bytes": 516864,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-second-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LOCAL-OUTCOME-1.json",
+      "sha256": "f46283a7115a785490d5cdfff168d74956b4bcec4696c99b5f71e456f63d956b",
+      "bytes": 36060,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LOCAL-OUTCOME-1.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1.json",
+      "sha256": "a5a52f774ee45a867f7c655a9cd58e733634c139bc9d52560adedaa34b88df68",
+      "bytes": 144014,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1.json"
+    },
+    {
+      "destination": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-ELIGIBILITY-1.json",
+      "sha256": "f35b2de44c8aba0cbefc9db2bccfe3eecdb9130271c7cbed78ce8a214762e76c",
+      "bytes": 43331,
+      "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-source-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-ELIGIBILITY-1.json"
+    }
+  ],
+  "model": "gpt-6-luna"
+}

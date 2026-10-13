@@ -1,0 +1,15 @@
+{
+  "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 60 python3 -B lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+  "argv": [
+    "timeout",
+    "--kill-after=5s",
+    "60",
+    "python3",
+    "-B",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 13.135688249953091,
+  "log": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probes.log",
+  "logSha256": "f9be33150362db8792b0099b36a79dcc8a29acd2bb1ad863fb6f32a84981abf2"
+}

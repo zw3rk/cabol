@@ -1,0 +1,18 @@
+== s2-c1-insert-read-present: C1 insert(k=0xab*32, 42); read(k) ==
+initial state: Array(1) [Map {}]
+after insert(k,42): Array(1) [Map {<[abababababababababababababababababababababababababababababababab]: b32>: <[2a]: b8>}]
+read result: 42n (expect 42n)
+-- bodies: c1insert (from the insert gather itself) --
+c1insert: {"base":"c1insert","circuitName":"insert","key_location":"insert","preimageBytes":158,"checkBodyBytes":305,"proveBodyBytes":148506,"ops":"5 ops","output":"<aligned>","input":"<aligned>"}
+-- bodies: c1read (honest) --
+c1read: {"base":"c1read","circuitName":"read","key_location":"read","preimageBytes":152,"checkBodyBytes":283,"proveBodyBytes":148363,"ops":"4 ops","output":"<aligned>","input":"<aligned>"}
+-- bodies: c1read-lie (popeq=43 AND output=43; state holds 42) --
+  original popeq result: [{"popeq":{"cached":false,"result":{"value":[[42]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":8}}]}}}]
+  doctored popeq result -> 43: [{"popeq":{"cached":false,"result":{"value":[[43]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":8}}]}}}]
+  doctored circuit output -> 43: [{"value":[[43]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":8}}]}]
+c1read-lie: {"base":"c1read-lie","circuitName":"read","key_location":"read","preimageBytes":152,"checkBodyBytes":283,"proveBodyBytes":148363,"ops":"4 ops","output":"<aligned>","input":"<aligned>"}
+-- replay controls (read(k)->42 transcript) --
+replay-vs-correct-state(k=42) : replay OK
+replay-vs-wrong-value-state(k=43) : replay THREW: Error: mismatch between expected (<[2a]: b8>) and actual (<[2b]: b8>) read
+replay-vs-absent-key-state(empty map) : replay THREW: Error: expected a cell, received null
+s2 OK

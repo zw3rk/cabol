@@ -1,0 +1,57 @@
+{
+ "seed": {
+  "input": {
+   "value": [
+    [
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13,
+     13
+    ]
+   ],
+   "alignment": [
+    {
+     "tag": "atom",
+     "value": {
+      "tag": "bytes",
+      "length": 32
+     }
+    }
+   ]
+  },
+  "output": {
+   "value": [],
+   "alignment": []
+  },
+  "key_location": "seed"
+ },
+ "read_absent": "<ABORTED: CompactError: Error: expected a cell, received null — no circuit I/O exists; c3read2 bodies not buildable>"
+}

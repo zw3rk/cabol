@@ -109,8 +109,13 @@ Use one result record for this task, not a new general campaign framework.
 3. Inventory untracked and ignored files in each removal candidate. Public
    evidence is recovered into the repository. Unknown or potentially private
    files retain their source worktree unless their preservation is established.
-   Known reproducible caches, such as Dune `_build*`, Nix `.direnv`, installed
-   `node_modules` and task-local test caches, may be discarded. Names alone do
+   Preserve ignored cache directories opaquely outside Git at the sibling
+   `cabol-midnight-archive-20261013/ignored/<worktree-name>/<relative-cache-root>`.
+   Record rename intent before moving each actual directory, reject symlinked
+   roots, collisions and cross-device moves, and verify the same device/inode
+   after atomic rename. Keep the archive private (mode 0700); do not read or
+   publish its contents. Preserve uncertain files inside caches as well.
+   Names alone do
    not classify `build/`, `SCRATCH/`, `.scratch/`, `.claude/`, `.zcode/` or `.grok/`
    as disposable: inspect their files and preserve unique notes, reports, logs
    and other continuation evidence before removal.
@@ -232,6 +237,13 @@ exact branch and HEAD, locks, working state and process use. A changed HEAD,
 new file, tracked edit, lock or active process retains the worktree with an
 exact reason; it does not trigger a force removal or a broad cleanup.
 
+Use a bounded complete process/open-file inventory, including cwd, executable
+and open-file use. Fail on incomplete coverage of a candidate filesystem. A
+precisely identified warning for an inaccessible unrelated SMB mount may be
+excluded only after verifying its reported device and mount path cannot cover
+any candidate; record that exclusion. Other warnings or failures retain the
+candidate. Recheck after preserving ignored caches and before Git removal.
+
 Identical or recovered public untracked files may be removed from the source
 worktree only after their committed destination is hash-verified. Then use
 `git worktree remove <exact-path>` without `--force`. If ignored artifacts or
@@ -249,7 +261,7 @@ alone. Check the worktree's own in-progress Git operations as well as locks.
 Delete only the redundant allowlisted October branch names once no worktree
 uses them, their exact tip matches the execution snapshot and archive ref,
 and the preserved source/evidence disposition is verified. Use compare-and-swap
-ref deletion (`git update-ref -d <branch-ref> <expected-object-id>`) so a newly
+ref deletion (`git update-ref --no-deref -d <branch-ref> <expected-object-id>`) so a newly
 advanced branch cannot be deleted. This also covers cherry-picked branches
 that ordinary `git branch -d` would classify as unmerged. Preserve the three
 legacy field/direct/integrated branch refs as forensic archives. The support
@@ -282,6 +294,10 @@ compiler release or fresh network qualification is claimed by this cleanup.
   outputs and report exact failures; do not rerun successful mutation steps.
 - Restore an archived branch with `git branch <restored-name> <archive-ref>`;
   recreate its checkout with `git worktree add <path> <restored-name>`.
+- Restore opaque caches only into an absent destination in that recreated
+  checkout, using the source-to-archive mappings in `RESULT.json`. Verify the
+  recorded device/inode before reversing the rename; never overwrite a new
+  cache or traverse its contents. Cache space is preserved, not reclaimed.
 - A differing destination, moved source, failed comparison, active worktree or
   unexpected ref is a bounded candidate failure. Continue independent recovery
   and documentation work and retain the affected object.

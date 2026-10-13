@@ -1,0 +1,31 @@
+{
+  "pairedCases": [
+    {
+      "atomic": false,
+      "beforeReleaseExists": true,
+      "beforeReleaseStagedBytes": "",
+      "waitFileReturnedWhileContentEmpty": true,
+      "readErrors": [
+        {
+          "stage": "first-read",
+          "traceback": "Traceback (most recent call last):\n  File \"/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-probe.py\", line 72, in exercise\n    int(target.read_text())\nValueError: invalid literal for int() with base 10: ''\n"
+        },
+        {
+          "stage": "teardown-read",
+          "traceback": "Traceback (most recent call last):\n  File \"/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-probe.py\", line 72, in exercise\n    int(target.read_text())\nValueError: invalid literal for int() with base 10: ''\n"
+        }
+      ],
+      "afterPublicationParsedPid": 12345,
+      "checksPass": true
+    },
+    {
+      "atomic": true,
+      "beforeReleaseExists": false,
+      "beforeReleaseStagedBytes": "",
+      "afterPublicationParsedPid": 12345,
+      "checksPass": true
+    }
+  ],
+  "method": "Pause the actual Path.write_text after exclusive watched stream open and before its content write. Exercise the unchanged wait_file and int(read_text) sequence twice while paused, then compare closed sibling-file replacement. No process or signal is needed; synthetic PID is never used as a process identifier.",
+  "elapsedSeconds": 0.03944612480700016
+}

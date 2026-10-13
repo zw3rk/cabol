@@ -1,0 +1,72 @@
+{
+ "write": {
+  "input": {
+   "value": [
+    [
+     7
+    ]
+   ],
+   "alignment": [
+    {
+     "tag": "atom",
+     "value": {
+      "tag": "bytes",
+      "length": 8
+     }
+    }
+   ]
+  },
+  "output": {
+   "value": [],
+   "alignment": []
+  },
+  "key_location": "write"
+ },
+ "read": {
+  "input": {
+   "value": [],
+   "alignment": []
+  },
+  "output": {
+   "value": [
+    [
+     7
+    ]
+   ],
+   "alignment": [
+    {
+     "tag": "atom",
+     "value": {
+      "tag": "bytes",
+      "length": 8
+     }
+    }
+   ]
+  },
+  "key_location": "read"
+ },
+ "read-lie": {
+  "input": {
+   "value": [],
+   "alignment": []
+  },
+  "output": {
+   "value": [
+    [
+     8
+    ]
+   ],
+   "alignment": [
+    {
+     "tag": "atom",
+     "value": {
+      "tag": "bytes",
+      "length": 8
+     }
+    }
+   ]
+  },
+  "key_location": "read",
+  "note": "doctored: popeq AND output claim 8; state holds 7"
+ }
+}

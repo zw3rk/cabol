@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building &amp; Deploying Midnight Contracts — A Step-by-Step Developer Report</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --paper:#ffffff; --ink:#1c2333; --muted:#5b6475; --line:#e3e7f0;
+    --accent:#4f46e5; --accent-soft:#eef0ff; --good:#0a7d55; --good-bg:#e7f6ef;
+    --warn:#9a6700; --warn-bg:#fff5e0; --bad:#b3261e; --bad-bg:#fdecea; --info:#0b5cad; --info-bg:#e7f1fb;
+    --code-bg:#0f172a; --code-ink:#dbe4f3; --code-dim:#8b9bb8;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:var(--sans);background:var(--bg);color:var(--ink);line-height:1.62;font-size:16px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:var(--mono);font-size:.88em;background:#eef1f7;border:1px solid var(--line);border-radius:5px;padding:.08em .38em}
+  pre code{background:none;border:none;padding:0;font-size:.86em}
+
+  /* ---------- hero ---------- */
+  .hero{background:linear-gradient(135deg,#0b1026 0%,#171f4d 45%,#3b2f79 80%,#6d28d9 100%);color:#eef1ff;padding:52px 28px 44px}
+  .hero-inner{max-width:1080px;margin:0 auto}
+  .hero h1{font-size:clamp(26px,4vw,40px);margin:0 0 10px;letter-spacing:-.02em;line-height:1.15}
+  .hero p.sub{font-size:18px;color:#c3caf0;margin:0 0 18px;max-width:820px}
+  .hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#e6e9ff;border-radius:999px;padding:3px 12px;font-size:13px}
+
+  /* ---------- layout ---------- */
+  .layout{max-width:1240px;margin:0 auto;padding:28px 18px 80px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:34px}
+  nav.toc{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 14px}
+  nav.toc h4{margin:2px 6px 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  nav.toc a{display:block;padding:5px 9px;border-radius:8px;color:var(--muted);font-size:13.5px;line-height:1.35}
+  nav.toc a:hover{background:var(--accent-soft);text-decoration:none;color:var(--accent)}
+  nav.toc a.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  nav.toc .grp{margin-top:12px}
+
+  main{min-width:0}
+  section.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:30px 34px;margin-bottom:26px}
+  h2{font-size:25px;margin:0 0 6px;letter-spacing:-.01em}
+  h2 .sn{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:8px}
+  h3{font-size:18.5px;margin:28px 0 8px}
+  .lede{color:var(--muted);font-size:16.5px;margin:4px 0 18px;max-width:900px}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0;padding-left:24px}
+  li{margin:5px 0}
+  hr{border:none;border-top:1px solid var(--line);margin:26px 0}
+
+  /* ---------- callouts ---------- */
+  .box{border-radius:12px;padding:14px 18px;margin:16px 0;border:1px solid;font-size:15px}
+  .box .bt{font-weight:700;display:block;margin-bottom:4px;font-size:13.5px;letter-spacing:.05em;text-transform:uppercase}
+  .box.note{background:var(--info-bg);border-color:#bcd7f2;color:#123c63}
+  .box.ok{background:var(--good-bg);border-color:#bfe5d3;color:#0b4a34}
+  .box.warn{background:var(--warn-bg);border-color:#f0d9a6;color:#5f4300}
+  .box.danger{background:var(--bad-bg);border-color:#f2c4c0;color:#6e1712}
+  .box a{color:inherit;text-decoration:underline}
+
+  /* ---------- badges ---------- */
+  .badge{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 10px;vertical-align:middle}
+  .badge.live{background:var(--good-bg);color:var(--good);border:1px solid #9ed8bf}
+  .badge.retired{background:var(--bad-bg);color:var(--bad);border:1px solid #eeb3ad}
+  .badge.draft{background:var(--warn-bg);color:var(--warn);border:1px solid #ecd39a}
+  .badge.new{background:var(--accent-soft);color:var(--accent);border:1px solid #c7cdfa}
+  .badge.flag{background:#f1f3f9;color:var(--muted);border:1px solid var(--line)}
+
+  /* ---------- tables ---------- */
+  .tbl{overflow-x:auto;margin:16px 0}
+  table{border-collapse:collapse;width:100%;font-size:14px;background:var(--paper)}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:#f2f4fa;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:#3a4358}
+  tbody tr:nth-child(even){background:#fafbfe}
+  td code{white-space:nowrap}
+  .tbl.wide{font-size:13px}
+
+  /* ---------- code blocks ---------- */
+  .codewrap{position:relative;margin:16px 0}
+  .codewrap pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:16px 18px;overflow-x:auto;margin:0;line-height:1.55}
+  .codewrap .lang{position:absolute;top:8px;right:44px;font-size:11px;color:var(--code-dim);letter-spacing:.08em;text-transform:uppercase}
+  .copybtn{position:absolute;top:7px;right:8px;background:#1e293b;color:#aebbd6;border:1px solid #33415c;border-radius:7px;font-size:11.5px;padding:3px 9px;cursor:pointer;opacity:.85}
+  .copybtn:hover{opacity:1;color:#fff}
+  .fn{color:#e6e9ff}
+  .cm{color:#7e93b8;font-style:italic}
+  .kw{color:#93c5fd}
+  .st{color:#a5e2b5}
+  .out{color:#8fe3c0}
+
+  /* ---------- steps ---------- */
+  .step{display:grid;grid-template-columns:44px 1fr;gap:14px;margin:20px 0;padding:16px 18px;background:#fbfcff;border:1px solid var(--line);border-radius:13px}
+  .step .n{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:16px;margin-top:2px}
+  .step h4{margin:2px 0 6px;font-size:16.5px}
+  .step p{margin:6px 0}
+
+  /* ---------- misc ---------- */
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:16px 0}
+  .fact{background:#fbfcff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px 15px;font-size:14.5px}
+  .fact b{display:block;font-size:15px;margin-bottom:3px}
+  .pathcard{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:#fbfcff}
+  .pathcard h3{margin-top:0}
+  .kbd{font-family:var(--mono);font-size:.85em;border:1px solid #c9d0e0;border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:#fff}
+  footer{max-width:1080px;margin:0 auto 60px;padding:0 22px;color:var(--muted);font-size:13.5px;text-align:center}
+  #totop{position:fixed;right:22px;bottom:22px;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:9px 13px;cursor:pointer;font-size:14px;box-shadow:0 4px 14px rgba(79,70,229,.35);opacity:0;pointer-events:none;transition:opacity .25s}
+  #totop.show{opacity:1;pointer-events:auto}
+
+  @media (max-width:960px){
+    .layout{grid-template-columns:1fr}
+    nav.toc{position:static;max-height:none;order:2}
+    section.card{padding:22px 18px}
+  }
+  @media print{
+    body{background:#fff;font-size:12px}
+    nav.toc,#totop,.copybtn{display:none}
+    .layout{display:block;max-width:none;padding:0}
+    section.card{border:none;padding:10px 0;page-break-inside:avoid}
+    .hero{background:#171f4d !important;-webkit-print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-inner">
+    <h1>Building &amp; Deploying Midnight Contracts</h1>
+    <p class="sub">A step-by-step developer report on Cardano&rsquo;s zero-knowledge partner chain: writing Compact contracts, running the toolchain, deploying to&nbsp;testnet and mainnet, and driving it all from a web frontend.</p>
+    <div class="meta">
+      <span class="chip">Research date: 2026-09-16</span>
+      <span class="chip">4 parallel research agents + independent GLM-5.3 audit</span>
+      <span class="chip">Mainnet: LIVE since 2026-03-30</span>
+      <span class="chip">Toolchain (mainnet): Compact 0.31.x</span>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+
+<nav class="toc" aria-label="Table of contents">
+  <h4>Contents</h4>
+  <a href="#s-exec">1 · Executive summary</a>
+  <a href="#s-what">2 · What is Midnight?</a>
+  <a href="#s-cardano">3 · Midnight &amp; Cardano</a>
+  <a href="#s-tokens">4 · NIGHT &amp; DUST</a>
+  <a href="#s-networks">5 · Networks &amp; endpoints</a>
+  <a href="#s-versions">6 · Toolchain &amp; versions</a>
+  <a href="#s-prereq">7 · Prerequisites &amp; setup</a>
+  <a href="#s-compact">8 · Compact language 101</a>
+  <a href="#s-build">9 · Compiling contracts</a>
+  <a href="#s-test">10 · Testing contracts</a>
+  <a href="#s-deploy">11 · Deploying contracts</a>
+  <a href="#s-infra">12 · Running infrastructure</a>
+  <a href="#s-fw-wallet">13 · Frontend: wallet connection</a>
+  <a href="#s-fw-wire">14 · Frontend: SDK wiring</a>
+  <a href="#s-readstate">15 · Reading state w/o wallet</a>
+  <a href="#s-path-a">16 · Walkthrough A — local</a>
+  <a href="#s-path-b">17 · Walkthrough B — browser dApp</a>
+  <a href="#s-path-c">18 · Walkthrough C — mainnet</a>
+  <a href="#s-trouble">19 · Troubleshooting cookbook</a>
+  <a href="#s-security">20 · Security &amp; private state</a>
+  <a href="#s-outdated">21 · Outdated info to ignore</a>
+  <a href="#s-sources">22 · Sources &amp; methodology</a>
+</nav>
+
+<main>
+
+<!-- ============================================================ 1 -->
+<section class="card" id="s-exec">
+  <h2><span class="sn">1</span>Executive summary</h2>
+  <p class="lede">If you read only this section: Midnight is live on mainnet, the modern stack is <b>Compact + <code>create-mn-app</code> + midnight-js v4 + the Lace wallet + a local proof server</b>, and you should develop on <code>undeployed</code> (local) → <code>preprod</code> → <code>mainnet</code>.</p>
+
+  <div class="grid2">
+    <div class="fact"><b>What it is</b>A data-protection blockchain: a proof-of-stake L1 running as Cardano&rsquo;s first <i>partner chain</i>. Smart contracts keep a public state <i>and</i> a per-user private state; users submit ~128-byte zk-SNARK proofs instead of raw data.</div>
+    <div class="fact"><b>Language</b>Contracts are written in <b>Compact</b>, a TypeScript-inspired DSL that compiles to ZK circuits plus TypeScript/JavaScript artifacts. Being standardized through LF Decentralized Trust (project &ldquo;Minokawa&rdquo;).</div>
+    <div class="fact"><b>Fees</b>All fees are paid in <b>DUST</b> — a non-transferable, expiring resource generated by holding registered NIGHT (cap ≈ 5 DUST per NIGHT). Users never &ldquo;spend&rdquo; their NIGHT by paying fees.</div>
+    <div class="fact"><b>Status (Sept 2026)</b>Mainnet live since 2026-03-30 (federated, &ldquo;Kūkolu&rdquo; phase). Old testnet-02 and the <code>enable()</code> wallet API are retired. dApp connector is v4 (draft CAIP-372).</div>
+  </div>
+
+  <h3>The three walks in this report</h3>
+  <div class="grid2">
+    <div class="pathcard"><h3>🅰 First contract, locally</h3><p>Scaffold with <code>npx create-mn-app</code>, boot a bundled local devnet (node + indexer + proof server in Docker), compile and deploy a hello-world in ~15 minutes. <a href="#s-path-a">Go →</a></p></div>
+    <div class="pathcard"><h3>🅱 Browser dApp on preprod</h3><p>The full stack: contract + React/Vite UI, Lace wallet, local proof server, preprod faucet. Post to a bulletin board from your browser. <a href="#s-path-b">Go →</a></p></div>
+    <div class="pathcard"><h3>🅲 Production on mainnet</h3><p>Funding via cNIGHT + the cNgD DApp, DUST generation wait, network config, upgradability decisions, and a launch checklist. <a href="#s-path-c">Go →</a></p></div>
+    <div class="pathcard"><h3>⚠️ One thing to plan for</h3><p>A <b>ledger 8 → 9 hard fork</b> is rolling out (Node 2.1.0 line). Contracts compiled with today&rsquo;s mainnet toolchain (0.31.x) will need recompilation with 0.34.x when it lands — and redeploying means a <i>new contract address</i>. <a href="#s-versions">Details →</a></p></div>
+  </div>
+
+  <div class="box note"><span class="bt">How to read this report</span>Everything reflects sources fetched <b>2026-09-16</b>. Claims that could not be fully verified carry a <span class="badge flag">flagged</span> mark and are listed in §22. A large body of 2024–2025 tutorials on the internet is now <i>wrong</i> — §21 lists the retired names and APIs so you don&rsquo;t chase ghosts.</div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="card" id="s-what">
+  <h2><span class="sn">2</span>What is Midnight?</h2>
+  <p class="lede">A blockchain designed so that <i>using</i> data on-chain doesn&rsquo;t mean <i>publishing</i> it.</p>
+
+  <p>Midnight is developed out of <b>IOG</b> (Input Output Global, the company behind Cardano) and stewarded by the <b>Midnight Foundation</b>. It targets regulated industries — healthcare, finance, government — where GDPR/CCPA/HIPAA-class rules make fully transparent chains unusable. The current official framing is <i>protecting user, commercial, and transaction metadata</i> (&ldquo;rational privacy&rdquo;).</p>
+
+  <h3>The dual-state model</h3>
+  <p>Every Midnight contract has two kinds of state:</p>
+  <ul>
+    <li><b>Public (ledger) state</b> — stored on-chain, visible to everyone: contract code, proofs, and anything the contract explicitly publishes with <code>disclose()</code>.</li>
+    <li><b>Private state</b> — encrypted data held <i>locally by each user</i> (in the wallet / dApp&rsquo;s private-state store), never posted on-chain.</li>
+  </ul>
+  <p>Users compute over their private data <i>locally</i>, and the network verifies a <b>zero-knowledge proof</b> (~128 bytes, millisecond verification) that the computation was honest. The chain learns <i>that</i> something valid happened — never <i>what</i> the private inputs were.</p>
+
+  <h3>What makes it &ldquo;programmable privacy&rdquo;</h3>
+  <ul>
+    <li><b>Selective disclosure</b> — a contract decides per-value whether data is public or confidential. Disclosure is a compiler-enforced operation (<code>disclose()</code>), not a social convention.</li>
+    <li><b>Witnesses</b> — contracts declare typed holes (<code>witness</code>) that the user&rsquo;s TypeScript code fills with private data at proving time. The chain only sees the proof.</li>
+    <li>Announced at Consensus HK 2026: three disclosure views — <b>public / auditor / &ldquo;god&rdquo;</b> — for compliance scenarios <i>(source: CoinDesk, Feb 2026; see §22)</i>.</li>
+  </ul>
+
+  <div class="box note"><span class="bt">The ZK engine under the hood</span>Midnight uses <b>PLONK with KZG commitments over BLS12-381</b> (with JubJub for the shielded &ldquo;Zswap&rdquo; transaction system), implemented in <a href="https://github.com/midnightntwrk/midnight-zk">midnight-zk</a> (forked from halo2 v0.3.0, now standalone) with a multi-party trusted setup. Docs cite the Kachina framework as the design basis. Older articles mentioning a scheme called &ldquo;Zebra&rdquo; or BBS+ signatures could not be verified in any current official source — treat them as outdated.</div>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="card" id="s-cardano">
+  <h2><span class="sn">3</span>Midnight &amp; Cardano — how they fit together</h2>
+  <p class="lede">Midnight inherits security from Cardano without risking Cardano: a &ldquo;partner chain&rdquo;, not a sidechain in the 2017 sense.</p>
+
+  <ul>
+    <li><b>Firewall property.</b> Midnight is designed so that its failure cannot endanger Cardano (docs: <i>sidechains &amp; partner chains</i>). Cardano&rsquo;s security anchors Midnight; a Midnight bug stays on Midnight.</li>
+    <li><b>Cardano SPOs produce Midnight blocks.</b> The node is built on Polkadot SDK/Substrate primitives — <b>AURA</b> for block production, <b>GRANDPA</b> for provable finality — with a validator-selection function that uses <i>stake delegated by Cardano Stake Pool Operators</i>. Over 180 SPOs ran validators during the testnet era; mainnet SPO onboarding begins in the upcoming &ldquo;Mōhalu&rdquo; phase.</li>
+    <li><b>cNIGHT.</b> The NIGHT token launched (2025-12-04) as a <b>Cardano native asset</b>. Most NIGHT lives on Cardano; a mainchain-follower pallet (<code>pallet_cnight_observation</code>) watches cNIGHT UTXOs and mirrors them 1:1 into DUST generation on Midnight. You &ldquo;bring&rdquo; your NIGHT to Midnight by <i>registering</i>, not by bridging and leaving it (§4, §18).</li>
+    <li><b>Bridges.</b> There is no official &ldquo;Minotaur bridge&rdquo; (Minotaur is an IOG research protocol). Third-party bridges exist — Wanchain (Cardano↔Midnight) and VIA Labs messaging.</li>
+  </ul>
+
+  <div class="box note"><span class="bt">Who runs what</span><b>IOG</b> — origin &amp; architecture. <b>Shielded Technologies</b> (Eran Barak) — core engineering. <b>Midnight Foundation</b> (President Fahmi Syed) — stewardship, distribution, ecosystem. Governance trending toward NIGHT holders via MIPs (Midnight Improvement Proposals); network is currently federated with phased decentralization (Hilo → Kūkolu → Mōhalu → Hua).</div>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="card" id="s-tokens">
+  <h2><span class="sn">4</span>NIGHT &amp; DUST — the two-token model</h2>
+  <p class="lede">NIGHT is the asset; DUST is the fuel. Understanding this split is mandatory before your first transaction.</p>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th></th><th>NIGHT</th><th>DUST</th></tr></thead>
+      <tbody>
+        <tr><td><b>Nature</b></td><td>Transferable token, shielded + unshielded forms</td><td>Not a token — a <b>non-transferable, expiring resource</b></td></tr>
+        <tr><td><b>Role</b></td><td>Value, staking, <b>governance</b></td><td>Pays <b>all transaction fees</b> (proof verification, block space)</td></tr>
+        <tr><td><b>Supply</b></td><td>Fixed 24 billion</td><td>Generated from registered NIGHT: linearly up to <b>≈5 DUST per NIGHT in ~7 days</b>, then decays when the backing NIGHT is spent</td></tr>
+        <tr><td><b>Units</b></td><td>1 NIGHT = 10<sup>6</sup> <b>Stars</b></td><td>1 DUST = 10<sup>15</sup> <b>Specks</b> <span class="badge flag">ledger-verified</span></td></tr>
+        <tr><td><b>Where it lives</b></td><td>Mostly on <b>Cardano</b> as native asset &ldquo;cNIGHT&rdquo;</td><td>Only on Midnight, attached to your shielded wallet</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>The metaphor the docs use: <b>NIGHT is the solar panel, DUST is the electricity.</b> Registering NIGHT for DUST generation does <i>not</i> spend it. DUST registration is what makes a wallet able to transact — a wallet with NIGHT but no DUST registration will fail with error <code>BalanceCheckOverspend</code> (code 138) when it tries to pay a fee (§19).</p>
+
+  <h3>Getting DUST, in practice</h3>
+  <ul>
+    <li><b>Testnet (free):</b> preview/preprod faucets hand out tNIGHT; wallets register it for tDUST. Locally, the devnet pre-funds you and DUST is ready in ~5 minutes.</li>
+    <li><b>Mainnet:</b> acquire cNIGHT, then register your Cardano reward address + Midnight DUST key in the <a href="https://midnight-dust-mainnet.nethermind.io/">cNgD DApp</a>. Registration reaches Midnight in <b>~12 hours</b> <span class="badge flag">commonly cited; unverified</span>. Plan a day, not a minute.</li>
+    <li><b>Gasless UX for your users:</b> two official patterns — <b>DUST sponsorship</b> (your backend pays fees via <code>payFees</code>/`addDustFeesAndFinalize`; reference dApp <code>example-private-party</code>) and the <b>DUST Capacity Exchange</b> by Sundae Labs (users of supported dApps settle fees in USDM).</li>
+  </ul>
+
+  <div class="box warn"><span class="bt">Fee semantics worth knowing before you launch</span>Fees are collected in the <b>guaranteed phase</b> of a transaction — if the fallible phase fails, the fee is still consumed. Block time is <b>6 s</b>; finality is GRANDPA (provably irreversible). Limits: 1 MiB max tx, multi-dimensional block budget (200 KB broadcast / 50 KB persistent writes / 1 MB churned / 1 s read + 1 s compute), per-account throttle of 10 MB tx-data per rolling ~day.</div>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="card" id="s-networks">
+  <h2><span class="sn">5</span>Networks &amp; endpoints</h2>
+  <p class="lede">The testnet-01/-02/-03/-04 era is over. Today there are exactly four environments, and all main indexer/RPC endpoints below were probed live on 2026-09-16.</p>
+
+  <div class="box warn"><span class="bt">Renaming alert</span>Per the official transition blog (Feb 2026): <b>testnet-02 was retired on 2026-02-28</b> and replaced by Cardano-style <b>Preview / Preprod / Mainnet</b>. Every tutorial still pointing at <code>testnet-02.midnight.network</code> is dead weight. Network IDs in code are the lowercase strings <code>'undeployed' | 'preview' | 'preprod' | 'mainnet'</code> (documented convention — the type is a plain string in midnight-js v4.1.1, so typos compile and fail at runtime).</div>
+
+  <div class="tbl wide">
+    <table>
+      <thead><tr><th>Environment</th><th>Network ID</th><th>Indexer GraphQL (HTTP · WS)</th><th>Node RPC</th><th>Funding</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>Local devnet</b></td><td><code>undeployed</code></td>
+          <td><code>http://localhost:8088/api/v4/graphql</code><br><code>…/api/v4/graphql/ws</code></td>
+          <td><code>http://localhost:9944</code></td>
+          <td>Pre-funded by devnet tooling (50k tNIGHT/transfer)</td>
+          <td><span class="badge live">active</span></td>
+        </tr>
+        <tr>
+          <td><b>Preview</b> (early testing)</td><td><code>preview</code></td>
+          <td><code>https://indexer.preview.midnight.network/api/v4/graphql</code><br><code>wss://…/api/v4/graphql/ws</code></td>
+          <td><code>https://rpc.preview.midnight.network</code></td>
+          <td>Faucet: <a href="https://midnight-tmnight-preview.nethermind.dev/">midnight-tmnight-preview.nethermind.dev</a> <span class="badge flag">responded 200</span></td>
+          <td><span class="badge live">active</span></td>
+        </tr>
+        <tr>
+          <td><b>Preprod</b> (final testing)</td><td><code>preprod</code></td>
+          <td><code>https://indexer.preprod.midnight.network/api/v4/graphql</code><br><code>wss://…/api/v4/graphql/ws</code></td>
+          <td><code>https://rpc.preprod.midnight.network</code></td>
+          <td>Faucet: <a href="https://midnight-tmnight-preprod.nethermind.dev/">midnight-tmnight-preprod.nethermind.dev</a> <span class="badge flag">503 during audit — may be intermittently down</span></td>
+          <td><span class="badge live">active</span></td>
+        </tr>
+        <tr>
+          <td><b>Mainnet</b></td><td><code>mainnet</code></td>
+          <td><code>https://indexer.mainnet.midnight.network/api/v4/graphql</code><br><code>wss://…/api/v4/graphql/ws</code></td>
+          <td><code>https://rpc.mainnet.midnight.network</code></td>
+          <td>No faucet — fund via cNIGHT + <a href="https://midnight-dust-mainnet.nethermind.io/">cNgD DApp</a></td>
+          <td><span class="badge live">live</span> since 2026-03-30</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <ul>
+    <li><b>Explorers</b> (all reachable during the audit): <a href="https://midnightexplorer.com">midnightexplorer.com</a> (+ preview./preprod. subdomains), Subscan at <a href="https://midnight.subscan.io">midnight.subscan.io</a>, and 1AM&rsquo;s explorer for preview.</li>
+    <li><b>Status page:</b> network.midnight.network. Discord: <a href="https://discord.gg/midnightnetwork">discord.gg/midnightnetwork</a>.</li>
+    <li><b>Casing quirk</b> <span class="badge flag">flagged</span>: dApp code uses <code>'preprod'</code>, but the CLI connector expects <code>'PreProd'</code>-style casing — normalize via <code>getConnectionStatus().networkId</code> (community wallet docs).</li>
+  </ul>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="card" id="s-versions">
+  <h2><span class="sn">6</span>Toolchain &amp; versions — and the coming hard fork</h2>
+  <p class="lede">Versions move fast here. This is the matrix as published on 2026-09-16, plus one strategic warning every deployer should read.</p>
+
+  <div class="tbl wide">
+    <table>
+      <thead><tr><th>Component</th><th>Preview</th><th>Preprod</th><th>Mainnet</th><th>npm / Docker artifact</th></tr></thead>
+      <tbody>
+        <tr><td><b>Midnight Node</b></td><td colspan="3">1.0.2 line (matrix, Sept 2026); Node <b>2.1.0</b> (beta.1 → rc.1, Aug–Sep 2026) released to Preprod/Mainnet for the ledger 8→9 hard fork</td><td><code>midnightntwrk/midnight-node-docker</code></td></tr>
+        <tr><td><b>Ledger</b></td><td colspan="3"><b>8.0</b> live; ledger 9 enacting via hard-fork migration</td><td><code>@midnight-ntwrk/ledger-v8</code> (npm latest 8.1.2)</td></tr>
+        <tr><td><b>Compact devtool / toolchain</b></td><td colspan="3">devtool 0.5.2 · toolchain <b>0.31.1</b> for mainnet deploys · <b>0.34.0</b> (language 0.26.0) latest, targets ledger 9</td><td>installer (§9) — not on npm</td></tr>
+        <tr><td><b>Compact runtime / Compact JS / on-chain runtime</b></td><td colspan="3">0.16.0 / 2.5.x / 3.x (matrix snapshot; npm latest 2.5.3 &amp; 3.1.1)</td><td><code>@midnight-ntwrk/compact-runtime</code> 0.19.0, <code>compact-js</code> 2.5.3, <code>onchain-runtime-v3</code></td></tr>
+        <tr><td><b>Wallet SDK / Midnight.js / testkit</b></td><td colspan="3"><b>1.1.0</b> stable wallet-sdk (the 1.2.0 seen in example repos is a canary-line pin) / <b>4.1.1</b> / 4.1.1</td><td><code>@midnight-ntwrk/wallet-sdk</code>, <code>@midnight-ntwrk/midnight-js-*</code>, <code>@midnight-ntwrk/testkit-js</code></td></tr>
+        <tr><td><b>DApp Connector API</b></td><td colspan="3"><b>4.0.1</b> (17 Feb 2026) — <span class="badge draft">draft CAIP-372</span></td><td><code>@midnight-ntwrk/dapp-connector-api</code></td></tr>
+        <tr><td><b>Indexer</b></td><td>4.3.5</td><td>4.3.3-hotfix</td><td>4.3.3-hotfix</td><td>GraphQL <b>API v4</b>; repo <code>midnightntwrk/midnight-indexer</code></td></tr>
+        <tr><td><b>Proof server</b></td><td colspan="3"><b>8.1.0</b> stable (bboard example still pins 8.0.3 — repo lags docs)</td><td><code>midnightntwrk/proof-server</code>, port 6300</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:13px;color:var(--muted)">Matrix values are the official &ldquo;latest tested&rdquo; snapshot retrieved 2026-09-16; npm figures are registry-latest the same day. The live matrix page rate-limited the audit agent — treat exact node patch digits (1.0.2 vs the blog&rsquo;s &ldquo;1.0.3&rdquo;) with mild caution and always re-check <a href="https://docs.midnight.network/relnotes/support-matrix">docs.midnight.network/relnotes/support-matrix</a> before pinning.</p>
+
+  <div class="box danger"><span class="bt">Plan for the ledger 8 → 9 hard fork</span>The Aug 2026 &ldquo;State of the Network&rdquo; blog and the compactc v0.34.0 release notes confirm: Node 2.1.0 raises spec_version and enacts <b>ledger 9 via an on-chain multi-block migration</b>. Compact 0.34.x targets ledger 9; today&rsquo;s mainnet-safe toolchain is <b>0.31.x</b>. When the fork lands, contracts must be <b>recompiled</b> (new proving/verifier keys and ZKIR) and typically <b>redeployed — which means a new contract address</b>, plus shipping the rebuilt <code>keys/</code> + <code>zkir/</code> assets to your frontend. Pin exact versions (no <code>^</code>/<code>~</code>), watch the release notes, and budget a migration release.</div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="card" id="s-prereq">
+  <h2><span class="sn">7</span>Prerequisites &amp; environment setup</h2>
+  <p class="lede">Five tools cover every walkthrough in this report. Nothing else is exotic.</p>
+
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Tool</th><th>Version</th><th>Why</th><th>Get it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Node.js</b></td><td>≥ 22 (create-mn-app) · ≥ 24.11.1 for the bboard example</td><td>All JS/TS tooling, tests, UI build</td><td>nodejs.org or your package manager</td></tr>
+        <tr><td><b>Docker + Compose v2</b></td><td>recent stable</td><td>Proof server, local devnet (node + indexer), partner-chain node stacks</td><td>docker.com</td></tr>
+        <tr><td><b>Compact installer</b></td><td>devtool 0.5.x</td><td>Installs/updates the <code>compactc</code> compiler toolchains</td><td>curl one-liner in §9</td></tr>
+        <tr><td><b>Lace (or another v4 wallet)</b></td><td>connector API 4.x</td><td>Browser wallet for dApp walkthrough B/C; handles DUST registration &amp; fee payment</td><td><a href="https://www.lace.io/midnight">lace.io/midnight</a> (Chrome/Edge)</td></tr>
+        <tr><td><b>yarn or npm</b></td><td>yarn 1.x used in examples; npm works</td><td>Package management; examples use workspaces</td><td>ships with Node</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box warn"><span class="bt">Windows users</span>The Compact compiler ships prebuilt binaries for <b>Linux (musl) and macOS</b>; the proof server and devnet are Linux Docker containers. On Windows, run all shell commands inside <b>WSL2</b> (Ubuntu) and point Docker Desktop at the WSL2 backend. The browser-side walkthroughs (B/C) work on any OS — only the compiler/proof-server side needs WSL.</div>
+
+  <div class="box note"><span class="bt">Hardware sanity check</span>The local devnet runs node + indexer + proof server side by side. Official docs publish no minimum specs <span class="badge flag">unverified</span>; community experience puts a comfortable floor around <b>8 GB RAM free for Docker</b> and ~20 GB disk. The proof server downloads its SRS (~structured reference string) from <code>srs.midnight.network</code> on first run — a few GB, cached afterwards.</div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="card" id="s-compact">
+  <h2><span class="sn">8</span>Compact language 101</h2>
+  <p class="lede">Compact looks like TypeScript because it is meant to feel like TypeScript. The mental model: a <b>ledger</b> block (public state), a <b>constructor</b>, <b>circuits</b> (entry points), and <b>witnesses</b> (typed holes your app fills with private data).</p>
+
+  <h3>The moving parts</h3>
+  <ul>
+    <li><code>pragma language_version 0.23;</code> — mandatory version gate at the top of every file.</li>
+    <li><b><code>ledger</code> section</b> — public on-chain state. Container types: <code>Cell&lt;T&gt;</code> (bare assignment), <code>Counter</code>, <code>Set&lt;T&gt;</code>, <code>Map&lt;K,T&gt;</code>, <code>List&lt;T&gt;</code>, <code>MerkleTree&lt;n,T&gt;</code>, <code>HistoricMerkleTree&lt;n,T&gt;</code>; <code>sealed ledger</code> = writable only by the constructor.</li>
+    <li><b><code>constructor</code></b> — at most one; initializes state right after deployment; return type is always <code>[]</code>.</li>
+    <li><b><code>export circuit</code></b> — a transaction entry point. Circuits have compile-time-fixed computational bounds (no unbounded loops). Circuits touching the ledger / witnesses / emissions are <i>impure</i>; a <code>pure</code> modifier makes the compiler enforce purity and exposes the circuit in generated <code>pureCircuits</code>.</li>
+    <li><b><code>witness</code></b> — a body-less callback implemented in your dApp&rsquo;s TypeScript. This is the only door for private user data. Docs warn: treat witness results as <i>untrusted input</i>.</li>
+    <li><b>Privacy rule:</b> everything that is not a ledger field and not an argument/return of a ledger operation is confidential. Making something public requires <b><code>disclose()</code></b> — the compiler errors otherwise. Commitment helpers come from <code>CompactStandardLibrary</code>: <code>persistentHash/persistentCommit</code> (Bytes&lt;32&gt;), <code>transientHash/transientCommit</code> (Field).</li>
+    <li>Also available: <code>enum</code>, <code>struct</code>, <code>Opaque&lt;"string" | "Uint8Array"&gt;</code>, <code>Maybe&lt;T&gt;</code>, modules, generics. The 2024-era <code>new_commitment</code> syntax no longer exists.</li>
+  </ul>
+
+  <h3>Smallest useful contract — a counter</h3>
+  <div class="codewrap"><span class="lang">compact</span><button class="copybtn">copy</button><pre><code><span class="kw">pragma</span> language_version 0.20;
+<span class="kw">import</span> CompactStandardLibrary;
+
+<span class="cm">// public on-chain state: a Counter with .increment()/.decrement()</span>
+<span class="kw">export ledger</span> round: Counter;
+
+<span class="cm">// transaction entry point</span>
+<span class="kw">export circuit</span> increment(): [] {
+  round.increment(1);
+}</code></pre></div>
+
+  <h3>Hello-world with disclosure</h3>
+  <div class="codewrap"><span class="lang">compact</span><button class="copybtn">copy</button><pre><code><span class="kw">pragma</span> language_version 0.23;
+<span class="kw">import</span> CompactStandardLibrary;
+
+<span class="kw">export ledger</span> message: Opaque&lt;<span class="st">"string"</span>&gt;;
+
+<span class="kw">export circuit</span> storeMessage(newMessage: Opaque&lt;<span class="st">"string"</span>&gt;): [] {
+  message = <span class="fn">disclose</span>(newMessage);  <span class="cm">// explicit: this value becomes public</span>
+}</code></pre></div>
+
+  <h3>Real-world shape — the bboard bulletin board (excerpt)</h3>
+  <p>This is the contract behind the official browser-dApp example: it publishes a message and tracks its owner via a <i>commitment</i> derived from a secret key held by the poster — ownership is provable without revealing the key.</p>
+  <div class="codewrap"><span class="lang">compact</span><button class="copybtn">copy</button><pre><code><span class="kw">pragma</span> language_version 0.23;
+<span class="kw">import</span> CompactStandardLibrary;
+
+<span class="kw">export enum</span> State { VACANT, OCCUPIED }
+
+<span class="kw">export ledger</span> state: State;
+<span class="kw">export ledger</span> message: Maybe&lt;Opaque&lt;<span class="st">"string"</span>&gt;&gt;;
+<span class="kw">export ledger</span> sequence: Counter;
+<span class="kw">export ledger</span> owner: Bytes&lt;32&gt;;
+
+<span class="kw">constructor</span>() {
+  state = State.VACANT;
+  message = none&lt;Opaque&lt;<span class="st">"string"</span>&gt;&gt;();
+  sequence.increment(1);
+}
+
+<span class="kw">witness</span> localSecretKey(): Bytes&lt;32&gt;;   <span class="cm">// filled by the dApp in TypeScript</span>
+
+<span class="kw">export circuit</span> post(newMessage: Opaque&lt;<span class="st">"string"</span>&gt;): [] {
+  <span class="kw">assert</span>(state == State.VACANT, <span class="st">"Attempted to post to an occupied board"</span>);
+  owner = <span class="fn">disclose</span>(<span class="fn">publicKey</span>(<span class="fn">localSecretKey</span>(), sequence <span class="kw">as</span> Field <span class="kw">as</span> Bytes&lt;32&gt;));
+  message = <span class="fn">disclose</span>(some&lt;Opaque&lt;<span class="st">"string"</span>&gt;&gt;(newMessage));
+  state = State.OCCUPIED;
+}
+
+<span class="kw">export circuit</span> takeDown(): Opaque&lt;<span class="st">"string"</span>&gt; {
+  <span class="kw">assert</span>(state == State.OCCUPIED, <span class="st">"Attempted to take down post from an empty board"</span>);
+  <span class="kw">assert</span>(owner == <span class="fn">publicKey</span>(<span class="fn">localSecretKey</span>(), sequence <span class="kw">as</span> Field <span class="kw">as</span> Bytes&lt;32&gt;), <span class="st">"Only the owner can take down"</span>);
+  <span class="kw">const</span> formerMsg = message.value;
+  state = State.VACANT;
+  sequence.increment(1);
+  message = none&lt;Opaque&lt;<span class="st">"string"</span>&gt;&gt;();
+  <span class="kw">return</span> formerMsg;
+}
+
+<span class="kw">export circuit</span> publicKey(sk: Bytes&lt;32&gt;, sequence: Bytes&lt;32&gt;): Bytes&lt;32&gt; {
+  <span class="kw">return</span> <span class="fn">persistentHash</span>&lt;Vector&lt;3, Bytes&lt;32&gt;&gt;&gt;([<span class="fn">pad</span>(32, <span class="st">"bboard:pk:"</span>), sequence, sk]);
+}</code></pre></div>
+  <p style="font-size:13px;color:var(--muted)">Verbatim from <a href="https://github.com/midnightntwrk/example-bboard">midnightntwrk/example-bboard</a>, <code>contract/src/bboard.compact</code> (assert message text lightly truncated in one place).</p>
+
+  <div class="box note"><span class="bt">Where do secrets live?</span>Note what the chain stores: <code>owner</code> is a <b>hash commitment</b> — not a key. The actual 32-byte secret stays in the user&rsquo;s dApp private state and is injected via the witness at proving time. That is the whole trick: public verifiability, private ownership.</div>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="card" id="s-build">
+  <h2><span class="sn">9</span>Compiling contracts — the build pipeline</h2>
+  <p class="lede">Compilation is fully local: parse → circuits → ZK intermediate representation → proving/verifier keys + TypeScript artifacts. No network, no proof server needed at this stage.</p>
+
+  <h3>Step 1 — install the compiler</h3>
+  <p>The compiler is <b>not on npm</b>. It ships as prebuilt native binaries (Linux/macOS; use WSL2 on Windows) via the <code>compact</code> devtool:</p>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code><span class="cm"># install the `compact` devtool into ~/.compact/bin</span>
+curl --proto '=https' --tlsv1.2 -LsSf \
+  https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
+
+<span class="cm"># install a toolchain (mainnet-safe as of Sept 2026; check §6 / release notes)</span>
+compact update 0.31.1
+compact --version</code></pre></div>
+  <p>Devtool subcommands: <code>check · update · format · fixup · list · clean · self · compile</code>. A VS Code extension ships as a manual VSIX from the <code>midnight-ntwrk/releases</code> GitHub pages.</p>
+
+  <h3>Step 2 — compile</h3>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>cd contracts
+compact compile hello-world.compact managed/hello-world
+<span class="out">Compiling 1 circuits:  circuit "storeMessage" (k=6, rows=26)</span></code></pre></div>
+
+  <h3>Step 3 — what comes out</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Artifact (under <code>managed/&lt;name&gt;/</code>)</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>contract/index.d.ts</code>, <code>contract/index.js</code>, <code>contract/index.js.map</code></td><td>The typed TypeScript/JS contract class your dApp imports</td></tr>
+        <tr><td><code>contract/contract-info.json</code></td><td>Circuit metadata, address/verifier info</td></tr>
+        <tr><td><code>zkir/&lt;circuit&gt;.zkir</code></td><td>ZK intermediate representation per exported circuit — needed at proving time</td></tr>
+        <tr><td><code>keys/&lt;circuit&gt;.prover</code> / <code>keys/&lt;circuit&gt;.verifier</code></td><td>Proving key (client) and verification key (network checks it on-chain)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Useful flags: <code>--skip-zk</code> (skip slow keygen while iterating on TypeScript output), <code>--sourceRoot</code>, <code>--compact-path</code>/<code>COMPACT_PATH</code> (include resolution — note <code>CompactStandardLibrary</code> is built into the compiler, not a file on disk).</p>
+
+  <div class="box warn"><span class="bt">Version-locked artifacts</span>The keys/ZKIR artifacts are only valid for the toolchain version that produced them and the ledger version the network runs. Changing toolchain versions ⇒ <b>delete <code>managed/</code> and recompile</b>, then redistribute the new <code>keys/</code>+<code>zkir/</code> to every frontend that proves (§19, §6). The standard scaffolds put compiled output under <code>contract/src/managed/&lt;name&gt;</code> or <code>contracts/managed/&lt;name&gt;</code>.</div>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="card" id="s-test">
+  <h2><span class="sn">10</span>Testing contracts — two levels</h2>
+  <p class="lede">Test circuits <b>off-chain in milliseconds</b> first; go on-chain only for end-to-end confidence.</p>
+
+  <h3>Level 1 — off-chain unit tests (no network, no Docker)</h3>
+  <p>Instantiate the compiled contract with your witnesses and drive impure circuits against a synthetic context (Jest or Vitest):</p>
+  <div class="codewrap"><span class="lang">typescript — Vitest</span><button class="copybtn">copy</button><pre><code><span class="kw">import</span> { describe, it, expect } <span class="kw">from</span> 'vitest';
+<span class="kw">import</span> { Contract } <span class="kw">from</span> '../managed/counter/contract/index.js';
+<span class="kw">import</span> { witnesses, type CounterPrivateState } <span class="kw">from</span> '../witnesses.js';
+
+describe(<span class="st">'counter circuit'</span>, () =&gt; {
+  it(<span class="st">'increments the public round'</span>, () =&gt; {
+    <span class="kw">const</span> contract = <span class="kw">new</span> Contract(witnesses);
+    <span class="kw">const</span> context = { privateState: { privateCounter: 0 } <span class="kw">as</span> CounterPrivateState, ledgerState: { round: 0n } };
+    <span class="kw">const</span> result = contract.impureCircuits.increment(context);
+    expect(result.newLedgerState.round).toBe(1n);
+  });
+});</code></pre></div>
+
+  <h3>Level 2 — end-to-end on a network</h3>
+  <p>The official examples use <b>Vitest 4</b> + <code>@midnight-ntwrk/testkit-js</code>, with an env var choosing the target:</p>
+  <div class="codewrap"><span class="lang">json — package.json (example-hello-world)</span><button class="copybtn">copy</button><pre><code>{
+  <span class="st">"scripts"</span>: {
+    <span class="st">"env:up"</span>:      <span class="st">"docker compose up -d --wait"</span>,
+    <span class="st">"test"</span>:        <span class="st">"NODE_OPTIONS='--experimental-vm-modules' vitest run"</span>,
+    <span class="st">"test:local"</span>:  <span class="st">"MIDNIGHT_NETWORK=local yarn test"</span>,
+    <span class="st">"test:e2e"</span>:    <span class="st">"… same harness against preview/preprod …"</span>
+  }
+}</code></pre></div>
+  <p>The harness boots (or targets) a devnet, funds a test wallet (<code>waitForFunds</code>), deploys the contract, calls a circuit, and asserts ledger state through the indexer. Expect roughly 15–20 s per test on a local devnet.</p>
+
+  <div class="box note"><span class="bt">Removed packages — don&rsquo;t copy old tutorials</span><code>@midnight-ntwrk/compact-js-runtime</code> and <code>@midnight-ntwrk/midnight-standalone-provider</code> (the 2024 in-memory testing path) are gone from npm. The replacements are <code>@midnight-ntwrk/compact-js</code> (off-chain TS execution) and <code>@midnight-ntwrk/testkit-js</code> (containerized environments).</div>
+</section>
+
+<!-- ============================================================ 11 -->
+<section class="card" id="s-deploy">
+  <h2><span class="sn">11</span>Deploying contracts — lifecycle &amp; mechanics</h2>
+  <p class="lede">One function call does it all: <code>deployContract()</code> proves the constructor, balances the fee, submits, and resolves only once the deployment is finalized on-chain.</p>
+
+  <h3>The six providers</h3>
+  <p>Every midnight-js operation is parameterized by a <code>MidnightProviders</code> record. &ldquo;Deploying&rdquo; is really &ldquo;assembling these six and calling deploy&rdquo;:</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Provider</th><th>Answers the question</th><th>Typical implementation (browser)</th></tr></thead>
+      <tbody>
+        <tr><td><code>privateStateProvider</code></td><td>Where do <i>my</i> encrypted per-contract secrets live?</td><td>in-memory (examples) or <code>level-private-state-provider</code> (localStorage)</td></tr>
+        <tr><td><code>publicDataProvider</code></td><td>What is the on-chain public state of contract X?</td><td><code>indexerPublicDataProvider(indexerUri, indexerWsUri)</code></td></tr>
+        <tr><td><code>zkConfigProvider</code></td><td>Where are the proving keys + ZKIR per circuit?</td><td><code>FetchZkConfigProvider(baseUrl)</code> serving your compiled <code>keys/</code>, <code>zkir/</code></td></tr>
+        <tr><td><code>proofProvider</code></td><td>Who generates the ZK proofs?</td><td><code>httpClientProofProvider(proofServerUri)</code> — or <code>dappConnectorProvingProvider</code> to let a capable wallet prove</td></tr>
+        <tr><td><code>walletProvider</code></td><td>Which keys pay / own, and who balances the fee?</td><td>bridged to the Lace/connector wallet (<code>balanceUnsealedTransaction</code>)</td></tr>
+        <tr><td><code>midnightProvider</code></td><td>Who submits the transaction?</td><td>wallet relay via <code>submitTransaction</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Deploy · join · call</h3>
+  <div class="codewrap"><span class="lang">typescript</span><button class="copybtn">copy</button><pre><code><span class="kw">import</span> { deployContract, findDeployedContract } <span class="kw">from</span> '@midnight-ntwrk/midnight-js-contracts';
+
+<span class="cm">// Deploy — runs constructor, proves it, pays fee, waits for finalization</span>
+<span class="kw">const</span> deployed = <span class="kw">await</span> deployContract(providers, {
+  compiledContract: CompiledBBoardContractContract,   <span class="cm">// the compiled class from managed/</span>
+  privateStateId: 'bboard',                           <span class="cm">// key under which YOUR private state is stored</span>
+  initialPrivateState: createBBoardPrivateState(utils.randomBytes(32)),
+});
+<span class="kw">const</span> address = deployed.deployTxData.public.contractAddress;  <span class="cm">// save this!</span>
+
+<span class="cm">// Join an existing contract (later sessions / other users)</span>
+<span class="kw">const</span> joined = <span class="kw">await</span> findDeployedContract(providers, {
+  contractAddress, compiledContract: CompiledBBoardContractContract,
+  privateStateId: 'bboard',
+  initialPrivateState: storedPrivateState, <span class="cm">// or fresh — must match the circuit's expectation</span>
+});
+
+<span class="cm">// Call a circuit: prove → wallet balances fee → wallet popup → submit</span>
+<span class="kw">const</span> txData = <span class="kw">await</span> deployed.callTx.post(<span class="st">'Hello, Midnight!'</span>);
+console.log(txData.txId, txData.blockHeight);</code></pre></div>
+
+  <h3>Upgradability is a deploy-time decision</h3>
+  <ul>
+    <li>Each contract carries a <b>maintenance authority</b>: a committee of public keys with a signature threshold. It can do exactly three things: <b>insert</b> a verifier key (for a new proof-system version), <b>remove</b> one (the network then rejects that circuit), or <b>replace/relinquish itself</b>.</li>
+    <li>Ledger defaults with no authority ⇒ empty committee ⇒ <b>permanently non-upgradable</b> contract.</li>
+    <li><code>deployContract</code> without an explicit <code>signingKey</code> installs a fresh <b>single-key authority stored in your private-state provider</b> — convenient, but make sure you understand where that key lives (§20).</li>
+    <li>There is <b>no deletion</b>. A contract can only be disabled circuit-by-circuit via <code>circuitMaintenanceTx</code>.</li>
+  </ul>
+
+  <div class="box note"><span class="bt">What a deployment costs</span>Fees are paid in DUST and collected even if the fallible phase of your call fails. A constructor deployment is one proved transaction like any other; on local devnet it&rsquo;s free (pre-funded), on preprod it burns testnet tDUST, on mainnet it burns real DUST generated from your NIGHT.</div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section class="card" id="s-infra">
+  <h2><span class="sn">12</span>Running infrastructure — devnet, nodes, indexer, CLI</h2>
+  <p class="lede">You rarely need all of this — but knowing what each piece does turns cryptic errors into five-second fixes.</p>
+
+  <div class="tbl wide">
+    <table>
+      <thead><tr><th>Component</th><th>What it does</th><th>How to run / artifact</th><th>Defaults</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>Proof server</b></td>
+          <td>Generates ZK proofs from witness data. Sees private inputs ⇒ run it <b>locally / trusted</b>.</td>
+          <td><code>docker run -p 6300:6300 midnightntwrk/proof-server:8.1.0 midnight-proof-server -v</code></td>
+          <td>port <b>6300</b>; first run downloads SRS from <code>srs.midnight.network</code></td>
+        </tr>
+        <tr>
+          <td><b>Local devnet</b></td>
+          <td>Node + indexer + proof server pre-wired for <code>undeployed</code>, with a genesis wallet and funding menu.</td>
+          <td><a href="https://github.com/midnightntwrk/midnight-local-dev">midnightntwrk/midnight-local-dev</a>: <code>npm install && npm start</code>; also bundled inside <code>create-mn-app</code> projects (<code>docker-compose.yml</code>)</td>
+          <td>node :9944 · indexer :8088 · proof :6300 · 50k tNIGHT/funding · reset: <code>npm run clean</code> · health: <code>npm run devnet:health</code></td>
+        </tr>
+        <tr>
+          <td><b>Node (public networks)</b></td>
+          <td>Full node for preview/preprod/mainnet; partner-chain mode adds a Cardano node + db-sync.</td>
+          <td><a href="https://github.com/midnightntwrk/midnight-node-docker">midnight-node-docker</a>: set <code>CFG_PRESET</code> in <code>.envrc</code>, <code>direnv allow</code>, <code>docker compose up -d</code> (add <code>-f compose-partner-chains.yml</code> for SPO/block-authoring mode)</td>
+          <td>P2P port <b>30333</b>; full nodes prune state &gt;256 blocks; &ldquo;0 peers&rdquo; ⇒ firewall/bootnodes; IPC errors ⇒ <code>rm ~/ipc/node.socket</code></td>
+        </tr>
+        <tr>
+          <td><b>Indexer</b></td>
+          <td>Reads the chain into GraphQL (public state + balances). The public endpoints (§5) are fine for most dApps.</td>
+          <td><a href="https://github.com/midnightntwrk/midnight-indexer">midnight-indexer</a> (Rust): <code>chain-indexer</code>, <code>indexer-api</code>, <code>wallet-indexer</code>, <code>spo-indexer</code>, <code>indexer-standalone</code> (single binary + SQLite); cloud mode: Postgres + NATS</td>
+          <td>API <b>v4</b> at <code>/api/v4/graphql</code>; env: <code>APP__APPLICATION__NETWORK_ID</code>, <code>APP__INFRA__NODE__URL</code>, <code>APP__INFRA__SECRET</code> (required); errors: 400/413/503 (§19)</td>
+        </tr>
+        <tr>
+          <td><b>Wallet CLI <span class="badge new">community</span></b></td>
+          <td>Scriptable wallet: keys, transfers, DUST, headless dApp connector + MCP server for AI agents.</td>
+          <td><code>npm i -g midnight-wallet-cli</code> → <code>midnight wallet generate alice</code>, <code>midnight dust register</code>, <code>midnight transfer …</code>, <code>midnight serve --network preview</code>, <code>midnight airdrop 1000 &lt;addr&gt;</code> (undeployed only)</td>
+          <td>keys in <code>~/.midnight</code> (BIP-39/44, Lace-compatible); serve exposes connector API on ws://localhost:9932</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box note"><span class="bt">When to self-host the indexer?</span>Three reasons: (1) you need <b>wallet-indexer viewing-key sessions</b> (e.g. building a wallet), (2) you need guaranteed throughput with no public rate ceilings, (3) you need SPO/committee data via Blockfrost. For a typical dApp frontend, the public indexer endpoints are the documented path.</div>
+
+  <div class="box warn"><span class="bt">Local devnet gotchas</span>Changing <code>MN_NODE_PORT</code> requires also updating <code>MN_NODE_URL</code>/<code>MN_NODE_WS</code>. &ldquo;Could not balance&rdquo; DUST errors in the first minutes are expected (DUST generation takes ~5 min; tooling retries up to 3 min). Funding an address NIGHT-only (mode 2) is <b>not enough to transact</b> — use the mnemonic-funding mode that also registers DUST.</div>
+</section>
+
+<!-- ============================================================ 13 -->
+<section class="card" id="s-fw-wallet">
+  <h2><span class="sn">13</span>Web frontend I — connecting the wallet</h2>
+  <p class="lede">The 2024 pattern <code>window.midnight.lace.enable()</code> is dead. The connector is now <b>v4, modeled on draft CAIP-372</b>: wallets inject an API object under <code>window.midnight</code>, and your app discovers them generically.</p>
+
+  <h3>Discover &amp; connect</h3>
+  <div class="codewrap"><span class="lang">typescript</span><button class="copybtn">copy</button><pre><code><span class="kw">import</span> type { InitialAPI } <span class="kw">from</span> '@midnight-ntwrk/dapp-connector-api';
+
+<span class="cm">// Every installed v4 wallet injects { rdns, name, icon, apiVersion, connect() }</span>
+<span class="kw">export const</span> listWallets = (): InitialAPI[] =&gt; {
+  <span class="kw">const</span> injected = window.midnight;
+  <span class="kw">return</span> injected ? Object.values(injected) : [];
+};
+
+<span class="cm">// ⚠️ Must be called synchronously inside a click handler,</span>
+<span class="cm">// or the browser blocks the wallet's authorization popup.</span>
+button.addEventListener(<span class="st">'click'</span>, <span class="kw">async</span> () =&gt; {
+  <span class="kw">const</span> wallet = listWallets().find(w =&gt; w.apiVersion.startsWith(<span class="st">'4'</span>));
+  <span class="kw">if</span> (!wallet) { showInstallHint(); <span class="kw">return</span>; }
+  <span class="kw">const</span> api = <span class="kw">await</span> wallet.connect(<span class="st">'preprod'</span>);      <span class="cm">// 'mainnet' | 'preview' | 'preprod' | 'undeployed'</span>
+  <span class="kw">const</span> { unshieldedAddress } = <span class="kw">await</span> api.getUnshieldedAddress();
+  <span class="kw">const</span> cfg = <span class="kw">await</span> api.getConfiguration();          <span class="cm">// wallet tells you its indexer + proof-server URIs</span>
+  <span class="kw">const</span> dust = <span class="kw">await</span> api.getDustBalance();           <span class="cm">// { balance, cap } — check before transacting!</span>
+});</code></pre></div>
+
+  <h3>The ConnectedAPI surface you&rsquo;ll actually use</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Method</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>getShieldedAddresses()</code></td><td>Shielded coin + encryption public keys — these feed <code>walletProvider</code> (§14)</td></tr>
+        <tr><td><code>getUnshieldedAddress()</code> / <code>getDustAddress()</code></td><td>Bech32m addresses for display &amp; funding</td></tr>
+        <tr><td><code>getDustBalance()</code></td><td><code>{ balance, cap }</code> — the pre-flight check for fee capability</td></tr>
+        <tr><td><code>balanceUnsealedTransaction(tx)</code></td><td><b>The contract-call workhorse</b>: wallet adds fee inputs, returns balanced tx (user approves in popup)</td></tr>
+        <tr><td><code>submitTransaction(tx)</code></td><td>Wallet relays to the network</td></tr>
+        <tr><td><code>makeTransfer(outputs, { payFees })</code></td><td>Plain NIGHT transfers; <code>payFees</code> enables sponsored-fee flows (v4.0.1+)</td></tr>
+        <tr><td><code>getProvingProvider(...)</code></td><td>Lets the <i>wallet</i> prove (1AM does in-browser WASM proving); <b>not offered by Lace</b></td></tr>
+        <tr><td><code>getConfiguration()</code></td><td>Wallet-provided service URIs: <code>indexerUri</code>, <code>indexerWsUri</code>, <code>proverServerUri</code></td></tr>
+        <tr><td><code>signData</code></td><td>Not available on Lace (feature-detect!)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box warn"><span class="bt">Wallet landscape (mid-2026)</span><b>Lace</b> is the reference extension (Chrome/Edge). <b>1AM</b> proves in-browser (Halo2 compiled to WASM) and is shielded-by-default. Ctrl/Gero/SubWallet/NuFi support parts of the API — <b>always feature-detect</b>. Mobile: 1AM beta, Kuira (Android SDK). No WalletConnect-style relay exists; the connector standard is draft CAIP-372 <span class="badge draft">draft</span>.</div>
+
+  <div class="box danger"><span class="bt">Popup-blocking — the #1 integration bug</span>Lace requires user activation for <code>connect()</code>. If you <code>await</code> anything before calling <code>connect()</code> inside the click handler, the popup silently fails. Poll for <code>window.midnight</code> injection <i>before</i> the click (the official examples use an rxjs <code>interval(100)</code> poll with timeouts), and refresh the page after the user installs the extension.</div>
+</section>
+
+<!-- ============================================================ 14 -->
+<section class="card" id="s-fw-wire">
+  <h2><span class="sn">14</span>Web frontend II — wiring the SDK</h2>
+  <p class="lede">Now connect §13&rsquo;s wallet to §11&rsquo;s six providers. This is the exact shape used by the official <code>example-bboard</code> React UI (adapted from <code>bboard-ui/src/contexts/BrowserDeployedBoardManager.ts</code>).</p>
+
+  <div class="codewrap"><span class="lang">typescript</span><button class="copybtn">copy</button><pre><code><span class="kw">import</span> { httpClientProofProvider } <span class="kw">from</span> '@midnight-ntwrk/midnight-js-http-client-proof-provider';
+<span class="kw">import</span> { indexerPublicDataProvider }  <span class="kw">from</span> '@midnight-ntwrk/midnight-js-indexer-public-data-provider';
+<span class="kw">import</span> { FetchZkConfigProvider }     <span class="kw">from</span> '@midnight-ntwrk/midnight-js-fetch-zk-config-provider';
+<span class="kw">import</span> { inMemoryPrivateStateProvider } <span class="kw">from</span> '@midnight-ntwrk/midnight-js-level-private-state-provider';
+
+<span class="kw">const</span> initializeProviders = <span class="kw">async</span> (networkId: NetworkId): Promise&lt;Providers&gt; =&gt; {
+  <span class="cm">// 1. find + connect the wallet (inside a click gesture! see §13)</span>
+  <span class="kw">const</span> connectedAPI = <span class="kw">await</span> connectToWallet(networkId);
+
+  <span class="cm">// 2. proving keys/ZKIR: your web server serves the compiled keys/ + zkir/ statically</span>
+  <span class="kw">const</span> zkConfigProvider = <span class="kw">new</span> FetchZkConfigProvider&lt;CircuitKeys&gt;(zkConfigPath, fetch.bind(window));
+
+  <span class="cm">// 3. the wallet tells us where its services live</span>
+  <span class="kw">const</span> config = <span class="kw">await</span> connectedAPI.getConfiguration();
+  <span class="kw">const</span> addrs = <span class="kw">await</span> connectedAPI.getShieldedAddresses();
+
+  <span class="kw">return</span> {
+    privateStateProvider: inMemoryPrivateStateProvider&lt;string, PrivateState&gt;(),
+
+    zkConfigProvider,
+
+    <span class="cm">// 4. proofs: LOCAL proof server (it sees witness data — never host a public one)</span>
+    proofProvider: httpClientProofProvider(config.proverServerUri!, zkConfigProvider),
+
+    <span class="cm">// 5. public state: wallet's indexer (or your own)</span>
+    publicDataProvider: indexerPublicDataProvider(config.indexerUri, config.indexerWsUri),
+
+    <span class="cm">// 6. wallet as payer &amp; relayer — bridged into midnight-js interfaces</span>
+    walletProvider: {
+      getCoinPublicKey: () =&gt; addrs.shieldedCoinPublicKey,
+      getEncryptionPublicKey: () =&gt; addrs.shieldedEncryptionPublicKey,
+      balanceTx: <span class="kw">async</span> (tx) =&gt; {
+        <span class="kw">const</span> received = <span class="kw">await</span> connectedAPI.balanceUnsealedTransaction(toHex(tx.serialize()));
+        <span class="kw">return</span> Transaction.deserialize(<span class="st">'signature'</span>, <span class="st">'proof'</span>, <span class="st">'binding'</span>, fromHex(received.tx));
+      },
+    },
+    midnightProvider: {
+      submitTx: <span class="kw">async</span> (tx) =&gt; {
+        <span class="kw">await</span> connectedAPI.submitTransaction(toHex(tx.serialize()));
+        <span class="kw">return</span> tx.identifiers()[0];
+      },
+    },
+  };
+};</code></pre></div>
+
+  <h3>Transaction flow of a circuit call (what the user experiences)</h3>
+  <div class="step"><div class="n">1</div><div><h4>dApp gathers private inputs via witnesses</h4><p>Your TypeScript witness functions run in the page; secrets never leave it except to the proof server (§12: that&rsquo;s why the proof server must be local/trusted).</p></div></div>
+  <div class="step"><div class="n">2</div><div><h4>Proof server generates the ZK proof</h4><p><code>POST /proof</code> with the ZKIR + prover key + witness data; milliseconds-to-seconds per circuit.</p></div></div>
+  <div class="step"><div class="n">3</div><div><h4>Wallet balances the fee</h4><p><code>balanceUnsealedTransaction</code> — the wallet selects DUST for fees and shows the approval popup. The user sees what circuit is being called and approves.</p></div></div>
+  <div class="step"><div class="n">4</div><div><h4>Wallet submits &amp; the dApp observes state</h4><p><code>submitTransaction</code> relays; ~6 s later the indexer reflects the new ledger state, which your UI observes via <code>contractStateObservable</code>:</p>
+  <div class="codewrap"><span class="lang">typescript</span><button class="copybtn">copy</button><pre><code><span class="kw">const</span> state$ = providers.publicDataProvider
+  .contractStateObservable(address, { type: 'latest' })
+  .pipe(map(cs =&gt; BBoard.ledger(cs.data)));   <span class="cm">// decode into the compiled contract's ledger type</span>
+
+state$.subscribe(ledger =&gt; renderBoard(ledger));</code></pre></div></div></div>
+
+  <div class="box note"><span class="bt">Bundler setup that official UIs use</span>React 19 + Vite, with <code>vite-plugin-wasm</code>, <code>vite-plugin-top-level-await</code>, <code>build.target: 'esnext'</code>, a manual chunk for <code>@midnight-ntwrk/onchain-runtime-v3</code>, and polyfills for <code>process</code>/<code>Buffer</code> (<code>vite-plugin-node-polyfills</code>). The build copies the contract&rsquo;s <code>keys/</code> + <code>zkir/</code> into <code>dist/</code> so <code>FetchZkConfigProvider</code> can serve them. Full config is in the <a href="https://docs.midnight.network/tutorials/leaderboard/browser-dapp">leaderboard browser-dApp tutorial</a>.</div>
+
+  <div class="box warn"><span class="bt">React StrictMode</span>StrictMode double-mounts effects in dev, which would connect wallets twice. The official examples cache the provider initialization in a <code>Promise</code> field (<code>#initializedProviders</code>) and hold the manager in a <code>useRef</code> — copy that pattern.</div>
+</section>
+
+<!-- ============================================================ 15 -->
+<section class="card" id="s-readstate">
+  <h2><span class="sn">15</span>Reading public state — no wallet required</h2>
+  <p class="lede">The easiest &ldquo;it works!&rdquo; moment: public contract state is readable by anyone with curl. Great for dashboards, bots, and sanity checks.</p>
+
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>curl -s -X POST https://indexer.preprod.midnight.network/api/v4/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ contractAction(address: \"&lt;CONTRACT_ADDRESS&gt;\") { state blockHeight } }"}'</code></pre></div>
+
+  <p>The <code>state</code> field is hex-encoded serialized ledger state. Decode it in TypeScript with the <i>compiled contract&rsquo;s</i> runtime (which knows the ledger schema):</p>
+  <div class="codewrap"><span class="lang">typescript</span><button class="copybtn">copy</button><pre><code><span class="kw">import</span> { ContractState } <span class="kw">from</span> '@midnight-ntwrk/compact-runtime';
+<span class="kw">import</span> { BBoard } <span class="kw">from</span> './contract/src/managed/bboard/contract/index.js';
+
+<span class="kw">const</span> hex = json.data.contractAction.state;          <span class="cm">// from the GraphQL query above</span>
+<span class="kw">const</span> cs = ContractState.deserialize(hexToBytes(hex));
+<span class="kw">const</span> ledger = BBoard.ledger(cs);                    <span class="cm">// { state, message, sequence, owner }</span>
+console.log(ledger.state, ledger.message.value);</code></pre></div>
+  <p style="font-size:13px;color:var(--muted)">Pattern per the official leaderboard tutorial; verify the exact GraphQL field names against your indexer version (API v4).</p>
+</section>
+
+<!-- ============================================================ 16 -->
+<section class="card" id="s-path-a">
+  <h2><span class="sn">16</span>Walkthrough A — your first contract, fully local</h2>
+  <p class="lede">Goal: scaffold, boot a private devnet, compile, deploy, and call — with zero funds and zero risk. Time: ~15–30 min (Docker pulls dominate).</p>
+
+  <div class="step"><div class="n">1</div><div><h4>Install prerequisites</h4><p>Node ≥ 22, Docker + Compose v2 (§7). Then install the compiler:</p>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>curl --proto '=https' --tlsv1.2 -LsSf \
+  https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
+compact update 0.31.1</code></pre></div></div></div>
+
+  <div class="step"><div class="n">2</div><div><h4>Scaffold a project</h4>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>npx create-mn-app hello-midnight
+<span class="out">? What do you want to build? › Contract        (Full DApp → see Walkthrough B)
+? Template › hello-world                        (bundles a local devnet)</span>
+cd hello-midnight && npm install</code></pre></div>
+  <p>Layout you get: <code>contracts/hello-world.compact</code>, <code>src/cli.ts · deploy.ts · check-balance.ts</code>, <code>docker-compose.yml</code> (node + indexer + proof server), and <code>.midnight-state.json</code> (deployment record — gitignored, §20).</p></div></div>
+
+  <div class="step"><div class="n">3</div><div><h4>Boot the devnet + compile + deploy — one command</h4>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>npm run setup
+<span class="out"># starts node(:9944) + indexer(:8088) + proof server(:6300),</span>
+<span class="out"># funds a dev wallet, compiles the contract, deploys it.</span></code></pre></div>
+  <p>Target a public network instead with <code>npm run setup -- --network preview</code>.</p></div></div>
+
+  <div class="step"><div class="n">4</div><div><h4>Interact &amp; verify</h4>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>npm run cli          <span class="cm"># interactive calls against your deployed contract</span>
+npm run test:e2e     <span class="cm"># reads ledger state back through the indexer</span></code></pre></div>
+  <p>Expected signs of life: &ldquo;Contract deployed at: bba6579…&rdquo;, two passing Vitest tests (~18 s), and the counter circuit compiling at <code>k=6, rows=26</code>.</p></div></div>
+
+  <div class="step"><div class="n">5</div><div><h4>Make it yours</h4><p>Edit <code>contracts/hello-world.compact</code> (start from the counter in §8), recompile with <code>compact compile</code>, and re-run setup. Iterate on TypeScript with <code>compact compile --skip-zk</code> while the circuit shape is stable. When done: <code>npm run clean</code> resets everything.</p></div></div>
+
+  <div class="box ok"><span class="bt">Alternative: the raw example</span>Prefer reading a repo? <code>git clone https://github.com/midnightntwrk/example-hello-world</code>, then <code>yarn install</code> → <code>cd contracts && compact compile hello-world.compact managed/hello-world</code> → <code>yarn env:up</code> → <code>yarn test:local</code>. Same stack, no scaffolder.</div>
+</section>
+
+<!-- ============================================================ 17 -->
+<section class="card" id="s-path-b">
+  <h2><span class="sn">17</span>Walkthrough B — browser dApp on preprod (bboard)</h2>
+  <p class="lede">Goal: the full production-shaped loop — compiled contract, React UI, Lace wallet, local proof server, public preprod indexer, real faucet funds. Based on the official <a href="https://github.com/midnightntwrk/example-bboard">example-bboard</a> (the docs say: use as template, don&rsquo;t fork).</p>
+
+  <div class="step"><div class="n">1</div><div><h4>Get the repo &amp; install</h4>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>git clone https://github.com/midnightntwrk/example-bboard.git
+cd example-bboard
+npm install          <span class="cm"># Node ≥ 24.11.1; add --legacy-peer-deps if peer warnings bite</span></code></pre></div>
+  <p>Workspace layout: <code>contract/</code> (Compact), <code>api/</code> (shared TS), <code>bboard-cli/</code> (terminal client), <code>bboard-ui/</code> (React 19 + Vite).</p></div></div>
+
+  <div class="step"><div class="n">2</div><div><h4>Compile the contract</h4>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>cd contract
+npm run compact      <span class="cm"># runs compactc → contract/src/managed/bboard/{keys,zkir,…}</span>
+npm run build</code></pre></div></div></div>
+
+  <div class="step"><div class="n">3</div><div><h4>Start a local proof server</h4>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>cd bboard-cli
+docker compose -f proof-server-local.yml up -d
+<span class="cm"># midnightntwrk/proof-server:8.0.3 → http://127.0.0.1:6300</span></code></pre></div></div></div>
+
+  <div class="step"><div class="n">4</div><div><h4>Set up the Lace wallet</h4><ol>
+    <li>Install Lace from <a href="https://www.lace.io/midnight">lace.io/midnight</a>; create/open a wallet.</li>
+    <li>Switch Lace to network <b>Preprod</b>.</li>
+    <li>In Lace settings, point the proof server to <b>Local — http://localhost:6300</b>.</li>
+    <li>Copy your address and fund it at the preprod faucet (<a href="https://midnight-tmnight-preprod.nethermind.dev/">midnight-tmnight-preprod.nethermind.dev</a>; if it 503s, try again later or use preview while developing).</li>
+    <li>Tokens tab → <b>Generate tDUST</b> (registers tNIGHT for fee generation; takes minutes on preprod).</li>
+  </ol></div></div>
+
+  <div class="step"><div class="n">5</div><div><h4>Build &amp; open the UI</h4>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>cd bboard-ui
+npm run build:start          <span class="cm"># preprod (build:start:preview → preview)</span>
+<span class="out"># → http://127.0.0.1:8080</span></code></pre></div></div></div>
+
+  <div class="step"><div class="n">6</div><div><h4>Use the dApp</h4><p>Open the URL → click connect (a real click! §13) → authorize in the Lace popup → the UI deploys/joins the board → type a message → <b>post</b>. You&rsquo;ll see: proof generation (local server) → Lace approval popup → ~6 s → the board updates via the indexer subscription. TakeDown works only from the browser profile whose private state holds the posting secret (§8, §20).</p></div></div>
+
+  <div class="box ok"><span class="bt">Scaffolder shortcut</span><code>npx create-mn-app my-dapp</code> → <b>Full DApp</b> → template <b>bboard</b> (or <b>leaderboard</b>: React + Lace with in-browser proving, plus a Vercel deploy guide) gives you the same shape pre-wired.</div>
+</section>
+
+<!-- ============================================================ 18 -->
+<section class="card" id="s-path-c">
+  <h2><span class="sn">18</span>Walkthrough C — deploying to mainnet</h2>
+  <p class="lede">Mainnet is live and real fees are real. This checklist assumes Walkthrough B already works on preprod.</p>
+
+  <div class="step"><div class="n">1</div><div><h4>Fund the deployer — from zero</h4><ul>
+    <li><b>Acquire NIGHT.</b> It exists natively on Cardano as cNIGHT and is tradeable on exchanges/DEXs (Glacier Drop distribution closed Dec 2025–early 2026; check current listings). Move it to a Cardano wallet you control.</li>
+    <li><b>Register for DUST:</b> open the <a href="https://midnight-dust-mainnet.nethermind.io/">cNgD DApp</a> (or Lace&rsquo;s Midnight tab) and register your Cardano reward address together with your Midnight DUST key.</li>
+    <li><b>Wait.</b> Registration finalizes on Cardano and lands on Midnight in ~12 hours <span class="badge flag">unverified — plan a day</span>. DUST then accrues toward the ~5 DUST/NIGHT cap.</li>
+    <li><b>Verify</b> <code>getDustBalance()</code> ≠ 0 before any deploy. Error 138 means you skipped this (§19).</li>
+  </ul></div></div>
+
+  <div class="step"><div class="n">2</div><div><h4>Pin the mainnet-safe toolchain</h4><p>Compact <b>0.31.x</b> targets ledger 8 (today&rsquo;s mainnet). 0.34.x targets ledger 9, which is <i>not yet</i> mainnet (§6). Recompile from a clean <code>managed/</code> so keys/ZKIR are consistent, and rebuild the frontend assets in the same pass.</p>
+  <div class="codewrap"><span class="lang">bash</span><button class="copybtn">copy</button><pre><code>compact update 0.31.1
+rm -rf contract/src/managed/          <span class="cm"># never reuse stale keys across toolchains</span>
+compact compile contract/src/bboard.compact contract/src/managed/bboard</code></pre></div></div></div>
+
+  <div class="step"><div class="n">3</div><div><h4>Switch every environment knob to mainnet</h4>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Knob</th><th>preprod</th><th>mainnet</th></tr></thead>
+      <tbody>
+        <tr><td>Network ID (code / <code>VITE_NETWORK_ID</code>)</td><td><code>'preprod'</code></td><td><code>'mainnet'</code></td></tr>
+        <tr><td>Indexer</td><td><code>indexer.preprod.midnight.network/api/v4/graphql</code></td><td><code>indexer.mainnet.midnight.network/api/v4/graphql</code></td></tr>
+        <tr><td>Node RPC</td><td><code>rpc.preprod.midnight.network</code></td><td><code>rpc.mainnet.midnight.network</code></td></tr>
+        <tr><td>Faucet</td><td>nethermind preprod faucet</td><td><b>none</b> — cNIGHT + cNgD registration</td></tr>
+        <tr><td>Proof server</td><td>local Docker :6300</td><td><b>same — still local</b> (it sees private inputs)</td></tr>
+        <tr><td>Wallet</td><td>Lace on Preprod</td><td>Lace on Mainnet</td></tr>
+      </tbody>
+    </table>
+  </div></div></div>
+
+  <div class="step"><div class="n">4</div><div><h4>Decide upgradability before you deploy</h4><p>§11: default deploy installs a single-key maintenance authority in your private-state store; an explicitly empty authority means <b>forever immutable</b>. For the ledger-9 migration (§6) you will want <i>some</i> authority — but put its key somewhere backed-up and secured, not in a random browser profile.</p></div></div>
+
+  <div class="step"><div class="n">5</div><div><h4>Deploy, record, verify</h4><ul>
+    <li>Deploy via your dApp UI or a Node script (§11 code) with <code>setNetworkId('mainnet')</code>.</li>
+    <li>Record <code>deployTxData.public.contractAddress</code> and the tx id; the deployment state also lands in <code>.midnight-state.json</code> (scaffolded projects).</li>
+    <li>Verify on <a href="https://midnightexplorer.com">midnightexplorer.com</a> or <a href="https://midnight.subscan.io">midnight.subscan.io</a>, and via the no-wallet read in §15.</li>
+  </ul></div></div>
+
+  <div class="step"><div class="n">6</div><div><h4>Plan user onboarding (the fee problem)</h4><p>Your users need DUST to transact. Three documented routes: (a) users register their own NIGHT (friction!), (b) <b>DUST sponsorship</b> — your backend finalizes user-signed transactions and adds fees (<code>payFees</code> + <code>addDustFeesAndFinalize</code>; reference: <code>example-private-party</code>), (c) <b>DUST Capacity Exchange</b> (Sundae Labs) to let supported dApps settle fees in USDM.</p></div></div>
+
+  <div class="box danger"><span class="bt">Mainnet non-negotiables</span>Pin exact dependency versions · never commit <code>.midnight-state.json</code> or private keys · keep the proof server private (it sees witness data) · re-verify <code>contract-info.json</code>/verifier keys against the support matrix before deploying · remember a failed call still burns fees (§4).</div>
+</section>
+
+<!-- ============================================================ 19 -->
+<section class="card" id="s-trouble">
+  <h2><span class="sn">19</span>Troubleshooting cookbook</h2>
+  <p class="lede">The errors you will actually hit, mapped to causes and fixes. Ledger error <i>names</i> are verified against node source; numeric codes as reported in docs <span class="badge flag">numbers flagged</span>.</p>
+
+  <div class="tbl wide">
+    <table>
+      <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td><code>1010: Invalid Transaction: Custom error: 138</code> / <code>BalanceCheckOverspend</code></td><td>Wallet has NIGHT but no registered DUST — nothing to pay fees with</td><td>Register for DUST (Lace &ldquo;Generate tDUST&rdquo; / CLI <code>midnight dust register</code> / cNgD on mainnet) and <b>wait for generation</b> (~5 min local; minutes on preprod; hours on mainnet)</td></tr>
+        <tr><td>Custom error <code>173</code> <code>InsufficientDustForRegistrationFee</code></td><td>DUST still generating</td><td>Wait; SDK helper <code>waitForGeneratedDust</code></td></tr>
+        <tr><td>Custom error <code>196</code> <code>DustDoubleSpend</code></td><td>Stale wallet view</td><td>Resync the wallet</td></tr>
+        <tr><td>Custom error <code>170</code> <code>InvalidDustSpendProof</code></td><td>Bad/stale spend proof</td><td>Regenerate the proof (fresh transaction build)</td></tr>
+        <tr><td><code>mismatched verifier keys</code></td><td>Contract artifacts (keys/zkir) don&rsquo;t match network toolchain/ledger version</td><td><code>rm -rf managed/</code> → recompile with the matrix toolchain → redeploy keys to the frontend (§6, §9)</td></tr>
+        <tr><td><code>ECONNREFUSED 127.0.0.1:6300</code> / &ldquo;Could not reach the proof server&rdquo;</td><td>Proof server container down; or Brave Shields blocking localhost fetch</td><td><code>docker compose -f proof-server-local.yml up -d</code>; disable Shields for the dApp origin</td></tr>
+        <tr><td>Wallet popup never appears</td><td><code>connect()</code> not called synchronously in a user gesture; or extension installed after page load</td><td>Call <code>connect()</code> first thing in the click handler; poll for <code>window.midnight</code> injection; refresh after install (§13)</td></tr>
+        <tr><td><code>window.midnight</code> is <code>undefined</code></td><td>No v4 wallet installed (or wrong browser)</td><td>Install Lace (or 1AM); show an install hint instead of failing silently</td></tr>
+        <tr><td>Connector errors mention wrong network</td><td>Wallet on a different network than the dApp; casing mismatch (<code>'PreProd'</code> vs <code>'preprod'</code>)</td><td>Compare against <code>getConnectionStatus().networkId</code>; switch the wallet network</td></tr>
+        <tr><td>Indexer returns <code>413</code></td><td>GraphQL query too large</td><td>Paginate / narrow the query (documented error)</td></tr>
+        <tr><td>Indexer <code>/ready → 503</code></td><td>Indexer still syncing (self-hosted)</td><td>Wait for catch-up; watch logs</td></tr>
+        <tr><td>Local devnet &ldquo;could not balance&rdquo; right after start</td><td>DUST not generated yet</td><td>Expected; tooling retries up to 3 min</td></tr>
+        <tr><td>Node logs <code>IDLE (0 peers)</code></td><td>Firewall / bootnodes</td><td>Open P2P port <b>30333</b></td></tr>
+        <tr><td>Node: <code>No latest block on chain</code></td><td>db-sync still catching up (partner-chain mode)</td><td>Wait for db-sync; check follower config; <code>rm ~/ipc/node.socket</code> on IPC errors</td></tr>
+        <tr><td><code>npm install</code> peer-dependency storms</td><td>React 19 vs older peer ranges in examples</td><td>Use the pinned Node (≥24.11.1 for bboard) and <code>--legacy-peer-deps</code></td></tr>
+        <tr><td>Weird state after dev-mode hot reloads</td><td>React StrictMode double-mounting effects</td><td>Cache provider init in a Promise + <code>useRef</code> manager (§14)</td></tr>
+        <tr><td>JSON errors containing <code>BigInt</code></td><td><code>JSON.stringify</code> on tx objects</td><td>Serialize transactions as hex (<code>toHex(tx.serialize())</code>) like the examples do</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box note"><span class="bt">The universal reset button</span>Version drift is the root cause of half of these. The official ritual: check <code>compact --version</code>, <code>npm list @midnight-ntwrk/compact-runtime @midnight-ntwrk/ledger-v8 @midnight-ntwrk/onchain-runtime-v3</code>, and the proof-server version from <code>docker logs</code> — then pin everything to the support matrix, <code>npm ci</code>, wipe <code>managed/</code>, recompile, and only then retry. Full guide: <a href="https://docs.midnight.network/how-to/fix-version-mismatches">fix-version-mismatches</a>.</div>
+</section>
+
+<!-- ============================================================ 20 -->
+<section class="card" id="s-security">
+  <h2><span class="sn">20</span>Security &amp; private-state safety</h2>
+  <p class="lede">Midnight shifts trust from the chain to the edges. These are the invariants to respect.</p>
+  <ul>
+    <li><b>The proof server sees secrets.</b> It receives witness data to build proofs. Run it locally or inside your trust boundary; never expose a shared public prover for arbitrary users&rsquo; private inputs — the docs are blunt that this &ldquo;defeats the purpose&rdquo;. (Wallets that prove in-browser, like 1AM, exist precisely for this.)</li>
+    <li><b>Private state is device state.</b> In the reference UIs, private state lives in memory or browser <b>localStorage</b>. Clearing site data destroys it — for contracts whose circuits depend on stored secrets (like bboard&rsquo;s <code>localSecretKey</code>), that can make assets un-manageable. Back up the secret bytes your app generates; consider exporting them deliberately.</li>
+    <li><b>Never commit deployment state.</b> <code>.midnight-state.json</code> records contract addresses and (in some flows) authority keys. It&rsquo;s gitignored by scaffolds for a reason.</li>
+    <li><b>Witnesses are untrusted input</b> (docs&rsquo; words). A malicious dApp can supply arbitrary witness values — circuits must validate everything they consume, and users should only run dApps they trust, exactly like browser extensions.</li>
+    <li><b>Contracts can&rsquo;t hold or spend DUST</b>, and fee-sponsored flows must authenticate by secret-proof — never by <code>ownPublicKey()</code> (sponsorship guide). Design authorization accordingly.</li>
+    <li><b>Maintenance authority = contract god-mode.</b> Whoever holds the committee keys can disable circuits or hand the role on. Treat that key like production infrastructure (§18 step 4).</li>
+    <li><b>Sanitize wallet metadata</b> (<code>name</code>, <code>icon</code>) before rendering — it comes from the injected extension, i.e. third-party input (XSS vector).</li>
+  </ul>
+</section>
+
+<!-- ============================================================ 21 -->
+<section class="card" id="s-outdated">
+  <h2><span class="sn">21</span>Outdated information to ignore</h2>
+  <p class="lede">The ecosystem renamed and rebuilt a lot in 2025–2026. If a tutorial, video, or AI answer mentions any of the following, it predates the current stack.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Retired / wrong</th><th>Current reality</th></tr></thead>
+      <tbody>
+        <tr><td><code>testnet-01/-02/-03/-04</code>, <code>*.testnet-02.midnight.network</code></td><td><span class="badge retired">retired</span> Sunset 2026-02-28 → <code>preview</code> / <code>preprod</code> / <code>mainnet</code> (+ local <code>undeployed</code>)</td></tr>
+        <tr><td><code>window.midnight.lace.enable()</code></td><td><span class="badge retired">obsolete</span> Connector v4 / draft CAIP-372: <code>wallet.connect(networkId)</code> (§13)</td></tr>
+        <tr><td><code>@midnight-ntwrk/compact-js-runtime</code>, <code>midnight-standalone-provider</code>, <code>dapps-connector</code></td><td><span class="badge retired">404 on npm</span> → <code>@midnight-ntwrk/compact-js</code>, <code>testkit-js</code>, <code>dapp-connector-api</code></td></tr>
+        <tr><td><code>new_commitment</code> (Compact syntax)</td><td>→ <code>disclose()</code>, <code>persistentCommit/transientCommit</code> from <code>CompactStandardLibrary</code></td></tr>
+        <tr><td><code>create-midnight-app</code></td><td>→ <b><code>create-mn-app</code></b></td></tr>
+        <tr><td>GitHub org &ldquo;<code>Midnight-NTWRK</code>&rdquo;</td><td>→ <b><code>midnightntwrk</code></b> (lowercase). Note: the VS Code VSIX lives under hyphenated <code>midnight-ntwrk/releases</code></td></tr>
+        <tr><td>Docker Hub path <code>midnightnetwork/proof-server</code></td><td>→ <b><code>midnightntwrk/proof-server</code></b></td></tr>
+        <tr><td>&ldquo;Minotaur bridge&rdquo;, &ldquo;Zebra&rdquo; ZK scheme, &ldquo;KUDOS&rdquo; faucet, Espresso Cash wallet</td><td>None verifiable in current official sources — artifacts of older articles/conflations</td></tr>
+        <tr><td>IndexedDB private-state provider</td><td>v4 examples: in-memory provider; <code>level-private-state-provider</code> = localStorage</td></tr>
+        <tr><td><code>example-counter</code>, <code>uni-vote</code> tutorials</td><td>Archived / pre-v4 — use <code>example-hello-world</code>, <code>example-bboard</code>, <code>leaderboard</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ 22 -->
+<section class="card" id="s-sources">
+  <h2><span class="sn">22</span>Sources &amp; methodology</h2>
+  <p class="lede">How this report was produced, and where every load-bearing claim lives.</p>
+
+  <h3>Methodology</h3>
+  <p>Four research agents worked in parallel on 2026-09-16 — (1) ecosystem overview, (2) contract development, (3) web frontend, (4) infrastructure/operations — each restricted to official sources (<code>docs.midnight.network</code>, <code>midnight.network</code>, the <code>midnightntwrk</code> GitHub org, npm, Docker Hub) and required to cite URLs and flag conflicts. A fifth agent (GLM-5.3) then audited the consolidated findings: it re-fetched the contested pages, probed every endpoint in §5 live (indexer/RPC return 405-to-GET = live GraphQL; WS present), verified DUST constants in ledger source code, confirmed connector types from the published npm <code>.d.ts</code>, and resolved the version conflicts in §6. Its corrections and gap-list are incorporated throughout; items it could not verify carry the <span class="badge flag">flagged</span> badge.</p>
+
+  <h3>Primary sources</h3>
+  <ul>
+    <li>Docs portal: <a href="https://docs.midnight.network/">docs.midnight.network</a> — quickstart, <a href="https://docs.midnight.network/getting-started/installation">installation</a>, <a href="https://docs.midnight.network/relnotes/network">environments &amp; endpoints</a>, <a href="https://docs.midnight.network/relnotes/support-matrix">support matrix</a>, <a href="https://docs.midnight.network/concepts/dust-architecture">DUST architecture</a>, <a href="https://docs.midnight.network/guides/deploy-and-operate">deploy &amp; operate</a>, <a href="https://docs.midnight.network/guides/dust-sponsorship">DUST sponsorship</a>, <a href="https://docs.midnight.network/api-reference/dapp-connector">dApp connector reference</a>, <a href="https://docs.midnight.network/guides/react-wallet-connect">React wallet-connect guide</a>, <a href="https://docs.midnight.network/tutorials/leaderboard/browser-dapp">leaderboard browser-dApp tutorial</a>, <a href="https://docs.midnight.network/how-to/fix-version-mismatches">version mismatch fixes</a>, <a href="https://docs.midnight.network/api-reference/error-reference/ledger-errors">ledger errors</a>. Full page index: <a href="https://docs.midnight.network/llms.txt">llms.txt</a>.</li>
+    <li>GitHub (<a href="https://github.com/midnightntwrk">midnightntwrk</a>): <code>example-hello-world</code>, <code>example-bboard</code>, <code>midnight-js</code>, <code>midnight-local-dev</code>, <code>midnight-indexer</code>, <code>midnight-node-docker</code>, <code>midnight-wallet</code>, <code>create-mn-app</code>, <code>compact</code> (+ LFDT-Minokawa), <code>midnight-zk</code>, <code>midnight-ledger</code>, <code>example-private-party</code>.</li>
+    <li>npm: <code>@midnight-ntwrk/*</code> (versions as of 2026-09-16), <code>create-mn-app</code>, <code>midnight-wallet-cli</code>.</li>
+    <li>Announcements: &ldquo;Midnight is on mainnet&rdquo; (Mar 2026), State of the Network (Feb &amp; Aug 2026), testnet-02 transition blog; CoinDesk coverage of the Consensus HK 2026 announcement.</li>
+  </ul>
+
+  <h3>Known open questions <span class="badge flag">flagged</span></h3>
+  <ul style="font-size:14.5px">
+    <li>Exact mainnet node patch (1.0.2 vs &ldquo;1.0.3&rdquo;) while the 2.1.0 hard-fork line rolls out — re-check the support matrix before pinning.</li>
+    <li>&ldquo;~12 h&rdquo; mainnet DUST registration latency and preprod faucet amount (~1,000 tNIGHT/request) — plausible, not primary-source verified.</li>
+    <li>Numeric ledger error codes (138/170/173/196) — names verified in source, numbers per docs.</li>
+    <li>Node hardware minimums, public endpoint rate-limit numbers, contract-address derivation algorithm, GRANDPA finality latency — not published.</li>
+    <li>Glacier Drop totals (~2B vs &gt;3B NIGHT) — different measurement windows in official posts.</li>
+  </ul>
+
+  <div class="box warn"><span class="bt">Disclaimer</span>This is an independent technical report, not financial or legal advice, and not an official Midnight Foundation publication. Fast-moving versions: always confirm against the official docs before pinning anything in production.</div>
+</section>
+
+</main>
+</div>
+
+<button id="totop" aria-label="Back to top">↑ Top</button>
+
+<footer>
+  Compiled 2026-09-16 · Multi-agent research + independent GLM-5.3 audit · Single-file HTML, no external dependencies · <a href="#s-exec">Back to summary</a>
+</footer>
+
+<script>
+  // scrollspy
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+      }
+    });
+  }, { rootMargin: '-15% 0px -70% 0px' });
+  sections.forEach(s => spy.observe(s));
+
+  // copy buttons
+  document.querySelectorAll('.copybtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.parentElement.querySelector('pre code');
+      navigator.clipboard.writeText(code.innerText).then(() => {
+        const old = btn.textContent; btn.textContent = 'copied!';
+        setTimeout(() => btn.textContent = old, 1400);
+      });
+    });
+  });
+
+  // back to top
+  const totop = document.getElementById('totop');
+  window.addEventListener('scroll', () => totop.classList.toggle('show', window.scrollY > 600));
+  totop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+</script>
+</body>
+</html>
