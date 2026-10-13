@@ -44,6 +44,30 @@ cabol compile --source-map --pretty contract.cabol
 cabol compile --no-optimize contract.cabol
 ```
 
+### Optimization level on the other four languages
+`pascard`, `adabasic`, `karda` and `cardalog` take the same two options on
+`compile` as `cabol`: `-O LEVEL` (0, 1, 2, 3) and `--no-optimize` (same as
+`-O0`). Without them every route keeps its own level (O1 on the locked
+routes), so output is unchanged.
+```bash
+pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
+adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]
+karda     compile FILE.karda   [-o OUT.uplc] [-O LEVEL | --no-optimize]
+cardalog  compile FILE.clog    [-o OUT.uplc] [-O LEVEL | --no-optimize]
+```
+The level applies to every `compile` route of the language that reaches the
+shared backend, including `--source-map` and the `--family-diagnostic
+--source ...` public profile (give `-O LEVEL` there too); adabasic's
+`contract compile`, `program compile` and `compile-contract` take it as well.
+An explicit level is honoured exactly: it also replaces the backend's
+`BE-OPT-FORCE` raise of map-less residual artifacts to O3. The source map is
+always regenerated from the optimized term, so it describes the emitted UPLC
+at every level (as in CABOL), with fewer named entries at O2/O3. An invalid
+level is refused (`Invalid optimization level: 9 (valid: 0-3)`, exit 1; exit 2
+on the public profile). A route that finishes without reaching the shared
+backend prints a "was not applied" warning on stderr. `check`, `eval`, `cost`
+and `plan` take no level.
+
 ## Subcommands
 
 ### Midnight product commands
