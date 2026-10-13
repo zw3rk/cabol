@@ -79,19 +79,18 @@ let ids_for_entry decls (circuit : Midnight_ir.circuit) =
     circuit.Midnight_ir.public_args
 
 let initial_boolean (decl : Midnight_ir.declaration) =
-  match decl.value with
-  | Some (OpBool value) -> Some value
-  | Some (OpLiteral literal) -> (
-      match String.uppercase_ascii (String.trim literal) with
-      | "TRUE" -> Some true
-      | "FALSE" -> Some false
-      | _ ->
-          invalid decl.loc "MIDNIGHT-CABOL-ADAPTER-INITIALIZER"
-            ("Boolean declaration " ^ decl.compact_name ^ " has a non-Boolean initializer"))
-  | None -> None
-  | Some _ ->
-      invalid decl.loc "MIDNIGHT-CABOL-ADAPTER-INITIALIZER"
-        ("Boolean declaration " ^ decl.compact_name ^ " has a non-Boolean initializer")
+  let invalid_initializer () =
+    invalid decl.loc "MIDNIGHT-CABOL-ADAPTER-INITIALIZER"
+      ("Boolean declaration " ^ decl.compact_name ^ " has a non-Boolean initializer")
+  in
+  match decl.storage, decl.value with
+  | Midnight_ir.Linkage, None -> None
+  | (Midnight_ir.Ledger | Midnight_ir.Working), None -> Some false
+  | _, Some (OpBool value) -> Some value
+  | _, Some (OpIdentifier ("LOW-VALUE" | "LOW-VALUES")) -> Some false
+  | Midnight_ir.Linkage, Some _ -> invalid_initializer ()
+  | _, Some _ ->
+      invalid_initializer ()
 
 let declaration_shape_supported decls (circuit : Midnight_ir.circuit) ir =
   ir.Midnight_ir.synthetic_values = []

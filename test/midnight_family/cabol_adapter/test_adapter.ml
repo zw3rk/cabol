@@ -113,6 +113,42 @@ let test_nested_not_binary_precedence_from_source () =
     (not (evaluate_boolean [ledger_id, false; argument_id, false] condition))
     "NOT ledger AND (argument OR ledger) evaluated true for false/false"
 
+let test_boolean_initial_defaults_from_source () =
+  let initial source =
+    let contract = checked_contract source in
+    List.find
+      (fun (declaration : Cabol_midnight.Checked_input.declaration) ->
+        declaration.storage = Cabol_midnight.Checked_input.Public_ledger)
+      contract.declarations
+    |> fun declaration -> declaration.initial_value
+  in
+  let defaulted =
+    replace_once reference "01  ACCEPTING PIC BOOLEAN VALUE FALSE."
+      "01  ACCEPTING PIC BOOLEAN."
+  in
+  check (initial defaulted = Some false)
+    "CABOL's omitted Boolean ledger initializer did not retain its false default";
+  let low_values =
+    replace_once reference "01  ACCEPTING PIC BOOLEAN VALUE FALSE."
+      "01  ACCEPTING PIC BOOLEAN VALUE LOW-VALUES."
+  in
+  check (initial low_values = Some false)
+    "CABOL LOW-VALUES Boolean initializer did not retain its false default";
+  let rejects_initializer initializer_text =
+    let source =
+      replace_once reference "01  ACCEPTING PIC BOOLEAN VALUE FALSE."
+        ("01  ACCEPTING PIC BOOLEAN VALUE " ^ initializer_text ^ ".")
+    in
+    match adapter source with
+    | Cabol_midnight.Cabol_boolean_adapter.Invalid _ -> true
+    | Cabol_midnight.Cabol_boolean_adapter.Outside_subset
+    | Cabol_midnight.Cabol_boolean_adapter.Checked _ -> false
+  in
+  check (rejects_initializer "0")
+    "numeric initializer was silently defaulted as a Boolean";
+  check (rejects_initializer "\"FALSE\"")
+    "text initializer was silently defaulted as a Boolean"
+
 let test_renamed_unguarded_write () =
   let renamed =
     reference
@@ -205,6 +241,7 @@ let test_multiple_writes_is_outside () =
 let () =
   test_reference ();
   test_nested_not_binary_precedence_from_source ();
+  test_boolean_initial_defaults_from_source ();
   test_renamed_unguarded_write ();
   test_wrong_reference_is_invalid ();
   test_collision_is_invalid ();
