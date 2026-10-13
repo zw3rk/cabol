@@ -55,6 +55,15 @@ let path json keys =
       | _ -> `Null)
     json keys
 
+let rec normalize_object_order = function
+  | `Assoc fields ->
+      `Assoc
+        (fields
+        |> List.map (fun (name, value) -> (name, normalize_object_order value))
+        |> List.sort (fun (left, _) (right, _) -> String.compare left right))
+  | `List values -> `List (List.map normalize_object_order values)
+  | value -> value
+
 let validate ~dir ~abi json =
   let replay_path = Filename.concat dir "generated-replay.json" in
   let proof_artifacts = Filename.concat dir "proof-artifacts.json" in
@@ -69,6 +78,12 @@ let assert_valid label result =
     (label ^ ": "
     ^ String.concat "\n" result.Cabol_midnight.Backend.replay_input_failures)
     result.Cabol_midnight.Backend.replay_input_valid
+
+let assert_invalid label result =
+  assert_bool
+    (label ^ ": expected invalid replay input, got valid result with failures: "
+    ^ String.concat "\n" result.Cabol_midnight.Backend.replay_input_failures)
+    (not result.Cabol_midnight.Backend.replay_input_valid)
 
 let assert_failure_code code result =
   assert_bool
@@ -86,7 +101,7 @@ let transcript_ops json =
 let test_asymmetric_upstream_capture _ =
   let _, abi = map_read_fixture () in
   let capture = capture () in
-  let check_case name key_hex integer =
+  let check_case name key_hex integer encoded_value =
     let replay = generated_json ~key_hex ~integer abi in
     let case =
       match path capture [ "cases" ] with
@@ -98,17 +113,39 @@ let test_asymmetric_upstream_capture _ =
     in
     let compact_read = path case [ "read"; "publicTranscript" ] in
     assert_equal ~msg:(name ^ " producer transcript equals Compact publicTranscript")
-      compact_read (transcript_ops replay);
+      (normalize_object_order compact_read)
+      (normalize_object_order (transcript_ops replay));
     assert_equal ~msg:(name ^ " map value is exact decimal integer")
       (`String integer)
-      (path replay [ "ledgerSnapshots"; "0"; "value"; "mapEntries"; "0"; "value"; "integer" ])
+      (path replay [ "ledgerSnapshots"; "0"; "value"; "mapEntries"; "0"; "value"; "integer" ]);
+    let upstream_alignment =
+      `List
+        [ `Assoc
+            [ ("tag", `String "atom");
+              ("value", `Assoc [ ("tag", `String "bytes"); ("length", `Int 8) ]) ] ]
+    in
+    let expected_bytes = `List [ `List (List.map (fun byte -> `Int byte) encoded_value) ] in
+    assert_equal ~msg:(name ^ " upstream Uint64 alignment is eight bytes")
+      upstream_alignment
+      (path case [ "upstreamUint64Representation"; "alignment" ]);
+    assert_equal ~msg:(name ^ " upstream Uint64 bytes retain little-endian value order")
+      expected_bytes
+      (path case [ "upstreamUint64Representation"; "encodedValue" ]);
+    assert_equal ~msg:(name ^ " transcript value bytes match upstream")
+      (`List (List.map (fun byte -> `Int byte) encoded_value))
+      (path (transcript_ops replay)
+         [ "3"; "popeq"; "result"; "value"; "value"; "0" ]);
+    assert_equal ~msg:(name ^ " transcript value alignment is eight bytes")
+      upstream_alignment
+      (path (transcript_ops replay)
+         [ "3"; "popeq"; "result"; "value"; "alignment" ])
   in
   check_case "ascending-key-uint64-max"
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
-    "18446744073709551615";
+    "18446744073709551615" [ 255; 255; 255; 255; 255; 255; 255; 255 ];
   check_case "descending-key-171205"
     "1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100"
-    "171205"
+    "171205" [ 197; 156; 2 ]
 
 let test_generated_wide_controls _ =
   let _, abi = map_read_fixture () in
@@ -143,8 +180,10 @@ let test_generated_wide_controls _ =
           ~key_hex:"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
           ~integer:"18446744073709551616" abi
       in
+      let overflow_result = validate ~dir ~abi overflow in
+      assert_invalid "Uint64 overflow is rejected" overflow_result;
       assert_failure_code "official-proof-runner-replay-integer-out-of-range"
-        (validate ~dir ~abi overflow);
+        overflow_result;
       let mismatch =
         let rec rewrite = function
           | `Assoc fields when List.mem_assoc "mapEntries" fields -> (
