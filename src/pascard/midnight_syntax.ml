@@ -271,11 +271,16 @@ let claims_source ~filename ~source =
   | Ok tokens ->
       let rec scan = function
         | { Ep_lex.kind = Ep_lex.K_ident word; _ } ::
-          { Ep_lex.kind = Ep_lex.K_ident target; _ } :: _
+          { Ep_lex.kind = Ep_lex.K_ident target; _ } :: rest
           when String.lowercase_ascii word = "target" ->
-            String.lowercase_ascii target = "midnightzkirv1"
+            String.lowercase_ascii target = "midnightzkirv1" || scan rest
         | { Ep_lex.kind = Ep_lex.K_ident word; _ } :: _
-          when String.lowercase_ascii word = "ledger" -> true
+          as tokens when String.lowercase_ascii word = "ledger" ->
+            (match tokens with
+             | _ :: { Ep_lex.kind = Ep_lex.K_ident _; _ } ::
+               { Ep_lex.kind = Ep_lex.K_colon; _ } :: _ -> true
+             | _ :: rest -> scan rest
+             | [] -> false)
         | _ :: rest -> scan rest
         | [] -> false
       in scan tokens

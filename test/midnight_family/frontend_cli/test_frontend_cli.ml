@@ -39,6 +39,22 @@ let test_target_rejected_before_callback () =
   check (status = 2) "invalid target returned success";
   check (not !called) "invalid target reached source admission"
 
+let test_selection () =
+  let module F = Cabol_midnight_frontend.Frontend_cli in
+  let never ~filename:_ ~source:_ = false in
+  check (F.selected ~claims_source:never ["check"; "missing"; "--target"; "wrong"])
+    "explicit target must reach native mismatch rejection";
+  check (not (F.selected ~claims_source:never ["compile"; "missing"; "-o"; "--target"]))
+    "output value was mistaken for target flag";
+  check (not (F.selected ~claims_source:never ["check"; "--profile"; "--target"]))
+    "profile value was mistaken for target flag";
+  let path = Filename.temp_file "cabol-source-target" ".txt" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    let out = open_out path in output_string out "source target"; close_out out;
+    check (F.selected ~claims_source:(fun ~filename ~source ->
+        filename = path && source = "source target") ["check"; path; "--json"])
+      "source target did not select native path")
+
 let test_source_callback_receives_file () =
   let path = Filename.temp_file "cabol-midnight-cli" ".cbl" in
   Fun.protect ~finally:(fun () -> try Sys.remove path with _ -> ()) (fun () ->
@@ -170,6 +186,7 @@ let test_profile_failure_after_typed_admission () =
 let () =
   test_parse ();
   test_target_rejected_before_callback ();
+  test_selection ();
   test_source_callback_receives_file ();
   test_missing_source_path ();
   test_profile_failure_after_typed_admission ();

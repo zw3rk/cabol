@@ -140,6 +140,14 @@ let test_checked_adapter _ =
   assert_equal 1 (List.length contract.entries);
   assert_equal (Some false) (List.hd contract.declarations).initial_value
 
+let test_source_selection _ =
+  let claims source = Midnight_syntax.claims_source ~filename:"selector.abas" ~source in
+  assert_bool "explicit source target" (claims approved);
+  assert_bool "wrong source target still enters located native checking"
+    (claims (replace_once ~sub:"TARGET MidnightZkirV1" ~by:"TARGET Wrong" approved));
+  assert_bool "ordinary Cardano variable named ledger"
+    (not (claims "PROGRAM Main\nDIM ledger AS BOOLEAN\nledger = FALSE\nEND PROGRAM\n"))
+
 let test_wrong_types_and_initializer _ =
   let wrong_ledger_type = replace_once ~sub:"AS BOOLEAN INITIAL" ~by:"AS INTEGER INITIAL" approved in
   assert_bool "non-Boolean ledger type rejected" (has_code "ABAS-MIDNIGHT-TYPE" (check_error wrong_ledger_type));
@@ -187,6 +195,7 @@ let suite = "adabasic-midnight-syntax" >::: [
   "duplicate-unit-token" >:: test_duplicate_unit_token;
   "unknown-statement-fails-closed" >:: test_unsupported;
   "typed-adapter" >:: test_checked_adapter;
+  "source-selection" >:: test_source_selection;
   "wrong-types-and-initializer" >:: test_wrong_types_and_initializer;
   "unresolved-and-duplicate-names" >:: test_unresolved_and_duplicate_names;
   "target-write-and-flow-controls" >:: test_target_and_write_controls;

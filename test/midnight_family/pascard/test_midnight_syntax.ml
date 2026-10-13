@@ -128,10 +128,19 @@ let test_comments_and_trailing_tokens () =
   assert_true (invalid_source (source ^ " trailing"))
     "trailing source tokens were silently ignored"
 
+let test_selection () =
+  let claims text = Cabol_pascard.Midnight_syntax.claims_source ~filename:"selector.pas" ~source:text in
+  assert_true (claims source) "explicit native source target was missed";
+  assert_true (claims (replace_once source "target MidnightZkirV1" "target Wrong"))
+    "wrong native-shaped source target skipped located checking";
+  assert_true (not (claims "program Example; params ledger: Boolean; begin require(ledger); accept end."))
+    "ordinary parameter named ledger selected native route"
+
 let () =
   test_reference_and_spans ();
   test_renamed_boolean_operators ();
   test_rejections ();
   test_comments_and_trailing_tokens ();
+  test_selection ();
   test_nested_expression_columns_and_truncated_initializer ();
   print_endline "PasCard Midnight syntax/checker: source, typed Boolean effects and rejection controls passed"

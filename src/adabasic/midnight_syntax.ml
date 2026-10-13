@@ -181,6 +181,8 @@ let claims_source ~filename ~source =
       | { kind = Syntax.Keyword Syntax.Target; _ } ::
         { kind = Syntax.Identifier name; _ } :: _ ->
           String.uppercase_ascii name = "MIDNIGHTZKIRV1"
-      | { kind = Syntax.Identifier name; _ } :: _ ->
+      | { kind = Syntax.Identifier name; _ } ::
+        { kind = Syntax.Identifier _; _ } ::
+        { kind = Syntax.Keyword Syntax.As; _ } :: _ ->
           String.uppercase_ascii name = "LEDGER"
       | _ -> false) lines
