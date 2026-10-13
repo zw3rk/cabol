@@ -44,3 +44,14 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-058-adasouls-cardano-evm-bridge/CU-058-adasouls-cardano-evm-bridge.clog:80:46-80:
+
+
+## R4-P3 R4P3 provenance
+
+- 2026-10-13 (lane R4P3, branch family/r4p3-res01): docs-only posture record —
+  LIMITATIONS.md gained the "R4-P3 CC-0238 posture" section (re-derivation
+  posture for this unit's CC-0238 higher-order-callback bullets: why no locked
+  surface carries the function-typed form, the closest sanctioned spelling per
+  language with register citations, the future-campaign unblocking condition).
+  No artifact, test, ledger, or register byte was touched by this lane.
+  

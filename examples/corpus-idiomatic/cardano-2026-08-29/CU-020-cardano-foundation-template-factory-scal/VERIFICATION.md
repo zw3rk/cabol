@@ -48,3 +48,14 @@
 ## R4-P2 R4P2K provenance
 
 - 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): LIMITATIONS.md karda section only — 1 parameterization census bullet(s) sharpened in place (KRD-29 channel named; residual reason per bullet: identity values unsanctioned in source AND sidecar / non-integer Data awaiting a parameter-consuming form / integer class now served). Accepted-row protection (goal SS0.7): artifact bytes, coverage state, and all other sections untouched; route was not relied on (no artifact change).
+
+
+## R4-P3 R4P3 provenance
+
+- 2026-10-13 (lane R4P3, branch family/r4p3-res01): docs-only posture record —
+  LIMITATIONS.md gained the "R4-P3 CC-0238 posture" section (re-derivation
+  posture for this unit's CC-0238 higher-order-callback bullets: why no locked
+  surface carries the function-typed form, the closest sanctioned spelling per
+  language with register citations, the future-campaign unblocking condition).
+  No artifact, test, ledger, or register byte was touched by this lane.
+  

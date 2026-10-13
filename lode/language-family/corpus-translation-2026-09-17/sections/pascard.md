@@ -1378,3 +1378,28 @@ Voltage;` refuses `PASC-E2322` at the item; `require(SignedBy(ctx.TxInfo,
 owner));` with no `owner` declared on the params line refuses
 `PASC-E2323` at the operand — both recorded, never written around.
 
+---
+
+residual-closure R4-P2 lane R4P2P (2026-10-13), reviewed ACCEPT after fix
+round (round-2 re-review), merged; PAS-26 amendment as drafted.
+
+**PAS-26 amendment (measured scope): the parameter channel is
+era-clause-route and Spending-only.**
+
+Append to PAS-26's DO: the typed `params` items parse only after the
+locked dotted context binding with a declared era — `params ctx:
+PlutusV3.ScriptContext; fee: PaymentKeyHash;` plus a `plutus v1|v2|v3`
+line — and only under a Spending purpose (a program declaring any other
+purpose refuses `PASC-E2303` at the params line; a canonical-route
+program — no era line — cannot carry typed parameters at all). The
+sidecar `data` value is full Plutus-Data CBOR hex (a 28-byte key hash is
+`581c` + 56 hex chars), not the `b(...)` print form.
+
+DON'T counter-examples (both probe-measured on corpus-shaped files this
+session): `params ctx: PlutusV3.ScriptContext; admin: PaymentKeyHash;` +
+`purpose minting` + `plutus v3;` refuses `PASC-E2303` at 2:8 — a
+minting policy cannot carry parameters on this surface, and per-instantiation
+mint postures (CU-227-class) stay per-instantiation; `params Context;
+owner: PaymentKeyHash;` (bare legacy context binding, no era) refuses at
+parse — the legacy Canonical_v2 surface has no parameter channel.
+

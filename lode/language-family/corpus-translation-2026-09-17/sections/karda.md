@@ -1259,3 +1259,39 @@ binding, not the block); name a parameter `ctx` (the entry binder) or
 collide it with a binding; apply out of declaration order (binder-order
 law); or use a sidecar value as a policy id / key hash / script hash — a
 sidecar configures what the policy checks, never what the script IS.
+
+---
+
+residual-closure R4-P2 lane R4P2K (2026-10-13), reviewed ACCEPT after fix
+round (round-2 re-review), merged; KRD-29 amendment as drafted.
+
+**KRD-29 amendment (append to the existing row's law text):**
+
+> The parameter channel carries deployment CONFIGURATION, and the corpus
+> records its two consumption walls: a declared name consumes as a
+> unit-free integer bound (`unIData`; any other Data rejects fail-closed
+> at the CEK), and no value in source or sidecar may be an identity
+> (KRD-12; FAM-2 unchanged). A `params:` block on an artifact that states
+> no consuming entry is documentation-only surface — the KRD-19(3) gap
+> class — and MUST NOT be written to turn a recorded gap green: the
+> applied instance is evidence only when a stated entry's predicate
+> consumes the parameter.
+
+DO (the class the corpus now attests as served-when-unblocked):
+
+```karda
+purpose: spending
+params:`minimum
+paid: tx[`outputs;`lovelace_at("aaaa…56-hex…")]
+require["too little"] paid >= minimum
+```
+
+DON'T: decorate a no-export or comment-only artifact with a `params:`
+block to flip its census class (the module still applies none —
+KARD-E2832 — and the declaration is documentation-only surface); supply
+a sidecar value that is a policy id / key hash / credential / script hash
+(identity arrives only from the script context, KRD-12/SUB-PARAM-1);
+expect a ByteArray/TxOutRef/Value parameter to work — the channel reads
+integer bounds, and a parameter-consuming form for non-integer Data is
+the recorded unblocking stage (CU-113/CU-166 notes name their rows'
+stages).

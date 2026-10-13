@@ -44,3 +44,15 @@
 ## R1 C2 provenance
 
 - 2026-10-07 (residual-closure R1 lane C2): re-leveled the SCRIPT-CONTEXT LINKAGE record from the mixed integer level family 01/02/03/04(+05/06) to the canonical identity family 01/05/10/15/20/25 — CBL-33 one-consistent-family law (the mixed spelling refused with PARSE-041: a 05/06 child desugars back onto the 02/03 levels and would re-nest the tree); tree shape, names, usages, tags, PICs all unchanged; depth-5/6 entries re-indented (cols 17/19) so every level number lexes before column 20; route after: `dune exec cabol -- parse <artifact>` exit 0.
+
+## R4-P3 R4P3 provenance
+
+- 2026-10-13 (lane R4P3, branch family/r4p3-res01; fix round per the round-1
+  lane review's F1): docs-only posture record — LIMITATIONS.md gained the
+  "R4-P3 CC-0238 posture" section (re-derivation posture for this unit's
+  CC-0238 higher-order-callback bullets: why no locked surface carries the
+  function-typed form, the closest sanctioned spelling per language with
+  register citations, the future-campaign unblocking condition, and the
+  named-reason adjudication of the unit's in/out mesh edges). No artifact,
+  test, ledger, or register byte was touched by this lane.
+  

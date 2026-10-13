@@ -67,3 +67,53 @@ Lane uncertainties for the reviewer: Two judgment calls the W5 senior reviewer m
 - Reviewer token left 'queued' per CLG-19.1; no LIMITATIONS.md written by the lane (registry/limitations assembly is controller-owned, L-7).
 
 Lane uncertainties for the reviewer: Posture divergence with the concurrent pascard sibling (clauseless bare-accept fail-open vs this lane's cardalog-family reject-all) is disclosed in-header for controller reconciliation (CLG-18); the CU-228 cardalog header records the identical sibling split, so the per-family divide looks deliberate rather than accidental. The CU-084..087 shell posture named in the work order was refused, not ignored: the CU-228 record's rationale (concrete inline rejection legs vs caller-parameter/callback gates) adjudicates it, and SetBenchAccValidator.scala:16-50 gives this row the same kind of spending-instantiation grounding CU-085 used — if the controller prefers the shell, the edit is one spending_script head clause, but it would widen acceptance to contexts the source's own equations reject. The '110 artifacts' sweep counts the campaign tree as it exists today (newest W5 cells not yet in coverage.jsonl); stated as a tree sweep, not an acceptance census. Check route not run (lane law L-4).
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - adabasic #3: no functions, parameters or tuples — the two-entry library API and the (G2,G1) proof pair cannot be represented (ABA-20).
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22); this cell's applied instance is the fail-closed net policy (accepts nothing, ABA-22).
+
+Mesh-edge adjudication (explicit): this bullet is counted IN. "No
+functions" is the leading named blocked form and the subject (the
+two-entry library API) is itself a function library; per the DESIGN-REVIEW
+SS1 precedent, a multi-blocker bullet naming the function form counts once
+as (b) — the parameters/tuples clauses ride the same subject. The unit's
+other function-bearing bullet stays OUT with a named reason: pascard #5
+(Poly.getG2Commitment) — its subject is the foldLeft recursion walk; the
+PAS-15(7) citation rides that row's recursion leg, with PAS-15(6)
+iteration and PAS-15(11) arithmetic co-named — the iteration census class,
+the same treatment as CU-087 karda's foldl4 bullet and CU-161 karda's
+value algebra. The remaining cells (cabol/pascard/karda/cardalog BLS
+curve-primitive, tuple, indexing and fold bullets) block on crypto
+primitives, curve-element types and traversal — their own classes; none
+names the function form as a blocked form.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

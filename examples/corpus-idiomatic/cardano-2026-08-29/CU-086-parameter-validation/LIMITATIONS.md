@@ -74,3 +74,49 @@ Lane uncertainties for the reviewer: Byte layout (version byte before prefix) gr
 - Parse gate not run by this lane (ask forbids parsers/builds/compilers); body is route-register shell 4 (CU-084 DO) and expected to parse — controller verifies (A5/A6).
 
 Lane uncertainties for the reviewer: Purpose: the lib module declares no validator, so "the source's actual script purpose" has no literal answer; spending follows the wrapper family's documented use and the CU-084 twin precedent; a minting reading (dependent script, :4-6) is defensible — sibling-language lanes may disagree; controller reconciles. Parse gate NOT run: the ask forbids parsers/builds/compilers; the body uses only PAS-17 shell-4 route forms, diff-verified byte-identical to accepted CU-084 (:48-54) modulo program name, so it is expected to parse — controller verifies per A5/A6. Whole policy inexpressible, so per PAS-19 review sets the posture; the recorded net relation is fail-open (see limitations). Reviewer stays queued; no self-acceptance.
+
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - cabol #6,#8: parameter_serialiser (caller-supplied fn) instantiated; validator_function delegation inexpressible (CBL-25).
+  - pascard #2,#4,#6: apply_param family untranslated (PAS-15(7)); higher-order parameter_serialiser/validator_function callbacks; validator_function delegated policy absent from the source file.
+  - adabasic #4: functions and higher-order callbacks inexpressible (ABA-20).
+  - karda #4: first-class function parameters not in the locked contract.
+  - cardalog #3,#4,#7: validator_function / parameter_serialiser: no Horn spelling, no mapping, no expressible call site (CLG-15).
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - cabol — inline the callee body as named paragraphs under PERFORM (passes nothing, CBL-25) plus CALL builtin probes for the intrinsic parts (LD-C4 catalogue); what cannot inline records the gap (CBL-26, citing CBL-25).
+  - pascard — flat legs in the PAS-17 shell (guard comparisons; no function declarations, PAS-15(7)); the callback's per-case policy restates flat or drops disclosed (PAS-19 posture rungs).
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22).
+  - karda — the KRD-08 fused reductions — a callback-driven fold re-derives as fused `+/`/`&/` reductions over an explicit vector (q lambdas as local binders only, KRD-15); where the walked collection itself needs an unsanctioned TxInfo view, the leg stays contract comments (KRD-17 posture ladder).
+  - cardalog — clause-based helpers — one ground clause per case under the export_validator/1 entry (CLG-03/CLG-08/CLG-09); no meta-call, no closure forms (CLG-15).
+
+The dossier's densest (b) unit (10 bullets at its mesh): the wrapper/parameter pattern delegates both serialization and the verdict to caller-supplied functions. cabol #4 (apply_param family not rendered; named blocker is output introspection, not the function form) sits on the mesh edge and is excluded from the strict count.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

@@ -1,5 +1,20 @@
 # Language readiness matrix (living)
 
+> **RESIDUAL-CLOSURE R4-P3 (2026-10-13, landed):** the CC-0238
+> higher-order-callback class closed at terminal RECORDED POSTURE — 69
+> bullets / 21 units (round-2-corrected faithful derivation; the
+> concentration CU-083..088 = 46 reproduced), per-unit notes citing the
+> register laws (CBL-25/PAS-15(7)/ABA-20/KRD-15/CLG-15 + SUB-PARAM-1's
+> own 'must not carry functions' clause) with the closest sanctioned
+> spelling per language and the future-campaign unblocking condition.
+> ZERO surface (the goal's 'do not invent interpreter surfaces' law).
+> **The parameterization giant is now CLOSED end-to-end**: design
+> review → substrate core (SUB-PARAM-1) → five language spellings →
+> re-expression (P2) → posture (P3). Remaining: the six other census
+> classes (list traversal, mint-field views, map ops, reference inputs,
+> positional I/O, bytestring), RC corpus closure, final gate.
+
+
 > **RESIDUAL-CLOSURE R4-P0+P1 (2026-10-13, landed):** script
 > parameterization shipped end-to-end — the substrate core (compile-time
 > sidecar application, hash-after-apply, the shared SUB-PARAM-1 law) plus

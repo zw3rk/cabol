@@ -87,3 +87,41 @@ Lane uncertainties for the reviewer: purpose token: source file carries BOTH end
 - Whole artifact accepted-pending-route (A6): today's check route rejects even the byte-locked fixture; no parser/build run by this lane (lane law; controller verifies).
 
 Lane uncertainties for the reviewer: 1. The spend-validator wiring is outside the pinned file: validateSpend takes datum: ProductDatum directly, so the artifact requires a present, decoded datum via just(...); whether the real wiring demands inline vs checksum OutputDatum is unknowable from this file. 2. The spending validator's own redeemer shape is not in view; the source never reads it, so it rides as _Redeemer either way. 3. Scalus enum ToData constructor numbering assumed declaration-order (Create=Constr 0, Destroy=Constr 1) per the CU-018/CU-006 precedent. 4. product_datum_v1 is a named-but-unbuilt convention import (CU-018/CU-019 precedent); its tag field type (opaque bytes) is unresolvable at the base commit. 5. No parser/check run by this lane (lane law) — expect accepted-pending-route per A6, like the byte-locked fixture itself.
+
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - cabol #2: computeTokenName helper inlined per CBL-25 (no user-defined functions).
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - cabol — inline the callee body as named paragraphs under PERFORM (passes nothing, CBL-25) plus CALL builtin probes for the intrinsic parts (LD-C4 catalogue); what cannot inline records the gap (CBL-26, citing CBL-25).
+
+Single-bullet unit; the inlining re-derivation is already applied here (FUNCTION SERIALISE-DATA + CALL "blake2b"), exactly the CBL-25/LD-C4 posture this lane records.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

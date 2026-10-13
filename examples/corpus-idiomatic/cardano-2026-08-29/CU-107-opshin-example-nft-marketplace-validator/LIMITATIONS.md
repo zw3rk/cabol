@@ -72,3 +72,52 @@ Lane uncertainties for the reviewer: 1) The on-chain constr-tag encoding of opsh
 - Net acceptance relation (CLG-17): weaker than the source - Buy is a strict superset (accepts with no payment guarantee), Cancel is equal (cancel_key must sign), and non-Spending purposes, missing datums, and non-0/1 redeemers reject in both.
 
 Lane uncertainties for the reviewer: 1. Datum field types (Value/Address/PubKeyHash) live in imported nft_marketplace_datum_v1, a convention module not resolvable at the base commit; if the product module later types Price as lovelace-only, only the typing note changes (the field feeds only a gapped check). 2. Integer redeemer: no attested integer-redeemer relation exists on the locked surface, so I used the sibling-attested tx_redeemer_constr tag idiom with the constr/int mismatch disclosed; if a tx_redeemer_integer/1 is later pinned, the selectors should migrate. 3. Buy-leg posture: expressible-subset (CLG-17 rung (a)) per the queued CU-094/CU-105 precedents, not fail-closed rung (b); the controller reconciles the posture across the unit's languages. 4. cardalog check/plan NOT run: the ask prohibits running parsers/compilers; route status is inherited from the style guide's HARNESS baseline (pre-lock checker), so the artifact is accepted-pending-route (A6).
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - pascard #3: has_valid_payment helper (:14-26) inlined into the Buy guard — function declarations are a gap (PAS-15(7)).
+  - adabasic #9: no functions/constants on the locked surface — helper has_valid_payment is inlined as rationale comments plus the fail-closed REJECT (ABA-13/16/20); no syntax invented.
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - pascard — flat legs in the PAS-17 shell (guard comparisons; no function declarations, PAS-15(7)); the callback's per-case policy restates flat or drops disclosed (PAS-19 posture rungs).
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22).
+
+Same inlining-disclosure shape as the counted CU-058 (must_be_signed_by)
+and CU-208 (traceIfFalse) units: a first-order source helper re-derived by
+inlining. The unit's other has_valid_payment-bearing cells stay out of the
+strict mesh with named reasons: cabol #1 (its named blockers are all
+data-shape — dynamic structured-output list, whole-Value/whole-Address data
+equality, SomeOutputDatum introspection, runtime list length, all CBL-25;
+the function form is not among the named blocked forms, unlike the two
+counted cells which name the declaration gap directly), adabasic #2 (no
+loop — the iteration class), karda #2 (tx.outputs traversal and view gaps
+KRD-15(5)/(6)), cardalog #1 (outputs enumeration has no attested relation,
+CLG-15).
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

@@ -110,3 +110,53 @@ Lane uncertainties for the reviewer: 1) Header purpose token 'none (library modu
   `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
   family/k1-res01); artifact bytes unchanged by lane K1. The posture is
   regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - adabasic #3: function abstraction (normalize_time_range, resolve_lower, resolve_upper) untranslated — FUNCTION is an ABA-20 gap.
+  - pascard #6: private helpers undeclarable — PAS-15(7) function/return gap.
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22).
+  - pascard — flat legs in the PAS-17 shell (guard comparisons; no function declarations, PAS-15(7)); the callback's per-case policy restates flat or drops disclosed (PAS-19 posture rungs).
+
+The source module is a pure function library (the classifier and its two
+resolvers); the counted cells are its inlining/undeclarability disclosures.
+The unit's other cells stay out of the strict mesh with named reasons:
+cabol (the CBL-25 bullet's subject is a 5-constructor sum TYPE — the
+"no value-returning functions" clause rides the type subject; the blocked
+form is a type, not a function), karda (resolve_lower/resolve_upper block
+on branching and integer arithmetic — their own census classes), cardalog
+(the no-Horn-spelling bullet's subject is the module's value-level
+classification, not a function-typed form). First-order re-derivation is
+already the applied shape here: the karda cell takes resolved bounds by
+parameter (the CU-084 amounts precedent) and the adabasic cell re-expresses
+resolve_lower's semantics via the Ctx.ValidityStart checked view.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

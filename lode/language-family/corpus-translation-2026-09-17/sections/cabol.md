@@ -1643,3 +1643,46 @@ existing data name; apply the sidecar out of declaration order
 rather than what it checks.
 
 ---
+
+### R4P2C-cabol proposal (CBL-41 amendment as drafted)
+
+residual-closure R4-P2 lane R4P2C (2026-10-13), reviewed ACCEPT after fix
+round (round-2 re-review), merged; CBL-41 amendment as drafted.
+
+**CBL-41 amendment (DON'T clause, replace the final sentence's tail) —
+name the own-identity case concretely:**
+
+> … or let a parameter stand in for owning-policy identity — a sidecar
+> can configure what the policy checks, never what the script IS. The
+> script's own hash / own policy id is never a parameter: it is knowable
+> only after apply (hash-after-apply), it arrives from the script
+> context, and the locked surface has no self-hash binding — declare NO
+> SCRIPT-PARAMETERS entry where the corpus spells WS-OWN-HASH; that
+> VALUE SPACES placeholder stands until a context self-hash role exists.
+> A parameter also needs a live consumer: a declared-but-unread entry
+> adds sidecar obligation, not capability.
+
+DO (the served class, corpus CU-104 as the example):
+
+```cobol
+DATA DIVISION.
+SCRIPT-PARAMETERS SECTION.
+05 POOL-NFT-CS USAGE DATA.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.  *> …
+```
+
+```json
+{"params": [{"name": "POOL-NFT-CS", "data": "<the pool NFT currency symbol, 28-byte hex>"}]}
+```
+
+DON'T (the corpus's own recorded refusals, now law-named): a SCRIPT-PARAMETERS
+entry for the script's own hash (FAM-2; CU-007/CU-011/CU-024/CU-027/CU-040/
+CU-050/CU-056/CU-106/CU-110/CU-124/CU-127/CU-131/CU-146/CU-212 class);
+substitution into a literal slot (the SELECT … UTXO-REFERENCE
+TO_BE_FILLED_BY_COMPILER shape — CU-092/CU-134/CU-053; parameters are
+declared names consumed as operands); a parameter for host-language
+meta-programming (typedValidator/wrap, CU-148 — the channel carries
+Data, not combinators).
+
+---
