@@ -234,8 +234,16 @@ def add_provenance(text, langs, date):
               f"block{'s' if len(langs) > 1 else ''} from the route result "
               f"(scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit "
               f"agree); artifact bytes and all other sections untouched.\n")
+    return append_section(text, PROV_HEADING, bullet)
+
+
+def append_section(text, heading, bullet):
+    """Add `bullet` under `heading` at the end of `text` (extend the section if present).
+
+    Shared with convention_normalize.py (RC H-3 provenance).
+    """
     lines = text.splitlines(keepends=True)
-    idx = [i for i, l in enumerate(lines) if _split(l)[0] == PROV_HEADING]
+    idx = [i for i, l in enumerate(lines) if _split(l)[0] == heading]
     if idx:
         end = idx[0] + 1
         while end < len(lines) and not lines[end].startswith("## "):
@@ -250,7 +258,7 @@ def add_provenance(text, langs, date):
         text += "\n"
     if text and not text.endswith("\n\n"):
         text += "\n"
-    return text + PROV_HEADING + "\n\n" + bullet
+    return text + heading + "\n\n" + bullet
 
 
 # ----------------------------------------------------------------- plan ----
