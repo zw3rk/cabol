@@ -458,3 +458,218 @@ For the user:
   before and after the deletion.
 - Size and cost of the new compiler against the deleted route:
   `DEBT-EP-PASCARD-COST` in `lode/DEBT.md` (requested by the user).
+
+## Port of PAS-26 to the new compiler (Claude Sonnet 5.5, 2026-10-13)
+
+The user decided on 2026-10-13: the typed script parameters of PAS-26
+(residual-closure R4P1P) move to the new compiler, and the state machine
+stays deleted. Step P is commit `20c5bb222` (port, on the staging
+branch). Step M2 is the signed merge of this lane at `eedb83eb8`. This
+section is the record of both.
+
+### How a parameter is parsed, typed, decoded and bound
+
+- Parse (`ep_parse.ml`): after the context item the params line takes
+  `name: Type;` items, each with its own `;`. An item starts with an
+  identifier; every section keyword that follows the line is a keyword
+  token, so the loop ends there. The items sit in
+  `Ep_syntax.program.script_params` (`name`, `type`, span of the item).
+  `pascard parse` prints `params: [ctx, fee, deadline]`.
+- Type (`ep_check.ml`): `PaymentKeyHash` (28-byte hash), `Integer`, `Data`
+  (opaque), case-insensitive, bare names only. A parameter is a checked
+  operand `O_param`. It is usable where its type is: `SignedBy` (hash),
+  `StartsAtOrAfter` and comparisons (integer), and as an argument of
+  routines (the M3 inlining substitutes the argument, so the check
+  happens at the use site). A `Data` parameter fits no operand position:
+  it is declared, bound and never read. Names: distinct from the context
+  parameter, earlier parameters, consts and vars, and not of the shape
+  `word_digits` (those are the compiler's own variables; a parameter is
+  a CPS binder and must not be captured).
+- Decode (`ep_lower.ml`): a parameter that the policy reads is decoded
+  once at entry, before the context is looked at, with the builders that
+  decode a datum field of the same type (`expect_bytes28`, `expect_int`:
+  same strictness, fail closed with a located reject at the declaration).
+  A parameter that nothing reads is not decoded.
+- Bind (`ep_compile.ml`): the CPS program has the parameters as leading
+  binders in declaration order, then `ctx`. `Ep_compile.bind_params`
+  applies the sidecar through `Apply_params.parse_and_bind` and
+  `Backend_config.script_params`, as `compile_parsed_source` did. No
+  sidecar and declared parameters give the curried audit form with
+  `BE-PARAM-AUDIT`. A sidecar entry for a program that declares none is
+  `BE-PARAM-ARITY` (Menhir route and canonical v2 route use
+  `with_no_declared_params`). Backend code and messages are unchanged.
+- Dispatch: a source with `uses` and a params line with the context item
+  is locked, as before. New: `uses` plus a params line whose first item
+  is a script-parameter type (`params fee: PaymentKeyHash;`) also routes
+  to the new compiler, for a located refusal (the context is missing).
+
+### Purpose
+
+Measured on the state-machine route before the port (the PAS-26
+`EscrowGate` source, 28-byte keys, sidecar applied, a transaction that
+satisfies both legs): spending accepts; minting, rewarding, certifying,
+voting and proposing reject. So the old route was spending only.
+
+The port changes this for programs without a cast:
+
+- With a purpose cast (`SpendScript := ctx.ScriptInfo as
+  PlutusV3.SpendingScript;`, with or without the datum cast) the program
+  keeps the purpose check: only that purpose accepts (tests "cast keeps
+  its purpose check", "a spending cast without a datum cast gates the
+  purpose").
+- Without a cast the program is R2: it accepts on all six purposes when
+  the signer and the bound are right (test "no cast is R2").
+
+The PAS-26 example as written (no cast) was spending only and is now any
+purpose. A program that wants spending only adds the cast.
+
+### Diagnostics
+
+No new code. New sites of existing codes (all located file:line:col):
+
+- `PASC-EP-E002`: malformed item (missing `:`, type or `;`), bare item.
+- `PASC-EP-E005`: unknown or dotted parameter type; first params item is
+  a script-parameter type (the context parameter is missing).
+- `PASC-EP-E003`: `PlutusV3.ScriptContext` without `uses PlutusV3;`.
+- `PASC-EP-E007`: a var named like a parameter.
+- `PASC-EP-E008`: unknown name in a leg (the message lists the declared
+  parameters), selector on a parameter, a parameter of the wrong type or
+  a `Data` parameter as an operand.
+- `PASC-EP-E013`: duplicate parameter, parameter named like the context,
+  a const, or of the `word_digits` shape.
+
+### Changed assertions (`test_r4p1p_params.ml`)
+
+All value-level assertions are kept: verdict flips with the sidecar
+value, determinism, hash after apply, audit form, binder order, sidecar
+refusals (`BE-PARAM-NAME`, `-ARITY`, `-DATA`, `-SIDECAR`), CLI. 22 tests
+pass. Changes:
+
+- Every source: `uses PlutusV3;` added; `plutus v3;` moved before the
+  `params` line (the new grammar is `uses`, `plutus`, `params`). Reason:
+  units are real; the lane's header order.
+- Keys: `ben`, `mallory`, `1-key` (3 to 5 bytes) became 28-byte keys (the
+  name padded with `_`), in the sidecar values and in the signatories.
+  Reason: a `PaymentKeyHash` is checked for 28 bytes, as a datum field of
+  that type is; the state machine accepted any byte string. The verdicts
+  asserted are the same.
+- `(con data (b #62656e))` and `(con data (b #312d6b6579))`: now the hex
+  of the 28-byte keys (`data_bytes_constant`). Same assertion (the
+  sidecar value appears as the applied Data constant).
+- `digest_fee_ben` `300e5e6b…a7af4` became `f2661774…babb6`. Reason: the
+  digest is over the sidecar value, which is now the 28-byte key. The
+  assertion also got a printer.
+- Refusal pins (old to new; each still an exact code, line, column):
+
+  | Test | Old | New |
+  |---|---|---|
+  | unknown type `Voltage` | `PASC-E2322` 2:37 | `PASC-EP-E005` 4:42 |
+  | duplicate name | `PASC-E2102` 2:8 | `PASC-EP-E013` 4:58 |
+  | named like the context | `PASC-E2102` 2:8 | `PASC-EP-E013` 4:37 |
+  | unknown name in a leg | `PASC-E2323` 5:32 | `PASC-EP-E008` 6:32 |
+  | Integer in `SignedBy` | `PASC-E2323` 5:32 | `PASC-EP-E008` 6:32 |
+  | Data in a leg | `PASC-E2323` 5:32 | `PASC-EP-E008` 6:32 |
+  | bare item before the context (`params extra; ctx: …`) | `PASC-E2311` 2:15 | test source changed to `params fee: PaymentKeyHash; ctx: …`: `PASC-EP-E005` 4:13 |
+
+  The line numbers move by two (the `uses` and `plutus` lines come
+  first). The positions now point at the offending name or type, not at
+  the start of the item or the params line. The original bare form is
+  covered by a new test in `test_ep_locked_params.ml`
+  (`PASC-EP-E002` 4:13), because which compiler refuses it depends on
+  the dispatch.
+- Test titles and the header comment name the new codes and the port.
+- No assertion was removed or weakened. No state-machine AST assertion
+  existed in this file.
+
+Regenerated goldens: none. No committed golden holds PasCard parameters.
+
+### New tests
+
+`test/pascard/test_ep_locked_params.ml` (22 tests): (a) the locked fixture
+plus `fee: PaymentKeyHash` and `SignedBy(ctx.TxInfo, fee)` accepts only a
+spending context that also meets the fixture's conditions and rejects the
+other five purposes (also when the transaction itself is good); (b) the
+register example without a cast accepts on all six purposes and rejects a
+wrong signer or a bound not reached; a spending cast without a datum cast
+is spending only; parameters as routine arguments, in comparisons, and an
+unread `Data` parameter; malformed sidecar values (integer for a hash, 27
+and 29 bytes, bytes or list for an integer) compile and reject at run
+time; CLI `parse`, `check`, `compile` with and without `--params`;
+(c) one located refusal per class (see Diagnostics), including the three
+that depend on dispatch (bare item, header order, no `uses`).
+
+### M2: what was removed
+
+Conflicts in `ast.ml`, `ast.mli`, `parser.mly`, `pascard.mli`,
+`ep_compile.ml`. The R4P1P additions were the only staging changes in the
+`src/pascard` files the lane touched, so the lane version was taken for
+`ast.ml/.mli`, `parser.mly`, `parser.conflicts`, `lower.ml/.mli`,
+`pretty.ml`, `bound_coll.ml`, `datum_bound.ml/.mli`, `pascard.mli` and
+six test files that built `script_params = []`. Removed with them: the
+typed-params productions and helpers in `parser.mly`, the `Ast` nodes
+`Cardano_signed_by_param` and `Cardano_validity_param`,
+`script_param_decl` and `program.script_params`, `Lower.Param_bound` and
+its arms, `Datum_bound.compile_params`, and the PAS-26 plumbing in
+`compile_parsed_source`. Kept: the lane's small Menhir `uses` header and
+dispatch rule. Re-applied on the lane's files: `bind_params` and the
+dispatch extension in `ep_compile.ml`; `?params_sidecar` in the
+`Pascard.compile_source` and `compile_file` signatures; the sidecar
+plumbing in `product_compile.ml`. The Menhir route and the canonical
+route now take `with_no_declared_params`. PC-03: Lower `77f7a63c…`,
+Pascard `2f1115b3…` (Surface_bridge unchanged), with a comment in the
+test.
+
+### Checks
+
+Lane command `OUNIT_RUNNER=sequential timeout 3600 nix develop -c dune
+build -j 1 @test/pascard/runtest --force`:
+
+- After P: 72 suites, 69 OK, 3 FAILED (`flagship-envelope:5`,
+  `threshold-v2:15`, `pascard-pc03-installed-api:0`), 1,244 tests.
+- After M2: 72 suites, 70 OK, 2 FAILED (`flagship-envelope:5`,
+  `threshold-v2:15`), 1,252 tests.
+- Row check: `same=277 differ=0 of 277` after P and after M2.
+- Locked fixture: 177,547 bytes, digest `497e9ed8045c6f5c` after P and M2.
+- `b-old.pascard`: `parse`, `check`, `compile` exit 1, `PASC-EP-E002` at
+  5:1, after M2.
+- The lane's D-1 test (older surface with a `uses` line, same UPLC)
+  passes unchanged.
+
+Build note: the white-box tests (`test_ep_locked_units`, `…_m4`) and
+`pascard_main.exe` read private CMIs through `-I`, which dune does not
+track. After a change in an `Ep_*` interface they fail to link with
+"inconsistent assumptions" until their sources are rebuilt (that run then
+shows fewer suites). I rebuilt them by appending a comment, building and
+reverting; the numbers above are from complete runs (72 suites).
+
+### For the user
+
+- The PAS-26 register text needs three changes: the program names the
+  unit (`uses PlutusV3;`); the header order is `uses`, `plutus`, `params`
+  (the examples had `params` before `plutus`); a `PaymentKeyHash`
+  parameter is a 28-byte hash (sidecar values of other lengths build but
+  the script rejects). A source without `uses` is refused with
+  `PASC-EP-E003` at the type; with `params` before `plutus` with
+  `PASC-EP-E002`.
+- Decision for you: a typed-parameter program without a purpose cast was
+  spending only and is now any purpose (R2). To keep it spending only,
+  add the spending cast. If you want the old default back for programs
+  with script parameters, that is a language rule to decide, not a port
+  detail.
+- The state machine accepted any byte string as a `PaymentKeyHash`; the
+  new compiler does not. The tests use 28-byte keys. I did not copy the
+  lax check.
+- I kept the lane's header order. Accepting `params` before `plutus`
+  would be a change to the locked grammar; ask if you want it.
+- `USAGE.md` (outside my write list) should mention that `--params` also
+  needs the locked header, if it describes the PAS-26 example.
+
+### Not done or not confirmed
+
+- `pascard eval` and `pascard cost` on a typed-parameter program were not
+  run.
+- No cost comparison of the new route against the deleted route for
+  typed parameters (`DEBT-EP-PASCARD-COST` covers the fixture only).
+- The reason the Lower and Pascard CMI digests differ from the lane's
+  values is not established beyond "the test failed on the integration
+  branch before the merge"; the new values are the measured ones.
