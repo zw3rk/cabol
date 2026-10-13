@@ -116,3 +116,28 @@ let check (c : contract) =
           flow next rest in
     if flow [0] entry.effects <> [] then fail entry.span "MIDNIGHT-FALLTHROUGH" "Entry can end without unit return or rejection") c.entries;
   match List.rev !errors with [] -> Ok (Checked c) | errors -> Error errors
+
+let provenance checked =
+  let c=contract checked in
+  let id (id:declaration_id)=`Assoc["frontend",`String id.frontend;"ordinal",`Int id.ordinal] in
+  let span s=`Assoc["file",`String s.filename;"lineStart",`Int s.line_start;
+    "columnStart",`Int s.col_start;"lineEnd",`Int s.line_end;"columnEnd",`Int s.col_end] in
+  let rec expression = function
+    | Boolean_literal (_,s) -> `Assoc["kind",`String "boolean";"span",span s]
+    | Reference (d,s) -> `Assoc["kind",`String "reference";"declaration",id d;"span",span s]
+    | Equal (a,b,s) | And (a,b,s) | Or (a,b,s) ->
+        `Assoc["kind",`String "binary";"span",span s;"children",`List[expression a;expression b]]
+    | Not (a,s) -> `Assoc["kind",`String "not";"span",span s;"children",`List[expression a]] in
+  let rec statement = function
+    | Require e -> `Assoc["kind",`String "require";"span",span e.span;"condition",expression e.condition]
+    | Reject_if e -> `Assoc["kind",`String "reject-if";"span",span e.span;"condition",expression e.condition]
+    | Reject e -> `Assoc["kind",`String "reject";"span",span e.span]
+    | If e -> `Assoc["kind",`String "if";"span",span e.span;"condition",expression e.condition;
+        "then",`List(List.map statement e.then_body);"else",`List(List.map statement e.else_body)]
+    | Write_public e -> `Assoc["kind",`String "public-write";"span",span e.span;"declaration",id e.target;"value",expression e.value]
+    | Return_unit s -> `Assoc["kind",`String "unit-return";"span",span s] in
+  `Assoc["version",`Int 1;"frontend",`String c.frontend;"span",span c.span;
+    "declarations",`List(List.map(fun(d:declaration)->`Assoc["id",id d.id;"name",`String d.name;
+      "compactName",`String(compact_name d.name);"span",span d.span])c.declarations);
+    "entries",`List(List.map(fun(e:entry)->`Assoc["id",id e.id;"name",`String e.name;
+      "span",span e.span;"arguments",`List(List.map id e.arguments);"body",`List(List.map statement e.effects)])c.entries)]

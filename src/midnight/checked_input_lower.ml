@@ -30,11 +30,24 @@ let lower checked =
         render (Not (And (Not(a,span),Not(b,span),span),span)) in
   let expr e = let source,compact=render e in M.expression source compact in
   let reject code message span = M.Reject {code;reason=Some message;loc=loc span} in
-  let rec statement = function
+  let rec body = function
+    | If {condition;then_body=[Reject rejection];else_body;span} :: rest ->
+        (* A singleton rejecting arm terminates before the other arm. Hoist
+           only that guard; keep the other arm's ordered effects exactly once. *)
+        M.If {condition=expr condition;
+          then_body=[reject rejection.code rejection.message rejection.span];
+          else_body=[];loc=loc span} :: body (else_body @ rest)
+    | If {condition;then_body;else_body=[Reject rejection];span} :: rest ->
+        M.If {condition=expr(Not(condition,span));
+          then_body=[reject rejection.code rejection.message rejection.span];
+          else_body=[];loc=loc span} :: body (then_body @ rest)
+    | first :: rest -> statement first :: body rest
+    | [] -> []
+  and statement = function
     | Require e -> M.If {condition=expr (Not(e.condition,e.span));then_body=[reject e.code e.message e.span];else_body=[];loc=loc e.span}
     | Reject_if e -> M.If {condition=expr e.condition;then_body=[reject e.code e.message e.span];else_body=[];loc=loc e.span}
     | Reject e -> reject e.code e.message e.span
-    | If e -> M.If {condition=expr e.condition;then_body=List.map statement e.then_body;else_body=List.map statement e.else_body;loc=loc e.span}
+    | If e -> M.If {condition=expr e.condition;then_body=body e.then_body;else_body=body e.else_body;loc=loc e.span}
     | Write_public e -> let d=declaration e.target in M.Assign {
         target=M.expression d.name (compact_name d.name);source=expr e.value;disclosure=true;loc=loc e.span}
     | Return_unit span -> M.ExitCircuit (loc span) in
@@ -43,4 +56,4 @@ let lower checked =
     diagnostics=[];circuits=List.map (fun (entry:entry) -> {
       M.source_name=entry.name;compact_name=compact_name entry.name;
       public_args=List.map (fun id->mdecl(declaration id)) entry.arguments;
-      return_type="[]";body=List.map statement entry.effects;loc=loc entry.span }) c.entries }
+      return_type="[]";body=body entry.effects;loc=loc entry.span }) c.entries }

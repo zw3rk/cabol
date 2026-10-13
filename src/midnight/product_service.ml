@@ -24,7 +24,7 @@ let prepare_legacy (ir:Midnight_ir.t) =
       Error [diagnostic "MIDNIGHT-PRODUCT-INPUT" error.detail loc]
   | Ok circuits ->
       let provable = List.filter (fun (c:Direct_executor_template.circuit) -> c.classification="provable") circuits in
-      let rows = Yojson.Safe.Util.(Direct_zkir_emit.official_text_json ~ir_minor:0 ir
+      let rows = if provable=[] then [] else Yojson.Safe.Util.(Direct_zkir_emit.official_text_json ~ir_minor:0 ir
         |> member "circuits" |> to_list) in
       let ready = Direct_zkir_emit.official_ir_source_candidate_file_rows rows
         |> List.map (fun (name,_,_)->name) in
@@ -41,7 +41,15 @@ let prepare_legacy (ir:Midnight_ir.t) =
           ("Circuit "^c.source_name^" cannot be lowered by direct-zkir: "^String.concat ", " reasons) loc)) provable in
       if errors=[] then Ok {ir;abi_text;circuits} else Error errors
 
-let prepare_checked checked = prepare_legacy (Checked_input_lower.lower checked)
+let prepare_checked checked =
+  match prepare_legacy (Checked_input_lower.lower checked) with
+  | Error errors -> Error errors
+  | Ok prepared ->
+      let abi=Yojson.Safe.from_string prepared.abi_text in
+      let abi=match abi with `Assoc fields ->
+        `Assoc(("frontendProvenance",Checked_input.provenance checked)::fields)
+        | _ -> assert false in
+      Ok {prepared with abi_text=Yojson.Safe.pretty_to_string abi ^ "\n"}
 
 let source_check_json p = `Assoc [
   "format",`String "cabol-source-check";"version",`Int 1;"kind",`String "source";
@@ -56,7 +64,7 @@ let compile ?timeout_seconds ?on_diagnostic p ~toolchain ~source_digest ~output_
   let seconds = match timeout_seconds with Some seconds -> seconds | None ->
     let per_tool=toolchain.Direct_toolchain.profile.tool_seconds in
     let count=max 1 (List.length p.circuits) in
-    if count >= 86400 / max 1 per_tool then 86400 else per_tool*count in
+    if count > 86400 / max 1 per_tool then 86400 else min 86400 (per_tool*count) in
   if seconds < 1 || seconds > 86400 then
     Error {Direct_lifecycle.code="compile-timeout-invalid";detail="Compilation timeout must be between 1 and 86400 seconds"}
   else

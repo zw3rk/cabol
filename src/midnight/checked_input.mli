@@ -50,3 +50,8 @@ val contract : checked -> contract
 val compact_name : string -> string
 (** The shared native name convention. Admission rejects collisions rather
     than silently identifying two source declarations. *)
+
+val provenance : checked -> Yojson.Safe.t
+(** Declaration IDs, original names and declaration/entry/expression locations
+    retained as ABI metadata alongside the legacy lowering. No source text or
+    runtime values are included. *)
