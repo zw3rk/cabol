@@ -1,9 +1,10 @@
 # Cost auto-research: plan
 
-Status: PLAN with rulings. Nothing is built and no experiment has run. The
-user asked for this plan on 2026-10-13; six planning agents and the
-controller (Claude Opus 5.5) wrote it. The user ruled on four of the open
-decisions on 2026-10-13 (section "Rulings of 2026-10-13").
+Status: PLAN with rulings (2026-10-13 and 2026-10-14). The harness and the
+guard are built; no experiment has run. The user asked for this plan on
+2026-10-13; six planning agents and the controller (Claude Opus 5.5) wrote
+it. The user ruled on four of the open decisions on 2026-10-13 and on four
+more on 2026-10-14 (sections "Rulings of ...").
 
 Backlog entry: `DEBT-EP-PASCARD-COST` in `lode/DEBT.md`.
 
@@ -240,11 +241,57 @@ Consequences for the sections above:
 - "Order of work": step 2 gains "equalize strictness in CABOL, AdaBasic,
   Karda and CardaLog" before the baseline of step 3.
 
+## Rulings of 2026-10-14
+
+The user ruled in session (asked by the controller with four questions,
+after the first equalization round was measured):
+
+5. **Strictness: identical matrices.** "Equal" means more than the 13 named
+   shapes: on the guard's contexts of the locked vesting fixture (118 rows:
+   the accepting context, the 13 malformed shapes, the generated mutations)
+   all five languages give the same verdict and the same kind of rejection.
+   The reference is PasCard's matrix: 48 rows accept, 70 reject, every
+   rejection by an explicit check (the script's own error term), none by a
+   builtin fault. No language rejects a row that PasCard accepts. After the
+   first round (the 13 shapes) the rows that still differ from PasCard are:
+   CABOL 34 (11 accepted, 23 builtin faults), AdaBasic 28 (1 and 27), Karda
+   28 (4 and 24), CardaLog 27 (1 and 26); 38 distinct rows in all: the
+   validity range (`root.0.7*`), the signatory list (`root.0.8*`), the kinds
+   of the context, the transaction, the script info, the `Maybe` wrapper,
+   the datum and its fields, and in CABOL the kinds of the reference's
+   fields. Each language closes its rows by general laws of its boundary
+   (the decode of context Data is total: a Data kind check before every
+   unwrap, tag and exact field count for every record, an explicit reject
+   for a malformed value), never by a special case for the fixture. The
+   controller's scope for this round: the route that the locked fixture
+   uses, for every program on it; older surfaces and the family contracts
+   are measured and reported, not required to match in this round.
+6. **Default level: O3 for all five compilers.** Measured fee of the vesting
+   fixture at O1 / O2 / O3 in lovelace, before the equalization: CABOL
+   40,805 / 30,144 / 28,180; AdaBasic 56,277 / 41,111 / 37,075; Karda 51,181
+   / 34,227 / 31,157; CardaLog 68,071 / 59,784 / 55,664; PasCard 106,304 /
+   87,880 / 83,048. No verdict changed at any level in 8,499 guard rows. Not
+   measured: the precision of source maps at the higher levels. The change
+   lands after the optimization flag (`-O LEVEL` on the four compilers);
+   every byte pin and golden file moves once with it.
+7. **Locked-surface migration ledger gate: retired.** The ledger and its
+   authority files stay as historical records; the checker leaves the make
+   targets (see `lode/DEBT.md`, DEBT-RC-MIGRATION-LEDGER-GATE).
+8. **Worktrees: remove the merged, clean ones.** A worktree goes when its
+   branch is fully merged into the integration branch and it has no
+   uncommitted tracked change. Branches stay.
+
+Consequences:
+- "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
+  From then on the five fixture matrices are one matrix, and an experiment
+  that changes any row of any language fails.
+- "Order of work": equalization round 1 (the 13 shapes) and the
+  optimization flag land first; then, in parallel, the default level (ruling
+  6) and equalization round 2 (ruling 5); then the baseline and the loop.
+
 ## Open decisions
 
-1. **Default level.** May the loop change the default optimization level of
-   the mapped routes? It changes what a source map refers to. Until ruled,
-   such a change is a proposal that waits for the user.
+1. **Default level.** Ruled on 2026-10-14 (ruling 6): O3 for all five.
 2. **Author and budget.** By the user's role assignment of 2026-10-13:
    `grok` as implementer where appropriate, `gpt-6.1-sol` through `codex`
    as reviewer. The budget per run is not ruled; the plan's proposal
