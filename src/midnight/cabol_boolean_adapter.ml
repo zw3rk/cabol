@@ -86,9 +86,11 @@ let initial_boolean (decl : Midnight_ir.declaration) =
   match decl.storage, decl.value with
   | Midnight_ir.Linkage, None -> None
   | (Midnight_ir.Ledger | Midnight_ir.Working), None -> Some false
+  | Midnight_ir.Witness, None -> raise Outside
   | _, Some (OpBool value) -> Some value
   | _, Some (OpIdentifier ("LOW-VALUE" | "LOW-VALUES")) -> Some false
   | Midnight_ir.Linkage, Some _ -> invalid_initializer ()
+  | Midnight_ir.Witness, Some _ -> raise Outside
   | _, Some _ ->
       invalid_initializer ()
 
