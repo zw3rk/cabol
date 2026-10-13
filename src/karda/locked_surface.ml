@@ -175,6 +175,7 @@ let code_call = "KARD-E2829"
 let code_combinator = "KARD-E2830"
 let code_export = "KARD-E2831"
 let code_module_form = "KARD-E2832"
+let code_byte_view = "KARD-E2833"
 
 (** Identifier character classes (the same q-name shapes Syntax lexes;
     local to this module — syntax.mli does not export its classifiers). *)
@@ -446,6 +447,16 @@ type expr =
   | EOr of expr * expr * S.span
   | EAdd of expr * expr * S.span
   | EReduce of red_op * expr * S.span
+  | EByteView of string * expr list * S.span
+      (* bytes[`key(args)] — the checked byte views (R4BS): `` `len ``
+         (1 arg), `` `at `` (2), `` `slice `` (3), `` `concat `` (2), and
+         `` `int `` (1) over byte values.  The `bytes` domain word is
+         reserved at the parser: [name`key] symbol-key lookup keeps
+         reading every other base (KRD-06), and the byte views are the
+         locked surface's first computations over byte-valued operands —
+         declared bytes-shaped datum fields, quoted-string byte operands
+         (the sanctioned bytewise-equality operand class), and nested
+         byte views. *)
   | ECall of string * expr list * S.span (* user-lambda call — refused *)
 
 type stmt =
@@ -641,6 +652,13 @@ and parse_postfix p =
         loop (EKey (e, key, tok_span t))
     | Some ({ tok = TLbrack; line; col; _ } as open_t) -> (
         ignore (ptake p);
+        match e with
+        | EName ("bytes", _) ->
+            (* The byte views (R4BS): the `bytes` domain is reserved at
+               the parser — bytes[`key(args)] parses here and the checker
+               types it; any other shape in the domain refuses located. *)
+            loop (parse_byte_view p ~open_t ~line ~col)
+        | _ -> (
         match ppeek p with
         | Some (TSym k1) ->
             let t1 = Option.get (pcurrent p) in
@@ -758,8 +776,8 @@ and parse_postfix p =
                  pfail (span_of ~line ~start_col:col ~end_col:(col + 1))
                    "expected a backtick symbol after `[`")
         | None ->
-            pfail (point_span ~line:open_t.line ~col:open_t.col)
-              "expected `[`")
+            pfail (point_span ~line:1 ~col:1)
+              "expected `[`"))
     | _ -> e
   in
   loop atom
@@ -789,6 +807,74 @@ and parse_atom p =
        | None -> pfail (point_span ~line:1 ~col:1) "expected `)`")
   | Some t -> pfail (tok_span t) "expected an expression"
   | None -> pfail (point_span ~line:1 ~col:1) "expected an expression"
+
+(** The byte views (R4BS): bytes[`key(args)] with the fixed arities —
+    [len(x)], [int(x)], [at(x;i)], [concat(x;y)], [slice(x;from;to)].
+    Arguments parse at expression level; the checker types the byte
+    operands against the byte domain and the index/length arguments
+    against Integer (KRD-09).  Every other shape in the domain refuses
+    located. *)
+and parse_byte_view p ~open_t ~line ~col =
+  let expected_arity key =
+    match key with
+    | "len" | "int" -> Some 1
+    | "at" | "concat" -> Some 2
+    | "slice" -> Some 3
+    | _ -> None
+  in
+  match pcurrent p with
+  | Some ({ tok = TSym key; _ } as key_t) -> (
+      ignore (ptake p);
+      match expected_arity key with
+      | None ->
+          pfail (tok_span key_t)
+            (Printf.sprintf
+               "unknown byte view bytes[`%s…]: the byte domain spells \
+                bytes[`len(x)], bytes[`at(x;i)], bytes[`slice(x;from;to)], \
+                bytes[`concat(x;y)], and bytes[`int(x)]"
+               key)
+      | Some arity ->
+          ignore
+            (pexpect p TLParen "`(` (byte views spell bytes[`key(arg; …)])");
+          let rec args_loop need acc =
+            if need = 0 then List.rev acc
+            else
+              let arg = parse_expr p in
+              if need = 1 then
+                match ppeek p with
+                | Some TRParen ->
+                    ignore (ptake p);
+                    List.rev (arg :: acc)
+                | Some _ ->
+                    pfail (tok_span (Option.get (pcurrent p)))
+                      (Printf.sprintf "expected `)` closing bytes[`%s(" key)
+                | None -> pfail (tok_span open_t) "expected `)`"
+              else
+                match ppeek p with
+                | Some TSemi ->
+                    ignore (ptake p);
+                    args_loop (need - 1) (arg :: acc)
+                | Some _ ->
+                    pfail (tok_span (Option.get (pcurrent p)))
+                      (Printf.sprintf
+                         "expected `;` between the bytes[`%s(…)] arguments"
+                         key)
+                | None ->
+                    pfail (tok_span open_t)
+                      (Printf.sprintf
+                         "expected %d more argument(s) in bytes[`%s(…)]"
+                         (need - 1) key)
+          in
+          let args = args_loop arity [] in
+          let close = pexpect p TRbrack "`]` closing the byte view" in
+          EByteView
+            (key, args, span_of ~line ~start_col:col ~end_col:close.end_col))
+  | Some t ->
+      pfail (tok_span t)
+        "the byte views spell bytes[`key(args)] — expected a backtick view \
+         key (`len / `at / `slice / `concat / `int)"
+  | None ->
+      pfail (tok_span open_t) "expected a backtick byte-view key after `[`"
 
 (* Program-level grammar:
 
@@ -874,6 +960,7 @@ let parse_lambda_body (p : parser_state) :
             | EMintAsset (_, _, sp)
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+            | EByteView (_, _, sp)
             | ECall (_, _, sp) -> sp
           in
           final := Some (value, span);
@@ -896,6 +983,7 @@ let parse_lambda_body (p : parser_state) :
           | EMintAsset (_, _, sp)
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+          | EByteView (_, _, sp)
           | ECall (_, _, sp) -> sp
         in
         final := Some (value, span);
@@ -1234,6 +1322,19 @@ type lexpr =
   | LSumVec of lexpr                    (* +/ — an integer count/sum *)
   | LAllVec of lexpr                    (* &/ — all-nonzero *)
   | LNot of lexpr                       (* negation (the Ne lowerings) *)
+  (* The byte views (R4BS): computations over byte-valued operands.  The
+     int-shaped results materialize as RAW integers (repr RInt); the
+     byte-shaped results materialize as RAW bytestrings (repr RBytes) —
+     the Data wrap is a use-site concern (emit_as_data), mirroring the
+     datum field's raw-Data law. *)
+  | LByteLen of lexpr                   (* bytes → Int: LengthOfByteString *)
+  | LByteAt of lexpr * lexpr            (* bytes × Int → Int: IndexByteString *)
+  | LByteSlice of lexpr * lexpr * lexpr (* bytes × Int × Int → bytes:
+                                           SliceByteString(from, to−from) *)
+  | LByteConcat of lexpr * lexpr        (* bytes × bytes → bytes:
+                                           AppendByteString *)
+  | LByteInt of lexpr                   (* bytes → Int, big-endian unsigned:
+                                           ByteStringToInteger(true, x) *)
 
 (** Field type mapping: Family_datums.plutus_type → the checker's lattice.
     Boolean and Value datum fields type as unchecked (no sanctioned wire
@@ -1252,8 +1353,12 @@ let ty_of_ftype (ftype : FD.plutus_type) : ty =
 (** The value representation a lexpr naturally materializes as.  RList
     marks a value that is ALREADY the untagged list: the tx`signatories
     view decodes TxInfo field 8 itself (signatories_list), so a binding
-    over it must not be untagged a second time by a list consumer. *)
-type repr = RBool | RInt | RData | RList
+    over it must not be untagged a second time by a list consumer.  RBytes
+    (R4BS) marks a value that is ALREADY the raw bytestring: a byte view's
+    byte-shaped result (slice/concat) is emitted unwrapped, so Data
+    consumers wrap it once at the use (emit_as_data) and byte consumers
+    (nested byte views) consume it directly. *)
+type repr = RBool | RInt | RData | RList | RBytes
 
 (** A datum field ALWAYS materializes as the raw Data cell (access_field_at
     reads the datum's field list): the integer decode is a use-site concern
@@ -1271,6 +1376,8 @@ let preferred_repr (e : lexpr) : repr =
       RBool
   | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo ->
       RInt
+  | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
+  | LByteSlice _ | LByteConcat _ -> RBytes
   | LTxSignatories -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _ -> RData
   | LCmpInt _ -> RBool
@@ -1596,6 +1703,70 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             surface: the corpus registers helper lambdas as records (only \
             require[, spendingValidator[ and exportValidator[ take bracket \
             arguments); record the gap rather than inventing the call" name)
+  | EByteView (key, args, span) ->
+      (* The byte views (R4BS): computations over byte values.  Operands
+         split by key — byte-shaped operands type as bytes (a declared
+         bytes-shaped datum field, a quoted-string byte operand, or
+         another byte view's byte result; an unchecked field stays
+         admissible and decodes fail-closed at the use, the same
+         decode-at-the-use law as the integer reads); Integer-shaped
+         arguments (the `at` index, the `slice` from/to) type as Integer
+         or unchecked — a PosixTime is a UNIT, not a width (KRD-09), and
+         refuses.  The byte-shaped results carry TBytes (bytewise
+         equality and nesting), the integer-shaped ones TInt. *)
+      let byte_args =
+        match key with
+        | "len" | "int" | "at" | "slice" -> [ 0 ]
+        | "concat" -> [ 0; 1 ]
+        | _ -> []
+      in
+      let int_args =
+        match key with "at" -> [ 1 ] | "slice" -> [ 1; 2 ] | _ -> []
+      in
+      let checked =
+        List.map
+          (fun a -> check_expr ~ctor_name ~ctor_fields ~noun ~env a)
+          args
+      in
+      let tyname = function
+        | TUnknown -> "an unchecked value"
+        | other -> ty_name other in
+      List.iteri
+        (fun i (_, aty) ->
+          if List.mem i byte_args && aty <> TBytes && aty <> TUnknown then
+            refuse code_byte_view span
+              (Printf.sprintf
+                 "the byte views consume byte values — a declared \
+                  bytes-shaped datum field (bytes / pub_key_hash / \
+                  script_hash), a quoted-string byte operand, or another \
+                  byte view's byte result; argument %d of bytes[`%s(…)] is %s \
+                  (the byte domain is not an integer width, KRD-09)"
+                 (i + 1) key (tyname aty))
+          else if List.mem i int_args && aty <> TInt && aty <> TUnknown then
+            refuse code_byte_view span
+              (Printf.sprintf
+                 "a byte view's index/length argument is an Integer width; \
+                  argument %d of bytes[`%s(…)] is %s (a byte index is a \
+                  width, not a unit — PosixTime and Boolean refuse, KRD-09)"
+                 (i + 1) key (tyname aty))
+          else ())
+        checked;
+      (match (key, checked) with
+      | "len", [ (xe, _) ] -> (LByteLen xe, TInt)
+      | "int", [ (xe, _) ] -> (LByteInt xe, TInt)
+      | "at", [ (xe, _) ; (ie, _) ] -> (LByteAt (xe, ie), TInt)
+      | "concat", [ (xe, _) ; (ye, _) ] -> (LByteConcat (xe, ye), TBytes)
+      | "slice", [ (xe, _) ; (fe, _) ; (te, _) ] ->
+          (LByteSlice (xe, fe, te), TBytes)
+      | _ ->
+          (* unreachable: the parser fixes each view's arity *)
+          refuse code_byte_view span
+            (Printf.sprintf
+               "bytes[`%s(…)] takes %d argument(s)" key
+               (match key with
+                | "len" | "int" -> 1
+                | "at" | "concat" -> 2
+                | _ -> 3)))
 
 
 type checked_stmt =
@@ -1628,6 +1799,11 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LOr (a, b) | LAdd (a, b) ->
       expr_mentions_mint a || expr_mentions_mint b
   | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
+  | LByteLen a | LByteInt a -> expr_mentions_mint a
+  | LByteAt (a, b) -> expr_mentions_mint a || expr_mentions_mint b
+  | LByteSlice (a, b, c) ->
+      expr_mentions_mint a || expr_mentions_mint b || expr_mentions_mint c
+  | LByteConcat (a, b) -> expr_mentions_mint a || expr_mentions_mint b
 
 let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =
@@ -1662,6 +1838,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e
+    | EByteView (_, args, _) -> List.iter names_of args
     | ECall (_, args, _) -> List.iter names_of args
   in
   List.iter
@@ -2416,6 +2593,49 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
             ~k:(fun rv -> prim_k C.PAdd [ C.TVar lv; C.TVar rv ] ~k))
   | LCmpInt (op, left, right) ->
       emit_cmp_int ~path ~env ~datum_flds ~txinfo ~own_policy op left right ~k
+  | LByteLen operand ->
+      emit_as_rawbytes ~path ~env ~datum_flds ~txinfo ~own_policy operand
+        ~k:(fun xb -> prim_k C.PLengthOfByteString [ C.TVar xb ] ~k)
+  | LByteAt (operand, index) ->
+      emit_as_rawbytes ~path ~env ~datum_flds ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy index
+            ~k:(fun ib ->
+              prim_k C.PIndexByteString [ C.TVar xb; C.TVar ib ] ~k))
+  | LByteSlice (operand, from_, to_) ->
+      (* The Aiken-corpus reading [from,to): SliceByteString spells
+         (start, LENGTH, bytes), so the length is the runtime difference
+         to−from.  Out-of-range corners are the builtin's own law
+         (clamped slicing in the reference evaluator; the CEK's
+         step-failure on a negative-length spelling is the same
+         fail-closed verdict the corpus's short-slice faults record). *)
+      emit_as_rawbytes ~path ~env ~datum_flds ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy from_
+            ~k:(fun fb ->
+              emit_as_int ~path ~env ~datum_flds ~txinfo ~own_policy to_
+                ~k:(fun tb ->
+                  prim_k C.PSub [ C.TVar tb; C.TVar fb ] ~k:(fun len ->
+                    prim_k
+                      C.PSliceByteString
+                      [ C.TVar fb; C.TVar len; C.TVar xb ]
+                      ~k))))
+  | LByteConcat (left, right) ->
+      emit_as_rawbytes ~path ~env ~datum_flds ~txinfo ~own_policy left
+        ~k:(fun lb ->
+          emit_as_rawbytes ~path ~env ~datum_flds ~txinfo ~own_policy right
+            ~k:(fun rb ->
+              prim_k C.PAppendByteString [ C.TVar lb; C.TVar rb ] ~k))
+  | LByteInt operand ->
+      (* Big-endian unsigned decode: ByteStringToInteger(bigEndian, bytes)
+         with the flag pinned TRUE — the corpus's decode legs
+         (to_int_big_endian, the 16:32 expiry decode) are big-endian. *)
+      emit_as_rawbytes ~path ~env ~datum_flds ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          prim_k
+            C.PByteStringToInteger
+            [ C.TValue (C.VBool true); C.TVar xb ]
+            ~k)
 
 (** Integer-width comparison emission.  A direct validity fence keeps the
     T-K corner laws: an infinite UPPER bound makes every fence FALSE (the
@@ -2457,7 +2677,8 @@ and emit_as_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(k : C.var -> C.term) : C.term =
   match e with
   | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
-  | LValidityTo ->
+  | LValidityTo | LByteLen _ | LByteAt _ | LByteInt _ ->
+      (* the byte views' integer results materialize as RAW integers *)
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
@@ -2469,11 +2690,48 @@ and emit_as_int ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
           prim_k C.PUnIData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_int on a non-integer operand"
 
-(** Data normalization: byte values, Data-typed names, and datum fields. *)
+(** Raw-bytestring normalization (R4BS): the byte views' byte operands.
+    A quoted-string byte operand emits its raw bytes; a name bound over a
+    byte view's byte result already carries the raw bytestring (RBytes);
+    anything Data-carrying (a datum field, a Data-typed name) untags
+    through UnBData — a non-bytes field fails the CEK, fail-closed (the
+    decode-at-the-use law). *)
+and emit_as_rawbytes ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
+  match e with
+  | LBytes bytes ->
+      (* the RAW literal — emit_expr's LBytes wraps BData for Data
+         contexts, which a byte view's builtin argument must not take *)
+      let v = H.fresh_var "lk_bytes_raw" in
+      C.TLet (v, C.TValue (C.VByteString bytes), k v)
+  | LByteSlice _ | LByteConcat _ ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
+  | LName name ->
+      if env_repr env name = RBytes then k (env_var env name)
+      else
+        let raw = env_var env name in
+        prim_k C.PUnBData [ C.TVar raw ] ~k
+  | LDatumField _ ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
+          prim_k C.PUnBData [ C.TVar raw ] ~k)
+  | _ -> invalid_arg "locked_surface: emit_as_rawbytes on a non-bytes operand"
+
+(** Data normalization: byte values, Data-typed names, and datum fields.
+    A byte view's raw bytestring result (and a name bound over one, repr
+    RBytes) wraps once through BData here — PEqualsData compares Data, and
+    the membership needle rides the same normalization. *)
 and emit_as_data ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
+  | LByteSlice _ | LByteConcat _ ->
+      emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k:(fun raw ->
+          let v = H.fresh_var "lk_bytes_data" in
+          H.bind_primop C.PBData [ C.TVar raw ] v (k v))
+  | LName name when env_repr env name = RBytes ->
+      let v = H.fresh_var "lk_bytes_data" in
+      H.bind_primop C.PBData [ C.TVar (env_var env name) ] v (k v)
   | LBytes _ | LName _ | LDatumField _ ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy e ~k
   | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"
