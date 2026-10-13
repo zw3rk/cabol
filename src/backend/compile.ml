@@ -369,13 +369,18 @@ let compile_from_cps_body (config : Backend_config.t)
        The raise is now honest: whenever the effective level exceeds the
        request, a BE-OPT-FORCE info diagnostic documents it and the
        artifact stamps the level actually used. *)
-    let requested_optimization = config.optimization in
+    let explicit_request = Backend_config.requested_optimization () in
+    if explicit_request <> None then Backend_config.note_request_applied ();
+    let requested_optimization =
+      Option.value explicit_request ~default:config.optimization
+    in
     let optimization =
-      match (config.residual_mode, config.emit_source_map) with
-      | Some Backend_artifacts.Residual, false ->
+      match (explicit_request, config.residual_mode, config.emit_source_map) with
+      | Some level, _, _ -> level
+      | None, Some Backend_artifacts.Residual, false ->
           Cabol_common.Optimization_level.at_least
             Cabol_common.Optimization_level.O3 config.optimization
-      | _ -> config.optimization
+      | None, _, _ -> config.optimization
     in
     let opt_diags =
       if Cabol_common.Optimization_level.rank optimization
