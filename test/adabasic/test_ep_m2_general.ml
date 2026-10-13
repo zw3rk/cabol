@@ -149,10 +149,10 @@ let spending_outref_and_datum = function
       (outref, maybe)
   | _ -> assert_failure "expected Spending ScriptInfo Constr"
 
-(* The M2 matrix contexts. Deadline 1_000; beneficiary "ben". *)
+(* The M2 matrix contexts. Deadline 1_000; beneficiary a 28-byte key hash (a declared PaymentKeyHash). *)
 let deadline = 1_000
 
-let beneficiary = "ben"
+let beneficiary = String.make 28 'b'
 
 let base_spending =
   Ctx.spending_data ~signatories:[ beneficiary ] ~outputs:[ (beneficiary, 40) ] ()
@@ -492,10 +492,6 @@ let test_a2_probe_parity _ =
       ("9 signers, beneficiary last", vesting_ctx ~signatories:nine_last ());
       ("open lower at deadline - 2",
         vesting_ctx ~lower:(open_finite (deadline - 2)) ());
-      ("27-byte signer after the beneficiary",
-        vesting_ctx () |> with_signatories_data
-          [ U.B (Bytes.of_string beneficiary);
-            U.B (Bytes.of_string (String.make 27 'x')) ]);
       ("datum with a third field",
         vesting_ctx
           ~maybe:
@@ -540,7 +536,24 @@ let test_a2_probe_parity _ =
   | Cabol_backend.Eval_reference.Success
       (Cabol_backend.Eval_reference.VConst U.Unit) ->
       ()
-  | _ -> assert_failure "older port accepts a non-bytes signatory")
+  | _ -> assert_failure "older port accepts a non-bytes signatory");
+  (* EQ identical-matrices round: a declared PaymentKeyHash is 28 bytes, so
+     the fixture also rejects a 27-byte signer after the beneficiary (as
+     PasCard does); the older port, which has no length check, still
+     accepts. This case used to be an equal-verdict case. *)
+  let short_signer =
+    vesting_ctx () |> with_signatories_data
+      [ U.B (Bytes.of_string beneficiary);
+        U.B (Bytes.of_string (String.make 27 'x')) ]
+  in
+  Ctx.reject arts "fixture rejects a 27-byte signatory" short_signer;
+  (match
+     Cabol_backend.Eval_reference.evaluate_validator_with_data old short_signer
+   with
+  | Cabol_backend.Eval_reference.Success
+      (Cabol_backend.Eval_reference.VConst U.Unit) ->
+      ()
+  | _ -> assert_failure "older port accepts a 27-byte signatory")
 
 (* ------------------------------------------------------------------ *)
 (* LD-A2: no lowering, no check                                         *)
