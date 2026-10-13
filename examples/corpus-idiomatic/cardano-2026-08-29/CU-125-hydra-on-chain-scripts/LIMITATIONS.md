@@ -1,68 +1,100 @@
 # LIMITATIONS — CU-125-hydra-on-chain-scripts
 
-Each bullet is a source check the artifact does not carry, or carries only in part. The probes named here are files under the lane scratch directory probes/.
+Round 2. Each bullet is a source check the artifact does not carry, or a form that is available and unused. The diagnostic for every such bullet is a file under
+
+`/private/tmp/claude-501/-Users-angerman-Projects-zw3rk-cabol/bbcabe46-94cd-43d2-81e9-ce97af61ae02/scratchpad/takeover/grok/cc0125/r2/`
+
+cited below as `r2/…`. The compilers are the `bin2` binaries named in VERIFICATION.md. Round-1 probe names are not evidence for these bullets.
 
 ## adabasic
 
-The spending purpose, Claim as constructor 0 with no fields, and Recover as constructor 1 with one integer are declared. Both arms reject, and so does any other redeemer. The accept set is empty, which is stronger than the source: a deposit that the source would release is rejected here.
+The source is unchanged this round. The spending purpose, Claim as constructor 0 with no fields, and Recover as constructor 1 with one integer are declared. Both arms reject, and so does any other redeemer. That empty executed accept set is stronger than the source: a deposit the source would release is rejected here. The reason strings say "not expressible". The probes below are refused spellings, not a proof that no hash algorithm can be written. `adabasic compile` of this file exits 1 (`r2/abas-compile.err`): `[ABAS-LOWER] [ABAS-CTX-CORE]` at `.abas:18:1`, the validator body must be `WITH … SCRIPT`, `WITH DATUM`, `MATCH REDEEMER`. Parse and check exit 0. This is an inspectable reject-all posture, not a deployed validator.
 
-- The datum (deposit.ak:19-23) is not read. An in-file DIM has no checked lowering (probe abas-constr-deadline.abas, adabasic check, ABAS-E2279: the sanctioned datum form is a USES module). DepositDatumV1 is not an installed module (probe abas-missing-module.abas, ABAS-E2285).
-- before_deadline (deposit.ak:170-175) is not applied. Ctx.ValidityEnd <= field checks against an imported module field (probe abas-validity-end.abas, check exit 0 on VestingDatumV1.deadline) and there is no deposit deadline field to compare.
-- after_deadline (deposit.ak:177-182) is not applied, for the same missing field. Ctx.ValidityStart > field checks on that same imported vesting field (probe abas-validity-start.abas, parse exit 0) and is not used.
-- expect_increment_redeemer (deposit.ak:85-114), including the HydraHeadV2 quantity, the spend-redeemer lookup, constructor tag 0, and the claimed output reference, is not applied. FOR EACH over TRANSACTION OUTPUTS parses. A body other than the lovelace sum is refused (probe abas-missing-loop.abas, adabasic check, ABAS-A4G-UNSUPPORTED-BODY: live output loop body shape changed during checking). The body that checks (probe abas-sum-loop.abas, check exit 0) is IF OUTPUT_PAID_TO THEN SUM Output.Lovelace INTO an accumulator ELSE REQUIRE TRUE. That sums lovelace paid to a key. It does not find an input by policy and token name, and it does not read another input's redeemer.
+- The datum (deposit.ak:19-23) is not read. An in-file DIM has no checked lowering (`r2/forms/abas-constr-deadline-check.err`, `adabasic check` exit 1, ABAS-E2279: the sanctioned datum form is a USES module). DepositDatumV1 is not an installed module (`r2/forms/abas-missing-module-check.err`, ABAS-E2285).
+- An inline record of head id, deadline, and a list of commits capped at 8 checks (`r2/forms/abas-inline-list-upper-check.out`, `adabasic check` exit 0, `ok:`). Compiling that file's upper fence refuses the commits field (`r2/forms/abas-inline-list-upper-compile.err`, exit 1, `[ABAS-LOWER] [ABAS-VE-CORE]` unsupported datum field type for "commits"). The cap of 8 is not in the source. That control does not supply this validator.
+- before_deadline (deposit.ak:170-175) is not applied. `Ctx.ValidityEnd <=` an imported vesting deadline checks (`r2/forms/abas-validity-end-check.out`, check exit 0) and is not used: there is no deposit deadline field.
+- after_deadline (deposit.ak:177-182) is not applied. `Ctx.ValidityStart >` that same vesting field parses (`r2/forms/abas-validity-start-parse.out`, parse exit 0) and is not used.
+- expect_increment_redeemer (deposit.ak:85-114) is not applied. A `FOR EACH` body other than the lovelace sum is refused (`r2/forms/abas-missing-loop-check.err`, ABAS-A4G-UNSUPPORTED-BODY). The body that checks (`r2/forms/abas-sum-loop-check.out`, check exit 0) sums lovelace paid to a key. It does not find an input by policy and token name, and it does not read another input's redeemer.
 - The Increment wrapper's single-field expect (deposit.ak:135) and the inner field prefix (deposit.ak:136) are not applied.
 - only_own_deposit_spent (deposit.ak:160-168) is not applied. No payment-credential count is spelled.
-- recover_outputs (deposit.ak:184-222) is not applied. Recover's integer is bound and then the arm rejects, so n is not a list.take count. SORT is not a statement (probe abas-missing-sort.abas, parse and check, ABAS-E2101 malformed assignment). SHA2_256_EQ compares two ByteString bindings and checks (probe abas-sha-bytes.abas, check exit 0). It does not hash serialised outputs or commit bytes. A call whose preimage is not ByteString is refused (probe abas-missing-sha.abas, ABAS-E2250 SHA2_256_EQ preimage must be ByteString). SERIALISE_DATA is not a function (probe abas-missing-serialise.abas, adabasic check, ABAS-E2226 unknown function "SERIALISE_DATA").
+- recover_outputs (deposit.ak:184-222) is not applied. Recover's integer is bound and then the arm rejects, so n is not a list.take count. SORT is not a statement (`r2/forms/abas-missing-sort-parse.err` and `abas-missing-sort-check.err`, ABAS-E2101 malformed assignment). SHA2_256_EQ of two ByteString bindings checks (`r2/forms/abas-sha-bytes-check.out`, check exit 0). A preimage that is not ByteString is refused (`r2/forms/abas-missing-sha-check.err`, ABAS-E2250). SERIALISE_DATA is not a function (`r2/forms/abas-missing-serialise-check.err`, ABAS-E2226).
 - D01 through D10 are not emitted. The arm texts are this translation's reject reasons.
-- A missing datum (deposit.ak:65) is not a separate test, because no datum module is in scope. A spend still reaches the reject.
 
 ## cardalog
 
-The head matches a spending script and a present datum, which rejects a non-spend purpose and a missing datum. Claim (tag 0) and Recover (tag 1) each call a relation that has no clause, so neither leg has a solution. The accept set is empty, which is stronger than the source.
+The spending head binds the datum. Claim reads `datum_field_integer(D, 1, Deadline)` and `datum_field_bytes(D, 0, Head)`, then requires a finite raw upper payload `<=` that deadline. Recover requires a finite raw lower payload `>` that deadline. Both helpers ignore the closure flag (`.clog:51-53`). `claim_increment/2` and `recover_outputs/1` have no clauses, so a fence that holds still has no solution. `cardalog check` and `cardalog compile` of this file exit 0. Evaluating the compiled unit with pluc errors at the same site on both sides of both fences (`r2/clog-unit-pluc-log.txt`, `unit.clog.uplc:512:70`). The unit evaluation does not show the equality boundary.
 
-- before_deadline is not applied. tx_validity_end/2 and an integer comparison do check (probe clog-end-le.clog, check exit 0), and they are not used, because the deadline is not a readable field.
-- after_deadline is not applied. tx_validity_strict_after/1 checks (probe clog-strict-after.clog, check exit 0) and is not used, for the same reason.
-- The datum constructor cannot be declared in a program module (probe clog-ctor-le.clog, CLOG-LC2-E-PARSE: unknown directive `:- constructor`). head_id, deadline, and commits are therefore not named.
-- expect_increment_redeemer is the declared relation claim_increment/1, which has no clause. There is no input-value scan by policy and token name, no redeemer-map lookup, and no constructor-field read of another input's redeemer.
-- The single-field Increment wrapper and the claimed output reference are inside that missing relation.
-- only_own_deposit_spent is not applied. own_script_hash/1 checks (probe clog-own-hash.clog, check exit 0) and is not used, because a hash with no credential walk does not state the source count.
-- recover_outputs/1 is declared and has no clause. sha256/2 is not a known relation (probe clog-missing-sha.clog, CLOG-E3008). A list-sort goal does not parse (probe clog-missing-sort.clog, invalid term `[`). Recover's integer is not read, so n is not a take count.
-- The trace codes are not emitted. Failure is an absent solution.
+The boundary is the two helper modules, which use the same helper heads and do not call the carriers (`r2/clog-fence-upper.clog`, `r2/clog-fence-lower.clog`). Check exit 0 (`r2/clog-fence-upper-check.out`, `r2/clog-fence-lower-check.out`). Compile exit 0, 8 and 7 substitutions (`r2/forms/clog-fence-upper-recompile.err`, `r2/forms/clog-fence-lower-recompile.err`); the recompiled bytes match the evaluated UPLC. Upper payload 100 accepts, including an open closure (`r2/upper-equal.out`, `r2/upper-open-equal.out`, `(program 1.1.0 (con unit ()))`). Upper payload 101 rejects, closed or open, at `clog-fence-upper.uplc:272` (`r2/upper-after.err`, `r2/upper-open-after.err`). A non-finite upper bound rejects at that same site (`r2/upper-nonfinite.err`), so non-finite and past-deadline are not separate UPLC sites. Lower payload 101 accepts (`r2/lower-after.out`). Lower payload 100 rejects, closed or open, at `clog-fence-lower.uplc:242` (`r2/lower-equal.err`, `r2/lower-open-equal.err`). A non-finite lower bound rejects at that same site (`r2/lower-nonfinite.err`).
+
+- `tx_validity_end/2` checks (`r2/forms/clog-end-le-check.out`, check exit 0) and `tx_validity_strict_after/1` checks (`r2/forms/clog-strict-after-check.out`, check exit 0). They are effective-bound helpers. This artifact does not call them.
+- No installed deposit or Commit schema is declared. `:- constructor` is refused (`r2/forms/clog-constructor-check.err`, CLOG-LC2-E-PARSE, unknown directive `:- constructor`). `datum_field_data/3` is not a relation (`r2/forms/clog-datum-field-data-check.err`, CLOG-E3008). Commits are not decoded. The deadline and the head id are readable; an earlier "deadline unreadable" claim does not describe this file.
+- Tag-only dispatch does not enforce a nullary Claim or a Recover of exactly one integer. The upper fence probe accepts a Claim constructor that carries a field (`r2/upper-claim-field.out`, exit 0, unit). It also accepts an Increment wrapper with an extra field (`r2/upper-extra-wrapper.out`, exit 0, unit). Those accepts are the probe, not this unit: this unit's carriers still leave no solution.
+- expect_increment_redeemer is the name `claim_increment/2`, which has no clause. The name is not the input scan, the redeemer-map lookup, the one-field wrapper, the three-field inner prefix, or the claimed output reference.
+- only_own_deposit_spent is not applied. `own_script_hash/1` checks (`r2/forms/clog-own-hash-check.out`, check exit 0) and is not used. A hash with no credential walk does not state the source count.
+- `recover_outputs/1` has no clause. `sha256/2` is not a relation (`r2/forms/clog-missing-sha-check.err`, CLOG-E3008). A list-sort goal does not parse (`r2/forms/clog-missing-sort-check.err`, CLOG-LC2-E-PARSE, invalid term `[`). Recover's integer is not read, so n is not a take count. The output prefix, the sorted commit bytes, and D05 are not computed.
+- The trace codes are not emitted. Failure of this unit is an absent solution.
 
 ## karda
 
-The redeemer must be constructor tag 0 or tag 1. The policy then returns 0b, so no transaction is accepted. That is stronger than the source. anyValidator does not narrow the script purpose; non-spend purposes are rejected by the same 0b result rather than by a purpose test.
+Comment-only file under KRD-17 and KRD-25. `karda check` exits 1. Stdout is empty. Stderr is the line `karda vector: empty` (`r2/karda-check.err`). KRD-25 names that refusal KARD-E2400; this compiler printed the line with no code prefix. The artifact deploys nothing: it accepts no spend and rejects no spend. The source obligations are comments in the file, not code. 0b is the sanctioned rejection result of a typed policy (KRD-07, KRD-12, KRD-17). It is not used here. A typed spending policy that returns 0b does check for VestingDatumV1 (`r2/forms/karda-vesting-zero-check.out`, check exit 0). That ABI is not the Hydra datum, and it is not imported.
 
-- A deposit datum module is not installed (probe karda-missing-datum-module.karda, KARD-E2810). The deadline, head_id, and commits are not fields of this artifact. VestingDatumV1 checks as a spending datum (probe karda-vesting-zero.karda) and is the wrong shape, so it is not imported.
-- before_deadline and after_deadline are not applied. tx[`validity;`to] and tx[`validity;`from] check against integer literals (probe karda-validity-to.karda, check exit 0). A literal is not the datum deadline.
-- The two redeemer policies are not selected apart. if is not a function (probe karda-missing-if.karda, KARD-E2905 unknown function `if`). The tag disjunction checks (probe karda-or-tags.karda) and does not choose a fence.
-- Script-purpose tag 1 cannot be read off scriptInfo (probe karda-constr-tag.karda, KARD-E2905: the script info is a checked value, not data).
-- expect_increment_redeemer is not applied. TxInfo has no inputs view (probe karda-missing-inputs.karda, KARD-E2902, the declared views are signatories, validity.from, validity.to, and the mint views).
-- only_own_deposit_spent is not applied, for the same missing inputs view.
-- recover_outputs is not applied. sha256 and sort are not functions (probes karda-missing-sha.karda and karda-missing-sort.karda, KARD-E2905). bytes[...] is not a function (probe karda-missing-bytes.karda, KARD-E2905 unknown function `bytes`).
-- Recover's integer payload is not read. count and first read a data list, and there is no field index past the first element that this artifact can name on an untyped redeemer without a branch.
+- No three-field Hydra datum module. DepositDatumV1 is refused (`r2/forms/karda-missing-datum-module-check.err`, KARD-E2810).
+- No input-value view and no redeemer-map view (`r2/forms/karda-missing-inputs-check.err`, KARD-E2902: the declared TxInfo views are signatories, validity.from, validity.to, and the mint views).
+- No payment-credential census, for the same missing inputs view.
+- No sorted commit/output hash. `sha256` is not a function (`r2/forms/karda-missing-sha-check.err`, KARD-E2905). `sort` is not a function (`r2/forms/karda-missing-sort-check.err`, KARD-E2905). The spelling `bytes[ctx\`redeemer]` is refused as a byte view (`r2/forms/karda-missing-bytes-check.err`, KARD-E2801: expected a backtick view key). That is the bin2 diagnostic; it is not KARD-E2905.
+- The q-surface `if` is not a function (`r2/forms/karda-missing-if-check.err`, KARD-E2905). That statement is about the q surface. KRD-15(4) `on Claim:` checks (`r2/forms/karda-on-case-check.out`, check exit 0). It does not supply this datum, the input view, or the hash, and it is not selected here.
+- `scriptInfo` cannot be passed to `constrTag` (`r2/forms/karda-constr-tag-check.err`, KARD-E2905: the script info is a checked value, not data).
+- Recover's n is field 0. `first`, `constrFields`, and `count` check on a data list (`r2/forms/karda-first-count-check.out`, check exit 0). That probe is raw `anyValidator` data, not a checked integer, not `list.take`, and not the hash. This comment-only file does not call them.
+- Claim's nullary shape and Recover's one-integer shape are not decoded.
+- before_deadline and after_deadline are not applied. The deadline is not a field of this artifact.
 - The trace codes are not emitted.
 
 ## cabol
 
-Claim carries the spending boundary, the required three-field datum, the nullary Claim constructor, the inclusive upper fence, the first input whose (head_id, HydraHeadV2) quantity is 1, that input's spend redeemer, constructor tag 0, and equality of the inner field 2 with the spent output reference. Recover carries the strict lower fence, the single script-credential input count, and the presence of the spent output reference, and then rejects. The accept set is neither the source's nor a subset of it: a Claim whose Increment wrapper has extra fields can be accepted here and is rejected by the source expect, and a Recover whose hash would match is rejected here.
+Claim runs. On the contexts in `r2/cabol-pluc-log.txt`, a source-shaped Claim accepts, and each carried rejection below fails on its own. Recover never accepts: after the carried checks, the arm rejects because the sorted commit hash is not computed. The artifact is therefore stronger than the source on Recover. pluc does not print the REJECT reason text. Isolation is one changed field and, where they differ, the UPLC site. The program emits one reason per case. The source traces D02 and then D01 on a non-finite upper bound, and D03 and then D04 on a non-finite lower bound. This program stops at the first reason.
 
-- The Increment wrapper's exact one-field expect (deposit.ak:135) is not checked. data-constr-field-count and data-constr-fields are unknown CALLs (probes cabol-missing-field-count.cabol and cabol-missing-constr-fields.cabol; cabol compile reports `Unknown function: data-constr-field-count` and `Unknown function: data-constr-fields`). A wrapper with further fields still reaches the inner read.
-- Recover's n (deposit.ak:72, 189) is bound and never used as a take count.
-- recover_outputs (deposit.ak:184-222) is not computed. The arm rejects with "SORTED COMMIT HASH IS NOT EXPRESSIBLE" after the fences above, including when the source hash would match. SORT is not a statement (probe cabol-missing-sort.cabol, CABOL-SYNTAX-ERROR at SORT). CONS-LIST parses and is not a mapped builtin (probe cabol-missing-cons-list.cabol, cabol compile: `[BE-CODEGEN] Builtin CONS-LIST not yet mapped`), so a sorted commit list cannot be built. nth-output-data is an unknown CALL (probe cabol-missing-nth-output-data.cabol). Output serialisation, byte append, and SHA-256 do lower, and they are not used as a substitute for the sorted hash.
-- D01 and D02 are one upper fence, not two reason codes. D03 and D04 are one lower fence. A failed VALIDATE carries no reason literal.
-- D06, D07, D08, D09, and D10 are reason literals on REJECT, not Aiken traces. The source's traceIfFalse returns false after tracing (deposit.ak:224-231). Both outcomes reject the spend.
-- The payment-credential count is count-tx-inputs-at-script of this validator's script hash. That is the script payment credential, which is the comparison the source describes (deposit.ak:156-159), and it is not a comparison of the whole address.
+Evaluated accepts (`(program 1.1.0 (con unit ()))`, cpu 65232219, mem 235022): closed upper payload 100 (`r2/claim-accept.pluc.out`) and open upper payload 100 (`r2/claim-upper-open-equal.pluc.out`). The closure flag is not read. The accepting Increment has four inner fields, so the inner prefix is not tightened to three.
+
+Evaluated Claim rejections, each a one-field change of that accept:
+
+- Upper payload 101, closed or open: `unit.cabol.uplc:161` (`r2/claim-upper-after.pluc.err`, `r2/claim-upper-open-after.pluc.err`).
+- Non-finite upper bound: `unit.cabol.uplc:993` (`r2/claim-upper-nonfinite.pluc.err`).
+- No input holds quantity 1 of the head token, and quantity 2: both `unit.cabol.uplc:211` (`r2/claim-no-head-token.pluc.err`, `r2/claim-wrong-quantity.pluc.err`). The token operand is the literal `x"4879647261486561645632"` (`.cabol:148`).
+- Claim constructor with a field: `unit.cabol.uplc:1059` (`r2/claim-with-field.pluc.err`).
+- Increment outer constructor with a second field: `unit.cabol.uplc:411` (`r2/claim-extra-wrapper.pluc.err`).
+- Claimed output reference differs: `unit.cabol.uplc:376` (`r2/claim-wrong-ref.pluc.err`).
+
+Evaluated Recover rejections:
+
+- Lower payload 101, one integer, own reference present, one payment credential: `unit.cabol.uplc:1272` (`r2/recover-then-hash.pluc.err`). The carried checks passed and the hash reject still fired.
+- Lower payload 100, closed or open: `unit.cabol.uplc:1592` (`r2/recover-lower-equal.pluc.err`, `r2/recover-lower-open-equal.pluc.err`).
+- Non-finite lower bound: `unit.cabol.uplc:1605` (`r2/recover-lower-nonfinite.pluc.err`).
+- Recover with no field: `Evaluation error: headList: empty list` (`r2/recover-no-integer.pluc.err`). The constructor match fails before VALIDATE-RECOVER. There is no REJECT reason text in that output.
+- Recover with a second field: `unit.cabol.uplc:1681` (`r2/recover-extra-field.pluc.err`).
+- Recover whose field is bytes: `Type mismatch: unIData((B #00)) failed: expected I (integer), got major type 2 (bytestring)` (`r2/recover-bytes-field.pluc.err`).
+- Two inputs with the same payment credential: `unit.cabol.uplc:1274` (`r2/recover-two-credentials.pluc.err`).
+- Spent output reference absent from the inputs: `unit.cabol.uplc:1213` (`r2/recover-missing-own-ref.pluc.err`), before the census.
+
+Not given a separate context, so not claimed as evaluated: a missing spend redeemer (D07), an Increment whose tag is not 0 (D08), and a head token that is absent from input 0 and present on a later input. The scan keeps the first quantity-exactly-1 input; that later-input context was not built.
+
+- COMMITS stays opaque Data (`.cabol:94`). n is bound and is not a `list.take` count (`.cabol:303-306`).
+- The output prefix is not serialised, the commits are not ordered, and the two hashes are not compared. D05 is not emitted. TX-OUTPUTS is declared (`.cabol:70`) and this file compiles (`r2/cabol-compile.err`, 153 substitutions). Unknown `nth-output-data` (`r2/forms/cabol-missing-nth-output-compile.err`, `Unknown function: nth-output-data`) is one refused spelling. It is not evidence that outputs are inaccessible.
+- SORT is not a statement (`r2/forms/cabol-missing-sort-parse.err`, CABOL-SYNTAX-ERROR at `SORT COMMITS`). CONS-LIST parses and is not a mapped builtin (`r2/forms/cabol-missing-cons-list-compile.err`, `[BE-CODEGEN] Builtin CONS-LIST not yet mapped`). SERIALISE-DATA, APPEND-BYTESTRING, and SHA2-256 of byte-string working storage compile (`r2/forms/cabol-serialise-append-sha-compile.err`, exit 0, 48 substitutions, wrote an UPLC). They are not used as a substitute for the sorted commit hash. These are unimplemented computation and refused spellings, not a claim that no algorithm can express the hash.
+- The census compares payment-credential Data (address field 0) with `data-equals` (`.cabol:279-298`). The stake credential (address field 1) is not compared. `own-script-hash` and `count-tx-inputs-at-script` are not the form that ran.
+- I-DATA of a runtime integer is not used. On the earlier binary, every `Constr 1 [I n]` Recover context failed `Type mismatch: Expected integer constant` (`r2/idata-evidence/`). That evidence is the earlier binary only.
+- D06 and the wrong quantity share one UPLC site. D01 and D02 are separate sites. D03 and D04 are separate sites. The source's traceIfFalse returns false after tracing (deposit.ak:224-231). Both outcomes reject the spend. pluc does not show the reason literal.
 
 ## pascard
 
-The program is a spending validator with Claim and Recover arms. Each arm requires a signature by the 28-byte zero payment key and then accepts. No transaction carries that key, and this surface has no reject statement, so the accept set is empty. That is stronger than the source. The zero key is not a signer in deposit.ak.
+Whole-policy gap under PAS-19. The file declares the three-field record and no signer. The body is empty: no fence and no accept. `pascard parse`, `pascard check`, and `pascard compile` each exit 1 with `[PASC-P5-E010] expected a type name` at `.pascard:44:12` (`r2/pascard-parse.err`, `r2/pascard-check.err`, `r2/pascard-compile.err`). Check also prints `fail:` and the path on stderr. The three routes were run separately and produced that same E010 line. With a List field present, this compiler does not also report the ByteArray field. The file is refused before a validator is checked, so it has no executed acceptance set. That is a route refusal, not an empty accept set of a checked program.
 
-- The datum is not declared. A record field must be PaymentKeyHash, Integer, PosixTime, or Lovelace (probe pascard-bytes-record.pascard, PASC-P5-E005). List is not a type name (probe pascard-list-field.pascard, PASC-P5-E010). A record that omitted commits would pin the wrong field count for the three-field datum, so no deadline field is declared.
-- before_deadline is not applied. EndsAtOrBefore(Datum.deadline) parses when a PosixTime field exists (probe pascard-fence-accept.pascard, parse exit 0) and is not used, because this artifact has no honest deadline field.
-- after_deadline is not applied, for the same reason. StartsAfter is the strict lower fence in that same probe and is not used.
-- expect_increment_redeemer is not applied. There is no loop (probe pascard-missing-loop.pascard, PASC-P5-E012 wrong canonical v2 statement shape) and no input or redeemer walk.
+- Canonical `ByteArray` is illegal. An empty body whose only illegal field is ByteArray reports PASC-P5-E005 and PASC-P5-E012 (`r2/forms/pascard-bytes-only-parse.err`). This file's diagnostic is only E010.
+- The canonical route has no `reject` statement (`r2/forms/pascard-canonical-reject-parse.err`, PASC-P5-E012). A newer locked route that spells `reject` parses, checks, and compiles exit 0 (`r2/forms/pascard-locked-reject-parse.out`, `pascard-locked-reject-check.out`, `pascard-locked-reject-compile.out`). That route is outside PAS-15(4). It is not used. Admitting it would be a register change.
+- A locked record of Bytes, Data, and list-of-Data parses and then fails the datum leg (`r2/re-pascard-locked-list-check.err`, PASC-EP-E008, the datum record holds values the legs cannot read). That is a different route from this file's canonical E010.
+- Recover in the source is constructor 1 with one integer. The canonical redeemer spelling in `r2/forms/pascard-upper-nofail.pascard` is the nullary enum `(Claim, Recover)`. That file is reported only as PASC-P5-E019, wrong statement shape, on both arms (`r2/forms/pascard-upper-nofail-parse.err`). The Recover arm also reads `Context.Redeemer.IntField(0)`, and this compiler emitted no separate arity diagnostic for that read. This artifact declares no redeemer type.
+- before_deadline can be spelled `EndsAtOrBefore` when a PosixTime field exists (`r2/forms/pascard-fence-accept-parse.out`, parse exit 0). It is not in this file. A require here would be a guard the gap does not claim.
+- after_deadline is not applied, for the same reason.
+- expect_increment_redeemer is not applied. A loop is the wrong canonical statement shape (`r2/forms/pascard-missing-loop-parse.err`, PASC-P5-E012). There is no input or redeemer walk.
 - only_own_deposit_spent is not applied.
-- recover_outputs is not applied. Context.Tx.Sha256(Datum.deadline) is not a requirement (probe pascard-sha-datum.pascard, PASC-P5-E010 unknown canonical Context requirement). Recover's integer is not read: a field read is only a predicate operand, and using it as a time bound would state a check the source does not make.
-- An arm with requires and no accept is the wrong shape (probe pascard-upper-nofail.pascard, PASC-P5-E019). The zero-key signature is the fail-closed device that keeps the required accept from releasing a deposit.
+- recover_outputs is not applied. `Context.Tx.Sha256(Datum.deadline)` is not a requirement (`r2/forms/pascard-sha-datum-parse.err`, PASC-P5-E010 unknown canonical Context requirement).
 - The trace codes are not emitted.

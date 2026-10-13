@@ -15,18 +15,21 @@
        AUTHOR. "RC-CC0125-CABOL".
        DATE-WRITTEN. "2026-10-13".
       *
-      * Hydra deposit spending validator (deposit.ak). Claim
-      * requires a finite validity upper bound at or before the
-      * datum deadline and the first head input whose Increment
-      * redeemer names this output. The Increment wrapper's field
-      * count is not checked. Recover requires a finite validity
-      * lower bound strictly after the deadline and exactly one
-      * input at this script, then rejects: SORT is not a
-      * statement and CONS-LIST does not code-generate, so the
-      * sorted commit hash is not evaluated. Other purposes
-      * reject at the spending boundary. D06 through D10 are
-      * reason literals. The other reject texts name this
-      * translation's closed corners.
+      * Hydra deposit spending validator (deposit.ak), round 2.
+      * Claim accepts only when the redeemer is Constr 0 with no
+      * fields, the validity upper bound is finite and its raw
+      * payload is <= the datum deadline (the closure flag is not
+      * read), the first input holding quantity exactly 1 of
+      * (head_id, HydraHeadV2) has a spend redeemer of tag 0 whose
+      * outer constructor has exactly one field, and that field's
+      * field 2 equals the spent output reference. Later inner
+      * fields are allowed. Recover accepts nothing: the redeemer
+      * must be Constr 1 of exactly one integer, the lower bound
+      * must be finite and its raw payload must be > the deadline,
+      * the spent output reference must be an input, and exactly
+      * one input may carry that input's script payment credential;
+      * the arm then rejects because the sorted commit hash is not
+      * computed. Other purposes fail the spending linkage.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -43,11 +46,9 @@
           05 WS-TAG            PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-EQ             PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-N              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BOUND          PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-FOUND          PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-HEAD-IDX       PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-OWN-HASH       PIC X(28) USAGE BYTE-STRING.
-          05 WS-HEAD-NAME      PIC X(11) USAGE BYTE-STRING
-             VALUE x"4879647261486561645632".
           05 WS-KEY            USAGE DATA.
           05 WS-VAL            USAGE DATA.
           05 WS-REST           USAGE DATA.
@@ -56,6 +57,9 @@
           05 WS-HEAD-RD        USAGE DATA.
           05 WS-INNER          USAGE DATA.
           05 WS-CLAIMED        USAGE DATA.
+          05 WS-FIELDS         USAGE DATA.
+          05 WS-REBUILT        USAGE DATA.
+          05 WS-CRED           USAGE DATA.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -68,7 +72,7 @@
              03 FILLER         USAGE DATA.
              03 FILLER         USAGE DATA.
              03 FILLER         USAGE DATA.
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 TX-VALIDITY    USAGE DATA.
              03 FILLER         USAGE DATA.
              03 TX-REDEEMERS   USAGE DATA MAP-OF DATA TO DATA.
              03 FILLER         USAGE DATA.
@@ -105,10 +109,34 @@
            END-IF.
       *
        VALIDATE-CLAIM.
-      *    before_deadline: finite upper bound <= deadline.
-           VALIDATE TIME-RANGE IS AT OR BEFORE
-               DEADLINE OF DEPOSIT-DATUM
+      *    EVALUATE matches a prefix. Claim is Constr 0 with no fields.
+           MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals" USING REDEEMER WS-REBUILT
+              RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "CLAIM MUST HAVE NO FIELDS"
+           END-IF
+      *    Upper bound is interval field 1. Finite is Extended tag 1.
+      *    The closure flag (bound field 1) is not read.
+           CALL "data-constr-field-data" USING TX-VALIDITY 1
+              RETURNING WS-IN
+           CALL "data-constr-field-data" USING WS-IN 0
+              RETURNING WS-INNER
+           CALL "data-constr-tag" USING WS-INNER
+              RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "D02"
+           END-IF
+           CALL "data-constr-field-int" USING WS-INNER 0
+              RETURNING WS-BOUND
+           IF WS-BOUND IS GREATER THAN DEADLINE OF DEPOSIT-DATUM
+              REJECT BECAUSE "D01"
+           END-IF
       *    First input whose (head_id, HydraHeadV2) quantity is 1.
+      *    The token bytes are util.ak hydra_head_v2, passed as a
+      *    literal: a BYTE-STRING working-storage operand does not
+      *    evaluate in this call.
            MOVE 0 TO WS-FOUND
            MOVE 0 TO WS-HEAD-IDX
            CALL "count-tx-inputs" RETURNING WS-COUNT
@@ -117,7 +145,7 @@
               CALL "value-of-nth-input-asset"
                  USING WS-IDX
                        HEAD-ID OF DEPOSIT-DATUM
-                       WS-HEAD-NAME
+                       x"4879647261486561645632"
                  RETURNING WS-QTY
               IF WS-QTY IS EQUAL TO 1
                  IF WS-FOUND IS EQUAL TO 0
@@ -159,14 +187,24 @@
            IF WS-FOUND IS EQUAL TO 0
               REJECT BECAUSE "D07"
            END-IF
-      *    Increment is Constr 0. Its single field is not counted.
+      *    Increment is Constr 0 (deposit.ak is_head_increment).
            CALL "data-constr-tag" USING WS-HEAD-RD
               RETURNING WS-TAG
            IF WS-TAG IS NOT EQUAL TO 0
               REJECT BECAUSE "D08"
            END-IF
+      *    Outer wrapper has exactly one field (deposit.ak:135).
            CALL "data-constr-field-data" USING WS-HEAD-RD 0
               RETURNING WS-INNER
+           MOVE FUNCTION LIST-DATA(WS-INNER) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals" USING WS-HEAD-RD WS-REBUILT
+              RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "D09"
+           END-IF
+      *    Inner fields are a prefix of at least three. Field 2 is
+      *    claimed. Later fields are not counted.
            CALL "data-constr-field-data" USING WS-INNER 2
               RETURNING WS-CLAIMED
            CALL "data-equals" USING WS-CLAIMED SPENDING-REF
@@ -178,15 +216,40 @@
            END-IF.
       *
        VALIDATE-RECOVER.
-      *    after_deadline: finite lower bound > deadline.
-           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-               IS AFTER DEADLINE OF DEPOSIT-DATUM
-      *    One input whose payment credential is this script.
-           CALL "own-script-hash" RETURNING WS-OWN-HASH
-           CALL "count-tx-inputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-COUNT
-           IF WS-COUNT IS NOT EQUAL TO 1
-              REJECT BECAUSE "D10"
+      *    EVALUATE binds WS-N only when field 0 is an integer, and it
+      *    does not require the tail to be empty. Recover is Constr 1
+      *    of that one field. I-DATA of a runtime integer is not used:
+      *    the field is already Data.
+           CALL "data-constr-field-data" USING REDEEMER 0
+              RETURNING WS-INNER
+           MOVE FUNCTION LIST-DATA(WS-INNER) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-REBUILT
+           CALL "data-equals" USING REDEEMER WS-REBUILT
+              RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "RECOVER MUST BE ONE INTEGER"
+           END-IF
+           CALL "data-constr-field-int" USING REDEEMER 0
+              RETURNING WS-BOUND
+           IF WS-BOUND IS NOT EQUAL TO WS-N
+              REJECT BECAUSE "RECOVER FIELD IS NOT AN INTEGER"
+           END-IF
+      *    Lower bound is interval field 0. Finite is Extended tag 1.
+      *    The closure flag is not read. The comparison is strict.
+           CALL "data-constr-field-data" USING TX-VALIDITY 0
+              RETURNING WS-IN
+           CALL "data-constr-field-data" USING WS-IN 0
+              RETURNING WS-INNER
+           CALL "data-constr-tag" USING WS-INNER
+              RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "D03"
+           END-IF
+           CALL "data-constr-field-int" USING WS-INNER 0
+              RETURNING WS-BOUND
+           IF WS-BOUND IS NOT GREATER THAN
+                 DEADLINE OF DEPOSIT-DATUM
+              REJECT BECAUSE "D04"
            END-IF
       *    The spent output reference must be one of the inputs.
            MOVE 0 TO WS-FOUND
@@ -201,14 +264,45 @@
                  RETURNING WS-EQ
               IF WS-EQ IS EQUAL TO 1
                  MOVE 1 TO WS-FOUND
+                 CALL "data-constr-field-data" USING WS-IN 1
+                    RETURNING WS-INNER
+                 CALL "data-constr-field-data" USING WS-INNER 0
+                    RETURNING WS-REF
+                 CALL "data-constr-field-data" USING WS-REF 0
+                    RETURNING WS-CRED
               END-IF
               MOVE FUNCTION TAIL-LIST(WS-REST) TO WS-REST
            END-PERFORM
            IF WS-FOUND IS EQUAL TO 0
               REJECT BECAUSE "OWN INPUT NOT FOUND"
            END-IF
-      *    The sorted commit hash is not expressible, so this arm
-      *    does not accept even when the fences above hold.
-           REJECT BECAUSE "SORTED COMMIT HASH IS NOT EXPRESSIBLE".
+      *    Exactly one input has that payment credential. The stake
+      *    credential (address field 1) is not compared.
+           MOVE WS-COUNT TO WS-IDX
+           MOVE 0 TO WS-COUNT
+           MOVE TX-INPUTS TO WS-REST
+           PERFORM VARYING WS-STEP FROM 0 BY 1
+                   UNTIL WS-STEP IS NOT LESS THAN WS-IDX
+              MOVE FUNCTION HEAD-LIST(WS-REST) TO WS-IN
+              CALL "data-constr-field-data" USING WS-IN 1
+                 RETURNING WS-INNER
+              CALL "data-constr-field-data" USING WS-INNER 0
+                 RETURNING WS-REF
+              CALL "data-constr-field-data" USING WS-REF 0
+                 RETURNING WS-KEY
+              CALL "data-equals" USING WS-KEY WS-CRED
+                 RETURNING WS-EQ
+              IF WS-EQ IS EQUAL TO 1
+                 ADD 1 TO WS-COUNT
+              END-IF
+              MOVE FUNCTION TAIL-LIST(WS-REST) TO WS-REST
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "D10"
+           END-IF
+      *    n is not a take count. The output prefix and the sorted
+      *    commit bytes are not hashed, so this arm does not accept.
+           REJECT BECAUSE
+              "SORTED COMMIT HASH IS NOT COMPUTED".
       *
        END CONTRACT CU-125-HYDRA-ON-CHAIN-SCRIPTS.
