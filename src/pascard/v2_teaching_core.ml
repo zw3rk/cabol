@@ -258,6 +258,7 @@ let leg_of_predicate = function
     | P.V2_asset_paid_to_at_least { span; _ }
     | P.V2_output_pays_lovelace_at_least { span; _ }
     | P.V2_mints_asset_at_least { span; _ }
+    | P.V2_mints_asset_exactly { span; _ }
     | P.V2_spends_asset_at_least { span; _ } ) ->
       Error (Unsupported span)
   (* I-P lane (gap-closure 2026-10-03): own-credential equality rides the

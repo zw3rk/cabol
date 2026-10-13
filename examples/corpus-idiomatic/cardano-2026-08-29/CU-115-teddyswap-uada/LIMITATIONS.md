@@ -171,3 +171,18 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The two recorded map legs' missing forms LANDED as compositions (R4-MO
+  ship): len(mint[policy])==1 = `map-value-of-key(mint, policy)` into the
+  inner map + `map-entry-count == 1`
+  (`test_mo_mint_shape_accepts_single_token_policy` /
+  `_rejects_second_token` value-test exactly this shape); the
+  key-existence reading (dict subscript asserts presence) =
+  `map-contains-key`, with strict `map-value-of-key` as the KeyError
+  alternative (`test_mo_strict_lookup_fails_closed_on_missing_key`).
+- The accepted artifact stays byte-frozen; a future re-render may narrow
+  the recorded fail-open corners (mint cardinality, zero-diff missing
+  mint entry) with the landed compositions.
+- No artifact byte change — correct posture.

@@ -45,7 +45,7 @@ Lane uncertainties for the reviewer: Purpose 'spending' (over the source's mint 
 - Sealed whole-datum immutability (:155-157) and unsealed tokenId immutability (:158-160) inexpressible: the continuation datum is unreachable; net acceptance relation is strictly stronger than the source (artifact accepts nothing, stated in-artifact per ABA-22).
 - CIP-68 token names (:175-180) inexpressible: no bytestring literal or concatenation spelling exists (FAM-2 open decision, ABA-16/ABA-20).
 - Redeemer payload binding (userNftInputIndex, refNftOutputIndex) beyond bare constructor selection is unattested (ABA-20); the indices are dropped, constructor selection kept.
-- Burn-arm mint -1 checks (:166-169) inexpressible: no mint-field access (ABA-20).
+- Burn-arm mint -1 checks (:166-169) inexpressible: no mint-field access (ABA-20). — R4MV (2026-10-13): the exact-quantity mint read landed (MINTS_ASSET_EXACTLY(Policy, TokenName, Quantity), ABA-37 — any sign, an exact -1 a legal burn census); the arm's standing blockers are the user token's name (an input read at userNftInputIndex, ABA-08) and the own-policy operand (the mint policy is the script's own hash — identity, unsanctioned as an operand under FAM-2/ABA-26), so the arm's fail-closed posture is unchanged.
 - USES ReferenceNftDatumV1 is a datum-module stand-in (fixture VestingDatumV1 pattern); no schema products resolve at this base.
 - DIM local RefNftState unused after declaration — deliberate, carries the datum-required leg (:125); disclosed in the artifact comments.
 - Parse route (dune exec adabasic -- parse) NOT run: forbidden by this lane's work order; A5/A6 route verification is the controller's.

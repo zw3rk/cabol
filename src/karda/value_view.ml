@@ -1153,6 +1153,8 @@ let view_mentions_own (view : T.resolved_view) =
   | T.View_reference_asset (cs, _)
   | T.View_mint_asset (cs, _) ->
       cs = T.Own_script
+  | T.View_mint_count_at policy -> policy = T.Own_script
+  | T.View_mint_count -> false
   | T.View_datum_tag party | T.View_datum_field (party, _, _, _) ->
       party_is_own party
   | T.View_validity_from | T.View_validity_to -> false
@@ -1468,6 +1470,19 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
           amount
             (H.mint_asset_value_lookup ledger_context
                ~policy_data_term:policy_ref ~name_data_term:(C.TVar name))))
+  | T.View_mint_count_at policy ->
+      (* R4MV: the per-policy mint census — the distinct token names the
+         mint map carries under the policy argument ([`script] = own
+         policy); absent policy reads 0. Reuses the cabol census walker
+         (the same two-level map walk as the whole-mint count). *)
+      policy_ref_of policy (fun policy_ref ->
+        amount
+          (H.count_mint_assets_under_policy_lookup ledger_context
+             ~policy_data_term:policy_ref))
+  | T.View_mint_count ->
+      (* R4MV: the whole-mint census — the number of distinct (policy,
+         token) assets the whole mint map carries. *)
+      amount (H.count_mint_assets_lookup ledger_context)
   | T.View_count_at (side, party) ->
       party_matcher party (fun match_party ->
           amount

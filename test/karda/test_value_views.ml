@@ -680,13 +680,16 @@ let test_located_diagnostics _ctx =
        "purpose: spending\npaid: tx[`fees;`lovelace_at(\"%s\")]\nrequire[\"x\"] paid >= 1\n"
        pkh_a);
   (* the mint domain has its own unknown-key branch (typed.ml), distinct
-     from the outputs/inputs message; exact span pinned *)
+     from the outputs/inputs message; exact span pinned.  (R4MV: the
+     spelling below was `count_at` — sanctioned by the mint-census wave
+     — so the pin moved to a still-unknown key; the assertion strength
+     is unchanged.) *)
   assert_refusal ~label:"vk-mint-unknown-key" ~code:"KARD-E2700"
     ~contains:
       "line 2, column 18-line 2, column 26: unknown checked-view key \
-       `count_at` for `mint`"
+       `nonsense` for `mint`"
     (Printf.sprintf
-       "purpose: minting\ncount: tx[`mint;`count_at(\"%s\")]\nrequire[\"x\"] count >= 1\n"
+       "purpose: minting\ncount: tx[`mint;`nonsense(\"%s\")]\nrequire[\"x\"] count >= 1\n"
        pkh_a);
   (* uppercase (non-lowercase) domain is a parse refusal at its own span *)
   assert_refusal ~label:"vk-uppercase-domain" ~code:"karda syntax"
@@ -782,6 +785,119 @@ let test_located_diagnostics _ctx =
        | _ -> assert_failure "vk-gt-non-view: not a binding")
    | Ok _ -> assert_failure "vk-gt-non-view: unexpected statement count")
 
+(* R4MV — the mint census views on the checked route: the per-policy
+   census tx[`mint;`count_at("<56-hex policy>")] (distinct token names
+   under the policy; burn entries count; absent policy reads 0) and the
+   whole-mint census tx[`mint;`count] (distinct (policy, token) assets
+   of the whole mint map). Value-level accept/reject through the
+   compiled residual on concrete spending ScriptContexts; the
+   "whole = under-policy" composition is the "nothing else minted"
+   spelling. *)
+let mint_census_ctx entries =
+  spending_ctx ~outputs:[]
+    ~mint:(Some (Fixture.data_mint_value (decoded_entries entries)))
+    ()
+
+let mint_count_at_source bound =
+  Printf.sprintf
+    "purpose: spending\ncensus: tx[`mint;`count_at(\"%s\")]\nrequire[\"census\"] census = %d\n"
+    cs bound
+
+let mint_count_source bound =
+  Printf.sprintf
+    "purpose: spending\nwhole: tx[`mint;`count]\nrequire[\"whole census\"] whole = %d\n"
+    bound
+
+let mint_nothing_else_source =
+  Printf.sprintf
+    "purpose: spending\nunder: tx[`mint;`count_at(\"%s\")]\nwhole: tx[`mint;`count]\nrequire[\"nothing else\"] (under = 1) & (whole = 1)\n"
+    cs
+
+let test_mint_census_count_at _ctx =
+  let label = "mint-census-count-at" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"r4mv.karda" (mint_count_at_source 2))
+  in
+  (* two distinct names under the queried policy (a mint and a burn
+     entry): accept *)
+  assert_accept ~label:(label ^ "-two-names") arts
+    (mint_census_ctx [ (cs, [ (tn, 1); ("beef", -1) ]) ]);
+  (* one name: reject *)
+  assert_reject ~label:(label ^ "-one-name") arts
+    (mint_census_ctx [ (cs, [ (tn, 5) ]) ]);
+  (* the census is keyed: the same shape under another policy reads 0 *)
+  assert_reject ~label:(label ^ "-other-policy") arts
+    (mint_census_ctx [ (pkh_b, [ (tn, 5) ]) ]);
+  (* an absent policy reads 0: the zero census accepts *)
+  let arts_0 =
+    artifacts_of ~label:"-0-src"
+      (compile_auto ~path:"r4mv0.karda" (mint_count_at_source 0))
+  in
+  assert_accept ~label:(label ^ "-absent-zero") arts_0 (mint_census_ctx []);
+  (* burn entries count as mint-map entries: one burn-only name accepts
+     the =1 census (the CU-016/CU-092 burn-posture shape) *)
+  let arts_1 =
+    artifacts_of ~label:"-1-src"
+      (compile_auto ~path:"r4mv1.karda" (mint_count_at_source 1))
+  in
+  assert_accept ~label:(label ^ "-burn-counts") arts_1
+    (mint_census_ctx [ (cs, [ (tn, -1) ]) ])
+
+let test_mint_census_whole _ctx =
+  let label = "mint-census-whole" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"r4mv.karda" (mint_count_source 3))
+  in
+  (* three distinct (policy, token) assets across two policies: accept *)
+  assert_accept ~label:(label ^ "-three") arts
+    (mint_census_ctx [ (cs, [ (tn, 1); ("beef", 2) ]); (pkh_b, [ ("abcd", 1) ]) ]);
+  (* the nothing-else leg: whole = 1 over a single-asset mint *)
+  let arts_1 =
+    artifacts_of ~label:"-1-src"
+      (compile_auto ~path:"r4mv1.karda" (mint_count_source 1))
+  in
+  assert_accept ~label:(label ^ "-singleton") arts_1
+    (mint_census_ctx [ (cs, [ (tn, 1) ]) ]);
+  (* a foreign-policy asset breaks the nothing-else leg *)
+  assert_reject ~label:(label ^ "-foreign") arts_1
+    (mint_census_ctx [ (cs, [ (tn, 1) ]); (pkh_b, [ ("abcd", 1) ]) ]);
+  (* an empty mint reads 0 *)
+  let arts_0 =
+    artifacts_of ~label:"-0-src"
+      (compile_auto ~path:"r4mv0.karda" (mint_count_source 0))
+  in
+  assert_accept ~label:(label ^ "-empty") arts_0 (mint_census_ctx [])
+
+let test_mint_census_nothing_else _ctx =
+  (* CU-051's cond0 leg: exactly one name under the policy AND nothing
+     minted under any other policy, as the whole-count composition *)
+  let label = "mint-census-nothing-else" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:"r4mv.karda" mint_nothing_else_source)
+  in
+  assert_accept ~label:(label ^ "-singleton") arts
+    (mint_census_ctx [ (cs, [ (tn, 1) ]) ]);
+  assert_reject ~label:(label ^ "-foreign-policy") arts
+    (mint_census_ctx [ (cs, [ (tn, 1) ]); (pkh_b, [ ("abcd", 1) ]) ]);
+  assert_reject ~label:(label ^ "-second-name") arts
+    (mint_census_ctx [ (cs, [ (tn, 1); ("beef", 1) ]) ])
+
+let test_mint_census_diagnostics _ctx =
+  (* the census keys are checked at access: a wrong arity and an unknown
+     key refuse located (KARD-E2701 / KARD-E2700) *)
+  assert_refusal ~label:"census-arity" ~code:"KARD-E2701"
+    ~contains:"checked view `mint;count_at takes 1 argument, got 0"
+    "purpose: spending\ncensus: tx[`mint;`count_at]\nrequire[\"x\"] census = 1\n";
+  assert_refusal ~label:"census-count-arity" ~code:"KARD-E2701"
+    ~contains:"checked view `mint;count takes 0 arguments, got 1"
+    (Printf.sprintf
+       "purpose: spending\nwhole: tx[`mint;`count(\"%s\")]\nrequire[\"x\"] whole = 1\n"
+       cs);
+  assert_refusal ~label:"census-unknown-key" ~code:"KARD-E2700"
+    ~contains:"the sanctioned keys are `asset`, `count_at`, `count`"
+    "purpose: spending\nx: tx[`mint;`nonsense]\nrequire[\"x\"] x = 1\n"
+
 let suite =
   "karda checked value views (WO-VK)" >::: [
     "outputs lovelace sum at a party" >:: test_outputs_lovelace_sum;
@@ -792,6 +908,10 @@ let suite =
     "reference-inputs domain refuses non-value keys located" >::
     test_reference_inputs_unknown_key_refused;
     "mint quantity view" >:: test_mint_quantity;
+    "R4MV per-policy mint census (count_at)" >:: test_mint_census_count_at;
+    "R4MV whole-mint census (count)" >:: test_mint_census_whole;
+    "R4MV nothing-else composition" >:: test_mint_census_nothing_else;
+    "R4MV census located diagnostics" >:: test_mint_census_diagnostics;
     "count-at view" >:: test_count_at;
     "strict-after comparison (KRD-16)" >:: test_strict_after;
     "conjunction and disjunction composition" >:: test_composition;

@@ -57,3 +57,7 @@ bullets + the per-language ship-or-record terminal). No artifact
 bytes touched — accepted rows stay byte-frozen; recorded rows stay
 refused (the shipped census forms do not re-express frozen
 artifacts this wave).
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): cabol LIMITATIONS bullet sharpened — the per-policy mint census (CBL-42) states the non-empty-mint-under-policy leg exactly; artifact bytes untouched (accepted row, goal §0.7); route re-run `dune exec cabol -- parse` exit 0.

@@ -69,3 +69,16 @@ bullets + the per-language ship-or-record terminal). No artifact
 bytes touched — accepted rows stay byte-frozen; recorded rows stay
 refused (the shipped census forms do not re-express frozen
 artifacts this wave).
+
+## R4 R4MO provenance
+
+Lane R4MO (map operations census class, 2026-10-13) appended a
+`## R4-MO map-operations posture` section to this unit's LIMITATIONS.md
+(no artifact bytes changed — accepted rows stay byte-frozen): the
+per-bullet sharpening of the map-operations class posture against the
+landed cabol keyed datum-map probes (`map-value-of-key`,
+`map-contains-key`, `map-entry-count`, `data-as-integer`,
+`data-as-bytestring`, src/cps/transform.ml) and the standing residuals
+named per bullet (loop-bound map iteration; votes view). Value-level
+evidence: the R4-MO block in test/test_call_cps.ml (13 tests, concrete V3
+fixtures through the reference evaluator).

@@ -142,3 +142,27 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The two cabol map-entry bullets' named missing form is LANDED (R4-MO
+  census-class ship): `CALL "map-value-of-key"` reads an entry by key Data
+  from a Plutus Map operand (strict — an absent key fails the transaction),
+  `map-contains-key` / `map-entry-count` are the checked membership / size
+  probes, and `data-as-integer` / `data-as-bytestring` unwrap raw Data
+  values. The WIN arm's price leg (entry key 0) and freshness leg (entry
+  key 2) are expressible as keyed reads of the datum-carried price map
+  (declared `MAP-OF INTEGER TO INTEGER` at the datum field, or a raw-Data
+  operand + `data-as-integer`).
+- Value-level evidence: `test/test_call_cps.ml`
+  `test_mo_price_map_accepts_concrete_entries` / `_rejects_below_floor` /
+  `_rejects_stale_timestamp` / `_strict_lookup_fails_closed_on_missing_key`
+  exercise exactly the key-0/key-2 reads on concrete V3 maps through the
+  reference evaluator (branch family/r4mo-res01; suite green 2026-10-13).
+- The artifact stays byte-frozen (accepted row). The WIN arm's remaining
+  legs (reference-input selection by script-hash credential, inline
+  OracleDatum decode) belong to the reference-input census class and stay
+  recorded there.
+- No artifact byte change — correct posture: the record sharpens the
+  bullets' named missing form ("no map-entry probe exists") to the landed
+  probes.

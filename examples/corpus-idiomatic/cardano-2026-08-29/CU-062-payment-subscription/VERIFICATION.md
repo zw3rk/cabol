@@ -62,3 +62,7 @@ bullets + the per-language ship-or-record terminal). No artifact
 bytes touched — accepted rows stay byte-frozen; recorded rows stay
 refused (the shipped census forms do not re-express frozen
 artifacts this wave).
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): pascard LIMITATIONS bullet sharpened — MintsAssetExactly (PAS-27) landed the exact-quantity read incl. negative quantities; the named residual is the PAS-01 purpose split + token-possession legs; artifact bytes untouched (accepted row, byte-frozen; route re-run `dune exec pascard -- parse` exit 0).

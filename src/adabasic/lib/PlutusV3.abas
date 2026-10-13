@@ -27,6 +27,7 @@ DECLARE INTRINSIC SHA2_256_EQ(Preimage AS ByteString, Digest AS ByteString) AS B
 DECLARE INTRINSIC OUTPUTS_PAY_ASSET_AT_LEAST(Beneficiary AS PaymentKeyHash, Policy AS ByteString, Name AS ByteString, Bound AS Integer) AS Boolean PRIMITIVE outputs_pay_asset_at_least READS TRANSACTION
 DECLARE INTRINSIC INPUTS_PAY_ASSET_AT_LEAST(Policy AS ByteString, Name AS ByteString, Bound AS Integer) AS Boolean PRIMITIVE inputs_pay_asset_at_least READS TRANSACTION
 DECLARE INTRINSIC MINTS_ASSET_AT_LEAST(Policy AS ByteString, Name AS ByteString, Bound AS Integer) AS Boolean PRIMITIVE mints_asset_at_least READS TRANSACTION
+DECLARE INTRINSIC MINTS_ASSET_EXACTLY(Policy AS ByteString, Name AS ByteString, Quantity AS Integer) AS Boolean PRIMITIVE mints_asset_exactly READS TRANSACTION
 DECLARE INTRINSIC OUTPUT_PAID_ANY_ASSET(Beneficiary AS PaymentKeyHash, Policy AS ByteString, Name AS ByteString) AS Boolean PRIMITIVE output_paid_any_asset READS TRANSACTION
 DECLARE INTRINSIC CONTINUATION_DATUM_INT_AT_LEAST(Party AS PaymentKeyHash, Tag AS Integer, Arity AS Integer, Field AS Integer, Bound AS Integer OR PosixTime) AS Boolean PRIMITIVE continuation_datum_int_at_least READS TRANSACTION
 DECLARE INTRINSIC CONTINUATION_DATUM_BYTES_EQUAL(Party AS PaymentKeyHash, Tag AS Integer, Arity AS Integer, Field AS Integer, Expected AS PaymentKeyHash OR TxId OR ByteString) AS Boolean PRIMITIVE continuation_datum_bytes_equal READS TRANSACTION

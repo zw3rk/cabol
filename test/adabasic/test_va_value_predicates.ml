@@ -525,6 +525,104 @@ let test_mixed_body_fails_closed _ =
     (contains ~needle:"unsupported REQUIRE in CONTEXT validator" text)
 
 (* ------------------------------------------------------------------ *)
+(* R4MV: MINTS_ASSET_EXACTLY — the exact-quantity spending-side mint    *)
+(* read (the equality twin of the at-least family).  A negative literal *)
+(* quantity is LEGAL here: an exact -1 is the burn census the at-least  *)
+(* family cannot state (its negative-bound rejection guards only the    *)
+(* trivially-true `>=`).                                                *)
+
+let test_r4mv_mints_exactly_parse_and_check _ =
+  List.iter
+    (fun predicate ->
+      let src = source (require_line predicate) in
+      match Parser.parse ~filename:"va_value.abas" src with
+      | Error error ->
+          assert_failure
+            (Printf.sprintf "parse rejected %s: %s" predicate
+               (Syntax.error_to_string error))
+      | Ok program ->
+          assert_equal ~printer:string_of_int 1
+            (List.length program.validators);
+          let arts =
+            compile_artifacts ~label:predicate
+              (source (require_line predicate))
+          in
+          assert_bool (predicate ^ ": expected a non-empty UPLC artifact")
+            (String.length arts.Arts.uplc_text > 0))
+    [ "MINTS_ASSET_EXACTLY(Policy, TokenName, Min)";
+      "MINTS_ASSET_EXACTLY(Policy, TokenName, -1)";
+      "MINTS_ASSET_EXACTLY(Policy, TokenName, 2)" ]
+
+let test_r4mv_mints_exactly_semantics _ =
+  let arts =
+    compile_artifacts ~label:"r4mv-mints-exactly"
+      (source (require_line "MINTS_ASSET_EXACTLY(Policy, TokenName, Min)"))
+  in
+  let ctx ~min ~mint =
+    base_context ~signatories:[ beneficiary ]
+    |> with_datum (datum ~ben:beneficiary ~min)
+    |> with_mint mint
+  in
+  let minted = Sc.data_mint_value [ (policy_id, [ (token_name, 9) ]) ] in
+  assert_accept ~label:"mints-exactly 9=9" arts (ctx ~min:9 ~mint:minted);
+  assert_reject ~label:"mints-exactly 9=8" arts (ctx ~min:8 ~mint:minted);
+  assert_reject ~label:"mints-exactly 9=10" arts (ctx ~min:10 ~mint:minted);
+  (* An absent asset reads 0: EXACTLY 0 over an empty mint accepts. *)
+  assert_accept ~label:"mints-exactly absent is 0" arts
+    (ctx ~min:0 ~mint:(U.Map []));
+  assert_reject ~label:"mints-exactly absent fails 1" arts
+    (ctx ~min:1 ~mint:(U.Map []));
+  (* A different token under the same policy does not count. *)
+  assert_reject ~label:"mints-exactly wrong token" arts
+    (ctx ~min:9
+       ~mint:(Sc.data_mint_value [ (policy_id, [ ("silver", 9) ]) ]))
+
+let test_r4mv_mints_exactly_burn_census _ =
+  (* The CU-016/CU-062 burn posture: exact -1 (a negative literal, no
+     datum field), rejected by the at-least family's bound law. *)
+  let arts =
+    compile_artifacts ~label:"r4mv-burn-census"
+      (source (require_line "MINTS_ASSET_EXACTLY(Policy, TokenName, -1)"))
+  in
+  let ctx ~mint =
+    base_context ~signatories:[ beneficiary ]
+    |> with_datum (datum ~ben:beneficiary ~min:0)
+    |> with_mint mint
+  in
+  let burned = Sc.data_mint_value [ (policy_id, [ (token_name, -1) ]) ] in
+  assert_accept ~label:"burn census accepts the exact -1 burn" arts
+    (ctx ~mint:burned);
+  (* A mint of the same token is NOT a burn: reject. *)
+  let minted = Sc.data_mint_value [ (policy_id, [ (token_name, 1) ]) ] in
+  assert_reject ~label:"burn census rejects a +1 mint" arts (ctx ~mint:minted);
+  (* An empty mint reads 0, not -1: reject. *)
+  assert_reject ~label:"burn census rejects an empty mint" arts
+    (ctx ~mint:(U.Map []))
+
+let test_r4mv_mints_exactly_diagnostics _ =
+  (* Wrong arity: the R4MV arity code at the call. *)
+  assert_code_and_position ~label:"mints-exactly arity"
+    ~code:"ABAS-E2404" ~line:13 ~column:13
+    (compile_error ~label:"mints-exactly arity"
+       (source "    REQUIRE MINTS_ASSET_EXACTLY(Policy, TokenName)"));
+  (* Wrong operand types at the operand's own position
+     (MINTS_ASSET_EXACTLY( : cols 13-31 callee, 32 "(", 33/41/52 args). *)
+  assert_code_and_position ~label:"mints-exactly policy type"
+    ~code:"ABAS-E2255" ~line:13 ~column:33
+    (compile_error ~label:"mints-exactly policy type"
+       (source "    REQUIRE MINTS_ASSET_EXACTLY(Min, TokenName, Min)"));
+  assert_code_and_position ~label:"mints-exactly quantity type"
+    ~code:"ABAS-E2257" ~line:13 ~column:52
+    (compile_error ~label:"mints-exactly quantity type"
+       (source "    REQUIRE MINTS_ASSET_EXACTLY(Policy, TokenName, Policy)"));
+  (* String literals carry no policy spelling (ABA-16, FAM-2). *)
+  assert_code_and_position ~label:"mints-exactly policy literal"
+    ~code:"ABAS-E2255" ~line:13 ~column:33
+    (compile_error ~label:"mints-exactly policy literal"
+       (source
+          "    REQUIRE MINTS_ASSET_EXACTLY(\"policy\", TokenName, Min)"))
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "va-value-predicates"
@@ -546,6 +644,14 @@ let suite =
          >:: test_multiple_value_legs_compose;
          "located diagnostics (arity, types, literals, negative bounds)"
          >:: test_diagnostics;
+         "R4MV MINTS_ASSET_EXACTLY parse/check-positive"
+         >:: test_r4mv_mints_exactly_parse_and_check;
+         "R4MV MINTS_ASSET_EXACTLY concrete semantics"
+         >:: test_r4mv_mints_exactly_semantics;
+         "R4MV MINTS_ASSET_EXACTLY burn census (negative literal)"
+         >:: test_r4mv_mints_exactly_burn_census;
+         "R4MV MINTS_ASSET_EXACTLY located diagnostics"
+         >:: test_r4mv_mints_exactly_diagnostics;
          "mixed body fails closed with a located diagnostic"
          >:: test_mixed_body_fails_closed ]
 
