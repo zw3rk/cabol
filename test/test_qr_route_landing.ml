@@ -489,10 +489,14 @@ let qr_just d = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ])
 
 let qr_nothing = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
 
+(* Both declared fields of VESTING-DATUM (BENEFICIARY, CLAIM-WINDOW)
+   are present: a declared TAG group is an exact record, so a datum
+   without the CLAIM-WINDOW field is malformed for this program. *)
 let qr_vesting_datum =
   qr_just
     (Cabol_uplc.Uplc_ast.Constr
-       (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000') ]))
+       (Z.zero,
+        [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); qr_nothing ]))
 
 (* Spending ScriptInfo = Constr 1 [TxOutRef, Maybe Datum]; TxInfo must
    carry the S-02A arity (16 fields). *)

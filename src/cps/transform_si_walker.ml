@@ -72,6 +72,18 @@ let bind_any_fallback_flags omitted_flags body =
     (fun (_, flag_var) acc -> TLet (flag_var, mk_value (VBool false), acc))
     omitted_flags body
 
+(** The declared field count of a TAGged group: one per child item,
+    FILLER included (a FILLER states that the field exists), condition
+    names and REDEFINES overlays excluded. [None] for a group that
+    declares no children: it states no count, so none is checked. *)
+let declared_arity (d : data_description) =
+  let kids =
+    List.filter
+      (fun (k : data_description) -> k.redefines = None)
+      (Linkage_role.groups d.subordinates)
+  in
+  match kids with [] -> None | _ -> Some (List.length kids)
+
 (** Bind the positioned children against the script-info fields list
     [fields_var]. [validate_constr] is the preamble's constructor
     check; [omitted_flags] are this record's allocated flags. *)
@@ -84,6 +96,20 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
      resolve as a record. Plain and TAGged children bind directly
      as primop results; OPTIONAL children bind a [TIf] value the
      optimizer leaves alone. *)
+  (* A TAGged group that declares children is an exact record: the
+     constructor must carry exactly the declared number of fields
+     (FILLER counted), and a short or long field list ends in the
+     explicit reject, as for the script-info group itself (PURP006). *)
+  let exact_fields (d : data_description) ~fields_var body =
+    match declared_arity d with
+    | None -> body
+    | Some expected ->
+        H.validate_exact_list_explicit ~from_var:fields_var ~expected
+          ~reject:
+            (Printf.sprintf "S-02A: invalid %s %s arity" purpose_name
+               d.name)
+          body
+  in
   let rec walk positions rest =
     match positions with
     | [] -> rest
@@ -99,15 +125,16 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
         H.access_field_at fields_var pos d.name rest
     | false, Some (TagNumber n, _) ->
         H.access_field_at fields_var pos d.name
-          (validate_constr ~data_var:d.name
+          (let fields_var = fresh_var "v3_sitag_fields" in
+           validate_constr ~data_var:d.name
              ~pair_var:(fresh_var "v3_sitag_pair")
              ~tag_var:(fresh_var "v3_sitag_tag")
-             ~fields_var:(fresh_var "v3_sitag_fields")
+             ~fields_var
              ~tag:n
              ~tag_error:
                (Printf.sprintf "S-02A: invalid %s %s tag" purpose_name
                   d.name)
-             ~body:rest)
+             ~body:(exact_fields d ~fields_var rest))
     | true, tag_opt ->
         let field_var = fresh_var "v3_sifield" in
         H.access_field_at fields_var pos field_var
@@ -148,15 +175,16 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
                bind_primop PHeadList [ TVar maybe_fields_var ] inner_var
                  (match tag_opt with
                  | Some (TagNumber n, _) ->
+                     let fields_var = fresh_var "v3_sitag_fields" in
                      validate_constr ~data_var:inner_var
                        ~pair_var:(fresh_var "v3_sitag_pair")
                        ~tag_var:(fresh_var "v3_sitag_tag")
-                       ~fields_var:(fresh_var "v3_sitag_fields")
+                       ~fields_var
                        ~tag:n
                        ~tag_error:
                          (Printf.sprintf "S-02A: invalid %s %s tag"
                             purpose_name d.name)
-                       ~body:(TVar inner_var)
+                       ~body:(exact_fields d ~fields_var (TVar inner_var))
                  | _ -> TVar inner_var),
                TError
                  (Printf.sprintf "S-02A: invalid %s Just arity"

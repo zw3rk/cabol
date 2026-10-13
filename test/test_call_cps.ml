@@ -13505,15 +13505,30 @@ let sp_two_swapped =
 let sp_constr_100 = {|{"params": [{"name": "CONFIG-RECORD", "data": "d879811864"}]}|}
 let sp_constr_99  = {|{"params": [{"name": "CONFIG-RECORD", "data": "d879811863"}]}|}
 
+(* The spending context of the SP programs: their VESTING-DATUM declares
+   one child (BENEFICIARY), so the datum is a one-field Just payload.
+   (xr_spending_ctx carries a two-field datum; a declared TAG group is an
+   exact record, so that context is malformed for these programs.) *)
+let sp_spending_ctx =
+  xr_ctx_data ~redeemer:(xr_lovelace 0)
+    ~scriptinfo:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.one,
+          [ xr_lovelace 0;
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr (Z.zero, [ xr_lovelace 0 ]) ]) ]))
+    ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
+
 (* (a) The sidecar VALUE decides the verdict through the applied
    instance: fee 42 accepts, fee 43 rejects — on the same source. *)
 let test_sp_fee_lock_accepts_applied_value _ =
   sp_expect_accept ~label:"fee-lock fee=42" sp_fee_42 sp_fee_lock_source
-    xr_spending_ctx
+    sp_spending_ctx
 
 let test_sp_fee_lock_rejects_other_value _ =
   sp_expect_reject ~label:"fee-lock fee=43" sp_fee_43 sp_fee_lock_source
-    xr_spending_ctx
+    sp_spending_ctx
 
 (* (b) The reject is the policy's own guard: the lowered CPS carries the
    TError string — UPLC (error) has no payload, so the evaluator's
@@ -13609,7 +13624,7 @@ let test_sp_applied_instance_is_one_binder _ =
    out-of-order sidecar is a hard located refusal. *)
 let test_sp_two_params_accept_in_declaration_order _ =
   sp_expect_accept ~label:"two params in order" sp_two_ok
-    sp_two_param_source xr_spending_ctx
+    sp_two_param_source sp_spending_ctx
 
 let test_sp_swapped_sidecar_refused_located _ =
   match sp_compile ~sidecar_text:sp_two_swapped sp_two_param_source with
@@ -13631,11 +13646,11 @@ let test_sp_swapped_sidecar_refused_located _ =
    family: the applied value's field decides the verdict. *)
 let test_sp_constr_param_floor_accepts _ =
   sp_expect_accept ~label:"constr param floor 100" sp_constr_100
-    sp_constr_param_source xr_spending_ctx
+    sp_constr_param_source sp_spending_ctx
 
 let test_sp_constr_param_below_floor_rejects _ =
   sp_expect_reject ~label:"constr param floor 99" sp_constr_99
-    sp_constr_param_source xr_spending_ctx
+    sp_constr_param_source sp_spending_ctx
 
 (* (g) Audit honesty: with no sidecar the compile still succeeds but is
    the curried AUDIT form — warning stamped, leading binder kept, mode

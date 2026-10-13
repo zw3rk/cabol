@@ -38,6 +38,26 @@ let validate_exact_list ~from_var ~expected ~reject body =
   in
   walk from_var expected
 
+(** As [validate_exact_list], but a short list also ends in the explicit
+    [reject] term: every position is tested with [NullList] before it is
+    stepped over, so a constructor with fewer fields than declared never
+    reaches a [TailList] fault. Costs [expected] more [NullList] tests than
+    [validate_exact_list]. The surplus test at the end is the same. *)
+let validate_exact_list_explicit ~from_var ~expected ~reject body =
+  let rec walk current remaining =
+    let is_null = fresh_var "v3_shape_is_null" in
+    if remaining = 0 then
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, body, TError reject))
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, TError reject,
+              bind_primop PTailList [TVar current] tail
+                (walk tail (remaining - 1))))
+  in
+  walk from_var expected
+
 (** As [validate_exact_list], while projecting selected fields from the same
     fixed chain.  This keeps outer constructor fields bound once and avoids
     exposing generated shape binders as semantic roles. *)
