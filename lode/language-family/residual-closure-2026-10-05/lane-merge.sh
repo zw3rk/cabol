@@ -47,6 +47,8 @@ case "$slug" in
   r4p2k) lang=karda ;; r4p2l) lang=cardalog ;;
   r4p2*) lang=all ;;
   r4p3) lang=all ;;  # CC-0238 posture lane: cross-language, docs-only
+  r4cl) lang=all ;; r4mv) lang=all ;; r4mo) lang=all ;;
+  r4ri) lang=all ;; r4pi) lang=all ;; r4bs) lang=all ;;  # census-class lanes
   # RC corpus lanes get explicit slugs here as they are defined
   res-all) lang=all ;;
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
