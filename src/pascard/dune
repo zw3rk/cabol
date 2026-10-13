@@ -9,7 +9,7 @@
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc zarith unix yojson)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc cabol.midnight zarith unix yojson)
  (modules
   pascard
   ast
@@ -59,7 +59,9 @@
   recovery_vault
   flagship_envelope
   flagship_process
-  route_capability)
+  route_capability
+  midnight_syntax
+  midnight_check)
  (private_modules
   flagship_process
   measurement_tools
