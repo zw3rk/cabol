@@ -90,13 +90,15 @@ let key name = String.lowercase_ascii name
 let parse_type resolver (name : type_name) =
   Basic_type_check.resolve_ordinary_type resolver name
 let purpose = function
-  | Spending -> Ok Basic_core.Spending
-  | Minting -> Ok Basic_core.Minting
-  | Certifying -> Ok Basic_core.Certifying
-  | Rewarding -> Ok Basic_core.Rewarding
-  | Voting -> Ok Basic_core.Voting
-  | Proposing -> Ok Basic_core.Proposing
-  | Unsupported_purpose identifier ->
+  | None -> Ok None
+  | Some Spending -> Ok (Some Basic_core.Spending)
+  | Some Minting -> Ok (Some Basic_core.Minting)
+  | Some Certifying -> Ok (Some Basic_core.Certifying)
+  | Some Rewarding -> Ok (Some Basic_core.Rewarding)
+  | Some Voting -> Ok (Some Basic_core.Voting)
+  | Some Proposing -> Ok (Some Basic_core.Proposing)
+  | Some Any -> Ok (Some Basic_core.Any)
+  | Some (Unsupported_purpose identifier) ->
       error_at identifier.span unsupported_surface
         (Printf.sprintf "unsupported validator purpose %S" identifier.spelling)
 type environment = Basic_core.binding String_map.t
@@ -189,21 +191,28 @@ let core_binary_operator = function
   | And -> Basic_core.And
   | Or -> Basic_core.Or
 let rec check_expr resolver
-    ?(functions : function_environment = String_map.empty) environment assigned
-    ?expected
+    ?(functions : function_environment = String_map.empty)
+    ~(gate : Basic_purpose_read.gate) environment assigned ?expected
     (source : Syntax_ast.expr) =
   match source.node with
   | Integer value ->
       Ok (expr source.span Basic_core.Integer (Basic_core.Int value))
   | Boolean value ->
       Ok (expr source.span Basic_core.Boolean (Basic_core.Bool value))
-  | Transaction_outputs (max_outputs, bound_span) ->
-      Ok
-        (expr source.span
-           (Basic_core.List
-              ({ Basic_core.name = "TransactionOutputs";
-                 span = source.span }, Basic_core.TxOutput, max_outputs))
-           (Basic_core.Transaction_outputs { max_outputs; bound_span }))
+  | Transaction_outputs (max_outputs, bound_span) -> (
+      (* EP-ADABASIC M1: the live outputs list reads the transaction. *)
+      match
+        Basic_purpose_read.require_gate gate ~span:source.span
+          ~read:"TRANSACTION OUTPUTS" Basic_purpose_read.Transaction
+      with
+      | Error error -> Error error
+      | Ok () ->
+          Ok
+            (expr source.span
+               (Basic_core.List
+                  ({ Basic_core.name = "TransactionOutputs";
+                     span = source.span }, Basic_core.TxOutput, max_outputs))
+               (Basic_core.Transaction_outputs { max_outputs; bound_span })))
   | String value -> (
       (* FUNCTION/assignment ByteString arguments. SHA2_256_EQ digest hex
          is still decoded in the intrinsic checker, not here. *)
@@ -226,10 +235,30 @@ let rec check_expr resolver
                      (Basic_core.Name binding)))
        | None ->
            constructor_expr resolver ?expected source.span name)
-  | Call (callee, arguments) when Basic_check_intrinsic.is_intrinsic callee ->
-      Basic_check_intrinsic.check_call
-        (fun expression -> check_expr resolver ~functions environment assigned expression)
-        source callee arguments
+  | Call (callee, arguments) when Basic_check_intrinsic.is_intrinsic callee -> (
+      (* EP-ADABASIC M1: the read table gates every intrinsic call. *)
+      match Basic_purpose_read.of_intrinsic callee.spelling with
+      | Some requirement -> (
+          match
+            Basic_purpose_read.require_gate gate ~span:callee.span
+              ~read:
+                (Printf.sprintf "%s()"
+                   (String.uppercase_ascii callee.spelling))
+              requirement
+          with
+          | Error error -> Error error
+          | Ok () ->
+              Basic_check_intrinsic.check_call
+                (fun expression ->
+                  check_expr resolver ~functions ~gate environment assigned
+                    expression)
+                source callee arguments)
+      | None ->
+          Basic_check_intrinsic.check_call
+            (fun expression ->
+              check_expr resolver ~functions ~gate environment assigned
+                expression)
+            source callee arguments)
   | Call (callee, arguments) ->
       (match String_map.find_opt (key callee.spelling) functions with
        | None ->
@@ -248,7 +277,7 @@ let rec check_expr resolver
               | (parameter : Basic_core.function_parameter) :: parameters,
                 argument :: arguments ->
                   (match
-                     check_expr resolver ~functions environment assigned
+                     check_expr resolver ~functions ~gate environment assigned
                        ~expected:parameter.Basic_core.typ argument
                    with
                    | Error error -> Error error
@@ -278,7 +307,7 @@ let rec check_expr resolver
                    (expr source.span signature.return_type
                       (Basic_core.Call (signature, checked_arguments)))))
   | Field_projection (receiver, field) ->
-      (match check_expr resolver ~functions environment assigned receiver with
+      (match check_expr resolver ~functions ~gate environment assigned receiver with
        | Error error -> Error error
        | Ok checked_receiver ->
            (match checked_receiver.typ with
@@ -304,48 +333,92 @@ let rec check_expr resolver
                 else
                   error_at field.span unknown_field
                     (Printf.sprintf "unknown TxOutput field %S" field.spelling)
-            | Basic_core.ScriptContext ->
-                if
-                  String.equal (key field.spelling) "script"
-                  || String.equal (key field.spelling) "redeemer"
-                then
-                  Ok
-                    (expr source.span Basic_core.ScriptContext
-                       (Basic_core.Field_projection
-                          (checked_receiver,
-                           { Basic_core.record_name = "ScriptContext";
-                             field_name = field.spelling;
-                             typ = Basic_core.ScriptContext;
-                             span = field.span })))
-                else if
-                  String.equal (key field.spelling)
-                    Basic_check_intrinsic.validity_end_field_name
-                then
-                  (* Gap-closure 2026-10-03 lane T-A: the readable
-                     validity-interval UPPER bound (finite case), typed
-                     PosixTime. Only the fence shapes can decide the
-                     infinite-upper corner fail-closed; a bare read that
-                     reaches a route which cannot decode it is refused there
-                     with its own located diagnostic. *)
-                  Ok
-                    (expr source.span Basic_core.PosixTime
-                       Basic_core.Context_validity_end)
-                else
+            | Basic_core.ScriptContext -> (
+                (* EP-ADABASIC M4: the field names and their requirements
+                   come from the shipped PlutusV3 module. Unknown fields
+                   keep their existing refusal. *)
+                let read =
+                  match checked_receiver.node with
+                  | Basic_core.Name binding ->
+                      binding.Basic_core.declared_name ^ "." ^ field.spelling
+                  | _ -> field.spelling
+                in
+                let gated requirement make =
+                  match
+                    Basic_purpose_read.require_gate gate ~span:field.span ~read
+                      requirement
+                  with
+                  | Error error -> Error error
+                  | Ok () -> Ok (make ())
+                in
+                let unknown () =
                   error_at field.span unknown_field
                     (Printf.sprintf "unknown ScriptContext field %S"
                        field.spelling)
+                in
+                match Basic_plutus_v3.find_field field.spelling with
+                | None -> unknown ()
+                | Some entry -> (
+                    match entry.Basic_plutus_v3.primitive with
+                    | Basic_plutus_v3.Intrinsic _ -> unknown ()
+                    | Basic_plutus_v3.Field field_primitive -> (
+                        match field_primitive with
+                        | Basic_plutus_v3.Script | Basic_plutus_v3.Redeemer ->
+                            gated entry.Basic_plutus_v3.requirement (fun () ->
+                                expr source.span Basic_core.ScriptContext
+                                  (Basic_core.Field_projection
+                                     (checked_receiver,
+                                      { Basic_core.record_name = "ScriptContext";
+                                        field_name = field.spelling;
+                                        typ = Basic_core.ScriptContext;
+                                        span = field.span })))
+                        | Basic_plutus_v3.Validity_end ->
+                            (* Gap-closure 2026-10-03 lane T-A: the
+                               readable validity-interval UPPER bound
+                               (finite case), typed PosixTime. Only the
+                               fence shapes can decide the infinite-upper
+                               corner fail-closed; a bare read is refused
+                               by the LD-A2 post-pass (ABAS-E2401). *)
+                            gated entry.Basic_plutus_v3.requirement (fun () ->
+                                expr source.span Basic_core.PosixTime
+                                  Basic_core.Context_validity_end)
+                        | Basic_plutus_v3.Signers ->
+                            (* EP-ADABASIC M2: the readable signatories
+                               list. The lowering validates every element
+                               and enforces the approved MAX 8 (LD-A3), so
+                               8 is the checked MAX. *)
+                            gated entry.Basic_plutus_v3.requirement (fun () ->
+                                expr source.span
+                                  (Basic_core.List
+                                     ( { Basic_core.name = "Signers";
+                                         span = field.span },
+                                       Basic_core.PaymentKeyHash, Z.of_int 8 ))
+                                  Basic_core.Context_signers)
+                        | Basic_plutus_v3.Validity_start ->
+                            (* EP-ADABASIC M2: the readable effective
+                               validity lower bound (closed t reads t,
+                               open t reads t + 1; infinite or malformed
+                               rejects). *)
+                            gated entry.Basic_plutus_v3.requirement (fun () ->
+                                expr source.span Basic_core.PosixTime
+                                  Basic_core.Context_validity_start)
+                        | Basic_plutus_v3.Datum ->
+                            (* Datum is DIM-only sugar, never a bare
+                               projection; it keeps the unknown-field
+                               refusal. *)
+                            unknown ())))
             | _ ->
                 error_at source.span invalid_projection_receiver
                   "record projection requires a record receiver"))
   | Parenthesized inner ->
       (match
-         check_expr resolver ~functions environment assigned ?expected inner
+         check_expr resolver ~functions ~gate environment assigned ?expected inner
        with
        | Error error -> Error error
        | Ok checked ->
            Ok (expr source.span checked.typ (Basic_core.Parenthesized checked)))
   | Unary (operator, inner) ->
-      (match check_expr resolver ~functions environment assigned inner with
+      (match check_expr resolver ~functions ~gate environment assigned inner with
        | Error error -> Error error
        | Ok checked ->
            (match operator with
@@ -375,8 +448,8 @@ let rec check_expr resolver
                        (Basic_core.Unary (core_operator, checked)))))
   | Membership (element_source, collection_source) ->
       (match
-         check_expr resolver ~functions environment assigned element_source,
-         check_expr resolver ~functions environment assigned collection_source
+         check_expr resolver ~functions ~gate environment assigned element_source,
+         check_expr resolver ~functions ~gate environment assigned collection_source
        with
        | Error error, _ | _, Error error -> Error error
        | Ok element, Ok collection ->
@@ -401,10 +474,10 @@ let rec check_expr resolver
       let check_equality_operands () =
         let check_other ~expected source =
           if constructor_shaped source then
-           check_expr resolver ~functions environment assigned ~expected source
-          else check_expr resolver ~functions environment assigned source
+           check_expr resolver ~functions ~gate environment assigned ~expected source
+          else check_expr resolver ~functions ~gate environment assigned source
         in
-        match check_expr resolver ~functions environment assigned left with
+        match check_expr resolver ~functions ~gate environment assigned left with
         | Ok checked_left ->
             (match
                check_other ~expected:checked_left.typ right
@@ -415,11 +488,11 @@ let rec check_expr resolver
           when constructor_shaped left
                && (left_error.code = undefined_name
                  || left_error.code = ambiguous_constructor) ->
-            (match check_expr resolver ~functions environment assigned right with
+            (match check_expr resolver ~functions ~gate environment assigned right with
              | Error _ -> Error left_error
              | Ok checked_right ->
                 (match
-                   check_expr resolver ~functions environment assigned
+                   check_expr resolver ~functions ~gate environment assigned
                      ~expected:checked_right.typ left
                  with
                  | Ok checked_left -> Ok (checked_left, checked_right)
@@ -431,8 +504,8 @@ let rec check_expr resolver
          | Equal | Not_equal -> check_equality_operands ()
          | Multiply | Divide | Mod | Add | Subtract | Less | Less_equal
          | Greater | Greater_equal | And | Or ->
-             (match check_expr resolver ~functions environment assigned left,
-                   check_expr resolver ~functions environment assigned right with
+             (match check_expr resolver ~functions ~gate environment assigned left,
+                   check_expr resolver ~functions ~gate environment assigned right with
               | Error error, _ | _, Error error -> Error error
               | Ok checked_left, Ok checked_right ->
                  Ok (checked_left, checked_right))
@@ -527,22 +600,41 @@ let rec check_expr resolver
                 else if
                   right.Basic_core.node = Basic_core.Context_validity_end
                 then Basic_check_intrinsic.validity_end_mirrored source
-                else if Basic_check_type.same_type left.typ right.typ
-                   && (left.typ = Basic_core.Integer
-                      || left.typ = Basic_core.PosixTime
-                      || left.typ = Basic_core.Lovelace) then
-                  Ok
-                    (expr source.span Basic_core.Boolean
-                       (Basic_core.Binary
-                          (core_binary_operator operator,
-                            left, right )))
-                else invalid
-                    "ordering operands must both be Integer, Lovelace, or PosixTime"))
+                else
+                  (* EP-ADABASIC M2: a posix-ms integer literal against
+                     Ctx.ValidityStart coerces to PosixTime (the fence
+                     precedent); every other Integer/PosixTime mix stays a
+                     mismatch. *)
+                  let left, right =
+                    match left.Basic_core.node, right.Basic_core.node with
+                    | Basic_core.Context_validity_start, Basic_core.Int ms ->
+                        ( left,
+                          { right with
+                            Basic_core.node = Basic_core.Time ms;
+                            typ = Basic_core.PosixTime } )
+                    | Basic_core.Int ms, Basic_core.Context_validity_start ->
+                        ( { left with
+                            Basic_core.node = Basic_core.Time ms;
+                            typ = Basic_core.PosixTime },
+                          right )
+                    | _ -> (left, right)
+                  in
+                  if Basic_check_type.same_type left.typ right.typ
+                     && (left.typ = Basic_core.Integer
+                        || left.typ = Basic_core.PosixTime
+                        || left.typ = Basic_core.Lovelace) then
+                    Ok
+                      (expr source.span Basic_core.Boolean
+                         (Basic_core.Binary
+                            (core_binary_operator operator,
+                              left, right )))
+                  else invalid
+                      "ordering operands must both be Integer, Lovelace, or PosixTime"))
 
 let condition resolver
-    ?(functions : function_environment = String_map.empty) environment assigned
-    source =
-  match check_expr resolver ~functions environment assigned source with
+    ?(functions : function_environment = String_map.empty)
+    ~(gate : Basic_purpose_read.gate) environment assigned source =
+  match check_expr resolver ~functions ~gate environment assigned source with
   | Error error -> Error error
   | Ok checked when checked.typ = Basic_core.Boolean -> Ok checked
   | Ok checked ->
@@ -553,14 +645,15 @@ let statement id span node : Basic_core.statement =
   { id; span; node }
 
 let next_statement id span node = (statement id span node, id + 1)
-let check_live_reduction resolver ~functions environment _scope_keys assigned
+let check_live_reduction resolver ~functions
+    ~(gate : Basic_purpose_read.gate) environment _scope_keys assigned
     maybe_assigned next_id
     (source : Syntax_ast.statement) (name : Syntax_ast.identifier)
     (iterable_source : Syntax_ast.expr) (body : Syntax_ast.block) =
   match
     Basic_check_reduction.check
       ~check_expr:(fun environment assigned expression ->
-        check_expr resolver ~functions environment assigned expression)
+        check_expr resolver ~functions ~gate environment assigned expression)
       ~functions ~environment ~assigned ~next_id ~source ~name ~iterable_source ~body
   with
   | Error error -> Error error
@@ -677,10 +770,16 @@ let path_is_payload expression =
   | _ -> false
 
 let purpose_opens_payload = function
-  | Basic_core.Rewarding | Basic_core.Minting | Basic_core.Certifying
-  | Basic_core.Voting | Basic_core.Proposing ->
+  | Some
+      ( Basic_core.Rewarding | Basic_core.Minting | Basic_core.Certifying
+      | Basic_core.Voting | Basic_core.Proposing ) ->
       true
-  | Basic_core.Spending -> false
+  | Some (Basic_core.Spending | Basic_core.Any) | None -> false
+
+(* EP-ADABASIC M1: a WITH DATUM decode needs SPENDING. *)
+let is_non_spending_named = function
+  | Some Basic_core.Spending | Some Basic_core.Any | None -> false
+  | Some _ -> true
 
 let path_ends_with expression suffix =
   match List.rev (path_spelling expression) with
@@ -731,7 +830,7 @@ let open_constr_bindings (constr : Basic_core.constr_declaration) environment
 
 let rec check_items resolver
     ?(functions : function_environment = String_map.empty)
-    ?(validator_purpose = Basic_core.Spending) environment scope_keys
+    ~(validator_purpose : Basic_core.purpose option) environment scope_keys
     assigned maybe_assigned next_id items =
   match items with
   | [] ->
@@ -774,8 +873,10 @@ let rec check_items resolver
       next_id = tail.next_id }))
 and check_item resolver
     ?(functions : function_environment = String_map.empty)
-    ?(validator_purpose = Basic_core.Spending) environment scope_keys
-    assigned maybe_assigned next_id = function
+    ~(validator_purpose : Basic_core.purpose option) environment scope_keys
+    assigned maybe_assigned next_id =
+  let gate = Basic_purpose_read.Validator validator_purpose in
+  function
   | Declaration declaration ->
       (match declaration.node with
        | Dim (name, type_name) ->
@@ -800,7 +901,7 @@ and check_item resolver
                          scope_keys =
                            String_set.add (key name.spelling) scope_keys;
                          assigned; maybe_assigned; falls_through = true; next_id }))
-       | Dim_init (_, type_name, _) ->
+       | Dim_init (_, type_name, init_expr) ->
            (* Route landing 2026-10-03 lane QR-A: resolve the declared type
               first so an unresolved USES-module type reports the real
               problem. Residual-closure 2026-10-05 lane AD: the sanctioned
@@ -808,27 +909,52 @@ and check_item resolver
               validator, `= <Ctx>.Datum`, type declared by a USES module)
               no longer reaches this gate — basic_datum_module lowered it
               before check. Everything else keeps the gate, with the
-              message naming the sanctioned shape. *)
-           (match parse_type resolver type_name with
+              message naming the sanctioned shape.
+              EP-ADABASIC M1: a datum DIM needs SPENDING. *)
+           let is_datum_read =
+             match init_expr.node with
+             | Field_projection ({ node = Identifier _; _ }, field) ->
+                 String.equal (key field.spelling) "datum"
+             | _ -> false
+           in
+           (* EP-ADABASIC M4: the Datum requirement comes from the
+              shipped module (the shape match above stays: it detects
+              the sanctioned DIM form). *)
+           let datum_requirement =
+             match Basic_purpose_read.of_context_field "datum" with
+             | Some requirement -> requirement
+             | None -> Basic_purpose_read.Named Basic_core.Spending
+           in
+           let gated =
+             if not is_datum_read then Ok ()
+             else
+               Basic_purpose_read.require_gate gate ~span:declaration.span
+                 ~read:"DIM … = … .Datum" datum_requirement
+           in
+           (match gated with
             | Error error -> Error error
-            | Ok _typ ->
-                error_at declaration.span dim_initializer_lowering
-                  Basic_datum_module.gate_message)
+            | Ok () -> (
+                match parse_type resolver type_name with
+                | Error error -> Error error
+                | Ok _typ ->
+                    error_at declaration.span dim_initializer_lowering
+                      Basic_datum_module.gate_message))
        | Let (name, source) ->
-           check_binding_declaration resolver ~functions environment scope_keys
+           check_binding_declaration resolver ~functions ~gate environment scope_keys
             assigned maybe_assigned next_id declaration name source Basic_core.Let
        | Const (name, source) ->
-           check_const_declaration resolver ~functions environment scope_keys
+           check_const_declaration resolver ~functions ~gate environment scope_keys
              assigned maybe_assigned next_id declaration name None source
        | Typed_const (name, type_name, source) ->
-           check_const_declaration resolver ~functions environment scope_keys
+           check_const_declaration resolver ~functions ~gate environment scope_keys
              assigned maybe_assigned next_id declaration name (Some type_name) source)
   | Statement source ->
       check_statement resolver ~functions ~validator_purpose environment scope_keys
         assigned maybe_assigned next_id source
 and check_const_initializer resolver
-    ?(functions : function_environment = String_map.empty) environment assigned
-    ?declared_type (source : Syntax_ast.expr) =
+    ?(functions : function_environment = String_map.empty)
+    ~(gate : Basic_purpose_read.gate) environment assigned ?declared_type
+    (source : Syntax_ast.expr) =
   let mismatch typ expected =
     error_at source.span type_mismatch
       (Printf.sprintf "CONST AS %s requires %s"
@@ -839,7 +965,7 @@ and check_const_initializer resolver
       Ok
         (expr source.span Basic_core.ByteString
            (Basic_core.Bytes_literal (Bytes.of_string value)))
-  | None, _ -> check_expr resolver ~functions environment assigned source
+  | None, _ -> check_expr resolver ~functions ~gate environment assigned source
   | Some Basic_core.ByteString, String value ->
       Ok
         (expr source.span Basic_core.ByteString
@@ -915,8 +1041,9 @@ and bind_checked_declaration environment scope_keys assigned maybe_assigned next
           scope_keys = String_set.add name_key scope_keys;
           assigned; maybe_assigned; falls_through = true; next_id }
 and check_const_declaration resolver
-    ?(functions : function_environment = String_map.empty) environment scope_keys
-    assigned maybe_assigned next_id declaration name declared_type_name source =
+    ?(functions : function_environment = String_map.empty)
+    ~(gate : Basic_purpose_read.gate) environment scope_keys assigned
+    maybe_assigned next_id declaration name declared_type_name source =
   let checked_type =
     match declared_type_name with
     | None -> Ok None
@@ -927,7 +1054,7 @@ and check_const_declaration resolver
   | Error error -> Error error
   | Ok declared_type -> (
       match
-        check_const_initializer resolver ~functions environment assigned
+        check_const_initializer resolver ~functions ~gate environment assigned
           ?declared_type source
       with
       | Error error -> Error error
@@ -935,9 +1062,10 @@ and check_const_declaration resolver
           bind_checked_declaration environment scope_keys assigned maybe_assigned
             next_id declaration name Basic_core.Const value)
 and check_binding_declaration resolver
-   ?(functions : function_environment = String_map.empty) environment scope_keys
-   assigned maybe_assigned next_id declaration name source kind =
-  match check_expr resolver ~functions environment assigned source with
+   ?(functions : function_environment = String_map.empty)
+   ~(gate : Basic_purpose_read.gate) environment scope_keys assigned
+   maybe_assigned next_id declaration name source kind =
+  match check_expr resolver ~functions ~gate environment assigned source with
   | Error error -> Error error
   | Ok value ->
       bind_checked_declaration environment scope_keys assigned maybe_assigned
@@ -945,9 +1073,29 @@ and check_binding_declaration resolver
 and check_with_as resolver ~functions ~validator_purpose environment scope_keys
     assigned maybe_assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
     (type_name : Syntax_ast.type_name) (items : Syntax_ast.item list) =
+  let gate = Basic_purpose_read.Validator validator_purpose in
   let statement_id = next_id in
   let body_next_id = next_id + 1 in
-  if path_is_payload path then
+  (* EP-ADABASIC M1: every WITH path reads context. *)
+  let with_read =
+    if path_is_datum path then "WITH DATUM"
+    else if path_is_payload path then "WITH PAYLOAD"
+    else Printf.sprintf "WITH … SCRIPT AS %s" type_name.spelling
+  in
+  if validator_purpose = None then
+    Error
+      (Basic_purpose_read.refuse_r1_context path.span ~read:with_read)
+  else if validator_purpose = Some Basic_core.Any && path_is_datum path then
+    Error
+      (Basic_purpose_read.refuse path.span ~validator_purpose ~read:with_read
+         (Basic_purpose_read.Named Basic_core.Spending))
+  else if validator_purpose = Some Basic_core.Any && path_is_payload path then
+    Error (Basic_purpose_read.refuse_r2_narrowing path.span ~read:with_read)
+  else if path_is_datum path && is_non_spending_named validator_purpose then
+    Error
+      (Basic_purpose_read.refuse path.span ~validator_purpose ~read:with_read
+         (Basic_purpose_read.Named Basic_core.Spending))
+  else if path_is_payload path then
     (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary opens the
        purpose payload record. The purpose line already fixed the purpose, so
        the payload decode is a REWARDING-only form; under any other purpose
@@ -1040,7 +1188,7 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
                          falls_through = false;
                          next_id = flow.next_id })))
   else
-    match check_expr resolver ~functions environment assigned path with
+    match check_expr resolver ~functions ~gate environment assigned path with
     | Error error -> Error error
     | Ok _ when not (path_ends_with path "script") ->
         error_at path.span narrow_error
@@ -1052,13 +1200,26 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
               (Printf.sprintf
                  "WITH … SCRIPT AS %S is not a supported script purpose"
                  type_name.spelling)
-        | Some narrowed when narrowed <> validator_purpose ->
-            error_at type_name.span narrow_error
-              (Printf.sprintf
-                 "WITH … SCRIPT AS %S disagrees with validator purpose %s"
-                 type_name.spelling
-                 (Basic_core.purpose_name validator_purpose))
-        | Some _ -> (
+        | Some narrowed -> (
+            match validator_purpose with
+            (* EP-ADABASIC M1: no narrowing under ANY (role branching is
+               out of scope). R1 never reaches here. *)
+            | Some Basic_core.Any ->
+                Error
+                  (Basic_purpose_read.refuse type_name.span ~validator_purpose
+                     ~read:with_read
+                     (Basic_purpose_read.Named narrowed))
+            | None ->
+                Error
+                  (Basic_purpose_read.refuse_r1_context type_name.span
+                     ~read:with_read)
+            | Some mine when narrowed <> mine ->
+                error_at type_name.span narrow_error
+                  (Printf.sprintf
+                     "WITH … SCRIPT AS %S disagrees with validator purpose %s"
+                     type_name.spelling
+                     (Basic_core.purpose_name mine))
+            | Some _ -> (
             match
               check_items resolver ~functions ~validator_purpose environment
                 scope_keys assigned maybe_assigned body_next_id items
@@ -1082,18 +1243,24 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
                       assigned = flow.assigned;
                       maybe_assigned = flow.maybe_assigned;
                       falls_through = false;
-                      next_id = flow.next_id }))
+                      next_id = flow.next_id })))
 
 and check_match_as resolver ~functions ~validator_purpose environment scope_keys
     assigned maybe_assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
     (arms : Syntax_ast.match_arm list) (default_arm : Syntax_ast.default_arm) =
-  if not (path_ends_with path "redeemer") then
+  let gate = Basic_purpose_read.Validator validator_purpose in
+  (* EP-ADABASIC M1: MATCH reads the redeemer. *)
+  if validator_purpose = None then
+    Error
+      (Basic_purpose_read.refuse path.span ~validator_purpose
+         ~read:"MATCH … REDEEMER" Basic_purpose_read.Redeemer)
+  else if not (path_ends_with path "redeemer") then
     error_at path.span narrow_error
       "MATCH path must narrow the script redeemer (… REDEEMER)"
   else
     let statement_id = next_id in
     let body_next_id = next_id + 1 in
-    (match check_expr resolver ~functions environment assigned path with
+    (match check_expr resolver ~functions ~gate environment assigned path with
      | Error error -> Error error
      | Ok checked_path ->
          let rec validate_match_arm_tags seen = function
@@ -1202,9 +1369,15 @@ and check_select_redeemer resolver ~functions ~validator_purpose environment
     scope_keys assigned maybe_assigned next_id (stmt : Syntax_ast.statement)
     (scrutinee : Syntax_ast.expr) (cases : case_arm list)
     (default_arm : default_arm option) =
+  let gate = Basic_purpose_read.Validator validator_purpose in
   let statement_id = next_id in
   let body_next_id = next_id + 1 in
-  if not (path_ends_with scrutinee "redeemer") then
+  (* EP-ADABASIC M1: the redeemer dispatch reads the redeemer. *)
+  if validator_purpose = None then
+    Error
+      (Basic_purpose_read.refuse scrutinee.span ~validator_purpose
+         ~read:"SELECT CASE REDEEMER" Basic_purpose_read.Redeemer)
+  else if not (path_ends_with scrutinee "redeemer") then
     error_at scrutinee.span narrow_error
       "SELECT CASE redeemer dispatch requires the script REDEEMER as the \
        scrutinee"
@@ -1223,7 +1396,7 @@ and check_select_redeemer resolver ~functions ~validator_purpose environment
                     typ = Basic_core.ScriptContext;
                     kind = Basic_core.Parameter;
                     span = scrutinee.span }))
-      | _ -> check_expr resolver ~functions environment assigned scrutinee
+      | _ -> check_expr resolver ~functions ~gate environment assigned scrutinee
     in
     (match checked_path with
      | Error error -> Error error
@@ -1265,6 +1438,75 @@ and check_select_redeemer resolver ~functions ~validator_purpose environment
                   error_at stmt.span missing_terminal
                     "SELECT CASE REDEEMER requires CASE ELSE (an unmatched \
                      redeemer must reject)"
+              | Some default_arm
+                when List.for_all
+                       (fun (arm : case_arm) -> arm.binds = [])
+                       cases ->
+                  (* EP-ADABASIC M3: every arm bindless — a tag dispatch.
+                     Labels already resolved (distinct tags); each arm and
+                     ELSE must terminate (same rule as MATCH arms). The
+                     scrutinee is the synthesized redeemer Constr tag; the
+                     general lowering decodes it before the dispatch. *)
+                  let rec check_tag_arms next_id reversed = function
+                    | [] -> Ok (List.rev reversed, next_id)
+                    | (arm : case_arm) :: rest -> (
+                        match resolve_arm_label arm with
+                        | Error error -> Error error
+                        | Ok constr -> (
+                            match
+                              check_items resolver ~functions
+                                ~validator_purpose environment scope_keys
+                                assigned maybe_assigned next_id arm.body.items
+                            with
+                            | Error error -> Error error
+                            | Ok flow ->
+                                if flow.falls_through then
+                                  error_at arm.span missing_terminal
+                                    "CASE arm must terminate on every path"
+                                else
+                                  let pattern =
+                                    expr arm.span Basic_core.Integer
+                                      (Basic_core.Int constr.Basic_core.tag)
+                                  in
+                                  let checked_case =
+                                    { Basic_core.pattern;
+                                      body = flow.statements;
+                                      span = arm.span }
+                                  in
+                                  check_tag_arms flow.next_id
+                                    (checked_case :: reversed)
+                                    rest))
+                  in
+                  (match check_tag_arms body_next_id [] cases with
+                  | Error error -> Error error
+                  | Ok (checked_cases, next_id) -> (
+                      match
+                        check_items resolver ~functions ~validator_purpose
+                          environment scope_keys assigned maybe_assigned
+                          next_id default_arm.body.items
+                      with
+                      | Error error -> Error error
+                      | Ok default_flow ->
+                          if default_flow.falls_through then
+                            error_at default_arm.span missing_terminal
+                              "CASE ELSE must terminate on every path"
+                          else
+                            let scrutinee_tag =
+                              expr scrutinee.span Basic_core.Integer
+                                Basic_core.Redeemer_constr_tag
+                            in
+                            let checked =
+                              statement statement_id stmt.span
+                                (Basic_core.Select
+                                   ( scrutinee_tag, checked_cases,
+                                     Some default_flow.statements ))
+                            in
+                            Ok
+                              { statements = [ checked ]; environment;
+                                scope_keys; assigned = default_flow.assigned;
+                                maybe_assigned = default_flow.maybe_assigned;
+                                falls_through = false;
+                                next_id = default_flow.next_id }))
               | Some default_arm -> (
                   (* Positional binds of one arm: bind i reads CONSTR field i
                      (zero-based), typed as declared, scoped to the arm body.
@@ -1402,11 +1644,12 @@ and check_select_redeemer resolver ~functions ~validator_purpose environment
 
 and check_statement resolver
     ?(functions : function_environment = String_map.empty)
-    ?(validator_purpose = Basic_core.Spending) environment scope_keys
+    ~(validator_purpose : Basic_core.purpose option) environment scope_keys
     assigned maybe_assigned next_id source =
+  let gate = Basic_purpose_read.Validator validator_purpose in
   match source.node with
   | Require expression ->
-      (match condition resolver ~functions environment assigned expression with
+      (match condition resolver ~functions ~gate environment assigned expression with
        | Error error -> Error error
        | Ok expression ->
            let checked, next_id =
@@ -1445,7 +1688,7 @@ and check_statement resolver
        | Error error -> Error error
        | Ok declared ->
            (match
-              check_expr resolver ~functions environment assigned
+              check_expr resolver ~functions ~gate environment assigned
                 ~expected:declared source_expression
             with
             | Error error -> Error error
@@ -1494,7 +1737,7 @@ and check_statement resolver
                   binding.declared_name)
            else
              (match
-                check_expr resolver ~functions environment assigned
+                check_expr resolver ~functions ~gate environment assigned
                   ~expected:binding.typ source_expression
               with
               | Error error -> Error error
@@ -1519,11 +1762,19 @@ and check_statement resolver
                         falls_through = true; next_id }))
   | For_each (name, iterable_source, body) ->
       (match iterable_source.node with
-       | Transaction_outputs _ ->
-           check_live_reduction resolver ~functions environment scope_keys assigned
-             maybe_assigned next_id source name iterable_source body
+       | Transaction_outputs _ -> (
+           (* EP-ADABASIC M1: the live-outputs loop reads the transaction. *)
+           match
+             Basic_purpose_read.require_gate gate ~span:iterable_source.span
+               ~read:"TRANSACTION OUTPUTS" Basic_purpose_read.Transaction
+           with
+           | Error error -> Error error
+           | Ok () ->
+               check_live_reduction resolver ~functions ~gate environment
+                 scope_keys assigned maybe_assigned next_id source name
+                 iterable_source body)
        | _ ->
-      match check_expr resolver ~functions environment assigned iterable_source with
+      match check_expr resolver ~functions ~gate environment assigned iterable_source with
        | Error error -> Error error
        | Ok iterable ->
            (match iterable.typ with
@@ -1546,9 +1797,9 @@ and check_statement resolver
                        let body_assigned = String_set.add loop_key assigned in
                        let body_maybe = String_set.add loop_key maybe_assigned in
                        (match
-                          check_items resolver ~functions body_environment
-                            String_set.empty body_assigned body_maybe (next_id + 1)
-                            body.items
+                          check_items resolver ~functions ~validator_purpose
+                            body_environment String_set.empty body_assigned
+                            body_maybe (next_id + 1) body.items
                         with
                         | Error error -> Error error
                         | Ok body_flow ->
@@ -1581,20 +1832,21 @@ and check_statement resolver
                 error_at iterable_source.span invalid_for_each_iterable
                   "FOR EACH requires an explicitly declared bounded LIST iterable"))
   | If (test, then_block, else_block) ->
-      (match condition resolver ~functions environment assigned test with
+      (match condition resolver ~functions ~gate environment assigned test with
        | Error error -> Error error
        | Ok test ->
            let statement_id = next_id in
            let body_next_id = next_id + 1 in
            (match
-              check_items resolver ~functions environment String_set.empty assigned
-                maybe_assigned body_next_id then_block.items
+              check_items resolver ~functions ~validator_purpose environment
+                String_set.empty assigned maybe_assigned body_next_id
+                then_block.items
             with
             | Error error -> Error error
             | Ok then_flow ->
                 (match
-                   check_items resolver ~functions environment String_set.empty assigned
-                     maybe_assigned then_flow.next_id
+                   check_items resolver ~functions ~validator_purpose environment
+                     String_set.empty assigned maybe_assigned then_flow.next_id
                      else_block.items
                  with
                  | Error error -> Error error
@@ -1643,21 +1895,47 @@ and check_statement resolver
       (* R-A: an arm carrying [Name AS Type] payload binds opts the whole
          SELECT into the redeemer constr dispatch. A SELECT whose arms all
          carry no binds never takes this path — its checking is unchanged
-         below, byte for byte. *)
-      if List.exists (fun (arm : case_arm) -> arm.binds <> []) cases then
+         below, byte for byte.
+         EP-ADABASIC M3: a bindless SELECT over a bare, unbound REDEEMER
+         whose arm labels resolve to declared CONSTR types (a module's,
+         or in-file) also dispatches: labels from nowhere keep the
+         literal path (and its undefined-REDEEMER refusal), so programs
+         that meant anything before keep meaning it. *)
+      let has_binds =
+        List.exists (fun (arm : case_arm) -> arm.binds <> []) cases
+      in
+      let redeemer_labels_resolve =
+        match path_spelling scrutinee with
+        | [ "redeemer" ]
+          when not (String_map.mem "redeemer" environment) ->
+            List.exists
+              (fun (arm : case_arm) ->
+                match arm.pattern with
+                | Enum_constructor_literal identifier -> (
+                    match
+                      Basic_type_check.find_constr_declaration resolver
+                        { spelling = identifier.spelling;
+                          span = identifier.span }
+                    with
+                    | Ok _ -> true
+                    | Error _ -> false)
+                | _ -> false)
+              cases
+        | _ -> false
+      in
+      if has_binds || redeemer_labels_resolve then
         check_select_redeemer resolver ~functions ~validator_purpose
           environment scope_keys assigned maybe_assigned next_id source
           scrutinee cases default_arm
       else
-      (match check_expr resolver ~functions environment assigned scrutinee with
+      (match check_expr resolver ~functions ~gate environment assigned scrutinee with
        | Error error -> Error error
        | Ok scrutinee ->
            let statement_id = next_id in
            let body_next_id = next_id + 1 in
            (match
-              check_cases resolver ~functions environment assigned maybe_assigned
-                body_next_id scrutinee
-                cases
+              check_cases resolver ~functions ~validator_purpose environment
+                assigned maybe_assigned body_next_id scrutinee cases
             with
             | Error error -> Error error
             | Ok (checked_cases, case_flows, next_id) ->
@@ -1666,8 +1944,9 @@ and check_statement resolver
                   | None -> Ok None
                   | Some arm ->
                       (match
-                         check_items resolver ~functions environment String_set.empty
-                           assigned maybe_assigned next_id arm.body.items
+                         check_items resolver ~functions ~validator_purpose
+                           environment String_set.empty assigned maybe_assigned
+                           next_id arm.body.items
                        with
                        | Error error -> Error error
                        | Ok flow -> Ok (Some flow))
@@ -1745,7 +2024,8 @@ and lookup_assigned_or_declared environment (name : Syntax_ast.identifier) =
         (Printf.sprintf "undefined name %S" name.spelling)
   | Some binding -> Ok binding
 and check_cases resolver
-    ?(functions : function_environment = String_map.empty) environment assigned
+    ?(functions : function_environment = String_map.empty)
+    ~(validator_purpose : Basic_core.purpose option) environment assigned
     maybe_assigned next_id scrutinee
     (cases : Syntax_ast.case_arm list) =
   (* DEF-I-05: CASE literals must be distinct — the evaluator picks the first
@@ -1783,8 +2063,9 @@ and check_cases resolver
                   can never run (the first match wins)"
              else
                (match
-                  check_items resolver ~functions environment String_set.empty assigned
-                    maybe_assigned next_id arm.body.items
+                  check_items resolver ~functions ~validator_purpose
+                    environment String_set.empty assigned maybe_assigned
+                    next_id arm.body.items
                 with
                 | Error error -> Error error
                 | Ok flow ->
@@ -1800,10 +2081,12 @@ let source_validator (program : Syntax_ast.program) =
   match program.validators with
   | _ :: _ -> program.validators
   | [] ->
-      [ { name = program.envelope.name; purpose = Spending; parameters = [];
-          context = None; items = program.items; span = program.span } ]
+      [ { name = program.envelope.name; purpose = Some Spending;
+          parameters = []; context = None; items = program.items;
+          span = program.span; locked_header = false } ]
 let check_validator resolver
     ?(functions : function_environment = String_map.empty)
+    ~(function_reads : Basic_purpose_read.reads Basic_purpose_read.String_map.t)
     (validator : Syntax_ast.validator) =
   match purpose validator.purpose with
   | Error error -> Error error
@@ -1894,18 +2177,36 @@ let check_validator resolver
                        "validator %S must terminate on every path"
                        validator.name.spelling)
                 else
-                  let checked_validator : Basic_core.validator =
-                    { name = validator.name.spelling;
-                      purpose;
-                      parameters;
-                      context =
-                        Option.map
-                          (fun (name : Syntax_ast.identifier) -> name.spelling)
-                          validator.context;
-                      body = flow.statements;
-                      span = validator.span }
-                  in
-                  Ok checked_validator))
+                  (* EP-ADABASIC M1: FUNCTION calls inherit the callee's
+                     reads; enforce them against this validator. *)
+                  (match
+                     Basic_purpose_read.check_calls
+                       ~validator_purpose:purpose ~reads:function_reads
+                       flow.statements
+                   with
+                  | Some error -> Error error
+                  | None -> (
+                      (* EP-ADABASIC M2, LD-A2: bare Ctx.ValidityEnd reads
+                         have no lowering; refuse them here, at span. *)
+                      match
+                        Basic_purpose_read.refuse_bare_validity_end
+                          flow.statements
+                      with
+                      | Some error -> Error error
+                      | None -> (
+                      let checked_validator : Basic_core.validator =
+                        { name = validator.name.spelling;
+                          purpose;
+                          parameters;
+                          context =
+                            Option.map
+                              (fun (name : Syntax_ast.identifier) ->
+                                name.spelling)
+                              validator.context;
+                          body = flow.statements;
+                          span = validator.span }
+                      in
+                      Ok checked_validator)))))
 
 let source_type_names (program : Syntax_ast.program) =
   List.fold_left
@@ -1925,6 +2226,9 @@ let source_validator_names validators =
     String_set.empty validators
 let check_function resolver (functions : function_environment)
     (declaration : Syntax_ast.function_declaration) =
+  (* EP-ADABASIC M1: FUNCTION bodies carry no purpose; their reads are
+     enforced at each call site against the calling validator. *)
+  let gate = Basic_purpose_read.Lenient in
   let name_key = key declaration.name.spelling in
   match String_map.find_opt name_key functions with
   | None ->
@@ -1953,7 +2257,7 @@ let check_function resolver (functions : function_environment)
        | Error error -> Error error
        | Ok (environment, assigned) ->
             (match
-               check_expr resolver ~functions environment assigned
+               check_expr resolver ~functions ~gate environment assigned
                  ~expected:signature.return_type declaration.return_expression
              with
              | Error error -> Error error
@@ -1990,8 +2294,8 @@ let reject_recursive_functions definitions =
    (the locked ABA-27 skeleton's decode) lowers through the WITH-DATUM
    shape, its record synthesized from the mined Family_datums set — see
    basic_datum_module. Programs without the form pass through unchanged. *)
-let rec check program =
-  match Basic_datum_module.expand program with
+let rec check_with_filename ?(filename : string option) program =
+  match Basic_datum_module.expand ?filename program with
   | Error error -> Error error
   | Ok program -> check_expanded program
 and check_expanded program =
@@ -2015,6 +2319,9 @@ and check_expanded program =
       (match target with
        | Error error -> Error error
        | Ok target ->
+           (* EP-ADABASIC M4: TARGET PlutusV3 imports the shipped
+              primitive module. *)
+           Basic_plutus_v3.require_target ();
            let validators = source_validator program in
            let type_names = source_type_names program in
            let validator_names = source_validator_names validators in
@@ -2036,6 +2343,10 @@ and check_expanded program =
                      (match reject_recursive_functions checked_functions with
                       | Error error -> Error error
                       | Ok () ->
+           (* EP-ADABASIC M1: each FUNCTION's reads, enforced per call. *)
+           let function_reads =
+             Basic_purpose_read.function_reads checked_functions
+           in
            let rec check_validators names reversed = function
              | [] -> Ok (List.rev reversed)
              | (validator : Syntax_ast.validator) :: rest ->
@@ -2045,7 +2356,10 @@ and check_expanded program =
                      (Printf.sprintf "duplicate validator %S"
                         validator.name.spelling)
                  else
-                   (match check_validator resolver ~functions validator with
+                   (match
+                      check_validator resolver ~functions ~function_reads
+                        validator
+                    with
                     | Error error -> Error error
                     | Ok checked ->
                         check_validators
@@ -2062,8 +2376,9 @@ and check_expanded program =
                       Basic_type_check.declarations resolver;
                     functions = checked_functions;
                     validators; span = program.span })))))
+let check program = check_with_filename program
 let check_program = check
 let check_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> check program
+  | Ok program -> check_with_filename ~filename program

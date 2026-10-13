@@ -853,7 +853,7 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
 
 let try_compile ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
-  if validator.Core.purpose <> Core.Spending then Not_applicable
+  if validator.Core.purpose <> Some Core.Spending then Not_applicable
   else
     (* FUNCTION-mediated operands resolve after the shared unfold. *)
     let validator = Basic_core_residual.inline_validator contract.functions validator in

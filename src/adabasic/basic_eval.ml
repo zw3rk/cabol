@@ -428,6 +428,10 @@ let execute ?context declarations function_index (validator : Basic_core.validat
         | Basic_core.Validity_ends_before _ ->
             fail trace e.span malformed_core
               "the validity-end fence is not evaluated by Basic_eval (compile and evaluate the residual artifact)"
+        | Basic_core.Context_signers | Basic_core.Context_validity_start
+        | Basic_core.Redeemer_constr_tag ->
+            fail trace e.span malformed_core
+              "context reads are not evaluated by Basic_eval (compile and evaluate the residual artifact)"
         | Basic_core.Transaction_outputs { max_outputs; _ } ->
             (match context with
              | None -> fail trace e.span malformed_core

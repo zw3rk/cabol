@@ -37,7 +37,8 @@ let unary_operator = function
 let quote_string value =
   "\"" ^ String.concat "\"\"" (String.split_on_char '"' value) ^ "\""
 
-let indent level text = String.make (2 * level) ' ' ^ text
+let indent level text =
+  if text = "" then "" else String.make (2 * level) ' ' ^ text
 
 let rec expression ?(parent_precedence = 0) (value : expr) =
   let own_precedence = precedence value.node in
@@ -156,31 +157,72 @@ let function_lines level (declaration : function_declaration) =
       ("RETURN " ^ expression declaration.return_expression);
     indent level "END FUNCTION" ]
 
-let rec item_lines level (item : item) =
+(* EP-ADABASIC M5: leading comments print on their own lines above
+   the item; a trailing comment joins the item's first line. *)
+let with_trivia level leading trailing lines =
+  List.map (indent level) leading
+  @ (match lines, trailing with
+     | first :: rest, Some comment -> (first ^ " " ^ comment) :: rest
+     | _ -> lines)
+
+(* Comments and blanks keyed by source line (see [Syntax_ast.trivia]):
+   the run above [line] and the comment on it, around the formatted
+   [lines] of that one source line. *)
+let decorate ?above_level (trivia : trivia) level line lines =
+  let above_level = Option.value above_level ~default:level in
+  let above =
+    match List.assoc_opt line trivia.above with
+    | Some run -> List.map (indent above_level) run
+    | None -> []
+  in
+  above
+  @ (match lines, List.assoc_opt line trivia.trailing with
+     | first :: rest, Some comment -> (first ^ " " ^ comment) :: rest
+     | _ -> lines)
+
+let line_of (span : Syntax.span) = span.Syntax.start.Syntax.line
+let end_line_of (span : Syntax.span) = span.Syntax.stop.Syntax.line
+
+let item_end_line = function
+  | Declaration declaration -> end_line_of declaration.span
+  | Statement statement -> end_line_of statement.span
+
+let rec item_lines t level (item : item) =
   match item with
   | Declaration declaration ->
-      [ indent level
-          (match declaration.node with
-           | Dim (name, type_name) ->
-               "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
-           | Dim_init (name, type_name, value) ->
-               (* Route landing 2026-10-03 lane QR-A: the locked typed-local
-                   spelling renders round-trippable. *)
-               "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
-               ^ " = " ^ expression value
-           | Let (name, value) ->
-               "LET " ^ name.spelling ^ " = " ^ expression value
-           | Const (name, value) ->
-               "CONST " ^ name.spelling ^ " = " ^ expression value
-           | Typed_const (name, type_name, value) ->
-               "CONST " ^ name.spelling ^ " AS " ^ type_name.spelling
-               ^ " = " ^ expression value) ]
-  | Statement statement -> statement_lines level statement
+      with_trivia level declaration.leading declaration.trailing
+        [ indent level
+            (match declaration.node with
+             | Dim (name, type_name) ->
+                 "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
+             | Dim_init (name, type_name, value) ->
+                 (* Route landing 2026-10-03 lane QR-A: the locked typed-local
+                    spelling renders round-trippable. *)
+                 "DIM " ^ name.spelling ^ " AS " ^ type_name.spelling
+                 ^ " = " ^ expression value
+             | Let (name, value) ->
+                 "LET " ^ name.spelling ^ " = " ^ expression value
+             | Const (name, value) ->
+                 "CONST " ^ name.spelling ^ " = " ^ expression value
+             | Typed_const (name, type_name, value) ->
+                 "CONST " ^ name.spelling ^ " AS " ^ type_name.spelling
+                 ^ " = " ^ expression value) ]
+  | Statement statement ->
+      with_trivia level statement.leading statement.trailing
+        (statement_lines t level statement)
 
-and block_lines level (block : block) =
-  List.concat_map (item_lines level) block.items
+and block_lines t level (block : block) =
+  List.concat_map (item_lines t level) block.items
 
-and statement_lines level (statement : statement) =
+(* A terminator or arm head on its own source line: it carries the
+   comments above it and its own trailing comment. *)
+and at_line ?above_level t level line text =
+  decorate ?above_level t level line [ indent level text ]
+
+and statement_lines t level (statement : statement) =
+  let terminator text =
+    at_line ~above_level:(level + 1) t level (end_line_of statement.span) text
+  in
   match statement.node with
   | Require value -> [ indent level ("REQUIRE " ^ expression value) ]
   | Accept -> [ indent level "ACCEPT" ]
@@ -194,63 +236,146 @@ and statement_lines level (statement : statement) =
   | Sum_into (value, name) ->
       [ indent level ("SUM " ^ expression value ^ " INTO " ^ name.spelling) ]
   | If (condition, then_block, else_block) ->
+      let else_head () =
+        let after =
+          match List.rev then_block.items with
+          | last :: _ -> item_end_line last
+          | [] -> line_of statement.span
+        in
+        match List.find_opt (fun l -> l > after) t.else_lines with
+        | Some line -> at_line ~above_level:(level + 1) t level line "ELSE"
+        | None -> [ indent level "ELSE" ]
+      in
       (match then_block.items, else_block.items with
-       | [ Statement then_statement ], [] ->
-           (match then_statement.node with
-            | Accept | Reject _ | Require _ ->
-                [ indent level
-                    ("IF " ^ expression condition ^ " THEN "
-                     ^ String.concat " "
-                         (statement_lines 0 then_statement
-                          |> List.map String.trim));
-                  indent level "END IF" ]
-            | _ ->
-                indent level ("IF " ^ expression condition ^ " THEN")
-                :: block_lines (level + 1) then_block
-                @ [ indent level "END IF" ])
+       | [ Statement then_statement ], []
+         when (match then_statement.node with
+               | Accept | Reject _ | Require _ -> true
+               | _ -> false)
+              && (line_of then_statement.span = line_of statement.span
+                  || (then_statement.leading = []
+                      && then_statement.trailing = None)) ->
+           (* One-line form; a comment on the inner statement's own line
+              (when it sits below the IF) needs the block form below. *)
+           [ indent level
+               ("IF " ^ expression condition ^ " THEN "
+                ^ String.concat " "
+                    (statement_lines t 0 then_statement
+                     |> List.map String.trim));
+           ]
+           @ terminator "END IF"
        | _, [] ->
            indent level ("IF " ^ expression condition ^ " THEN")
-           :: block_lines (level + 1) then_block
-           @ [ indent level "END IF" ]
+           :: block_lines t (level + 1) then_block
+           @ terminator "END IF"
        | _ ->
            indent level ("IF " ^ expression condition ^ " THEN")
-           :: block_lines (level + 1) then_block
-           @ [ indent level "ELSE" ]
-           @ block_lines (level + 1) else_block
-           @ [ indent level "END IF" ])
+           :: block_lines t (level + 1) then_block
+           @ else_head ()
+           @ block_lines t (level + 1) else_block
+           @ terminator "END IF")
   | Select (scrutinee, cases, otherwise) ->
       indent level ("SELECT CASE " ^ expression scrutinee)
       :: List.concat_map
-           (fun arm ->
-             indent level
+           (fun (arm : case_arm) ->
+             at_line t level (line_of arm.span)
                ("CASE " ^ literal arm.pattern ^ case_binds arm.binds)
-             :: block_lines (level + 1) arm.body)
+             @ block_lines t (level + 1) arm.body)
            cases
       @ (match otherwise with
          | None -> []
-         | Some arm ->
-             indent level "CASE ELSE" :: block_lines (level + 1) arm.body)
-      @ [ indent level "END SELECT" ]
+         | Some (arm : default_arm) ->
+             at_line t level (line_of arm.span) "CASE ELSE"
+             @ block_lines t (level + 1) arm.body)
+      @ terminator "END SELECT"
   | For_each (name, iterable, body) ->
       [ indent level
           ("FOR EACH " ^ name.spelling ^ " IN " ^ expression iterable) ]
-      @ block_lines (level + 1) body
-      @ [ indent level ("NEXT " ^ name.spelling) ]
+      @ block_lines t (level + 1) body
+      @ terminator ("NEXT " ^ name.spelling)
   | With_as (path, type_name, body) ->
       indent level ("WITH " ^ expression path ^ " AS " ^ type_name.spelling)
-      :: block_lines (level + 1) body
-      @ [ indent level "END WITH" ]
+      :: block_lines t (level + 1) body
+      @ terminator "END WITH"
   | Match_as (path, arms, default_arm) ->
       indent level ("MATCH " ^ expression path)
       :: List.concat_map
            (fun (arm : match_arm) ->
-             indent level ("WHEN AS " ^ arm.type_name.spelling)
-             :: block_lines (level + 1) arm.body)
+             at_line t level (line_of arm.span)
+               ("WHEN AS " ^ arm.type_name.spelling)
+             @ block_lines t (level + 1) arm.body)
            arms
-      @ (indent level "WHEN OTHER" :: block_lines (level + 1) default_arm.body)
-      @ [ indent level "END MATCH" ]
+      @ (at_line t level (line_of default_arm.span) "WHEN OTHER"
+         @ block_lines t (level + 1) default_arm.body)
+      @ terminator "END MATCH"
+
+let purpose_text = function
+  | Spending -> "SPENDING"
+  | Minting -> "MINTING"
+  | Certifying -> "CERTIFYING"
+  | Rewarding -> "REWARDING"
+  | Voting -> "VOTING"
+  | Proposing -> "PROPOSING"
+  | Any -> "ANY"
+  | Unsupported_purpose identifier -> identifier.spelling
+
+let validator_lines (t : trivia) (validator : Syntax_ast.validator) =
+  (* EP-ADABASIC M1: R1 prints no purpose; R2 keeps its
+     purpose-line spelling. EP-ADABASIC M5: a locked header keeps
+     the locked purpose line instead of the older spelling. *)
+  let header =
+    match validator.purpose, validator.context with
+    (* R2 with a context keeps the purpose-line spelling: the
+       header stays two-token and the line below carries ANY. *)
+    | (None, _ | Some Any, Some _) -> "VALIDATOR " ^ validator.name.spelling
+    | Some _, _ when validator.locked_header ->
+        "VALIDATOR " ^ validator.name.spelling
+    | Some validator_purpose, _ ->
+        "VALIDATOR " ^ validator.name.spelling ^ " "
+        ^ purpose_text validator_purpose
+  in
+  let parameters =
+    List.concat_map
+      (fun (parameter : Syntax_ast.parameter) ->
+        at_line t 1 (line_of parameter.span)
+          ("PARAMETER " ^ parameter.name.spelling ^ " AS "
+           ^ parameter.type_name.spelling))
+      validator.parameters
+  in
+  let context =
+    match validator.context with
+    | None -> []
+    | Some name ->
+        let text =
+          match validator.purpose with
+          | Some Any -> "ANY CONTEXT " ^ name.spelling
+          | Some locked when validator.locked_header ->
+              purpose_text locked ^ " CONTEXT " ^ name.spelling
+          | _ -> "CONTEXT " ^ name.spelling ^ " AS SCRIPTCONTEXT"
+        in
+        at_line t 1 (line_of name.span) text
+  in
+  at_line t 0 (line_of validator.span) header
+  @ context @ parameters
+  @ List.concat_map (item_lines t 1) validator.items
+  @ at_line ~above_level:1 t 0 (end_line_of validator.span) "END VALIDATOR"
+
+(* Locked-spelling files print the design's 4-space indent and keep the
+   author's blank lines; older spellings keep the 2-space layout without
+   blank lines (EP-ADABASIC fix-up B-1). *)
+let finish ~locked lines =
+  if locked then
+    List.map
+      (fun line ->
+        let spaces = ref 0 in
+        while !spaces < String.length line && line.[!spaces] = ' ' do
+          incr spaces
+        done;
+        String.make !spaces ' ' ^ line)
+      lines
+  else List.filter (fun line -> line <> "") lines
 
 let format program =
+  let t = program.trivia in
   match program.validators with
   | [] ->
       let envelope =
@@ -259,10 +384,17 @@ let format program =
         | Contract -> "CONTRACT "
       in
       String.concat "\n"
-        ((envelope ^ program.envelope.name.spelling)
-         :: List.concat_map (item_lines 0) program.items)
+        (finish ~locked:false
+           (at_line t 0 (line_of program.envelope.span)
+              (envelope ^ program.envelope.name.spelling)
+            @ List.concat_map (item_lines t 0) program.items))
   | validators ->
-      let target =
+      let locked =
+        List.exists
+          (fun (validator : Syntax_ast.validator) -> validator.locked_header)
+          validators
+      in
+      let target_text =
         match program.target with
         | Some target when
             String.lowercase_ascii target.spelling = "cardano.plutusv3" ->
@@ -270,48 +402,32 @@ let format program =
         | Some target -> target.spelling
         | None -> "Cardano.PlutusV3"
       in
-      let purpose = function
-        | Spending -> "SPENDING"
-        | Minting -> "MINTING"
-        | Certifying -> "CERTIFYING"
-        | Rewarding -> "REWARDING"
-        | Voting -> "VOTING"
-        | Proposing -> "PROPOSING"
-        | Unsupported_purpose identifier -> identifier.spelling
+      let target_line =
+        match program.target with
+        | Some target -> line_of target.span
+        | None -> 0
       in
-      let validator_lines (validator : Syntax_ast.validator) =
-        let header =
-          "VALIDATOR " ^ validator.name.spelling ^ " " ^ purpose validator.purpose
-        in
-        let parameters =
-          List.map
-            (fun (parameter : Syntax_ast.parameter) ->
-              indent 1
-                ("PARAMETER " ^ parameter.name.spelling ^ " AS "
-                 ^ parameter.type_name.spelling))
-            validator.parameters
-        in
-        let context =
-          match validator.context with
-          | None -> []
-          | Some name ->
-              [ indent 1 ("CONTEXT " ^ name.spelling ^ " AS SCRIPTCONTEXT") ]
-        in
-        header
-        :: context @ parameters
-        @ List.map (fun item -> String.concat "\n" (item_lines 1 item))
-             validator.items
-        @ [ "END VALIDATOR" ]
-      in
-      String.concat "\n"
-        (([ "CONTRACT " ^ program.envelope.name.spelling; "TARGET " ^ target ]
-          @ List.map
-              (fun (module_name : identifier) -> "USES " ^ module_name.spelling)
-              program.uses
-          @ List.concat_map (type_declaration_lines 0)
-              program.type_declarations
-          @ List.concat_map (function_lines 0) program.functions
-          @ List.concat_map validator_lines validators)
-         @ [ "END CONTRACT" ])
+      at_line t 0 (line_of program.envelope.span)
+        ("CONTRACT " ^ program.envelope.name.spelling)
+      @ at_line t 0 target_line ("TARGET " ^ target_text)
+      @ List.concat_map
+          (fun (module_name : identifier) ->
+            at_line t 0 (line_of module_name.span)
+              ("USES " ^ module_name.spelling))
+          program.uses
+      @ List.concat_map
+          (fun (declaration : type_declaration) ->
+            decorate t 0 (line_of declaration.span)
+              (type_declaration_lines 0 declaration))
+          program.type_declarations
+      @ List.concat_map
+          (fun (declaration : function_declaration) ->
+            decorate t 0 (line_of declaration.span)
+              (function_lines 0 declaration))
+          program.functions
+      @ List.concat_map (validator_lines t) validators
+      @ at_line t 0 (end_line_of program.span) "END CONTRACT"
+      @ List.map (indent 0) t.footer
+      |> finish ~locked |> String.concat "\n"
 
 let format_program = format

@@ -95,6 +95,8 @@ type declaration_node =
 type declaration = {
   node : declaration_node;
   span : Syntax.span;
+  leading : string list;
+  trailing : string option;
 }
 
 type statement_node =
@@ -117,6 +119,8 @@ type statement_node =
 and statement = {
   node : statement_node;
   span : Syntax.span;
+  leading : string list;
+  trailing : string option;
 }
 
 and item =
@@ -171,6 +175,7 @@ type purpose =
   | Rewarding
   | Voting
   | Proposing
+  | Any
   | Unsupported_purpose of identifier
 
 type parameter = {
@@ -196,17 +201,32 @@ type function_declaration = {
 
 type validator = {
   name : identifier;
-  purpose : purpose;
+  purpose : purpose option;
   parameters : parameter list;
   context : identifier option;
   items : item list;
   span : Syntax.span;
+  locked_header : bool;
 }
 
 type envelope = {
   kind : envelope_kind;
   name : identifier;
   span : Syntax.span;
+}
+
+(* EP-ADABASIC fix-up B-2: comments and blank lines that sit outside any
+   item (before a terminator, around the envelope, after the last line).
+   Keyed by physical source line; [format] looks the lines up by span.
+   [above] is the comment/blank run directly above a code line ([""] is a
+   blank line, runs collapsed); [trailing] is a code line's own comment;
+   [else_lines] are the lines holding a bare ELSE; [footer] is the run
+   after the last code line. *)
+type trivia = {
+  above : (int * string list) list;
+  trailing : (int * string) list;
+  else_lines : int list;
+  footer : string list;
 }
 
 type program = {
@@ -221,7 +241,10 @@ type program = {
   type_declarations : type_declaration list;
   functions : function_declaration list;
   validators : validator list;
+  trivia : trivia;
 }
+
+let no_trivia = { above = []; trailing = []; else_lines = []; footer = [] }
 
 let identifier_name (identifier : identifier) = identifier.spelling
 let type_name_name (type_name : type_name) = type_name.spelling
