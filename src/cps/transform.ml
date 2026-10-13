@@ -3111,15 +3111,18 @@ and map_value_of_key ctx call =
       let key_term = Transform_expr.lift_operand_to_data ctx key_op in
       let entries = fresh_var "mov_entries" in
       let raw_value = fresh_var "mov_raw" in
+      (* The walker's VALUE is the unwrapped entry value: the found
+         body binds [result] and returns it as the term's value (the
+         enclosing TLet then re-binds the same RETURNING variable). *)
       let found_body =
         match map_decl with
         | Some { value_type = MapInteger; _ } ->
-            bind_primop PUnIData [TVar raw_value] result (mk_value VUnit)
+            bind_primop PUnIData [TVar raw_value] result (TVar result)
         | Some { value_type = MapBytestring; _ } ->
-            bind_primop PUnBData [TVar raw_value] result (mk_value VUnit)
+            bind_primop PUnBData [TVar raw_value] result (TVar result)
         | _ ->
             Utils.mark_data_bound result;
-            TLet (result, TVar raw_value, mk_value VUnit)
+            TVar raw_value
       in
       TLet (result,
         bind_primop PUnMapData [map_term] entries

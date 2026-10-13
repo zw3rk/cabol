@@ -13163,6 +13163,433 @@ let test_sp_batch_isolation_params_then_midnight _ =
                         inherited script parameters"
         [] ast.Cabol_common.Ast.script_parameters
 
+(* ------------------------------------------------------------------ *)
+(* R4-MO census class (map operations, 2026-10-13): value-level tests  *)
+(* for the keyed datum-map CALL probes (map-value-of-key /             *)
+(* map-contains-key / map-entry-count / data-as-integer /              *)
+(* data-as-bytestring) through the real compiler and the reference     *)
+(* evaluator on concrete V3 Data fixtures — concrete-case accept /     *)
+(* reject, the strict fail-closed miss, and the located malformed-use  *)
+(* diagnostics.                                                        *)
+(* ------------------------------------------------------------------ *)
+
+let mo_int n = Cabol_uplc.Uplc_ast.I (Z.of_int n)
+
+let mo_map entries =
+  Cabol_uplc.Uplc_ast.Map
+    (List.map (fun (k, v) -> (mo_int k, mo_int v)) entries)
+
+let mo_bytes s = Cabol_uplc.Uplc_ast.B (Bytes.of_string s)
+
+let mo_spending_scriptinfo =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.one, [ mo_int 0;
+               Cabol_uplc.Uplc_ast.Constr
+                 (Z.zero,
+                  [ Cabol_uplc.Uplc_ast.Constr
+                      (Z.zero, [ mo_int 0; mo_int 0 ]) ]) ])
+
+(* Spending ScriptContext whose redeemer slot carries the map under
+   test (the probes read any raw Data operand). *)
+let mo_ctx ~redeemer =
+  xr_ctx_data ~redeemer ~scriptinfo:mo_spending_scriptinfo
+    ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
+
+let mo_eval source sc =
+  match Parse.parse_string ~filename:"r4mo_map_probes.cabol" source with
+  | Error err -> Xr_compile_failed ("parse: " ^ Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Transform.transform_program ast in
+        let field_info = Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        match
+          (Cabol_backend.Compile.compile_from_cps
+             (Cabol_backend.Backend_config.default ())
+             input).artifacts
+        with
+        | None -> Xr_compile_failed "compile_from_cps produced no artifacts"
+        | Some arts -> (
+            match Tc_eval.evaluate_validator_with_data arts sc with
+            | Tc_eval.Success _ -> Xr_accept
+            | Tc_eval.Failure msg -> Xr_reject msg
+            | Tc_eval.Unsupported msg -> Xr_unsupported msg)
+      with
+      | Cabol_cps.Transform_error.Error e ->
+          Xr_compile_failed (Cabol_cps.Transform_error.to_string e))
+
+let mo_expect_accept ~label source sc =
+  match mo_eval source sc with
+  | Xr_accept -> ()
+  | Xr_reject msg | Xr_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | Xr_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* An evaluator gap must never count as a rejection (no faked gates). *)
+let mo_expect_reject ~label source sc =
+  match mo_eval source sc with
+  | Xr_reject _ -> ()
+  | Xr_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Xr_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Xr_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* The price-oracle validator shape CU-027 records as inexpressible
+   before this class: read entry key 0 (price) and key 2 (timestamp)
+   of a redeemer-carried DataMap, membership-check a forbidden key,
+   and census the entries. The redeemer field is DECLARED
+   MAP-OF INTEGER TO INTEGER, so the value unwrap rides the landed
+   MAP-OF type discipline (UnIData at the probe). *)
+let mo_source_price_map =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MO-MAP-PROBES.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-PRICE    PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-TS       PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-HAS-NINE PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-COUNT    PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 PRICE-REDEEMER USAGE DATA MAP-OF INTEGER TO INTEGER.
+05 SPEND-SCRIPT-INFO.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+        CALL "map-value-of-key" USING PRICE-REDEEMER 0
+             RETURNING WS-PRICE.
+        IF WS-PRICE IS LESS THAN 50
+           REJECT BECAUSE "PRICE BELOW FLOOR"
+        END-IF.
+        CALL "map-value-of-key" USING PRICE-REDEEMER 2
+             RETURNING WS-TS.
+        IF WS-TS IS GREATER THAN 2000000000
+           REJECT BECAUSE "ORACLE STALE"
+        END-IF.
+        CALL "map-contains-key" USING PRICE-REDEEMER 9
+             RETURNING WS-HAS-NINE.
+        IF WS-HAS-NINE IS EQUAL TO 1
+           REJECT BECAUSE "FORBIDDEN KEY PRESENT"
+        END-IF.
+        CALL "map-entry-count" USING PRICE-REDEEMER
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 2
+           REJECT BECAUSE "UNEXPECTED ENTRY COUNT"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4MO-MAP-PROBES.
+|}
+
+(* The mint-cardinality composition CU-115 records as lost: two raw
+   Data maps carried in a Constr redeemer (the undeclared-map path
+   — fields reached via data-constr-field-data). Look up the
+   policy's inner token map, census it (len(mint[policy]) == 1),
+   look the token up inside it, and unwrap the quantity strictly
+   (data-as-integer). A second map exercises the strict
+   data-as-bytestring unwrap and the raw-bytes equality. *)
+let mo_source_mint_shape =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MO-MINT-SHAPE.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINT-MAP    USAGE DATA.
+77 WS-NAME-MAP    USAGE DATA.
+77 WS-INNER       USAGE DATA.
+77 WS-TOKEN-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-QTY-RAW     USAGE DATA.
+77 WS-QTY         PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-NAME-RAW    USAGE DATA.
+77 WS-NAME-VAL    PIC X(8).
+77 WS-NAME-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 R4MO-REDEEMER USAGE DATA.
+05 SPEND-SCRIPT-INFO.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+        CALL "data-constr-field-data" USING R4MO-REDEEMER 0
+             RETURNING WS-MINT-MAP.
+        CALL "data-constr-field-data" USING R4MO-REDEEMER 1
+             RETURNING WS-NAME-MAP.
+        CALL "map-value-of-key" USING WS-MINT-MAP "aabb"
+             RETURNING WS-INNER.
+        CALL "map-entry-count" USING WS-INNER
+             RETURNING WS-TOKEN-COUNT.
+        IF WS-TOKEN-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "POLICY MINTS MORE THAN ONE TOKEN"
+        END-IF.
+        CALL "map-value-of-key" USING WS-INNER "cafe"
+             RETURNING WS-QTY-RAW.
+        CALL "data-as-integer" USING WS-QTY-RAW
+             RETURNING WS-QTY.
+        IF WS-QTY IS LESS THAN 1
+           REJECT BECAUSE "MINT QUANTITY BELOW ONE"
+        END-IF.
+        CALL "map-value-of-key" USING WS-NAME-MAP 1
+             RETURNING WS-NAME-RAW.
+        CALL "data-as-bytestring" USING WS-NAME-RAW
+             RETURNING WS-NAME-VAL.
+        IF WS-NAME-VAL IS NOT EQUAL TO "marker"
+           REJECT BECAUSE "UNEXPECTED TOKEN NAME"
+        END-IF.
+        CALL "map-entry-count" USING WS-NAME-MAP
+             RETURNING WS-NAME-COUNT.
+        IF WS-NAME-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "UNEXPECTED NAME COUNT"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4MO-MINT-SHAPE.
+|}
+
+let mo_mint_ctx =
+  let inner =
+    Cabol_uplc.Uplc_ast.Map [ (mo_bytes "cafe", mo_int 1) ] in
+  mo_ctx
+    ~redeemer:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.Map
+              [ (mo_bytes "aabb", inner) ];
+            Cabol_uplc.Uplc_ast.Map
+              [ (mo_int 1, mo_bytes "marker") ] ]))
+
+(* Empty-map law: membership reads 0 and the census reads 0 — the
+   checked probes answer on an empty map (no false presence). *)
+let mo_source_empty =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MO-EMPTY-MAP.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-HAS  PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 PRICE-REDEEMER USAGE DATA MAP-OF INTEGER TO INTEGER.
+05 SPEND-SCRIPT-INFO.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+        CALL "map-contains-key" USING PRICE-REDEEMER 7
+             RETURNING WS-HAS.
+        IF WS-HAS IS NOT EQUAL TO 0
+           REJECT BECAUSE "GHOST KEY ON EMPTY MAP"
+        END-IF.
+        CALL "map-entry-count" USING PRICE-REDEEMER
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 0
+           REJECT BECAUSE "EMPTY MAP COUNTS NONZERO"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4MO-EMPTY-MAP.
+|}
+
+(* Strict unwraps fail closed: data-as-integer on a non-integer Data
+   faults the transaction. *)
+let mo_source_strict_unwrap =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MO-STRICT-UNWRAP.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 PRICE-REDEEMER USAGE DATA.
+05 SPEND-SCRIPT-INFO.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+        CALL "data-as-integer" USING PRICE-REDEEMER
+             RETURNING WS-QTY.
+        ACCEPT.
+
+END CONTRACT R4MO-STRICT-UNWRAP.
+|}
+
+let test_mo_price_map_accepts_concrete_entries _ =
+  mo_expect_accept ~label:"price-map probes accept the concrete oracle map"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (2, 1_700_000_000) ]))
+
+let test_mo_price_map_rejects_below_floor _ =
+  mo_expect_reject ~label:"price-map probe rejects a below-floor price"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 49); (2, 1_700_000_000) ]))
+
+let test_mo_price_map_rejects_stale_timestamp _ =
+  mo_expect_reject ~label:"price-map probe rejects a stale timestamp"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (2, 2_000_000_001) ]))
+
+let test_mo_price_map_rejects_forbidden_key _ =
+  mo_expect_reject ~label:"map-contains-key rejects a forbidden key"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (2, 1_700_000_000); (9, 1) ]))
+
+let test_mo_price_map_rejects_wrong_entry_count _ =
+  mo_expect_reject ~label:"map-entry-count rejects a 3-entry map"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (2, 1_700_000_000); (3, 7) ]))
+
+let test_mo_strict_lookup_fails_closed_on_missing_key _ =
+  (* The strict KeyError reading: an absent key faults the
+     transaction (the evaluator reports a Failure, never an
+     accept). *)
+  mo_expect_reject
+    ~label:"map-value-of-key fails closed on a missing key"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (5, 1_700_000_000) ]))
+
+let test_mo_mint_shape_accepts_single_token_policy _ =
+  mo_expect_accept
+    ~label:"mint-shape composition accepts the single-token policy"
+    mo_source_mint_shape mo_mint_ctx
+
+let test_mo_mint_shape_rejects_second_token _ =
+  let inner =
+    Cabol_uplc.Uplc_ast.Map
+      [ (mo_bytes "cafe", mo_int 1); (mo_bytes "beef", mo_int 2) ] in
+  let redeemer =
+    Cabol_uplc.Uplc_ast.Constr
+      (Z.zero,
+       [ Cabol_uplc.Uplc_ast.Map [ (mo_bytes "aabb", inner) ];
+         Cabol_uplc.Uplc_ast.Map [ (mo_int 1, mo_bytes "marker") ] ]) in
+  mo_expect_reject
+    ~label:"mint-shape composition rejects a second token under the policy"
+    mo_source_mint_shape (mo_ctx ~redeemer)
+
+let test_mo_mint_shape_rejects_zero_quantity _ =
+  let inner = Cabol_uplc.Uplc_ast.Map [ (mo_bytes "cafe", mo_int 0) ] in
+  let redeemer =
+    Cabol_uplc.Uplc_ast.Constr
+      (Z.zero,
+       [ Cabol_uplc.Uplc_ast.Map [ (mo_bytes "aabb", inner) ];
+         Cabol_uplc.Uplc_ast.Map [ (mo_int 1, mo_bytes "marker") ] ]) in
+  mo_expect_reject
+    ~label:"data-as-integer leg rejects a zero mint quantity"
+    mo_source_mint_shape (mo_ctx ~redeemer)
+
+let test_mo_empty_map_law _ =
+  mo_expect_accept ~label:"empty-map membership and census read zero"
+    mo_source_empty (mo_ctx ~redeemer:(mo_map []))
+
+let test_mo_empty_map_rejects_on_singleton _ =
+  mo_expect_reject ~label:"singleton map fails the empty-map census"
+    mo_source_empty (mo_ctx ~redeemer:(mo_map [ (7, 1) ]))
+
+let test_mo_strict_unwrap_faults_on_non_integer _ =
+  mo_expect_reject
+    ~label:"data-as-integer faults on a non-integer Data"
+    mo_source_strict_unwrap
+    (mo_ctx ~redeemer:(Cabol_uplc.Uplc_ast.Constr (Z.zero, [ mo_int 1 ])))
+
+let test_mo_map_probe_misuse_located _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-r4mo-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-r4mo-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "map-value-of-key requires (map, key) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"map-value-of-key\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "map-contains-key requires (map, key) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"map-contains-key\" USING WS-A WS-B WS-A \
+        RETURNING WS-B.");
+  vc_expect_located_error
+    "map-entry-count requires (map) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"map-entry-count\" USING WS-A WS-B RETURNING WS-B.");
+  vc_expect_located_error
+    "data-as-integer requires (data) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"data-as-integer\" USING WS-A WS-B RETURNING WS-B.");
+  vc_expect_located_error
+    "data-as-bytestring requires (data) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"data-as-bytestring\" RETURNING WS-B.")
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -13508,6 +13935,35 @@ let suite =
       test_mc_mod_in_condition_evaluates;
     "test_xr_rewarding_policy_accepts_claimed_reward" >::
       test_xr_rewarding_policy_accepts_claimed_reward;
+
+    (* R4-MO census class (map operations): keyed datum-map probes —
+       value-level accept/reject on concrete V3 Data, the strict
+       fail-closed miss, and the located malformed-use diagnostics. *)
+    "test_mo_price_map_accepts_concrete_entries" >::
+      test_mo_price_map_accepts_concrete_entries;
+    "test_mo_price_map_rejects_below_floor" >::
+      test_mo_price_map_rejects_below_floor;
+    "test_mo_price_map_rejects_stale_timestamp" >::
+      test_mo_price_map_rejects_stale_timestamp;
+    "test_mo_price_map_rejects_forbidden_key" >::
+      test_mo_price_map_rejects_forbidden_key;
+    "test_mo_price_map_rejects_wrong_entry_count" >::
+      test_mo_price_map_rejects_wrong_entry_count;
+    "test_mo_strict_lookup_fails_closed_on_missing_key" >::
+      test_mo_strict_lookup_fails_closed_on_missing_key;
+    "test_mo_mint_shape_accepts_single_token_policy" >::
+      test_mo_mint_shape_accepts_single_token_policy;
+    "test_mo_mint_shape_rejects_second_token" >::
+      test_mo_mint_shape_rejects_second_token;
+    "test_mo_mint_shape_rejects_zero_quantity" >::
+      test_mo_mint_shape_rejects_zero_quantity;
+    "test_mo_empty_map_law" >:: test_mo_empty_map_law;
+    "test_mo_empty_map_rejects_on_singleton" >::
+      test_mo_empty_map_rejects_on_singleton;
+    "test_mo_strict_unwrap_faults_on_non_integer" >::
+      test_mo_strict_unwrap_faults_on_non_integer;
+    "test_mo_map_probe_misuse_located" >::
+      test_mo_map_probe_misuse_located;
     "test_xr_rewarding_policy_rejects_unclaimed_reward" >::
       test_xr_rewarding_policy_rejects_unclaimed_reward;
     "test_xr_rewarding_policy_rejects_other_recipient" >::
