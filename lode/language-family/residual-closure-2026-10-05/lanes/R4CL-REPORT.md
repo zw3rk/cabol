@@ -376,3 +376,91 @@ on the same context (the value-pinned discriminator).
 
 *Prepared by the R4CL lane worker; expect an independent GLM-5.3
 review per COMMON-LAWS.*
+
+---
+
+## Re-base (2026-10-13) onto the explicit-purpose landing a0cb5da33
+
+Per the steering law (no lane merge on old-base gates), the lane branch
+`family/r4cl-res01` merged the landed head `a0cb5da33` (295f9c27e staging
+merge + af0ddcd03/612f1c1e0 explicit-purpose commits + the a0cb5da33
+record correction) and re-ran every gate on the merged tree. Merge
+commit: `bceed3edf` (parents `1f6c7ad21` lane × `a0cb5da33` upstream).
+
+**Conflicts resolved (one text conflict).** The landing's ep-karda M1-M4
+series split the 3364-line `src/karda/locked_surface.ml` into
+`Locked_lex/Locked_parse/Locked_check/Locked_resolve/Locked_program/
+Locked_emit/Locked_decode` (-3186 lines) — exactly the body this lane's
+`count` operator had been authored into. Resolution, byte-exact to the
+landed file (verified `git diff a0cb5da33 -- src/karda/locked_surface.ml`
+empty):
+
+- The lane's karda count machinery is NOT re-added as a parallel lowering
+  path. The landed surface already ships the identical capability as an
+  M4 EXPRESSION PRIM: `count[...]` parses as an `ECall` (no keyword
+  token), `Locked_prim.expression_prims` gates it, `Locked_check`
+  `check_prim_call` lowers it to `LCount` (operands `TBytesList`,
+  `TDataList`, `TUnknown` — the lane's union plus Constr fields), and
+  `Locked_emit.list_length` is the same never-inspect-elements fix walk
+  this lane authored. One spelling, one path.
+- `test_karda_count_route.ml` migrated faithfully per REAL test output on
+  the merged tree (11 ran, 5 failed, failures = code/path only):
+  the four non-list diagnostics now assert the landed call-misuse code
+  `KARD-E2905` at the call span (was the lane's dedicated-parse
+  `KARD-E2828` — retired for count by the prim path); the corpus
+  threshold idiom keeps its check-positive; the operator+binding compose
+  asserts the landed KRD-06 order law (a program VALUE binding named
+  `count` shadows the prim, so the prim call must precede it — a new
+  diag asserts the shadowed call refuses located). Value-level law
+  unchanged and green: **13/13 OK** (the length-vs-membership
+  discriminator, declared-size quorum, empty-list guard, signatories
+  view, fail-closed non-list all pass against the landed prim).
+- Everything else auto-merged intact: the lane's CABOL CPS ship
+  (`count-tx-inputs`/`count-tx-outputs` + `txinfo_list_count_lookup`,
+  `transform.ml:3396/3413/4270-4271`, `transform_v3_helpers.ml:5946`)
+  and its tests coexist with the upstream-migrated CBL-41 samples in
+  `test_call_cps.ml` — **258/258 OK**. The lane touched no corpus
+  `.cabol` artifact and no PasCard machinery, so the landing's
+  purpose-paragraph/TAG migration and the ep_* compiler switch needed no
+  lane-side corpus or PasCard porting.
+
+**Gates on the merged tree (`bceed3edf`), serialized, `DUNE_CACHE=enabled`:**
+
+- `dune build -j 1` — **exit 0**. (First attempt failed on the stale
+  pre-merge `_build` — inconsistent `Cabol_uplc__Uplc_ast` assumptions +
+  missing `Cabol_pascard__Ep_compile`; clean rebuild green.)
+- Full failure-set gate: `dune test -j 1` (full workspace, two runs +
+  solo discriminators). Run 1: 30 signatures vs the 18-record. All 18
+  base signatures accounted for (13 fired; `adabasic-installed-api:
+  {0,1,8}`, `pascard-pc03-installed-api:0`, `reg-c07-lexer-columns:15`
+  did not fire — the record allows, none requires). Non-base:
+  (a) 16 `driver-d2:*` — the known wall-clock/spin flake class
+  (`test/family_driver/test_driver_d2.ml`, 1.000 s per-route law);
+  discriminated: failing case set MOVES across runs (`:8`/`:27`/`:33`),
+  root cause of the persistent-looking tail identified as leaked
+  un-reaped suite processes spinning ~90% CPU across runs (killed, all
+  this session's own); after cleanup the solo rerun on the merged tree
+  is **50/50 OK in 11.38 s**; and on a PRISTINE `a0cb5da33` worktree
+  under the same wave contention the suite does not even complete
+  (spins ≥14 min) — the class is host/environment, present upstream,
+  untouched by both merge sides (no `family_driver`/driver files on
+  either side). (b) `reg-c07-lexer-columns:16` — the FIX3 sibling of the
+  base-ruled `:15`, same shared-temp-file class
+  (`test/reg_C07_lexer_columns.ml:622-626`, fixed name
+  `reg-c07-fix3.cabol` under `Filename.get_temp_dir_name()`); solo on
+  the merged tree: **17/17 OK under BOTH fresh and default TMPDIR**.
+  **Zero standing NEW signatures.**
+- Full route sweep: `python3 scripts/test/family/route_sweep.py --out
+  …/sweep-r4-r4cl-rebase-merge.jsonl` — **770 rows, HOLD 770, IMPROVE 0,
+  REGRESS 0** (all five languages 154 HOLD each; zero drift).
+- Fixture pins: **5/5 byte-equal** the recorded stage-0 pins
+  (`fixture-pins-stage0.txt` carries the landing's NEW cabol pin
+  `8d249a7e…`; verified `shasum -a 256` against all five
+  `test/family/locked_fc01/family_vesting_claim.*`).
+- Five locked-fixture route exits (installed binaries, the sweep's own
+  invocation): `cabol parse` / `pascard parse` / `adabasic parse` /
+  `karda check` / `cardalog check` on
+  `test/family/locked_fc01/family_vesting_claim.{cabol,pascard,abas,
+  karda,clog}` — **all exit 0** (the cabol fixture parses clean WITH its
+  landed purpose paragraph — the new pin's text through the landed
+  route).
