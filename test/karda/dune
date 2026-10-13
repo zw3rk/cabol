@@ -570,3 +570,14 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Spending combinator: the spent output reference has TxOutRef's shape.
+(test
+ (name test_karda_txoutref_strict)
+ (modules test_karda_txoutref_strict)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
