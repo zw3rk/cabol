@@ -13,7 +13,19 @@ type options = {
 type parse_error = { message : string; json : bool }
 type parse_result = Parsed of options | Help of string | Error of parse_error
 
+type checked_snapshot = {
+  checked : Cabol_midnight.Checked_input.checked;
+  source_digest : string;
+}
+
 val parse : string list -> parse_result
+
+val admit_source :
+  check_source:(filename:string -> source:string ->
+    (Cabol_midnight.Checked_input.checked,
+     Cabol_midnight.Checked_input.diagnostic list) result) ->
+  filename:string -> source:string ->
+  (checked_snapshot, Cabol_midnight.Checked_input.diagnostic list) result
 
 val run :
   check_source:(filename:string -> source:string ->

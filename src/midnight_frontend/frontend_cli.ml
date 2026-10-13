@@ -10,9 +10,14 @@ type options = {
 type parse_error = { message : string; json : bool }
 type parse_result = Parsed of options | Help of string | Error of parse_error
 
+type checked_snapshot = {
+  checked : Cabol_midnight.Checked_input.checked;
+  source_digest : string;
+}
+
 let help = {|Midnight source commands:
-  cabol check SOURCE.cabol [--target MIDNIGHT-ZKIR-V1] [--json]
-  cabol compile SOURCE.cabol -o BUNDLE --profile PATH
+  frontend check SOURCE [--target MIDNIGHT-ZKIR-V1] [--json]
+  frontend compile SOURCE -o BUNDLE --profile PATH
       [--network NAME] [--timeout SECONDS] [--target MIDNIGHT-ZKIR-V1] [--json]
 
 Only the MIDNIGHT-ZKIR-V1 target is accepted by this frontend.
@@ -21,8 +26,8 @@ Only the MIDNIGHT-ZKIR-V1 target is accepted by this frontend.
 exception Invalid of string * bool
 
 let parse args =
-  let json_requested = ref false in
-  let bad message = raise (Invalid (message, !json_requested)) in
+  let json_requested = List.mem "--json" args in
+  let bad message = raise (Invalid (message, json_requested)) in
   match args with
   | ("check" | "compile" as command_name) :: rest ->
       (try
@@ -63,7 +68,6 @@ let parse args =
            | "--json" :: remaining ->
                once "--json";
                json := true;
-               json_requested := true;
                collect remaining
            | "-o" :: remaining when command_name = "compile" ->
                collect (set_text "-o" output_dir remaining)
@@ -108,12 +112,20 @@ let parse args =
        with
        | Invalid (message, json) -> Error { message; json }
        | Exit -> Help help)
-  | _ -> Error { message = "Expected check or compile"; json = false }
+  | _ -> Error { message = "Expected check or compile"; json = json_requested }
 
 let read_source path =
   let channel = open_in_bin path in
   Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
     really_input_string channel (in_channel_length channel))
+
+let admit_source ~check_source ~filename ~source =
+  let source_digest =
+    Digestif.SHA256.(to_hex (digest_string source))
+  in
+  match check_source ~filename ~source with
+  | Error diagnostics -> Error diagnostics
+  | Ok checked -> Ok { checked; source_digest }
 
 let json_error ?diagnostics code message exit_code =
   `Assoc [
@@ -184,9 +196,9 @@ let run ~check_source args =
   | Error error -> report_cli_error ~json:error.json error.message
   | Parsed options ->
       let json = options.common.Midnight_product_cli.json in
-      let checked = try
+      let admitted = try
         let source = read_source options.source_path in
-        check_source ~filename:options.source_path ~source
+        admit_source ~check_source ~filename:options.source_path ~source
       with
       | Sys_error _ | Unix.Unix_error _ ->
           Error [ {
@@ -198,9 +210,9 @@ let run ~check_source args =
             };
           } ]
       in
-      (match checked with
+      (match admitted with
        | Error diagnostics -> report_diagnostics ~json diagnostics
-       | Ok checked ->
+       | Ok { checked; source_digest } ->
            let prepared = match Cabol_midnight.Product_service.prepare_checked checked with
              | Ok prepared -> Ok prepared
              | Error diagnostics -> Error diagnostics
@@ -223,34 +235,27 @@ let run ~check_source args =
                          (match toolchain with
                           | Error error -> report_product_error ~json error
                           | Ok toolchain ->
-                              let source_digest = match Cabol_midnight.Direct_toolchain.file_sha256 options.source_path with
-                                | Ok digest -> Ok digest
-                                | Error _ -> Error (Midnight_product_bridge.error "INPUT")
-                              in
-                              (match source_digest with
-                               | Error error -> report_product_error ~json error
-                               | Ok source_digest ->
-                                   let output_dir = Option.get options.output_dir in
-                                   match Cabol_midnight.Product_service.compile
-                                     ?timeout_seconds:options.common.timeout_seconds
-                                     prepared ~toolchain ~source_digest ~output_dir () with
-                                   | Error _ ->
-                                       report_product_error ~json
-                                         (Midnight_product_bridge.error "ENVIRONMENT")
-                                   | Ok result ->
-                                       let descriptor = result.descriptor in
-                                       let report = `Assoc [
-                                         "format", `String "cabol-bundle-check";
-                                         "version", `Int 1;
-                                         "kind", `String "bundle";
-                                         "packageDigest", Yojson.Safe.Util.member "packageDigest" descriptor;
-                                         "compileSucceeded", `Bool result.compile_succeeded;
-                                         "artifactReady", `Bool result.artifact_ready;
-                                         "deploymentReady", `Bool result.deployment_ready;
-                                         "proofVerified", `String result.proof_verified;
-                                         "chainOutcome", `String "not-requested";
-                                         "circuits", Yojson.Safe.Util.member "circuits" descriptor;
-                                       ] in
-                                       if json then print_json report
-                                       else Printf.printf "Compiled bundle %s.\n%!" output_dir;
-                                       0)))))
+                              let output_dir = Option.get options.output_dir in
+                              match Cabol_midnight.Product_service.compile
+                                ?timeout_seconds:options.common.timeout_seconds
+                                prepared ~toolchain ~source_digest ~output_dir () with
+                              | Error _ ->
+                                  report_product_error ~json
+                                    (Midnight_product_bridge.error "ENVIRONMENT")
+                              | Ok result ->
+                                  let descriptor = result.descriptor in
+                                  let report = `Assoc [
+                                    "format", `String "cabol-bundle-check";
+                                    "version", `Int 1;
+                                    "kind", `String "bundle";
+                                    "packageDigest", Yojson.Safe.Util.member "packageDigest" descriptor;
+                                    "compileSucceeded", `Bool result.compile_succeeded;
+                                    "artifactReady", `Bool result.artifact_ready;
+                                    "deploymentReady", `Bool result.deployment_ready;
+                                    "proofVerified", `String result.proof_verified;
+                                    "chainOutcome", `String "not-requested";
+                                    "circuits", Yojson.Safe.Util.member "circuits" descriptor;
+                                  ] in
+                                  if json then print_json report
+                                  else Printf.printf "Compiled bundle %s.\n%!" output_dir;
+                                  0))))

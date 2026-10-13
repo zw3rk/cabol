@@ -18,6 +18,13 @@ let test_parse () =
    | Cabol_midnight_frontend.Frontend_cli.Error { json = true; _ } -> ()
    | _ -> fail "wrong target did not fail as JSON CLI input");
   (match Cabol_midnight_frontend.Frontend_cli.parse
+           ["check"; "--unknown"; "source.cbl"; "--json"] with
+   | Cabol_midnight_frontend.Frontend_cli.Error { json = true; _ } -> ()
+   | _ -> fail "JSON output depended on the option's position after a parse error");
+  (match Cabol_midnight_frontend.Frontend_cli.parse ["unsupported"; "--json"] with
+   | Cabol_midnight_frontend.Frontend_cli.Error { json = true; _ } -> ()
+   | _ -> fail "JSON output was lost for an unsupported command");
+  (match Cabol_midnight_frontend.Frontend_cli.parse
            ["compile"; "source.cbl"; "-o"; "bundle"] with
    | Cabol_midnight_frontend.Frontend_cli.Parsed { output_dir = Some "bundle"; common = { profile_path = None; _ }; _ } -> ()
    | _ -> fail "compile output parsing changed")
@@ -89,6 +96,32 @@ let valid_checked () =
   | Ok checked -> checked
   | Error _ -> fail "test typed contract did not satisfy shared admission"
 
+let test_source_digest_uses_callback_snapshot () =
+  let path = Filename.temp_file "midnight-frontend-snapshot" ".src" in
+  Fun.protect ~finally:(fun () -> try Sys.remove path with _ -> ()) (fun () ->
+    let channel = open_out_bin path in
+    output_string channel "source as read";
+    close_out channel;
+    let admitted = Cabol_midnight_frontend.Frontend_cli.admit_source
+        ~check_source:(fun ~filename ~source ->
+          check (filename = path) "snapshot callback filename changed";
+          check (source = "source as read") "snapshot callback source changed";
+          let changed = open_out_bin filename in
+          output_string changed "source changed after callback began";
+          close_out changed;
+          Ok (valid_checked ()))
+        ~filename:path ~source:"source as read" in
+    match admitted with
+    | Error _ -> fail "typed callback snapshot was not admitted"
+    | Ok snapshot ->
+        let expected = Digestif.SHA256.(to_hex (digest_string "source as read")) in
+        check (snapshot.source_digest = expected)
+          "source digest did not match bytes passed to the checker";
+        let changed = let channel = open_in_bin path in
+          Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+            really_input_string channel (in_channel_length channel)) in
+        check (changed <> "source as read") "digest test did not mutate the backing file")
+
 let test_missing_source_path () =
   let called = ref false in
   let status = Cabol_midnight_frontend.Frontend_cli.run
@@ -140,4 +173,5 @@ let () =
   test_source_callback_receives_file ();
   test_missing_source_path ();
   test_profile_failure_after_typed_admission ();
+  test_source_digest_uses_callback_snapshot ();
   print_endline "Midnight frontend CLI: parsing, target gating and callback provenance passed"
