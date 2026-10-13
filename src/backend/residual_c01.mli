@@ -32,5 +32,14 @@ val compile_c01 :
   unit ->
   Compile.compile_outcome
 
+(** [compile_c01] with an explicit optimization request for this call. *)
+val compile_c01_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?redeemer_need:int ->
+  ?need:int ->
+  ?purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Compile.compile_outcome
+
 (** The purpose this residual declares and is gated by (S-02). *)
 val declared_purpose : Cabol_kernel.Script_context.purpose

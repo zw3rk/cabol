@@ -17,8 +17,23 @@ val compile_accept_all :
   unit ->
   Compile.compile_outcome
 
+(** [compile_accept_all] with an explicit optimization request for this call. *)
+val compile_accept_all_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  unit ->
+  Compile.compile_outcome
+
 (** Compile-only residual SC (no eval) for FE surface → residual routing. *)
 val compile_signer_member :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  pkh:string ->
+  unit ->
+  Compile.compile_outcome
+
+(** [compile_signer_member] with an explicit optimization request for this call. *)
+val compile_signer_member_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Backend_artifacts.residual_mode ->
   pkh:string ->
   unit ->
@@ -32,6 +47,15 @@ val compile_signer_member :
     Both public APIs reject invalid arguments by raising [Invalid_argument]
     with an actionable message, before compilation or evaluation. *)
 val compile_signer_count_ge :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  authorized:string list ->
+  threshold:int ->
+  unit ->
+  Compile.compile_outcome
+
+(** [compile_signer_count_ge] with an explicit optimization request for this call. *)
+val compile_signer_count_ge_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Backend_artifacts.residual_mode ->
   authorized:string list ->
   threshold:int ->
@@ -52,6 +76,15 @@ val compile_vesting_claim :
   unit ->
   Compile.compile_outcome
 
+(** [compile_vesting_claim] with an explicit optimization request for this call. *)
+val compile_vesting_claim_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  beneficiary:string ->
+  deadline:int ->
+  unit ->
+  Compile.compile_outcome
+
 val eval_vesting_claim :
   beneficiary:string ->
   deadline:int ->
@@ -60,6 +93,14 @@ val eval_vesting_claim :
 
 (** W11-B multipath vesting refund/cancel (custodian signed). *)
 val compile_vesting_refund :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  custodian:string ->
+  unit ->
+  Compile.compile_outcome
+
+(** [compile_vesting_refund] with an explicit optimization request for this call. *)
+val compile_vesting_refund_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Backend_artifacts.residual_mode ->
   custodian:string ->
   unit ->
@@ -76,7 +117,24 @@ val compile_validity_lower_ok :
   unit ->
   Compile.compile_outcome
 
+(** [compile_validity_lower_ok] with an explicit optimization request for this call. *)
+val compile_validity_lower_ok_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  deadline:int ->
+  unit ->
+  Compile.compile_outcome
+
 val compile_value_paid_to_ge :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  addr:string ->
+  need:int ->
+  unit ->
+  Compile.compile_outcome
+
+(** [compile_value_paid_to_ge] with an explicit optimization request for this call. *)
+val compile_value_paid_to_ge_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Backend_artifacts.residual_mode ->
   addr:string ->
   need:int ->
@@ -149,6 +207,17 @@ val compile_vault_s3_claim :
   unit ->
   Compile.compile_outcome
 
+(** [compile_vault_s3_claim] with an explicit optimization request for this call. *)
+val compile_vault_s3_claim_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  beneficiary:string ->
+  deadline:int ->
+  min_payout:int ->
+  ?addr:string ->
+  unit ->
+  Compile.compile_outcome
+
 val eval_vault_s3_claim_composite :
   beneficiary:string ->
   deadline:int ->
@@ -163,6 +232,20 @@ val eval_vault_s3_claim_composite :
     Declares [Script_context.Minting]; at least one of [mint_one] and
     [authority] must be given. *)
 val compile_minting_legs :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  ?scope_name:string ->
+  ?accept_site:string ->
+  ?mint_site:string ->
+  ?authority_site:string ->
+  ?max_policies:int ->
+  ?mint_one:bool ->
+  ?authority:string * int ->
+  unit ->
+  Compile.compile_outcome
+
+(** [compile_minting_legs] with an explicit optimization request for this call. *)
+val compile_minting_legs_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Backend_artifacts.residual_mode ->
   ?scope_name:string ->
   ?accept_site:string ->
@@ -194,6 +277,21 @@ val compile_redeemer_legs :
   unit ->
   Compile.compile_outcome
 
+(** [compile_redeemer_legs] with an explicit optimization request for this call. *)
+val compile_redeemer_legs_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  ?scope_name:string ->
+  ?accept_site:string ->
+  ?signer_site:string ->
+  ?message_site:string ->
+  ?digest_site:string ->
+  ?message:string ->
+  ?digest:bytes ->
+  ?signers:string list ->
+  unit ->
+  Compile.compile_outcome
+
 (** FE multi-leg router: signers (∧) / validity / paid → one residual UPLC.
     [signers] is the multi-signer And (W11-D011). [?signer] is single-signer sugar. *)
 val compile_residual_sc_legs :
@@ -205,8 +303,27 @@ val compile_residual_sc_legs :
   unit ->
   Compile.compile_outcome
 
+(** [compile_residual_sc_legs] with an explicit optimization request for this call. *)
+val compile_residual_sc_legs_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  ?signer:string ->
+  ?signers:string list ->
+  ?deadline:int ->
+  ?paid:string * int ->
+  unit ->
+  Compile.compile_outcome
+
 (** W9-003: residual cancel compile (custodian signer membership). *)
 val compile_vault_s3_cancel :
+  ?residual_mode:Backend_artifacts.residual_mode ->
+  custodian:string ->
+  unit ->
+  Compile.compile_outcome
+
+(** [compile_vault_s3_cancel] with an explicit optimization request for this call. *)
+val compile_vault_s3_cancel_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Backend_artifacts.residual_mode ->
   custodian:string ->
   unit ->

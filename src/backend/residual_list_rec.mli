@@ -25,6 +25,16 @@ val compile_sum :
   unit ->
   Compile.compile_outcome
 
+(** [compile_sum] with an explicit optimization request for this call. *)
+val compile_sum_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  items:int list ->
+  unit ->
+  Compile.compile_outcome
+
 (** Compile + BE-009 evaluate (Unit arg; list is closed in the program). *)
 val eval_sum :
   ?reject_message:string ->
@@ -42,6 +52,16 @@ val cek_step_bound : int
 (** DEF-010 product name: generic recursive int-list fold with threshold.
     Same implementation as [compile_sum] — not N≤8 unroll. *)
 val compile_recursive_fold :
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  items:int list ->
+  unit ->
+  Compile.compile_outcome
+
+(** [compile_recursive_fold] with an explicit optimization request for this call. *)
+val compile_recursive_fold_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?name:string ->
   ?reject_message:string ->
   threshold:int ->

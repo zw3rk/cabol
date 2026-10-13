@@ -48,38 +48,18 @@ let default () =
     script_params = [];
   }
 
-(* Scoped explicit optimization request (the CLI [-O LEVEL] /
-   [--no-optimize] of pascard, adabasic, karda and cardalog). Each language
-   route builds its own [t] with a fixed level; the request is applied by
-   [Compile.compile_from_cps] to every route alike, so no route can ignore
-   it. [None] (the default) leaves every route exactly as it was. *)
-let requested_key : Cabol_common.Optimization_level.t option Domain.DLS.key =
-  Domain.DLS.new_key (fun () -> None)
-
-let requested_optimization () = Domain.DLS.get requested_key
-
-(* Set by [Compile.compile_from_cps] when it consumed an explicit request;
-   read by the CLI to refuse silent ignoring on a route that never reaches
-   the shared backend. *)
-let applied_key : bool Domain.DLS.key = Domain.DLS.new_key (fun () -> false)
-
-let note_request_applied () = Domain.DLS.set applied_key true
-let request_was_applied () = Domain.DLS.get applied_key
-
-let with_requested_optimization level f =
-  match level with
-  | None -> f ()
-  | Some _ ->
-      let previous = Domain.DLS.get requested_key in
-      Domain.DLS.set requested_key level;
-      Domain.DLS.set applied_key false;
-      Fun.protect ~finally:(fun () -> Domain.DLS.set requested_key previous) f
-
 (* CLI spelling shared by the four language compilers; same meaning and
-   message as the CABOL flags ([src/cli_args.ml]): [-O LEVEL] with LEVEL in
+   messages as the CABOL flags ([src/cli_args.ml]): [-O LEVEL] with LEVEL in
    0..3, [--no-optimize] = [-O0], an explicit [-O] wins over [--no-optimize],
-   the last [-O] wins. *)
-let extract_optimization_flags args =
+   the last [-O] wins.
+
+   The two options are recognised only at flag positions of the command's
+   own grammar: [value_options] names the options of the selected route that
+   take a value, and the token after each is copied untouched (so a file
+   named [-O], or [-o --no-optimize], keeps its old meaning). Nothing after a
+   literal [--] is considered. Exit statuses follow CABOL: 2 for a missing
+   level (Arg's "needs an argument"), 1 for an invalid one. *)
+let extract_optimization_flags ~value_options args =
   let rec go level no_opt acc = function
     | [] ->
         let level =
@@ -89,33 +69,75 @@ let extract_optimization_flags args =
           | None, false -> None
         in
         Ok (level, List.rev acc)
-    | "-O" :: [] -> Error "option '-O' needs an argument"
+    | "--" :: _ as rest -> go_finish level no_opt acc rest
+    | "-O" :: [] -> Error (2, "option '-O' needs an argument.")
     | "-O" :: value :: rest -> (
         match Cabol_common.Optimization_level.of_string value with
         | l -> go (Some l) no_opt acc rest
-        | exception Failure message -> Error message)
+        | exception Failure message -> Error (1, message))
     | "--no-optimize" :: rest -> go level true acc rest
+    | opt :: value :: rest when List.mem opt value_options ->
+        go level no_opt (value :: opt :: acc) rest
     | arg :: rest -> go level no_opt (arg :: acc) rest
+  and go_finish level no_opt acc rest =
+    let level =
+      match (level, no_opt) with
+      | Some l, _ -> Some l
+      | None, true -> Some Cabol_common.Optimization_level.O0
+      | None, false -> None
+    in
+    Ok (level, List.rev_append acc rest)
   in
   go None false [] args
 
-(* The one wrapper each language's [compile] command uses: parse the flags,
-   run the route inside the request scope, and say so on stderr when the
-   route finished without ever reaching the shared backend (so the request
-   cannot be ignored silently). *)
-let run_with_optimization_flags ~tool ~error_exit args k =
-  match extract_optimization_flags args with
-  | Error message ->
+(* The route is the public profile when [--source] occurs at a flag position
+   of the union grammar (never as another option's value). *)
+let flag_position_mem flag ~value_options args =
+  let rec loop = function
+    | [] -> false
+    | "--" :: _ -> false
+    | token :: rest ->
+        if String.equal token flag then true
+        else if List.mem token value_options then
+          (match rest with [] -> false | _ :: tail -> loop tail)
+        else loop rest
+  in
+  loop args
+
+(* Public-profile (five-output) value-taking options, shared by all four. *)
+let public_profile_value_options =
+  [ "--source"; "--out"; "--compact-out"; "--map"; "--fingerprint";
+    "--blueprint" ]
+
+(* The one wrapper each language's [compile] command uses. [legacy_values]
+   are the value-taking options of the language's legacy [compile FILE]
+   grammar. Returns the requested level and the remaining arguments, or the
+   exit status after printing the diagnostic. *)
+let parse_optimization_flags ~tool ~legacy_values args =
+  let union = legacy_values @ public_profile_value_options in
+  let value_options =
+    if flag_position_mem "--source" ~value_options:union args then
+      public_profile_value_options
+    else legacy_values
+  in
+  match extract_optimization_flags ~value_options args with
+  | Error (code, message) ->
       prerr_endline (Printf.sprintf "%s: %s" tool message);
-      error_exit
-  | Ok (level, rest) ->
-      let code = with_requested_optimization level (fun () -> k rest) in
-      (match level with
-       | Some l when code = 0 && not (request_was_applied ()) ->
-           prerr_endline
-             (Printf.sprintf
-                "%s: warning: -O %s was not applied: this route did not \
-                 compile through the shared optimizing backend"
-                tool (Cabol_common.Optimization_level.to_string l))
-       | _ -> ());
-      code
+      Error code
+  | Ok _ as ok -> ok
+
+(* Said on stderr when a route finished at a level other than the one
+   requested (it never reached the shared backend with the request), so a
+   request can never be ignored silently. *)
+let warn_if_not_applied ~tool ~requested
+    (artifacts : Backend_artifacts.t option) =
+  match (requested, artifacts) with
+  | Some level, Some (a : Backend_artifacts.t)
+    when a.effective_optimization <> level ->
+      prerr_endline
+        (Printf.sprintf
+           "%s: warning: -O %s was not applied: this route compiled at %s"
+           tool
+           (Cabol_common.Optimization_level.to_string level)
+           (Cabol_common.Optimization_level.to_string a.effective_optimization))
+  | _ -> ()

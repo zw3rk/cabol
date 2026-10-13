@@ -78,34 +78,32 @@ type t = {
 (** Default Cardano V3 config: O1, pretty print, no optional emits. *)
 val default : unit -> t
 
-(** The explicit optimization level requested for the enclosing
-    {!with_requested_optimization} scope, if any. *)
-val requested_optimization : unit -> Cabol_common.Optimization_level.t option
-
-(** [with_requested_optimization (Some l) f] runs [f]; every
-    [Compile.compile_from_cps] inside it compiles at exactly level [l],
-    replacing the route's own level and the [BE-OPT-FORCE] raise (an
-    explicit request is honoured, not raised). [None] runs [f] unchanged. *)
-val with_requested_optimization :
-  Cabol_common.Optimization_level.t option -> (unit -> 'a) -> 'a
-
-(** Called by [Compile.compile_from_cps] when it honoured the request. *)
-val note_request_applied : unit -> unit
-
-(** True once a compile inside the most recent request scope honoured it. *)
-val request_was_applied : unit -> bool
-
 (** Strip [-O LEVEL] and [--no-optimize] from a language compiler's
-    [compile] arguments (CABOL spelling and messages). Returns the requested
-    level, if any, and the remaining arguments; [Error message] for an
-    invalid or missing level. *)
+    [compile] arguments (CABOL spelling and messages), at flag positions
+    only: [value_options] lists the options of the selected route that take
+    a value; the token after each is copied untouched, and nothing after a
+    literal [--] is examined. Returns the requested level, if any, and the
+    remaining arguments. [Error (status, message)]: status 2 for a missing
+    level, 1 for an invalid one (CABOL's statuses). *)
 val extract_optimization_flags :
+  value_options:string list ->
   string list ->
-  (Cabol_common.Optimization_level.t option * string list, string) result
+  (Cabol_common.Optimization_level.t option * string list, int * string) result
 
-(** [run_with_optimization_flags ~tool ~error_exit args k] strips the
-    optimization flags from [args] and runs [k] on the rest inside the
-    request scope. An invalid flag prints [tool: message] and returns
-    [error_exit]. A request that no compile consumed is reported on stderr. *)
-val run_with_optimization_flags :
-  tool:string -> error_exit:int -> string list -> (string list -> int) -> int
+(** [parse_optimization_flags ~tool ~legacy_values args]: choose the route's
+    value-taking options (the five-output public profile when [--source]
+    occurs at a flag position, else [legacy_values]), extract the flags, and
+    on error print [tool: message] and return [Error status]. *)
+val parse_optimization_flags :
+  tool:string ->
+  legacy_values:string list ->
+  string list ->
+  (Cabol_common.Optimization_level.t option * string list, int) result
+
+(** Print a stderr warning when [requested] is set and the artifacts report
+    another effective level (the route did not honour the request). *)
+val warn_if_not_applied :
+  tool:string ->
+  requested:Cabol_common.Optimization_level.t option ->
+  Backend_artifacts.t option ->
+  unit

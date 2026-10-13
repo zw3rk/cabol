@@ -37,6 +37,13 @@ val error_be_e010 :
     Thread/domain safe via serialization: concurrent callers block on a
     shared compiler-state lock for the duration of one compile. This also
     excludes concurrent CABOL AST-to-CPS transformation. Sequential identical
-    [(config, input)] remain byte-deterministic. *)
+    [(config, input)] remain byte-deterministic.
+
+    [requested_optimization] (absent by default) is an explicit level for
+    this call only: it selects the CPS and UPLC optimization level in place
+    of [config.optimization] and, when present, replaces the [BE-OPT-FORCE]
+    raise of map-less residual artifacts. Omitted, the config and the force
+    rule apply exactly as before. There is no ambient request state. *)
 val compile_from_cps :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   Backend_config.t -> Backend_input.t -> compile_outcome

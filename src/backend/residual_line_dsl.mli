@@ -166,6 +166,17 @@ val compile_redeemer_route :
   unit ->
   Compile.compile_outcome
 
+(** [compile_redeemer_route] with an explicit optimization request for this call. *)
+val compile_redeemer_route_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  fe ->
+  residual_mode:Backend_artifacts.residual_mode ->
+  signers:string list ->
+  ?message:string ->
+  ?digest:bytes ->
+  unit ->
+  Compile.compile_outcome
+
 (** W10-D008: deadline projected from the Spending datum, conjoined with
     the literal signer legs. [filename] (when [Some]) overrides the site
     filename (the PasCard fork's datum-deadline sites historically carry
@@ -178,9 +189,29 @@ val compile_datum_deadline_route :
   unit ->
   Compile.compile_outcome
 
+(** [compile_datum_deadline_route] with an explicit optimization request for this call. *)
+val compile_datum_deadline_route_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  fe ->
+  filename:string option ->
+  residual_mode:Backend_artifacts.residual_mode ->
+  signers:string list ->
+  unit ->
+  Compile.compile_outcome
+
 (** FC04: one-shot minting, optionally with an authority reference input.
     No author MAX — the mint Value / input list is walked until null. *)
 val compile_mint_route :
+  fe ->
+  residual_mode:Backend_artifacts.residual_mode ->
+  mint_one:bool ->
+  authority:(string * int) option ->
+  unit ->
+  Compile.compile_outcome
+
+(** [compile_mint_route] with an explicit optimization request for this call. *)
+val compile_mint_route_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   fe ->
   residual_mode:Backend_artifacts.residual_mode ->
   mint_one:bool ->
