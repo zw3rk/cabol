@@ -118,6 +118,7 @@ type purpose =
   | Rewarding
   | Voting
   | Proposing
+  | Any
 
 type target = PlutusV3
 
@@ -216,6 +217,16 @@ and expr_node =
   | Context_validity_end
   | Validity_ends_at_or_before of { bound : expr }
   | Validity_ends_before of { bound : expr }
+  (* EP-ADABASIC M2: the readable signatories list and effective
+     validity lower bound; decoded by the general lowering. *)
+  | Context_signers
+  | Context_validity_start
+  (* EP-ADABASIC M3: the script redeemer Constr tag (Integer),
+     synthesized by the checker for bindless SELECT CASE REDEEMER
+     (labels resolve to module CONSTR tags; the general lowering
+     decodes the tag before the dispatch runs). A malformed (non-Constr)
+     redeemer rejects. *)
+  | Redeemer_constr_tag
   | Value_paid_to_at_least of { beneficiary : expr; minimum : expr }
   | Sha2_256_equals of { preimage : expr; digest : expr }
   (* Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates in
@@ -416,7 +427,7 @@ and case = {
 
 type validator = {
   name : string;
-  purpose : purpose;
+  purpose : purpose option;
   parameters : binding list;
   context : string option;
   body : statement list;
@@ -456,5 +467,6 @@ let purpose_name = function
   | Rewarding -> "REWARDING"
   | Voting -> "VOTING"
   | Proposing -> "PROPOSING"
+  | Any -> "ANY"
 
 let binding_name (binding : binding) = binding.declared_name

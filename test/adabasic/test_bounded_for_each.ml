@@ -296,7 +296,7 @@ let binding name typ kind = { Basic_core.declared_name = name; typ; kind; span }
 let hand_contract types parameters body =
   { Basic_core.name = "Hand"; target = Basic_core.PlutusV3;
     type_declarations = types; functions = [];
-    validators = [ { name = "Check"; purpose = Basic_core.Spending;
+    validators = [ { name = "Check"; purpose = Some Basic_core.Spending;
                      parameters; context = None; body; span } ]; span }
 
 let test_malformed_core_loop_metadata_fails_closed _ =

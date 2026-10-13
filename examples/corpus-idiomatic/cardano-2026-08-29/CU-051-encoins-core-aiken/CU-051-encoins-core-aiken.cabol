@@ -152,6 +152,7 @@
       * also rejects mints whose policy list is not exactly
       * [encoinsSymb].
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -229,7 +230,7 @@
       * group is the one purpose declaration (LD-C3) and binds the
       * policy's own currency symbol as CURRENT-POLICY-ID — the
       * source's encoinsSymb, bound from the purpose at 73.
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

@@ -474,7 +474,7 @@ let signer_present b ~context_var ~pkh_term ~reject ~success : C.term =
    [success] is the CPS term entered when the comparison holds. *)
 let validity_starts b ~context_var ~strict ~deadline_term ~reject ~success :
     C.term =
-  let sp = b.VP.sp in
+  let sp = Ep_decode.span_of b in
   let reject = VP.reject_t b reject in
   (* compare deadline_term op eff, then success : reject *)
   let compare_eff eff =
@@ -740,7 +740,7 @@ let build_body b ~(program : P.v2_program) :
       let bytes_fields, int_fields = datum_needs legs in
       let chain operands =
         let rec go = function
-          | [] -> Cps_builder.halt b.VP.sp (VP.unit_t b)
+          | [] -> Cps_builder.halt (Ep_decode.span_of b) (VP.unit_t b)
           | leg :: rest ->
               let success = go rest in
               match

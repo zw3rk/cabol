@@ -19,6 +19,7 @@
 
 open OUnit2
 module LS = Cabol_cardalog.Locked_surface
+module LC = Cabol_cardalog.Locked_core
 module S = Cabol_cardalog.Syntax
 module Tooling = Cabol_cardalog.Cardalog_tooling
 
@@ -80,20 +81,20 @@ let expect_refusal ?(filename = "qr-locked.clog") code line column source =
   | Ok _summary ->
       assert_failure (Printf.sprintf "expected %s refusal, got acceptance" code)
   | Error error ->
-      assert_equal ~msg:"refusal code" code error.LS.code;
-      assert_equal ~msg:"refusal line" line error.LS.span.S.start_pos.S.line;
-      assert_equal ~msg:"refusal column" column error.LS.span.S.start_pos.S.column;
-      assert_equal ~msg:"refusal filename" filename error.LS.span.S.start_pos.S.filename;
+      assert_equal ~msg:"refusal code" code error.LC.code;
+      assert_equal ~msg:"refusal line" line error.LC.span.S.start_pos.S.line;
+      assert_equal ~msg:"refusal column" column error.LC.span.S.start_pos.S.column;
+      assert_equal ~msg:"refusal filename" filename error.LC.span.S.start_pos.S.filename;
       error
 
 let expect_parse_refusal ?(filename = "qr-locked.clog") line column source =
   match LS.check_program ~filename source with
   | Ok _summary -> assert_failure "expected a parse-shape refusal, got acceptance"
   | Error error ->
-      assert_equal ~msg:"parse refusal code" "CLOG-LC2-E-PARSE" error.LS.code;
-      assert_equal ~msg:"parse refusal kind" `Parse error.LS.kind;
-      assert_equal ~msg:"parse refusal line" line error.LS.span.S.start_pos.S.line;
-      assert_equal ~msg:"parse refusal column" column error.LS.span.S.start_pos.S.column;
+      assert_equal ~msg:"parse refusal code" "CLOG-LC2-E-PARSE" error.LC.code;
+      assert_equal ~msg:"parse refusal kind" `Parse error.LC.kind;
+      assert_equal ~msg:"parse refusal line" line error.LC.span.S.start_pos.S.line;
+      assert_equal ~msg:"parse refusal column" column error.LC.span.S.start_pos.S.column;
       error
 
 (* {1 Skeleton gate} *)
@@ -159,15 +160,18 @@ let test_fixture_check_manifest_route_fields _ =
        let index = Str.search_forward (Str.regexp_string "\"entry\":\"claim/1\"") stdout 0 in
        index >= 0
      with Not_found -> false);
-  assert_bool "manifest records the A6 lowering posture"
+  assert_bool "manifest records the M2 lowering posture"
     (try
        let index =
-         Str.search_forward (Str.regexp_string "accepted-pending-route") stdout 0
+         Str.search_forward (Str.regexp_string "general lowering (EP-F1 M2)") stdout 0
        in
        index >= 0
      with Not_found -> false)
 
-let test_locked_module_refused_off_check _ =
+(* EP-F1 M2 intended change: `compile`, `cost`, and `map` joined the
+   locked route (this test pinned their CLOG-LOCKED-ROUTE refusal).
+   `plan`, `eval`, `explain`, and `format` still refuse. *)
+let test_locked_module_refused_off_route _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   List.iter
     (fun command ->
@@ -186,7 +190,29 @@ let test_locked_module_refused_off_check _ =
                 stderr 0);
            true
          with Not_found -> false))
-    [ "compile"; "plan"; "format"; "eval"; "cost"; "map"; "explain" ]
+    [ "plan"; "format"; "eval"; "explain" ]
+
+let test_locked_module_served_on_route _ =
+  skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
+  let stdout, _stderr, status = run_cli [ "compile"; locked_fixture_path ] in
+  assert_equal ~msg:"compile exit" 0 status;
+  (* The backend reports its optimization count on stderr, as for every
+     compile; only the UPLC text is asserted here. *)
+  assert_bool "compile emits UPLC" (String.length stdout > 0);
+  let stdout, _stderr, status = run_cli [ "map"; locked_fixture_path ] in
+  assert_equal ~msg:"map exit" 0 status;
+  assert_bool "map emits a source map"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "\"version\": 3") stdout 0);
+       true
+     with Not_found -> false);
+  let stdout, _stderr, status = run_cli [ "cost"; locked_fixture_path ] in
+  assert_equal ~msg:"cost exit" 0 status;
+  assert_bool "cost emits the locked cost schema"
+    (try
+       ignore (Str.search_forward (Str.regexp_string "cardalog.locked.cost.v1") stdout 0);
+       true
+     with Not_found -> false)
 
 (* {3 Per-form acceptance (minimal programs of this test's own writing)} *)
 
@@ -374,15 +400,28 @@ claim(script_context(TxInfo, _Redeemer)) :-
   assert_bool "names the schema constructor"
     (try
        ignore
-         (Str.search_forward (Str.regexp_string "script_context") error.LS.message 0);
+         (Str.search_forward (Str.regexp_string "script_context") error.LC.message 0);
        true
      with Not_found -> false)
 
-let test_unattested_purpose_constructor _ =
+let test_minting_purpose_constructor_checks _ =
+  (* EP-F1 M1 intended change: this test pinned the pre-library
+     spending-only refusal (CLOG-E3007 at 8:40). The six declared purpose
+     shapes now check; only a wrong arity refuses. *)
   let source =
     skeleton_source "mint/1"
     ^ {|
 mint(script_context(TxInfo, _Redeemer, minting_script(_PolicyId))) :-
+    tx_signer(TxInfo, Who).
+|}
+  in
+  check_ok source |> ignore
+
+let test_minting_purpose_wrong_arity _ =
+  let source =
+    skeleton_source "mint/1"
+    ^ {|
+mint(script_context(TxInfo, _Redeemer, minting_script(_PolicyId, _Extra))) :-
     tx_signer(TxInfo, Who).
 |}
   in
@@ -441,7 +480,7 @@ claim(
   in
   let error = expect_refusal "CLOG-E3009" 13 17 source in
   assert_bool "names the unbound variable"
-    (try ignore (Str.search_forward (Str.regexp_string "From") error.LS.message 0); true
+    (try ignore (Str.search_forward (Str.regexp_string "From") error.LC.message 0); true
      with Not_found -> false)
 
 let test_declared_in_called_unbound _ =
@@ -520,7 +559,7 @@ claim(
   let error = expect_parse_refusal 7 4 source in
   assert_bool "names the unknown directive"
     (try
-       ignore (Str.search_forward (Str.regexp_string "unknown directive") error.LS.message 0);
+       ignore (Str.search_forward (Str.regexp_string "unknown directive") error.LC.message 0);
        true
      with Not_found -> false)
 
@@ -538,10 +577,10 @@ claim(
   match LS.check_program ~filename:"neg.clog" source with
   | Ok _ -> assert_failure "negation must refuse"
   | Error error ->
-      assert_equal "CLOG-LC2-E-PARSE" error.LS.code;
+      assert_equal "CLOG-LC2-E-PARSE" error.LC.code;
       assert_bool "explains the CLG-15 posture"
         (try
-           ignore (Str.search_forward (Str.regexp_string "locked module surface") error.LS.message 0);
+           ignore (Str.search_forward (Str.regexp_string "locked module surface") error.LC.message 0);
            true
          with Not_found -> false)
 
@@ -594,7 +633,7 @@ claim(
   | Ok _ -> assert_failure "arithmetic must refuse on the locked route"
   | Error error ->
       assert_bool "names the arithmetic builtin"
-        (try ignore (Str.search_forward (Str.regexp_string "arithmetic evaluation") error.LS.message 0); true
+        (try ignore (Str.search_forward (Str.regexp_string "arithmetic evaluation") error.LC.message 0); true
          with Not_found -> false)
 
 let test_recursion_refused_located _ =
@@ -777,7 +816,8 @@ let suite =
       "fixture via api" >:: test_fixture_checks_clean_via_api;
       "fixture via cli" >:: test_fixture_checks_clean_via_cli;
       "fixture manifest fields" >:: test_fixture_check_manifest_route_fields;
-      "locked module refused off check" >:: test_locked_module_refused_off_check;
+      "locked module refused off route" >:: test_locked_module_refused_off_route;
+      "locked module served on route" >:: test_locked_module_served_on_route;
       "reject-all entry posture" >:: test_module_skeleton_with_reject_all_entry;
       "nested schema head + imported relations" >::
       test_nested_schema_head_with_datum_and_imported_relations;
@@ -790,7 +830,8 @@ let suite =
       "pkh constant fact" >:: test_pkh_constant_fact;
       "own-script identity relations" >:: test_own_script_identity_relation;
       "script_context arity" >:: test_wrong_script_context_arity;
-      "unattested purpose constructor" >:: test_unattested_purpose_constructor;
+      "minting purpose constructor" >:: test_minting_purpose_constructor_checks;
+      "minting purpose wrong arity" >:: test_minting_purpose_wrong_arity;
       "bare atom purpose" >:: test_bare_atom_purpose;
       "just arity" >:: test_just_arity_violation;
       "unknown relation" >:: test_unknown_relation_in_body;

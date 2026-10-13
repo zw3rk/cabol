@@ -101,7 +101,10 @@ let baseline_interfaces =
        Additive only; digest re-pinned. *)
     ("adabasic_canonical_cli.mli", "4fb558e8aa0bec64ab5c97be1f819811");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
-    ("basic_check.mli", "a83d2e15f8460886cdbdcf70d2bd2dd8");
+    (* EP-ADABASIC M3: check_with_filename joins the interface
+       (USES sibling lookup needs the importing file). Additive only;
+       digest re-pinned on purpose. *)
+    ("basic_check.mli", "fcd5e5a4aeb1e7a5a34dff10ce23c0d3");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
        sanctioned PARAMETER section — compile_source/compile_source_for_
@@ -130,7 +133,16 @@ let baseline_interfaces =
        Mints_asset_exactly constructor (the spending-side exact-quantity
        mint read) extends Basic_core.expr; digest re-pinned. Additive
        only. *)
-    ("basic_core.mli", "0ac50ba93e3b37f50c7680444ab61bf5");
+    (* EP-ADABASIC M1: the purpose is optional (R1) and ANY (R2) joins
+       the purpose type; validator.purpose is a purpose option.
+       Digest re-pinned on purpose. *)
+    (* EP-ADABASIC M2: Context_signers and Context_validity_start join
+       expr_node (the general lowering decodes both). Additive only;
+       digest re-pinned on purpose. *)
+    (* EP-ADABASIC M3: Redeemer_constr_tag joins expr_node (bindless
+       SELECT CASE dispatch over the synthesized tag). Additive only;
+       digest re-pinned on purpose. *)
+    ("basic_core.mli", "4b71957abb67c49dbc67c538bb66e775");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are
@@ -144,10 +156,22 @@ let baseline_interfaces =
     ("basic_source_map_evidence.mli", "3149e76976b8227576b9cd18807896da");
     ("basic_type_check.mli", "c5e833edc577678d880a586d8c62ec77");
     ("residual.mli", "286c5ee54a9c85153bd7ffafdbde051e");
-    ("syntax.mli", "60c2128dda849d59dfadd5d9fe9340fb");
+    (* EP-ADABASIC M5: logical_line gains the comment field (comment
+       attachment for format). Additive only; digest re-pinned on
+       purpose. *)
+    (* EP-ADABASIC fix-up B-2: syntax.mli gains source_comments; syntax_ast.mli
+       gains the trivia record and program.trivia. Additive only; digests
+       re-pinned on purpose. *)
+    ("syntax.mli", "a4f0253be7ac9f63ddc75d69d4959100");
     (* R-A redeemer payload binds: case_arm gains the 'binds' list plus the
        case_bind record. Additive only; digest updated 2026-10-03. *)
-    ("syntax_ast.mli", "955e20668c45f7c389d924b111295e78");
+    (* EP-ADABASIC M1: AST purpose gains Any; validator.purpose is a
+       purpose option (R1). Digest re-pinned on purpose. *)
+    (* EP-ADABASIC M5: declaration and statement gain leading/trailing
+       comments; validator gains locked_header (format keeps comments
+       and the locked spelling). Additive only; digest re-pinned on
+       purpose. *)
+    ("syntax_ast.mli", "4bc6c2e2acc22e0855092ae44a0509b5");
     ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
     ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
     ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");

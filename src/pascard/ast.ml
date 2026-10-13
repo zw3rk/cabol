@@ -105,59 +105,6 @@ and cardano_predicate =
       col_end : int;
     }
   (** Additive located twin of {!Cardano_validity_datum}. *)
-  | Cardano_signed_by_datum_ref of {
-      record : string;
-          (** The module-qualified datum record exactly as the [as] downcast
-              spelled it (e.g. "VestingDatumV1.VestingDatum"). *)
-      field : string;
-      filename : string;
-      line : int;
-      col_start : int;
-      col_end : int;
-          (** Half-open 1-based span of the field-use site. *)
-    }
-  (** QR route-landing (gap-closure 2026-10-03): locked-surface signer leg
-      reading field [field] of a datum record the program does NOT declare
-      in-file (it is imported through the [uses] clause). The parser cannot
-      know the field's positional index — the ledger ABI lives in the
-      imported module, not the source — so this form parses but is
-      fail-closed at lowering ([Lower] refuses; never a guessed index). *)
-  | Cardano_validity_datum_ref of {
-      record : string;
-      field : string;
-      filename : string;
-      line : int;
-      col_start : int;
-      col_end : int;
-    }
-  (** QR route-landing validity twin of {!Cardano_signed_by_datum_ref}. *)
-  | Cardano_signed_by_param of {
-      name : string;
-          (** A PAS-26 script parameter declared on the locked params line
-              ([PaymentKeyHash]); the required signer is the parameter's
-              sidecar value, substituted into the applied instance at
-              compile time — never a literal in the artifact's source. *)
-      filename : string;
-      line : int;
-      col_start : int;
-      col_end : int;
-          (** Half-open 1-based span of the parameter-use site. *)
-    }
-  (** PAS-26 (residual-closure 2026-10-05): locked-surface signer leg whose
-      operand is a declared script parameter. Lowers to the param-bound
-      residual: the leading binder decodes [unBData] and the signer walk
-      checks membership against it. *)
-  | Cardano_validity_param of {
-      name : string;
-          (** A PAS-26 script parameter declared on the locked params line
-              ([Integer]); the validity lower bound is the parameter's
-              sidecar value. *)
-      filename : string;
-      line : int;
-      col_start : int;
-      col_end : int;
-    }
-  (** PAS-26 validity twin of {!Cardano_signed_by_param}. *)
   | Cardano_signed_by_redeemer
   (** The required signer is the bound redeemer ([redeemer <name>: bytes]),
       decoded at run time, instead of a literal baked into the artifact.
@@ -311,31 +258,6 @@ type schema_decl = {
   fields : (string * string) list;
 }
 
-(** One PAS-26 script parameter declared on the locked params line
-    ([params ctx: <Module>.ScriptContext; fee: PaymentKeyHash;]).
-
-    A declared parameter is a LEADING binder (SUB-PARAM-1): its value never
-    appears in source text — it arrives at compile time from the deployment
-    sidecar through [Backend_config.script_params], and the compiler emits
-    the APPLIED instance, whose hash is the deployment hash. The context
-    binding above the parameters is the script's single V3 argument, NOT a
-    parameter: it never appears in the sidecar. *)
-type script_param_decl = {
-  prm_name : string;
-      (** The declared binder name; also the sidecar entry name. *)
-  prm_typ : string;
-      (** The type word as written, resolved case-insensitively:
-          [PaymentKeyHash] (bytes — [SignedBy] operand), [Integer]
-          (int — [StartsAtOrAfter] operand), or [Data] (raw Plutus Data,
-          the (c) config carrier; no consuming leg on this surface yet). *)
-  prm_filename : string;
-  prm_line : int;
-  prm_col_start : int;
-      (** 1-based half-open span of the [name: Type] item on the params
-          line — where a misuse of the parameter is diagnosed. *)
-  prm_col_end : int;
-}
-
 (** Surface type declaration (PASC-1): enums, variants, records, subranges.
 
     Records declare ordered [field:Type] layouts. Variants declare named
@@ -398,11 +320,6 @@ type program = {
   schema : schema_decl option;
   types : type_decl list;
       (** [type Name enum|variant|record …] (PASC-1). *)
-  script_params : script_param_decl list;
-      (** PAS-26 script parameters declared after the locked context
-          binding, in declaration order. Lowered as the CPS program's
-          LEADING binders (declaration order, [ctx] last); values come only
-          from the deployment sidecar at compile time (SUB-PARAM-1). *)
   functions : fun_decl list;
       (** Pure and/or block functions (PASC-2). *)
 }

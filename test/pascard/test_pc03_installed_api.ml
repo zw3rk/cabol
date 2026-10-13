@@ -31,10 +31,39 @@ let client_source =
    imported-interface CRCs again; public signatures and unit inventory stay
    unchanged, and consumers must rebuild against the new dependencies.
    Surface_bridge moves only with the
-   approved [of_string] removal — it must not export [parse_fc05_recovery]. *)
-let lower_cmi_digest = "512994b6c8e82bd3497c80cf4490b54a"
-let pascard_cmi_digest = "6848a6857ca7b90f65ff3ad0589a2a3a"
-let surface_bridge_cmi_digest = "ae1ec3645a5684a995b3b1b307c95872"
+   approved [of_string] removal — it must not export [parse_fc05_recovery].
+   EP-PASCARD M1 re-pin: eight new private Ep_* units join the wrapped
+   inventory and the decode helpers move from Value_predicates to
+   Ep_decode, so the wrapper CRC moves and Lower/Pascard/Surface_bridge
+   follow; public signatures and the installed unit inventory stay
+   unchanged.
+   EP-PASCARD M3 re-pin: one more private unit (Ep_routine) joins the
+   wrapped inventory; same story, no signature or inventory change.
+   EP-PASCARD M4 re-pin: two more private units (Ep_prim, Ep_schema)
+   join the wrapped inventory and the Ep_* CMIs change shape; same
+   story, no signature or inventory change. M4 s4-b2 extraction moves
+   the pin again (Ep_types joins; Ep_check shrinks below budget).
+   EP-PASCARD fix-up re-pin: Ep_units_text (generated unit text) joins the
+   wrapped inventory and Product_compile gains Parsed_locked; no public
+   signature or installed inventory change.
+   EP-PASCARD state-machine deletion re-pin: the two locked-only Ast
+   constructors Cardano_signed_by_datum_ref / Cardano_validity_datum_ref
+   leave the Ast signature (nothing builds them once the Menhir locked
+   productions are gone), so Lower and Pascard move; Surface_bridge does
+   not.
+   Explicit-purpose staging re-pin (2026-10-13), after merging the
+   state-machine deletion into the integration branch: this test already
+   failed on the integration branch before that merge, so the lane's
+   values (Lower d4bb3cdf..., Pascard c0c747e3...) no longer describe the
+   merged tree. The merged Pascard signature also holds the optional
+   [?params_sidecar] argument of [compile_source] and [compile_file]
+   (PAS-26, kept by the port to the new compiler); the Ast typed-parameter
+   constructors of the state machine are gone again. The values below are
+   the ones the test prints after a fresh [dune build @install] of the
+   merge result; Surface_bridge does not move. *)
+let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
+let pascard_cmi_digest = "2f1115b3c4ce0cc2ea788c6ecb9422bb"
+let surface_bridge_cmi_digest = "1ee86a405ae89aa0aed19bd6d743b019"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 let surface_bridge_unit = "Cabol_pascard__Surface_bridge"

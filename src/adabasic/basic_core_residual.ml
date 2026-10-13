@@ -37,20 +37,26 @@ let fragment_result span result =
     result
 
 let kernel_purpose = function
-  | Core.Spending -> Cabol_kernel.Script_context.Spending
-  | Core.Minting -> Cabol_kernel.Script_context.Minting
-  | Core.Certifying -> Cabol_kernel.Script_context.Certifying
-  | Core.Rewarding -> Cabol_kernel.Script_context.Rewarding
-  | Core.Voting -> Cabol_kernel.Script_context.Voting
-  | Core.Proposing -> Cabol_kernel.Script_context.Proposing
+  | Some Core.Spending -> Cabol_kernel.Script_context.Spending
+  | Some Core.Minting -> Cabol_kernel.Script_context.Minting
+  | Some Core.Certifying -> Cabol_kernel.Script_context.Certifying
+  | Some Core.Rewarding -> Cabol_kernel.Script_context.Rewarding
+  | Some Core.Voting -> Cabol_kernel.Script_context.Voting
+  | Some Core.Proposing -> Cabol_kernel.Script_context.Proposing
+  (* EP-ADABASIC M1: R1/R2 validators never reach the enrolled legs. *)
+  | None | Some Core.Any ->
+      invalid_arg "basic_core_residual: R1/R2 has no kernel purpose"
 
 let guard_purpose = function
-  | Core.Spending -> Fragment.Guard_spending
-  | Core.Minting -> Fragment.Guard_minting
-  | Core.Certifying -> Fragment.Guard_certifying
-  | Core.Rewarding -> Fragment.Guard_rewarding
-  | Core.Voting -> Fragment.Guard_voting
-  | Core.Proposing -> Fragment.Guard_proposing
+  | Some Core.Spending -> Fragment.Guard_spending
+  | Some Core.Minting -> Fragment.Guard_minting
+  | Some Core.Certifying -> Fragment.Guard_certifying
+  | Some Core.Rewarding -> Fragment.Guard_rewarding
+  | Some Core.Voting -> Fragment.Guard_voting
+  | Some Core.Proposing -> Fragment.Guard_proposing
+  (* EP-ADABASIC M1: R1/R2 validators never reach the enrolled legs. *)
+  | None | Some Core.Any ->
+      invalid_arg "basic_core_residual: R1/R2 has no guard purpose"
 
 let backend_config () =
   let config = Config.default () in
@@ -261,8 +267,9 @@ let requirement_body (validator : Core.validator) =
       | _ -> None)
 
 let requirement_allowed purpose = function
-  | Signer _ | Redeemer_message _ | Sha2_256 _ -> purpose = Core.Spending
-  | Authority _ | Mints_exactly_one -> purpose = Core.Minting
+  | Signer _ | Redeemer_message _ | Sha2_256 _ ->
+      purpose = Some Core.Spending
+  | Authority _ | Mints_exactly_one -> purpose = Some Core.Minting
 
 let has_mints_exactly_one requirements =
   List.exists
@@ -278,8 +285,9 @@ let has_sha2_256 requirements =
     no mint REQUIRE) stays Not_applicable so canonical compile can emit
     ABAS-E2402. *)
 let purpose_gated_always_accept = function
-  | Core.Certifying | Core.Rewarding | Core.Voting | Core.Proposing -> true
-  | Core.Spending | Core.Minting -> false
+  | Some (Core.Certifying | Core.Rewarding | Core.Voting | Core.Proposing) ->
+      true
+  | Some (Core.Spending | Core.Minting | Core.Any) | None -> false
 
 (** Enrolled REQUIRE+ACCEPT bodies that [try_compile] must own. GEN-5
     mint-only MINTING ([TRANSACTION_MINTS_EXACTLY_ONE], no CONTEXT, no
@@ -361,7 +369,7 @@ let lower_requirement_body ~output_file ~filename ~source
   in
   let* bounded =
     match signer, validator.purpose with
-    | Some pkh, Core.Spending ->
+    | Some pkh, Some Core.Spending ->
         fragment_result validator.span
           (Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds ~scope
              ~context_var:"ctx" ~authorized:[ pkh ] ~threshold:0
@@ -426,7 +434,7 @@ let boolean_body (validator : Core.validator) =
   | Some
       [ { Core.node = Core.Require condition; span = require_span; _ };
         { Core.node = Core.Accept; span = accept_span; _ } ]
-    when validator.purpose = Core.Spending -> (
+    when validator.purpose = Some Core.Spending -> (
       match boolean_signer_condition condition with
       | Some keys -> Some (condition, keys, require_span, accept_span)
       | None -> None)
@@ -760,7 +768,7 @@ let if_body (validator : Core.validator) =
   | Some
       [ ({ Core.node = Core.If (condition, then_body, else_body); _ } as
          statement) ]
-    when validator.purpose = Core.Spending ->
+    when validator.purpose = Some Core.Spending ->
       Some (statement, condition, then_body, else_body)
   | _ -> None
 
@@ -862,6 +870,9 @@ let map_expr f (expression : Core.expr) =
     | Core.Validity_ends_before { bound } ->
         Core.Validity_ends_before { bound = f bound }
     | Core.Context_validity_end -> Core.Context_validity_end
+    | Core.Context_signers -> Core.Context_signers
+    | Core.Context_validity_start -> Core.Context_validity_start
+    | Core.Redeemer_constr_tag -> Core.Redeemer_constr_tag
     | Core.Value_paid_to_at_least { beneficiary; minimum } ->
         Core.Value_paid_to_at_least
           { beneficiary = f beneficiary; minimum = f minimum }

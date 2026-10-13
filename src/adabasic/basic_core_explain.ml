@@ -61,7 +61,8 @@ let precedence (node : Basic_core.expr_node) =
   | Transaction_redeemer_message _ | Transaction_authority_spent _
   | Transaction_mints_exactly_one
   | Transaction_validity_starts_after _
-  | Context_validity_end | Validity_ends_at_or_before _
+  | Context_validity_end | Context_signers | Context_validity_start
+  | Redeemer_constr_tag | Validity_ends_at_or_before _
   | Validity_ends_before _
   | Value_paid_to_at_least _ | Sha2_256_equals _
   | Outputs_pay_asset_at_least _ | Inputs_pay_asset_at_least _
@@ -141,6 +142,9 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
         Printf.sprintf "TRANSACTION_VALIDITY_STARTS_AFTER(%s)"
           (expression deadline)
     | Context_validity_end -> "Ctx.ValidityEnd"
+    | Context_signers -> "Ctx.Signers"
+    | Context_validity_start -> "Ctx.ValidityStart"
+    | Redeemer_constr_tag -> "REDEEMER CONSTR TAG"
     | Validity_ends_at_or_before { bound } ->
         Printf.sprintf "VALIDITY_ENDS_AT_OR_BEFORE(%s)" (expression bound)
     | Validity_ends_before { bound } ->
@@ -438,14 +442,23 @@ and render_statement ~level (statement : Basic_core.statement) =
 let render_validator_lines (validator : Basic_core.validator) =
   [line ~level:2
      (located validator.span
-        (Printf.sprintf "VALIDATOR %s %s" validator.name
-           (purpose_name validator.purpose)))]
+        (match validator.purpose with
+         (* EP-ADABASIC M1: the new forms. *)
+         | None ->
+             Printf.sprintf "VALIDATOR %s (no purpose)" validator.name
+         | Some purpose ->
+             Printf.sprintf "VALIDATOR %s %s" validator.name
+               (purpose_name purpose)))]
   @ (match validator.context with
      | None -> []
      | Some name ->
          [ line ~level:4
              (located validator.span
-                (Printf.sprintf "CONTEXT %s AS SCRIPTCONTEXT" name)) ])
+                (match validator.purpose with
+                 | Some Basic_core.Any ->
+                     Printf.sprintf "ANY CONTEXT %s" name
+                 | _ ->
+                     Printf.sprintf "CONTEXT %s AS SCRIPTCONTEXT" name)) ])
   @ List.map
       (fun (parameter : Basic_core.binding) ->
         line ~level:4

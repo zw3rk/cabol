@@ -472,3 +472,103 @@ one_name :- mint_policy_asset_count("3c3c…(56 hex)", 1).
 
 DON'T: call with an unbound In key (CLOG-E2301), or expect a 0 row for
 an absent policy (the absence IS the failure).
+
+## 8. Re-base onto the explicit-purpose landing (2026-10-13)
+
+Merged `a0cb5da33` (the explicit-purpose landing: CABOL purpose
+paragraphs PURP001-6 + TAG-word groups + the 154-corpus migration, the
+PasCard ep_* compiler with the locked state machine deleted, cardalog
+locked modules compiling, the new cabol fixture pin) into this lane's
+`family/r4mv-res01` (base `e582c2e00`) per the steering law — every
+gate re-run on the merged tree before the merge commit.
+
+**Conflicts resolved (3 files):**
+
+- `src/adabasic/basic_check_intrinsic.ml` — the landing's EP-ADABASIC
+  M4 rewrite deleted the `*_name` string-constant block and moved
+  dispatch to `Basic_plutus_v3.find_intrinsic` (the shipped
+  `PlutusV3.abas` table). The lane's `is_mints_asset_exactly` ported to
+  the table form (`is_primitive Plutus_v3.Mints_asset_exactly`); the
+  lane's E2404 error-code block, `check_integer_quantity_operand`,
+  `check_mints_asset_exactly`, the reserved-name collision arm, the
+  `is_intrinsic` row and the `check_call` dispatch survived the
+  auto-merge and sit on the new surface unchanged.
+- `src/karda/locked_surface.ml` — the landing's M2/M4 split gutted the
+  monolith (−3186 lines) into `Locked_lex/Locked_parse/Locked_check/
+  Locked_resolve/Locked_ast/Locked_emit/Locked_prim` + the declared-view
+  registry. The lane's mint-census locked-route surface ported
+  faithfully onto the split: `EMintCountAt/EMintCount` + `LMintCountAt/
+  LMintCount` in `Locked_ast` (repr, spans, names walks,
+  `expr_mentions_mint`), the `count_at`/`count` postfix branches in
+  `Locked_parse`, checker arms in `Locked_check` (now also carrying the
+  M4 tx-in-scope + library-declaration gating the mint view has), the
+  CPS emit arms in `Locked_emit`, `V_mint_count_at/V_mint_count` rows in
+  `Locked_prim`, resolver arms in `Locked_resolve`, and the four census
+  view declarations (+ ScriptContext aliases) in the shipped
+  `src/karda/lib/PlutusV3.karda`. The census `value_view.ml` arms moved
+  off `Ctx.empty_context` onto the landing's `ledger_context`
+  (empty-context ledger reads refuse since the explicit-purpose change).
+- `test/adabasic/test_adabasic_installed_api.ml` — both sides re-pinned
+  the `basic_core.mli` installed-API digest over differently-shaped
+  files; re-pinned to the merged interface
+  (`4b71957abb67c49dbc67c538bb66e775`), both sides' provenance comments
+  kept.
+
+**Ported pins/enumerations (the landing's counting tests):**
+`test_ep_m4_plutusv3` 36→37 declared intrinsics (+ the
+`MINTS_ASSET_EXACTLY` row), `test_ep_karda_m4` 5→9 library views /
+sibling-strip 4→8. Both suites re-run green at the merged head.
+
+**Inherited exhaustion arms (the lane's new constructors over the
+landing's new match sites):** `Mints_asset_exactly` in
+`basic_purpose_read.ml` (requirement table + three operand walkers) and
+`basic_pure_cps.ml` (the ledger-read row); the two karda census prims in
+`locked_resolve.ml`.
+
+**Gates re-run on the merged tree (2026-10-13):**
+
+- `DUNE_CACHE=enabled direnv exec . dune build -j 1` — exit 0 (after
+  the port's exhaustion fixes; log /tmp/build3.log).
+- Full failure-set gate `DUNE_CACHE=enabled direnv exec . dune test -j
+  1 --force` (log /tmp/gate2.log): 14 of the 18 record signatures
+  reproduce; `adabasic-installed-api:{0,1,8}` (INHERITED-1..3) do NOT
+  fail any more — the landing re-pinned the stale `syntax_ast.mli`
+  digests the record was holding; fewer failures than the record, not a
+  regression. Two outside-record deltas, both discriminated:
+  - `reg-c07-lexer-columns:16` vs the recorded `:15` — byte-identical
+    case name to the lane's §6 resolution ("FIX3: preprocessed PARSE-004
+    points at typo token", the shared `reg-c07-fix3.cabol` temp-file
+    mechanism under the default TMPDIR); the controller ruling already
+    notes the record's index is stale (the suite lists 17 tests).
+  - `driver-d2:{3,6,8,10,11,12,13,16,18,24,25,33}` — the process-timing
+    flake class: solo reruns at the merged head move the failing subset
+    run to run and one of six reruns exits 0; a detached worktree at the
+    LANDING ITSELF (a0cb5da33, lane changes absent) fails the SAME
+    suite harder (moving 7-10-case subsets including :33 across two
+    runs, full pass on the third) with the suite byte-identical on both
+    sides of the merge (`git diff e582c2e00..a0cb5da33 -- test/
+    family_driver/` empty, lane side empty). Not introduced by the
+    merge; environment class per the scheduling law. (A direct-exe
+    `test_adabasic_installed_api` failure outside dune's env was the
+    shell's nix OCAMLPATH shadowing the installed stublib — it passes
+    under `dune runtest test/adabasic --force`, whose only failure is
+    the in-record `a4g-fc05-residual:12`.)
+- Route sweeps: `python3 scripts/test/family/route_sweep.py --langs
+  cabol,pascard,adabasic,karda,cardalog --out
+  sweep-r4mv-rebase-merge.jsonl` — **770 rows HOLD 770 IMPROVE 0
+  REGRESS 0; all five languages 154/154 HOLD. 0 REGRESS.**
+- Fixture pins: all five sha256 pins match
+  `fixture-pins-stage0.txt` byte-exact at the merged tree, including the
+  NEW cabol pin `8d249a7e6ba3f89254539fdb643c9450851fdf458ae34a1efb48cd
+  357ce84af5` (the landing's purpose-paragraph text; the lane never
+  touched the locked fixtures).
+- Five locked-fixture route exits at the merged tree: `cabol parse`
+  exit 0 (`FAMILY-VESTING-CLAIM`), `adabasic parse` exit 0 (purpose
+  SPENDING), `pascard parse` exit 0, `cardalog check` exit 0 (locked
+  manifest v1 JSON), `karda check` exit 0.
+- Lane headline suites re-run directly at the merged head:
+  `test_ep_m4_plutusv3` OK, `test_ep_karda_m4` OK,
+  `test_karda_mint_view_route` OK, `test_value_views` OK,
+  `test_vp_value_predicates` OK, `test_va_value_predicates` OK,
+  `test_minting_boundary` OK — the census and exactly-twin surface
+  carries over the landing unchanged.

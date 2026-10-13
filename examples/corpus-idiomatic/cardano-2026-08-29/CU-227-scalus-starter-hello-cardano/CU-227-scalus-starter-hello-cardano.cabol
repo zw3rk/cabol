@@ -132,6 +132,7 @@
        DATE-WRITTEN. "2026-09-27".
        MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -194,7 +195,7 @@
       * compiler validates the minting constructor and binds the
       * currency symbol as CURRENT-POLICY-ID — the source's
       * ownPolicyId (76, 121).
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

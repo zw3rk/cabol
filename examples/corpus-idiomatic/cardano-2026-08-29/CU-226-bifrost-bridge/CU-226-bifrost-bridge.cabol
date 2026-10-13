@@ -213,6 +213,7 @@
       * CU-007).
       *
 
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -313,7 +314,7 @@
       * binds the policy's own currency symbol as
       * CURRENT-POLICY-ID — the source's policy_id (peg-in.ak
       * 99, 109-146; the CU-092 idiom).
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

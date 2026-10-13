@@ -155,6 +155,7 @@
       * swap.ak 52-54).
       *
 
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -232,7 +233,7 @@
       * tag on this group is the one purpose declaration
       * (LD-C3). The source ignores the reference and the datum
       * (swap.ak 20, 22); both are shape, not policy.
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

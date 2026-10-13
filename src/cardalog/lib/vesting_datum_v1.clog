@@ -1,0 +1,12 @@
+% vesting_datum_v1 — the datum schema for the locked FC01 fixture.
+%
+% Bare directive file: one closed type. Index and field types come from the
+% family's FC01 schema, not from a guess: the older FC01 port reads
+% vesting_datum(Beneficiary, Deadline)
+% (examples/family/contracts/FC01-vesting/cardalog/claim.clog), the locked
+% CABOL fixture pins VESTING-DATUM at TAG 0
+% (test/family/locked_fc01/family_vesting_claim.cabol), and the kernel
+% fixture encodes Constr 0 [bytes; integer]
+% (Cabol_kernel.Sc_fixture.data_vesting_datum).
+
+:- constructor(vesting_datum, 0, vesting_datum(payment_key_hash, integer)).

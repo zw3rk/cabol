@@ -1,0 +1,426 @@
+(* EP-PASCARD — lowering: checked locked program to CPS (M4).
+
+   Assembly order follows the source: the context shape, the purpose
+   gate (a named/locked cast only — R2 has none), the payload checks,
+   the datum cast (the present case decodes the record, the absent
+   case and malformed data reject distinctly), the transaction shape,
+   then the policy (requires over boolean expressions, if/else,
+   accept/reject). R1 ignores its argument. Every tag, arity and
+   index arrives from the unit ([Ep_schema]); every reject is a
+   located [TError]; the backend's derived-locations path turns the
+   spans into the source map. (The backend drops TError text at
+   codegen, so the messages below are observable on the CPS, not
+   through evaluation.) *)
+
+module C = Cabol_cps.Cps_ast
+module B = Cabol_backend
+module D = Ep_decode
+module U = Ep_units
+module Chk = Ep_check
+
+let compare_terms b ~op ~left_term ~right_term ~reject next =
+  let ck = D.fresh b "cmp" in
+  let cv = D.fresh b "cmpv" in
+  let prim, l, r, negate =
+    match op with
+    | Chk.Cmp_eq -> (C.PEq, left_term, right_term, false)
+    | Chk.Cmp_ne -> (C.PEq, left_term, right_term, true)
+    | Chk.Cmp_lt -> (C.PLt, left_term, right_term, false)
+    | Chk.Cmp_le -> (C.PLte, left_term, right_term, false)
+    | Chk.Cmp_gt -> (C.PLt, right_term, left_term, false)
+    | Chk.Cmp_ge -> (C.PLte, right_term, left_term, false)
+  in
+  C.TLetCont
+    ( ck,
+      [ cv ],
+      (if negate then C.TIf (D.v b cv, reject, next)
+       else C.TIf (D.v b cv, next, reject)),
+      C.TPrimApp (prim, [ l; r ], ck) )
+
+let compare_vars b ~op ~left ~right ~reject next =
+  compare_terms b ~op ~left_term:(D.v b left) ~right_term:(D.v b right)
+    ~reject next
+
+let lower ~filename (c : Chk.checked) : C.program =
+  let b = D.make_builder ~filename in
+  let located (at : Ep_syntax.span) term =
+    C.TLocated (Ep_syntax.to_ast_loc at, term)
+  in
+  let rej at msg = located at (D.reject_t b msg) in
+  let r1_body =
+    located c.ctx_at (B.Cps_builder.halt b.sp (D.unit_t b))
+  in
+  if c.r1 then B.Cps_builder.program ~name:c.name ~params:[ c.ctx_var ] ~body:r1_body ()
+  else
+    let schema =
+      match c.schema with
+      | Some schema -> schema
+      | None -> failwith "ep_lower: context schema missing"
+    in
+    (* One decoded variable per read script parameter (PAS-26). The
+       entry decode binds it before the context is inspected. *)
+    let param_vars =
+      List.filter_map
+        (fun (p : Chk.checked_param) ->
+          if p.cp_used then Some (p.cp_name, D.fresh b "epp") else None)
+        c.script_params
+    in
+    let param_var name =
+      match List.assoc_opt name param_vars with
+      | Some v -> v
+      | None -> failwith "ep_lower: script parameter read but not decoded"
+    in
+    let datum_fields_var = D.fresh b "epdf" in
+    let ti_fields_var = D.fresh b "eptf" in
+    (* Decode one int operand to a variable. Bytes operands here are a
+       checker bug (fail fast). *)
+    let rec with_int_operand ~operand ~at ~reject_malformed
+        (k : string -> C.term) : C.term =
+      let _ = at in
+      match operand with
+      | Chk.O_lit n ->
+          let v = D.fresh b "lit" in
+          C.TLet (v, D.z b n, k v)
+      | Chk.O_const_int n ->
+          let v = D.fresh b "cst" in
+          C.TLet (v, D.z b n, k v)
+      | Chk.O_param { name; pty = Chk.P_int } -> k (param_var name)
+      | Chk.O_datum { index; spec = Chk.F_int } ->
+          D.proj_field b ~fields:datum_fields_var ~index (fun d ->
+              D.expect_int b ~d ~reject:reject_malformed k)
+      | Chk.O_datum { index; spec = Chk.F_sub (lower, upper) } ->
+          D.proj_field b ~fields:datum_fields_var ~index (fun d ->
+              D.expect_int b ~d ~reject:reject_malformed (fun v ->
+                  let lo = D.fresh b "slo" in
+                  let hi = D.fresh b "shi" in
+                  C.TLet
+                    ( lo,
+                      D.z b lower,
+                      C.TLet
+                        ( hi,
+                          D.z b upper,
+                          compare_vars b ~op:Chk.Cmp_le ~left:lo ~right:v
+                            ~reject:reject_malformed
+                            (compare_vars b ~op:Chk.Cmp_le ~left:v ~right:hi
+                               ~reject:reject_malformed (k v)) ) )))
+      | Chk.O_datum _ | Chk.O_const_bytes _ | Chk.O_param _ ->
+          failwith "ep_lower: bytes operand where an integer is required"
+    and with_bytes_operand ~operand ~at ~reject_malformed
+        (k : string -> C.term) : C.term =
+      let _ = at in
+      match operand with
+      | Chk.O_const_bytes s ->
+          let v = D.fresh b "cst" in
+          C.TLet (v, D.byts b s, k v)
+      | Chk.O_param { name; pty = Chk.P_pkh } -> k (param_var name)
+      | Chk.O_datum { index; spec = Chk.F_bytes } ->
+          D.proj_field b ~fields:datum_fields_var ~index (fun d ->
+              D.expect_bytes28 b ~d ~reject:reject_malformed k)
+      | _ -> failwith "ep_lower: integer operand where bytes are required"
+    (* A boolean condition with success/failure continuations.
+       Polarity keeps predicate messages honest under [not]: a directly
+       required predicate reports its own failure; under negation the
+       generic failure applies. Malformed-shape rejects are not
+       polarity-sensitive. *)
+    and with_bool ~cond ~ok ~fail ~pol : C.term =
+      match cond with
+      | Chk.E_signed_by { signer; sigs_field; sigs_name; at } ->
+          let fail_absent =
+            match pol with
+            | `Pos ->
+                rej at "pascard locked: datum beneficiary did not sign"
+            | `Neg -> fail
+          in
+          D.proj_field b ~fields:ti_fields_var ~index:sigs_field
+            (fun sigs_d ->
+              D.expect_data_list b ~d:sigs_d
+                ~reject:
+                  (rej at
+                     (Printf.sprintf
+                        "pascard locked: malformed %s (want a Data list)"
+                        sigs_name))
+                (fun sigs ->
+                  with_bytes_operand ~operand:signer ~at
+                    ~reject_malformed:
+                      (rej at
+                         "pascard locked: malformed vesting datum (want \
+                          Constr 0 [28-byte beneficiary; int deadline])")
+                    (fun key ->
+                      D.signatories_member b ~sigs_list:sigs ~key
+                        ~reject_malformed:
+                          (rej at
+                             "pascard locked: malformed signatory (want \
+                              28-byte hashes)")
+                        ~reject_absent:fail_absent ok)))
+      | Chk.E_starts_after
+          { deadline; range_field; range_name; interval; at } ->
+          let fail_early =
+            match pol with
+            | `Pos ->
+                rej at
+                  (Printf.sprintf
+                     "pascard locked: %s starts before the datum deadline"
+                     range_name)
+            | `Neg -> fail
+          in
+          D.proj_field b ~fields:ti_fields_var ~index:range_field
+            (fun range_d ->
+              D.with_effective_lower b ~range_d
+                ~range_tag:interval.Ep_schema.range_tag
+                ~bound_tag:interval.Ep_schema.bound_tag
+                ~finite_tag:interval.Ep_schema.finite_tag
+                ~closed_tag:interval.Ep_schema.closed_tag
+                ~reject_malformed:
+                  (rej at
+                     (Printf.sprintf "pascard locked: malformed %s interval"
+                        range_name))
+                (fun eff ->
+                  with_int_operand ~operand:deadline ~at
+                    ~reject_malformed:
+                      (rej at
+                         "pascard locked: malformed vesting datum (want \
+                          Constr 0 [28-byte beneficiary; int deadline])")
+                    (fun ddl ->
+                      compare_vars b ~op:Chk.Cmp_le ~left:ddl ~right:eff
+                        ~reject:fail_early ok)))
+      | Chk.E_and { left; right; at = _ } ->
+          with_bool ~cond:left ~ok:(with_bool ~cond:right ~ok ~fail ~pol)
+            ~fail ~pol
+      | Chk.E_or { left; right; at = _ } ->
+          with_bool ~cond:left ~ok
+            ~fail:(with_bool ~cond:right ~ok ~fail ~pol)
+            ~pol
+      | Chk.E_not { inner; at = _ } ->
+          let pol = match pol with `Pos -> `Neg | `Neg -> `Pos in
+          with_bool ~cond:inner ~ok:fail ~fail:ok ~pol
+      | Chk.E_cmp { op; left; right; at } ->
+          with_int_operand ~operand:left ~at
+            ~reject_malformed:
+              (rej at "pascard locked: malformed comparison operand")
+            (fun l ->
+              with_int_operand ~operand:right ~at
+                ~reject_malformed:
+                  (rej at "pascard locked: malformed comparison operand")
+                (fun r ->
+                  compare_vars b ~op ~left:l ~right:r ~reject:fail ok))
+    (* One policy statement; [next] builds the continuation. *)
+    and with_policy_stmt ~stmt (next : unit -> C.term) : C.term =
+      match stmt with
+      | Chk.P_require { cond; at } ->
+          with_bool ~cond ~ok:(next ())
+            ~fail:(rej at "pascard locked: requirement failed")
+            ~pol:`Pos
+      | Chk.P_if { cond; then_p; else_p; at = _ } ->
+          with_bool ~cond
+            ~ok:(with_single ~stmt:then_p)
+            ~fail:
+              (match else_p with
+              | Some else_p -> with_single ~stmt:else_p
+              | None -> next ())
+            ~pol:`Pos
+      | Chk.P_accept at -> located at (B.Cps_builder.halt b.sp (D.unit_t b))
+      | Chk.P_reject at -> rej at "pascard locked: reject"
+    and with_single ~stmt : C.term =
+      with_policy_stmt ~stmt (fun () ->
+          located c.ctx_at (B.Cps_builder.halt b.sp (D.unit_t b)))
+    and with_policy = function
+      | [] -> located c.ctx_at (B.Cps_builder.halt b.sp (D.unit_t b))
+      | stmt :: rest ->
+          with_policy_stmt ~stmt (fun () -> with_policy rest)
+    in
+    let policy_term = with_policy c.policy in
+    let with_txinfo_stage txinfo_d (body : unit -> C.term) : C.term =
+      if not c.needs_tx then body ()
+      else
+        D.with_txinfo b ~txinfo_d ~tag:schema.Ep_schema.tx_tag
+          ~arity:schema.Ep_schema.tx_arity
+          ~reject:
+            (rej c.ctx_at
+               (Printf.sprintf
+                  "pascard locked: malformed %s (want Constr %d with %d \
+                   fields)"
+                  schema.Ep_schema.tx_name schema.Ep_schema.tx_tag
+                  schema.Ep_schema.tx_arity))
+          (fun ti_fields ->
+            C.TLet
+              ( ti_fields_var,
+                D.v b ti_fields,
+                (* Rebind under the fixed name the legs use. *)
+                (let _ = ti_fields in
+                 body ())))
+    in
+    let cast_failed ~at cast_name =
+      rej at
+        (Printf.sprintf "pascard locked: %s cast to %s.%s failed"
+           schema.Ep_schema.variant_name schema.Ep_schema.unit_name
+           cast_name)
+    in
+    let with_datum_stage ~gate:(gate : Ep_schema.gate) ~cast_name ~cast_at
+        ~datum:(datum : Chk.datum_need) ~scriptinfo_d
+        (body : unit -> C.term) : C.term =
+      D.with_scriptinfo b ~scriptinfo_d ~tag:gate.gate_tag
+        ~arity:gate.gate_arity ~reject:(cast_failed ~at:cast_at cast_name)
+        (fun si_fields ->
+          let with_envelope_and_record () =
+            D.proj_field b ~fields:si_fields ~index:datum.opt_index
+              (fun maybe_d ->
+                D.with_datum_envelope b ~maybe_d
+                  ~nothing_tag:datum.opt_nothing_tag
+                  ~just_tag:datum.opt_just_tag
+                  ~reject_nothing:
+                    (rej datum.at
+                       (Printf.sprintf "pascard locked: datum is %s (absent)"
+                          datum.opt_nothing_name))
+                  ~reject_malformed:
+                    (rej datum.at
+                       (Printf.sprintf
+                          "pascard locked: malformed vesting datum envelope \
+                           (want %s with one field)"
+                          datum.opt_just_name))
+                  (fun datum_d ->
+                    D.with_datum_record b ~datum_d ~tag:datum.tag
+                      ~arity:(List.length datum.layout)
+                      ~reject:
+                        (rej datum.at
+                           "pascard locked: malformed vesting datum (want \
+                            Constr 0 [28-byte beneficiary; int deadline])")
+                      (fun fields ->
+                        C.TLet
+                          ( datum_fields_var,
+                            D.v b fields,
+                            (let _ = fields in
+                             body ())))))
+          in
+          let rec check_rest = function
+            | [] -> with_envelope_and_record ()
+            | (index, check) :: rest -> (
+                let reject_check =
+                  match check with
+                  | Ep_schema.Check_record record ->
+                      rej datum.at
+                        (Printf.sprintf
+                           "pascard locked: malformed %s (want Constr %d \
+                            with %d fields)"
+                           record.name record.tag
+                           (List.length record.kinds))
+                  | Ep_schema.Check_scalar _ ->
+                      rej datum.at
+                        (Printf.sprintf "pascard locked: malformed %s payload"
+                           cast_name)
+                in
+                D.proj_field b ~fields:si_fields ~index (fun field_d ->
+                    match check with
+                    | Ep_schema.Check_scalar Ep_schema.K_bytes ->
+                        D.expect_bytes b ~d:field_d ~reject:reject_check
+                          (fun _ -> check_rest rest)
+                    | Ep_schema.Check_scalar Ep_schema.K_int ->
+                        D.expect_int b ~d:field_d ~reject:reject_check
+                          (fun _ -> check_rest rest)
+                    | Ep_schema.Check_scalar Ep_schema.K_bytes28 ->
+                        D.expect_bytes28 b ~d:field_d ~reject:reject_check
+                          (fun _ -> check_rest rest)
+                    | Ep_schema.Check_scalar Ep_schema.K_data ->
+                        check_rest rest
+                    | Ep_schema.Check_record record ->
+                        D.expect_record b ~d:field_d ~tag:record.tag
+                          ~kinds:record.kinds ~reject:reject_check (fun () ->
+                            check_rest rest)))
+          in
+          check_rest datum.checks)
+    in
+    let with_named_stage ~purpose ~at ~gate:(gate : Ep_schema.gate)
+        ~scriptinfo_d (body : unit -> C.term) : C.term =
+      D.with_scriptinfo b ~scriptinfo_d ~tag:gate.gate_tag
+        ~arity:gate.gate_arity
+        ~reject:
+          (cast_failed ~at (U.purpose_type_name purpose))
+        (fun si_fields ->
+          let rec check_payload = function
+            | [] -> body ()
+            | (index, kind) :: rest -> (
+                let reject_malformed =
+                  rej at
+                    (Printf.sprintf
+                       "pascard locked: malformed %s payload"
+                       (U.purpose_type_name purpose))
+                in
+                D.proj_field b ~fields:si_fields ~index (fun field_d ->
+                    match kind with
+                    | Ep_schema.K_bytes ->
+                        D.expect_bytes b ~d:field_d ~reject:reject_malformed
+                          (fun _ -> check_payload rest)
+                    | Ep_schema.K_int ->
+                        D.expect_int b ~d:field_d ~reject:reject_malformed
+                          (fun _ -> check_payload rest)
+                    | Ep_schema.K_bytes28 ->
+                        D.expect_bytes28 b ~d:field_d ~reject:reject_malformed
+                          (fun _ -> check_payload rest)
+                    | Ep_schema.K_data -> check_payload rest))
+          in
+          check_payload gate.gate_payload)
+    in
+    let body =
+      D.with_scriptcontext b ~ctx:c.ctx_var ~tag:schema.Ep_schema.ctx_tag
+        ~tx_idx:schema.Ep_schema.tx_field ~si_idx:schema.Ep_schema.si_field
+        ~reject:
+          (rej c.ctx_at
+             (Printf.sprintf
+                "pascard locked: malformed %s (want Constr %d with 3 fields)"
+                schema.Ep_schema.ctx_name schema.Ep_schema.ctx_tag))
+        (fun txinfo_d scriptinfo_d ->
+          match (c.purpose_gate, c.datum) with
+          | None, None ->
+              with_txinfo_stage txinfo_d (fun () -> policy_term)
+          | Some (purpose, pspan, gate), Some datum ->
+              with_datum_stage ~gate
+                ~cast_name:(U.purpose_type_name purpose)
+                ~cast_at:pspan ~datum ~scriptinfo_d (fun () ->
+                  with_txinfo_stage txinfo_d (fun () -> policy_term))
+          | Some (purpose, at, gate), None ->
+              with_named_stage ~purpose ~at ~gate ~scriptinfo_d (fun () ->
+                  with_txinfo_stage txinfo_d (fun () -> policy_term))
+          | _, Some _ ->
+              (* A datum need always rides with a gate: the datum cast
+                 requires a bound script var, and R2 Datum reads are
+                 refused at check. *)
+              failwith "ep_lower: datum need without a gate")
+    in
+    (* Script parameters are the leading binders, in declaration order,
+       above the context (the backend's binder-order law). A read
+       parameter is decoded by its type, as a datum field of that type
+       is; a value of the wrong shape runs the located reject. *)
+    let rec decode_params ps (k : unit -> C.term) : C.term =
+      match ps with
+      | [] -> k ()
+      | (p : Chk.checked_param) :: rest when p.cp_used -> (
+          let pv = param_var p.cp_name in
+          let bind_rest bs =
+            C.TLet (pv, D.v b bs, decode_params rest k)
+          in
+          match p.cp_pty with
+          | Chk.P_pkh ->
+              D.expect_bytes28 b ~d:p.cp_name
+                ~reject:
+                  (rej p.cp_at
+                     (Printf.sprintf
+                        "pascard locked: malformed script parameter %s (want \
+                         a 28-byte PaymentKeyHash)"
+                        p.cp_name))
+                bind_rest
+          | Chk.P_int ->
+              D.expect_int b ~d:p.cp_name
+                ~reject:
+                  (rej p.cp_at
+                     (Printf.sprintf
+                        "pascard locked: malformed script parameter %s (want \
+                         an Integer)"
+                        p.cp_name))
+                bind_rest
+          | Chk.P_data -> decode_params rest k)
+      | _ :: rest -> decode_params rest k
+    in
+    B.Cps_builder.program ~name:c.name
+      ~params:(List.map (fun (p : Chk.checked_param) -> p.cp_name) c.script_params
+               @ [ c.ctx_var ])
+      ~body:(decode_params c.script_params (fun () -> body))
+      ()

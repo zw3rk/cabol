@@ -51,6 +51,8 @@ let pic_entry pic name =
           redefines = None;
           field_index = None;
           map_of = None;
+          tag = None;
+          optional_item = false;
           subordinates = [];
         };
     loc =

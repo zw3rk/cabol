@@ -87,6 +87,9 @@ type purpose =
   | Rewarding
   | Voting
   | Proposing
+  (* EP-ADABASIC M1: [ANY CONTEXT <name>] — transaction and redeemer
+     reads under no purpose check. *)
+  | Any
 
 type target = PlutusV3
 
@@ -198,6 +201,19 @@ and expr_node =
   | Context_validity_end
   | Validity_ends_at_or_before of { bound : expr }
   | Validity_ends_before of { bound : expr }
+  (* EP-ADABASIC M2: the readable signatories list (LIST OF
+     PaymentKeyHash) and the readable effective validity lower bound
+     (PosixTime: closed t reads t, open t reads t + 1; an infinite or
+     malformed lower bound rejects). The general lowering decodes both
+     before the body runs. *)
+  | Context_signers
+  | Context_validity_start
+  (* EP-ADABASIC M3: the script redeemer Constr tag (Integer),
+     synthesized by the checker for bindless SELECT CASE REDEEMER
+     (labels resolve to module CONSTR tags; the general lowering
+     decodes the tag before the dispatch runs). A malformed (non-Constr)
+     redeemer rejects. *)
+  | Redeemer_constr_tag
   | Value_paid_to_at_least of { beneficiary : expr; minimum : expr }
   | Sha2_256_equals of { preimage : expr; digest : expr }
   (* Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates in
@@ -338,7 +354,8 @@ and case = {
 
 type validator = {
   name : string;
-  purpose : purpose;
+  (* EP-ADABASIC M1: [None] is the purpose-free (R1) validator. *)
+  purpose : purpose option;
   parameters : binding list;
   context : string option;
   body : statement list;

@@ -134,6 +134,7 @@
       * spending validator (dropped subject; boundary decode,
       * LD-C3).
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -209,7 +210,7 @@
       * MintingScript = Constr 0 [CurrencySymbol]; the tag on this
       * group is the one purpose declaration (LD-C3) and binds the
       * policy's own currency symbol as CURRENT-POLICY-ID.
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

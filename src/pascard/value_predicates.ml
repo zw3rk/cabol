@@ -51,150 +51,35 @@ let language_version = "2"
    this lane; every refusal is fail-closed and located. *)
 let placement_code = "PASC-P5-E025"
 
-type builder = {
-  sp : Cps_builder.span;
-  counter : int ref;
-}
+(* EP-PASCARD M1: the generic CPS builders moved to [Ep_decode]; the
+   names below alias them so every existing call site keeps working. *)
+type builder = Ep_decode.builder
 
-let make_builder ~filename : builder =
-  { sp = Cps_builder.synthetic_span ~filename (); counter = ref 0 }
+let make_builder = Ep_decode.make_builder
+let fresh = Ep_decode.fresh
+let v = Ep_decode.v
+let i = Ep_decode.i
+let z = Ep_decode.z
+let bool = Ep_decode.bool
+let unit_t = Ep_decode.unit_t
+let byts = Ep_decode.byts
+let reject_t = Ep_decode.reject_t
 
-let fresh b stem =
-  incr b.counter;
-  Printf.sprintf "%s_%d" stem !(b.counter)
+let fix_term = Ep_decode.fix_term
+let lc = Ep_decode.lc
 
-let v b name = Cps_builder.var b.sp name
-let i b n = Cps_builder.int b.sp n
-let z b value = Cps_builder.integer b.sp value
-let bool b value = Cps_builder.bool b.sp value
-let unit_t b = Cps_builder.unit b.sp
-let byts b (s : string) =
-  Cps_builder.value b.sp (C.VByteString (Bytes.of_string s))
-let reject_t b message = Cps_builder.error b.sp message
-
-(** [fix (λself.λp₁…λpₙ. body ~self) a₁ … aₙ] entered immediately — the
-    residual-recursive loop idiom shipped by [Residual_list_rec] and used
-    by [Bound_coll.to_recursive_sum_cps]. All names are lane-fresh. *)
-let fix_term b ~params ~args ~body =
-  let self = fresh b "self" in
-  let rec lambda_of = function
-    | [] -> body ~self
-    | x :: xs -> C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar x; lambda_of xs ])
-  in
-  let loop = fresh b "loop" in
-  C.TLet
-    ( loop,
-      C.TApp
-        ( C.TValue (C.VBuiltin "fix"),
-          [ C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar self; lambda_of params ]) ]
-        ),
-      C.TApp (C.TVar loop, List.map (v b) args) )
-
-(** [lc b k vars body rest] — [TLetCont] curried, so nested continuations
-    are ordinary application arguments instead of tuple-paren counting. *)
-let lc _b k vars body rest = C.TLetCont (k, vars, body, rest)
-
-(** Project field [index] of a constructor fields list into [k]. *)
-let proj_field b ~fields ~index (k : string -> C.term) : C.term =
-  let rec tails current n =
-    if n = 0 then
-      let hk = fresh b "hd" in
-      let hv = fresh b "fh" in
-      C.TLetCont (hk, [ hv ], k hv,
-        C.TPrimApp (C.PHeadList, [ v b current ], hk))
-    else
-      let tk = fresh b "tl" in
-      let tv = fresh b "ft" in
-      C.TLetCont (tk, [ tv ], tails tv (n - 1),
-        C.TPrimApp (C.PTailList, [ v b current ], tk))
-  in
-  tails fields index
-
-(** Decode a Constr Data value: [k tag fields]. *)
-let un_constr b ~scrut (k : string -> string -> C.term) : C.term =
-  let uc_k = fresh b "uc" in
-  let pair = fresh b "cp" in
-  let snd_k = fresh b "fs" in
-  let fields = fresh b "cfl" in
-  let fst_k = fresh b "ft" in
-  let tag = fresh b "ct" in
-  C.TLetCont
-    ( uc_k,
-      [ pair ],
-      C.TLetCont
-        ( snd_k,
-          [ fields ],
-          C.TLetCont
-            ( fst_k,
-              [ tag ],
-              k tag fields,
-              C.TPrimApp (C.PFstPair, [ v b pair ], fst_k) ),
-          C.TPrimApp (C.PSndPair, [ v b pair ], snd_k) ),
-      C.TPrimApp (C.PUnConstrData, [ v b scrut ], uc_k) )
-
-(** Require Constr [tag], checked before any projection; a wrong tag runs
-    [reject] (fail closed, the backend's tag-equality law). *)
-let expect_constr b ~scrut ~tag ~reject (k : string -> C.term) : C.term =
-  un_constr b ~scrut (fun tag_var fields ->
-    let eq_k = fresh b "te" in
-    let ok = fresh b "tok" in
-    C.TLetCont (eq_k, [ ok ],
-      C.TIf (v b ok, k fields, reject),
-      C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k)))
-
-let un_bytes b ~d (k : string -> C.term) : C.term =
-  let k' = fresh b "ub" in
-  let bs = fresh b "bv" in
-  C.TLetCont (k', [ bs ], k bs, C.TPrimApp (C.PUnBData, [ v b d ], k'))
-
-let un_int b ~d (k : string -> C.term) : C.term =
-  let k' = fresh b "ui" in
-  let n = fresh b "iv" in
-  C.TLetCont (k', [ n ], k n, C.TPrimApp (C.PUnIData, [ v b d ], k'))
-
-let equals_bytes b ~left ~right (k : string -> C.term) : C.term =
-  let k' = fresh b "eb" in
-  let eq = fresh b "be" in
-  C.TLetCont (k', [ eq ], k eq,
-    C.TPrimApp (C.PEqualsByteString, [ v b left; v b right ], k'))
-
-(** [right_term] is an arbitrary byte term (literal or bound variable). *)
-let equals_bytes_term b ~left ~right_term (k : string -> C.term) : C.term =
-  let k' = fresh b "eb" in
-  let eq = fresh b "be" in
-  C.TLetCont (k', [ eq ], k eq,
-    C.TPrimApp (C.PEqualsByteString, [ v b left; right_term ], k'))
-
-let equals_data b ~left ~right (k : string -> C.term) : C.term =
-  let k' = fresh b "ed" in
-  let eq = fresh b "de" in
-  C.TLetCont (k', [ eq ], k eq,
-    C.TPrimApp (C.PEqualsData, [ v b left; v b right ], k'))
-
-let prim_add b ~left ~right (k : string -> C.term) : C.term =
-  let k' = fresh b "ad" in
-  let sum = fresh b "sum" in
-  C.TLetCont (k', [ sum ], k sum,
-    C.TPrimApp (C.PAdd, [ v b left; v b right ], k'))
-
-let prim_cons b ~head ~tail (k : string -> C.term) : C.term =
-  let k' = fresh b "cs" in
-  let lst = fresh b "lst" in
-  C.TLetCont (k', [ lst ], k lst,
-    C.TPrimApp (C.PMkCons, [ v b head; v b tail ], k'))
-
-let nil_list b (k : string -> C.term) : C.term =
-  let k' = fresh b "nl" in
-  let nil_v = fresh b "nil" in
-  C.TLetCont (k', [ nil_v ], k nil_v,
-    C.TPrimApp (C.PMkNilData, [ unit_t b ], k'))
-
-(** Unwrap a Data-carrying list field into a real list: [k list]. A
-    non-List Data errors the builtin (fail closed). *)
-let un_list_data b ~d (k : string -> C.term) : C.term =
-  let k' = fresh b "ul" in
-  let lst = fresh b "ls" in
-  C.TLetCont (k', [ lst ], k lst, C.TPrimApp (C.PUnListData, [ v b d ], k'))
+let proj_field = Ep_decode.proj_field
+let un_constr = Ep_decode.un_constr
+let expect_constr = Ep_decode.expect_constr
+let un_bytes = Ep_decode.un_bytes
+let un_int = Ep_decode.un_int
+let equals_bytes = Ep_decode.equals_bytes
+let equals_bytes_term = Ep_decode.equals_bytes_term
+let equals_data = Ep_decode.equals_data
+let prim_add = Ep_decode.prim_add
+let prim_cons = Ep_decode.prim_cons
+let nil_list = Ep_decode.nil_list
+let un_list_data = Ep_decode.un_list_data
 
 (** The shared Value lookup: unique quantity of ([cs_term], [tn_term]) in
     the chain-shaped [Map CurrencySymbol (Map TokenName Integer)] bound to
@@ -1847,7 +1732,7 @@ let build_body b ~(program : P.v2_program) :
       let context_var = context_binding.P.spelling in
       let bytes_fields, int_fields = datum_needs rejects in
       let rec chain operands = function
-        | [] -> Cps_builder.halt b.sp (unit_t b)
+        | [] -> Cps_builder.halt (Ep_decode.span_of b) (unit_t b)
         | leg :: rest -> (
             let success = chain operands rest in
             match leg_of_predicate b ~context_var ~operands ~success leg with

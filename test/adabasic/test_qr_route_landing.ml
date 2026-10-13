@@ -133,24 +133,26 @@ let test_locked_fixture_route_parses _ =
   assert_bool
     ("locked fixture summary names the validator and purpose: " ^ output)
     (contains ~needle:"validator 1: Claim (purpose: SPENDING" output);
-  (* Residual-closure 2026-10-05 lane AD closed the initialized datum-module
-     DIM gate: the fixture's `DIM ClaimDatum AS VestingDatum = Ctx.Datum`
-     resolves against the mined VestingDatumV1 module and its qualified
-     field reads lower. The checked route still honestly rejects the
-     fixture — its signer leg reads Ctx.Signers, which is not a sanctioned
+  (* EP-ADABASIC M2 changes this pin on purpose (WO-EP-ADABASIC): the
+     checker learned Ctx.Signers and Ctx.ValidityStart, so the locked
+     fixture now checks exit 0 and the old ABAS-E2218 refusal is gone.
+     The DIM still resolves (no E2201, no E2279 gate); the M2 suite
+     (test_ep_m2_general) pins the fixture's compile and verdicts.
+     (Prior: lane AD closed the DIM gate; the checked route then
+     honestly rejected the fixture — its signer leg reads Ctx.Signers, which is not a sanctioned
      ScriptContext read (the sanctioned spelling is TRANSACTION_SIGNED_BY
      over the datum field) — and the diagnostic has MOVED PAST the DIM: it
      is the located Ctx.Signers refusal at line 10, never the old
      unresolved-type refusal at line 7. *)
   let check_status, check_output = run_route "check" fixture_path in
-  assert_equal ~msg:"locked fixture check exit" ~printer:string_of_int 1
+  assert_equal ~msg:"locked fixture check exit" ~printer:string_of_int 0
     check_status;
   assert_bool
-    ("locked fixture check reports the unsanctioned Ctx.Signers read: "
-     ^ check_output)
-    (contains
-       ~needle:"[ABAS-E2218] unknown ScriptContext field \"Signers\""
-       check_output);
+    ("locked fixture check no longer refuses Ctx.Signers: " ^ check_output)
+    (not
+       (contains
+          ~needle:"[ABAS-E2218] unknown ScriptContext field \"Signers\""
+          check_output));
   assert_bool
     ("locked fixture check no longer refuses at the DIM: " ^ check_output)
     (not (contains ~needle:"[ABAS-E2201] unknown type \"VestingDatum\""
@@ -173,7 +175,7 @@ let test_locked_fixture_parse_tree _ =
   assert_equal 1 (List.length program.validators);
   let validator = List.hd program.validators in
   assert_equal "Claim" validator.name.spelling;
-  assert_equal Ast.Spending validator.purpose;
+  assert_equal (Some Ast.Spending) validator.Ast.purpose;
   (match validator.context with
    | Some context -> assert_equal "Ctx" context.spelling
    | None -> assert_failure "locked fixture lost its SPENDING CONTEXT name");
@@ -308,7 +310,7 @@ let test_purpose_context_line _ =
   assert_equal 1 (List.length program.validators);
   let validator = List.hd program.validators in
   assert_equal "Claim" validator.name.spelling;
-  assert_equal Ast.Spending validator.purpose;
+  assert_equal (Some Ast.Spending) validator.Ast.purpose;
   (match validator.context with
    | Some context -> assert_equal "Ctx" context.spelling
    | None -> assert_failure "purpose line lost the context name");
@@ -361,11 +363,13 @@ let test_purpose_context_line _ =
   let duplicate = parse_error ~filename:"purpose.abas" with_second_context in
   assert_equal ~msg:"duplicate context: code" "ABAS-E2101" duplicate.code;
   assert_equal ~msg:"duplicate context: line" 5 duplicate.span.start.line;
-  (* A two-token header with no purpose line still rejects, located at the
-     offending line. *)
-  expect_located_parse_error ~label:"missing purpose line"
-    ~filename:"purpose.abas" ~line:4 ~column:3 ~code:"ABAS-E2101"
-    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  (* EP-ADABASIC M1: a two-token header with no purpose line is the
+     purpose-free (R1) validator — this pin flipped on purpose. *)
+  let r1 =
+    parse_ok ~filename:"purpose.abas"
+      "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+  in
+  assert_equal None (List.hd r1.validators).Ast.purpose
 
 (* ABA-20 (amended through the residual-closure R3 waves: lane MA minting,
    lane XA governance): all six script-purpose lines are sanctioned —
@@ -390,7 +394,7 @@ let test_purpose_line_spending_only _ =
       | Ok program -> (
           match program.validators with
           | [ validator ] ->
-              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") expected
+              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") (Some expected)
                 validator.Ast.purpose;
               assert_equal ~msg:(purpose ^ " CONTEXT: context") "Ctx"
                 (match validator.Ast.context with
@@ -509,7 +513,7 @@ let test_dim_init_format_round_trip _ =
   assert_equal [ "DatumV1" ]
     (List.map identifier_spelling reparsed.uses);
   let validator = List.hd reparsed.validators in
-  assert_equal Ast.Spending validator.purpose;
+  assert_equal (Some Ast.Spending) validator.Ast.purpose;
   (match validator.context with
    | Some context -> assert_equal "Ctx" context.spelling
    | None -> assert_failure "round trip lost the context");
