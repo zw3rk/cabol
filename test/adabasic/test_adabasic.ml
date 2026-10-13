@@ -7097,7 +7097,8 @@ let rec a3a_core_expr_shape (expression : Basic_core.expr) =
   | Basic_core.Validity_ends_at_or_before _ | Basic_core.Validity_ends_before _
   | Basic_core.Value_paid_to_at_least _ | Basic_core.Sha2_256_equals _
   | Basic_core.Outputs_pay_asset_at_least _ | Basic_core.Inputs_pay_asset_at_least _
-  | Basic_core.Mints_asset_at_least _ | Basic_core.Output_paid_any_asset _
+  | Basic_core.Mints_asset_at_least _ | Basic_core.Mints_asset_exactly _
+  | Basic_core.Output_paid_any_asset _
   | Basic_core.Continuation_datum_int_at_least _
   | Basic_core.Continuation_datum_bytes_equal _
   | Basic_core.Own_script_credential_eq _

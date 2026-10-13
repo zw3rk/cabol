@@ -47,6 +47,8 @@ let rec function_calls (expression : Basic_core.expr) =
       function_calls policy @ function_calls name @ function_calls bound
   | Basic_core.Mints_asset_at_least { policy; name; bound } ->
       function_calls policy @ function_calls name @ function_calls bound
+  | Basic_core.Mints_asset_exactly { policy; name; quantity } ->
+      function_calls policy @ function_calls name @ function_calls quantity
   | Basic_core.Output_paid_any_asset { beneficiary; policy; name } ->
       function_calls beneficiary @ function_calls policy @ function_calls name
   | Basic_core.Continuation_datum_int_at_least { party; bound; _ } ->

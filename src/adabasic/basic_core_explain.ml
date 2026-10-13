@@ -65,7 +65,8 @@ let precedence (node : Basic_core.expr_node) =
   | Validity_ends_before _
   | Value_paid_to_at_least _ | Sha2_256_equals _
   | Outputs_pay_asset_at_least _ | Inputs_pay_asset_at_least _
-  | Mints_asset_at_least _ | Output_paid_any_asset _
+  | Mints_asset_at_least _ | Mints_asset_exactly _
+  | Output_paid_any_asset _
   | Continuation_datum_int_at_least _ | Continuation_datum_bytes_equal _
   | Own_script_credential_eq _ | Outputs_pay_asset_at_least_own_script _
   | Output_paid_any_asset_own_script _
@@ -160,6 +161,9 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
     | Mints_asset_at_least { policy; name; bound } ->
         Printf.sprintf "MINTS_ASSET_AT_LEAST(%s, %s, %s)" (expression policy)
           (expression name) (expression bound)
+    | Mints_asset_exactly { policy; name; quantity } ->
+        Printf.sprintf "MINTS_ASSET_EXACTLY(%s, %s, %s)" (expression policy)
+          (expression name) (expression quantity)
     | Output_paid_any_asset { beneficiary; policy; name } ->
         Printf.sprintf "OUTPUT_PAID_ANY_ASSET(%s, %s, %s)"
           (expression beneficiary) (expression policy) (expression name)

@@ -231,6 +231,7 @@ and expr_node =
     }
   | Inputs_pay_asset_at_least of { policy : expr; name : expr; bound : expr }
   | Mints_asset_at_least of { policy : expr; name : expr; bound : expr }
+  | Mints_asset_exactly of { policy : expr; name : expr; quantity : expr }
   | Output_paid_any_asset of { beneficiary : expr; policy : expr; name : expr }
   (* Gap-closure 2026-10-03 lane D-A: output-datum / continuation reads.
      Typed predicate builtins in REQUIRE position over the transaction

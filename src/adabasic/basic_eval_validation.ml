@@ -503,6 +503,18 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
              Ok ()
          | Ok (), Ok (), Ok () ->
              bad expression.span "value predicate type is inconsistent")
+    | Basic_core.Mints_asset_exactly { policy; name; quantity } ->
+        (match check policy, check name, check quantity with
+         | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+             Error error
+         | Ok (), Ok (), Ok ()
+           when typ_equal policy.typ Basic_core.ByteString
+                && typ_equal name.typ Basic_core.ByteString
+                && typ_equal quantity.typ Basic_core.Integer
+                && typ_equal expression.typ Basic_core.Boolean ->
+             Ok ()
+         | Ok (), Ok (), Ok () ->
+             bad expression.span "value predicate type is inconsistent")
     | Basic_core.Output_paid_any_asset { beneficiary; policy; name } ->
         (match check beneficiary, check policy, check name with
          | Error error, _, _ | _, Error error, _ | _, _, Error error ->

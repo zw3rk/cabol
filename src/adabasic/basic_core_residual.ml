@@ -877,6 +877,9 @@ let map_expr f (expression : Core.expr) =
     | Core.Mints_asset_at_least { policy; name; bound } ->
         Core.Mints_asset_at_least
           { policy = f policy; name = f name; bound = f bound }
+    | Core.Mints_asset_exactly { policy; name; quantity } ->
+        Core.Mints_asset_exactly
+          { policy = f policy; name = f name; quantity = f quantity }
     | Core.Output_paid_any_asset { beneficiary; policy; name } ->
         Core.Output_paid_any_asset
           { beneficiary = f beneficiary; policy = f policy; name = f name }
