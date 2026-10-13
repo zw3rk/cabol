@@ -601,6 +601,36 @@ let test_check_types _ =
       assert_equal ~msg:"column" 13 loc.Diagnostic.col_start
   | _ -> assert_failure "expected one located error"
 
+(* check_types pairs by name: no dependence on length or order. *)
+let test_check_types_pairs_by_name _ =
+  let valued name d = { Backend_config.sp_name = name; sp_data = Some d } in
+  let int_expect name =
+    { Apply_params.pe_name = name; pe_shape = Apply_params.Integer_data;
+      pe_label = "must be an integer" }
+  in
+  let bad = U.B (Bytes.make 1 'x') and ok = U.I (Z.of_int 1) in
+  let names expect params =
+    List.map
+      (fun (d : Diagnostic.t) -> d.Diagnostic.message)
+      (Apply_params.check_types ~expect params)
+  in
+  let one_for_b = [
+    "parameter 'b' must be an integer, but the sidecar value is a byte string" ]
+  in
+  assert_equal ~msg:"expect [a; b], only b bound" ~printer:(String.concat "|")
+    one_for_b
+    (names [ int_expect "a"; int_expect "b" ] [ valued "b" bad ]);
+  assert_equal ~msg:"expect [b], a and bad b bound" ~printer:(String.concat "|")
+    one_for_b
+    (names [ int_expect "b" ] [ valued "a" bad; valued "b" bad ]);
+  assert_equal ~msg:"errors follow bound order" ~printer:(String.concat "|")
+    [ "parameter 'b' must be an integer, but the sidecar value is a byte string";
+      "parameter 'a' must be an integer, but the sidecar value is a byte string" ]
+    (names [ int_expect "a"; int_expect "b" ]
+       [ valued "b" bad; valued "a" bad ]);
+  assert_equal ~msg:"no entry, no check" []
+    (names [] [ valued "a" bad; valued "c" ok ])
+
 let () =
   run_test_tt_main
     ("apply-params-r4p0" >::: [
@@ -643,6 +673,8 @@ let () =
          >:: test_digest_canonicalization;
        "check_types: one BE-PARAM-TYPE per misfit, in declaration order"
          >:: test_check_types;
+       "check_types pairs expected types with bound values by name"
+         >:: test_check_types_pairs_by_name;
        "no declaration compiles byte-identically to the plain route"
          >:: test_no_declaration_is_the_plain_route;
      ])

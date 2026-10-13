@@ -376,12 +376,16 @@ let entry_loc_first ~path ~text name =
 
 let check_types ?sidecar ~(expect : param_expect list)
     (params : Backend_config.script_param list) : Diagnostic.t list =
-  let pairs =
-    try List.combine expect params
-    with Invalid_argument _ -> []
-  in
+  (* Pair by name: for each bound parameter (in bound order), every
+     [expect] entry with its name applies. A bound parameter without an
+     entry is not checked; an entry without a bound parameter yields
+     nothing. No dependence on length or order. *)
   List.concat_map
-    (fun (pe, (sp : Backend_config.script_param)) ->
+    (fun (sp : Backend_config.script_param) ->
+      List.concat_map
+        (fun pe ->
+          if not (String.equal pe.pe_name sp.Backend_config.sp_name) then []
+          else
       match sp.Backend_config.sp_data with
       | None -> []
       | Some d when shape_fits pe.pe_shape d -> []
@@ -401,7 +405,8 @@ let check_types ?sidecar ~(expect : param_expect list)
                    pe.pe_name pe.pe_label (describe_data ~with_length d))
               ?primary ();
           ])
-    pairs
+        expect)
+    params
 
 (* ------------------------------------------------------------------ *)
 (* Declaration queries                                                 *)

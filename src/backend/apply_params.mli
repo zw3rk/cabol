@@ -91,8 +91,10 @@ val check_types :
   Backend_config.script_param list ->
   Diagnostic.t list
 (** Ruling of 2026-10-13: one [BE-PARAM-TYPE] error per valued parameter
-    (paired with [expect] in declaration order) whose Data does not fit
-    its shape. Message: ["parameter '<n>' <label>, but the sidecar value
+    (paired with [expect] by name) whose Data does not fit its shape.
+    A bound parameter with no [expect] entry is not checked; an entry
+    with no bound parameter gives nothing; neither length nor order
+    matters. Errors follow the order of the bound parameters. Message: ["parameter '<n>' <label>, but the sidecar value
     is <what>"]. [?sidecar] is [(path, text)]; with it the error is
     located at the first occurrence of the quoted name (column from 0),
     without it there is no location. Unvalued parameters pass. *)
