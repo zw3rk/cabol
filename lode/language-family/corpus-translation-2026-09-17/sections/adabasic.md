@@ -1468,3 +1468,36 @@ refuses: `adabasic check aba_dont.abas` prints `aba_dont.abas:13:13: error:
 [ABAS-E2226] aba_dont.abas:13:13: [ABAS-E2226] unknown function "LENGTH"`,
 exit 1. Do not cite the FAM-2 literal decision as if it unblocked byte
 operations.
+
+---
+
+explicit-purpose follow-up (2026-10-13): user ruling of 2026-10-13 (lode/language-family/explicit-purpose-2026-10-12/DECISION.md, "PasCard rulings of 2026-10-13" and "Sidecar value rule in the other languages"); implemented by Claude Sonnet 5.5 agents, verified by the controller (Claude Opus 5.5) with value probes and the full test gate; ABA-35 amendment.
+
+**ABA-35 amendment (sidecar value types):**
+
+> A sidecar value must fit the type of its `PARAMETER <Name> AS <Type>`
+> line. A value that does not fit is a compile error with the code
+> `BE-PARAM-TYPE`; the message names the parameter and no artifact is
+> written. Unknown names, a wrong count and a malformed sidecar keep their
+> codes and are reported first.
+
+| Declared type | Sidecar value |
+|---|---|
+| `PaymentKeyHash` | a byte string of exactly 28 bytes |
+| `TxId` | a byte string of exactly 32 bytes |
+| `ByteString` | a byte string of any length |
+| `PosixTime`, `Lovelace`, `Integer` | an integer |
+
+Other types are refused by the lowering and are not checked here. The
+28-byte and 32-byte rules are stricter than the datum decode of the same
+types, which checks only the kind: a key hash or a transaction id of
+another length can never match a real one.
+
+DO: `PARAMETER Owner AS PaymentKeyHash` with a 28-byte value,
+`PARAMETER Floor AS PosixTime` with an integer.
+
+DON'T: give a short key or a value of another kind. The compiler answers,
+located in the sidecar file:
+`[BE-PARAM-TYPE] parameter 'Owner' is declared PaymentKeyHash (28 bytes), but the sidecar value is a byte string of 3 bytes`
+and
+`[BE-PARAM-TYPE] parameter 'Floor' is declared PosixTime, but the sidecar value is a byte string`.

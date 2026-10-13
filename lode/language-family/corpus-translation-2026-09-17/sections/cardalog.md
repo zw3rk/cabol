@@ -1634,3 +1634,26 @@ CLOG-E3008: clg_dont.clog:19:5-19:34: unknown relation `bytes_length/2`: not
 an imported `cardano_plutus_v3` relation, not declared with `:- predicate/1`,
 not a declared deployment fact (`:- param/1`), and not defined by a clause in
 this module`, exit 1.
+
+---
+
+explicit-purpose follow-up (2026-10-13): user ruling of 2026-10-13 (lode/language-family/explicit-purpose-2026-10-12/DECISION.md, "PasCard rulings of 2026-10-13" and "Sidecar value rule in the other languages"); implemented by Claude Sonnet 5.5 agents, verified by the controller (Claude Opus 5.5) with value probes and the full test gate; CLG-28 amendment.
+
+### CLG-28 (amendment, sidecar value type) — a bound parameter value is an integer
+
+Every CardaLog deployment parameter is read as an integer (the bound of
+the policy, through `unIData`). A value bound to a parameter that is not
+integer Data is now refused with the code `BE-PARAM-TYPE` where the library
+route binds the values (`Surface.compile`); no artifact is produced. This
+replaces the earlier reading that any Data "rides the channel" into the
+integer slot: the channel still carries Plutus Data only, and the value in
+it must be an integer. The diagnostic has no sidecar location at this
+seam, because the seam receives bound values and not the sidecar text.
+Nothing else changes: `cardalog compile` still refuses every canonical
+`PARAM` source (`CLOG-CANONICAL-PARAM`), and locked modules still refuse
+`:- param` at compile (`CLOG-LOCKED-ROUTE`).
+
+DO: bind an integer, for example `{"params":[{"name":"min_total","data":"1819"}]}`.
+
+DON'T: bind a byte string, a list or a map:
+`[BE-PARAM-TYPE] parameter 'min_total' must be an integer (CardaLog reads every parameter as an integer), but the sidecar value is a byte string`.

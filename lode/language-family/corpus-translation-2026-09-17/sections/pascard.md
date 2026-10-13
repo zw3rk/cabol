@@ -1481,3 +1481,35 @@ DON'T: invent a byte-length verb. `require(Length(ClaimDatum.beneficiary) =
 pas_dont.pascard` and `pas_dont.pascard:19:11: error: [PASC-EP-E008]
 expected a value operand here`, exit 1. Do not read byte EQUALITY over
 datum-carried names (landed) as a licence for length, slice or concatenation.
+
+---
+
+explicit-purpose follow-up (2026-10-13): user ruling of 2026-10-13 (lode/language-family/explicit-purpose-2026-10-12/DECISION.md, "PasCard rulings of 2026-10-13" and "Sidecar value rule in the other languages"); implemented by Claude Sonnet 5.5 agents, verified by the controller (Claude Opus 5.5) with value probes and the full test gate; PAS-26 amendment.
+
+**PAS-26 amendment (sidecar value types; header order):**
+
+A sidecar value must fit the declared type of its parameter. A value that
+does not fit is a compile error with the code `BE-PARAM-TYPE`; the message
+names the parameter and no artifact is written.
+
+| Declared type | Sidecar value |
+|---|---|
+| `PaymentKeyHash` | a byte string of exactly 28 bytes |
+| `Integer` | an integer |
+| `Data` | any Data value |
+
+Unknown names, a wrong count and a malformed sidecar keep their codes and
+are reported first. The header also follows the ruling of the same day:
+`uses PlutusV3;` is required (`PASC-EP-E003` without it), and after `uses`
+the `plutus vN;` line and the `params` line stand in either order, with the
+same meaning; each stands once. The locked fixture keeps `plutus` first.
+
+DO: `fee: PaymentKeyHash` with a 28-byte value
+(`"581c" + 56 hex digits`), `deadline: Integer` with an integer
+(`"1903e8"`).
+
+DON'T: give a short key or a value of another kind. The compiler answers,
+located in the sidecar file:
+`[BE-PARAM-TYPE] parameter 'fee' is declared PaymentKeyHash (28 bytes), but the sidecar value is a byte string of 3 bytes`
+and
+`[BE-PARAM-TYPE] parameter 'deadline' is declared Integer, but the sidecar value is a byte string`.
