@@ -442,6 +442,29 @@
           ]
         },
         "returned": "18446744073709551615"
+      },
+      "upstreamUint64Representation": {
+        "alignment": [
+          {
+            "tag": "atom",
+            "value": {
+              "tag": "bytes",
+              "length": 8
+            }
+          }
+        ],
+        "encodedValue": [
+          [
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255
+          ]
+        ]
       }
     },
     {
@@ -845,6 +868,24 @@
           ]
         },
         "returned": "171205"
+      },
+      "upstreamUint64Representation": {
+        "alignment": [
+          {
+            "tag": "atom",
+            "value": {
+              "tag": "bytes",
+              "length": 8
+            }
+          }
+        ],
+        "encodedValue": [
+          [
+            197,
+            156,
+            2
+          ]
+        ]
       }
     }
   ]

@@ -9,8 +9,10 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const defaultRoot = '/Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04';
-const root = process.env.MIDNIGHT_CAPTURE_ROOT ?? defaultRoot;
+const root = process.env.MIDNIGHT_CAPTURE_ROOT;
+if (!root) {
+  throw new Error('Set MIDNIGHT_CAPTURE_ROOT to the existing C1 capture workspace; the script never invents or compiles a Compact contract.');
+}
 const outputDir = process.env.MIDNIGHT_CAPTURE_OUTPUT ?? path.resolve(
   here, '../../lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/asymmetric-c1-2026-10-13');
 const contractPath = path.join(root, 'contracts/C1-map-rw/out/contract/index.js');
@@ -22,6 +24,8 @@ if (!fs.existsSync(contractPath) || !fs.existsSync(nodeModules)) {
 const requireFromPinnedRuntime = createRequire(path.join(nodeModules, 'capture-entry.cjs'));
 const RT = requireFromPinnedRuntime('@midnight-ntwrk/compact-runtime');
 const { Contract } = await import(`file://${contractPath}`);
+const compactTypesPath = path.join(nodeModules, '@midnight-ntwrk/compact-runtime/dist/compact-types.js');
+const { CompactTypeUnsignedInteger } = await import(`file://${compactTypesPath}`);
 
 const dump = (value) => JSON.parse(JSON.stringify(value, (_, item) => {
   if (typeof item === 'bigint') return item.toString();
@@ -53,6 +57,7 @@ for (const item of cases) {
   if (read.result !== item.value) {
     throw new Error(`${item.name}: Compact returned ${read.result}, expected ${item.value}`);
   }
+  const uint64 = new CompactTypeUnsignedInteger((1n << 64n) - 1n, 8);
   captured.push({
     name: item.name,
     publicInputs: { keyBytes: Array.from(item.key), valueDecimal: item.value.toString() },
@@ -67,6 +72,10 @@ for (const item of cases) {
       input: dump(read.proofData.input),
       output: dump(read.proofData.output),
       returned: dump(read.result),
+    },
+    upstreamUint64Representation: {
+      alignment: dump(uint64.alignment()),
+      encodedValue: dump(uint64.toValue(item.value)),
     },
   });
 }
