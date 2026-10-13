@@ -45,8 +45,9 @@ order is [WO-MAP-EMISSION-E1-E6](critical-review/midnight-membership-reverse-eng
 
 ## Version policy and research
 
-CABOL’s deployed direct route remains pinned to ledger-v8 / ZKIR 2.1.0; do not
-retarget those deployment pins. MinoCrab is a separate experimental Rust eDSL
+CABOL’s deployed G5 route used ledger-v8 and serialized IR 2.0
+(`CABOL_MIDNIGHT_IR_MINOR=0`). The pinned ZKIR toolchain is version 2.1.0;
+keep the deployed ledger/tool pins unchanged. MinoCrab is a separate experimental Rust eDSL
 whose inspected manifest uses ledger-v9 / ZKIR-v3. A future comparison should
 compile one shared contract under matching versions before drawing conclusions.
 Minokawa is the LFDT project hosting Compact. The dated [September 16 ZCode

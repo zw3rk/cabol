@@ -2,8 +2,9 @@
 
 - **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use
   distinct per-generation output wires; DATA map-value field widening is
-  implemented and pinned. The M2b captured report and review record the
-  exact scope and tests.
+  implemented and pinned. See the captured [M2b finisher report](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/finisher/REPORT.md)
+  and [review](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/REVIEW.md)
+  for exact scope and tests.
 - **OPEN:** DATA identity/transcript lowering remains unsupported. The
   `map_data_insert` path still reports `data-boundary-semantics-not-lowered`
   and related raw-data wire blockers. Keep this separate from the fixed
@@ -52,8 +53,8 @@
     which repaired the M8 double-mapping that had mislocated ALL
     grammar-action diagnostics on the CLI path since `76ceb999c`).
 - The unblock proposal below is historical. The duplicate-wire and DATA
-  field-width issues it described were resolved by M2b; the remaining DATA
-  identity/transcript work follows the MRE work order linked above.
+  field-width issues it described were resolved by M2b; remaining DATA
+  identity/transcript work follows the [MRE work order](critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md).
 
 ## 2026-10-02 property harness — midnight-proof-runner-replay-schema fails at iteration 72 despite full mock delegation — RESOLVED (2026-10-03, Lane B amendment; dossier `lode/critical-review/property-replay-schema-iter72-2026-10-02/`)
 
