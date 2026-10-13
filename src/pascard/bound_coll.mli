@@ -70,6 +70,15 @@ val compile_list_walk_sum :
   t ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_list_walk_sum] with an explicit optimization request for this call. *)
+val compile_list_walk_sum_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?name:string ->
+  threshold:int ->
+  t ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Tier-12 X6 / P1: recursive Z-combinator list-sum residual (NOT N≤8 unroll).
 
     Unlike {!to_sum_threshold_program} / {!to_list_walk_sum_cps} (fixed-N
@@ -102,6 +111,16 @@ val to_recursive_sum_cps :
 (** Compile {!to_recursive_sum_cps} stamped [language_id = "pascard"] (Tier-12
     X6 / P1 recursive Z-combinator list sum; no N≤8 guard). *)
 val compile_recursive_sum :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?name:string ->
+  ?reject_message:string ->
+  threshold:int ->
+  t ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_recursive_sum] with an explicit optimization request for this call. *)
+val compile_recursive_sum_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   ?name:string ->
   ?reject_message:string ->

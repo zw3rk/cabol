@@ -309,7 +309,7 @@ let bind_params ?config ~(types : Ep_check.checked_param list)
       in
       Ok (Some { base with B.Backend_config.script_params = params })
 
-let compile_source ?config ?params_sidecar
+let compile_source_with ?requested_optimization ?config ?params_sidecar
     ?(purpose : Cabol_kernel.Script_context.purpose option option)
     ?(filename = "<input>") ?output_file (src : string) :
     B.Compile.compile_outcome =
@@ -362,4 +362,7 @@ let compile_source ?config ?params_sidecar
                   source_map_locs = None;
                 }
               in
-              B.Compile.compile_from_cps config input))
+              B.Compile.compile_from_cps ?requested_optimization config input))
+let compile_source ?config ?params_sidecar ?purpose ?filename ?output_file __p1 =
+  compile_source_with ?config ?params_sidecar ?purpose ?filename ?output_file __p1
+

@@ -32,3 +32,14 @@ val compile_program :
   source:string ->
   Pascore.v2_program ->
   Cabol_backend.Compile.compile_outcome
+
+(** [compile_program] with an explicit optimization request for this call. *)
+val compile_program_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  purpose:Cabol_kernel.Script_context.purpose option ->
+  filename:string ->
+  ?output_file:string ->
+  source:string ->
+  Pascore.v2_program ->
+  Cabol_backend.Compile.compile_outcome

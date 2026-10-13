@@ -113,7 +113,7 @@ type sites = {
   purpose : F.site;
 }
 
-let compile ?bounds ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
+let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
     ?source ?sites ?program_span ~(beneficiary : (string * int) option)
     ~(deadline : (string * int) option) () : Compile.compile_outcome =
   let fail message = invalid_arg ("pascard datum-bound: " ^ message) in
@@ -274,4 +274,4 @@ let compile ?bounds ?config ?(filename = "pascard-datum-bound.pascard") ?output_
       source_map_locs = Some source_map_locs;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input

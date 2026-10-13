@@ -912,10 +912,12 @@
  (modules test_optflag_cli)
  (libraries ounit2 unix)
  (deps ../../src/pascard/pascard_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.pascard
        ../../test/family/locked_fc01/family_vesting_claim.pascard)
  (package cabol)
  (action
   (setenv PASCARD_OPTFLAG_CLI %{dep:../../src/pascard/pascard_main.exe}
    (setenv PASCARD_OPTFLAG_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.pascard}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+    (setenv PASCARD_OPTFLAG_PUBLIC_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.pascard}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))

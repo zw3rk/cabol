@@ -47,12 +47,36 @@ module Canonical_v2 : sig
     ?purpose:Cabol_kernel.Script_context.purpose option ->
     ?filename:string -> ?output_file:string -> source:string ->
     Pascore.v2_program -> Cabol_backend.Compile.compile_outcome
+
+  (** [compile_typed] with an explicit optimization request for this call. *)
+  val compile_typed_with :
+    ?requested_optimization:Cabol_common.Optimization_level.t ->
+    ?config:Cabol_backend.Backend_config.t ->
+    ?purpose:Cabol_kernel.Script_context.purpose option ->
+    ?filename:string -> ?output_file:string -> source:string ->
+    Pascore.v2_program -> Cabol_backend.Compile.compile_outcome
   val compile_source :
     ?config:Cabol_backend.Backend_config.t ->
     ?purpose:Cabol_kernel.Script_context.purpose option ->
     ?filename:string -> ?output_file:string -> string ->
     Cabol_backend.Compile.compile_outcome
+
+  (** [compile_source] with an explicit optimization request for this call. *)
+  val compile_source_with :
+    ?requested_optimization:Cabol_common.Optimization_level.t ->
+    ?config:Cabol_backend.Backend_config.t ->
+    ?purpose:Cabol_kernel.Script_context.purpose option ->
+    ?filename:string -> ?output_file:string -> string ->
+    Cabol_backend.Compile.compile_outcome
   val compile_file :
+    ?config:Cabol_backend.Backend_config.t ->
+    ?purpose:Cabol_kernel.Script_context.purpose option ->
+    ?output_file:string -> string ->
+    Cabol_backend.Compile.compile_outcome
+
+  (** [compile_file] with an explicit optimization request for this call. *)
+  val compile_file_with :
+    ?requested_optimization:Cabol_common.Optimization_level.t ->
     ?config:Cabol_backend.Backend_config.t ->
     ?purpose:Cabol_kernel.Script_context.purpose option ->
     ?output_file:string -> string ->
@@ -559,6 +583,15 @@ module Bound_coll : sig
     t ->
     Cabol_backend.Compile.compile_outcome
 
+  (** [compile_list_walk_sum] with an explicit optimization request for this call. *)
+  val compile_list_walk_sum_with :
+    ?requested_optimization:Cabol_common.Optimization_level.t ->
+    ?config:Cabol_backend.Backend_config.t ->
+    ?name:string ->
+    threshold:int ->
+    t ->
+    Cabol_backend.Compile.compile_outcome
+
   (** Tier-12 X6 / P1: recursive Z-combinator list-sum residual (NOT N≤8 unroll).
 
       Unlike the fixed-N unrolls above, this residual walks the list with a
@@ -577,6 +610,16 @@ module Bound_coll : sig
   (** Compile {!to_recursive_sum_cps} stamped [language_id = "pascard"]
       (recursive Z-combinator; no N≤8 guard). *)
   val compile_recursive_sum :
+    ?config:Cabol_backend.Backend_config.t ->
+    ?name:string ->
+    ?reject_message:string ->
+    threshold:int ->
+    t ->
+    Cabol_backend.Compile.compile_outcome
+
+  (** [compile_recursive_sum] with an explicit optimization request for this call. *)
+  val compile_recursive_sum_with :
+    ?requested_optimization:Cabol_common.Optimization_level.t ->
     ?config:Cabol_backend.Backend_config.t ->
     ?name:string ->
     ?reject_message:string ->
@@ -642,6 +685,13 @@ val compile_smoke :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_smoke] with an explicit optimization request for this call. *)
+val compile_smoke_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 
 
 
@@ -678,6 +728,14 @@ val compile_program :
   Ast.program ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_program] with an explicit optimization request for this call. *)
+val compile_program_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  Ast.program ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Like [compile_program], but threads source path / text for residual
     source-map sites (OX-E10 script-record). Additive. Pre-review public
     signature — [plutus] span falls back to line 1. *)
@@ -690,9 +748,32 @@ val compile_program_with_source :
   Ast.program ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_program_with_source] with an explicit optimization request for this call. *)
+val compile_program_with_source_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  filename:string ->
+  ?output_file:string ->
+  source:string ->
+  Ast.program ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Additive located seam: same as [compile_program_with_source] but takes
     the parsed [plutus] primary from a detailed Menhir parse. *)
 val compile_program_with_source_located :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  filename:string ->
+  ?output_file:string ->
+  source:string ->
+  plutus_primary:Cabol_backend.Diagnostic.loc ->
+  Ast.program ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_program_with_source_located] with an explicit optimization request for this call. *)
+val compile_program_with_source_located_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   filename:string ->
@@ -720,6 +801,15 @@ val compile_source :
   string ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_source] with an explicit optimization request for this call. *)
+val compile_source_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?params_sidecar:string * string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Static admission + Typing + lowering check — no backend compile and no
     artifacts. Additive. *)
 val check_source :
@@ -733,6 +823,16 @@ val check_file : string -> Cabol_backend.Diagnostic.t list
     [params_sidecar] (PAS-26 / SUB-PARAM-1) threads the deployment sidecar
     as [(path, text)] — see [compile_source]. *)
 val compile_file :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?output_file:string ->
+  ?params_sidecar:string * string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_file] with an explicit optimization request for this call. *)
+val compile_file_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?output_file:string ->
@@ -813,6 +913,13 @@ val residual_project_three_axes_cps :
   Cabol_cps.Cps_ast.program
 
 val compile_residual_project_three_axes :
+  ?config:Cabol_backend.Backend_config.t ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_residual_project_three_axes] with an explicit optimization request for this call. *)
+val compile_residual_project_three_axes_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   unit ->
   Cabol_backend.Compile.compile_outcome

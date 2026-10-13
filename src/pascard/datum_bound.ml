@@ -30,7 +30,7 @@ let language_version = "0.1.0-rc1"
 (** Compile the datum-bound plan. [beneficiary] / [deadline] carry
     (field name, 0-based index) for the bytes / integer datum fields; at
     least one must be present (the lower guarantees this). *)
-let compile ~(beneficiary : (string * int) option)
+let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
     ~(deadline : (string * int) option) () : Compile.compile_outcome =
   let module F = Residual_sc_fragment in
   let fail message = invalid_arg ("pascard datum-bound: " ^ message) in
@@ -124,4 +124,7 @@ let compile ~(beneficiary : (string * int) option)
       source_map_locs = None
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
+let compile ~beneficiary ~deadline __p1 =
+  compile_with ~beneficiary ~deadline __p1
+

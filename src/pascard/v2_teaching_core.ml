@@ -406,7 +406,7 @@ let admit_teaching_locs ~filename ~output_file ~(program_span : S.span)
       let _ = with_program_loc ~filename ~program_span source_map_locs in
       []
 
-let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
+let finish_teaching_fragment_with ?requested_optimization ?config ~filename ~output_file ~source ~purpose
     ~(program_span : S.span) (fragment : F.fragment) : Compile.compile_outcome =
   match F.to_source_map_locs ~output_file fragment with
   | Error err ->
@@ -448,9 +448,12 @@ let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
           source_map_locs = Some source_map_locs;
         }
       in
-      Compile.compile_from_cps config input
+      Compile.compile_from_cps ?requested_optimization config input
 
 (** Fragment build only — no [compile_from_cps]. Shared by admit + compile. *)
+let finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose ~program_span __p1 =
+  finish_teaching_fragment_with ?config ~filename ~output_file ~source ~purpose ~program_span __p1
+
 let build_fragment_legs ?bounds ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(accept_span : S.span) ~(purpose_span : S.span) (legs : located_leg list) :
     (F.fragment, Diag.t list) result =
@@ -534,14 +537,14 @@ let build_fragment_legs ?bounds ~(purpose : Cabol_kernel.Script_context.purpose)
         ]
   | Ok fragment -> Ok fragment
 
-let compile_fragment_legs ?bounds ?config ~filename ~output_file ~source
+let compile_fragment_legs ?bounds ?requested_optimization ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
   match build_fragment_legs ?bounds ~purpose ~accept_span ~purpose_span legs with
   | Error diagnostics -> { artifacts = None; diagnostics }
   | Ok fragment ->
-      finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
+      finish_teaching_fragment_with ?requested_optimization ?config ~filename ~output_file ~source ~purpose
         ~program_span fragment
 
 let check_fragment_legs ?bounds ~filename ~output_file
@@ -754,7 +757,7 @@ let build_fixed_signers_deadline_datum ?bounds ~filename
 
 (** Compose fixed Signer / Validity_datum deadline legs in source order.
     [List.rev] + fold wraps the first source leg outermost. *)
-let compile_fixed_signers_deadline_datum ?bounds ?config ~filename ~output_file ~source
+let compile_fixed_signers_deadline_datum ?bounds ?requested_optimization ?config ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
@@ -764,7 +767,7 @@ let compile_fixed_signers_deadline_datum ?bounds ?config ~filename ~output_file 
   with
   | Error diagnostics -> { artifacts = None; diagnostics }
   | Ok fragment ->
-      finish_teaching_fragment ?config ~filename ~output_file ~source ~purpose
+      finish_teaching_fragment_with ?requested_optimization ?config ~filename ~output_file ~source ~purpose
         ~program_span fragment
 
 let check_fixed_signers_deadline_datum ?bounds ~filename ~output_file
@@ -791,7 +794,7 @@ let mint_one_purpose_mismatch ~purpose (legs : located_leg list) =
           match item.leg with Mint_one -> Some item.span | _ -> None)
         legs
 
-let compile_legs ?bounds ?config ?(records : P.v2_record list option = None)
+let compile_legs ?bounds ?requested_optimization ?config ?(records : P.v2_record list option = None)
     ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
@@ -819,7 +822,7 @@ let compile_legs ?bounds ?config ?(records : P.v2_record list option = None)
                     purpose = named_site ~filename ~name:"purpose" purpose_span;
                   }
                 in
-                Datum_bound_core.compile ?bounds ?config ~filename ~output_file ~source
+                Datum_bound_core.compile ?bounds ?requested_optimization ?config ~filename ~output_file ~source
                   ~sites ~program_span
                   ~beneficiary:(Some beneficiary)
                   ~deadline:(Some deadline) ()
@@ -827,13 +830,13 @@ let compile_legs ?bounds ?config ?(records : P.v2_record list option = None)
         | Cabol_kernel.Script_context.Spending, false -> (
             match fixed_signers_plus_deadline_datum legs with
             | Some ordered_legs ->
-                compile_fixed_signers_deadline_datum ?bounds ?config ~filename
+                compile_fixed_signers_deadline_datum ?bounds ?requested_optimization ?config ~filename
                   ~output_file ~source ~purpose ~accept_span ~purpose_span
                   ~program_span ordered_legs
             | None -> unsupported_at (datum_refusal_span legs))
         | _ -> unsupported_at (datum_refusal_span legs)
       else
-        compile_fragment_legs ?bounds ?config ~filename ~output_file ~source
+        compile_fragment_legs ?bounds ?requested_optimization ?config ~filename ~output_file ~source
           ~purpose ~accept_span ~purpose_span ~program_span legs
 
 (** Admit teaching legs without UPLC emit. Exact datum-bound shortcut is a
@@ -876,7 +879,7 @@ let accept_span_of_body body =
         end_pos = { S.offset = 0; line = 1; column = 1 };
       }
 
-let compile_typed ?bounds ?config
+let compile_typed ?bounds ?requested_optimization ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source (program : P.v2_program) :
     Compile.compile_outcome =
@@ -909,7 +912,7 @@ let compile_typed ?bounds ?config
           ];
       }
   | Ok legs ->
-      compile_legs ?bounds ?config ~records:(Some program.P.records) ~filename
+      compile_legs ?bounds ?requested_optimization ?config ~records:(Some program.P.records) ~filename
         ~output_file ~source ~purpose ~accept_span ~purpose_span ~program_span
         legs
 

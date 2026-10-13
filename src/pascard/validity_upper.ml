@@ -534,7 +534,7 @@ let build_body (b : Vp.builder) ~(program : P.v2_program) :
 (** Compile the fence route: placement + purpose + datum-index checks, then
     CPS assembly, the S-02 purpose gate, and [compile_from_cps] under the
     canonical residual mode. Mirrors [Value_predicates.compile_program]. *)
-let compile_program ?config
+let compile_program_with ?requested_optimization ?config
     ~(purpose : Cabol_kernel.Script_context.purpose option)
     ~(filename : string) ?output_file ~source (program : P.v2_program) :
     B.Compile.compile_outcome =
@@ -617,10 +617,13 @@ let compile_program ?config
                   };
             }
           in
-          B.Compile.compile_from_cps config input)
+          B.Compile.compile_from_cps ?requested_optimization config input)
   | purpose, placement, datum -> error_outcome (purpose @ placement @ datum)
 
 (** Check admission without building artifacts. *)
+let compile_program ?config ~purpose ~filename ?output_file ~source __p1 =
+  compile_program_with ?config ~purpose ~filename ?output_file ~source __p1
+
 let check_program ~(purpose : Cabol_kernel.Script_context.purpose option)
     ~(filename : string) ?output_file ~source (program : P.v2_program) :
     B.Diagnostic.t list =

@@ -15,3 +15,11 @@ val compile :
   deadline:(string * int) option ->
   unit ->
   Cabol_backend.Compile.compile_outcome
+
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  beneficiary:(string * int) option ->
+  deadline:(string * int) option ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome

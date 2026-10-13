@@ -1778,7 +1778,7 @@ let build_body b ~(program : P.v2_program) :
     then CPS assembly, the S-02 purpose gate, and [compile_from_cps]
     under the canonical residual mode. The source map derives from the
     per-leg [TLocated] spans (the backend's derived-locations path). *)
-let compile_program ?config
+let compile_program_with ?requested_optimization ?config
     ~(purpose : Cabol_kernel.Script_context.purpose option)
     ~(filename : string) ?output_file ~source (program : P.v2_program) :
     B.Compile.compile_outcome =
@@ -1857,11 +1857,14 @@ let compile_program ?config
                   };
             }
           in
-          B.Compile.compile_from_cps config input)
+          B.Compile.compile_from_cps ?requested_optimization config input)
   | purpose, placement, datum ->
       error_outcome (purpose @ placement @ datum)
 
 (** Check admission without building artifacts. *)
+let compile_program ?config ~purpose ~filename ?output_file ~source __p1 =
+  compile_program_with ?config ~purpose ~filename ?output_file ~source __p1
+
 let check_program ~(purpose : Cabol_kernel.Script_context.purpose option)
     ~(filename : string) ?output_file ~source (program : P.v2_program) :
     B.Diagnostic.t list =

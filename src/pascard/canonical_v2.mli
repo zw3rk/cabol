@@ -21,6 +21,17 @@ val compile_typed :
   Pascore.v2_program ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_typed] with an explicit optimization request for this call. *)
+val compile_typed_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?filename:string ->
+  ?output_file:string ->
+  source:string ->
+  Pascore.v2_program ->
+  Cabol_backend.Compile.compile_outcome
+
 val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
@@ -29,7 +40,26 @@ val compile_source :
   string ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_source] with an explicit optimization request for this call. *)
+val compile_source_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?filename:string ->
+  ?output_file:string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
 val compile_file :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  ?output_file:string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_file] with an explicit optimization request for this call. *)
+val compile_file_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?output_file:string ->

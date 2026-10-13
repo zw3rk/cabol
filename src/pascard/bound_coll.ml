@@ -311,7 +311,7 @@ let to_list_walk_sum_cps ?(name = "PasCard-list-walk-sum")
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
-let compile_list_walk_sum ?config ?(name = "PasCard-list-walk-sum")
+let compile_list_walk_sum_with ?requested_optimization ?config ?(name = "PasCard-list-walk-sum")
     ~threshold (c : t) : Cabol_backend.Compile.compile_outcome =
   let config =
     Option.value config
@@ -337,7 +337,7 @@ let compile_list_walk_sum ?config ?(name = "PasCard-list-walk-sum")
       source_map_locs = None;
     }
   in
-  Cabol_backend.Compile.compile_from_cps config input
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
 
 (** PASC-4 recursive rung — Tier-12 X6 / P1: Z-combinator list fold (NOT N≤8).
 
@@ -359,6 +359,9 @@ let compile_list_walk_sum ?config ?(name = "PasCard-list-walk-sum")
     VARYING] to it (see {!bounded_collections_full_bar_note}). It is the
     recursive fold residual for X6 — a documented cap, not full surface
     recursion. *)
+let compile_list_walk_sum ?config ?name ~threshold __p1 =
+  compile_list_walk_sum_with ?config ?name ~threshold __p1
+
 let to_recursive_sum_cps ?(name = "PasCard-recursive-sum")
     ?(reject_message = "recursive-sum: below threshold") ~(threshold : int)
     (c : t) : Cabol_cps.Cps_ast.program =
@@ -464,7 +467,7 @@ let to_recursive_sum_cps ?(name = "PasCard-recursive-sum")
 (** Compile the recursive Z-combinator sum residual ([to_recursive_sum_cps]),
     stamped [language_id = "pascard"]. No N≤8 guard — the fold is recursive,
     not unrolled (Tier-12 X6 / P1). *)
-let compile_recursive_sum ?config ?(name = "PasCard-recursive-sum")
+let compile_recursive_sum_with ?requested_optimization ?config ?(name = "PasCard-recursive-sum")
     ?reject_message ~threshold (c : t) : Cabol_backend.Compile.compile_outcome
     =
   let config =
@@ -493,4 +496,7 @@ let compile_recursive_sum ?config ?(name = "PasCard-recursive-sum")
       source_map_locs = None;
     }
   in
-  Cabol_backend.Compile.compile_from_cps config input
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
+let compile_recursive_sum ?config ?name ?reject_message ~threshold __p1 =
+  compile_recursive_sum_with ?config ?name ?reject_message ~threshold __p1
+
