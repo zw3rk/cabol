@@ -418,8 +418,9 @@ let test_backend_binder_law_refuses_wrong_name _ =
 (* 4b. Ruling of 2026-10-13: a sidecar value that does not fit the
    declared PARAMETER type is BE-PARAM-TYPE, located in the sidecar, no
    artifact. Fit rules: PaymentKeyHash is a byte string of exactly 28
-   bytes; PosixTime, Lovelace and Integer are integers; ByteString and
-   TxId are byte strings. *)
+   bytes; TxId is a byte string of exactly 32 bytes; PosixTime, Lovelace and
+   Integer are integers; ByteString is a byte string of any length.
+   (The datum decode itself has no length check.) *)
 
 (* Every supported PARAMETER type in one source; the extra parameters are
    declared and bound but unused by the legs. *)
@@ -448,6 +449,7 @@ let source_all_types =
 
 let hex_bytes3 = "43010203" (* B, 3 bytes *)
 let hex_bytes32 = "5820" ^ String.make 64 'a' (* B, 32 bytes *)
+let hex_bytes31 = "581f" ^ String.make 62 'a' (* B, 31 bytes *)
 
 let all_types_entries ?(owner = hex_owner_k1) ?(floor = hex_floor_1000)
     ?(cash = hex_floor_1000) ?(count = hex_floor_1000) ?(blob = hex_bytes3)
@@ -523,8 +525,14 @@ let test_param_type_bytes_like_given_integer _ =
     (all_types_entries ~blob:hex_floor_1000 ());
   assert_type_refusal
     ~message:
-      "parameter 'Tx' is declared TxId, but the sidecar value is an integer"
-    (all_types_entries ~tx:hex_floor_1000 ())
+      "parameter 'Tx' is declared TxId (32 bytes), but the sidecar value is \
+       an integer"
+    (all_types_entries ~tx:hex_floor_1000 ());
+  assert_type_refusal
+    ~message:
+      "parameter 'Tx' is declared TxId (32 bytes), but the sidecar value is \
+       a byte string of 31 bytes"
+    (all_types_entries ~tx:hex_bytes31 ())
 
 let test_param_type_other_data_kinds_described _ =
   assert_type_refusal

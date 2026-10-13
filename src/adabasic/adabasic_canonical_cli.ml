@@ -236,8 +236,9 @@ let read_sidecar_text path =
 (* Fit rules per PARAMETER type: the shapes the CONTEXT route's entry
    decode takes (basic_context_residual.ml [datum_element]): the
    integer-like types (Integer, PosixTime, Lovelace) are integer Data;
-   ByteString and TxId are byte-string Data (the decode has no length
-   check); PaymentKeyHash is a byte string of exactly 28 bytes. Other
+   ByteString is byte-string Data of any length; PaymentKeyHash is a
+   byte string of exactly 28 bytes and TxId one of exactly 32 bytes (the
+   decode itself has no length check). Other
    types are refused by the lowering, so they stay unchecked here. *)
 let param_expectations (bindings : Core.binding list) =
   List.map
@@ -245,8 +246,8 @@ let param_expectations (bindings : Core.binding list) =
       let shape =
         match b.typ with
         | Core.PaymentKeyHash -> Cabol_backend.Apply_params.Bytes_data (Some 28)
-        | Core.ByteString | Core.TxId ->
-            Cabol_backend.Apply_params.Bytes_data None
+        | Core.TxId -> Cabol_backend.Apply_params.Bytes_data (Some 32)
+        | Core.ByteString -> Cabol_backend.Apply_params.Bytes_data None
         | Core.Integer | Core.PosixTime | Core.Lovelace ->
             Cabol_backend.Apply_params.Integer_data
         | _ -> Cabol_backend.Apply_params.Any_data
@@ -254,6 +255,7 @@ let param_expectations (bindings : Core.binding list) =
       let label =
         match b.typ with
         | Core.PaymentKeyHash -> "is declared PaymentKeyHash (28 bytes)"
+        | Core.TxId -> "is declared TxId (32 bytes)"
         | t -> "is declared " ^ Core.typ_name t
       in
       { Cabol_backend.Apply_params.pe_name = b.declared_name;

@@ -327,8 +327,8 @@ the parameter, and no artifact is written. One backend function,
 location. Name, arity and sidecar-format errors still come first.
 
 - **AdaBasic** (`PARAMETER Name AS Type`). `PaymentKeyHash` is a byte string of
-  28 bytes. `PosixTime`, `Lovelace` and `Integer` are integers. `ByteString`
-  and `TxId` are byte strings of any length. Other types are refused by the
+  28 bytes. `TxId` is a byte string of 32 bytes. `PosixTime`, `Lovelace` and
+  `Integer` are integers. `ByteString` is a byte string of any length. Other types are refused by the
   lowering and are not checked here.
 - **Karda** and **CardaLog.** Every parameter is read as an integer, so the
   value must be an integer. Karda checks it where the sidecar is bound. CardaLog
