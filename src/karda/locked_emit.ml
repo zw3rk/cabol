@@ -489,20 +489,10 @@ let rec emit_expr ~(path : string) ~(env : lenv)
               scalar_membership ~needle:(C.TVar nd) ~lst
                 ~k_found:(fun found -> k found)))
   | LInVec (needles, list_side) ->
-      (* The needle consults the SAME repr law as the list side (round-2
-         ITEM11): a name bound over the tx`signatories view carries RList
-         — its variable already holds the untagged list — and a datum list
-         field carries RData and untags once here.  emit_as_list is the
-         proven NF1 helper for exactly this decode-at-the-use decision;
-         routing the repr-blind emit_as_data here made the fold re-untag
-         an already-untagged list (the third unListData, a CEK error on
-         every context while check reports ok). *)
-      emit_as_list ~path ~env ~txinfo ~own_policy needles
-        ~k:(fun nd ->
-          emit_as_list ~path ~env ~txinfo ~own_policy list_side
-            ~k:(fun lst ->
-              vector_membership_fold ~sum:true ~needle_list:nd
-                ~signatories:lst ~k_out:k))
+      (* A bare membership vector is not a reduction: it keeps the count
+         fold.  [&/] and [+/] pass their own [sum] from [emit_reduce]. *)
+      emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum:true
+        needles list_side ~k
   | LSumVec operand ->
       emit_reduce ~path ~env ~txinfo ~own_policy ~sum:true operand ~k
   | LAllVec operand ->
@@ -689,15 +679,38 @@ and emit_as_list ~(path : string) ~(env : lenv)
           prim_k C.PUnListData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"
 
+(** List-left membership, fused.  [sum:true] is the [+/] count, and it is
+    also what a bare, unreduced vector lowers to.  [sum:false] is the [&/]
+    all-hold (the empty vector vacuously holds).  The needle consults the
+    SAME repr law as the list side (round-2 ITEM11): a name bound over the
+    tx`signatories view carries RList — its variable already holds the
+    untagged list — and a datum list field carries RData and untags once
+    here.  emit_as_list is the proven NF1 helper for exactly this
+    decode-at-the-use decision; routing the repr-blind emit_as_data here
+    made the fold re-untag an already-untagged list (the third unListData,
+    a CEK error on every context while check reports ok). *)
+and emit_membership_vector ~(path : string) ~(env : lenv)
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
+    (needles : lexpr) (list_side : lexpr) ~(k : C.var -> C.term) : C.term =
+  emit_as_list ~path ~env ~txinfo ~own_policy needles
+    ~k:(fun nd ->
+      emit_as_list ~path ~env ~txinfo ~own_policy list_side
+        ~k:(fun lst ->
+          vector_membership_fold ~sum ~needle_list:nd
+            ~signatories:lst ~k_out:k))
+
 (** The reduce lowering: over a membership vector it is the fused count /
-    all-match fold; over an unknown-width list operand it is the integer
-    walk ([+/] sums, [&/] tests all-nonzero) — the null check lives inside
-    the walker body (the fold_list discipline). *)
+    all-match fold (the reduction's own [sum], not the bare vector's
+    count); over an unknown-width list operand it is the integer walk
+    ([+/] sums, [&/] tests all-nonzero) — the null check lives inside the
+    walker body (the fold_list discipline). *)
 and emit_reduce ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
     (operand : lexpr) ~(k : C.var -> C.term) : C.term =
   match operand with
-  | LInVec _ -> emit_expr ~path ~env ~txinfo ~own_policy operand ~k
+  | LInVec (needles, list_side) ->
+      emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum
+        needles list_side ~k
   | (LName _ | LNominalField _) ->
       emit_as_list ~path ~env ~txinfo ~own_policy operand
         ~k:(fun lst ->

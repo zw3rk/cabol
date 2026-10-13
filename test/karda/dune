@@ -557,3 +557,14 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; &/ over a membership vector is the all-hold fold; +/ stays the count.
+(test
+ (name test_karda_reduce_membership)
+ (modules test_karda_reduce_membership)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
