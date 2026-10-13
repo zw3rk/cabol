@@ -244,6 +244,7 @@ type, function, predicate, or variable because of its spelling.</p></div>
 <h3 id="fc01-cabol">CABOL <span class="tag">LOCKED</span></h3>
 <pre><code>       IDENTIFICATION DIVISION.
        CONTRACT-ID. FAMILY-VESTING-CLAIM.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -275,7 +276,7 @@ type, function, predicate, or variable because of its spelling.</p></div>
           02 REDEEMER          USAGE DATA.
 
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
@@ -527,7 +528,7 @@ fixed or free source formats.</p>
           02 REDEEMER          USAGE DATA.
 
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
@@ -581,12 +582,12 @@ fixed or free source formats.</p>
   A generic data-description <code>ON INVALID</code> phrase does not exist in standard
   COBOL. Standard failure phrases attach to specific operations, such as
   <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=operations-coding-invalid-key-phrases">INVALID KEY</a>. CABOL must not borrow that spelling for entry decoding.</p>
-  <p><code>TAG 1</code> on <code>SPENDING-INFO</code> is the one purpose declaration.
+  <p><code>TAG SPENDING</code> on <code>SPENDING-INFO</code> and the <code>SCRIPT-PURPOSE</code> paragraph state the one purpose.
   <code>OPTIONAL</code> on <code>VESTING-DATUM</code> accepts exactly
   <code>Nothing = Constr 1 []</code> or <code>Just = Constr 0 [payload]</code>. The
   payload must then match <code>VESTING-DATUM TAG 0</code>. The compiler does not infer
   any of these facts from data names. Renaming an item does not change the wire contract.
-  <code>SCRIPT-PURPOSE</code> cannot accompany this linkage description.</p>
+  <code>SCRIPT-PURPOSE. SPENDING.</code> accompanies this linkage description.</p>
   <p><code>OPTIONAL</code> is an independent CABOL data clause; it does not replace
   <code>USAGE</code> or <code>TAG</code>. CABOL extends the familiar IBM
   <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=expressions-omitted-argument-condition">OMITTED condition</a> from optional procedure arguments to an OPTIONAL

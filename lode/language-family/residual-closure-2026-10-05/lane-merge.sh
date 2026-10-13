@@ -177,7 +177,7 @@ import hashlib, sys, pathlib
 root = pathlib.Path(sys.argv[1])
 expected = {
  "abas":   "964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9",
- "cabol":  "e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c",
+ "cabol":  "8d249a7e6ba3f89254539fdb643c9450851fdf458ae34a1efb48cd357ce84af5",
  "clog":   "a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5",
  "karda":  "ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153",
  "pascard":"3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196",

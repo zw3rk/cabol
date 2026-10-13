@@ -344,11 +344,6 @@ let test_context_no_paragraph_rejected _ =
   let program = parse_ok ~label:"no-para" context_no_paragraph_src in
   assert_has_code ~label:"no-para" program "PURP001"
 
-let test_locked_fixture_parse_but_not_compile _ =
-  (* parse accepts (no paragraph, numeric tag); validation refuses. *)
-  let program = parse_ok ~label:"locked" (locked_fc01_src ()) in
-  assert_has_code ~label:"locked" program "PURP001"
-
 let test_numeric_tag_refused _ =
   let program = parse_ok ~label:"numeric-tag" numeric_tag_src in
   assert_has_code ~label:"numeric-tag" program "PURP002";
@@ -418,6 +413,29 @@ let test_fc01_purpose_matrix _ =
       | _ -> assert_reject ~label artifact data)
     known_purposes;
   assert_reject ~label:"fc01 malformed script info" artifact (malformed_ctx base)
+
+let test_locked_fixture_parse_and_compile _ =
+  (* The locked fixture now carries the SCRIPT-PURPOSE paragraph and
+     TAG SPENDING: parse, validation and compile accept it, and its
+     verdicts are the fixture's (see [test_fc01_purpose_matrix]). *)
+  let source = locked_fc01_src () in
+  let program = parse_ok ~label:"locked" source in
+  assert_valid ~label:"locked" program;
+  let artifact = compile_cli ~label:"locked" source in
+  assert_accept ~label:"locked signed+in-window" artifact (fc01_accept_ctx ());
+  assert_reject ~label:"locked unsigned" artifact (fc01_unsigned_ctx ());
+  assert_reject ~label:"locked early" artifact (fc01_early_ctx ());
+  let base = fc01_accept_ctx () in
+  List.iter
+    (fun purpose ->
+      let label = "locked " ^ purpose_label purpose in
+      let data = context_of_purpose base purpose in
+      match purpose with
+      | Purpose.Spending -> assert_accept ~label artifact data
+      | _ -> assert_reject ~label artifact data)
+    known_purposes;
+  assert_reject ~label:"locked malformed script info" artifact
+    (malformed_ctx base)
 
 let test_fc01_matches_ref _ =
   let copy = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
@@ -1309,7 +1327,7 @@ let suite =
   "EP-CABOL purpose"
   >::: [ "r1-shape-valid" >:: test_r1_shape_valid;
          "context-no-paragraph-rejected" >:: test_context_no_paragraph_rejected;
-         "locked-parse-not-compile" >:: test_locked_fixture_parse_but_not_compile;
+         "locked-parse-and-compile" >:: test_locked_fixture_parse_and_compile;
          "numeric-tag-refused" >:: test_numeric_tag_refused;
          "mismatch-tag-refused" >:: test_mismatch_tag_refused;
          "bad-using-refused" >:: test_bad_using_refused;
