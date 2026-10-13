@@ -46,8 +46,17 @@ let prepare_checked checked =
   | Error errors -> Error errors
   | Ok prepared ->
       let abi=Yojson.Safe.from_string prepared.abi_text in
+      let original_names = List.map (fun (d:Checked_input.declaration) ->
+        Checked_input.compact_name d.name) (Checked_input.contract checked).declarations in
+      let captures = List.filter (fun (d:Midnight_ir.declaration) ->
+        d.storage=Midnight_ir.Working && not(List.mem d.compact_name original_names)) prepared.ir.declarations in
+      let lowering = if captures=[] then [] else ["frontendLowering",`Assoc [
+        "syntheticLocals",`List(List.map(fun(d:Midnight_ir.declaration)->`Assoc[
+          "compactName",`String d.compact_name;"synthetic",`Bool true;
+          "kind",`String "boolean-ledger-snapshot";
+          "sourceSpan",Midnight_ir.loc_to_yojson d.loc]) captures)]] in
       let abi=match abi with `Assoc fields ->
-        `Assoc(("frontendProvenance",Checked_input.provenance checked)::fields)
+        `Assoc(("frontendProvenance",Checked_input.provenance checked)::lowering @ fields)
         | _ -> assert false in
       Ok {prepared with abi_text=Yojson.Safe.pretty_to_string abi ^ "\n"}
 

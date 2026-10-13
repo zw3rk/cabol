@@ -40,6 +40,8 @@ let () =
     "or",replace "IF ACCEPTING EQUAL PROPOSED" "IF ACCEPTING OR PROPOSED" source;
     "literal-false",replace "IF ACCEPTING EQUAL PROPOSED" "IF ACCEPTING EQUAL FALSE" source;
     "literal-true",replace "IF ACCEPTING EQUAL PROPOSED" "IF ACCEPTING EQUAL TRUE" source;
+    "repeated",replace "IF ACCEPTING EQUAL PROPOSED" "IF NOT ACCEPTING AND (PROPOSED OR ACCEPTING)" source;
+    "repeated-twice",alternate_body "    IF NOT (ACCEPTING AND ACCEPTING)\n        REJECT-TRANSACTION BECAUSE \"STATE IS UNCHANGED\" CODE \"BOOL-UNCHANGED\"\n    END-IF.\n    IF NOT (ACCEPTING AND ACCEPTING)\n        REJECT-TRANSACTION BECAUSE \"STATE IS UNCHANGED\" CODE \"BOOL-UNCHANGED\"\n    END-IF.\n    MOVE PROPOSED TO ACCEPTING WITH DISCLOSURE.\n    EXIT-CIRCUIT.\nEND CONTRACT BOOLEAN-LEDGER-TRANSITION.\n";
     "reject-first",alternate_body(guarded_body ~reject_first:true);
     "reject-last",alternate_body(guarded_body ~reject_first:false)] in
   let rows=List.concat_map(fun (kind,variant)->List.map(fun initial->

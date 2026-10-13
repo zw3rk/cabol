@@ -1144,11 +1144,13 @@ let dup_emitted_row ctx ~stale subst subst_stale dup_counter steps result
   match single_wire expr_row.output_wires instr_id with
   | Result.Error problem -> result := Result.Error problem
   | Ok orig -> (
-      let count =
-        Option.value (Hashtbl.find_opt dup_counter instr_id) ~default:0 + 1
-      in
+      let rec unused count =
+        let candidate = Printf.sprintf "%s_dup_%d" orig count in
+        if Hashtbl.mem ctx.wires candidate then unused (count+1)
+        else count,candidate in
+      let count,fresh = unused
+        (Option.value (Hashtbl.find_opt dup_counter instr_id) ~default:0 + 1) in
       Hashtbl.replace dup_counter instr_id count;
-      let fresh = Printf.sprintf "%s#%d" orig count in
       Hashtbl.add subst orig fresh;
       if stale then Hashtbl.add subst_stale orig fresh;
       (match Hashtbl.find_opt ctx.wires orig with

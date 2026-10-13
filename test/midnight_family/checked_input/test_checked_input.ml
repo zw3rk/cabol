@@ -91,8 +91,40 @@ let test_paths _ =
   | Error errors -> assert_bool "Native refusal is an explicit source diagnostic"
       (List.exists(fun(d:C.diagnostic)->d.code="MIDNIGHT-SOURCE-UNSUPPORTED")errors))
 
+let test_snapshot _ =
+  let repeated = C.And(current,current,span) in
+  let require = C.Require{condition=repeated;code="LIVE";message="live state";span} in
+  let local : C.declaration = {id=id 3;name="CABOL-BOOL-SNAPSHOT-4";
+    value_type=C.Boolean;storage=C.Local;initial_value=Some true;span} in
+  let input={reference with declarations=reference.declarations@[local];
+    entries=[{entry with effects=[require;require;write;C.Return_unit span]}]} in
+  let prepared=prepare input in
+  let abi=Yojson.Safe.from_string(S.abi_text prepared) in
+  let captures=Yojson.Safe.Util.(abi |> member "frontendLowering" |> member "syntheticLocals" |> to_list) in
+  assert_equal 2 (List.length captures);
+  List.iter(fun capture->
+    assert_equal (`Bool true) (Yojson.Safe.Util.member "synthetic" capture);
+    assert_bool "capture avoids user native-name collision"
+      (Yojson.Safe.Util.member "compactName" capture <> `String(C.compact_name local.name))) captures;
+  let provenance=Yojson.Safe.Util.(abi |> member "frontendProvenance" |> member "declarations" |> to_list) in
+  assert_equal 3 (List.length provenance);
+  let exec=Cabol_midnight.Exec_ir_emit.to_yojson(S.ir prepared) in
+  let rec reads = function
+    | `Assoc fields -> (if List.assoc_opt "step" fields=Some(`String "query-read") then 1 else 0)
+        + List.fold_left(fun n(_,v)->n+reads v)0 fields
+    | `List rows -> List.fold_left(fun n row->n+reads row)0 rows
+    | _ -> 0 in
+  assert_equal 2 (reads exec);
+  let after_write={input with entries=[{entry with effects=[write;require;C.Return_unit span]}]} in
+  (match S.prepare_checked (checked after_write) with
+   | Ok _ -> assert_failure "post-write read bypassed the native query-order gate"
+   | Error diagnostics -> assert_bool "post-write read retains precise native refusal"
+       (List.exists(fun(d:C.diagnostic)->d.code="MIDNIGHT-SOURCE-UNSUPPORTED"
+         && (try ignore(Str.search_forward(Str.regexp_string "query-order-interleaved")d.message 0);true with Not_found->false))diagnostics))
+
 let ()=run_test_tt_main("checked Midnight boundary" >::: [
   "native service and general Boolean policies" >:: test_boundary;
   "names, IDs, target and types" >:: test_names_ids;
   "argument scope and original location" >:: test_scope_locations;
-  "successful path write bounds and termination" >:: test_paths])
+  "successful path write bounds and termination" >:: test_paths;
+  "fresh ledger captures and name collisions" >:: test_snapshot])
