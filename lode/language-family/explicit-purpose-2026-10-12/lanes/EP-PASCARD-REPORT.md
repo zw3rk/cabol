@@ -673,3 +673,114 @@ reverting; the numbers above are from complete runs (72 suites).
 - The reason the Lower and Pascard CMI digests differ from the lane's
   values is not established beyond "the test failed on the integration
   branch before the merge"; the new values are the measured ones.
+
+## Rulings of 2026-10-13: header order and sidecar types (Claude Sonnet 5.5)
+
+Commits: `f19704427` (header order), `99131c73b` (sidecar types).
+
+### Header order
+
+- Grammar: after `uses`, the `plutus vN;` line and the `params …;` line
+  stand in either order (`ep_parse.ml`, `parse_program_tokens`). The
+  `plutus` line is required, each line stands once, `uses` stays first.
+  A program with no params line is unchanged.
+- Meaning: the compiled UPLC text is equal for both orders (locked
+  fixture, a parameter program with no cast, one with a cast, and the
+  audit form).
+- Dispatch: `Ep_compile.is_locked_surface` and `product_compile.ml` scan
+  tokens and do not read the order. No change was needed.
+- Refusals that remain (located, `PASC-EP-E002`): a second `plutus`
+  line, a second `params` line, `plutus` between two `params` lines,
+  `plutus` before `uses`.
+- A missing `plutus` line is refused in both orders by the canonical-v2
+  owner, not by the new parser: `PASC-P5-E010 2:1 expected params`.
+  That source has no script-argument token, so it never reaches the new
+  compiler, today or before. Output of `pascard-before.exe` and the new
+  exe is the same. The message is not clear; this was not changed
+  because it needs a dispatch change (see "Not done").
+
+### Sidecar types
+
+- Where: `Ep_compile.bind_params`. After `Apply_params.parse_and_bind`
+  succeeds, `param_type_diagnostics` checks each bound value against the
+  `Ep_check.checked_param` type. The seam already returns the bound
+  values (`Backend_config.script_param.sp_data`), so the sidecar is not
+  parsed a second time. `src/backend/` is unchanged. The check runs
+  after the arity and name checks, so those keep their precedence.
+- Rules (the same shapes as the entry decode): `PaymentKeyHash` is a
+  byte-string Data of 28 bytes; `Integer` is an integer Data; `Data` is
+  any value. All bound values are checked, also unread parameters.
+- Diagnostic: `BE-PARAM-TYPE`, origin backend, one per bad parameter.
+  Location: line and column in the sidecar file of the first occurrence
+  of the quoted parameter name (column from 0, as `BE-PARAM-NAME`).
+  Examples:
+  `bad.json:2:11: error: [BE-PARAM-TYPE] parameter 'fee' is declared PaymentKeyHash (28 bytes), but the sidecar value is a byte string of 3 bytes`
+  `bad.json:3:11: error: [BE-PARAM-TYPE] parameter 'deadline' is declared Integer, but the sidecar value is a byte string`.
+  Exit 1, no output file (checked with the CLI).
+- Note: `Apply_params.bind` locates `BE-PARAM-NAME` with the
+  `(index+1)`-th occurrence of the name, so for entry 1 and later it
+  falls back to the `params` key. `BE-PARAM-TYPE` uses the first
+  occurrence and so points at the entry. `BE-PARAM-NAME` was not changed.
+- The curried audit form (no sidecar) is unchanged.
+- A good sidecar compiles to the same bytes as before: the plutus-first
+  escrow program with a 28-byte key and an integer gives byte-identical
+  output from `pascard-before.exe` and the new exe (87,931 bytes), and
+  the params-first spelling gives the same file.
+
+### Converted tests (`test/pascard/test_ep_locked_params.ml`)
+
+- Refusal row "params before plutus (the retired state-machine header
+  order)": old assertion `PASC-EP-E002` at 3:1. Replaced by: params first
+  with no plutus line (`PASC-P5-E010` 2:1); params first with a second
+  plutus line (`PASC-EP-E002` 5:1); plutus first with a second params
+  line (`PASC-EP-E002` 5:1); plutus between two params lines
+  (`PASC-EP-E002` 5:1); plutus before uses (`PASC-EP-E002` 3:1). The
+  "bare item before the context parameter" row (4:13) does not depend on
+  the order and is unchanged.
+- "malformed sidecar values fail closed": old assertion: the program
+  still compiles and the artifact rejects at run time. New: compile
+  gives one `BE-PARAM-TYPE` error that names the parameter and is located
+  in the sidecar, with no artifact. Cases: integer, 3, 27 and 29 bytes,
+  constructor for the key; byte string, constructor, list for Integer.
+- New: "params-first header compiles to the same bytes"; "BE-PARAM-TYPE
+  messages" (both example texts, exact); "a Data parameter accepts every
+  kind" (integer, 3-byte and 28-byte byte string, constructor, list, map).
+- `test/pascard/dune`: the test stanza gets the fixture as a dep and
+  `PASCARD_WORKSPACE_ROOT`. No other test changed.
+
+### Checks
+
+- Row check: `same=277 differ=0 of 277`.
+- Locked fixture: 177,547 bytes, sha256 `497e9ed8045c6f5c…`.
+- PasCard lane: 72 suites, 70 OK, 2 FAILED (`flagship-envelope:5`,
+  `threshold-v2:15`, as before), 1,259 tests (1,252 before, 7 added).
+- Full gate: `dune build -j 1` exit 0, no error. `dune test -j 1 --force`
+  failing signatures equal the baseline set (13: `a4g-fc05-residual:12`,
+  `constant provenance:6`/`:7`, `CPS producer seams:0`/`:1`/`:10`-`:13`,
+  `flagship-envelope:5`, `lsp_compile_helper:5`,
+  `test_blaster_theorem_keywords:2`, `threshold-v2:15`), plus the
+  printed diagnostic line. No new signature.
+- Build note: after an `ep_*.ml` change the exe `pascard_main` and the
+  tests `test_ep_locked_units`, `test_ep_locked_m4` fail to link with
+  "inconsistent assumptions over interface" (stale `.cmx`). A source
+  touch forced a recompile; the touches were reverted afterwards and
+  the final build is clean.
+
+### AdaBasic (measured, not changed)
+
+`adabasic compile` of the `test_r4p1a_params.ml` program with
+`PARAMETER Owner AS PaymentKeyHash` and `--params`: a 28-byte key, a
+3-byte key (`43616263`), and an integer (`1a0000002a`) for `Owner` all
+exit 0, write the artifact and print no diagnostic. A byte string for
+`Floor AS PosixTime` also compiles with no diagnostic. AdaBasic has no
+sidecar type check.
+
+### Not done
+
+- The missing-`plutus` refusal text (`expected params`, from the
+  canonical-v2 owner) is unchanged; a clear message needs a dispatch
+  change (route a source with `uses` and a `params` line to the new
+  parser).
+- AdaBasic has no type check for sidecar values (above).
+- `Apply_params.bind` locates `BE-PARAM-NAME` at the `params` key for
+  entries after the first (see above); not changed.
