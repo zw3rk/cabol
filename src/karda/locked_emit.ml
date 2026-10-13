@@ -489,20 +489,10 @@ let rec emit_expr ~(path : string) ~(env : lenv)
               scalar_membership ~needle:(C.TVar nd) ~lst
                 ~k_found:(fun found -> k found)))
   | LInVec (needles, list_side) ->
-      (* The needle consults the SAME repr law as the list side (round-2
-         ITEM11): a name bound over the tx`signatories view carries RList
-         — its variable already holds the untagged list — and a datum list
-         field carries RData and untags once here.  emit_as_list is the
-         proven NF1 helper for exactly this decode-at-the-use decision;
-         routing the repr-blind emit_as_data here made the fold re-untag
-         an already-untagged list (the third unListData, a CEK error on
-         every context while check reports ok). *)
-      emit_as_list ~path ~env ~txinfo ~own_policy needles
-        ~k:(fun nd ->
-          emit_as_list ~path ~env ~txinfo ~own_policy list_side
-            ~k:(fun lst ->
-              vector_membership_fold ~sum:true ~needle_list:nd
-                ~signatories:lst ~k_out:k))
+      (* A bare membership vector is not a reduction: it keeps the count
+         fold.  [&/] and [+/] pass their own [sum] from [emit_reduce]. *)
+      emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum:true
+        needles list_side ~k
   | LSumVec operand ->
       emit_reduce ~path ~env ~txinfo ~own_policy ~sum:true operand ~k
   | LAllVec operand ->
@@ -772,15 +762,38 @@ and emit_as_list ~(path : string) ~(env : lenv)
           prim_k C.PUnListData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"
 
+(** List-left membership, fused.  [sum:true] is the [+/] count, and it is
+    also what a bare, unreduced vector lowers to.  [sum:false] is the [&/]
+    all-hold (the empty vector vacuously holds).  The needle consults the
+    SAME repr law as the list side (round-2 ITEM11): a name bound over the
+    tx`signatories view carries RList — its variable already holds the
+    untagged list — and a datum list field carries RData and untags once
+    here.  emit_as_list is the proven NF1 helper for exactly this
+    decode-at-the-use decision; routing the repr-blind emit_as_data here
+    made the fold re-untag an already-untagged list (the third unListData,
+    a CEK error on every context while check reports ok). *)
+and emit_membership_vector ~(path : string) ~(env : lenv)
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
+    (needles : lexpr) (list_side : lexpr) ~(k : C.var -> C.term) : C.term =
+  emit_as_list ~path ~env ~txinfo ~own_policy needles
+    ~k:(fun nd ->
+      emit_as_list ~path ~env ~txinfo ~own_policy list_side
+        ~k:(fun lst ->
+          vector_membership_fold ~sum ~needle_list:nd
+            ~signatories:lst ~k_out:k))
+
 (** The reduce lowering: over a membership vector it is the fused count /
-    all-match fold; over an unknown-width list operand it is the integer
-    walk ([+/] sums, [&/] tests all-nonzero) — the null check lives inside
-    the walker body (the fold_list discipline). *)
+    all-match fold (the reduction's own [sum], not the bare vector's
+    count); over an unknown-width list operand it is the integer walk
+    ([+/] sums, [&/] tests all-nonzero) — the null check lives inside the
+    walker body (the fold_list discipline). *)
 and emit_reduce ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
     (operand : lexpr) ~(k : C.var -> C.term) : C.term =
   match operand with
-  | LInVec _ -> emit_expr ~path ~env ~txinfo ~own_policy operand ~k
+  | LInVec (needles, list_side) ->
+      emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum
+        needles list_side ~k
   | (LName _ | LNominalField _) ->
       emit_as_list ~path ~env ~txinfo ~own_policy operand
         ~k:(fun lst ->
@@ -799,26 +812,29 @@ and emit_reduce ~(path : string) ~(env : lenv)
           let r_new = H.fresh_var "lk_red_acc1" in
           let k_r_add = H.fresh_cont "lk_red_k_add" in
           let start = if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true) in
+          (* The head of [r_lst] is bound before either arm reads it.
+             [PUnIData] fails the CEK on a non-integer element. *)
           let step =
-            if sum then
-              H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
-                (C.TLetCont (k_r_add, [ r_new ],
-                    H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                      (C.TApp (C.TVar r_self,
-                         [ C.TVar r_tail; C.TVar r_new ])),
-                    C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
-            else
-              H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
-                (H.bind_primop
-                   C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
-                   (C.TIf (C.TVar r_zero,
-                      H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                        (bool_const_term false ~k:(fun f ->
-                             C.TApp (C.TVar r_self,
-                               [ C.TVar r_tail; C.TVar f ]))),
-                      H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                        (C.TApp (C.TVar r_self,
-                           [ C.TVar r_tail; C.TVar r_acc ])))))
+            H.bind_primop C.PHeadList [ C.TVar r_lst ] r_head
+              (if sum then
+                 H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+                   (C.TLetCont (k_r_add, [ r_new ],
+                       H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                         (C.TApp (C.TVar r_self,
+                            [ C.TVar r_tail; C.TVar r_new ])),
+                       C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
+               else
+                 H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+                   (H.bind_primop
+                      C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
+                      (C.TIf (C.TVar r_zero,
+                         H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                           (bool_const_term false ~k:(fun f ->
+                                C.TApp (C.TVar r_self,
+                                  [ C.TVar r_tail; C.TVar f ]))),
+                         H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                           (C.TApp (C.TVar r_self,
+                              [ C.TVar r_tail; C.TVar r_acc ]))))))
           in
           let walker_body =
             C.TLetCont (k_r_empty, [ r_empty ],
