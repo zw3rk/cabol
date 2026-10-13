@@ -971,3 +971,16 @@ identity in `lode/language-family/m10/WO-GEN8.5-PROGRAMME.md`). They fail
 the same way on the base. They test the ZCode and GLM lane tooling, which
 is not in use since 2026-10-13. Decide: repair, or retire the tests with the
 tooling.
+
+### DEBT-RC-SOURCE-MAPS-LOCKED: source maps of the locked routes do not locate source lines
+
+Found by the reviewer of the optimization-flag change (2026-10-13), present
+with the base compilers and at every optimization level: the source map of
+the Karda locked fixture carries original positions that do not exist in
+the source, and the source map of the PasCard locked fixture has only one
+anchor at the program header. The maps are consistent with the emitted
+UPLC text (the backend validates that), so they do not break a build; they
+do not help a reader either. The project rule asks for a source map that
+is consistent with the generated code and for precise locations. Details:
+`lode/critical-review/cost-autoresearch/optflag/REVIEW.md` on the branch
+`family/cost-optflag` (section "Inherited observations").
