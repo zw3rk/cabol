@@ -271,15 +271,15 @@ coverage row changed state.
 Backlog found during RC is in `lode/DEBT.md`, section "Residual-closure
 takeover: findings of 2026-10-13".
 
-## Final gate — OPEN (head and one test run pending)
+## Final gate — CLOSED 2026-10-13
 
 | Item | Record |
 |------|--------|
 | Explicit-purpose follow-up batches | Landed on the integration branch 2026-10-13 with the user's word (register commit `13d63031e`): PasCard header-order and sidecar-type rulings; sidecar value type rule `BE-PARAM-TYPE` (AdaBasic, Karda, CardaLog, `Apply_params.check_types`); amendments to KRD-29, PAS-26, ABA-35, CLG-28 |
-| 775-row boundary sweep | `route_sweep.py` at `b6ba44a38`: 775 HOLD, 0 IMPROVE, 0 REGRESS (155 per language). Result file `sweep-final.jsonl` (committed by the controller; not present at the head this ledger was written on) |
-| Gap census re-run | 8,472 bullets in 155 units (stage 0 7,882 in 154; R1 exit 7,972). Per language: adabasic 1,508, cabol 1,500, cardalog 1,854, karda 1,877, pascard 1,733. File `census-final.json` (same note). The census rose in every class; the goal expected a drop. Reading of the controller: the script counts all bullets under unit notes, including the census and posture sections the R4 lanes appended and the new unit, so it measures the size of the recorded notes, not capability |
+| 775-row boundary sweep | `route_sweep.py` at `b6ba44a38`: 775 HOLD, 0 IMPROVE, 0 REGRESS (155 per language). Result file `sweep-final.jsonl` |
+| Gap census re-run | 8,472 bullets in 155 units (stage 0 7,882 in 154; R1 exit 7,972). Per language: adabasic 1,508, cabol 1,500, cardalog 1,854, karda 1,877, pascard 1,733. File `census-final.json`. The census rose in every class; the goal expected a drop. Reading of the controller: the script counts all bullets under unit notes, including the census and posture sections the R4 lanes appended and the new unit, so it measures the size of the recorded notes, not capability |
 | Fixture pins | 5 of 5 match the pins in `lane-merge.sh`; the cabol pin is the one changed by `612f1c1e0` |
 | Full forced test run | candidate merge `0c74910ab` (batches on `73214fc97`): 438 suites, 8,416 tests, 14 failing signatures, all in the base record |
 
-- PENDING(controller): final full forced run on the head at close
-- PENDING(controller): integration head at close
+- Final full forced run on the gated head `39e8afc07` (2026-10-13, `dune build -j 1`, then `dune test -j 1 --force`): the build passes on the first try; 438 suites, 433 OK, 8,416 tests; 13 failing signatures, all in `base-test-failures.txt` (14 entries); no new signature. `reg-c07-lexer-columns:15` is in the record and passes.
+- Gated head: `39e8afc07` (integration branch `integration/corpus-idiomatic-translation-20260917`). The commit that adds this report and the two result files (`sweep-final.jsonl`, `census-final.json`) follows it and changes documents and result files only.

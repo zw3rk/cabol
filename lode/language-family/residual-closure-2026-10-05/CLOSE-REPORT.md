@@ -1,20 +1,17 @@
-# RESIDUAL-CLOSURE 2026-10-05 — close report (final run and head pending)
+# RESIDUAL-CLOSURE 2026-10-05 — close report
 
 Authority: `RESIDUAL-CLOSURE-2026-10-05.goal` §0. Campaign directory:
 `lode/language-family/residual-closure-2026-10-05/`. Period: 2026-10-05
 (goal) → 2026-10-13. Predecessor close report:
 `gap-closure-2026-10-03/CLOSE-REPORT.md`.
 
-PENDING(controller): integration head at close
-
-Two facts are still open: the head hash and the second full forced test run.
-Each is marked in this file.
+Gated head: `39e8afc07` (integration branch `integration/corpus-idiomatic-translation-20260917`). The commit that adds this report and the two result files (`sweep-final.jsonl`, `census-final.json`) follows it and changes documents and result files only.
 
 ## §0 verdict table (goal success definition, item by item)
 
 | # | Criterion | Verdict | Evidence |
 |---|-----------|---------|----------|
-| 1 | The 102 route residuals reach terminal states | **MET** | R1 final (`fc599bb93`): 102 of 102 terminal, 49 `accepted` (route re-run, exit 0), 53 `recorded-gap` with sharpened notes, 0 pending. The ledger today (`coverage.jsonl`) holds 717 `accepted` and 53 `recorded-gap` (karda 37, cardalog 14, pascard 2). A search of the 770 notes finds 0 uses of "honest residual". Recorded instead of shipped: the 53 rows. Karda 37: KARD-E2832 ×17, vector-empty ×14, KARD-E2830 ×2, KARD-E2826 ×4 (per the R1 lane tallies K1 to K4). Cardalog 14: strict-`<` fence and arithmetic-in-comparison classes. Pascard 2. |
+| 1 | The 102 route residuals reach terminal states | **MET** | R1 final (`fc599bb93`): 102 of 102 terminal, 49 `accepted` (route re-run, exit 0), 53 `recorded-gap` with sharpened notes, 0 pending. Before the CU-125 rows the ledger (`coverage.jsonl`) held 717 `accepted` and 53 `recorded-gap`; with them it holds 720 and 55 at close. The 53 are karda 37, cardalog 14, pascard 2. A search of the 770 notes finds 0 uses of "honest residual". Recorded instead of shipped: the 53 rows. Karda 37: KARD-E2832 ×17, vector-empty ×14, KARD-E2830 ×2, KARD-E2826 ×4 (per the R1 lane tallies K1 to K4). Cardalog 14: strict-`<` fence and arithmetic-in-comparison classes. Pascard 2. |
 | 2 | The three lowering gates close | **MET** (one gate recorded, not shipped) | R2 (`5fde2b05d`). cabol `IS [NOT] OMITTED` shipped (`396da1499`). adabasic initialized `DIM` shipped (`422855a66`). cardalog `compile` on locked modules is **recorded with design** (`600a8bcfd`, register CLG-25): `CLOG-LOCKED-ROUTE` still refuses; the joint redesign is written down and not built. |
 | 3 | MINTING, CERTIFYING, VOTING, PROPOSING in every language | **MET** | R3 (`f30d2d7a3`). Minting wave `22291f28b`, governance wave `f30d2d7a3`. Karda: policy leg first (`c665e67e6`), then `mintingValidator` (`85c75fee8`). Postures that are not new surface: cabol governance purposes closed as shipped by evidence only, with no compiler change (XC report); cardalog gets checked-route relations and its `compile` stays `CLOG-LOCKED-ROUTE`. |
 | 4 | The census classes reach terminal states | **MET as ship-or-record** | Parameterization shipped in five languages (P0 to P2). Callbacks closed at recorded posture (P3, `e312a5250`). The six census-class lanes merged (`7c5ddcb9d`, `f38fb6570`, `91fecb22b`, `47440c66d`, `8a40d44ae`, `1f6910765`). Shipped: see the capability delta. Recorded, not shipped: positional I/O everywhere (no language sanctions a new form); map operations, reference inputs, list traversal and byte operations in the languages without a carrier. No census row changed state in R4: every R4 disposition was a note refresh. |
@@ -296,7 +293,7 @@ The `pascard-pc03` pin had been stale since `7c5ddcb9d`; the record hid it,
 because the gate does not check a listed signature. The merge `43b329d4d`
 message reports a different run: `dune test -j 1`, 101 suites, 14 signatures.
 The 438-suite figure comes from the forced run.
-PENDING(controller): final full forced run on the head at close
+Final full forced run on the gated head `39e8afc07` (2026-10-13, `dune build -j 1`, then `dune test -j 1 --force`): the build passes on the first try; 438 suites, 433 OK, 8,416 tests; 13 failing signatures, all in `base-test-failures.txt` (14 entries); no new signature. `reg-c07-lexer-columns:15` is in the record and passes.
 
 **Other incidents.**
 - R1: a merge drain raced a controller commit and made one accidental merge
@@ -324,6 +321,6 @@ PENDING(controller): final full forced run on the head at close
 | R4 P3 posture | 1 | 2026-10-13 | `e312a5250` | `8b9c5fddd` |
 | R4 census classes | 6 | 2026-10-13 (registers `3d3a9956e`) | `3d3a9956e` | `7c5ddcb9d`, `f38fb6570` (ZCode); `91fecb22b`, `47440c66d`, `8a40d44ae`, `1f6910765` (takeover) |
 | RC corpus closure | 2 tools, 1 unit | 2026-10-13 | `b6ba44a38` (last RC commit) | tools `d65e16ae4`, `ce7b594be`; apply `f3af38a33`, `74abda132`, `14841e8f9`; renumbering `2b411b91f`; CU-125 `c3b7b2c00` |
-| Final gate | n/a | open | PENDING(controller): integration head at close | batches `13d63031e`; sweep `sweep-final.jsonl` (775 HOLD); census `census-final.json` (8,472) |
+| Final gate | n/a | 2026-10-13 | gated head `39e8afc07`; full forced run 438 suites, 8,416 tests, 13 failing signatures, all in the base record | batches `13d63031e`; sweep `sweep-final.jsonl` (775 HOLD); census `census-final.json` (8,472) |
 
 Lanes before RC: 12 + 3 + 10 + 18 = 43.
