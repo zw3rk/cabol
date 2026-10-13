@@ -59,14 +59,20 @@ The level applies to every `compile` route of the language that reaches the
 shared backend, including `--source-map` and the `--family-diagnostic
 --source ...` public profile (give `-O LEVEL` there too); adabasic's
 `contract compile`, `program compile` and `compile-contract` take it as well.
+It is passed down as an argument of the compile call, never as ambient state.
 An explicit level is honoured exactly: it also replaces the backend's
 `BE-OPT-FORCE` raise of map-less residual artifacts to O3. The source map is
 always regenerated from the optimized term, so it describes the emitted UPLC
-at every level (as in CABOL), with fewer named entries at O2/O3. An invalid
-level is refused (`Invalid optimization level: 9 (valid: 0-3)`, exit 1; exit 2
-on the public profile). A route that finishes without reaching the shared
-backend prints a "was not applied" warning on stderr. `check`, `eval`, `cost`
-and `plan` take no level.
+at every level (as in CABOL), with fewer named entries at O2/O3. The options
+are recognised only where the command's own grammar expects a flag: a file or
+an output named `-O` or `--no-optimize` (`--source -O`, `-o -O`) keeps its
+old meaning, and nothing after `--` is read. Exit statuses are CABOL's, on
+every compile route including the public profile: an invalid level is refused
+(`Invalid optimization level: 9 (valid: 0-3)`, exit 1) and a missing level
+exits 2 (`option '-O' needs an argument.`), both with the tool name in front.
+If pascard, adabasic or karda finish at a level other than the one requested,
+they say so on stderr ("was not applied"). `check`, `eval`, `cost` and `plan`
+take no level.
 
 ## Subcommands
 
