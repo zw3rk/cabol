@@ -345,20 +345,54 @@ let test_param_needs_a_predicate _ =
   let msg = compile_err ~label:"r4p1l-param-nofact" "PARAM min_total/1.\n" in
   assert_bool "no-relation refusal kept" (contains_substring msg "no predicate")
 
-let test_data_only_channel_carries_bytes _ =
-  (* DATA ONLY is not integer-only: any Plutus Data rides the sidecar. A
-     bytes value binds and compiles into the applied instance (the integer
-     slot is the policy's business, not the channel's). *)
+let test_data_only_channel_carries_data _ =
+  (* DATA ONLY: the sidecar channel carries Plutus Data, not host
+     integers. The integer value binds and is substituted into the
+     applied instance as a [con data] constant. (A bytes value no longer
+     compiles: see the BE-PARAM-TYPE test below.) *)
   let params =
-    bind_sidecar [ "min_total" ] {|{"params":[{"name":"min_total","data":"4100"}]}|}
+    bind_sidecar [ "min_total" ] {|{"params":[{"name":"min_total","data":"1819"}]}|}
   in
   let outcome =
     Cabol_cardalog.Surface.compile ~name:"r4p1l-data-only" ~script_params:params
       param_src
   in
   let arts = artifact_of outcome in
-  assert_bool "bytes value substituted into the instance"
+  assert_bool "integer Data value substituted into the instance"
     (contains_substring arts.B.Backend_artifacts.uplc_text "con data")
+
+(* Ruling of 2026-10-13: CardaLog reads every parameter as an integer
+   (PLte (unIData param) sum), so a bound value that is not integer Data is
+   BE-PARAM-TYPE and no artifact. This seam receives already-bound values,
+   so the diagnostic carries no sidecar location. *)
+let test_non_integer_value_is_refused _ =
+  List.iter
+    (fun (what, hex, described) ->
+      let params =
+        bind_sidecar [ "min_total" ]
+          (Printf.sprintf {|{"params":[{"name":"min_total","data":"%s"}]}|} hex)
+      in
+      let outcome =
+        Cabol_cardalog.Surface.compile ~name:"r4p1l-param-type"
+          ~script_params:params param_src
+      in
+      assert_bool (what ^ ": no artifact") (outcome.B.Compile.artifacts = None);
+      match outcome.B.Compile.diagnostics with
+      | [ d ] ->
+          assert_equal ~msg:(what ^ ": code") "BE-PARAM-TYPE"
+            d.B.Diagnostic.code ~printer:(fun s -> s);
+          assert_equal ~msg:(what ^ ": message")
+            (Printf.sprintf
+               "parameter 'min_total' must be an integer (CardaLog reads \
+                every parameter as an integer), but the sidecar value is %s"
+               described)
+            d.B.Diagnostic.message ~printer:(fun s -> s)
+      | ds ->
+          assert_failure
+            (Printf.sprintf "%s: expected one error, got %d" what
+               (List.length ds)))
+    [ ("bytes", "4100", "a byte string"); ("list", "80", "a list");
+      ("map", "a0", "a map") ]
 
 (* ------------------------------------------------------------------ *)
 (* 6. CLI surfacing (through Cardalog_tooling.compile_bounded_auth_    *)
@@ -573,8 +607,10 @@ let suite =
          >:: test_param_rule_conflict_refused;
          "PARAM without a relation refuses"
          >:: test_param_needs_a_predicate;
-         "DATA ONLY: bytes values ride the channel"
-         >:: test_data_only_channel_carries_bytes;
+         "DATA ONLY: integer values ride the channel as Data"
+         >:: test_data_only_channel_carries_data;
+         "a non-integer value is refused (BE-PARAM-TYPE)"
+         >:: test_non_integer_value_is_refused;
          "CLI: BE-PARAM-ARITY for a program without declared params"
          >:: test_cli_be_param_arity_for_program_without_params;
          "CLI: BE-PARAM-SIDECAR for malformed JSON"
