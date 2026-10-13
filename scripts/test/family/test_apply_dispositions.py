@@ -218,5 +218,55 @@ class NewOptions(Base):
                          ("accepted", "parsed-clean", 0))
 
 
+class KeepOld(Base):
+    def test_prior_part_first_and_verbatim(self):
+        a = self.lane("RA", [entry(self.rows[0], note="na", prov="pa")])
+        b = self.lane("RB", [entry(self.rows[0], note="nb", prov="pb"),
+                             entry(self.rows[1], note="n2", prov="p2")])
+        r = self.run_script(a, b, "--only-recorded-gap", "--combine", "--wave", "CEN",
+                            "--keep-old", "CU-001:karda")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rows = self.read()
+        self.assertEqual(
+            rows[0]["note"],
+            "CEN (2026-10-13): recorded-gap — [prior] old note || "
+            "[RA] na | provenance: pa || [RB] nb | provenance: pb")
+        self.assertEqual(rows[0]["revision"], "r1 (2026-10-07) cen (2026-10-13)")
+        # row not named keeps the plain format
+        self.assertNotIn("[prior]", rows[1]["note"])
+
+    def test_typo_is_error_and_writes_nothing(self):
+        a = self.lane("RA", [entry(self.rows[0])])
+        before = self.ledger.read_bytes()
+        for spec in ("CU-0O1:karda", "CU-001:cabol", "CU-003:karda", "CU-004:cabol", "nocolon"):
+            r = self.run_script(a, "--combine", "--keep-old", spec)
+            self.assertEqual(r.returncode, 2, spec)
+            self.assertIn("--keep-old", r.stderr)
+        self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_requires_combine(self):
+        a = self.lane("RA", [entry(self.rows[0])])
+        self.assertEqual(self.run_script(a, "--keep-old", "CU-001:karda").returncode, 2)
+
+    def test_second_apply_idempotent_no_nesting(self):
+        a = self.lane("RA", [entry(self.rows[0], note="na")])
+        b = self.lane("RB", [entry(self.rows[0], note="nb")])
+        args = (a, b, "--only-recorded-gap", "--combine", "--wave", "CEN",
+                "--keep-old", "CU-001:karda")
+        self.assertEqual(self.run_script(*args).returncode, 0)
+        first = self.ledger.read_bytes()
+        self.assertEqual(self.run_script(*args).returncode, 0)
+        self.assertEqual(self.ledger.read_bytes(), first)
+        self.assertEqual(self.read()[0]["note"].count("[prior]"), 1)
+
+    def test_dry_run_with_keep_old_writes_nothing(self):
+        a = self.lane("RA", [entry(self.rows[0])])
+        before = self.ledger.read_bytes()
+        r = self.run_script(a, "--combine", "--dry-run", "--keep-old", "CU-001:karda")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.ledger.read_bytes(), before)
+        self.assertIn("[prior] old note", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,6 +33,11 @@ behaviour above is unchanged):
                        lane slug. All lanes for a row must agree on the
                        disposition (else exit 2). A repeated identical apply
                        is a no-op (the stamp is not appended twice).
+  --keep-old UNIT_ID:LANGUAGE  (repeatable, needs --combine) for the named
+                       row the previous ledger note stays verbatim as the
+                       first part, tagged [prior], before the lane parts.
+                       Naming a row the invocation does not change is exit 2.
+                       Re-applying does not nest [prior] in [prior].
   --dry-run            validate, print the full plan, write nothing.
   --ledger / --lanes-dir  override the default paths (used by the unit tests).
 """
@@ -77,11 +82,16 @@ def main() -> int:
                     help="skip (and list) entries whose ledger row is not recorded-gap")
     ap.add_argument("--combine", action="store_true",
                     help="allow several lane files to target one row; merge their notes")
+    ap.add_argument("--keep-old", action="append", default=[], metavar="UNIT_ID:LANGUAGE",
+                    help="with --combine: keep the row's previous note as a [prior] part")
     ap.add_argument("--dry-run", action="store_true",
                     help="validate and print the plan; write nothing")
     ap.add_argument("--ledger", default=None, help="ledger path (default: the corpus ledger)")
     ap.add_argument("--lanes-dir", default=None, help="lanes dir for bare file names")
     args = ap.parse_args()
+    if args.keep_old and not args.combine:
+        print("ERROR: --keep-old requires --combine", file=sys.stderr)
+        return 2
     ledger_path = Path(args.ledger) if args.ledger else LEDGER
     lanes_dir = Path(args.lanes_dir) if args.lanes_dir else LANES
 
@@ -207,6 +217,16 @@ def main() -> int:
                   file=sys.stderr)
             return 3
 
+    keep = set()
+    for spec in args.keep_old:
+        unit, sep, lang = spec.rpartition(":")
+        keep.add((unit, lang))
+        changed = {(by_artifact[a_]["unit_id"], by_artifact[a_]["language"]) for a_ in flips}
+        if not sep or (unit, lang) not in changed:
+            print(f"ERROR: --keep-old {spec!r} names no row changed by this invocation",
+                  file=sys.stderr)
+            return 2
+
     new_rev = f"{args.wave.lower().replace('r4p2','r4-p2-')} ({stamp})"
     plan = []
     for art, parts in flips.items():
@@ -218,7 +238,17 @@ def main() -> int:
                                for sl, e in parts)
         else:
             body = f"{parts[0][1]['note']} | provenance: {parts[0][1]['provenance']}"
-        new_note = f"{args.wave} ({stamp}): {disp} — {body}"
+        header = f"{args.wave} ({stamp}): {disp} — "
+        if (r["unit_id"], r["language"]) in keep:
+            prior_tag = header + "[prior] "
+            suffix = " || " + body
+            if old_note.startswith(prior_tag) and old_note.endswith(suffix):
+                # repeated apply: recover the original prior text, do not nest
+                old_note_kept = old_note[len(prior_tag):len(old_note) - len(suffix)]
+            else:
+                old_note_kept = old_note
+            body = f"[prior] {old_note_kept}{suffix}"
+        new_note = header + body
         plan.append((art, r, parts, old_note, new_note))
 
     if args.dry_run:
