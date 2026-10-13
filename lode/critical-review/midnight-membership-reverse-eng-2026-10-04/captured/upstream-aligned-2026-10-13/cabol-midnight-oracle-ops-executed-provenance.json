@@ -1,0 +1,90 @@
+{
+  "format": "cabol-midnight-full-op-oracle-provenance",
+  "upstreamRepository": "midnightntwrk/midnight-ledger",
+  "upstreamCommit": "b3551952593f44e82308ca4802bfb849453ea199",
+  "upstreamTrackedChanges": "",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "rustcPath": "/nix/store/k95s41kxxmcxfbnbc4aiqmhz55v6wd0v-rust-default-1.95.0/bin/rustc",
+  "source": "cabol-midnight-oracle-ops-executed.rs",
+  "sourceSha256": "3be7ccd0987351642c2613ad6dec875300b1ad30eedba8618f7d084c0e3b3570",
+  "output": "cabol-midnight-oracle-ops-executed.json",
+  "outputSha256": "cc5ed2cacf65407d99972a4106b383f3d559af795cb20099d941f43ec72a133d",
+  "compileCommand": [
+    "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+    "--kill-after=10s",
+    "180",
+    "/nix/store/k95s41kxxmcxfbnbc4aiqmhz55v6wd0v-rust-default-1.95.0/bin/rustc",
+    "--edition=2024",
+    "--crate-name",
+    "cabol_midnight_oracle_ops_executed",
+    "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/upstream-aligned-2026-10-13/cabol-midnight-oracle-ops-executed.rs",
+    "-L",
+    "dependency=/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps",
+    "-L",
+    "native=/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/build/blst-8b526df406cafb8b/out",
+    "--extern",
+    "base_crypto=/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_base_crypto-57f79d15ab6200d3.rlib",
+    "--extern",
+    "transient_crypto=/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_transient_crypto-8c2b231cf4bf6834.rlib",
+    "--extern",
+    "serde_json=/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libserde_json-d812017f231e9b2c.rlib",
+    "--extern",
+    "onchain_vm=/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_onchain_vm-9dbcf0da9465c35b.rlib",
+    "--extern",
+    "runtime_state=/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_onchain_state-83e0e0648aefe819.rlib",
+    "--extern",
+    "storage=/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_storage-07799f903fd4d667.rlib",
+    "-o",
+    "/tmp/cabol-midnight-oracle-ops-executed"
+  ],
+  "compileExit": 0,
+  "compileWarnings": [
+    "unused function row",
+    "unused function aligned_cases_main"
+  ],
+  "runCommand": [
+    "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+    "--kill-after=5s",
+    "60",
+    "/tmp/cabol-midnight-oracle-ops-executed"
+  ],
+  "runExit": 0,
+  "executableSha256": "92e085af25be2ddcf14e759cb6d83d60a25dda8508955e62a5123b3a60963778",
+  "buildArtifactSource": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server",
+  "buildArtifactSourceRevision": "b3551952593f44e82308ca4802bfb849453ea199",
+  "cargoLockSha256": "c24063a5f8409c80a679ceeb330c38bfe19692098589f5510ca35c836aca240a",
+  "linkedLibraries": {
+    "base_crypto": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_base_crypto-57f79d15ab6200d3.rlib",
+      "sha256": "de4ae7e523e7a70d2e84958e998282983ccf208ed7f83f69a04d02ecd8623ca0"
+    },
+    "transient_crypto": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_transient_crypto-8c2b231cf4bf6834.rlib",
+      "sha256": "20950311fb958fe5fddad99ebbefa2396d53dab050e92ea733ca89f7f231bf0e"
+    },
+    "serde_json": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libserde_json-d812017f231e9b2c.rlib",
+      "sha256": "f56faf911ed6428c48aae3ee96bc8b2438280a0d2fec6cdffaf7e099aac4c602"
+    },
+    "onchain_vm": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_onchain_vm-9dbcf0da9465c35b.rlib",
+      "sha256": "78191d2340a180b4fc140a5a1b41f60e57e2b65a3037ac7f91519641cce2ac35"
+    },
+    "runtime_state": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_onchain_state-83e0e0648aefe819.rlib",
+      "sha256": "7a6d2364ae3ada3ac10c49aac32264612943e86c36e8cfceeed12c022a4781a2"
+    },
+    "storage": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/deps/libmidnight_storage-07799f903fd4d667.rlib",
+      "sha256": "3cf4a11fe03b9b7868c2e5a382ab0879d8ffaab72f682c8ec0daab9d1a8984aa"
+    }
+  },
+  "nativeLibraries": {
+    "blst": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/build/blst-8b526df406cafb8b/out/libblst.a",
+      "sha256": "ac984486668055877148dbb3f869980d2864176debe497cf913b15299cf9b98d"
+    }
+  },
+  "oracle": "upstream Op<ResultModeVerify,InMemoryDB>::field_vec; constructors come from pinned VM/state/storage crates",
+  "limits": "Captured public field vectors for constructed operations only. This is not a VM execution, runtime transcript parity, map proof, or E4 proof result. It does not establish correspondence to every CABOL operation encoding."
+}
