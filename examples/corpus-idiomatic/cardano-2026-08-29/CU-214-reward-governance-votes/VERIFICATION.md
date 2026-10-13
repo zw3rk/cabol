@@ -54,3 +54,16 @@
 ## R4CL provenance
 
 - 2026-10-13 (lane R4CL, census-class wave): cabol LIMITATIONS "Exactly-one-total-output…" bullet sharpened — the bullet's named missing probe (a total output-count) LANDED as the `count-tx-inputs` / `count-tx-outputs` CALL probes (list-traversal class; the list-length walk proper over txInfo.inputs/outputs, value-tested in test/test_call_cps.ml `test_r4cl_*`); the bullet now names the landed form and the row's remaining inexpressible forms (own-input-by-TxOutRef scan, Address construction from a bare pkh). Zero artifact bytes (accepted row, byte-frozen, goal §0.7); the artifact's fail-closed leg is unchanged. LIMITATIONS.md and this provenance line are the only changes in this unit.
+
+## R4 R4MO provenance
+
+Lane R4MO (map operations census class, 2026-10-13) appended a
+`## R4-MO map-operations posture` section to this unit's LIMITATIONS.md
+(no artifact bytes changed — accepted rows stay byte-frozen): the
+per-bullet sharpening of the map-operations class posture against the
+landed cabol keyed datum-map probes (`map-value-of-key`,
+`map-contains-key`, `map-entry-count`, `data-as-integer`,
+`data-as-bytestring`, src/cps/transform.ml) and the standing residuals
+named per bullet (loop-bound map iteration; votes view). Value-level
+evidence: the R4-MO block in test/test_call_cps.ml (13 tests, concrete V3
+fixtures through the reference evaluator).

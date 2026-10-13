@@ -45,3 +45,12 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.clog:194:33-194:33: invalid character '[
+
+## R4 R4RI provenance
+
+Docs-only record (lane R4RI, 2026-10-13): LIMITATIONS.md gained the
+`## R4RI reference-input census record` section (the unit's class
+bullets + the per-language ship-or-record terminal). No artifact
+bytes touched — accepted rows stay byte-frozen; recorded rows stay
+refused (the shipped census forms do not re-express frozen
+artifacts this wave).

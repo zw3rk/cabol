@@ -48,3 +48,12 @@
 ## R4-P2 R4P2K provenance
 
 - 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): karda route re-run on this unit's artifact — exit 1 ('karda vector: empty' (comment-only artifact; fail-closed at route selection)); refusal confirmed as the row's terminal state (recorded-gap; artifact bytes unchanged). LIMITATIONS.md gained the 'karda — R4-P2 R4P2K residual disposition' section (note refreshed with the R4-P2 parameterization finding: why the landed KRD-29 params channel does not flip this row). No artifact, ledger, or sibling-language file was touched.
+
+## R4 R4RI provenance
+
+Docs-only record (lane R4RI, 2026-10-13): LIMITATIONS.md gained the
+`## R4RI reference-input census record` section (the unit's class
+bullets + the per-language ship-or-record terminal). No artifact
+bytes touched — accepted rows stay byte-frozen; recorded rows stay
+refused (the shipped census forms do not re-express frozen
+artifacts this wave).

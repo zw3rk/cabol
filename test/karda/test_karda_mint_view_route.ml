@@ -507,6 +507,106 @@ let test_eval_inert_without_view _ =
     (ctx ~signers:[] ~own_resolvable:false ())
 
 (* ------------------------------------------------------------------ *)
+(* R4MV — the mint census views on the locked route:                    *)
+(*   tx[`mint;`count_at(`script)]  — distinct token names under the     *)
+(*     context-derived own policy id (FAM-2; the per-policy census),    *)
+(*   tx[`mint;`count]              — distinct (policy, token) assets of *)
+(*     the whole mint map.  The whole-map census leg R3-MK deferred to  *)
+(*     this wave ("nothing else minted under the policy").              *)
+(* ------------------------------------------------------------------ *)
+
+let r4mv_census_count_at_source expected =
+  spending_source ~policy:"mintCensus"
+    ~body:(Printf.sprintf
+             "  require[\"single-name census\";tx[`mint;`count_at(`script)] = %d];\n  1b\n"
+             expected)
+    ()
+
+let r4mv_census_whole_source expected =
+  spending_source ~policy:"mintWhole"
+    ~body:(Printf.sprintf
+             "  require[\"nothing else minted\";tx[`mint;`count] = %d];\n  1b\n"
+             expected)
+    ()
+
+let test_r4mv_census_forms_check _ =
+  assert_check_positive "r4mv-census-count-at"
+    (r4mv_census_count_at_source 1);
+  assert_check_positive "r4mv-census-count-at-two"
+    (r4mv_census_count_at_source 2);
+  assert_check_positive "r4mv-census-whole" (r4mv_census_whole_source 1)
+
+let test_r4mv_census_literal_slot_refuses _ =
+  (* the census is a mint view: identity from context ONLY (FAM-2) — a
+     literal policy slot refuses with the mint view's own wording *)
+  assert_refusal_at ~label:"r4mv-census-literal-slot" ~code:"KARD-E2827"
+    ~line:4
+    ~contains:"the mint census's policy slot is the symbolic `script"
+    (spending_source
+       ~body:
+         "  require[\"c\";tx[`mint;`count_at(\"aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899\")] = 1];\n  1b\n"
+       ())
+
+let test_r4mv_eval_census_matrix _ =
+  let label = "r4mv-eval-census" in
+  let arts_1 =
+    artifacts_of ~label (compile_auto ~path:"r4mv1.karda" (r4mv_census_count_at_source 1))
+  in
+  let arts_2 =
+    artifacts_of ~label (compile_auto ~path:"r4mv2.karda" (r4mv_census_count_at_source 2))
+  in
+  let arts_whole_1 =
+    artifacts_of ~label (compile_auto ~path:"r4mvw.karda" (r4mv_census_whole_source 1))
+  in
+  let ctx ?(own_resolvable = true) ?(own_pubkey = false) ~(mint : U.data)
+      () =
+    spending_ctx ~mint ~own_resolvable ~own_pubkey ~signatories:[] ()
+  in
+  (* count_at(`script) = 1: exactly one name under the own policy
+     accepts; a second name, a foreign-policy mint, and an absent mint
+     each reject *)
+  assert_accept ~label:(label ^ "-one") arts_1
+    (ctx ~mint:(mint_of (Bytes.of_string own_policy) [ (tn_nft, 1) ]) ());
+  assert_reject ~label:(label ^ "-two-names") arts_1
+    (ctx
+       ~mint:
+         (mint_of (Bytes.of_string own_policy)
+            [ (tn_nft, 1); (Bytes.of_string "ffee", -1) ])
+       ());
+  assert_reject ~label:(label ^ "-foreign-only") arts_1
+    (ctx ~mint:(mint_of (Bytes.of_string "someone-else") [ (tn_nft, 1) ]) ());
+  assert_reject ~label:(label ^ "-absent") arts_1 (ctx ~mint:(U.Map []) ());
+  (* count_at(`script) = 2: two names accept, one rejects *)
+  assert_accept ~label:(label ^ "-two-exact") arts_2
+    (ctx
+       ~mint:
+         (mint_of (Bytes.of_string own_policy)
+            [ (tn_nft, 1); (Bytes.of_string "ffee", -1) ])
+       ());
+  assert_reject ~label:(label ^ "-two-vs-one") arts_2
+    (ctx ~mint:(mint_of (Bytes.of_string own_policy) [ (tn_nft, 1) ]) ());
+  (* whole-mint census = 1: the own-policy singleton accepts; a
+     foreign-policy asset added to the SAME tx rejects (the
+     nothing-else leg), an own-policy second name likewise *)
+  assert_accept ~label:(label ^ "-whole-singleton") arts_whole_1
+    (ctx ~mint:(mint_of (Bytes.of_string own_policy) [ (tn_nft, 1) ]) ());
+  assert_reject ~label:(label ^ "-whole-foreign") arts_whole_1
+    (ctx
+       ~mint:
+         (U.Map
+            [ ( U.B (Bytes.of_string own_policy),
+                U.Map [ (U.B tn_nft, i 1) ] );
+              ( U.B (Bytes.of_string "someone-else"),
+                U.Map [ (U.B tn_nft, i 1) ] ) ])
+       ());
+  assert_reject ~label:(label ^ "-whole-second-name") arts_whole_1
+    (ctx
+       ~mint:
+         (mint_of (Bytes.of_string own_policy)
+            [ (tn_nft, 1); (Bytes.of_string "ffee", 1) ])
+       ())
+
+(* ------------------------------------------------------------------ *)
 
 let () =
   run_test_tt_main
@@ -530,4 +630,9 @@ let () =
              "bound-name" >:: test_eval_bound_name;
              "empty-token-name" >:: test_eval_empty_token_name;
              "identity-fail-closed" >:: test_eval_identity_failclosed;
-             "inert-without-view" >:: test_eval_inert_without_view ] ])
+             "inert-without-view" >:: test_eval_inert_without_view ];
+         TestList
+           [ "r4mv-census-forms-check" >:: test_r4mv_census_forms_check;
+             "r4mv-census-literal-slot-refuses" >::
+             test_r4mv_census_literal_slot_refuses;
+             "r4mv-census-eval-matrix" >:: test_r4mv_eval_census_matrix ] ])

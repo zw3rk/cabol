@@ -20,7 +20,7 @@ Lane uncertainties for the reviewer: Provenance verified by running shasum -a 25
 
 ## cabol
 
-- only_minted_token's "only" leg (no other minted/burned assets) inexpressible; only the (policy, LOTTERY_TOKEN) == -1 quantity is checked (probe gap, CU-040/CU-007 record).
+- only_minted_token's "only" leg (no other minted/burned assets) inexpressible; only the (policy, LOTTERY_TOKEN) == -1 quantity is checked (probe gap, CU-040/CU-007 record). — R4MV (2026-10-13): the class form landed — CALL "count-mint-assets" (the whole-mint census, CBL-31) and the new CALL "count-mint-assets-under-policy" (the per-policy census, CBL-42) state the "only" leg exactly (whole census = 1 and under-policy census = 1); the accepted artifact is byte-frozen this wave (goal §0.7), so the exact restatement stays recorded here, not rendered.
 - Own-input leg (inputs_with_policy |> find_input(oref)) spelled as ==1 script-input census + token quantity >= 1 over script inputs: stronger when several lottery UTxOs are spent in one tx (source judges per input).
 - script_utxo_consumed spelled as count-tx-outputs-at-script (script payment-credential match); the source's full output-address equality is inexpressible (granularity corner both directions).
 - commit1/commit2 typed PIC X(32) BYTE-STRING leaves: malformed-length commits reject at the LINKAGE decode on every path, including timeouts that never inspect them (strict-decode strengthening; source types are untyped ByteArray).

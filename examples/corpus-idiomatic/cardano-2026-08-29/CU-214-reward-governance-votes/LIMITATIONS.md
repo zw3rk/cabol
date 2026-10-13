@@ -73,3 +73,18 @@ Lane uncertainties for the reviewer: I read the unit's sibling AdaBasic artifact
 Lane uncertainties for the reviewer: (1) `as Voter` runtime semantics inferred: canCastTo.ts:35-46 admits data→struct casts statically and TirCompiler/IR contain no cast-lowering emission (grep this session); payload's only on-chain use is data-equality map lookup — if a pebble release emitted a shape assert on cast, the just(_) head would be weaker on payload shape. (2) Optional→bool truthiness for `assert lookup(...)` grounded in canCastTo.ts:57-62 (Optional admitted as bool), not in emitted code. (3) `N <= 1` (variable left, literal right) is attested in accepted artifacts (sweep: 'amount <= vested', 'duration <= 0') though CLG-11 examples show literal-left; same infix form. (4) Lane id w5-cu-0214-cardalog and date 2026-09-29 not pinned by the ask — taken from the observed W5 convention (CU-143/CU-064/CU-159/CU-064 headers) and CLG-19.2. Source sha256 re-verified this session: shasum -a 256 → 6871382ba2…a4a00, matches the ask.
 
 Controller unit-level reconciliation (T-31 final review, 2026-09-30 — discharges the w5-r1 O-2 open item): the unit's five languages disclose two per-leg posture splits, each individually sanctioned by its own language's ladder and recorded per cell; this note records the controller's unit-level endorsement of those choices and their trade-off, so the registry describes one reviewed unit. (1) rewardVote leg: cabol/pascard/adabasic/karda fail closed (a reward is paid only with verifiable vote evidence; unverifiable reward legs reject — liveness loss, disclosed per cell), while cardalog accepts on the reward tag plus present datum alone (CLG-17(a) expressible-subset rung, .clog:201-208; its header and LIMITATIONS:63 disclose that any datum-bearing reward-tagged spend passes, and the deployment relations are clauseless as shipped). The cardalog rung buys liveness of the reward path at the cost of vote-evidence enforcement; the other four buy evidence at the cost of liveness. Both directions are accurate for their own artifacts; neither is silent. (2) recoverExpired output legs: cabol/adabasic/karda fail closed (sweeping the expired deposit without owner evidence would authorize theft — their explicit unsoundness arguments), while pascard's residual after expiry is fail-open in its output class (.pascard:68-77, LIMITATIONS:24). Endorsed as discretionary per-ladder choices with the security/liveness trade-off on the unit record; harmonization to fail-closed remains available to any future revise, and the net-relation sentences of all five cells are individually accurate (verified by the T-31 consistency review).
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The votes residual STANDS: tx.votes (TxInfo field 12) has no keyed view
+  in the shipped CALL catalogue, and the R4-MO keyed datum-map probes do
+  not reach it — the voter->govActionId vote-presence lookup needs a
+  votes-view probe design that constructs/compares the Voter and
+  GovActionId Constr key shapes (the withdrawals-probe pattern: the view
+  owns the wire shapes), which is future context-view work.
+- Unblocking condition: a votes view in the CALL catalogue with pinned
+  Voter/GovActionId key spellings (the cabol analogue of the unsanctioned
+  karda KRD-15(6) views); the map-operations class' datum-map carrier
+  (MAP-OF declarations + keyed probes) is landed and does not by itself
+  expose the context votes field.
+- No artifact byte change — correct posture (accepted row byte-frozen).

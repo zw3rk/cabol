@@ -615,25 +615,31 @@ let count_at_party_step ~is_input ~(party : party_match) ~(head : C.var)
     C.TLetCont (k_add, [ new_acc ], recurse,
       C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar delta ], k_add)))
 
-(** Sum one asset across every output, no address filter. *)
-let anywhere_asset_step ~(policy_ref : C.term) ~(name_ref : C.term)
-    ~(head : C.var) ~(acc : C.var) ~(self : C.var) ~(lst : C.var) : C.term =
-  let out_flds = H.fresh_var "vv_any_oflds" in
+(** Sum one asset across every output, no address filter. [~is_input]
+    (R4RI) unwraps TxInInfo rows first — the reference-inputs side
+    carries TxInInfo rows whose field 1 is the resolved TxOut, while
+    the outputs side carries TxOut rows directly. *)
+let anywhere_asset_step ~(is_input : bool) ~(policy_ref : C.term)
+    ~(name_ref : C.term) ~(head : C.var) ~(acc : C.var) ~(self : C.var)
+    ~(lst : C.var) : C.term =
   let value_d = H.fresh_var "vv_any_value" in
   let outer_pairs = H.fresh_var "vv_any_outer" in
   let amt = H.fresh_var "vv_any_amt" in
   let new_acc = H.fresh_var "vv_any_acc1" in
   let k_add = H.fresh_cont "vv_any_k_add" in
   let recurse = walk_tail ~self ~lst ~new_acc in
-  H.unpack_constr_fields head out_flds
-    (H.access_field_at out_flds P.TxOut.value value_d
-       (H.bind_primop C.PUnMapData [ C.TVar value_d ] outer_pairs
-          (C.TLet
-             ( amt,
-               H.value_of_asset_lookup ~policy_data_term:policy_ref
-                 ~name_data_term:name_ref (C.TVar outer_pairs),
-               C.TLetCont (k_add, [ new_acc ], recurse,
-                 C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar amt ], k_add)) ))))
+  let read_value out_flds =
+    H.access_field_at out_flds P.TxOut.value value_d
+      (H.bind_primop C.PUnMapData [ C.TVar value_d ] outer_pairs
+         (C.TLet
+            ( amt,
+              H.value_of_asset_lookup ~policy_data_term:policy_ref
+                ~name_data_term:name_ref (C.TVar outer_pairs),
+              C.TLetCont (k_add, [ new_acc ], recurse,
+                C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar amt ], k_add)) )))
+  in
+  txout_flds_of_head ~prefix:"vv_any" ~is_input ~head
+    ~continue:read_value
 
 (** Fold TxInfo list field [field_idx] with a fix walker from accumulator
     zero — a complete traversal, no numeric cap (KRD-10's law).  The
@@ -674,6 +680,14 @@ let fold_list ~prefix ~field_idx
 let side_field_idx = function
   | T.View_outputs -> P.TxInfo.outputs
   | T.View_inputs -> P.TxInfo.inputs
+  | T.View_reference_inputs -> P.TxInfo.reference_inputs
+
+(** Reference inputs are TxInInfo rows exactly like [View_inputs] (Constr
+    [TxOutRef; resolved TxOut]); only [View_outputs] carries bare TxOut
+    rows. *)
+let side_is_txininfo = function
+  | T.View_outputs -> false
+  | T.View_inputs | T.View_reference_inputs -> true
 
 (* ------------------------------------------------------------------ *)
 (* CPS: continuation datum reads (WO D-K)                              *)
@@ -1135,8 +1149,12 @@ let view_mentions_own (view : T.resolved_view) =
       party_is_own party
   | T.View_asset_at (_, party, cs, _) ->
       party_is_own party || cs = T.Own_script
-  | T.View_asset_anywhere (cs, _) | T.View_mint_asset (cs, _) ->
+  | T.View_asset_anywhere (cs, _)
+  | T.View_reference_asset (cs, _)
+  | T.View_mint_asset (cs, _) ->
       cs = T.Own_script
+  | T.View_mint_count_at policy -> policy = T.Own_script
+  | T.View_mint_count -> false
   | T.View_datum_tag party | T.View_datum_field (party, _, _, _) ->
       party_is_own party
   | T.View_validity_from | T.View_validity_to -> false
@@ -1406,18 +1424,19 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
                    ~policy_data_term:policy_ref
                    ~name_data_term:(C.TVar name))
           | _ ->
-              (* Own parties (either side) and inputs walk through the
-                 lane-owned walker so the own script's Script-credential
-                 tag is honored; the substrate outputs lookup matches
-                 PubKey credentials only. *)
+              (* Own parties (either side), inputs, and reference inputs
+                 walk through the lane-owned walker so the own script's
+                 Script-credential tag is honored; the substrate outputs
+                 lookup matches PubKey credentials only. *)
               amount
                 (fold_list
                    ~prefix:(match side with
                             | T.View_outputs -> "vv_osum"
-                            | T.View_inputs -> "vv_isum")
+                            | T.View_inputs -> "vv_isum"
+                            | T.View_reference_inputs -> "vv_risum")
                    ~field_idx:(side_field_idx side)
                    ~step:(sum_at_party_step
-                             ~is_input:(side = T.View_inputs)
+                             ~is_input:(side_is_txininfo side)
                              ~party:match_party ~policy_ref
                              ~name_ref:(C.TVar name))))))
   in
@@ -1433,18 +1452,46 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
         policy_ref_of cs (fun policy_ref ->
           amount
             (fold_list ~prefix:"vv_any" ~field_idx:P.TxInfo.outputs
-               ~step:(anywhere_asset_step ~policy_ref ~name_ref:(C.TVar name)))))
+               ~step:(anywhere_asset_step ~is_input:false ~policy_ref
+                        ~name_ref:(C.TVar name)))))
+  | T.View_reference_asset (cs, tn) ->
+      (* R4RI: the same party-less fold over the reference inputs —
+         read, never spent; TxInInfo rows, so the step unwraps the
+         resolved TxOut at field 1. *)
+      with_data tn (fun name ->
+        policy_ref_of cs (fun policy_ref ->
+          amount
+            (fold_list ~prefix:"vv_riany" ~field_idx:P.TxInfo.reference_inputs
+               ~step:(anywhere_asset_step ~is_input:true ~policy_ref
+                        ~name_ref:(C.TVar name)))))
   | T.View_mint_asset (cs, tn) ->
       with_data tn (fun name ->
         policy_ref_of cs (fun policy_ref ->
           amount
             (H.mint_asset_value_lookup ledger_context
                ~policy_data_term:policy_ref ~name_data_term:(C.TVar name))))
+  | T.View_mint_count_at policy ->
+      (* R4MV: the per-policy mint census — the distinct token names the
+         mint map carries under the policy argument ([`script] = own
+         policy); absent policy reads 0. Reuses the cabol census walker
+         (the same two-level map walk as the whole-mint count). *)
+      policy_ref_of policy (fun policy_ref ->
+        amount
+          (H.count_mint_assets_under_policy_lookup ledger_context
+             ~policy_data_term:policy_ref))
+  | T.View_mint_count ->
+      (* R4MV: the whole-mint census — the number of distinct (policy,
+         token) assets the whole mint map carries. *)
+      amount (H.count_mint_assets_lookup ledger_context)
   | T.View_count_at (side, party) ->
       party_matcher party (fun match_party ->
           amount
-            (fold_list ~prefix:"vv_cnt" ~field_idx:(side_field_idx side)
-               ~step:(count_at_party_step ~is_input:(side = T.View_inputs)
+            (fold_list
+               ~prefix:(match side with
+                        | T.View_reference_inputs -> "vv_ricnt"
+                        | _ -> "vv_cnt")
+               ~field_idx:(side_field_idx side)
+               ~step:(count_at_party_step ~is_input:(side_is_txininfo side)
                         ~party:match_party)))
   | T.View_datum_tag party ->
       (* WO D-K: the continuation datum's Constr tag. *)

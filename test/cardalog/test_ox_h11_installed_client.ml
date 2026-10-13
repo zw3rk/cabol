@@ -239,7 +239,12 @@ let baseline_interfaces =
        installed
        _build/install/default/lib/cabol/cardalog/cardano_relations.mli,
        which equals the source src/cardalog/cardano_relations.mli. *)
-    ("cardano_relations.mli", "a9ad58d56f1bf01464eb17415a685288");
+    (* R4MV (residual-closure 2026-10-13) merged: re-pinned for the
+       per-policy mint census — the mint_policy_asset_count view and the
+       mint_policy_assets table / mint_policy_asset_count registry field.
+       Assertion strength unchanged (the same exact-digest pin); the
+       source-file md5 equals the installed-interface md5. *)
+    ("cardano_relations.mli", "7ffb395b06cedd91f2e56aaf62614206");
     (* Gap-closure 2026-10-03 lane M-L: digests re-pinned for the integer
        mul/div/mod evaluation builtins — the arithmetic marker on the syntax
        and checked goal records, the planner arithmetic evidence + scheduler

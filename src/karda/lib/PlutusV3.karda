@@ -72,6 +72,10 @@ view TxInfo.validity.from;
 view TxInfo.validity.to;
 view TxInfo.mint.asset;
 view ScriptContext.mint.asset = TxInfo.mint.asset;
+view TxInfo.mint.count_at;
+view ScriptContext.mint.count_at = TxInfo.mint.count_at;
+view TxInfo.mint.count;
+view ScriptContext.mint.count = TxInfo.mint.count;
 
 combinator spendingValidator[spending; datum; 2];
 combinator rewardingValidator[rewarding; credential; 2];

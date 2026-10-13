@@ -639,9 +639,11 @@ let test_located_diagnostics _ctx =
     (Printf.sprintf
        "purpose: spending\nrequire[\"x\"] tx[`outputs;`count_at(\"%s\")] >= tx[`validity;`to]\n"
        pkh_b);
-  (* unknown domains still refuse, with `validity` now among the sanctioned *)
+  (* unknown domains still refuse, with `validity` and (R4RI)
+     `reference_inputs` now among the sanctioned *)
   assert_refusal ~label:"tk-unknown-domain" ~code:"KARD-E2700"
-    ~contains:"sanctioned domains are `outputs`, `inputs`, `mint`, `validity`"
+    ~contains:
+      "sanctioned domains are `outputs`, `inputs`, `reference_inputs`, `mint`, `validity`"
     "purpose: spending\npaid: tx[`fees;`lovelace_at(\"00\")]\nrequire[\"x\"] paid >= 1\n";
   (* the old KRD-06 refusal shape is intact for a bogus key on outputs *)
   assert_refusal ~label:"tk-outputs-unknown-key-intact" ~code:"KARD-E2700"

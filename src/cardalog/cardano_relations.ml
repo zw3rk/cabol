@@ -49,6 +49,7 @@ type relation_kind =
   | Mint_policy_id
   | Tx_mint_asset
   | Mint_asset_count
+  | Mint_policy_asset_count
   (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
      and proposing purpose boundaries. The CERTIFYING purpose head reads the
      TxCert the CertifyingScript carries (which certificate kind, and its
@@ -99,6 +100,7 @@ let relation_name = function
   | Mint_policy_id -> "mint_policy_id"
   | Tx_mint_asset -> "tx_mint_asset"
   | Mint_asset_count -> "mint_asset_count"
+  | Mint_policy_asset_count -> "mint_policy_asset_count"
   | Cert_kind -> "cert_kind"
   | Cert_pubkey_credential -> "cert_pubkey_credential"
   | Cert_script_credential -> "cert_script_credential"
@@ -328,6 +330,10 @@ type t = {
   mint_policy_id : typed_external_relation;
   mint_assets : typed_external_relation;
   mint_asset_count : typed_external_relation;
+  (* R4MV: the per-policy mint census — the number of distinct token names
+     the mint map carries under the keyed policy (In currency_symbol, Out
+     integer, semidet); an absent policy materializes zero rows. *)
+  mint_policy_assets : typed_external_relation;
   (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
      and proposing purpose boundaries. Each purpose-head view carries at
      most one context-derived row (the certificate's kind / credential, the
@@ -375,6 +381,7 @@ type reserved_registry = {
   mint_policy_id : reserved_declaration option;
   mint_asset : reserved_declaration option;
   mint_asset_count : reserved_declaration option;
+  mint_policy_asset_count : reserved_declaration option;
   cert_kind : reserved_declaration option;
   cert_pubkey_credential : reserved_declaration option;
   cert_script_credential : reserved_declaration option;
@@ -442,6 +449,7 @@ let reserved_kind name =
   else if String.equal name "mint_policy_id" then Some Mint_policy_id
   else if String.equal name "tx_mint_asset" then Some Tx_mint_asset
   else if String.equal name "mint_asset_count" then Some Mint_asset_count
+  else if String.equal name "mint_policy_asset_count" then Some Mint_policy_asset_count
   else if String.equal name "cert_kind" then Some Cert_kind
   else if String.equal name "cert_pubkey_credential" then
     Some Cert_pubkey_credential
@@ -710,6 +718,11 @@ let expected_signature = function
         (Checked.Named "token_name", Checked.Out);
         (Checked.Integer, Checked.Out) ]
   | Mint_asset_count -> [ (Checked.Integer, Checked.Out) ]
+  (* R4MV: the per-policy mint census keys the policy column `in` (the
+     keyed-view law) and counts the policy's distinct token names. *)
+  | Mint_policy_asset_count ->
+      [ (Checked.Named "currency_symbol", Checked.In);
+        (Checked.Integer, Checked.Out) ]
   (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
      and proposing purpose heads. Every view is a single Out column — the
      certificate's kind tag or its credential payload, the voter's role tag
@@ -757,7 +770,8 @@ let expected_determinism = function
      the policy fails closed, never a default policy id, asset, or count.
      The keyed mint view is nondet: a mint map may carry many token names
      under one policy. *)
-  | Mint_policy_id | Mint_asset_count -> Checked.Semidet
+  | Mint_policy_id | Mint_asset_count | Mint_policy_asset_count ->
+      Checked.Semidet
   | Tx_mint_asset -> Checked.Nondet
   (* XL: every certifying/voting/proposing view holds at most one row per
      context (one TxCert per CertifyingScript, one Voter per VotingScript,
@@ -827,6 +841,11 @@ let validation_codes = function
       ("CLOG-E2967", "CLOG-E2968", "CLOG-E2969", "CLOG-E2970", "CLOG-E2971")
   | Mint_asset_count ->
       ("CLOG-E2973", "CLOG-E2974", "CLOG-E2975", "CLOG-E2976", "CLOG-E2977")
+  (* R4MV: the per-policy mint census. Five-code signature block in the
+     free E2980..E2984 range (E2979 is the ML pairing guard; E2980..E2985
+     verified unused repo-wide, including lode/, before assignment). *)
+  | Mint_policy_asset_count ->
+      ("CLOG-E2980", "CLOG-E2981", "CLOG-E2982", "CLOG-E2983", "CLOG-E2984")
   (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
      and proposing purpose boundaries. Five-code signature blocks (arity,
      type, mode, determinism, bag) in the free E3022..E3076 range
@@ -970,6 +989,7 @@ let duplicate_code = function
   | Mint_policy_id -> "CLOG-E2966"
   | Tx_mint_asset -> "CLOG-E2972"
   | Mint_asset_count -> "CLOG-E2978"
+  | Mint_policy_asset_count -> "CLOG-E2985"
   | Cert_kind -> "CLOG-E3027"
   | Cert_pubkey_credential -> "CLOG-E3033"
   | Cert_script_credential -> "CLOG-E3039"
@@ -1092,6 +1112,7 @@ let validate_registry (program : Checked.program) =
               mint_policy_id = find Mint_policy_id;
               mint_asset = find Tx_mint_asset;
               mint_asset_count = find Mint_asset_count;
+              mint_policy_asset_count = find Mint_policy_asset_count;
               cert_kind = find Cert_kind;
               cert_pubkey_credential = find Cert_pubkey_credential;
               cert_script_credential = find Cert_script_credential;
@@ -1879,16 +1900,19 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   "provided tx_input_value fixture has no exact declaration"
           in
           let* () =
-            match mint, registry.mint, registry.mint_asset, registry.mint_asset_count with
-            | None, _, _, _ -> Ok ()
-            | ( Some _, Some _, _, _
-              | Some _, _, Some _, _
-              | Some _, _, _, Some _ ) ->
+            match (mint, registry.mint, registry.mint_asset,
+                   registry.mint_asset_count, registry.mint_policy_asset_count) with
+            | None, _, _, _, _ -> Ok ()
+            | ( Some _, Some _, _, _, _
+              | Some _, _, Some _, _, _
+              | Some _, _, _, Some _, _
+              | Some _, _, _, _, Some _ ) ->
                 Ok ()
-            | Some _, None, None, None ->
+            | Some _, None, None, None, None ->
                 error "CLOG-E2512" (declaration_span checked_program)
                   "provided tx_mint fixture has no exact tx_mint / \
-                   tx_mint_asset / mint_asset_count declaration"
+                   tx_mint_asset / mint_asset_count / \
+                   mint_policy_asset_count declaration"
           in
           (* ML: fixture/declaration pairing guard for the minting purpose
              head, mirroring the XR reward-credential guard. A MINTING
@@ -2410,6 +2434,28 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                     declaration_span = registry.signatory.declaration.span;
                   }
           in
+          (* R4MV: the per-policy mint census plan (the ML fallback shape
+             for an undeclared relation). *)
+          let* mint_policy_asset_count_plan =
+            match registry.mint_policy_asset_count with
+            | Some declaration ->
+                planner_predicate planner Mint_policy_asset_count
+                  declaration.declaration.span
+            | None ->
+                Ok
+                  {
+                    Planner.name = relation_name Mint_policy_asset_count;
+                    determinism = Checked.Semidet;
+                    multiplicity = Checked.Set;
+                    source_occurrence_count = Z.zero;
+                    admitted_count = Z.zero;
+                    scc_id = 0;
+                    stratum = 0;
+                    finite_bound = Z.zero;
+                    recursion = Planner.Acyclic;
+                    declaration_span = registry.signatory.declaration.span;
+                  }
+          in
           (* XL: planner plans for the certifying, voting, and proposing
              purpose boundaries; the stubs mirror the ML fallback shape for
              undeclared relations (zero bound, no rows can be admitted
@@ -2577,6 +2623,45 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   [ [ Fact_catalog.Integer
                         (Z.of_int (List.length (distinct [] keys))) ]
                   ]
+            | _ -> Ok []
+          in
+          (* R4MV: the per-policy mint census rows — one (policy, count)
+             row per policy the mint fixture carries, counting that
+             policy's distinct token names; a policy absent from the mint
+             map has no row (the join fails closed), and an absent mint
+             materializes zero rows — never a default count. *)
+          let* mint_policy_asset_count_values =
+            match mint, registry.mint_policy_asset_count with
+            | Some fixtures, Some _ ->
+                let* rows =
+                  mint_fixture_rows
+                    ~relation_name:"mint_policy_asset_count" fixtures
+                in
+                let keys =
+                  List.filter_map
+                    (function
+                      | [ cs; tn; _ ] -> Some (cs, tn)
+                      | _ ->
+                          (* Unreachable: mint_fixture_rows yields
+                             well-typed 3-tuples only. *)
+                          assert false)
+                    rows
+                in
+                let policies =
+                  List.fold_left
+                    (fun acc (cs, _) ->
+                       if List.mem cs acc then acc else cs :: acc)
+                    [] keys
+                in
+                Ok
+                  (List.map
+                     (fun cs ->
+                        let count =
+                          List.length
+                            (List.filter (fun (cs2, _) -> cs2 = cs) keys)
+                        in
+                        [ cs; Fact_catalog.Integer (Z.of_int count) ])
+                     policies)
             | _ -> Ok []
           in
           (* XL: certifying, voting, and proposing purpose-boundary rows. The
@@ -3007,6 +3092,16 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
                   ~finite_bound:mint_asset_count_plan.finite_bound
                   mint_asset_count_values
           in
+          let* mint_policy_assets =
+            match registry.mint_policy_asset_count with
+            | None ->
+                Ok (empty_typed_external_relation Mint_policy_asset_count Z.zero)
+            | Some declaration ->
+                materialize_typed ~span:declaration.declaration.span
+                  ~kind:Mint_policy_asset_count
+                  ~finite_bound:mint_policy_asset_count_plan.finite_bound
+                  mint_policy_asset_count_values
+          in
           let* cert_kind =
             match registry.cert_kind with
             | None -> Ok (empty_typed_external_relation Cert_kind Z.zero)
@@ -3114,6 +3209,7 @@ let analyze_checked_impl ~bounds ?(signatories = []) ?validity_lower ?validity_u
               mint_policy_id;
               mint_assets;
               mint_asset_count;
+              mint_policy_assets;
               cert_kind;
               cert_pubkey_credential;
               cert_script_credential;

@@ -397,6 +397,17 @@ type v2_requirement =
       bound : expr;
       span : span;
     }
+  (* R4MV: the exact-quantity mint read — the equality twin of the
+     at-least family on the spending surface; a negative quantity is a
+     burn. *)
+  | V2_mints_asset_exactly of {
+      context : ident;
+      tx : ident;
+      symbol : expr;
+      token : expr;
+      quantity : expr;
+      span : span;
+    }
   | V2_spends_asset_at_least of {
       context : ident;
       tx : ident;

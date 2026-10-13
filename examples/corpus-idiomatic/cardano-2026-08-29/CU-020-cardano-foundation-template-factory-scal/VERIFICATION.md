@@ -58,4 +58,7 @@
   surface carries the function-typed form, the closest sanctioned spelling per
   language with register citations, the future-campaign unblocking condition).
   No artifact, test, ledger, or register byte was touched by this lane.
-  
+
+## R4PI provenance
+
+- 2026-10-13 (lane R4PI, branch family/r4pi-res01, residual-closure R4 positional-io census class): cabol LIMITATIONS bullet sharpened in place (1): 'Product output's NFT leg' — the stale 'compile-time integer-literal index (value-of-output-asset N policy name)' claim updated to name the landed runtime-index carrier (CALL "value-of-nth-output-asset", CBL-31/32); the leg stays unexpressible (no carrier returns an output's index or enumerates outputs with an (index, policy, name) probe). Artifact bytes untouched (accepted row, goal §0.7).

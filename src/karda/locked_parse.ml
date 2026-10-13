@@ -182,6 +182,55 @@ and parse_postfix p =
                        span_of ~line ~start_col:col ~end_col:close.end_col
                      in
                      loop (EMintAsset (slot, tn, sp)))
+                 | Some (TSym "count_at") when k1 = "mint" -> (
+                     (* The per-policy mint census (R4MV):
+                        tx[`mint;`count_at(`script)] — the distinct token
+                        names minted under the policy slot ([`script] = the
+                        context-derived own policy id).  The policy slot
+                        parses generically so the checker refuses
+                        non-`script` slots with the FAM-2/KRD-12 wording. *)
+                     ignore (ptake p);
+                     ignore
+                       (pexpect p TLParen
+                          "`(` (the mint census spells tx[`mint;`count_at(`script)])");
+                     let slot =
+                       match pcurrent p with
+                       | Some { tok = TSym "script"; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotScript (span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TSym name; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotSym (name, span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TStr text; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotBytes (text, span_of ~line ~start_col:col ~end_col)
+                       | Some u ->
+                           pfail (tok_span u)
+                             "the mint census's policy slot is the symbolic `script, as in tx[`mint;`count_at(`script)]"
+                       | None ->
+                           pfail (tok_span open_t)
+                             "the mint census's policy slot is missing"
+                     in
+                     ignore
+                       (pexpect p TRParen
+                          "`)` closing the mint census's arguments");
+                     let close = pexpect p TRbrack "`]` closing the mint census" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     loop (EMintCountAt (slot, sp)))
+                 | Some (TSym "count") when k1 = "mint" ->
+                     (* The whole-mint census (R4MV): tx[`mint;`count] — the
+                        number of distinct (policy, token) assets the whole
+                        mint map carries. *)
+                     let t2 = Option.get (pcurrent p) in
+                     ignore (ptake p);
+                     let close = pexpect p TRbrack "`]` closing the mint census" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     ignore t2;
+                     loop (EMintCount sp)
                  | Some (TSym k2) ->
                      ignore (ptake p);
                      (* Further `;`symbol keys extend the depth path (M1: the
@@ -407,7 +456,7 @@ let parse_lambda_body (p : parser_state) :
             match value with
             | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
-            | EMintAsset (_, _, sp)
+            | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
             | ECall (_, _, sp) | EProj (_, _, sp) -> sp
@@ -436,7 +485,7 @@ let parse_lambda_body (p : parser_state) :
           match value with
           | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
-          | EMintAsset (_, _, sp)
+          | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
           | ECall (_, _, sp) | EProj (_, _, sp) -> sp

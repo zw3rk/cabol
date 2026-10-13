@@ -107,6 +107,11 @@ val fc05_schema :
 type view_side =
   | View_outputs
   | View_inputs
+  | View_reference_inputs
+      (** R4RI (2026-10-13): `` tx[`reference_inputs; …] `` — the reference
+          inputs (TxInfo field 1), read never spent. TxInInfo rows like
+          `` `inputs ``; the `` lovelace_at `` / `` asset_at `` / `` count_at
+          `` keys walk the resolved outputs' credentials and values. *)
 
 (** Where a view identity argument comes from.  A quoted hex argument is
     width-decoded to bytes at typing; the symbolic [`` `script ``] argument is
@@ -135,8 +140,18 @@ type resolved_view =
   | View_lovelace_at of view_side * view_party
   | View_asset_at of view_side * view_party * identity_source * Bytes.t
   | View_asset_anywhere of identity_source * Bytes.t
+  | View_reference_asset of identity_source * Bytes.t
+      (** R4RI (2026-10-13): `` tx[`reference_inputs;`asset(cs;tn)] `` — the
+          party-less asset sum over the reference inputs (read, never
+          spent); the fold half of the reference-input census class. *)
   | View_mint_asset of identity_source * Bytes.t
   | View_count_at of view_side * view_party
+  | View_mint_count_at of identity_source
+      (** R4MV: distinct token names minted under the policy argument in
+          the mint map (the per-policy mint census; [`script] = own
+          policy). *)
+  | View_mint_count
+      (** R4MV: distinct (policy, token) assets in the whole mint map. *)
   | View_datum_tag of view_party
       (** WO D-K: the Constr tag of the unique datum-carrying output's datum
           at a party credential. *)

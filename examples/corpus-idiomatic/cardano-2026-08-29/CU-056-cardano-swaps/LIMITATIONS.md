@@ -10,7 +10,7 @@ deviation — never a silent simplification.
 - staking_credential_approves (common/utils.ak 36-59) inexpressible on both Spend arms: no probe reads the own input address's staking credential - pubkey signatory branch (49), script withdrawals branch (53), and the no-staking auto-approve (45) all untestable (CU-055 gap)
 - SpendWithMint fails closed after its spelled mint leg: total reject where the source accepts approved opens - strictly stronger, liveness loss (CBL-28(b))
 - SpendWithStake rejects totally: approval leg plus has_beacon_script_staking_execution withdrawals has_key (78-86) have no probe spelling
-- has_beacon_script_minting_execution (71-76, non-empty mint dict under policy) proxied as value-of-mint-asset(beacon_id, pair_beacon) != 0 - pair-beacon pin where source accepts any token name under the policy (affects reject reason only, arm rejects regardless)
+- has_beacon_script_minting_execution (71-76, non-empty mint dict under policy) proxied as value-of-mint-asset(beacon_id, pair_beacon) != 0 - pair-beacon pin where source accepts any token name under the policy (affects reject reason only, arm rejects regardless) — R4MV (2026-10-13): the source-exact form is count-mint-assets-under-policy(beacon_id) >= 1 (CBL-42, the per-policy mint census); the accepted artifact is byte-frozen this wave (goal §0.7) and keeps the proxy as history.
 - Own-input find_input hoisted to count-tx-inputs-at-script == 1 census - stronger: rejects txs spending several swap UTxOs that the source validates per input (CU-013 disclosure)
 - Corresponding-output scan (swap_output_value 401-477) replaced by count-tx-outputs-at-script == 1 + first-output read probes - stronger: source tolerates other outputs at the swap address; first-position read (CU-050 disclosure)
 - Whole-datum equality (utils.ak 424) spelled as twelve per-field pins; the output datum's root Constr tag is unpinned (read-probe caveat, CU-050 disclosure)
@@ -94,3 +94,55 @@ Lane uncertainties for the reviewer: Purpose token: the source carries four purp
 - Accepted-pending-route per A6: the locked fixture itself fails today's check route; per the work order this lane ran no builds/parsers/compilers - the controller verifies.
 
 Lane uncertainties for the reviewer: 1) Aiken's publish handler is read as the certifying (certificate) purpose from the source's Certificate/RegisterCredential types (two_way_swap.ak:4,201-207); the purpose token records 'certifying'. 2) Tag numbering 0-3 follows Aiken constructor declaration order, the CU-005/CU-089/CU-095 convention; no runtime check of actual constructor indices was possible (no builds allowed). 3) swap_datum_v1 is a named locked-surface import, not a resolvable product: the 12-field order and byte-typing of policy-id/asset-name positions are this artifact's documented declaration pending the schema product. 4) The mint handler's policy_id argument (the script's own policy id) is described in the header but has no call site (gapped leg). 5) Rung (a) expressible-subset clauses for the four spending branches follow the accepted CU-097 Swap-leg and CU-005 BID-leg precedents; a senior reviewer preferring rung (b) for SpendWithMint/SpendWithStake can drop those clause bodies without touching the dispatch skeleton. 6) Reviewer is queued; no review ran in this lane.
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cardalog #6: - Continuing-output discovery (swap_output_value, utils.ak:401-477: same-address output whose inline datum equals the input's except prev_input=Some(input_ref)) is a recorded gap: no outputs relation, no whole-datum equality.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.
