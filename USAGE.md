@@ -1410,6 +1410,19 @@ The pinned profile still identifies the deployed proof-server 8.0.3 line; the
 locally built upstream 8.1.0 server is a source-revision compatibility probe,
 not qualification of that deployed service.
 
+Run the real native family check with configured ZKIR/runtime tools, a running
+proof server, and a profile that names an encrypted-storage password file:
+
+```bash
+MIDNIGHT_FAMILY_PROFILE=/absolute/profile.json \
+MIDNIGHT_RUNTIME_ROOT=/absolute/installed/runtime \
+  nix develop -c make test-midnight-family-native
+```
+
+The target writes public validation results to
+`build/midnight-family-native/results.json` and leaves private proof evidence in
+the configured runtime state directory.
+
 ### Midnight product commands
 
 These commands use a source with `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`.
