@@ -1644,6 +1644,25 @@ live test log under `build/midnight-proof-adapter/`. Set
 This target tests the existing proof adapter; it does not extend its supported
 proof contract or establish network qualification.
 
+Build the pinned upstream proof-server executable locally with:
+
+```bash
+make build-midnight-proof-server
+```
+
+The script reads the selected ledger source revision from
+`src/midnight/official_external_contract.ml`, resolves that revision through
+Nix, verifies the upstream `Cargo.lock` digest, and builds only
+`midnight-proof-server` with `cargo build --locked` and one job. Its default
+1200-second deadline has a 30-second kill grace; set
+`MIDNIGHT_PROOF_SERVER_TIMEOUT_SECONDS` to change it. The binary, live build
+log, and `build-info.json` receipt are written under `build/midnight-proof-server/`.
+
+At the selected `b355195` source revision, the upstream Cargo workspace reports
+package version 8.1.0. That source version is distinct from the deployed proof-server
+8.0.3 line described elsewhere in this guide. This target builds the executable;
+it does not start a server or claim proof qualification.
+
 #### Focused Midnight map transcript tests
 
 Run the transcript-to-ledger binding checks and public builder-control tests

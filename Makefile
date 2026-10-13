@@ -8,6 +8,7 @@ MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
 MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS ?= 1200
+MIDNIGHT_PROOF_SERVER_TIMEOUT_SECONDS ?= 1200
 MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
 MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
 MIDNIGHT_WALLET_SYNC_SECONDS ?= 180
@@ -34,6 +35,7 @@ export MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE 
 export MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG
 export MIDNIGHT_ACCEPTANCE_SCENARIOS MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS
 export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS
+export MIDNIGHT_PROOF_SERVER_TIMEOUT_SECONDS
 export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET_SYNC_METRICS_FILE MIDNIGHT_WALLET_PIPELINE_METRICS_FILE MIDNIGHT_WALLET_APPLY_METRICS_FILE MIDNIGHT_WALLET_REPLAY_METRICS_FILE
 
 .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
@@ -440,6 +442,10 @@ endif
 .PHONY: test-midnight-proof-adapter
 test-midnight-proof-adapter: ## Build and run the locked Rust proof-adapter unit tests in its dedicated Nix shell
 	@timeout --kill-after=30s $(MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS) nix develop .\#midnight-proof-adapter -c bash scripts/midnight/test-proof-adapter.sh
+
+.PHONY: build-midnight-proof-server
+build-midnight-proof-server: ## Build the pinned upstream Midnight proof-server binary with locked Cargo dependencies
+	@nix develop .\#midnight-proof-adapter -c bash scripts/midnight/build-proof-server.sh
 
 .PHONY: test-midnight-map-transcripts
 test-midnight-map-transcripts: ## Run focused Midnight map binding and builder-control tests sequentially
