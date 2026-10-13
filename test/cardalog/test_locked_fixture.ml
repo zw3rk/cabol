@@ -282,6 +282,74 @@ let wide_cases =
 let test_wide_contexts _ =
   List.iter (fun (label, ctx, expected) -> check_case label ctx expected) wide_cases
 
+(* {1 Spent output reference}
+
+   The locked spending boundary checks the spent [TxOutRef] from the
+   library record: constructor tag 0, two fields, bytes then integer.
+   The byte length and the integer's sign are not part of the record.
+   These verdicts are the locked artifact alone: the older canonical
+   port does not decode the reference. *)
+
+let assert_unit label arts ctx =
+  match Eval.evaluate_validator_with_data arts ctx with
+  | Eval.Success (Eval.VConst U.Unit) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected unit, got %s" label (Eval.string_of_outcome other))
+
+let assert_error_term label arts ctx =
+  match Eval.evaluate_validator_with_data arts ctx with
+  | Eval.Failure "error term" -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected Failure \"error term\", got %s" label
+           (Eval.string_of_outcome other))
+
+let ref_bytes = b (Bytes.of_string "txid-0123456789abcdef")
+
+let ctx_with_ref reference =
+  context ~signatories:[ beneficiary ] ~lower:1000 ~upper:2000000
+    (constr 1 [ reference; just (vesting_datum beneficiary deadline) ])
+
+let spent_ref_cases =
+  [ ("well-formed reference", txoutref, true);
+    ("empty id and negative index", constr 0 [ b Bytes.empty; i (-1) ], true);
+    ("reference tag 1", constr 1 [ ref_bytes; i 0 ], false);
+    ("reference extra field", constr 0 [ ref_bytes; i 0; i 1 ], false);
+    ("reference integer", i 7, false);
+    ("reference missing field", constr 0 [ ref_bytes ], false);
+    ("reference id is integer", constr 0 [ i 1; i 0 ], false);
+    ("reference index is bytes", constr 0 [ ref_bytes; b (Bytes.of_string "x") ], false) ]
+
+let check_spent_ref label arts =
+  List.iter
+    (fun (name, reference, accept) ->
+      let ctx = ctx_with_ref reference in
+      if accept then assert_unit (label ^ " / " ^ name) arts ctx
+      else assert_error_term (label ^ " / " ^ name) arts ctx)
+    spent_ref_cases
+
+let test_spent_ref_on_fixture _ =
+  check_spent_ref "fixture" (Lazy.force locked_artifacts)
+
+let second_program =
+  ":- module(spent_ref_probe, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   go(script_context(_Tx, _R, spending_script(_Ref, _D))).\n"
+
+let test_spent_ref_on_second_program _ =
+  match Cabol_cardalog.Locked_lower.compile ~filename:"spent_ref_probe.clog" second_program with
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "second program must lower: %s: %s" error.Cabol_cardalog.Locked_lower.code
+           error.Cabol_cardalog.Locked_lower.message)
+  | Ok compiled -> (
+      match compiled.Cabol_cardalog.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+      | None -> assert_failure "second program compile returned no artifacts"
+      | Some arts -> check_spent_ref "second program" arts)
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -301,6 +369,8 @@ let suite =
       "reject malformed script info" >:: test_reject_malformed_script_info;
       "reject other purposes" >:: test_reject_other_purposes;
       "wider contexts (18)" >:: test_wide_contexts;
+      "spent output reference on the fixture" >:: test_spent_ref_on_fixture;
+      "spent output reference on a second program" >:: test_spent_ref_on_second_program;
     ]
 
 let () = run_test_tt_main suite

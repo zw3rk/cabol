@@ -70,6 +70,21 @@ let test_spending_shape_field_types _ =
   | [ SNamed "tx_out_ref"; SApp ("maybe", [ SNamed "datum" ]) ] -> ()
   | _ -> assert_failure "spending_script fields must be (tx_out_ref, maybe(datum))"
 
+(* The spent output reference is a declared record, so every spending
+   head checks it. TxId is bytes of any length; the index is any integer. *)
+let test_tx_out_ref_record _ =
+  let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
+      (Option.get (Schema.embedded_text "cardano_plutus_v3")) in
+  (match Schema.find_scalar_in file "tx_out_id" with
+  | Some Schema.Scalar_bytes -> ()
+  | _ -> assert_failure "tx_out_id must be a bytes scalar");
+  let decl = Option.get (Schema.find_constructor_in file "tx_out_ref" 2) in
+  assert_equal ~msg:"tx_out_ref index" 0 decl.Schema.index;
+  assert_equal ~msg:"tx_out_ref type" "tx_out_ref" decl.Schema.type_head;
+  assert_equal ~msg:"tx_out_ref fields"
+    [ Schema.SNamed "tx_out_id"; Schema.SInteger ]
+    decl.Schema.field_types
+
 let test_maybe_declaration _ =
   let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
       (Option.get (Schema.embedded_text "cardano_plutus_v3")) in
@@ -441,6 +456,7 @@ let suite =
       "embedded unknown is missing" >:: test_embedded_unknown_is_missing;
       "script-info shapes at ledger indices" >:: test_script_info_shapes_at_ledger_indices;
       "spending field types" >:: test_spending_shape_field_types;
+      "tx out ref record" >:: test_tx_out_ref_record;
       "maybe declaration" >:: test_maybe_declaration;
       "scalars" >:: test_scalars;
       "imported relations declared" >:: test_imported_relations_declared;
