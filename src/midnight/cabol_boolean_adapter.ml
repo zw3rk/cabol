@@ -68,7 +68,7 @@ let ordinal_by_compact decls compact =
   in
   find 0 decls
 
-let ids_for_entry decls circuit =
+let ids_for_entry decls (circuit : Midnight_ir.circuit) =
   List.map
     (fun (arg : Midnight_ir.declaration) ->
       match ordinal_by_compact decls arg.compact_name with
@@ -93,7 +93,7 @@ let initial_boolean (decl : Midnight_ir.declaration) =
       invalid decl.loc "MIDNIGHT-CABOL-ADAPTER-INITIALIZER"
         ("Boolean declaration " ^ decl.compact_name ^ " has a non-Boolean initializer")
 
-let declaration_shape_supported decls circuit ir =
+let declaration_shape_supported decls (circuit : Midnight_ir.circuit) ir =
   ir.Midnight_ir.synthetic_values = []
   && ir.conditions = []
   && List.length (List.filter (fun (d : Midnight_ir.declaration) -> d.storage = Midnight_ir.Ledger) decls) = 1
