@@ -21,7 +21,7 @@ let fallback_span filename =
   let position : Syntax.position = { filename; line = 1; column = 1 } in
   ({ start_pos = position; end_pos = position } : Syntax.span)
 
-let node (term : Syntax.term Syntax.located) = term.Syntax.node
+let node (term : Syntax.term Syntax.located) = term.node
 
 let atom term =
   match node term with
@@ -73,16 +73,16 @@ let check_source ~filename ~source =
   match Syntax.parse ~filename source with
   | Error error ->
       Error
-        [ diagnostic error.Syntax.span "CARDALOG-MIDNIGHT-SYNTAX"
+        [ diagnostic error.span "CARDALOG-MIDNIGHT-SYNTAX"
             error.message ]
   | Ok program ->
       let default_span =
         match program with
-        | statement :: _ -> statement.Syntax.span
+        | statement :: _ -> statement.span
         | [] -> fallback_span filename
       in
       let run () =
-        let statements = List.map (fun located -> located.Syntax.node) program in
+        let statements = List.map (fun located -> located.node) program in
         let directives, clauses =
           List.fold_left
             (fun (directives, clauses) -> function
@@ -101,14 +101,14 @@ let check_source ~filename ~source =
         in
         List.iter
           (fun directive ->
-            if not (List.mem directive.Syntax.name.Syntax.node allowed) then
+            if not (List.mem directive.name.node allowed) then
               refuse directive.span "CARDALOG-MIDNIGHT-DIRECTIVE"
                 ("Unsupported Midnight relation directive "
                 ^ directive.name.node))
           directives;
         let by_name name =
           List.filter
-            (fun directive -> String.equal directive.Syntax.name.Syntax.node name)
+            (fun directive -> String.equal directive.name.node name)
             directives
         in
         let one name =
@@ -155,7 +155,7 @@ let check_source ~filename ~source =
             "The relation declares exactly two typed input arguments";
         List.iter
           (fun directive ->
-            expect_arity directive.Syntax.span "argument/4"
+            expect_arity directive.span "argument/4"
               directive.arguments 4;
             let relation = List.nth directive.arguments 0 in
             expect_indicator relation entry_name entry_arity;
@@ -209,7 +209,7 @@ let check_source ~filename ~source =
           "write_after_success/4 cell";
         (match node (List.nth write 2) with
          | Syntax.Call (name, [ position ])
-           when String.equal name.Syntax.node "argument"
+           when String.equal name.node "argument"
                 && Z.equal (integer position) (Z.of_int 2) -> ()
          | _ ->
              refuse (List.nth write 2).span
@@ -223,12 +223,12 @@ let check_source ~filename ~source =
         let relation_facts =
           List.map
             (fun clause ->
-              if clause.Syntax.body <> [] then
+              if clause.body <> [] then
                 refuse clause.span "CARDALOG-MIDNIGHT-RULE-BODY"
                   "The admitted Boolean relation contains ground facts only";
               match node clause.head with
               | Syntax.Call (name, [ left; right ])
-                when String.equal name.Syntax.node entry_name ->
+                when String.equal name.node entry_name ->
                   boolean left, boolean right, clause.span
               | _ ->
                   refuse clause.span "CARDALOG-MIDNIGHT-CLAUSE"
