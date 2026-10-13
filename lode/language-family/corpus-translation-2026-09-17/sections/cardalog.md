@@ -586,10 +586,12 @@ head form into typed-route artifacts.
 
 Applied verbatim from lane I-L's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/IL-REPORT.md`).
+Renumbered CLG-20 (as drafted) → CLG-32 (controller, 2026-10-13: the
+drafted number collided with RL's CLG-20, which keeps it).
 
 Amendment to the **CLG-15** gap table in
 `lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
-plus a new sanctioned rule **CLG-20** (numbering continues CLG-19;
+plus a new sanctioned rule **CLG-32** (numbering continues CLG-19;
 controller applies — this lane does not edit register files):
 
 > **CLG-15 amendment (I-L, 2026-10-03) — own-script identity row closed.**
@@ -599,7 +601,7 @@ controller applies — this lane does not edit register files):
 > checked and reference-executed; **not yet lowered by a public CLI route**
 > — artifacts using them are `accepted-pending-route` (A6).
 
-> **CLG-20 — Own-script identity and credential equality (checked
+> **CLG-32 — Own-script identity and credential equality (checked
 > relations, pending-route).** The running validator's own Plutus V3
 > script credential is a typed value, never a literal and never a label
 > hash: `pred own_script_hash(script_hash::out) is semidet.` binds it from
@@ -753,6 +755,8 @@ pays_to(A, B) :- tx_output_datum_bytes(A, 0, 0, O),
 
 Applied verbatim from lane T-L's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TL-REPORT.md`).
+Renumbered CLG-20 (as drafted) → CLG-33 (controller, 2026-10-13: the
+drafted number collided with RL's CLG-20, which keeps it).
 
 Verbatim-ready amendment for
 `lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
@@ -763,9 +767,9 @@ continues CLG-01..CLG-19 as a v1.2 addition.
 
 ### v1.2 additions (2026-10-04, gap-closure W2)
 
-Numbering continues CLG-01..CLG-19; cite the new rule as CLG-20.
+Numbering continues CLG-01..CLG-19; cite the new rule as CLG-33.
 
-**CLG-20 — Validity upper bound: the readable finite end and the
+**CLG-33 — Validity upper bound: the readable finite end and the
 strict/inclusive fences.** The interval's UPPER half is read through the
 imported checked views after grounding, mirroring CLG-07; the closed bound
 `t` means "valid through t" (bounds are POSIX ms; reject-on-malformed, no
@@ -963,10 +967,13 @@ register row should pin argument constants (integers, strings,
 
 Applied verbatim from lane XR-cardalog's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/XRcardalog-REPORT.md`). Numbering as drafted: CLG-22
-(continues the Q-R row's CLG-21 above). Controller note (recorded
-collision, unchanged by this stage): the register carries two rows
-numbered CLG-20 — W1/IL's redeemer-payload binding and W2/I-L's
-own-script identity — cite them by title or lane.
+(continues the Q-R row's CLG-21 above). Controller note
+(collision resolved, 2026-10-13): the register carried three entries
+numbered CLG-20. Lane RL's redeemer-payload binding keeps CLG-20; lane
+I-L's own-script identity is renumbered CLG-32 (renumbered CLG-20 (as
+drafted) → CLG-32) and lane T-L's validity upper bound is renumbered
+CLG-33 (renumbered CLG-20 (as drafted) → CLG-33). Cite each by its
+current number.
 
 
 Verbatim-ready for
@@ -1551,3 +1558,79 @@ DON'T counter-example:
                                     % clauseless (CLG-19.3) instead.
 ```
 
+---
+
+residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; CLG-29 as drafted (final id equals the draft id). Application-time presentation correction: the proposal's bold title is rendered as a register heading, with a blank line before the body. Application-time semantic corrections: the checked/reference implementation counts mint-fixture rows without token-name deduplication, source definitions refuse CLOG-E2508, and the DO example binds a fresh output variable before comparing the count.
+
+### CLG-29 — The per-policy mint census: `mint_policy_asset_count/2`.
+
+The CLG-26 minting family gains the per-policy census at the checked
+level: `pred mint_policy_asset_count(currency_symbol::in, integer::out)
+is semidet.` — for a GROUND policy key, the number of mint-fixture rows
+under that decoded policy key (a burn entry counts; a policy absent from
+the mint fixture has NO row — the clause fails closed, never a default 0
+row; an absent mint fixture materializes zero rows).
+The In-keyed policy column follows the `tx_mint_asset` law (CLG-26:
+call only with a bound key and a fresh output variable — `CLOG-E2301`
+otherwise); the count is computed from the shared mint fixture (the same
+rows `tx_mint/3` enumerates), counting every row under the queried
+decoded policy key — repeated decoded token names are not deduplicated
+and increase the count. Reserved
+definition (defining it in source is `CLOG-E2508`);
+status: checked and reference-executed, accepted-pending-route (A6),
+the family's standing status.
+
+```prolog
+pred mint_policy_asset_count(currency_symbol::in, integer::out) is semidet.
+pred one_name() is semidet.
+one_name :- mint_policy_asset_count("3c3c…(56 hex)", N), N >= 1, N <= 1.
+```
+
+DON'T: call with an unbound In key (CLOG-E2301), or expect a 0 row for
+an absent policy (the absence IS the failure).
+
+---
+
+residual-closure R4 census lane R4PI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CLG-29 (as drafted) → CLG-30. Posture entry: it records the positional-I/O posture and sanctions nothing new. Application-time presentation correction: the proposal's bold title is rendered as a register heading and DO is placed in its own paragraph.
+
+### CLG-30 — Positional I/O posture: no positional Horn spelling.
+
+DO:
+state positional source logic as fail-closed clause absence (CLG-17)
+naming the positional form in the recorded gap; the locked relation
+families expose no `nth0/3`, no `safe_list_at`, no indexed context
+access (CLG-15). DON'T: introduce a positional relation
+(`transaction_input_at/3` is unattested) or decode a redeemer-carried
+index against a list — tag facts record the constructor, never the
+position.
+
+---
+
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered CLG-29 (as drafted) → CLG-31. Amends CLG-15 (the old entry is not edited). Application-time editorial corrections: the report's language label is removed from the proposal title, and the report-local R4BS census-record pointer is expanded to lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json with sentence rewrapping.
+
+### CLG-31 — amendment to CLG-15 (the byte-op class, named).
+
+**CLG-15 amendment (gap census entry):** the byte-operation class —
+bytearray.concat, byte slicing/take/drop, byte length/index, big-endian
+decode, byte ordering as a builtin relation — is recorded under CLG-15's
+record-never-invent law; byte equality rides the bytewise decoded-payload
+joins (landed). The R4BS census record
+(lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json) names the unblocking condition per
+row: a register decision adding byte builtins to the relation surface.
+
+DO (record the byte leg as a gap; the locked fixture plus a gap comment
+checks green: `cardalog check clg_do.clog` prints the locked manifest JSON,
+exit 0):
+
+```
+) :-
+    % GAP (CLG-31): the beneficiary key-length check is not spelled; byte length has no locked relation.
+    tx_signer(TxInfo, Beneficiary),
+```
+
+DON'T: invent a byte relation. `bytes_length(Beneficiary, 28),` as a body
+goal refuses: `cardalog check clg_dont.clog` prints `cardalog check:
+CLOG-E3008: clg_dont.clog:19:5-19:34: unknown relation `bytes_length/2`: not
+an imported `cardano_plutus_v3` relation, not declared with `:- predicate/1`,
+not a declared deployment fact (`:- param/1`), and not defined by a clause in
+this module`, exit 1.

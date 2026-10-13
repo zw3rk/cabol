@@ -67,7 +67,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Spend arm also unregistered: its whole body needs the inputs view, credential unwrap, and withdrawals view (:505-518, KRD-15(5)/(6)); an empty policy body would be forbidden fail-open (KRD-17), and the combinator's required-Just datum fabricates a constraint the source's ignored Option<Data> does not state (KRD-15(3)).
 - Redeemer dispatch (PegInWithdrawRedeemer → Close/CompletePegIn; ClosePegInProof → NeverSwept/Duplicate) is in-policy constructor dispatch, pre-lock route only (KRD-15(4)) — kept as contract.
 - Reference-input fetch/auth/typed decode (read_bridge_state :50-77, oracle :118-125, Config :219-231) unstatable: no reference-inputs view, no expect/cast in artifact code (KRD-15(5)/(6), KRD-04).
-- Bitcoin/crypto machinery unstatable (CU-229 survey record): sha256d, tx merkle proof, deposit_binding_ok, BIP-322 keypath verification, binding digest, byte concat/hex — kept as contract, no weaker surrogate. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-30 proposal); concat landed; the sha256d/BIP-322 crypto machinery still block (no hash function: sha256d-style calls refuse KARD-E2905 unknown function); the tri-purpose claim stays as the unit's own recorded section states it (one purpose combinator per artifact, KARD-E2831; not re-derived in this round). The recorded decision stands as history (goal §0.7); no artifact byte changes.
+- Bitcoin/crypto machinery unstatable (CU-229 survey record): sha256d, tx merkle proof, deposit_binding_ok, BIP-322 keypath verification, binding digest, byte concat/hex — kept as contract, no weaker surrogate. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-34 proposal); concat landed; the sha256d/BIP-322 crypto machinery still block (no hash function: sha256d-style calls refuse KARD-E2905 unknown function); the tri-purpose claim stays as the unit's own recorded section states it (one purpose combinator per artifact, KARD-E2831; not re-derived in this round). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Mint/value/output inspection unstatable (KRD-15(5)/(6)): asset-name==input-ref-hash (:139), output token/datum checks (:142-150), minted-positive/burn-only dispatch (:105-116), [CLR-11] no-fBTC-on-close (:328-329), CPI value/address preservation equalities (:465-469) — kept as contract.
 - Validity upper bound and integer addition unstatable (CU-089 record): createdPinnedToUpperBound takes the bound by parameter; closeTimeoutElapsed takes created+2_592_000_000 pre-summed.
 - closeTimeoutElapsed strictness pinned by the source's own boundary test (:1076-1087), not by vendored stdlib source.
@@ -147,13 +147,13 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   join the existing fold (`sum-reference-input-value-of-asset`), reads
   (`read-reference-input-datum-field-{int,bytes,data}`) and the
   token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
-  selection (CBL-42 proposal; value-level tests in
+  selection (CBL-44 proposal; value-level tests in
   test/test_call_cps.ml). This artifact keeps its recorded posture and
   its bytes; the reference-input census legs of the bullets above are
   surface-expressible as of this landing, and every other named
   co-blocker stands as recorded.
 - karda — census form LANDED this wave: the `reference_inputs`
-  checked-view domain (KRD-30 proposal) —
+  checked-view domain (KRD-31 proposal) —
   ``tx[`reference_inputs;`count_at(party)]``,
   ``tx[`reference_inputs;`lovelace_at(party)]``,
   ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less

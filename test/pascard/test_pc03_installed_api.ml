@@ -61,9 +61,17 @@ let client_source =
    constructors of the state machine are gone again. The values below are
    the ones the test prints after a fresh [dune build @install] of the
    merge result; Surface_bridge does not move. *)
+(* Re-pinned 2026-10-13 at the exit of the residual-closure census-class
+   wave. Lane r4mv (reviewed ACCEPT) added the PasCard context requirement
+   [Context.Tx.MintsAssetExactly]; that changes the Surface_bridge
+   interface and, through it, the Pascard interface. Lower does not move.
+   The pins had been stale since that merge (7c5ddcb9d); the campaign's
+   base-test-failures record listed this test, so the merge gate did not
+   show it. Values: the ones the test prints after a fresh
+   [dune build @install] of the integration head. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "2f1115b3c4ce0cc2ea788c6ecb9422bb"
-let surface_bridge_cmi_digest = "1ee86a405ae89aa0aed19bd6d743b019"
+let pascard_cmi_digest = "547577d5741bfe75a74cff60539cec6f"
+let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 let surface_bridge_unit = "Cabol_pascard__Surface_bridge"

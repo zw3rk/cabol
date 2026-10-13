@@ -56,7 +56,7 @@
 
 ## R4BS provenance
 
-- 2026-10-13 (lane R4BS fix round 1, residual-closure R4 census-class wave, branch family/r4bs-res01): karda LIMITATIONS bullet(s) sharpened — appended the R4BS note naming the landed karda byte views (bytes[`len/at/slice/concat/int], KRD-30 proposal) and the remaining blockers of each bullet (ordering stays refused KARD-E2823; the redeemer stays unreachable; hash/signature/encode classes stand); artifact bytes untouched (accepted rows byte-frozen, recorded-gap rows stay refused, goal §0.7); LIMITATIONS.md and VERIFICATION.md are the only files changed in this unit.
+- 2026-10-13 (lane R4BS fix round 1, residual-closure R4 census-class wave, branch family/r4bs-res01): karda LIMITATIONS bullet(s) sharpened — appended the R4BS note naming the landed karda byte views (bytes[`len/at/slice/concat/int], KRD-34 proposal) and the remaining blockers of each bullet (ordering stays refused KARD-E2823; the redeemer stays unreachable; hash/signature/encode classes stand); artifact bytes untouched (accepted rows byte-frozen, recorded-gap rows stay refused, goal §0.7); LIMITATIONS.md and VERIFICATION.md are the only files changed in this unit.
 
 ## R4 R4MV provenance
 
@@ -65,3 +65,11 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## R4 register numbering provenance
+
+- 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## RC N-3 provenance
+
+- 2026-10-13: corrected the PasCard and CardaLog bullets of LIMITATIONS.md for the license-deadline fence. They read `after` the expired way ("strict after would spell StartsAfter", "strict-after ... validity legs"); the source `after` holds when the deadline is strictly later than the end of the validity window, so the window ends strictly before the deadline (w7-r1 REVIEW F1 and O-2; w7-r2 O-2 residual; Plutus `Interval.after h (Interval _ t) = upperBound h > t`). The PasCard bullet now names `Context.Validity.EndsBefore` (PAS-10, PAS-16; probe: `pascard parse` and `compile` accept it); the CardaLog bullet names CLG-33 `tx_validity_strict_before/1` and records that the locked-surface check refuses it (CLOG-E3008) and bare `<` (CLOG-LC2-E-PARSE). The CABOL and Karda bullets were already right; no artifact, ledger row or other bullet changed. The locked spelling `tx_validity_end(TxInfo, End), Deadline > End` checks and compiles; evaluation accepts effective end 4999 and rejects 5000 at deadline 5000. The deadline-derivation gap remains.

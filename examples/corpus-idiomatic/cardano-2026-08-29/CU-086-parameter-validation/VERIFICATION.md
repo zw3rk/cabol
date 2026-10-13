@@ -58,7 +58,7 @@
 
 ## R4BS provenance
 
-- 2026-10-13 (lane R4BS, residual-closure R4 census-class wave, branch family/r4bs-res01): karda LIMITATIONS bullet(s) sharpened — appended the R4BS terminal note naming the landed karda byte views (bytes[`len/at/slice/concat/int], KRD-30 proposal) and/or the stale cabol FUNCTION-catalogue citations (SLICE-BYTES/APPEND-BYTES landed 2026-06-15, cd0eadb06), each bullet keeping its remaining blocking classes; artifact bytes untouched (accepted rows byte-frozen, recorded-gap rows stay refused at their hosts, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+- 2026-10-13 (lane R4BS, residual-closure R4 census-class wave, branch family/r4bs-res01): karda LIMITATIONS bullet(s) sharpened — appended the R4BS terminal note naming the landed karda byte views (bytes[`len/at/slice/concat/int], KRD-34 proposal) and/or the stale cabol FUNCTION-catalogue citations (SLICE-BYTES/APPEND-BYTES landed 2026-06-15, cd0eadb06), each bullet keeping its remaining blocking classes; artifact bytes untouched (accepted rows byte-frozen, recorded-gap rows stay refused at their hosts, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
 
 ## RC N-1 provenance
 
@@ -67,3 +67,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-086-parameter-validation.abas: lane `w1-cu-0086-adabasic` -> `w1-cu-086-adabasic`; CU-086-parameter-validation.cabol: lane `w1-cu-0086-cabol` -> `w1-cu-086-cabol`; CU-086-parameter-validation.clog: purpose `minting+spending` -> `minting/spending`, lane `w1-cu-0086-cardalog` -> `w1-cu-086-cardalog`; CU-086-parameter-validation.karda: lane `w1-cu-0086-karda` -> `w1-cu-086-karda`; CU-086-parameter-validation.pascard: lane `w1-cu-0086-pascard` -> `w1-cu-086-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## R4 register numbering provenance
+
+- 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.

@@ -848,3 +848,100 @@ Same class, smaller: the CABOL declared-record walk costs 13.3% more CPU and
 14.9% more memory on the tagged fixture copy (25,030,723 CPU, 89,504 memory
 at `47b808f44`); the Karda fixture grew from 50,583 to 63,184 bytes when the
 library lambdas started to run (`e2be3685a`).
+
+## Residual-closure takeover: findings of 2026-10-13
+
+Found by the controller (Claude Opus 5.5) and the reviewers (gpt-6.1-sol
+through codex) after the takeover of the residual-closure campaign from the
+ZCode session. None blocks the campaign close; each is a real defect or a
+stale record.
+
+### DEBT-RC-DUNE-PRIVATE-CMI: PasCard tests read private interfaces that dune does not track
+
+`src/pascard/dune` (`pascard_main`) and several stanzas in `test/pascard/dune`
+pass `-I src/pascard/.cabol_pascard.objs/byte` to bind private modules
+(`Ep_*`, `Product_compile`). Dune has no dependency for those `.cmi` files.
+After a change in the PasCard library the first `dune build` fails with
+"make inconsistent assumptions over interface" or "Ep_compile ... is
+missing"; a second build passes. It hit every merge that touched PasCard on
+2026-10-13. Fix: give the private modules a tracked home (an internal
+library) or declare the dependency.
+
+### DEBT-RC-MERGE-GATE: the campaign merge gate did not read the test output until 864d2141c
+
+`lode/language-family/residual-closure-2026-10-05/lane-merge.sh` passed the
+test run through a helper that keeps only the last 5 or 20 lines and then
+searched those lines for failing signatures. Merges before `864d2141c` had
+no real test check from this gate. The full forced run of 2026-10-13
+(438 suites, 8,416 tests) found no failure outside the base record, and one
+stale pin inside it (`pascard-pc03-installed-api:0`, re-pinned in
+`daecdb2e2`). Lesson for the next campaign: a signature in the base record
+is not checked; keep the record short and re-derive it at each stage exit.
+`reg-c07-lexer-columns:15` is still in the record (temp-directory
+dependent under load); it needs a private temp path.
+
+### DEBT-RC-KARDA-RAW-INTERNAL: Karda forms that pass the checker and fail in code generation with an internal message
+
+Two of this class were fixed on 2026-10-13 (`f633e1d24`: `+/` and `&/` over
+an unchecked list; `2336d13d6`: `&/` over a membership vector never
+succeeded at run time). Still open, all fail closed (no artifact):
+- `bytes[`len(first constrFields ctx`redeemer)]` ends with the raw text
+  `locked_surface: emit_as_rawbytes on a non-bytes operand`;
+- a membership vector passed through a lambda helper
+  (`allHold:{[mask] &/mask}; allHold[signed]`) ends with
+  `locked_surface: unbound name mask`;
+- the same pattern exists for `emit_as_list on a non-list operand` and
+  `reduce over a non-vector operand`.
+The checker must refuse these with a located diagnostic, or the emitter must
+support them. The two fixed defects were found only because a reviewer
+evaluated compiled scripts; most Karda tests and the whole corpus sweep stop
+at `check`. See the guard in
+`lode/language-family/cost-autoresearch-2026-10-13/PLAN.md`.
+
+### DEBT-RC-CABOL-BUILTIN-ARGS: CABOL does not check the arguments of builtin FUNCTIONs and CALL names early
+
+- `FUNCTION INTEGER-TO-BYTES(WS-N, 8, TRUE)` (arguments in the wrong order)
+  compiles; the right order is (big-endian, width, value).
+- `FUNCTION INTEGER-TO-STRING` parses and then fails with
+  `[BE-CODEGEN] Builtin INTEGER-TO-STRING not yet mapped`.
+- `cabol parse` accepts an unknown `CALL` name; `cabol compile` refuses it
+  with a diagnostic; `cabol cps` ends with an uncaught
+  `Cabol_cps.Transform_error.Error`.
+
+### DEBT-RC-CLG-MINT-COUNT: the per-policy mint count does not deduplicate token names
+
+`mint_policy_asset_count/2` (lane r4mv, register CLG-29) counts mint-fixture
+rows under a policy; the whole-mint count next to it deduplicates decoded
+token names (`src/cardalog/cardano_relations.ml`, about lines 2615-2664).
+The register states the implementation since the review of 2026-10-13.
+Decide which meaning is intended and make the two agree.
+
+### DEBT-RC-REGISTER-COLLISIONS: five register numbers are each used by several rules
+
+`PAS-23` and `CLG-20` were renumbered on 2026-10-13 (goal item 0.6). Five
+more numbers collide in the same way and are only recorded by a controller
+note in their register file: `CBL-31` (six entries), `ABA-25` (four),
+`KRD-20` (three), `PAS-22` (three), `KRD-21` (two); 382 citations in all,
+some in compiler source comments and tests. Also: the AdaBasic register's
+ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
+`adabasic check` (`ABAS-E2204`); the working spelling is
+`SELECT CASE Ctx.Redeemer`.
+
+### DEBT-RC-STALE-CORPUS-TEXT: corpus notes and ledger fields that are stale
+
+- 52 `LIMITATIONS.md` files of earlier lanes still say that Karda has no
+  minting combinator; it has one.
+- The ledger's `diagnostic` field is stale on many rows that now exit 0;
+  the unit notes were re-baselined (N-1), the ledger field was not.
+- `catalogue-map.jsonl` differs from `dispositions.jsonl` in the `wave`
+  field on 29 rows; three were named stale and two of them corrected.
+- Header dates of artifacts are authoring dates; the H-3 census counts 637
+  of them as older than the row's first revision date. No rule asks for a
+  rewrite.
+- The family census (`make test-family-contract-coverage-*`) fails on the
+  base as a whole; the pin of `examples/adabasic/always_accept.abas` is one
+  of its stale rows.
+- CU-149: the CABOL bullet "no builtin" for the integer encoding is not
+  re-derived (the catalogue has `INTEGER-TO-BYTES`).
+- CU-008, CU-082, CU-128: accepted Karda artifacts stay byte-frozen although
+  part of their byte-length leg is spellable since lane r4bs.

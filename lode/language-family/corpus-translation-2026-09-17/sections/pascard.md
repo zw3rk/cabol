@@ -818,12 +818,14 @@ prescribes.
 
 Applied verbatim from lane D-P's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DP-REPORT.md`).
+Renumbered PAS-23 (as drafted) → PAS-30 (controller, 2026-10-13: the
+drafted number collided with I-P's PAS-23, which keeps it).
 
 (controller applies; pascard register currently ends at PAS-22)
 
 ---
 
-### PAS-23 — Typed output-datum reads: `Context.Tx.OutputDatum(<output>).Tag`, `.IntField(<field>)`, `.BytesField(<field>)`
+### PAS-30 — Typed output-datum reads: `Context.Tx.OutputDatum(<output>).Tag`, `.IntField(<field>)`, `.BytesField(<field>)`
 
 **DO** — read a continuation output's **inline datum** as typed
 **operands of existing predicates** through the dotted accessor family.
@@ -875,7 +877,7 @@ never spell it.
 
 PAS-15(8) ("`Option`/`Some`/`None` and `FindOutput`-style partial
 lookups") remains closed — searches stay unattested. Add to the row's
-capability note: "since PAS-23, direct indexed output-datum reads
+capability note: "since PAS-30, direct indexed output-datum reads
 (`Context.Tx.OutputDatum(<output>)…`) are sanctioned; the
 FindOutput-style partial lookups in this row are not." PAS-15(3) stays
 closed (no `data variant` surface); the reads' inline type spellings
@@ -1013,6 +1015,12 @@ parse error at the `*`), in a `CountUnique(...) >= N` threshold, or in a
 `x mod 2 = 1`-style comparisons (no `=`; restate as an `AtLeast` bound or
 record the gap).
 
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries three entries numbered PAS-22: Value/token predicates
+(lane VP, line 558); Typed redeemer payload reads (lane RP, line
+691); Integer arithmetic in `>=` operand slots (lane M-P, line
+974). Cite them by title or lane, not by number alone.
+
 ---
 
 ## Gap-closure Q-R stage additions (2026-10-04)
@@ -1094,9 +1102,10 @@ Applied verbatim from lane XR-pascard's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/XRpascard-REPORT.md`). Numbering as drafted: PAS-24
 (both conditions of the report's own numbering hedge — renumber or
 as-drafted — resolve to PAS-24 here).
-Controller note (recorded collision, unchanged by this stage): the
-register carries two W2 rows numbered PAS-23 — I-P's own-identity rule
-and D-P's typed output-datum reads — cite them by title or lane.
+Controller note (collision resolved, 2026-10-13): the register carried
+two W2 rows numbered PAS-23. I-P's own-identity rule keeps PAS-23; D-P's
+typed output-datum reads is renumbered PAS-30 (renumbered PAS-23 (as
+drafted) → PAS-30). Cite each by its current number.
 
 
 Verbatim-ready amendment for
@@ -1403,3 +1412,72 @@ mint postures (CU-227-class) stay per-instantiation; `params Context;
 owner: PaymentKeyHash;` (bare legacy context binding, no era) refuses at
 parse — the legacy Canonical_v2 surface has no parameter channel.
 
+---
+
+residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; PAS-27 as drafted (final id equals the draft id).
+
+**PAS-27 — Exact-quantity mint reads: `Context.Tx.MintsAssetExactly(symbol, token, quantity)`.**
+The PAS-22 value-predicate family gains the equality twin of
+`MintsAssetAtLeast`: `require Context.Tx.MintsAssetExactly(symbol, token, quantity);`
+— the TxInfo mint field carries EXACTLY `quantity` of the asset.
+`quantity` is an Integer slot (datum field, quoted-integer literal, or
+M-P arithmetic) of ANY sign — an exact `-1` is the burn census the
+at-least family's non-negative bound law (trivially-true `>=`) cannot
+state. Absent asset = 0 (so `MintsAssetExactly(p, t, 0)` is the
+no-mint-of-asset leg); malformed mint shapes fail closed; duplicate
+matching map entries reject (the PAS-22 walk law). The family's
+Spending-only purpose law (PASC-P5-E013) and flat-body placement
+(PASC-P5-E025) apply unchanged.
+
+```pascard
+  require Context.Tx.MintsAssetExactly("706f6c69637941", "737562736372697074696f6e", 1);
+  require Context.Tx.MintsAssetExactly(Datum.policy, Datum.tokenName, -1);
+```
+
+DON'T: a non-negative-only reading (the negative literal is the point —
+it is the exact burn), or an unquoted hex-shaped cs/tn (PAS-22's
+quoting law).
+
+---
+
+residual-closure R4 census lane R4PI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered PAS-27 (as drafted) → PAS-28. Posture entry: it records the positional-I/O posture and sanctions nothing new.
+
+**PAS-28 — Positional I/O posture: flat forms only; indexed access is
+a record.** DO: express presence/quantity policies through the flat
+predicates (`ValuePaidToAtLeast`, `MintsExactlyOne`, `AuthoritySpent`)
+and never address inputs/outputs by position — there is no list.at/!!
+/indexed read on the locked surface (PAS-15(6)/(8)). DON'T: spell
+`outputs[index]`, an `i`-th input probe, or an expect-Some positional
+lookup — record the leg (PAS-19) naming the position it needed.
+
+---
+
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered PAS-27 (as drafted) → PAS-29. Amends PAS-15(11) (the old entry is not edited). Application-time editorial corrections: the proposal title is rendered as a bold register title without the report's language label, and the report-local R4BS census-record pointer is expanded to lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json with sentence rewrapping.
+
+**PAS-29 — amendment to PAS-15(11) (the byte-op class, named).**
+
+**PAS-15(11) amendment (one capability-gap item, made explicit):** the
+byte-operation class — ByteString/ByteArray concatenation, slicing
+(take/drop/slice), length, indexing, big-endian decode, and any byte
+construction — is recorded per-item exactly as PAS-15(11) already
+requires; byte EQUALITY over datum-carried names is the landed exception
+(the PAS-15(12) byte-typed name family). No byte-literal spelling arises
+from this class (FAM-2 governs literals separately). The R4BS census record
+(lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json) names the unblocking condition per row: a register decision
+amending PAS-15(11) with a sanctioned byte-construction form.
+
+DO (record the byte leg as a gap; the locked fixture plus a gap comment
+checks green: `pascard check pas_do.pascard` prints `ok: pas_do.pascard`,
+exit 0):
+
+```
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  { GAP (PAS-29): the beneficiary key-length check is not spelled; byte length has no locked form. }
+  accept
+```
+
+DON'T: invent a byte-length verb. `require(Length(ClaimDatum.beneficiary) =
+28);` refuses: `pascard check pas_dont.pascard` prints `fail:
+pas_dont.pascard` and `pas_dont.pascard:19:11: error: [PASC-EP-E008]
+expected a value operand here`, exit 1. Do not read byte EQUALITY over
+datum-carried names (landed) as a licence for length, slice or concatenation.

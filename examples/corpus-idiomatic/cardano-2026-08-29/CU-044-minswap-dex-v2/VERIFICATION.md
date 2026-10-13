@@ -66,3 +66,7 @@ artifacts this wave).
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-044-minswap-dex-v2.cabol: purpose `spending+rewarding` -> `spending/rewarding`; CU-044-minswap-dex-v2.clog: purpose `spending+withdrawal` -> `spending/withdrawal`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## R4 register numbering provenance
+
+- 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): CBL-42 → CBL-44, KRD-30 → KRD-31.

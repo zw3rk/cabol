@@ -75,8 +75,8 @@ Lane uncertainties for the reviewer: License recorded exactly as the row gives i
 - Fee arithmetic legs — amortized base-fee ceiling division (137-140), order-count reconciliation (221), fee-accrual identities (226-231, 290-292), circulating-LP carry (288) — need scalar arithmetic, unspellable (CU-105 record); recorded.
 - Mint reconciliation minted_correct_pool_tokens (236-237, 577-599) and pool-value check has_expected_pool_value (269-282, 603-681) need the mint view and a value flatten/fold with per-token dispatch — recorded.
 - Manage arm's redeemers fold — Withdraw(Script(...)) purpose construction plus the pool-input index-equality leg (pool.ak:305-333) — needs the redeemers view and a Script-wrapper spelling; recorded.
-- CreatePool's canonical asset ordering (compare_asset_class, 359-361, 684-692) is byte-array ordering with no attested locked comparison over byte-string parameters — recorded. — R4BS sharpening (2026-10-13, lane R4BS, fix round 1): the byte views landed (KRD-30 proposal) but add no ordering: byte arrays still have only bytewise equality (probe: datum`asset_policy < datum`asset_name refuses KARD-E2823), so this ordering gap stands. The recorded decision stands as history (goal §0.7); no artifact byte changes.
-- Pool-id derivation (365-391: first input reference, int_to_ident, blake2b_256, bytearray concat/drop) needs the inputs view and crypto/byte-array intrinsics — recorded. — R4BS sharpening (2026-10-13, lane R4BS, fix round 1): the byte-array fragment is spellable now (concat = bytes[`concat(x;y)], drop/take = bytes[`slice(x;from;to)]; KRD-30 proposal); the inputs view, int_to_ident (no encode direction) and blake2b_256 stay unsanctioned, so the derivation is still unspellable. The recorded decision stands as history (goal §0.7); no artifact byte changes.
+- CreatePool's canonical asset ordering (compare_asset_class, 359-361, 684-692) is byte-array ordering with no attested locked comparison over byte-string parameters — recorded. — R4BS sharpening (2026-10-13, lane R4BS, fix round 1): the byte views landed (KRD-34 proposal) but add no ordering: byte arrays still have only bytewise equality (probe: datum`asset_policy < datum`asset_name refuses KARD-E2823), so this ordering gap stands. The recorded decision stands as history (goal §0.7); no artifact byte changes.
+- Pool-id derivation (365-391: first input reference, int_to_ident, blake2b_256, bytearray concat/drop) needs the inputs view and crypto/byte-array intrinsics — recorded. — R4BS sharpening (2026-10-13, lane R4BS, fix round 1): the byte-array fragment is spellable now (concat = bytes[`concat(x;y)], drop/take = bytes[`slice(x;from;to)]; KRD-34 proposal); the inputs view, int_to_ident (no encode direction) and blake2b_256 stay unsanctioned, so the derivation is still unspellable. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - CreatePool reserve reads, creation-fee/ada-sans-fees arithmetic, expected-mint value build and FULL-value equality, pool-value check, metadata-output checks, datum-initialization record, address/staking checks (406-508) need the outputs view, value construction/merge and arithmetic — recorded.
 - WithdrawFees allowance split (mul/div, 758-760), treasury-output address/void-datum/lovelace checks (766-775), empty-pool burn identity (777-785), fees-only datum/value carry and authorized staking keys (787-812) — beyond sanctioned views/arithmetic; recorded.
 - UpdatePoolFees' fees/fee-manager-only datum carry (pool.ak:833-851, with the Some(fee_manager) unwrap at :854 gating the multisig): the output datum must equal the input datum with only bid/ask fees per-10k and fee_manager replaced — equality over relocated operands, kernel-recordable like countSatisfies; recorded, not rendered.
@@ -141,13 +141,13 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   join the existing fold (`sum-reference-input-value-of-asset`), reads
   (`read-reference-input-datum-field-{int,bytes,data}`) and the
   token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
-  selection (CBL-42 proposal; value-level tests in
+  selection (CBL-44 proposal; value-level tests in
   test/test_call_cps.ml). This artifact keeps its recorded posture and
   its bytes; the reference-input census legs of the bullets above are
   surface-expressible as of this landing, and every other named
   co-blocker stands as recorded.
 - karda — census form LANDED this wave: the `reference_inputs`
-  checked-view domain (KRD-30 proposal) —
+  checked-view domain (KRD-31 proposal) —
   ``tx[`reference_inputs;`count_at(party)]``,
   ``tx[`reference_inputs;`lovelace_at(party)]``,
   ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
