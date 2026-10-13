@@ -369,6 +369,94 @@ record-never-invent law; byte equality rides the bytewise decoded-payload
 joins (landed). The R4BS census record names the unblocking condition per
 row: a register decision adding byte builtins to the relation surface.
 
+## 8. RE-BASE 2026-10-13 — the explicit-purpose landing a0cb5da33 merged in
+
+Per the steering law (no lane merge on old-base gates), the lane branch
+`family/r4bs-res01` merged the landed explicit-purpose head `a0cb5da33`
+(merge commit `6e733691a`, merge base `e582c2e00`), resolved the
+conflicts, and re-ran every gate on the NEW base. Commits beyond the
+merge: the port commit `f731d08c2` and this report commit.
+
+**Conflicts resolved (one text conflict).** `src/karda/locked_surface.ml`:
+the landing deleted the old locked-surface machinery the lane's byte
+views were built into (-3226 lines; the compiler now lives in the
+`Locked_*` modules: ast/lex/parse/resolve/lib/program/check/emit/decode,
+plus `src/karda/lib/`). Resolution: the landing's file taken wholesale
+(upstream intent preserved), and the lane's feature PORTED onto the new
+surface — commit `f731d08c2`:
+
+- `locked_ast.ml`: `KARD-E2833`, the `EByteView` expr node (with
+  `span_of_expr` / `check_names` cases), the five `LByte*` lexprs, `repr
+  RBytes`, `preferred_repr` cases, `expr_mentions_mint` cases;
+- `locked_parse.ml`: the `bytes[` reservation in `parse_postfix` and
+  `parse_byte_view` (arities, messages byte-identical to the lane's
+  original), plus the lambda-body span-match arms;
+- `locked_check.ml`: the `EByteView` typing case (byte operands TBytes/
+  TUnknown; index/width arguments TInt/TUnknown, KRD-09), adapted to the
+  M4 check_expr parameter list;
+- `locked_emit.ml`: the five emit cases (LengthOfByteString /
+  IndexByteString / SliceByteString(from, to−from) / AppendByteString /
+  ByteStringToInteger(true, x)), `emit_as_rawbytes` (now over nominal
+  field reads — the old surface's `datum_flds`/`LDatumField` machinery is
+  gone; `LNominalField` untags through UnBData), and the `emit_as_data`
+  RBytes wrap / `emit_as_int` extension;
+- `locked_lib.ml`: one `EByteView` case in the library's structural name
+  scan (the new split added a second scan the lane's AST node reaches).
+
+`test/karda/dune` auto-merged (the lane's `test_karda_byte_views_route`
+registration rides on the landing's 56 added lines);
+`test_karda_byte_views_route.ml` passed UNMODIFIED on the new surface
+(18/18, `dune exec test/karda/test_karda_byte_views_route.exe`). The
+lane's 32 corpus-side `.md` edits are provenance/sharpening prose whose
+citations were re-verified current on the new base (e.g. FUNCTION
+LT-BYTES/LE-BYTES at `src/cps/transform_expr.ml:1511`); the lane shipped
+no cabol-source forms, so the landing's SCRIPT-PURPOSE/TAG-word corpus
+migration needed no lane-side migration (the lane's test sources are
+`.karda`, out of scope for the cabol migration).
+
+**Gates re-run on the merged tree (2026-10-13):**
+
+1. `DUNE_CACHE=enabled direnv exec . dune build -j 1` — exit 0.
+2. Full failure-set gate, `DUNE_CACHE=enabled direnv exec . dune test -j 1
+   --force` (436 executors, log `/tmp/r4bs-rebase-fulltest.log`): 13 of
+   the 18 recorded base signatures reproduced; NO signature outside the
+   record failed an assertion. 51 signatures outside the record appeared,
+   ALL in `driver-d2`/`driver-d3` — the pre-named driver flake class —
+   and every one is a pure subprocess timeout (`route exceeded 1.000/
+   2.000 seconds`; one `child.pid` reap-wait), zero mismatches. One-rerun
+   discrimination: `test_driver_d3.exe` rerun 27/27 green; `test_driver_d2.exe`
+   rerun ×6 (host load-avg 50–91 from unrelated sessions) best 49/50,
+   failing sets wandering, always timeouts only; the one recurring case
+   `driver-d2:33` ("early failure kills descendants", the grandchild
+   pid-file reap wait) passed 3/3 via `-only-test
+   driver-d2:33:early failure kills descendants` under the same load.
+   Every run-1 signature is green in at least one post-run execution.
+   5 base signatures did not reproduce this run (adabasic-installed-api
+   ×3, pascard-pc03-installed-api, reg-c07:15) — the record comparison
+   requires no NEW signature; their absence is recorded, not a pass
+   claim. NOTE: the run contended with the five sibling re-base workers'
+   simultaneous suites; per the build law the timings are inconclusive,
+   the signatures are not.
+3. Route sweep, `python3 scripts/test/family/route_sweep.py --out
+   lode/language-family/residual-closure-2026-10-05/
+   sweep-r4bs-rebase-merge.jsonl`: 770/770 HOLD, 0 IMPROVE, 0 REGRESS
+   (154 per language × 5), exit 0 — the landing's migrated corpus holds
+   on the merged tree.
+4. Fixture pins: `family_vesting_claim.cabol` is now the LANDED pin
+   `8d249a7e6ba3f89254539fdb643c9450851fdf458ae34a1efb48cd357ce84af5`
+   (the locked CABOL fixture gained its purpose paragraph; §5's
+   `e04afa5e91…` record is superseded by the landing and preserved as
+   history there); abas/karda/clog/pascard unchanged
+   (964b9604… / ad279f33… / a806be07… / 3a8ae2ce…). Five locked-fixture
+   route exits via the installed binaries, all exit 0: cabol parse,
+   pascard parse, adabasic parse, karda check, cardalog check.
+
+The byte views are unchanged in surface semantics: same five forms, same
+arities, same KARD-E2833 diagnostics and located spans, same UPLC prim
+spelling. The re-base adds the new-base inertness evidence: the port's
+only behavioral coupling to the landing is through the M4 nominal-field
+reads the corpus already exercises (sweep row class unchanged, 770 HOLD).
+
 ---
 
 *Prepared by the R4BS lane worker (census-class wave); expect an
