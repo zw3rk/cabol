@@ -1,9 +1,12 @@
 / PlutusV3.q — the Plutus V3 standard-library adapter.
 /
-/ The unwrapJust / spendingValidatorApply / spendingValidator text below is
-/ the locked design's (AUTH:909-928), verbatim. The other five named pairs
-/ and validator / anyValidator follow the same style; the design gives no
-/ text for those seven, so theirs is provisional (WO-EP-KARDA M4).
+/ The unwrapJust text and the spendingValidator wrapper below are the
+/ locked design's (AUTH:909-928). spendingValidatorApply is that text
+/ plus the spent-output-reference cast: every spending program checks
+/ the TxOutRef (constructor tag 0, exactly two fields, bytes then
+/ integer) before the datum. The other five named pairs and validator /
+/ anyValidator follow the same style; the design gives no text for those
+/ seven, so theirs is provisional (WO-EP-KARDA M4).
 /
 / These lambdas RUN: the compiler inlines the combinator's lambda over the
 / declared type and the program's policy, then over the script's one
@@ -26,6 +29,13 @@ ScriptContext:PlutusV3.constrType[
    )
  ];
 TxInfo:PlutusV3.constrType[0; 16];
+TxOutRef:PlutusV3.constrType[
+  0;
+  `id`idx!(
+    PlutusV3.Bytes;
+    PlutusV3.Integer
+   )
+ ];
 SpendingScript:PlutusV3.constrType[
   1;
   `txOutRef`maybeDatum!(
@@ -98,6 +108,7 @@ spendingValidatorApply:{[datumType;userFunc;rawCtx]
   scriptInfo:ctx`scriptInfo;
   require["Not a spending script";1=constrTag scriptInfo];
   spending:cast[SpendingScript;scriptInfo];
+  outRef:cast[TxOutRef;spending`txOutRef];
   typedDatum:unwrapJust[spending`maybeDatum;datumType];
   result:userFunc[ctx`tx;typedDatum];
   require["validator returned false";result]

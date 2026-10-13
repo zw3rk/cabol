@@ -39,6 +39,7 @@ let rec nominal_of_typedef ~(lib : Locked_lib.library) ~(stack : string list)
       | Locked_lib.FScalar ft -> NFChecked (ty_of_ftype ft)
       | Locked_lib.FData -> NFRaw
       | Locked_lib.FOpaque _ -> NFOpaque
+      | Locked_lib.FShape kind -> NFShape kind
       | Locked_lib.FNominal name -> (
           match
             List.find_opt
@@ -104,11 +105,41 @@ let library_statics (lib : Locked_lib.library) : (string * static) list =
           | _ -> None)
         lib.Locked_lib.ltypes
 
-(** Name resolution order inside an inlined body: a library body sees the
-    library's lambdas first, a program body its own first. *)
+(** Order of the lambda list threaded into an inlined body.
+
+    A library body threads library lambdas first; a program body threads
+    its own first. Order is not the scope. [resolve_in_scope] drops
+    program lambdas while the stack is inside a library body, so a
+    program helper cannot capture a call the library wrote. The program
+    lambdas stay in this list: the body of a callback the library
+    applies is program code and still sees them. *)
 let lambdas_for (callee : lambda) (lambdas : lambda list) : lambda list =
   let lib, user = List.partition (fun (l : lambda) -> l.lrole = RoleLibrary) lambdas in
   if callee.lrole = RoleLibrary then lib @ user else user @ lib
+
+(** Resolve [name] in the scope of the body now being checked.
+
+    A call written in the shipped library resolves in the library's own
+    scope: library lambdas, then (when this returns [SNone]) the
+    primitive table. A program lambda is not part of that scope, so an
+    unused helper cannot capture [cast], [constrTag], [constrFields],
+    [count], [first], or any other name the library writes. A callback
+    the program passed is a parameter of the library lambda. It lives in
+    the inlining table and is found before this search.
+
+    A call written in program code keeps the threaded order from
+    [lambdas_for]: the program's lambdas come first, so a program lambda
+    still shadows a primitive for a call the program itself wrote
+    (KRD-06). Entering that callback leaves the library frame, and the
+    program order applies again. *)
+let resolve_in_scope ~(stack : string list) ~(lambdas : lambda list)
+    ~(statetbl : (string * static) list ref) (name : string) : static =
+  let visible =
+    if in_library_body stack then
+      List.filter (fun (l : lambda) -> l.lrole = RoleLibrary) lambdas
+    else lambdas
+  in
+  resolve_static ~lambdas:visible ~statetbl name
 
 (** M4: resolve a TxInfo view path through the library's view declarations
     (never source text): the path must match a declared [TxInfo.*] view,
