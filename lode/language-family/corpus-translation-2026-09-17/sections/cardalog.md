@@ -1497,3 +1497,57 @@ THRESHOLD 25.
 PARAM min_total/1.            % two bounds — conflict refusal (drop THRESHOLD or drop PARAM)
 ```
 
+---
+
+residual-closure R4-P2 lane R4P2L (2026-10-13), reviewed ACCEPT, merged; CLG-28 amendment as drafted.
+
+### CLG-28 (amendment, R4-P2 corpus re-expression) — sidecar files ride
+next to the artifact; identity-valued parameters stay clauseless
+
+**DO** name a corpus unit's deployment sidecar
+`<unit-id>.deployment.json` beside the translated artifact (e.g.
+`CU-039-…-vault-aiken.deployment.json` next to the `.clog`), content
+exactly the SUB-PARAM-1 contract
+`{"params":[{"name":"…","data":"<plutus-data cbor hex>"}]}` — names
+matching the artifact's declared param list exactly (exact case); the
+file is the compile-time deployment input, never read by the check
+route, and its `data` values are configuration (integers, timestamps,
+thresholds), never identity. **DO** keep a key-hash/policy-id-valued
+parameter on the clauseless deployment-fact convention (CLG-19.3) even
+where a `:- param(name/1).` declaration is spellable — SUB-PARAM-1
+forbids identity literals in source AND sidecars, so such a parameter
+can never be sidecar-bound; declaring it only produces a permanently
+audit-form binder. **DO** re-express a recorded-gap artifact's
+sidecar-bindable parameters as declared `:- param/1` facts even while
+another census class blocks the route: the declaration checks clean
+(manifest `declared_params`), and the refreshed note names the one
+remaining blocker. DON'T: inline a sidecar value into the artifact or
+its comments (the FAM-2 placeholder-mutation failure); bind a key hash,
+policy id, or script hash through the sidecar; flip a row on a
+declaration whose route still refuses for an unrelated recorded class —
+the flip condition is route exit 0 on the applied instance, and a
+pending-route blocker (the A+B arithmetic class, the strict-upper `<`
+fence) keeps the row recorded-gap with its note naming exactly that.
+
+Minimal DO (the CU-039 pattern this wave landed):
+
+```prolog
+:- param(vault_wait_time/1).        % declared deployment fact (CLG-28)
+vault_owner(Owner).                 % identity-valued: stays the clauseless
+                                    % deployment relation (SUB-PARAM-1)
+From > WaitTime + LockTime          % still the recorded arithmetic blocker
+```
+
+with `CU-039-….deployment.json` =
+`{"params":[{"name":"vault_wait_time","data":"190e10"}]}` beside it.
+
+DON'T counter-example:
+
+```prolog
+:- param(vault_owner/1).            % legal declaration — but its value is a
+                                    % key hash; the sidecar may never carry
+                                    % it, so this binder can never leave
+                                    % audit form. Keep vault_owner/1
+                                    % clauseless (CLG-19.3) instead.
+```
+

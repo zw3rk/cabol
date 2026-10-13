@@ -1351,3 +1351,50 @@ values come only from the deployment sidecar at compile time.**
 > (both stay refused); apply parameters out of declaration order; or
 > name a parameter in the generated-binder space (`a4g_…`, refused
 > ABAS-E2307).
+
+---
+
+residual-closure R4-P2 lane R4P2A (2026-10-13), reviewed ACCEPT, merged; ABA-36 as drafted.
+
+**ABA-36 — PolicyId is a declared PARAMETER type: external-policy
+configuration, never own identity.**
+
+> **ABA-36 — A `PARAMETER <Name> AS PolicyId` line is admitted under
+> ABA-35's leading section with the same sidecar and binder laws; the
+> declared type set gains PolicyId beside the six decode-surface
+> scalars.** A PolicyId parameter decodes as a 28-byte ByteString-shaped
+> Data value (same element law as ByteString) and may configure only
+> what the policy CHECKS about other policies — e.g. that a minted
+> asset, a spent input's token, or a referenced output carries this
+> policy's mark. It must never name the script's own identity (the
+> script's own currency symbol / validation credential still arrives
+> only from the script context — FAM-2 unchanged; ABA-16/SUB-PARAM-1
+> unchanged: still never a source literal, only a sidecar value).
+> Corpus evidence (SS1, this lane): the named residual of
+> CU-019 (factory_marker_policy) and the recorded-not-relocated family
+> CU-023 (policy_id), CU-064 (oracle_nft), CU-226 (oracle_policy_id),
+> CU-052 (registry_node_cs/params_policy) are PolicyId-valued
+> configuration parameters this type would serve.
+>
+> DO:
+>
+> ```basic
+> VALIDATOR Factory
+>     SPENDING CONTEXT Ctx
+>     PARAMETER Owner AS PaymentKeyHash
+>     PARAMETER Marker AS PolicyId
+>     WITH DATUM AS FactoryParam
+>         REQUIRE TRANSACTION_SIGNED_BY(Owner)
+>         … check Ctx inputs for a token under Marker …
+> ```
+>
+> ```json
+> {"params":[{"name":"Owner","data":"486f776e65722d6b31"},
+>            {"name":"Marker","data":"581c…28-byte policy id…"}]}
+> ```
+>
+> DON'T: use a PolicyId parameter (or the sidecar) to carry the
+> script's OWN currency symbol, own validator hash, or own credential
+> (identity comes from the context); spell a policy id as a source
+> literal; or widen the type set beyond external-configuration scalars
+> without the same evidence discipline.
