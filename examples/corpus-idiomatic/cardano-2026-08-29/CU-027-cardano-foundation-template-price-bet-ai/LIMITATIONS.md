@@ -86,3 +86,27 @@ Lane uncertainties for the reviewer: Lane id w5-cu-0027-karda follows the operat
 
 Lane uncertainties for the reviewer: 1) Timeout fence `From > Deadline` boundary semantics vs the source's raw `tx_lower > deadline`: closed finite and non-finite arms exact (Phase 8 fc01-cardalog: tx_validity_start/2 fails on infinite/malformed lower bounds = the source's non-Finite -> False arm); the open-finite arm is one tick wider at exactly the deadline (open L -> L+1, CLG-16) — disclosed in the artifact header and the entry above (round-1 review F-1 correction); residual: whether the product relation implements the authority's closed-t/open-t+1 rules exactly (both arms) is a controller post-lock verification matter (A6). 2) Timeout posture is rung (a) expressible-subset (the signer is the source leg's own payee, CU-041 clawback treatment), deliberately contrasted with Win's fail-closed (adversarial player, CU-008 Timeout posture); a reviewer preferring CU-008's stricter Timeout posture would flip one leg. 3) The `nothing` spelling for the player option is cited from CU-088's header record, not exercised in any clause. 4) Lane id w5-cu-027-cardalog follows the W4 spelling convention (w4-cu-0146-cardalog); no W5 cardalog artifact existed yet to copy. 5) No builds/parsers/compilers were run in-lane (work-order law); accepted-pending-route per A6 — the controller verifies the route.
 
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The two cabol map-entry bullets' named missing form is LANDED (R4-MO
+  census-class ship): `CALL "map-value-of-key"` reads an entry by key Data
+  from a Plutus Map operand (strict — an absent key fails the transaction),
+  `map-contains-key` / `map-entry-count` are the checked membership / size
+  probes, and `data-as-integer` / `data-as-bytestring` unwrap raw Data
+  values. The WIN arm's price leg (entry key 0) and freshness leg (entry
+  key 2) are expressible as keyed reads of the datum-carried price map
+  (declared `MAP-OF INTEGER TO INTEGER` at the datum field, or a raw-Data
+  operand + `data-as-integer`).
+- Value-level evidence: `test/test_call_cps.ml`
+  `test_mo_price_map_accepts_concrete_entries` / `_rejects_below_floor` /
+  `_rejects_stale_timestamp` / `_strict_lookup_fails_closed_on_missing_key`
+  exercise exactly the key-0/key-2 reads on concrete V3 maps through the
+  reference evaluator (branch family/r4mo-res01; suite green 2026-10-13).
+- The artifact stays byte-frozen (accepted row). The WIN arm's remaining
+  legs (reference-input selection by script-hash credential, inline
+  OracleDatum decode) belong to the reference-input census class and stay
+  recorded there.
+- No artifact byte change — correct posture: the record sharpens the
+  bullets' named missing form ("no map-entry probe exists") to the landed
+  probes.

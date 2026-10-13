@@ -114,3 +114,18 @@ Lane uncertainties for the reviewer: license: unknown is recorded verbatim as th
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): ONE tri-purpose script (Minting + Spending + Rewarding served from one compiled body): KRD-05 fixes exactly one purpose combinator (spending XOR rewarding, KRD-23) and minting has no combinator (KRD-15(2)); the spending arm alone was rejected as unfaithful — its withdrawal leg needs the tx withdrawals-map view and StakingHash(ScriptCredential(...)) construction. Unblocks at R3 purposes plus the withdrawals view. R4-P2 parameterization finding: the census parameter parameter_auth_nft_policy_id (32-byte PolicyId) is identity-valued — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the expressible kernels take relocated values as lambda binders, not declared script parameters.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The two recorded map legs' missing forms LANDED as compositions (R4-MO
+  ship): len(mint[policy])==1 = `map-value-of-key(mint, policy)` into the
+  inner map + `map-entry-count == 1`
+  (`test_mo_mint_shape_accepts_single_token_policy` /
+  `_rejects_second_token` value-test exactly this shape); the
+  key-existence reading (dict subscript asserts presence) =
+  `map-contains-key`, with strict `map-value-of-key` as the KeyError
+  alternative (`test_mo_strict_lookup_fails_closed_on_missing_key`).
+- The accepted artifact stays byte-frozen; a future re-render may narrow
+  the recorded fail-open corners (mint cardinality, zero-diff missing
+  mint entry) with the landed compositions.
+- No artifact byte change — correct posture.
