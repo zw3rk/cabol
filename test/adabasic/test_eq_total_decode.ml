@@ -1,0 +1,215 @@
+(* EQ identical-matrices round: the decode of context Data is total.
+
+   Before every unwrap of a Data value that comes from the script context
+   the general lowering tests the Data kind; every record is checked for its
+   constructor tag and exact field count (the end of the list is tested
+   before every head or tail step); a declared PaymentKeyHash is 28 bytes.
+   A malformed value ends in the script's explicit reject (the error term),
+   never in a builtin fault. The laws are PasCard's (Ep_decode), so the
+   locked fixture and PasCard's fixture give the same verdict on each
+   context below.
+
+   Value level: the real compile route and the reference evaluator. *)
+
+open OUnit2
+
+module Ctx = Ep_purpose_context
+module Eval = Cabol_backend.Eval_reference
+module U = Cabol_uplc.Uplc_ast
+
+let project_root =
+  let rec search directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then
+      directory
+    else
+      let parent = Filename.dirname directory in
+      if String.equal parent directory then failwith "no project root"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+let fixture name =
+  Filename.concat project_root ("test/family/locked_fc01/family_vesting_claim." ^ name)
+
+let read_file path = In_channel.with_open_text path In_channel.input_all
+
+let constr tag fields = U.Constr (Z.of_int tag, fields)
+let bytes s = U.B (Bytes.of_string s)
+let int n = U.I (Z.of_int n)
+
+let ben = String.make 28 'b'
+let other = String.make 28 'o'
+let deadline = 1_000
+
+let finite t = constr 1 [ int t ]
+let bound extended closed = constr 0 [ extended; constr (if closed then 1 else 0) [] ]
+let range lower upper = constr 0 [ lower; upper ]
+
+(* Navigate Constr fields and Data lists by index; replace one node. *)
+let rec set path value node =
+  match path, node with
+  | [], _ -> value
+  | i :: rest, U.Constr (tag, fields) ->
+      U.Constr (tag, List.mapi (fun k f -> if k = i then set rest value f else f) fields)
+  | i :: rest, U.DataList items ->
+      U.DataList (List.mapi (fun k f -> if k = i then set rest value f else f) items)
+  | _ -> failwith "set: bad path"
+
+let rec drop_last path node =
+  match path, node with
+  | [], U.Constr (tag, fields) ->
+      U.Constr (tag, List.filteri (fun k _ -> k < List.length fields - 1) fields)
+  | i :: rest, U.Constr (tag, fields) ->
+      U.Constr (tag, List.mapi (fun k f -> if k = i then drop_last rest f else f) fields)
+  | _ -> failwith "drop_last: bad path"
+
+let vesting_ctx ?(signatories = [ ben ]) ?(lower = bound (finite deadline) true)
+    ?(upper = bound (constr 2 []) false) ?(out_ref = constr 0 [ bytes "id"; int 0 ]) () =
+  Ctx.spending_data ~signatories ()
+  |> set [ 0; 7 ] (range lower upper)
+  |> set [ 0; 8 ] (U.DataList (List.map bytes signatories))
+  |> set [ 2; 0 ] out_ref
+  |> set [ 2; 1 ] (constr 0 [ constr 0 [ bytes ben; int deadline ] ])
+
+let accepting = vesting_ctx ()
+
+let compile_abas name source =
+  Ctx.compile_ok name ~filename:(name ^ ".abas") source
+
+let assert_error_term arts label data =
+  match Eval.evaluate_validator_with_data arts data with
+  | Eval.Failure "error term" -> ()
+  | Eval.Failure m -> assert_failure (label ^ ": a builtin fault, not an explicit check: " ^ m)
+  | Eval.Unsupported m -> assert_failure (label ^ " unsupported: " ^ m)
+  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
+
+(* ------------------------------------------------------------------ *)
+(* The malformed side: each class of value the route decodes.           *)
+
+(* (label, context, read by a validity-only program?) *)
+let malformed =
+  let c = accepting in
+  [ ("context is an integer", int 0, true);
+    ("context has two fields",
+     (match c with U.Constr (t, [ a; b; _ ]) -> U.Constr (t, [ a; b ]) | _ -> c), true);
+    ("context has the wrong tag",
+     (match c with U.Constr (_, f) -> U.Constr (Z.of_int 3, f) | _ -> c), true);
+    ("TxInfo is an integer", set [ 0 ] (int 0) c, true);
+    ("TxInfo has 15 fields", drop_last [ 0 ] c, true);
+    ("validity range is an integer", set [ 0; 7 ] (int 0) c, true);
+    ("validity range has one field", set [ 0; 7 ] (constr 0 [ bound (finite deadline) true ]) c, true);
+    ("lower bound is an integer", set [ 0; 7; 0 ] (int 0) c, true);
+    ("lower bound has one field", set [ 0; 7; 0 ] (constr 0 [ finite deadline ]) c, true);
+    ("extended bound is an integer", set [ 0; 7; 0; 0 ] (int 0) c, true);
+    ("finite bound has no time", set [ 0; 7; 0; 0 ] (constr 1 []) c, true);
+    ("finite time is bytes", set [ 0; 7; 0; 0 ] (constr 1 [ bytes "x" ]) c, true);
+    ("closure is an integer", set [ 0; 7; 0; 1 ] (int 0) c, true);
+    ("closure has a field", set [ 0; 7; 0; 1 ] (constr 1 [ int 0 ]) c, true);
+    ("ScriptInfo is an integer", set [ 2 ] (int 0) c, true);
+    ("signatories are an integer", set [ 0; 8 ] (int 0) c, false);
+    ("a signatory is an integer", set [ 0; 8 ] (U.DataList [ int 0 ]) c, false);
+    ("a signatory is 27 bytes", set [ 0; 8 ] (U.DataList [ bytes (String.make 27 'x') ]) c, false);
+    ("a later signatory is an integer",
+     set [ 0; 8 ] (U.DataList [ bytes ben; int 0 ]) c, false);
+    ("the datum option is an integer", set [ 2; 1 ] (int 0) c, false);
+    ("Just has no payload", set [ 2; 1 ] (constr 0 []) c, false);
+    ("the datum is an integer", set [ 2; 1; 0 ] (int 0) c, false);
+    ("the datum has one field", set [ 2; 1; 0 ] (constr 0 [ bytes ben ]) c, false);
+    ("the beneficiary is an integer", set [ 2; 1; 0; 0 ] (int 0) c, false);
+    ("the beneficiary is 27 bytes", set [ 2; 1; 0; 0 ] (bytes (String.make 27 'x')) c, false);
+    ("the deadline is bytes", set [ 2; 1; 0; 1 ] (bytes "x") c, false) ]
+
+let test_fixture_malformed _ =
+  let arts = compile_abas "fixture" (read_file (fixture "abas")) in
+  Ctx.accept arts "fixture accepts the accepting context" accepting;
+  List.iter
+    (fun (label, ctx, _) -> assert_error_term arts ("fixture: " ^ label) ctx)
+    malformed
+
+(* A second program on the same (general) route: it reads the validity
+   lower bound only. The classes of values it decodes reject explicitly;
+   values it never reads are not checked (PasCard decodes only what the
+   program reads). *)
+let time_lock =
+  String.concat "\n"
+    [ "CONTRACT Second"; "TARGET PlutusV3"; "VALIDATOR V"; "  SPENDING CONTEXT Ctx";
+      "  REQUIRE Ctx.ValidityStart >= 1000"; "  ACCEPT"; "END VALIDATOR";
+      "END CONTRACT"; "" ]
+
+let test_second_program _ =
+  let arts = compile_abas "second" time_lock in
+  Ctx.accept arts "second program accepts" accepting;
+  List.iter
+    (fun (label, ctx, read) ->
+      if read then assert_error_term arts ("second: " ^ label) ctx
+      else Ctx.accept arts ("second ignores an unread value: " ^ label) ctx)
+    malformed
+
+(* ------------------------------------------------------------------ *)
+(* The well-formed side: not too strict, and the same verdicts as the   *)
+(* PasCard fixture.                                                      *)
+
+let well_formed =
+  [ ("closed finite lower at the deadline", vesting_ctx ());
+    ("open finite lower below the deadline",
+     vesting_ctx ~lower:(bound (finite (deadline - 1)) false) ());
+    ("finite upper, closed", vesting_ctx ~upper:(bound (finite 9_999) true) ());
+    ("finite upper, open", vesting_ctx ~upper:(bound (finite 9_999) false) ());
+    ("negative-infinity upper", vesting_ctx ~upper:(bound (constr 0 []) true) ());
+    ("positive-infinity upper", vesting_ctx ~upper:(bound (constr 2 []) true) ());
+    ("two signatories, beneficiary last", vesting_ctx ~signatories:[ other; ben ] ());
+    ("three signatories, beneficiary first", vesting_ctx ~signatories:[ ben; other; other ] ());
+    ("empty transaction id", vesting_ctx ~out_ref:(constr 0 [ bytes ""; int 0 ]) ());
+    ("negative output index", vesting_ctx ~out_ref:(constr 0 [ bytes "id"; int (-1) ]) ());
+    ("long transaction id", vesting_ctx ~out_ref:(constr 0 [ bytes (String.make 40 'x'); int 7 ]) ()) ]
+
+(* Contexts the contract itself decides: it must still be reached. *)
+let policy_rejects =
+  [ ("no signatory", vesting_ctx ~signatories:[] ());
+    ("signatories without the beneficiary", vesting_ctx ~signatories:[ other ] ());
+    ("lower bound before the deadline",
+     vesting_ctx ~lower:(bound (finite (deadline - 1)) true) ());
+    ("negative-infinity lower", vesting_ctx ~lower:(bound (constr 0 []) true) ());
+    ("positive-infinity lower", vesting_ctx ~lower:(bound (constr 2 []) true) ()) ]
+
+let verdict arts data =
+  match Eval.evaluate_validator_with_data arts data with
+  | Eval.Success (Eval.VConst U.Unit) -> `Accept
+  | Eval.Failure "error term" -> `Reject_check
+  | Eval.Failure _ -> `Reject_fault
+  | _ -> `Other
+
+let test_same_verdicts_as_pascard _ =
+  let ada = compile_abas "fixture" (read_file (fixture "abas")) in
+  let out = Cabol_pascard.Pascard.compile_file (fixture "pascard") in
+  let pas =
+    match out.Cabol_backend.Compile.artifacts with
+    | Some a -> a
+    | None -> assert_failure "PasCard fixture did not compile"
+  in
+  List.iter
+    (fun (label, ctx) ->
+      Ctx.accept ada ("AdaBasic accepts: " ^ label) ctx;
+      assert_equal ~msg:("PasCard verdict: " ^ label) `Accept (verdict pas ctx))
+    well_formed;
+  List.iter
+    (fun (label, ctx) ->
+      assert_equal ~msg:("AdaBasic policy reject: " ^ label) `Reject_check
+        (verdict ada ctx);
+      assert_equal ~msg:("PasCard policy reject: " ^ label) `Reject_check
+        (verdict pas ctx))
+    policy_rejects;
+  List.iter
+    (fun (label, ctx, _) ->
+      assert_equal ~msg:("same verdict and kind as PasCard: " ^ label)
+        (verdict pas ctx) (verdict ada ctx))
+    malformed
+
+let suite =
+  "EQ total decode"
+  >::: [ "fixture rejects each malformed class" >:: test_fixture_malformed;
+         "second program on the same route" >:: test_second_program;
+         "well-formed contexts, same verdicts as PasCard"
+         >:: test_same_verdicts_as_pascard ]
+
+let () = run_test_tt_main suite
