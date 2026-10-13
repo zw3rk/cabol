@@ -38,7 +38,9 @@ let test_condition _ =
   assert_bool "comparison left origin" (List.mem left.loc (locations term));
   assert_bool "comparison right origin" (List.mem right.loc (locations term))
 
-let source = "IDENTIFICATION DIVISION.\nCONTRACT-ID. ORIGIN.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\nCOMPILER-TARGET. CARDANO-UPLC-V3.\nDATA DIVISION.\nPROCEDURE DIVISION.\nMAIN.\n    ACCEPT.\nEND CONTRACT ORIGIN.\n"
+(* The source states its purpose: with no SCRIPT-PURPOSE paragraph a program
+   has no context and no preamble (explicit-purpose lane). *)
+let source = "IDENTIFICATION DIVISION.\nCONTRACT-ID. ORIGIN.\nSCRIPT-PURPOSE. SPENDING.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\nCOMPILER-TARGET. CARDANO-UPLC-V3.\nDATA DIVISION.\nPROCEDURE DIVISION.\nMAIN.\n    ACCEPT.\nEND CONTRACT ORIGIN.\n"
 
 let test_binding_snapshot _ =
   let inner = loc 12 8 and outer = loc 11 2 in

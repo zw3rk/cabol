@@ -111,13 +111,15 @@ let route_source ~filename source =
       probe 1 physical_lines)
 
 let located_purpose = function
-  | Syntax_ast.Spending -> "SPENDING"
-  | Syntax_ast.Minting -> "MINTING"
-  | Syntax_ast.Certifying -> "CERTIFYING"
-  | Syntax_ast.Rewarding -> "REWARDING"
-  | Syntax_ast.Voting -> "VOTING"
-  | Syntax_ast.Proposing -> "PROPOSING"
-  | Syntax_ast.Unsupported_purpose identifier -> identifier.spelling
+  | None -> "NONE"
+  | Some Syntax_ast.Spending -> "SPENDING"
+  | Some Syntax_ast.Minting -> "MINTING"
+  | Some Syntax_ast.Certifying -> "CERTIFYING"
+  | Some Syntax_ast.Rewarding -> "REWARDING"
+  | Some Syntax_ast.Voting -> "VOTING"
+  | Some Syntax_ast.Proposing -> "PROPOSING"
+  | Some Syntax_ast.Any -> "ANY"
+  | Some (Syntax_ast.Unsupported_purpose identifier) -> identifier.spelling
 
 let located_target (program : Syntax_ast.program) =
   match program.target with
@@ -1087,10 +1089,13 @@ let compile_structural_validator ~output_file ~filename source
     | [] -> e2401_outcome ~span:validator.span
   in
   match validator.purpose with
-  | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
-  | Core.Proposing ->
+  | Some
+      ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+      | Core.Proposing ) ->
       e2402_outcome ~span:validator.span
-  | Core.Spending -> (
+  | Some Core.Any | None ->
+      e2401_outcome ~span:validator.span
+  | Some Core.Spending -> (
       match parameterized_structural_plan validator with
       | Some plan ->
           compile_parameterized_structural ~output_file ~filename ~source
@@ -1254,12 +1259,39 @@ module RSS = Residual_sc_surface
 let check_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> Basic_check.check program
+  | Ok program -> Basic_check.check_with_filename ~filename program
 
 let format_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
-  | Ok program -> Ok (Syntax_format.format program)
+  | Ok program ->
+      let formatted = Syntax_format.format program in
+      (* Never drop text silently: every comment of the source must come
+         back, else refuse with the located first lost comment. *)
+      let rec remove comment = function
+        | [] -> None
+        | (_, kept) :: rest when String.equal kept comment -> Some rest
+        | other :: rest ->
+            Option.map (fun rest -> other :: rest) (remove comment rest)
+      in
+      let rec first_lost remaining = function
+        | [] -> None
+        | ((_, comment) as lost) :: rest -> (
+            match remove comment remaining with
+            | Some remaining -> first_lost remaining rest
+            | None -> Some lost)
+      in
+      (match first_lost (Syntax.source_comments formatted)
+               (Syntax.source_comments source) with
+       | None -> Ok formatted
+       | Some (line, comment) ->
+           let position = { Syntax.filename; line; column = 1 } in
+           Error
+             { Syntax.code = "ABAS-E-FORMAT-COMMENT";
+               span = { Syntax.start = position; stop = position };
+               message =
+                 "format cannot keep this comment in place, and will not \
+                  drop it: " ^ comment })
 
 let explain_source ~filename source = Basic_core_explain.explain_source ~filename source
 
@@ -1282,7 +1314,9 @@ let normalize_compile_constants (contract : Core.contract) =
     | Core.Transaction_mints_exactly_one
     | Core.Transaction_validity_starts_at_or_after _
     | Core.Transaction_validity_starts_after _
-    | Core.Context_validity_end | Core.Validity_ends_at_or_before _
+    | Core.Context_validity_end | Core.Context_signers
+    | Core.Context_validity_start | Core.Redeemer_constr_tag
+    | Core.Validity_ends_at_or_before _
     | Core.Validity_ends_before _
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
     | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
@@ -1355,6 +1389,9 @@ let normalize_compile_constants (contract : Core.contract) =
       | Core.Validity_ends_before { bound } ->
           Core.Validity_ends_before { bound = expression constants bound }
       | Core.Context_validity_end -> Core.Context_validity_end
+      | Core.Context_signers -> Core.Context_signers
+      | Core.Context_validity_start -> Core.Context_validity_start
+      | Core.Redeemer_constr_tag -> Core.Redeemer_constr_tag
       | Core.Value_paid_to_at_least { beneficiary; minimum } ->
           Core.Value_paid_to_at_least
             { beneficiary = expression constants beneficiary;
@@ -1553,6 +1590,21 @@ let normalize_compile_constants (contract : Core.contract) =
   in
   { contract with validators }
 
+(* Review A-1: the general lowering is the fallback for every named
+   purpose, not just SPENDING. A shape the enrolled routes refuse but
+   the general route lowers compiles; anything else keeps the original
+   refusal ([refused]), so existing artifacts and diagnostics stay
+   put. *)
+let general_fallback ~output_file ~filename ~source contract validator
+    ~refused =
+  match
+    Basic_general_cps.try_compile ~output_file ~filename ~source contract
+      validator
+  with
+  | Basic_general_cps.Compiled outcome -> outcome
+  | Basic_general_cps.Lowering_error _ | Basic_general_cps.Not_applicable ->
+      refused ()
+
 let compile_checked_contract ~output_file ~filename source
     ~(script_params_path : string option) (contract : Core.contract) =
   let contract = normalize_compile_constants contract in
@@ -1601,9 +1653,34 @@ let compile_checked_contract ~output_file ~filename source
         ~reason:"this validator declares PARAMETER bindings for the factory \
                  routes, which bind values from the contract policy flags"
   | [ validator ] ->
-      (* The pre-lane route chain, unchanged. Reached with no --params, or
-         with a sidecar that binds against the empty declaration below. *)
+      (* The route chain: the EP-ADABASIC pure and general routes first,
+         then the earlier routes. Reached with no --params, or with a
+         sidecar that binds against the empty declaration below. *)
       let chain () =
+      (* EP-ADABASIC M1: R1 validators (no purpose) lower through the
+         pure route, which ignores the context argument. R2 (ANY) has
+         no lowering yet (M2 wires it); it is honestly E2401. *)
+      match Basic_pure_cps.try_compile ~output_file ~filename ~source contract
+              validator with
+      | Basic_pure_cps.Compiled outcome -> outcome
+      | Basic_pure_cps.Lowering_error error ->
+          context_lowering_outcome error
+      | Basic_pure_cps.Not_applicable -> (
+      match validator.Core.purpose with
+      (* EP-ADABASIC M2: R2 lowers through the general route (no
+         purpose check); what it declines stays honestly E2401. The
+         enrolled legs never see R1/R2. *)
+      | Some Core.Any -> (
+          match
+            Basic_general_cps.try_compile ~output_file ~filename ~source
+              contract validator
+          with
+          | Basic_general_cps.Compiled outcome -> outcome
+          | Basic_general_cps.Lowering_error error ->
+              context_lowering_outcome error
+          | Basic_general_cps.Not_applicable ->
+              e2401_outcome ~span:validator.span)
+      | _ -> (
       match
         Basic_core_residual.try_compile ~output_file ~filename ~source contract
           validator
@@ -1663,7 +1740,8 @@ let compile_checked_contract ~output_file ~filename source
       with
       | Basic_rewarding_residual.Compiled outcome -> outcome
       | Basic_rewarding_residual.Lowering_error error ->
-          context_lowering_outcome error
+          general_fallback ~output_file ~filename ~source contract validator
+            ~refused:(fun () -> context_lowering_outcome error)
       | Basic_rewarding_residual.Not_applicable ->
       (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
          owns every MINTING CONTEXT validator whose body decodes WITH
@@ -1697,7 +1775,8 @@ let compile_checked_contract ~output_file ~filename source
       with
       | Basic_governance_residual.Compiled outcome -> outcome
       | Basic_governance_residual.Lowering_error error ->
-          context_lowering_outcome error
+          general_fallback ~output_file ~filename ~source contract validator
+            ~refused:(fun () -> context_lowering_outcome error)
       | Basic_governance_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
          GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
@@ -1706,25 +1785,53 @@ let compile_checked_contract ~output_file ~filename source
          CERTIFYING / REWARDING / VOTING / PROPOSING, and GEN-10 CONTEXT
          minting / CONTEXT hashlock+signer of enrolled legs are owned by
          [try_compile] and must not fall through here. Remaining
-         non-Spending CONTEXT/structural shapes (including empty MINTING
-         ACCEPT and CONTEXT minting with no mint REQUIRE) stay ABAS-E2402.
-         Spending empty ACCEPT stays the structural route below. *)
+         non-Spending structural shapes stay ABAS-E2402; remaining
+         CONTEXT shapes try the general lowering first (review A-1) and
+         keep E2402 only when it declines. Spending empty ACCEPT stays
+         the structural route below. *)
       match validator.purpose with
-      | Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
-      | Core.Proposing ->
-          e2402_outcome ~span:validator.span
-      | Core.Spending -> (
+      | Some
+          ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+          | Core.Proposing ) -> (
+          (* Review A-1: CONTEXT validators the enrolled routes decline
+             fall through to the general lowering; structural ones keep
+             E2402, as does anything the general route declines. *)
+          match validator.context with
+          | None -> e2402_outcome ~span:validator.span
+          | Some _ -> (
+              match
+                Basic_general_cps.try_compile ~output_file ~filename ~source
+                  contract validator
+              with
+              | Basic_general_cps.Compiled outcome -> outcome
+              | Basic_general_cps.Lowering_error error ->
+                  context_lowering_outcome error
+              | Basic_general_cps.Not_applicable ->
+                  e2402_outcome ~span:validator.span))
+      (* EP-ADABASIC M2: R2 is dispatched to the general route
+         above (no purpose check); reaching here with ANY would be a
+         cascade defect, kept honestly E2401. R1 never reaches here. *)
+      | None | Some Core.Any -> e2401_outcome ~span:validator.span
+      | Some Core.Spending -> (
           match validator.context with
           | Some _ -> (
               match
-                Ctx.compile_source_for_output ~output_file ~filename ~source
-                  contract
+                Basic_general_cps.try_compile ~output_file ~filename ~source
+                  contract validator
               with
-              | Ok outcome -> outcome
-              | Error error -> context_lowering_outcome error)
+              | Basic_general_cps.Compiled outcome -> outcome
+              | Basic_general_cps.Lowering_error error ->
+                  context_lowering_outcome error
+              | Basic_general_cps.Not_applicable -> (
+                  match
+                    Ctx.compile_source_for_output ~output_file ~filename
+                      ~source contract
+                  with
+                  | Ok outcome -> outcome
+                  | Error error -> context_lowering_outcome error))
           | None ->
               compile_structural_validator ~output_file ~filename source
-                contract validator))
+                contract validator))))
       in
       (* --params with no PARAMETER section to bind (every parameterized
          shape was dispatched above): an entry-bearing sidecar is a hard
@@ -1796,7 +1903,7 @@ let compile_source_for_output ?(script_params_path)
       | Error error ->
           exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
       | Ok program -> (
-          match Basic_check.check program with
+          match Basic_check.check_with_filename ~filename program with
           | Error error ->
               exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
           | Ok contract ->

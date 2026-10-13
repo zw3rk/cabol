@@ -38,6 +38,8 @@ let test_m1_picless_elementary_is_alphanumeric _ =
       redefines = None;
       field_index = None;
       map_of = None;
+      tag = None;
+      optional_item = false;
       subordinates = [];
     }
   in

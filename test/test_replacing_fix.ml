@@ -88,11 +88,11 @@ let test_copy_suppressing_origins _ =
   assert_loc "main SCRIPT-INFO"
     ~filename:
       "test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.cabol"
-    ~line:19 ~column:10 script_info.loc;
+    ~line:20 ~column:10 script_info.loc;
   let paragraph = find_paragraph "MAIN-LOGIC" program in
   assert_loc "main paragraph"
     ~filename:"test/golden/sourcemaps/test_copy_suppressing/test_copy_suppressing.cabol"
-    ~line:25 ~column:7 paragraph.loc
+    ~line:26 ~column:7 paragraph.loc
 
 let test_replace_directive_origins _ =
   let program = parse_fixture "test_replace_directive" in
@@ -103,23 +103,23 @@ let test_replace_directive_origins _ =
   assert_loc "replacement declaration"
     ~filename:
       "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol"
-    ~line:17 ~column:14 replacement_decl.loc;
+    ~line:18 ~column:14 replacement_decl.loc;
   let script_info = find_linkage_entry "SCRIPT-INFO" program in
   assert_loc "replaced-source SCRIPT-INFO"
     ~filename:
       "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol"
-    ~line:28 ~column:10 script_info.loc;
+    ~line:29 ~column:10 script_info.loc;
   let paragraph = find_paragraph "MAIN-LOGIC" program in
   assert_loc "replaced-source paragraph"
     ~filename:
       "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol"
-    ~line:33 ~column:7 paragraph.loc;
+    ~line:34 ~column:7 paragraph.loc;
   match paragraph.node.sentences with
   | (move :: _) :: _ ->
       assert_loc "replaced-source MOVE"
         ~filename:
           "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol"
-        ~line:35 ~column:11 move.loc
+        ~line:36 ~column:11 move.loc
   | _ -> assert_failure "expected MAIN-LOGIC to start with MOVE"
 
 let test_replace_adjacent_token_end _ =
@@ -129,10 +129,10 @@ let test_replace_adjacent_token_end _ =
     find_data_entry "RENAMED-FIELD"
       program.Cabol_common.Ast.data.node.working_storage
   in
-  assert_loc "REPLACE-adjacent declaration" ~filename:path ~line:9 ~column:10
+  assert_loc "REPLACE-adjacent declaration" ~filename:path ~line:10 ~column:10
     replacement.loc;
   assert_end "REPLACE-adjacent declaration before removed directive"
-    ~filename:path ~line:9 ~column:27 replacement.loc
+    ~filename:path ~line:10 ~column:27 replacement.loc
 
 let test_multibyte_byte_columns _ =
   let module Preprocessor = Cabol_preprocessor.Preprocessor in
@@ -155,7 +155,7 @@ let test_source_qualified_copybook_collision _ =
   let main = find_data_entry "MAIN-FIELD" entries in
   assert_loc "copybook side of coordinate collision" ~filename:copybook ~line:9
     ~column:10 copied.loc;
-  assert_loc "main side of coordinate collision" ~filename:path ~line:9
+  assert_loc "main side of coordinate collision" ~filename:path ~line:10
     ~column:10 main.loc;
   assert_bool "same coordinates must retain distinct physical sources"
     (copied.loc.filename <> main.loc.filename)

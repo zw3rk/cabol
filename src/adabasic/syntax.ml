@@ -96,6 +96,10 @@ type token = {
 type logical_line = {
   tokens : token list;
   physical_spans : span list;
+  (* EP-ADABASIC M5: the comment on a single-segment line, if any —
+     the raw text from the comment marker, right-trimmed. Continued
+     lines never carry one. *)
+  comment : string option;
 }
 
 type error = {
@@ -344,6 +348,24 @@ let continuation_start text code_end =
 let physical_line_span filename line text =
   make_span filename line 0 (String.length text)
 
+(* EP-ADABASIC M5: the comment text of one physical segment, if the
+   segment carries one — raw from the marker, right-trimmed. *)
+let line_comment text code_end =
+  let length = String.length text in
+  if code_end >= length then None
+  else
+    let raw = String.sub text code_end (length - code_end) in
+    let rec rtrim i =
+      if i > 0 && is_space raw.[i - 1] then rtrim (i - 1) else i
+    in
+    let trimmed = String.sub raw 0 (rtrim (String.length raw)) in
+    let rec meaningful i =
+      i < String.length trimmed
+      && (not (is_space trimmed.[i]) || meaningful (i + 1))
+    in
+    if String.length trimmed = 0 || not (meaningful 0) then None
+    else Some trimmed
+
 let split_lines source =
   let length = String.length source in
   let rec collect start line acc =
@@ -365,6 +387,25 @@ let split_lines source =
           collect (newline + 1) (line + 1) ((line, text) :: acc)
   in
   collect 0 1 []
+
+(* EP-ADABASIC fix-up B-2: every comment in [source] with its physical
+   line, continued lines included (the lexer keeps comments only on
+   single-segment lines). [format] uses it to prove no comment was lost. *)
+let source_comments source =
+  List.filter_map
+    (fun (line, text) ->
+      let apostrophe_end =
+        match apostrophe_comment_start text with
+        | Some i -> i
+        | None -> String.length text
+      in
+      let code_end =
+        match rem_comment_start text apostrophe_end with
+        | Some i -> i
+        | None -> apostrophe_end
+      in
+      Option.map (fun comment -> (line, comment)) (line_comment text code_end))
+    (split_lines source)
 
 let lex ~filename source =
   let lines = split_lines source in
@@ -435,7 +476,8 @@ let lex ~filename source =
                                     { tokens = acc_tokens @ tokens;
                                       physical_spans =
                                         acc_spans @
-                                        [ physical_line_span filename next_line next_text ] }
+                                        [ physical_line_span filename next_line next_text ];
+                                      comment = None }
                                   in
                                   (match physical tail with
                                   | Error error -> Error error
@@ -448,10 +490,14 @@ let lex ~filename source =
                      ~code_end with
             | Error error -> Error error
             | Ok tokens ->
+                let comment = line_comment text code_end in
                 (match physical rest with
                 | Error error -> Error error
                 | Ok lines ->
-                    Ok ({ tokens; physical_spans = [ physical_line_span filename line text ] }
+                    Ok ({ tokens;
+                          physical_spans =
+                            [ physical_line_span filename line text ];
+                          comment }
                         :: lines))))
   in
   physical lines

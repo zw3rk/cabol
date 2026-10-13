@@ -119,6 +119,7 @@
        AUTHOR. "W5-CU-0166-CABOL".
        DATE-WRITTEN. "2026-09-29".
       *
+       SCRIPT-PURPOSE. CERTIFYING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -172,7 +173,7 @@
       * index (the PCertifyingScript _idx pattern, 88). This
       * TAG is the one purpose declaration (LD-C3); the banner
       * carries the purpose (CBL-04).
-          02 CERTIFYING-INFO   USAGE DATA TAG 3.
+          02 CERTIFYING-INFO   USAGE DATA TAG CERTIFYING.
              03 FILLER         USAGE DATA. *> certificate index
              03 CERTIFICATE    USAGE DATA. *> dispatched by tag
       *

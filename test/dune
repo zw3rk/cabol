@@ -25,6 +25,25 @@
  (modules test_v3_preamble))
 
 (test
+ (name test_ep_purpose)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
+ (modules test_ep_purpose)
+ (deps
+  fixtures/ep_purpose/fc01_spending.cabol
+  fixtures/ep_purpose/cu201_mint.cabol
+  fixtures/ep_purpose/cu161_any.cabol
+  fixtures/ep_purpose/cu201_symbol.cabol
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.cabol
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.cabol
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.cabol
+  ../examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.cabol
+  family/locked_fc01/family_vesting_claim.cabol
+  ../examples/family/contracts/FC01-vesting/cabol/ref.cabol)
+ (action
+  (chdir %{workspace_root}
+   (run %{test}))))
+
+(test
  (name test_pic_parsing)
  (libraries cabol_parser)
  (modules test_pic_parsing))
@@ -46,7 +65,7 @@
 
 (test
  (name test_call_cps)
- (libraries cabol_parser cabol_common cabol_cps cabol_backend ounit2 str)
+ (libraries cabol_parser cabol_common cabol_cps cabol_backend cabol_validation ounit2 str)
  (modules test_call_cps))
 
 (test
@@ -529,3 +548,15 @@
  (name test_gb_bitwise)
  (libraries cabol_parser cabol_common cabol_cps cabol_backend ounit2 str)
  (modules test_gb_bitwise))
+
+(test
+ (name test_copy_origin)
+ (libraries cabol_parser cabol_preprocessor ounit2 unix)
+ (modules test_copy_origin)
+ (deps
+  fixtures/source_origin/collision.cabol
+  fixtures/source_origin/origin_collision.cpy)
+ (action
+  (chdir %{workspace_root}
+   (run %{test}))))
+

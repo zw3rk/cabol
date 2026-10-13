@@ -127,6 +127,7 @@ let tagged_probe =
   {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-PROBE.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -141,7 +142,7 @@ let tagged_probe =
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
           02 REDEEMER          USAGE DATA.
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
@@ -190,7 +191,7 @@ let test_typed_usage_carriers _ =
   assert_equal ~msg:"POSIX-TIME"
     (Some (Ast.Blockchain Ast.Timestamp)) (usage_of "DEADLINE");
   assert_equal ~msg:"POSIX-TIME-RANGE" (Some Ast.Data) (usage_of "TIME-RANGE");
-  assert_equal ~msg:"BYTE-STRING" (Some Ast.OctetVector) (usage_of "TX-ID");
+  assert_equal ~msg:"BYTE-STRING" (Some Ast.Data) (usage_of "TX-ID");
   assert_equal ~msg:"INTEGER" (Some Ast.Comp5) (usage_of "TX-INDEX")
 
 let test_occurs_dynamic_carries_no_fixed_bound _ =
@@ -224,6 +225,7 @@ let test_omitted_condition_parses _ =
       {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-OMIT.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -273,6 +275,7 @@ let qr_omission_source ~guard =
   Printf.sprintf {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-OMIT-CPS.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -282,7 +285,8 @@ let qr_omission_source ~guard =
           02 TX-INFO USAGE DATA TAG 0.
              03 FILLER USAGE DATA.
           02 REDEEMER USAGE DATA.
-          02 SPENDING-INFO USAGE DATA TAG 1.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA.
              03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
                 04 CLAIM-WINDOW USAGE DATA TAG 0 OPTIONAL.
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
@@ -408,7 +412,7 @@ LINKAGE SECTION.
    02 TX-INFO USAGE DATA TAG 0.
       03 FILLER USAGE DATA.
    02 REDEEMER USAGE DATA.
-   02 SPENDING-INFO USAGE DATA TAG 1.
+   02 SPENDING-INFO USAGE DATA TAG SPENDING.
       03 SPENDING-REF USAGE DATA TAG 0.
          04 TX-ID PIC X(32) USAGE BYTE-STRING.
          04 TX-INDEX USAGE INTEGER.
@@ -652,6 +656,7 @@ let test_qualified_validate_signature _ =
       {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-SIG.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -686,6 +691,7 @@ let test_qualified_validate_time_after _ =
       {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-TIME.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -720,6 +726,7 @@ let test_qualified_validate_time_before _ =
       {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-TIMEB.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -754,6 +761,7 @@ let test_inclusive_fence_compiles _ =
     {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-FENCE.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -832,6 +840,7 @@ let test_inline_comment_tails _ =
       {|
        IDENTIFICATION DIVISION.
        CONTRACT-ID. QR-COMMENT.
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.

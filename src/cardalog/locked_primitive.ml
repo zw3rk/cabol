@@ -1,0 +1,64 @@
+(* EP-F1 M3 — the compiler's primitive table: the one small builtin
+   vocabulary the library's `:- primitive(Name/Arity, Builtin).`
+   declarations may name. Everything else the library uses is clauses;
+   [Locked_lower] implements each builtin once.
+
+   The table holds only primitives: Plutus Data access, comparisons,
+   arithmetic. No locked relation needs hashes or signature checks
+   (membership is list walking, identity is projection), so those
+   categories stay absent until a relation needs them. *)
+
+type builtin =
+  | List_member
+  | Map_member
+  | Map_lookup
+  | Data_constr_tag
+  | Data_constr_field
+  | Int_add
+  | Int_sub
+  | Current_context
+  | Bytes_identity
+  | Bytes_is_empty
+
+let to_string = function
+  | List_member -> "list_member"
+  | Map_member -> "map_member"
+  | Map_lookup -> "map_lookup"
+  | Data_constr_tag -> "data_constr_tag"
+  | Data_constr_field -> "data_constr_field"
+  | Int_add -> "int_add"
+  | Int_sub -> "int_sub"
+  | Current_context -> "current_context"
+  | Bytes_identity -> "bytes_identity"
+  | Bytes_is_empty -> "bytes_is_empty"
+
+let doc = function
+  | List_member ->
+      "bounded membership over a Data list: a test when the element is bound, a bounded search when it is not"
+  | Map_member ->
+      "bounded membership over a Data map: enumerates key/value pairs, testing bound positions"
+  | Map_lookup -> "keyed read of a Data map: the key is bound, the value is unified"
+  | Data_constr_tag -> "the Constr tag of a Data value"
+  | Data_constr_field -> "the field at a bound index of a Constr Data value"
+  | Int_add -> "integer addition"
+  | Int_sub -> "integer subtraction"
+  | Current_context -> "the validator's own ScriptContext argument"
+  | Bytes_identity -> "the identity on byte strings (a nominal cast between bytes types)"
+  | Bytes_is_empty -> "succeeds when the byte string is empty (the Ada currency symbol)"
+
+let of_string = function
+  | "list_member" -> Some List_member
+  | "map_member" -> Some Map_member
+  | "map_lookup" -> Some Map_lookup
+  | "data_constr_tag" -> Some Data_constr_tag
+  | "data_constr_field" -> Some Data_constr_field
+  | "int_add" -> Some Int_add
+  | "int_sub" -> Some Int_sub
+  | "current_context" -> Some Current_context
+  | "bytes_identity" -> Some Bytes_identity
+  | "bytes_is_empty" -> Some Bytes_is_empty
+  | _ -> None
+
+let all =
+  [ List_member; Map_member; Map_lookup; Data_constr_tag; Data_constr_field;
+    Int_add; Int_sub; Current_context; Bytes_identity; Bytes_is_empty ]

@@ -206,6 +206,7 @@ END CONTRACT RejectCompileTest.|} in
 let test_validate_compilation () =
   let program = {|IDENTIFICATION DIVISION.
 CONTRACT-ID. ValidateCompileTest.
+SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.

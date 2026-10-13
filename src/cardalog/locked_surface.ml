@@ -28,7 +28,14 @@
    statement-shape failures keep the route's established CLOG-LC2-E-PARSE
    envelope; register violations carry the dedicated CLOG-E30xx codes. *)
 
-module StringSet = Set.Make (String)
+open Locked_core
+
+(* Re-exported for the .mli; the definitions moved to [Locked_core]. *)
+type error_kind = Locked_core.error_kind
+type locked_error = Locked_core.locked_error
+
+let format_error = Locked_core.format_error
+let string_of_error = Locked_core.string_of_error
 module IndicatorMap = Map.Make (struct
   type t = string * int
 
@@ -41,126 +48,35 @@ type indicator = {
   ispan : Syntax.span;
 }
 
-type lmode = LIn | LOut
-type ldet = LDet | LSemidet | LMulti | LNondet
-type ltyp = LInteger | LString | LNamed of string
 
-type error_kind = [ `Parse | `Checked ]
-
-type locked_error = {
-  code : string;
-  span : Syntax.span;
-  message : string;
-  kind : error_kind;
-}
-
-let format_error (e : locked_error) =
-  Printf.sprintf "%s: %s: %s" e.code (Syntax.string_of_span e.span) e.message
-
-let string_of_error = format_error
-
-let err ?(kind : error_kind = `Checked) code span message = { code; span; message; kind }
 
 let ( let* ) = Result.bind
 
 let indicator_string { iname; iarity; _ } = Printf.sprintf "%s/%d" iname iarity
 
-let string_of_ltyp = function
-  | LInteger -> "integer"
-  | LString -> "string"
-  | LNamed name -> name
 
-let string_of_lmode = function LIn -> "in" | LOut -> "out"
-
-let ltyp_equal left right =
-  match (left, right) with
-  | LInteger, LInteger | LString, LString -> true
-  | LNamed a, LNamed b -> String.equal a b
-  | _ -> false
-
-let is_lower_name s =
-  let length = String.length s in
-  let rec scan index =
-    if index = length then true
-    else if s.[index] = '_' then
-      index > 0 && index + 1 < length && s.[index + 1] <> '_' && scan (index + 1)
-    else
-      ((s.[index] >= 'a' && s.[index] <= 'z') || (s.[index] >= '0' && s.[index] <= '9'))
-      && scan (index + 1)
-  in
-  length > 0 && s.[0] >= 'a' && s.[0] <= 'z' && scan 1
-
-let is_variable_name s =
-  String.length s > 0 && ((s.[0] >= 'A' && s.[0] <= 'Z') || s.[0] = '_')
-
-let is_hex_string s =
-  String.for_all (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false) s
-
-let point_line_column (span : Syntax.span) =
-  (span.Syntax.start_pos.Syntax.line, span.Syntax.start_pos.Syntax.column)
 
 (* {1 Token-level parser for the locked module surface} *)
 
-type pstate = {
+(* EP-F1 M3: the clause grammar moved to [Locked_parse], shared with the
+   library files. The cursor and the clause AST stay available here under
+   their old names; [parse] still converts the failure into CLOG-LC2-E-PARSE. *)
+type pstate = Locked_parse.pstate = {
   toks : Syntax.token array;
   mutable idx : int;
   filename : string;
 }
 
-let peek st = st.toks.(st.idx)
+let peek = Locked_parse.peek
+let advance = Locked_parse.advance
+let at = Locked_parse.at
 
-let advance st =
-  let tok = st.toks.(st.idx) in
-  if st.idx < Array.length st.toks - 1 then st.idx <- st.idx + 1;
-  tok
+exception Locked_parse_failure = Locked_parse.Locked_parse_failure
 
-let at st (kind : Syntax.token_kind) =
-  let open Syntax in
-  match (peek st).kind, kind with
-  | Ident a, Ident b -> String.equal a b
-  | Integer_token a, Integer_token b -> String.equal a b
-  | Quoted_atom a, Quoted_atom b -> String.equal a b
-  | a, b -> a = b
-
-let token_description (tok : Syntax.token) =
-  let open Syntax in
-  match tok.kind with
-  | Ident s -> Printf.sprintf "identifier `%s`" s
-  | Integer_token s -> Printf.sprintf "integer `%s`" s
-  | String_token _ -> "string literal"
-  | Quoted_atom s -> Printf.sprintf "quoted atom `%s`" s
-  | Left_bracket -> "`[`"
-  | Right_bracket -> "`]`"
-  | Slash -> "`/`"
-  | Greater -> "`>`"
-  | Left_paren -> "`(`"
-  | Right_paren -> "`)`"
-  | Comma -> "`,`"
-  | Dot -> "`.`"
-  | Neck -> "`:-`"
-  | Query_mark -> "`?-`"
-  | Colon -> "`:`"
-  | Double_colon -> "`::`"
-  | Question -> "`?`"
-  | Greater_equal_token -> "`>=`"
-  | Less_equal_token -> "`<=`"
-  | Eof -> "end of input"
-
-(* Local parse-shape exception for the locked reader; [parse] converts it
-   into the route's CLOG-LC2-E-PARSE envelope. *)
-exception Locked_parse_failure of Syntax.span * string
-
-let failure st (span : Syntax.span) message =
-  let line, column = point_line_column span in
-  Locked_parse_failure (Syntax.point_span st.filename line column, message)
-
-let expect_kind st (kind : Syntax.token_kind) description =
-  if at st kind then advance st
-  else
-    raise
-      (failure st (peek st).span
-         (Printf.sprintf "expected %s, found %s" description
-            (token_description (peek st))))
+let failure = Locked_parse.failure
+let expect_kind = Locked_parse.expect_kind
+let parse_term = Locked_parse.parse_term
+let reserved_builtin_name = Locked_parse.reserved_builtin_name
 
 let parse_indicator st =
   let open Syntax in
@@ -251,20 +167,18 @@ type directive =
       This is the locked-surface spelling of the CU-111 deployment-extended
       clauseless relations and the CLG-10 constant-fact lineage. *)
 
-type comparison_goal = {
+type comparison_goal = Locked_parse.comparison_goal = {
   left : Syntax.term Syntax.located;
   operator : Syntax.span;
+  op : [ `Ge | `Gt | `Le ];
   right : Syntax.term Syntax.located;
 }
 
-(* L2a (residual-closure 2026-10-05) — the CLG-11 bounded aggregates land on
-   the check route: `count(Rel(args), Total)` and
-   `sum(Rel(args), Value, Total)`. The counted target is a plain relation
-   call; the result (and the sum's value selector) are variables governed by
-   the aggregate mode law in [check_aggregate]. *)
-type aggregate_kind = ACount | ASum
+type aggregate_kind = Locked_parse.aggregate_kind =
+  | ACount
+  | ASum
 
-type aggregate_goal = {
+type aggregate_goal = Locked_parse.aggregate_goal = {
   aggregate_kind : aggregate_kind;
   aggregate_name_span : Syntax.span;
   inner : Syntax.atom Syntax.located;
@@ -273,12 +187,18 @@ type aggregate_goal = {
   span : Syntax.span;
 }
 
-type goal =
+type not_goal = Locked_parse.not_goal = {
+  inner : Syntax.atom Syntax.located;
+  span : Syntax.span;
+}
+
+type goal = Locked_parse.goal =
   | G_call of Syntax.atom Syntax.located
   | G_compare of comparison_goal
   | G_aggregate of aggregate_goal
+  | G_not of not_goal
 
-type clause = {
+type clause = Locked_parse.clause = {
   head : Syntax.atom Syntax.located;
   body : goal list;
   span : Syntax.span;
@@ -293,58 +213,6 @@ type item = {
   clause : clause option;
   span : Syntax.span;
 }
-
-let rec parse_term st =
-  let open Syntax in
-  match (peek st).kind with
-  | Integer_token text ->
-      let tok = advance st in
-      let value =
-        try Z.of_string text
-        with _ -> raise (failure st tok.span (Printf.sprintf "invalid integer term `%s`" text))
-      in
-      { node = Integer_literal value; span = tok.span }
-  | String_token value ->
-      let tok = advance st in
-      { node = String_literal value; span = tok.span }
-  | Quoted_atom value ->
-      let tok = advance st in
-      { node = Atom value; span = tok.span }
-  | Ident name when is_lower_name name ->
-      let name_tok = advance st in
-      if at st Left_paren then (
-        ignore (advance st);
-        let arguments = parse_term_arguments st in
-        let close = expect_kind st Right_paren "`)` closing the compound term" in
-        {
-          node = Compound { name = { node = name; span = name_tok.span }; arguments };
-          span = { start_pos = name_tok.span.start_pos; end_pos = close.span.end_pos };
-        })
-      else { node = Atom name; span = name_tok.span }
-  | Ident name when is_variable_name name ->
-      let tok = advance st in
-      { node = Variable name; span = tok.span }
-  | _ ->
-      let tok = peek st in
-      raise
-        (failure st tok.span
-           (Printf.sprintf
-              "invalid term: expected a lower-case atom, variable, integer, string, or compound term; found %s"
-              (token_description tok)))
-
-and parse_term_arguments st =
-  let open Syntax in
-  if at st Right_paren then []
-  else
-    let rec more acc =
-      let term = parse_term st in
-      if at st Comma then (
-        ignore (advance st);
-        if at st Right_paren then raise (failure st (peek st).span "expected a term after `,`");
-        more (term :: acc))
-      else List.rev (term :: acc)
-    in
-    more []
 
 let parse_directive st ~name ~name_span ~start_span =
   let open Syntax in
@@ -493,194 +361,6 @@ let parse_directive st ~name ~name_span ~start_span =
               "unknown directive `:- %s`: the locked module skeleton knows module/2, use_module/1, plutus/1, export_validator/1, traversal_bound/2, predicate/1, argument/4, determinism/2, and param/1"
               other))
 
-let parse_atom_head st =
-  let open Syntax in
-  let name_tok = peek st in
-  let name =
-    match name_tok.kind with
-    | Ident value when is_lower_name value -> value
-    | _ -> raise (failure st name_tok.span "expected a lower_snake_case predicate name")
-  in
-  ignore (advance st);
-  if at st Left_paren then (
-    ignore (advance st);
-    let arguments = parse_term_arguments st in
-    let close = expect_kind st Right_paren "`)` closing the clause head" in
-    {
-      node =
-        {
-          predicate = { node = name; span = name_tok.span };
-          arguments;
-        };
-      span = { start_pos = name_tok.span.start_pos; end_pos = close.span.end_pos };
-    })
-  else
-    {
-      node = { predicate = { node = name; span = name_tok.span }; arguments = [] };
-      span = name_tok.span;
-    }
-
-let is_comparison_operator (kind : Syntax.token_kind) =
-  let open Syntax in
-  match kind with
-  | Greater_equal_token | Greater | Less_equal_token -> true
-  | _ -> false
-
-(* L2a: the reserved aggregate/arithmetic builtin names. They carry their
-   built-in meaning in goal position and may not be counted over, summed
-   over, or defined by user clauses (CLG-11; the M-L reserved-name law). *)
-let reserved_builtin_name name =
-  match name with "count" | "sum" | "mul" | "div" | "mod" -> true | _ -> false
-
-let aggregate_kind_of_name = function
-  | "count" -> Some ACount
-  | "sum" -> Some ASum
-  | _ -> None
-
-(* L2a: parse `count(Rel(args), Total)` / `sum(Rel(args), Value, Total)`.
-   The counted target must be a plain relation call; the reserved builtins
-   refuse as targets (no aggregate over an aggregate), and the result must
-   be a variable token (the mode law itself is checked, not parsed). *)
-let parse_aggregate_goal st =
-  let open Syntax in
-  let builtin_tok = peek st in
-  let builtin =
-    match builtin_tok.kind with
-    | Ident name -> name
-    | _ -> assert false
-  (* parse_goal only dispatches here for count/sum followed by `(` *)
-  in
-  ignore (advance st);
-  ignore (expect_kind st Left_paren (Printf.sprintf "`(` after the aggregate builtin `%s`" builtin));
-  let inner_tok = peek st in
-  let inner_call_follows =
-    match
-      (if st.idx + 1 < Array.length st.toks then Some st.toks.(st.idx + 1).kind else None)
-    with
-    | Some Left_paren -> true
-    | _ -> false
-  in
-  let inner =
-    match inner_tok.kind with
-    | Ident inner_name when reserved_builtin_name inner_name ->
-        raise
-          (failure st inner_tok.span
-             (Printf.sprintf
-                "aggregate over the reserved builtin `%s` is not a bounded enumeration (CLG-11: count/2 and sum/3 run over finite helper relations)"
-                inner_name))
-    | Ident _ when inner_call_follows -> parse_atom_head st
-    | _ ->
-        raise
-          (failure st inner_tok.span
-             "the aggregate target must be a relation call, e.g. `count(helper(_), Total)`")
-  in
-  ignore
-    (expect_kind st Comma (Printf.sprintf "`,` after the aggregate target of `%s`" builtin));
-  let parse_result () =
-    let tok = peek st in
-    match tok.kind with
-    | Ident value when is_variable_name value ->
-        ignore (advance st);
-        { node = Variable value; span = tok.span }
-    | _ ->
-        raise
-          (failure st tok.span
-             (Printf.sprintf "the result of `%s` must be a variable (CLG-11)" builtin))
-  in
-  let value, result =
-    match builtin with
-    | "count" -> (None, parse_result ())
-    | "sum" ->
-        let value = parse_term st in
-        ignore (expect_kind st Comma "`,` after the sum value selector");
-        (Some value, parse_result ())
-    | _ -> assert false
-  in
-  let close = expect_kind st Right_paren (Printf.sprintf "`)` closing the `%s` aggregate" builtin) in
-  G_aggregate
-    { aggregate_kind = (match aggregate_kind_of_name builtin with Some kind -> kind | None -> assert false);
-      aggregate_name_span = builtin_tok.span;
-      inner;
-      value;
-      result;
-      span =
-        { start_pos = builtin_tok.span.start_pos; end_pos = close.span.end_pos };
-    }
-
-let parse_goal st =
-  let open Syntax in
-  let start = peek st in
-  let call_follows =
-    match
-      (if st.idx + 1 < Array.length st.toks then Some st.toks.(st.idx + 1).kind else None)
-    with
-    | Some Left_paren -> true
-    | _ -> false
-  in
-  let refuse_here message =
-    let line, column = point_line_column start.span in
-    raise
-      (Locked_parse_failure (Syntax.point_span st.filename line column, message))
-  in
-  match start.kind with
-  | Ident "not" ->
-      ignore (advance st);
-      refuse_here
-        "negation (`not/1`) is not part of the locked module surface; a leg that cannot be stated fails closed as a clause head no admissible context matches (CLG-15, CLG-17)"
-  | Ident ("count" | "sum") when call_follows ->
-      (* L2a: the CLG-11 bounded aggregates land on the check route. *)
-      parse_aggregate_goal st
-  | Ident ("mul" | "div" | "mod") when call_follows ->
-      ignore (advance st);
-      refuse_here
-        (Printf.sprintf
-           "arithmetic evaluation `%s` is not accepted on the locked module surface (pending-route typed-route form; CLG-15)"
-           (match start.kind with Ident value -> value | _ -> "?"))
-  | Ident _ when call_follows ->
-      let atom = parse_atom_head st in
-      if is_comparison_operator (peek st).kind then
-        let line, column = point_line_column atom.span in
-        raise
-          (Locked_parse_failure
-             ( Syntax.point_span st.filename line column,
-               "locked-surface comparisons take variable or integer operands; bind the compound term's field to a head variable first (CLG-04)" ))
-      else G_call atom
-  | _ -> (
-      let left = parse_term st in
-      match left.node with
-      | Variable _ | Integer_literal _ ->
-          let operator_tok = peek st in
-          if not (is_comparison_operator operator_tok.kind) then
-            raise
-              (failure st operator_tok.span
-                 (Printf.sprintf "expected a comparison operator (`>=`, `>`, or `<=`), found %s"
-                    (token_description operator_tok)));
-          ignore (advance st);
-          let right = parse_term st in
-          (match right.node with
-           | Variable _ | Integer_literal _ ->
-               G_compare { left; operator = operator_tok.span; right }
-           | _ ->
-               raise
-                 (failure st right.span
-                    "locked-surface comparisons take variable or integer operands"))
-      | _ ->
-          raise
-            (failure st left.span
-               "locked-surface goals are relation calls or variable/integer comparisons; found a compound term in operand position"))
-
-let parse_goals st =
-  let open Syntax in
-  let rec more acc =
-    let goal = parse_goal st in
-    if at st Comma then (
-      ignore (advance st);
-      if at st Dot then raise (failure st (peek st).span "expected a goal after `,`");
-      more (goal :: acc))
-    else List.rev (goal :: acc)
-  in
-  more []
-
 let parse_item st =
   let open Syntax in
   if at st Neck then (
@@ -701,18 +381,8 @@ let parse_item st =
       span = { start_pos = neck.span.start_pos; end_pos = dot.span.end_pos };
     })
   else
-    let head = parse_atom_head st in
-    let whole close = { start_pos = head.span.start_pos; end_pos = close.span.end_pos } in
-    if at st Dot then
-      let dot = advance st in
-      { directive = None; clause = Some { head; body = []; span = whole dot }; span = whole dot }
-    else if at st Neck then (
-      ignore (advance st);
-      if at st Dot then raise (failure st (peek st).span "expected a goal after `:-`");
-      let body = parse_goals st in
-      let dot = expect_kind st Dot "`.` closing the clause" in
-      { directive = None; clause = Some { head; body; span = whole dot }; span = whole dot })
-    else raise (failure st (peek st).span "expected `.` for a fact or `:-` for a rule")
+    let clause = Locked_parse.parse_clause st in
+    { directive = None; clause = Some clause; span = clause.span }
 
 type module_program = { items : item list }
 
@@ -768,87 +438,6 @@ let has_module_skeleton (source : string) : bool =
   in
   first_content (String.split_on_char '\n' source)
 
-(* {1 Imported schema (cardano_plutus_v3)} *)
-
-type signature = { sargs : (ltyp * lmode) list; sdet : ldet }
-
-let named name = LNamed name
-
-(* The exact imported relation set of the locked register (CLG-06/CLG-07;
-   CLG-15 amendments V-L/D-L/I-L; CLG-20 T-L; CLG-08/CLG-09 tag dispatch).
-   `tx_signer/2`, `tx_validity_start/2`, and `tx_validity_end/2` are the
-   fixture's TxInfo-carrying locked spellings; the remaining relations keep
-   the register's typed-route arities. *)
-let imported_relations : (string * signature) list =
-  let pk = named "payment_key_hash" in
-  let cs = named "currency_symbol" in
-  let tn = named "token_name" in
-  let sh = named "script_hash" in
-  let ti = named "tx_info" in
-  [ ("tx_signer", { sargs = [ (ti, LIn); (pk, LOut) ]; sdet = LNondet });
-    ("tx_validity_start", { sargs = [ (ti, LIn); (LInteger, LOut) ]; sdet = LSemidet });
-    ("tx_validity_end", { sargs = [ (ti, LIn); (LInteger, LOut) ]; sdet = LSemidet });
-    ("tx_validity_strict_after", { sargs = [ (LInteger, LIn) ]; sdet = LSemidet });
-    ("tx_redeemer_constr", { sargs = [ (LInteger, LOut) ]; sdet = LSemidet });
-    ("tx_output", { sargs = [ (pk, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_value",
-      { sargs = [ (pk, LOut); (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_lovelace", { sargs = [ (pk, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_input_value",
-      { sargs = [ (pk, LOut); (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_mint", { sargs = [ (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("sum_output_asset",
-      { sargs = [ (pk, LIn); (cs, LIn); (tn, LIn); (LInteger, LOut) ]; sdet = LDet });
-    ("sum_input_asset",
-      { sargs = [ (pk, LIn); (cs, LIn); (tn, LIn); (LInteger, LOut) ]; sdet = LDet });
-    ("own_script_hash", { sargs = [ (sh, LOut) ]; sdet = LSemidet });
-    ("tx_output_at_script", { sargs = [ (sh, LIn); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_lovelace_at_script", { sargs = [ (sh, LIn); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_value_at_script",
-      { sargs = [ (sh, LIn); (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_input_value_at_script",
-      { sargs = [ (sh, LIn); (cs, LOut); (tn, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("sum_output_asset_at_script",
-      { sargs = [ (sh, LIn); (cs, LIn); (tn, LIn); (LInteger, LOut) ]; sdet = LDet });
-    ("sum_input_asset_at_script",
-      { sargs = [ (sh, LIn); (cs, LIn); (tn, LIn); (LInteger, LOut) ]; sdet = LDet });
-    ("tx_output_datum", { sargs = [ (pk, LOut); (LInteger, LOut) ]; sdet = LNondet });
-    ("tx_output_datum_integer",
-      { sargs = [ (pk, LIn); (LInteger, LIn); (LInteger, LIn); (LInteger, LOut) ];
-        sdet = LSemidet;
-      });
-    ("tx_output_datum_bytes",
-      { sargs = [ (pk, LIn); (LInteger, LIn); (LInteger, LIn); (LString, LOut) ];
-        sdet = LSemidet;
-      });
-  ]
-
-let imported_signature name = List.assoc_opt name imported_relations
-
-(* Schema constructors of `cardano_plutus_v3` and the typed constant
-   `pkh/1` (LD-D4). They appear in clause heads and ground facts; they are
-   not callable relations (CLG-04: deep patterns in the clause head,
-   nothing else). *)
-let schema_constructors = [ "script_context"; "spending_script"; "just"; "nothing"; "pkh" ]
-
-let reserved_names = [ "count"; "sum"; "mul"; "div"; "mod" ] @ schema_constructors
-
-let hex_literal_problem type_name value =
-  match type_name with
-  | "payment_key_hash" | "currency_symbol" | "script_hash" ->
-      if String.length value = 56 && is_hex_string value then None
-      else
-        Some
-          (Printf.sprintf
-             "quoted %s literal must be exactly 56 hexadecimal characters (28 bytes)"
-             type_name)
-  | "token_name" ->
-      if String.length value <= 64 && String.length value mod 2 = 0 && is_hex_string value
-      then None
-      else
-        Some "quoted token_name literal must be 0-64 even-length hexadecimal characters"
-  | _ -> None
-
 (* {1 Checker state} *)
 
 type declared_relation = {
@@ -856,22 +445,6 @@ type declared_relation = {
   d_args : (ltyp * lmode * Syntax.span) option array;
   mutable d_det : (ldet * Syntax.span) option;
 }
-
-type field_origin =
-  | Datum_field of (string * int)
-  | Relation_param of (string * int)
-
-type var_env = {
-  var_types : (string, ltyp) Hashtbl.t;
-  var_origins : (string, field_origin) Hashtbl.t;
-  mutable bound : StringSet.t;
-}
-
-type schema_state = {
-  datum_fields : (string * int, ltyp * Syntax.span) Hashtbl.t;
-  relation_params : (string * int, ltyp * Syntax.span) Hashtbl.t;
-}
-
 type summary = {
   module_name : string;
   exports : string list;
@@ -887,6 +460,9 @@ type summary = {
   clauses : int;
   entry_clauses : int;
   source_fingerprint : string;
+  (* EP-F1 M4: the digest over the resolved library texts — the build
+     fingerprint covers the library, not just the importing file. *)
+  library_fingerprint : string;
 }
 
 type check_state = {
@@ -894,261 +470,54 @@ type check_state = {
   mutable module_name : string option;
   mutable exports : indicator list;
   mutable imports : string list;
+  mutable import_spans : (string * Syntax.span) list;
   mutable plutus_seen : bool;
   mutable entry : indicator option;
   bounds : (string * int, Syntax.term Syntax.located * Syntax.span) Hashtbl.t;
   mutable declarations : declared_relation IndicatorMap.t;
+  mutable predicate_order : (indicator * Syntax.span) list;
   defined : (string * int, clause list) Hashtbl.t;
   (* R4-P1 (CLG-28): declared deployment facts (:- param(name/1).), keyed
      like [defined]/[declarations]; value = the directive span. *)
   params : (string * int, Syntax.span) Hashtbl.t;
+  (* EP-F1 M3: raw library clauses by relation, for the aggregate-boundary
+     check. The library's own checking state carries the same table in
+     [defined]. *)
+  library_defined : (string * int, clause list) Hashtbl.t;
   schema : schema_state;
+  mutable schema_env : Locked_schema.env;
 }
 
-let pin_variable (st : check_state) (env : var_env) name typ span :
-    (unit, locked_error) result =
-  match Hashtbl.find_opt env.var_types name with
-  | Some previous when ltyp_equal previous typ -> Ok ()
-  | Some previous ->
-      Error
-        (err "CLOG-E3010" span
-           (Printf.sprintf "variable `%s` was previously used as %s and is used as %s here"
-              name (string_of_ltyp previous) (string_of_ltyp typ)))
-  | None ->
-      Hashtbl.replace env.var_types name typ;
-      (match Hashtbl.find_opt env.var_origins name with
-       | None -> Ok ()
-       | Some (Datum_field (constructor, position)) -> (
-           let key = (constructor, position) in
-           match Hashtbl.find_opt st.schema.datum_fields key with
-           | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
-               Error
-                 (err "CLOG-E3010" span
-                    (Printf.sprintf
-                       "datum field %d of constructor `%s` was pinned to type %s at %s and is used as %s here"
-                       (position + 1) constructor (string_of_ltyp pinned)
-                       (Syntax.string_of_span pinned_span)
-                       (string_of_ltyp typ)))
-           | Some _ -> Ok ()
-           | None ->
-               Hashtbl.replace st.schema.datum_fields key (typ, span);
-               Ok ())
-       | Some (Relation_param (relation, position)) -> (
-           let key = (relation, position) in
-           match Hashtbl.find_opt st.schema.relation_params key with
-           | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
-               Error
-                 (err "CLOG-E3010" span
-                    (Printf.sprintf
-                       "relation `%s` argument %d was pinned to type %s at %s and is used as %s here"
-                       relation (position + 1) (string_of_ltyp pinned)
-                       (Syntax.string_of_span pinned_span)
-                       (string_of_ltyp typ)))
-           | Some _ -> Ok ()
-           | None ->
-               Hashtbl.replace st.schema.relation_params key (typ, span);
-               Ok ()))
+(* EP-F1 M1: schema lookups read the resolved imports. The checker holds
+   no hard-coded relation or constructor list. *)
+let imported_signature (st : check_state) name =
+  match Locked_schema.find_relation st.schema_env name with
+  | None -> None
+  | Some signature -> Some (Locked_schema.signature_of_schema signature)
 
-let pin_datum_field (st : check_state) key typ span : (unit, locked_error) result =
-  match Hashtbl.find_opt st.schema.datum_fields key with
-  | Some (pinned, pinned_span) when not (ltyp_equal pinned typ) ->
-      let constructor, position = key in
-      Error
-        (err "CLOG-E3010" span
-           (Printf.sprintf
-              "datum field %d of constructor `%s` was pinned to type %s at %s and is used as %s here"
-              (position + 1) constructor (string_of_ltyp pinned)
-              (Syntax.string_of_span pinned_span)
-              (string_of_ltyp typ)))
-  | Some _ -> Ok ()
-  | None ->
-      Hashtbl.replace st.schema.datum_fields key (typ, span);
-      Ok ()
-
-let pkh_literal_type (argument : Syntax.term Syntax.located) : (ltyp, locked_error) result =
-  let open Syntax in
-  match argument.node with
-  | Atom value ->
-      if String.length value = 56 && is_hex_string value then Ok (named "payment_key_hash")
-      else
-        Error
-          (err "CLOG-E3011" argument.span
-             "pkh/1 constant must carry exactly 56 hexadecimal characters (28 bytes, LD-D4)")
-  | _ ->
-      Error
-        (err "CLOG-E3011" argument.span
-           "pkh/1 takes a single quoted 56-hex payment-key literal (CLG-10)")
-
-(* {2 Head walks} *)
-
-(* A datum-constructor application inside a `just(...)` position: variable
-   fields bind at the head and pin their types by use across the file (the
-   datum module is an imported name, not yet a resolvable schema product —
-   CLG-15); `pkh('…')` constants pin their field to payment_key_hash. *)
-let rec walk_datum_term (st : check_state) (env : var_env)
-    (constructor : string) (position : int) (term : Syntax.term Syntax.located) :
-    (unit, locked_error) result =
-  let open Syntax in
-  match term.node with
-  | Variable "_" -> Ok ()
-  | Variable field_name ->
-      let key = (constructor, position) in
-      if not (Hashtbl.mem env.var_origins field_name) then (
-        Hashtbl.replace env.var_origins field_name (Datum_field key);
-        env.bound <- StringSet.add field_name env.bound;
-        match Hashtbl.find_opt st.schema.datum_fields key with
-        | Some (pinned, _) -> ignore (Hashtbl.replace env.var_types field_name pinned)
-        | None -> ());
-      Ok ()
-  | Integer_literal _ | String_literal _ | Atom _ -> Ok ()
-  | Compound { name; arguments = [ inner ]; _ } when name.node = "pkh" ->
-      let* typ = pkh_literal_type inner in
-      pin_datum_field st (constructor, position) typ term.span
-  | Compound { name; arguments; _ } ->
-      if not (is_lower_name name.node) then
-        Error
-          (err "CLOG-E3007" name.span
-             (Printf.sprintf "invalid datum constructor name `%s`" name.node))
-      else
-        List.fold_left
-          (fun result (index, argument) ->
-            let* () = result in
-            walk_datum_term st env name.node index argument)
-          (Ok ())
-          (List.mapi (fun index argument -> (index, argument)) arguments)
-
-(* The exported validator's one context argument: the exact V3 schema path
-   (CLG-04: context 0/3, Spending 1/2, Just 0/1; a named ignore in the
-   purpose position is the attested purpose-agnostic head). *)
-let walk_entry_context (st : check_state) (env : var_env)
-    (argument : Syntax.term Syntax.located) : (unit, locked_error) result =
-  let open Syntax in
-  let bind_position name typ span =
-    if name = "_" then Ok ()
-    else (
-      env.bound <- StringSet.add name env.bound;
-      pin_variable st env name typ span)
-  in
-  let datum_option_walk datum_option =
-    match datum_option.node with
-    | Variable "_" -> Ok ()
-    | Variable value -> bind_position value (named "datum_option") datum_option.span
-    | Atom "nothing" -> Ok ()
-    | Atom other ->
-        Error
-          (err "CLOG-E3007" datum_option.span
-             (Printf.sprintf
-                "`%s` is not a locked datum-option constructor: the datum option is `just(datum)`, `nothing`, or an ignored variable (CLG-04)"
-                other))
-    | Compound { name; arguments = [ datum ]; _ } when name.node = "just" -> (
-        match datum.node with
-        | Variable value when value <> "_" ->
-            bind_position value (named "datum") datum.span
-        | _ -> walk_datum_term st env "__just__" 0 datum)
-    | Compound { name; _ } ->
-        Error
-          (err "CLOG-E3007" datum_option.span
-             (Printf.sprintf
-                "`%s` is not a locked datum-option constructor: the datum option is `just(datum)`, `nothing`, or an ignored variable (CLG-04)"
-                name.node))
-    | _ ->
-        Error
-          (err "CLOG-E3007" datum_option.span
-             "spending_script field 2 is a datum option: `just(datum)`, `nothing`, or an ignored variable (CLG-04)")
-  in
-  match argument.node with
-  | Compound { name; arguments; _ } when name.node = "script_context" ->
-      if List.length arguments <> 3 then
-        Error
-          (err "CLOG-E3007" argument.span
-             (Printf.sprintf
-                "schema constructor `script_context` carries exactly 3 fields (context 0/3), found %d"
-                (List.length arguments)))
-      else
-        let tx_info = List.nth arguments 0 in
-        let redeemer = List.nth arguments 1 in
-        let purpose = List.nth arguments 2 in
-        let* () =
-          match tx_info.node with
-          | Variable value -> bind_position value (named "tx_info") tx_info.span
-          | _ ->
-              Error
-                (err "CLOG-E3007" tx_info.span
-                   "script_context field 1 (TxInfo) is a variable position (CLG-04)")
-        in
-        let* () =
-          match redeemer.node with
-          | Variable value -> bind_position value (named "redeemer") redeemer.span
-          | _ ->
-              Error
-                (err "CLOG-E3007" redeemer.span
-                   "script_context field 2 (Redeemer) is a variable position (CLG-04)")
-        in
-        let purpose_walk purpose =
-          match purpose.node with
-          | Variable "_" -> Ok ()
-          | Variable value -> bind_position value (named "script_purpose") purpose.span
-          | Atom other ->
-              Error
-                (err "CLOG-E3007" purpose.span
-                   (Printf.sprintf
-                      "bare atom `%s` is not an attested script purpose: the locked purpose is `spending_script(_TxOutRef, just(datum))` or a named ignore (CLG-15: never invent syntax)"
-                      other))
-          | Compound { name; arguments; _ } when name.node = "spending_script" ->
-              if List.length arguments <> 2 then
-                Error
-                  (err "CLOG-E3007" purpose.span
-                     (Printf.sprintf
-                        "schema constructor `spending_script` carries exactly 2 fields (Spending 1/2), found %d"
-                        (List.length arguments)))
-              else
-                let tx_out_ref = List.nth arguments 0 in
-                let datum_option = List.nth arguments 1 in
-                let* () =
-                  match tx_out_ref.node with
-                  | Variable value -> bind_position value (named "tx_out_ref") tx_out_ref.span
-                  | _ ->
-                      Error
-                        (err "CLOG-E3007" tx_out_ref.span
-                           "spending_script field 1 (TxOutRef) is a variable position (CLG-04)")
-                in
-                datum_option_walk datum_option
-          | Compound { name; _ } ->
-              Error
-                (err "CLOG-E3007" purpose.span
-                   (Printf.sprintf
-                      "script purpose constructor `%s` is not attested on the locked surface (only `spending_script(_TxOutRef, just(datum))` and the purpose-agnostic named ignore; CLG-15: never invent syntax)"
-                      name.node))
-          | _ ->
-              Error
-                (err "CLOG-E3007" purpose.span
-                   "script_context field 3 is the script purpose: `spending_script(...)` or a named ignore")
-        in
-        purpose_walk purpose
-  | Variable _ ->
-      Error
-        (err "CLOG-E3007" argument.span
-           "the exported validator's head argument must be a `script_context(...)` application (CLG-04)")
-  | _ ->
-      Error
-        (err "CLOG-E3007" argument.span
-           "the exported validator's head argument must be a `script_context(...)` application (CLG-04)")
+(* A declared schema constructor (any arity), or the `pkh/1` typed
+   constant (LD-D4): head/fact patterns, never callable or declarable. *)
+let is_schema_constructor (st : check_state) name =
+  String.equal name "pkh"
+  || Locked_schema.constructors_named st.schema_env name <> []
 
 (* {2 Goal walk} *)
 
 let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.located)
-    (calls : (string * int * Syntax.span) list ref) : (unit, locked_error) result =
+    (purpose : Locked_schema.purpose option)
+    (calls : (string * int * Syntax.span) list ref) :
+    (Locked_typed.goal, locked_error) result =
   let open Syntax in
   let name = atom.node.predicate.node in
   let arity = List.length atom.node.arguments in
-  if List.mem name schema_constructors then
+  if is_schema_constructor st name then
     Error
       (err "CLOG-E3015" atom.span
          (Printf.sprintf
             "schema constructor `%s` is not callable in a rule body (CLG-04: deep patterns live in the clause head)"
             name))
   else if
-    imported_signature name = None
+    imported_signature st name = None
     && not (IndicatorMap.mem (name, arity) st.declarations)
     && not (Hashtbl.mem st.defined (name, arity))
     && not (Hashtbl.mem st.params (name, arity))
@@ -1160,109 +529,156 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
             name arity))
   else (
     calls := (name, arity, atom.span) :: !calls;
-    let check_arguments declared =
-      List.fold_left
-        (fun result (index, (argument, expected)) ->
-          let* () = result in
-          let typ, mode =
-            match expected with
-            | Some (typ, mode) -> (typ, mode)
-            | None -> (LNamed "__free__", LOut)
-          in
-          match argument.node with
-          | Variable "_" -> (
-              match mode with
-              | LIn ->
-                  Error
-                    (err "CLOG-E3009" argument.span
-                       (Printf.sprintf
-                          "anonymous `_` is not a ground In argument at position %d of `%s`"
-                          (index + 1) name))
-              | LOut -> Ok ())
-          | Variable var -> (
-              let is_bound = StringSet.mem var env.bound in
-              match mode with
-              | LIn when not is_bound ->
-                  Error
-                    (err "CLOG-E3009" argument.span
-                       (Printf.sprintf
-                          "In argument %d of `%s` is not bound before this goal (variable `%s`)"
-                          (index + 1) name var))
-              | _ ->
-                  let* () =
-                    if expected = None then Ok ()
-                    else pin_variable st env var typ argument.span
-                  in
-                  if mode = LOut then env.bound <- StringSet.add var env.bound;
-                  Ok ())
-          | Integer_literal _ -> (
-              match expected with
-              | None -> Ok ()
-              | Some (LInteger, _mode) -> Ok ()
-              | Some (typ, _mode) ->
-                  Error
-                    (err "CLOG-E3010" argument.span
-                       (Printf.sprintf
-                          "integer literal at %s position %d of `%s` expects %s"
-                          (string_of_lmode mode) (index + 1) name (string_of_ltyp typ))))
-          | String_literal value -> (
-              match expected with
-              | None -> Ok ()
-              | Some (typ, _mode) -> (
-                  match hex_literal_problem (string_of_ltyp typ) value with
-                  | Some problem -> Error (err "CLOG-E3011" argument.span problem)
-                  | None -> Ok ()))
-          | Atom _ -> Ok ()
-          | Compound { name = constructor_name; arguments = [ inner ]; _ }
-            when constructor_name.node = "pkh" -> (
-              match expected with
-              | Some (typ, _mode) when not (ltyp_equal typ (named "payment_key_hash")) ->
-                  Error
-                    (err "CLOG-E3010" argument.span
-                       (Printf.sprintf
-                          "pkh/1 constant at %s position %d of `%s` expects payment_key_hash"
-                          (string_of_lmode mode) (index + 1) name))
-              | _ -> let* _ = pkh_literal_type inner in Ok ())
-          | Compound _ ->
-              Error
-                (err "CLOG-E3015" argument.span
-                   (Printf.sprintf
-                      "compound terms are not accepted as arguments at %s position %d of `%s` on the locked surface"
-                      (string_of_lmode mode) (index + 1) name)))
-        (Ok ())
-        (List.mapi
-           (fun index (argument, expected) -> (index, (argument, expected)))
-           (List.combine atom.node.arguments declared))
+    let* () =
+      match imported_signature st name with
+      | None -> Ok ()
+      | Some _ -> Locked_heads.check_purpose_allows purpose atom
     in
-    match imported_signature name with
-    | Some { sargs; _ } ->
-        if List.length sargs <> arity then
-          Error
-            (err "CLOG-E3017" atom.span
-               (Printf.sprintf "imported relation `%s` expects arity %d, found %d" name
-                  (List.length sargs) arity))
-        else check_arguments (List.map (fun argument -> Some argument) sargs)
-    | None -> (
-        match IndicatorMap.find_opt (name, arity) st.declarations with
-        | Some declaration ->
-            let declared =
-              Array.to_list declaration.d_args
-              |> List.map (fun argument ->
-                     match argument with
-                     | Some (typ, mode, _span) -> Some (typ, mode)
-                     | None -> None)
+    let check_arguments declared =
+      let* reversed =
+        List.fold_left
+          (fun result (index, (argument, expected)) ->
+            let* collected = result in
+            let typ, mode =
+              match expected with
+              | Some (typ, mode) -> (typ, mode)
+              | None -> (LNamed "__free__", LOut)
             in
-            if List.length declared <> arity then
-              Error
-                (err "CLOG-E3017" atom.span
-                   (Printf.sprintf "relation `%s` expects arity %d, found %d" name
-                      (List.length declared) arity))
-            else check_arguments declared
-        | None ->
-            (* Defined-but-undeclared: parameters type by use across the
-               file (classic Prolog reading; CLG-12 declarations are
-               optional for helpers on the check route). *)
-            check_arguments (List.map (fun _ -> None) atom.node.arguments)))
+            match argument.node with
+            | Variable "_" -> (
+                match mode with
+                | LIn ->
+                    Error
+                      (err "CLOG-E3009" argument.span
+                         (Printf.sprintf
+                            "anonymous `_` is not a ground In argument at position %d of `%s`"
+                            (index + 1) name))
+                | LOut -> Ok (Locked_typed.A_var "_" :: collected))
+            | Variable var -> (
+                let is_bound = StringSet.mem var env.bound in
+                match mode with
+                | LIn when not is_bound ->
+                    Error
+                      (err "CLOG-E3009" argument.span
+                         (Printf.sprintf
+                            "In argument %d of `%s` is not bound before this goal (variable `%s`)"
+                            (index + 1) name var))
+                | _ ->
+                    let* () =
+                      if expected = None then Ok ()
+                      else pin_variable st.schema env var typ argument.span
+                    in
+                    if mode = LOut then env.bound <- StringSet.add var env.bound;
+                    Ok (Locked_typed.A_var var :: collected))
+            | Integer_literal value -> (
+                match expected with
+                | None -> Ok (Locked_typed.A_int value :: collected)
+                | Some (LInteger, _mode) -> Ok (Locked_typed.A_int value :: collected)
+                | Some (typ, _mode) ->
+                    Error
+                      (err "CLOG-E3010" argument.span
+                         (Printf.sprintf
+                            "integer literal at %s position %d of `%s` expects %s"
+                            (string_of_lmode mode) (index + 1) name (string_of_ltyp typ))))
+            | String_literal value -> (
+                match expected with
+                | None -> Ok (Locked_typed.A_string value :: collected)
+                | Some (typ, _mode) -> (
+                    match hex_literal_problem (string_of_ltyp typ) value with
+                    | Some problem -> Error (err "CLOG-E3011" argument.span problem)
+                    | None ->
+                        Ok
+                          (Locked_typed.A_string
+                             (literal_payload (string_of_ltyp typ) value)
+                          :: collected)))
+            | Atom value -> Ok (Locked_typed.A_atom value :: collected)
+            | Compound { name = constructor_name; arguments = [ inner ]; _ }
+              when constructor_name.node = "pkh" -> (
+                match expected with
+                | Some (typ, _mode) when not (ltyp_equal typ (named "payment_key_hash")) ->
+                    Error
+                      (err "CLOG-E3010" argument.span
+                         (Printf.sprintf
+                            "pkh/1 constant at %s position %d of `%s` expects payment_key_hash"
+                            (string_of_lmode mode) (index + 1) name))
+                | _ -> (
+                    let* _ = pkh_literal_type inner in
+                    match inner.node with
+                    | Syntax.Atom value -> Ok (Locked_typed.A_pkh value :: collected)
+                    | _ ->
+                        (* [pkh_literal_type] accepted, so this is a quoted atom. *)
+                        assert false))
+            | Compound _ ->
+                Error
+                  (err "CLOG-E3015" argument.span
+                     (Printf.sprintf
+                        "compound terms are not accepted as arguments at %s position %d of `%s` on the locked surface"
+                        (string_of_lmode mode) (index + 1) name)))
+          (Ok [])
+          (List.mapi
+             (fun index (argument, expected) -> (index, (argument, expected)))
+             (List.combine atom.node.arguments declared))
+      in
+      Ok (List.rev reversed)
+    in
+    let signature_of_declaration (declaration : declared_relation) : signature =
+      (* Positions and determinism are complete by construction: the
+         directive pass refuses incomplete declarations before any clause
+         walks. The fallbacks below are unreachable. *)
+      { sargs =
+          Array.to_list declaration.d_args
+          |> List.map (function
+               | Some (typ, mode, _span) -> (typ, mode)
+               | None -> (LNamed "__free__", LOut));
+        sdet =
+          (match declaration.d_det with
+          | Some (det, _span) -> det
+          | None -> LNondet);
+      }
+    in
+    let* args, kind =
+      match imported_signature st name with
+      | Some signature ->
+          if List.length signature.sargs <> arity then
+            Error
+              (err "CLOG-E3017" atom.span
+                 (Printf.sprintf "imported relation `%s` expects arity %d, found %d" name
+                    (List.length signature.sargs) arity))
+          else
+            let* args =
+              check_arguments (List.map (fun argument -> Some argument) signature.sargs)
+            in
+            Ok (args, Locked_typed.K_imported signature)
+      | None -> (
+          match IndicatorMap.find_opt (name, arity) st.declarations with
+          | Some declaration ->
+              let declared =
+                Array.to_list declaration.d_args
+                |> List.map (fun argument ->
+                       match argument with
+                       | Some (typ, mode, _span) -> Some (typ, mode)
+                       | None -> None)
+              in
+              if List.length declared <> arity then
+                Error
+                  (err "CLOG-E3017" atom.span
+                     (Printf.sprintf "relation `%s` expects arity %d, found %d" name
+                        (List.length declared) arity))
+              else
+                let* args = check_arguments declared in
+                Ok (args, Locked_typed.K_declared (signature_of_declaration declaration))
+          | None ->
+              (* Defined-but-undeclared: parameters type by use across the
+                 file (classic Prolog reading; CLG-12 declarations are
+                 optional for helpers on the check route). *)
+              let* args =
+                check_arguments (List.map (fun _ -> None) atom.node.arguments)
+              in
+              Ok (args, Locked_typed.K_defined))
+    in
+    Ok
+      (Locked_typed.G_call
+         { name; arity; args; kind; span = atom.span }))
 
 (* {2 Aggregate goals (L2a — CLG-11 bounded aggregates on the check route)} *)
 
@@ -1274,7 +690,7 @@ let inner_column_schema (st : check_state) (atom : Syntax.atom Syntax.located) :
   let open Syntax in
   let name = atom.node.predicate.node in
   let arity = List.length atom.node.arguments in
-  match imported_signature name with
+  match imported_signature st name with
   | Some signature -> List.map (fun (typ, mode) -> Some (typ, mode)) signature.sargs
   | None -> (
       match IndicatorMap.find_opt (name, arity) st.declarations with
@@ -1287,7 +703,7 @@ let inner_column_schema (st : check_state) (atom : Syntax.atom Syntax.located) :
       | None -> [])
 
 let check_sum_value (st : check_state) (env : var_env) (inner : Syntax.atom Syntax.located)
-    (value : Syntax.term Syntax.located) : (unit, locked_error) result =
+    (value : Syntax.term Syntax.located) : (string, locked_error) result =
   let open Syntax in
   let value_error message = err "CLOG-E3020" value.span message in
   let value_name =
@@ -1363,7 +779,7 @@ let check_sum_value (st : check_state) (env : var_env) (inner : Syntax.atom Synt
     (* Undeclared relation: the column's type pins by use inside the counted
        goal; the integer law is enforced below, after that walk. *)
   in
-  Ok ()
+  Ok value_name
 
 (* The counted goal is an ordinary call in a child scope: outer bindings flow
    in as filters, the goal's own Out bindings stay aggregate-local (only the
@@ -1374,9 +790,69 @@ let check_sum_value (st : check_state) (env : var_env) (inner : Syntax.atom Synt
    `threshold_met(Count) :- count(present(_), Count), 2 <= Count.` lets the
    aggregate produce the head's Out value, while any other bound variable is
    a reused (mis-moded) result. *)
+(* A relation with an aggregate rule has no inspectable absence: neither
+   an aggregate nor a negation may run over it (CLG-11 boundary, M4). *)
+let has_aggregate_rule clauses =
+  List.exists
+    (fun (clause : locked_clause) ->
+      List.exists (function G_aggregate _ -> true | _ -> false) clause.body)
+    clauses
+
+(* EP-F1 M4: ground negation in the reference executor's shape. Every
+   named argument is bound or a ground literal (`_` binds nothing and
+   stays); the inner call runs in a child scope so no binding escapes,
+   and an aggregate-defined inner refuses (no inspectable absence). *)
+let check_not (st : check_state) (env : var_env) (negation : not_goal)
+    (purpose : Locked_schema.purpose option)
+    (calls : (string * int * Syntax.span) list ref) :
+    (Locked_typed.goal, locked_error) result =
+  let open Syntax in
+  let* () =
+    List.fold_left
+      (fun result (argument : Syntax.term Syntax.located) ->
+        let* () = result in
+        match argument.node with
+        | Variable name
+          when (not (String.equal name "_")) && not (StringSet.mem name env.bound)
+          ->
+            Error
+              (err "CLOG-E3009" argument.span
+                 (Printf.sprintf
+                    "negated goal variable `%s` is not bound before this goal (M4: negation is ground — bind every variable first)"
+                    name))
+        | _ -> Ok ())
+      (Ok ())
+      negation.inner.node.arguments
+  in
+  let child_env = { env with bound = env.bound } in
+  let* inner = check_call st child_env negation.inner purpose calls in
+  let inner_name = negation.inner.node.predicate.node in
+  let inner_arity = List.length negation.inner.node.arguments in
+  let* () =
+    match Hashtbl.find_opt st.defined (inner_name, inner_arity) with
+    | Some clauses when has_aggregate_rule clauses ->
+        Error
+          (err "CLOG-E3021" negation.inner.span
+             (Printf.sprintf
+                "negation over `%s/%d` has no inspectable absence: the relation is itself defined by an aggregate rule (M4: ground negation needs a bounded enumeration)"
+                inner_name inner_arity))
+    | _ -> (
+        match Hashtbl.find_opt st.library_defined (inner_name, inner_arity) with
+        | Some clauses when has_aggregate_rule clauses ->
+            Error
+              (err "CLOG-E3021" negation.inner.span
+                 (Printf.sprintf
+                    "negation over `%s/%d` has no inspectable absence: the relation is itself defined by an aggregate rule (M4: ground negation needs a bounded enumeration)"
+                    inner_name inner_arity))
+        | _ -> Ok ())
+  in
+  Ok (Locked_typed.G_not { inner; span = negation.span })
+
 let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
     (aggregate : aggregate_goal)
-    (calls : (string * int * Syntax.span) list ref) : (unit, locked_error) result =
+    (purpose : Locked_schema.purpose option)
+    (calls : (string * int * Syntax.span) list ref) :
+    (Locked_typed.goal, locked_error) result =
   let open Syntax in
   let kind_name = match aggregate.aggregate_kind with ACount -> "count" | ASum -> "sum" in
   let result_error message = err "CLOG-E3019" aggregate.result.span message in
@@ -1412,13 +888,15 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
           Ok name
     | _ -> Error (result_error (Printf.sprintf "the result of `%s` must be a variable (CLG-11)" kind_name))
   in
-  let* () =
+  let* typed_value =
     match (aggregate.aggregate_kind, aggregate.value) with
-    | ASum, Some value -> check_sum_value st env aggregate.inner value
-    | ASum, None | ACount, _ -> Ok ()
+    | ASum, Some value ->
+        let* value_name = check_sum_value st env aggregate.inner value in
+        Ok (Some (Locked_typed.A_var value_name))
+    | ASum, None | ACount, _ -> Ok None
   in
   let child_env = { env with bound = env.bound } in
-  let* () = check_call st child_env aggregate.inner calls in
+  let* inner = check_call st child_env aggregate.inner purpose calls in
   let* () =
     match aggregate.value with
     | Some value -> (
@@ -1435,40 +913,53 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
                         "sum value `%s` was pinned to %s by the counted relation; the sum aggregates integers (CLG-11)"
                         value_name (string_of_ltyp typ)))
             | None ->
-                ignore (pin_variable st child_env value_name LInteger value.span);
+                ignore (pin_variable st.schema child_env value_name LInteger value.span);
                 Ok ())
         | _ -> Ok ())
     | None -> Ok ()
   in
   let inner_name = aggregate.inner.node.predicate.node in
   let inner_arity = List.length aggregate.inner.node.arguments in
+  (* EP-F1 M3: the boundary covers library relations too — a sum over a
+     sum-defined library relation is the same nested aggregate. *)
   let* () =
-    match Hashtbl.find_opt st.defined (inner_name, inner_arity) with
-    | Some clauses
-      when List.exists
-             (fun (clause : locked_clause) ->
-                List.exists
-                  (function G_aggregate _ -> true | _ -> false)
-                  clause.body)
-             clauses ->
+    match
+      Hashtbl.find_opt st.defined (inner_name, inner_arity)
+    with
+    | Some clauses when has_aggregate_rule clauses ->
         Error
           (err "CLOG-E3021" aggregate.inner.span
              (Printf.sprintf
                 "aggregate over `%s/%d` is not a bounded helper enumeration: the relation is itself defined by an aggregate rule (CLG-11)"
                 inner_name inner_arity))
-    | _ -> Ok ()
+    | _ -> (
+        match Hashtbl.find_opt st.library_defined (inner_name, inner_arity) with
+        | Some clauses when has_aggregate_rule clauses ->
+            Error
+              (err "CLOG-E3021" aggregate.inner.span
+                 (Printf.sprintf
+                    "aggregate over `%s/%d` is not a bounded helper enumeration: the relation is itself defined by an aggregate rule (CLG-11)"
+                    inner_name inner_arity))
+        | _ -> Ok ())
   in
-  let* () = pin_variable st env result_name LInteger aggregate.result.span in
+  let* () = pin_variable st.schema env result_name LInteger aggregate.result.span in
   env.bound <- StringSet.add result_name env.bound;
-  Ok ()
+  Ok
+    (Locked_typed.G_aggregate
+       { aggregate = kind_name;
+         inner;
+         value = typed_value;
+         result = result_name;
+         span = aggregate.span;
+       })
 
-let check_comparison (env : var_env) ({ left; operator; right } : comparison_goal) :
-    (unit, locked_error) result =
+let check_comparison (env : var_env) ({ left; operator; op; right } : comparison_goal) :
+    (Locked_typed.goal, locked_error) result =
   let open Syntax in
   ignore operator;
   let operand term =
     match term.node with
-    | Integer_literal _ -> Ok ()
+    | Integer_literal value -> Ok (Locked_typed.A_int value)
     | Variable "_" ->
         Error
           (err "CLOG-E3009" term.span
@@ -1482,7 +973,7 @@ let check_comparison (env : var_env) ({ left; operator; right } : comparison_goa
                   name))
         else
           match Hashtbl.find_opt env.var_types name with
-          | Some typ when ltyp_equal typ LInteger -> Ok ()
+          | Some typ when ltyp_equal typ LInteger -> Ok (Locked_typed.A_var name)
           | Some typ ->
               Error
                 (err "CLOG-E3010" term.span
@@ -1493,36 +984,91 @@ let check_comparison (env : var_env) ({ left; operator; right } : comparison_goa
               (* Bound by position with no type yet (an undeclared
                  relation's parameter): comparisons pin it integer. *)
               Hashtbl.replace env.var_types name LInteger;
-              Ok ())
+              Ok (Locked_typed.A_var name))
     | _ ->
         Error
           (err "CLOG-E3015" term.span
              "comparison operands are variables or integers on the locked surface")
   in
-  let* () = operand left in
-  operand right
+  let* left_arg = operand left in
+  let* right_arg = operand right in
+  Ok
+    (Locked_typed.G_compare
+       { left = left_arg;
+         op;
+         right = right_arg;
+         span = { start_pos = left.span.start_pos; end_pos = right.span.end_pos };
+       })
 
 (* {2 Clause walks} *)
 
 let check_clause_body (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
     (clause : clause)
+    (purpose : Locked_schema.purpose option)
     (calls : (string * int * Syntax.span) list ref)
-    (aggregates : aggregate_goal list ref) : (unit, locked_error) result =
-  List.fold_left
-    (fun result goal ->
-      let* () = result in
-      match goal with
-      | G_call atom -> check_call st env atom calls
-      | G_compare comparison -> check_comparison env comparison
-      | G_aggregate aggregate ->
-          aggregates := aggregate :: !aggregates;
-          check_aggregate st env head_out_vars aggregate calls)
-    (Ok ())
-    clause.body
+    (aggregates : aggregate_goal list ref) : (Locked_typed.goal list, locked_error) result =
+  let* reversed =
+    List.fold_left
+      (fun result goal ->
+        let* collected = result in
+        let* typed =
+          match goal with
+          | G_call atom -> check_call st env atom purpose calls
+          | G_compare comparison -> check_comparison env comparison
+          | G_aggregate aggregate ->
+              aggregates := aggregate :: !aggregates;
+              check_aggregate st env head_out_vars aggregate purpose calls
+          | G_not negation -> check_not st env negation purpose calls
+        in
+        Ok (typed :: collected))
+      (Ok [])
+      clause.body
+  in
+  Ok (List.rev reversed)
+
+(* EP-F1 M2: helper-head and fact arguments as typed patterns. Helper
+   heads are not schema-checked; variables carry their pinned type when
+   the walk pinned one, and compounds stay unresolved for the lowerer. *)
+let rec pattern_of_helper_term (env : var_env) (term : Syntax.term Syntax.located) :
+    Locked_typed.pattern =
+  let open Syntax in
+  match term.node with
+  | Variable "_" -> Locked_typed.P_ignore
+  | Variable name ->
+      Locked_typed.P_var
+        { name; typ = Hashtbl.find_opt env.var_types name; span = term.span }
+  | Integer_literal value -> Locked_typed.P_int { value; span = term.span }
+  | String_literal value -> Locked_typed.P_string { value; span = term.span }
+  | Atom value -> Locked_typed.P_atom { value; span = term.span }
+  | Compound { name; arguments = [ inner ]; _ } when String.equal name.node "pkh" -> (
+      match inner.node with
+      | Atom value -> Locked_typed.P_pkh { value; span = term.span }
+      | _ ->
+          Locked_typed.P_unresolved
+            { ctor = name.node;
+              fields = [ pattern_of_helper_term env inner ];
+              span = term.span;
+            })
+  | Compound { name; arguments; _ } ->
+      Locked_typed.P_unresolved
+        { ctor = name.node;
+          fields = List.map (pattern_of_helper_term env) arguments;
+          span = term.span;
+        }
+
+(* EP-F1 M3: a head argument that is a ground CLG-10 fact literal. A
+   body-less clause over anything else is a rule with an empty body, not
+   a fact: its head patterns walk like a rule head. *)
+let ground_head_argument (argument : Syntax.term Syntax.located) =
+  let open Syntax in
+  match argument.node with
+  | Integer_literal _ | String_literal _ | Atom _ -> true
+  | Compound { name; arguments = [ _ ]; _ } when String.equal name.node "pkh" -> true
+  | _ -> false
 
 let check_non_entry_clause (st : check_state) (clause : clause)
     (calls : (string * int * Syntax.span) list ref)
-    (aggregates : aggregate_goal list ref) : (unit, locked_error) result =
+    (aggregates : aggregate_goal list ref) : (Locked_typed.clause, locked_error) result =
   let open Syntax in
   let name = clause.head.node.predicate.node in
   let arity = List.length clause.head.node.arguments in
@@ -1586,8 +1132,50 @@ let check_non_entry_clause (st : check_state) (clause : clause)
           (List.mapi (fun position argument -> (argument, position)) clause.head.node.arguments)
     | None -> StringSet.empty
   in
-  let* () =
-    if clause.body = [] then
+  (* EP-F1 M3: a declared helper or library head walks its patterns
+     before the body, against the declared argument types: pattern
+     variables bind here so the body can consume them. Undeclared
+     compounds keep the lenient reading (no schema pinning). Inference
+     pins land in a throwaway schema: pattern types come from the
+     declarations, so nothing needs to escape this clause. *)
+  let* head =
+    match declared with
+    | None -> Ok None
+    | Some declaration ->
+        let throwaway : schema_state =
+          { datum_fields = Hashtbl.create 4; relation_params = Hashtbl.create 4 }
+        in
+        let* reversed =
+          List.fold_left
+            (fun result (position, argument) ->
+              let* patterns = result in
+              let* pattern =
+                match declaration.d_args.(position) with
+                | None -> Ok (pattern_of_helper_term env argument)
+                | Some (typ, _mode, _span) -> (
+                    let expected = Locked_schema.styp_of_ltyp typ in
+                    match argument.node with
+                    | Compound { name = ctor; arguments; _ }
+                      when (not (String.equal ctor.node "pkh"))
+                           && Locked_schema.find_constructor st.schema_env ctor.node
+                                (List.length arguments)
+                              = None ->
+                        Ok (pattern_of_helper_term env argument)
+                    | _ ->
+                        Locked_heads.walk_datum_pattern ~schema_env:st.schema_env
+                          ~schema:throwaway env (name, position) expected argument)
+              in
+              Ok (pattern :: patterns))
+            (Ok [])
+            (List.mapi
+               (fun position argument -> (position, argument))
+               clause.head.node.arguments)
+        in
+        Ok (Some (List.rev reversed))
+  in
+  let* body =
+    if clause.body = [] && List.for_all ground_head_argument clause.head.node.arguments
+    then
       (* A fact: every position is a ground literal or `pkh('…')` constant
          (CLG-10). Type validation against the declaration/pinned schema
          happens once every clause has run (see [check_facts]). *)
@@ -1610,9 +1198,23 @@ let check_non_entry_clause (st : check_state) (clause : clause)
                    "facts are ground literals or `pkh('…')` constants; other compound terms are not fact arguments on the locked surface (CLG-10)"))
         (Ok ())
         clause.head.node.arguments
-    else check_clause_body st env head_out_vars clause calls aggregates
+      |> Result.map (fun () -> [])
+    else check_clause_body st env head_out_vars clause None calls aggregates
   in
-  Ok ()
+  let head =
+    match head with
+    | Some patterns -> patterns
+    | None -> List.map (pattern_of_helper_term env) clause.head.node.arguments
+  in
+  Ok
+    (Locked_typed.
+       { head_name = name;
+         head_arity = arity;
+         head;
+         body;
+         purpose = None;
+         span = clause.span;
+       })
 
 (* Fact type validation, run after every clause has walked (so pinned
    parameter types are final). *)
@@ -1626,7 +1228,11 @@ let check_facts (st : check_state) : (unit, locked_error) result =
       List.fold_left
         (fun result (clause : locked_clause) ->
           let* () = result in
+          (* EP-F1 M3: rules and pattern-headed clauses walk their heads
+             in [check_non_entry_clause]; only ground facts validate here. *)
           if clause.body <> [] then Ok ()
+          else if not (List.for_all ground_head_argument clause.head.node.arguments)
+          then Ok ()
           else
             List.fold_left
               (fun result (index, argument) ->
@@ -1738,6 +1344,7 @@ let check_directives (st : check_state) (program : module_program) :
             (err "CLOG-E3002" span (Printf.sprintf "duplicate `:- use_module(%s).`" module_name))
         else (
           st.imports <- st.imports @ [ module_name ];
+          st.import_spans <- st.import_spans @ [ (module_name, span) ];
           Ok ()))
     | Some (D_plutus { version; span }) ->
         if st.plutus_seen then Error (err "CLOG-E3003" span "duplicate `:- plutus/1` directive")
@@ -1780,19 +1387,11 @@ let check_directives (st : check_state) (program : module_program) :
           Hashtbl.replace st.bounds key (bound, span);
           Ok ()))
     | Some (D_predicate { relation; span }) ->
-        if List.mem relation.iname reserved_names then
-          Error
-            (err "CLOG-E3006" relation.ispan
-               (Printf.sprintf
-                  "predicate `%s` is reserved and cannot be declared (aggregate/arithmetic builtins and schema constructors are not user-declarable)"
-                  relation.iname))
-        else if imported_signature relation.iname <> None then
-          Error
-            (err "CLOG-E3006" relation.ispan
-               (Printf.sprintf
-                  "predicate `%s` is an imported `cardano_plutus_v3` relation and cannot be re-declared locally (CLG-06)"
-                  relation.iname))
-        else if
+        (* EP-F1 M1: the reserved/imported-name refusals need the resolved
+           imports, so they run after the schema loads
+           ([check_deferred_predicate_names]); registration stays in order
+           so later directives attach during this pass. *)
+        if
           IndicatorMap.mem (relation.iname, relation.iarity) st.declarations
           || Hashtbl.mem st.defined (relation.iname, relation.iarity)
           || Hashtbl.mem st.params (relation.iname, relation.iarity)
@@ -1806,6 +1405,7 @@ let check_directives (st : check_state) (program : module_program) :
             IndicatorMap.add (relation.iname, relation.iarity)
               { d_pred_span = span; d_args = Array.make relation.iarity None; d_det = None }
               st.declarations;
+          st.predicate_order <- st.predicate_order @ [ (relation, span) ];
           Ok ())
     | Some (D_argument { relation; index; typ; mode; span }) -> (
         match IndicatorMap.find_opt (relation.iname, relation.iarity) st.declarations with
@@ -1855,22 +1455,10 @@ let check_directives (st : check_state) (program : module_program) :
            reservation/re-declaration law as predicate declarations
            (CLOG-E3006 class), plus the unary law enforced at parse; a param
            must not also be predicate-declared — one declaration per
-           relation, one source of truth. *)
-        if List.mem relation.iname reserved_names then
-          Error
-            (err "CLOG-E3022" relation.ispan
-               (Printf.sprintf
-                  "param `%s` is reserved and cannot be declared (aggregate/arithmetic \
-                   builtins and schema constructors are not user-declarable)"
-                  relation.iname))
-        else if imported_signature relation.iname <> None then
-          Error
-            (err "CLOG-E3022" relation.ispan
-               (Printf.sprintf
-                  "param `%s` is an imported `cardano_plutus_v3` relation and cannot be \
-                   re-declared as a deployment fact (CLG-06)"
-                  relation.iname))
-        else if
+           relation, one source of truth. The reserved/imported-name
+           refusals need the resolved imports (EP-F1 M1), so they run
+           after the schema loads ([check_deferred_param_names]). *)
+        if
           Hashtbl.mem st.params (relation.iname, relation.iarity)
           || IndicatorMap.mem (relation.iname, relation.iarity) st.declarations
           || Hashtbl.mem st.defined (relation.iname, relation.iarity)
@@ -1985,6 +1573,59 @@ let check_directives (st : check_state) (program : module_program) :
 
 (* {2 Whole-program checks} *)
 
+(* EP-F1 M1: the deferred half of `:- predicate/1` checking. Reserved and
+   imported names are refused in source order, once the schema has loaded. *)
+let check_deferred_predicate_names (st : check_state) : (unit, locked_error) result =
+  List.fold_left
+    (fun result (relation, _span) ->
+      match result with
+      | Error _ as error -> error
+      | Ok () ->
+          if reserved_builtin_name relation.iname || is_schema_constructor st relation.iname
+          then
+            Error
+              (err "CLOG-E3006" relation.ispan
+                 (Printf.sprintf
+                    "predicate `%s` is reserved and cannot be declared (aggregate/arithmetic builtins and schema constructors are not user-declarable)"
+                    relation.iname))
+          else if imported_signature st relation.iname <> None then
+            Error
+              (err "CLOG-E3006" relation.ispan
+                 (Printf.sprintf
+                    "predicate `%s` is an imported `cardano_plutus_v3` relation and cannot be re-declared locally (CLG-06)"
+                    relation.iname))
+          else Ok ())
+    (Ok ())
+    st.predicate_order
+
+(* R4-P1 (CLG-28) on the EP-F1 library: the deferred half of `:- param/1`
+   checking, by the same rule as the predicate half. Reserved and imported
+   names are refused in source order, once the schema has loaded. *)
+let check_deferred_param_names (st : check_state) items : (unit, locked_error) result =
+  List.fold_left
+    (fun result item ->
+      match (result, item) with
+      | (Error _ as error), _ -> error
+      | Ok (), { directive = Some (D_param { relation; _ }); _ } ->
+          if reserved_builtin_name relation.iname || is_schema_constructor st relation.iname
+          then
+            Error
+              (err "CLOG-E3022" relation.ispan
+                 (Printf.sprintf
+                    "param `%s` is reserved and cannot be declared (aggregate/arithmetic \
+                     builtins and schema constructors are not user-declarable)"
+                    relation.iname))
+          else if imported_signature st relation.iname <> None then
+            Error
+              (err "CLOG-E3022" relation.ispan
+                 (Printf.sprintf
+                    "param `%s` is an imported `cardano_plutus_v3` relation and cannot be \
+                     re-declared as a deployment fact (CLG-06)"
+                    relation.iname))
+          else Ok ()
+      | Ok (), _ -> Ok ())
+    (Ok ()) items
+
 let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
   let used = Hashtbl.create 16 in
   Hashtbl.iter
@@ -1998,14 +1639,17 @@ let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
               | G_compare _ -> ()
               (* L2a: a counted goal walks its relation — the bound is used. *)
               | G_aggregate aggregate ->
-                  Hashtbl.replace used aggregate.inner.node.predicate.node true)
+                  Hashtbl.replace used aggregate.inner.node.predicate.node true
+              (* EP-F1 M4: a negated goal walks its relation too. *)
+              | G_not negation ->
+                  Hashtbl.replace used negation.inner.node.predicate.node true)
             clause.body)
         clauses)
     st.defined;
   let bound_problem key ((bound, span) : Syntax.term Syntax.located * Syntax.span) =
     let name, declared_arity = key in
     let known =
-      imported_signature name <> None
+      imported_signature st name <> None
       || IndicatorMap.mem key st.declarations
       || Hashtbl.mem st.defined key
     in
@@ -2074,7 +1718,19 @@ let check_traversal_bounds (st : check_state) : (unit, locked_error) result =
 (* Unrestricted recursion is outside the locked surface (CLG-15): the
    user-relation call graph must be acyclic. The diagnostic lands on the
    call site that closes the cycle. *)
-let check_no_recursion (st : check_state) : (unit, locked_error) result =
+(* EP-F1 M3: [is_local] decides which callee names are graph nodes.
+   User code treats imported relations (including library-defined ones)
+   as leaves; the library's own check treats its defined relations as
+   nodes, so library recursion is caught too. *)
+let check_no_recursion ?(is_local : (check_state -> string -> int -> bool) option)
+    (st : check_state) : (unit, locked_error) result =
+  let is_local =
+    match is_local with
+    | Some test -> test
+    | None ->
+        fun st name arity ->
+          imported_signature st name = None && Hashtbl.mem st.defined (name, arity)
+  in
   let edges : (string * int, ((string * int) * Syntax.span) list) Hashtbl.t =
     Hashtbl.create 16
   in
@@ -2089,10 +1745,7 @@ let check_no_recursion (st : check_state) : (unit, locked_error) result =
                 | G_call atom ->
                     let cname = atom.node.predicate.node in
                     let carity = List.length atom.node.arguments in
-                    if
-                      imported_signature cname = None
-                      && Hashtbl.mem st.defined (cname, carity)
-                    then Some ((cname, carity), atom.span)
+                    if is_local st cname carity then Some ((cname, carity), atom.span)
                     else None
                 | G_compare _ -> None
                 (* L2a: a counted goal is a call edge in the dependency
@@ -2101,10 +1754,16 @@ let check_no_recursion (st : check_state) : (unit, locked_error) result =
                 | G_aggregate aggregate ->
                     let cname = aggregate.inner.node.predicate.node in
                     let carity = List.length aggregate.inner.node.arguments in
-                    if
-                      imported_signature cname = None
-                      && Hashtbl.mem st.defined (cname, carity)
-                    then Some ((cname, carity), aggregate.inner.span)
+                    if is_local st cname carity then
+                      Some ((cname, carity), aggregate.inner.span)
+                    else None
+                (* EP-F1 M4: a negated goal is a call edge too — negation
+                   over a (transitively) recursive relation stays outside. *)
+                | G_not negation ->
+                    let cname = negation.inner.node.predicate.node in
+                    let carity = List.length negation.inner.node.arguments in
+                    if is_local st cname carity then
+                      Some ((cname, carity), negation.inner.span)
                     else None)
               clause.body)
           clauses
@@ -2184,7 +1843,124 @@ let check_exports_defined (st : check_state) : (unit, locked_error) result =
 
 (* {2 Entry point} *)
 
-let check_program ~filename (source : string) : (summary, locked_error) result =
+(* EP-F1 M3: check the resolved imports' library clauses with the same
+   walk as user helpers, in an isolated state: library declarations
+   convert 1:1 from the schema, library bodies resolve only to schema
+   relations and library clauses, and pins stay inside the library.
+   Returns the typed clauses grouped by relation, and the raw clauses
+   grouped the same way (for the user's aggregate-boundary check). *)
+let check_library_clauses ~filename (schema_env : Locked_schema.env) =
+  let grouped : (string * int, clause list) Hashtbl.t = Hashtbl.create 32 in
+  List.iter
+    (fun (file : Locked_schema.schema_file) ->
+      List.iter
+        (fun (clause : clause) ->
+          let key =
+            (clause.head.node.predicate.node, List.length clause.head.node.arguments)
+          in
+          let existing =
+            match Hashtbl.find_opt grouped key with Some clauses -> clauses | None -> []
+          in
+          Hashtbl.replace grouped key (existing @ [ clause ]))
+        file.clauses)
+    schema_env.modules;
+  (* The load already proved every declaration complete. Positions carry
+     a dummy span: no walk reads declaration spans. *)
+  let dummy = Syntax.point_span filename 1 1 in
+  let declarations =
+    List.fold_left
+      (fun acc (file : Locked_schema.schema_file) ->
+        List.fold_left
+          (fun acc (name, signature) ->
+            let arity = List.length signature.Locked_schema.rargs in
+            let d_args =
+              Array.of_list
+                (List.map
+                   (fun (typ, mode) ->
+                     Some
+                       ( Locked_schema.ltyp_of_styp typ,
+                         Locked_schema.lmode_of_schema mode,
+                         dummy ))
+                   signature.Locked_schema.rargs)
+            in
+            let det = Locked_schema.ldet_of_schema signature.Locked_schema.rdet in
+            IndicatorMap.add (name, arity)
+              { d_pred_span = dummy; d_args; d_det = Some (det, dummy) }
+              acc)
+          acc file.relations)
+      IndicatorMap.empty schema_env.modules
+  in
+  let lib =
+    { filename;
+      module_name = None;
+      exports = [];
+      imports = [];
+      import_spans = [];
+      plutus_seen = true;
+      entry = None;
+      bounds = Hashtbl.create 1;
+      declarations;
+      predicate_order = [];
+      defined = grouped;
+      params = Hashtbl.create 4;
+      library_defined = grouped;
+      schema = { datum_fields = Hashtbl.create 4; relation_params = Hashtbl.create 4 };
+      schema_env;
+    }
+  in
+  let calls = ref [] in
+  let aggregates = ref [] in
+  let* typed =
+    Hashtbl.fold
+      (fun key clauses result ->
+        let* collected = result in
+        let* typed =
+          List.fold_left
+            (fun result clause ->
+              let* clauses = result in
+              let* typed = check_non_entry_clause lib clause calls aggregates in
+              Ok (typed :: clauses))
+            (Ok [])
+            clauses
+        in
+        Ok ((key, List.rev typed) :: collected))
+      grouped (Ok [])
+  in
+  let is_local _st name arity = Hashtbl.mem grouped (name, arity) in
+  let* () = check_no_recursion ~is_local lib in
+  let* () = check_facts lib in
+  (* A library pattern over an undeclared constructor is a library bug:
+     refuse loudly at load instead of failing per use at compile. *)
+  let rec unresolved_span (pattern : Locked_typed.pattern) =
+    match pattern with
+    | Locked_typed.P_unresolved { ctor; span; _ } -> Some (ctor, span)
+    | Locked_typed.P_constr { fields; _ } -> List.find_map unresolved_span fields
+    | _ -> None
+  in
+  let* () =
+    List.fold_left
+      (fun result ((name, arity), clauses) ->
+        let* () = result in
+        List.fold_left
+          (fun result (clause : Locked_typed.clause) ->
+            let* () = result in
+            match List.find_map unresolved_span clause.head with
+            | None -> Ok ()
+            | Some (ctor, span) ->
+                Error
+                  (err "CLOG-E3100" span
+                     (Printf.sprintf
+                        "library clause for `%s/%d` uses undeclared constructor `%s`: every library pattern resolves in the schema modules"
+                        name arity ctor)))
+          (Ok ())
+          clauses)
+      (Ok ())
+      typed
+  in
+  Ok (typed, grouped)
+
+let check ~filename (source : string) :
+    (summary * Locked_typed.program * (string * Syntax.span) list, locked_error) result =
   let ( let* ) = Result.bind in
   match parse ~filename source with
   | Error error -> Error error
@@ -2199,63 +1975,110 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
             module_name = None;
             exports = [];
             imports = [];
+            import_spans = [];
             plutus_seen = false;
             entry = None;
             bounds = Hashtbl.create 4;
             declarations = IndicatorMap.empty;
+            predicate_order = [];
             defined = Hashtbl.create 16;
             params = Hashtbl.create 4;
+            library_defined = Hashtbl.create 16;
             schema =
               { datum_fields = Hashtbl.create 8; relation_params = Hashtbl.create 8 };
+            schema_env = Locked_schema.empty_env;
           }
         in
         let* () = check_directives st program in
+        (* EP-F1 M1: resolve the imports against sibling files, then the
+           embedded library. A name that resolves nowhere is skipped: the
+           checker keeps its pre-library behaviour for it. *)
+        let* schema_env =
+          match Locked_schema.load_env ~importing_file:filename st.imports with
+          | Ok env -> Ok env
+          | Error error ->
+              Error
+                (err ~kind:`Checked error.Locked_schema.code
+                   error.Locked_schema.span error.Locked_schema.message)
+        in
+        st.schema_env <- schema_env;
+        (* EP-F1 M3: check the library clauses once, up front, and make
+           them visible to the aggregate-boundary check. *)
+        let* typed_libraries, library_grouped = check_library_clauses ~filename schema_env in
+        Hashtbl.iter
+          (fun key clauses -> Hashtbl.replace st.library_defined key clauses)
+          library_grouped;
+        let* () = check_deferred_predicate_names st in
+        let* () = check_deferred_param_names st program.items in
         let entry = Option.get st.entry in
         let module_name = Option.get st.module_name in
         let all_calls : (string * int * Syntax.span) list ref = ref [] in
         let all_aggregates : aggregate_goal list ref = ref [] in
-        let* () =
+        let* typed_helpers =
           Hashtbl.fold
             (fun key clauses result ->
-              let* () = result in
+              let* collected = result in
               let name, _arity = key in
-              if name = entry.iname then Ok ()
+              if name = entry.iname then Ok collected
               else
-                List.fold_left
-                  (fun result clause ->
-                    let* () = result in
-                    check_non_entry_clause st clause all_calls all_aggregates)
-                  (Ok ())
-                  clauses)
-            st.defined (Ok ())
+                let* typed =
+                  List.fold_left
+                    (fun result clause ->
+                      let* clauses = result in
+                      let* typed = check_non_entry_clause st clause all_calls all_aggregates in
+                      Ok (typed :: clauses))
+                    (Ok [])
+                    clauses
+                in
+                Ok ((key, List.rev typed) :: collected))
+            st.defined (Ok [])
         in
-        let* () =
+        let* typed_entry =
           (* Zero entry clauses is the CLG-17(b) reject-all posture: the
              exported entry never succeeds, which IS the fail-closed
              rejection path (LD-D1). *)
           match Hashtbl.find_opt st.defined (entry.iname, entry.iarity) with
-          | None -> Ok ()
+          | None -> Ok []
           | Some entry_clauses ->
-              List.fold_left
-                (fun result clause ->
-                  let* () = result in
-                  match clause.head.node.arguments with
-                  | [ argument ] ->
-                      let env =
-                        { var_types = Hashtbl.create 8;
-                          var_origins = Hashtbl.create 8;
-                          bound = StringSet.empty;
-                        }
-                      in
-                      let* () = walk_entry_context st env argument in
-                      check_clause_body st env StringSet.empty clause all_calls all_aggregates
-                  | _ ->
-                      Error
-                        (err "CLOG-E3017" clause.head.span
-                           (Printf.sprintf "entry clause for `%s` must have exactly one argument"
-                              entry.iname)))
-                (Ok ())
-                entry_clauses
+              let* reversed =
+                List.fold_left
+                  (fun result clause ->
+                    let* clauses = result in
+                    match clause.head.node.arguments with
+                    | [ argument ] ->
+                        let env =
+                          { var_types = Hashtbl.create 8;
+                            var_origins = Hashtbl.create 8;
+                            bound = StringSet.empty;
+                          }
+                        in
+                        let* purpose, pattern =
+                          Locked_heads.walk_entry_context ~schema_env:st.schema_env
+                            ~schema:st.schema env argument
+                        in
+                        let* body =
+                          check_clause_body st env StringSet.empty clause (Some purpose)
+                            all_calls all_aggregates
+                        in
+                        Ok
+                          ( Locked_typed.
+                              { head_name = entry.iname;
+                                head_arity = entry.iarity;
+                                head = [ pattern ];
+                                body;
+                                purpose = Some purpose;
+                                span = clause.span;
+                              }
+                            :: clauses )
+                    | _ ->
+                        Error
+                          (err "CLOG-E3017" clause.head.span
+                             (Printf.sprintf "entry clause for `%s` must have exactly one argument"
+                                entry.iname)))
+                  (Ok [])
+                  entry_clauses
+              in
+              Ok (List.rev reversed)
         in
         let* () = check_exports_defined st in
         let* () = check_traversal_bounds st in
@@ -2282,6 +2105,16 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
             (function
               | { directive = Some (D_param { relation; _ }); _ } ->
                   Some (Printf.sprintf "%s/%d" relation.iname relation.iarity)
+              | _ -> None)
+            program.items
+        in
+        (* The same params with their directive spans, for the lowering
+           refusal in [check_program_typed]. *)
+        let param_spans =
+          List.filter_map
+            (function
+              | { directive = Some (D_param { relation; span }); _ } ->
+                  Some (Printf.sprintf "%s/%d" relation.iname relation.iarity, span)
               | _ -> None)
             program.items
         in
@@ -2312,19 +2145,78 @@ let check_program ~filename (source : string) : (summary, locked_error) result =
                    line,
                    column ))
         in
-        Ok
+        let typed_program : Locked_typed.program =
+          let loaded =
+            List.map
+              (fun (file : Locked_schema.schema_file) -> file.Locked_schema.module_name)
+              schema_env.Locked_schema.modules
+          in
           { module_name;
-            exports = List.map indicator_string st.exports;
+            entry = (entry.iname, entry.iarity);
+            entry_clauses = typed_entry;
+            helpers =
+              List.sort
+                (fun (left, _) (right, _) -> compare left right)
+                typed_helpers;
+            libraries =
+              List.sort
+                (fun (left, _) (right, _) -> compare left right)
+                typed_libraries;
+            bounds =
+              Hashtbl.fold
+                (fun key _bound acc -> key :: acc)
+                st.bounds []
+              |> List.sort compare;
             imports = st.imports;
-            entry = indicator_string entry;
-            traversal_bounds = bounds;
-            declared_relations = declared;
-            declared_params;
-            aggregates;
-            clauses = clause_count;
-            entry_clauses;
-            source_fingerprint = Digest.to_hex (Digest.string source);
-          })
+            missing_imports =
+              List.filter
+                (fun (name, _span) -> not (List.mem name loaded))
+                st.import_spans;
+          }
+        in
+        Ok
+          ( { module_name;
+              exports = List.map indicator_string st.exports;
+              imports = st.imports;
+              entry = indicator_string entry;
+              traversal_bounds = bounds;
+              declared_relations = declared;
+              declared_params;
+              aggregates;
+              clauses = clause_count;
+              entry_clauses;
+              source_fingerprint = Digest.to_hex (Digest.string source);
+              library_fingerprint =
+                Locked_schema.library_fingerprint st.schema_env.modules;
+            },
+            typed_program,
+            param_spans ))
+
+let check_program ~filename source =
+  match check ~filename source with
+  | Ok (summary, _typed, _params) -> Ok summary
+  | Error _ as error -> error
+
+(* EP-F1 M2: the same check, returning the typed program for lowering.
+
+   A module that declares deployment parameters (R4-P1, CLG-28) passes
+   [check_program], but it has no lowering yet: the locked lowering does
+   not bind sidecar values, and a param relation has no clauses, so the
+   script would reject every transaction. Refuse it here, at the first
+   `:- param` directive, with the boundary code such a module had before
+   locked modules lowered (accepted-pending-route, A6). *)
+let check_program_typed ~filename source =
+  match check ~filename source with
+  | Ok (_summary, typed, []) -> Ok typed
+  | Ok (_summary, _typed, ((_, span) :: _ as params)) ->
+      Error
+        (err "CLOG-LOCKED-ROUTE" span
+           (Printf.sprintf
+              "the module declares deployment parameter(s) %s (`:- param`): \
+               `cardalog check` accepts them, but the locked lowering does not \
+               bind deployment parameters yet, so this module does not compile"
+              (String.concat ", " (List.map fst params))))
+  | Error _ as error -> error
 
 (* {1 Manifest} *)
 
@@ -2337,6 +2229,7 @@ let manifest_json ~input_file ~(source : string) (summary : summary) : string =
         ("input_file", `String input_file);
         ("source_bytes", `Int (String.length source));
         ("source_fingerprint", `String summary.source_fingerprint);
+        ("library_fingerprint", `String summary.library_fingerprint);
         ("language_id", `String Smoke.language_id);
         ( "module",
           `Assoc
@@ -2371,6 +2264,6 @@ let manifest_json ~input_file ~(source : string) (summary : summary) : string =
         ("entry_clauses", `Int summary.entry_clauses);
         ( "lowering",
           `String
-            "accepted-pending-route (A6): check accepts; compile does not lower locked modules yet"
+            "general lowering (EP-F1 M2): check accepts; compile lowers the module"
         );
       ])

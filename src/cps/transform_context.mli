@@ -53,9 +53,10 @@ type context = {
       text. References resolve to the leading lambda binder as raw
       Plutus Data (the name is data-bound); procedures may read but
       never write a parameter. *)
-  script_purpose : Cabol_common.Ast.script_purpose;
+  script_purpose : Cabol_common.Ast.program_purpose;
   reference_input_names : string list;
   linkage_pieces : Cabol_common.Linkage_role.pieces;
+  omitted_flags : (string * Cps_ast.var) list;
   linkage_records :
     (string * Cabol_common.Ast.loc *
      Cabol_common.Ast.data_entry Cabol_common.Ast.node list)
@@ -84,7 +85,22 @@ type context = {
   proven_output_script_hashes : proven_output_script_hash list;
   proven_output_script_count_ones : proven_output_script_count_one list;
   current_loop_exit_flag : Cps_ast.var option;
+  in_scriptinfo_match : bool;
+      (** Set while transforming the arm bodies of an [EVALUATE
+          MATCHING <script-info item>] under [Any_purpose], where
+          purpose-specific CURRENT-* names are allowed. *)
 }
 val empty_context : context
 val lookup_var :
   context -> Cabol_common.Ast.identifier -> Cps_ast.var
+
+(** The six-way purpose the preamble and gates lower against: the
+    named purpose, or Spending for validation-bypassed programs (the
+    CLI validation step rejects a context without a paragraph, and
+    Any_purpose programs lower their body against Spending while the
+    preamble stays raw). *)
+val lowering_purpose : context -> Cabol_common.Ast.script_purpose
+
+(** [is_r1] holds for a program with no paragraph and no LINKAGE
+    context record: it must not read the ledger. *)
+val is_r1 : context -> bool

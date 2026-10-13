@@ -18,6 +18,15 @@ let opt_value = function
   | Some v -> v
   | None -> []
 
+(** Source span of a clause that is kept inside a larger node. *)
+let mk_loc startpos endpos =
+  { filename = startpos.Lexing.pos_fname;
+    line_start = startpos.Lexing.pos_lnum;
+    line_end = endpos.Lexing.pos_lnum;
+    col_start = startpos.Lexing.pos_cnum - startpos.Lexing.pos_bol;
+    col_end = endpos.Lexing.pos_cnum - endpos.Lexing.pos_bol;
+  }
+
 (** M8: grammar-action failures are located typed errors. Actions used to
     call [failwith]; [Parse] could then only surface the raw message at
     the raw lookahead position with no diagnostic code. [Semantic_error]
@@ -147,12 +156,13 @@ let reject_zk_occurs name storage_kind count startpos endpos =
    refused with a located PARSE-041 instead of being accepted with a
    silently mis-nested parse tree.
 
-   The source integers ride a parse-global table keyed by the physical
-   [data_description] record. Grammar actions run under
+   The source integers ride a parse-global table
+   ([Syntax_helper.qr_source_levels]). Grammar actions run under
    [Parse.parse_mutex] (the same M7 discipline as the lexer globals),
-   so no extra locking is needed; entries never outlive one parse, so
-   stale keys are unreachable garbage, not state leaks. *)
-let qr_source_levels : (data_description, int) Hashtbl.t = Hashtbl.create 64
+   so no extra locking is needed; [Lexer.reset_state] clears the
+   table at the start of every parse, so entries never outlive one
+   parse. *)
+let qr_source_levels = Syntax_helper.qr_source_levels
 
 (* R4-P1/cabol (CBL-41): the SCRIPT-PARAMETERS SECTION entries of the
    data division being parsed, keyed by the [data_division] node. The
@@ -690,7 +700,7 @@ identification_division:
     script_purpose = option(script_purpose_paragraph)
     { let purpose = match script_purpose with
         | Some p -> p
-        | None -> Spending  (* Default to spending validator *)
+        | None -> No_context  (* EP-CABOL: no default; R1 or a PURP001 error *)
       in
       (* Per-parse reset of the SCRIPT-PARAMETERS carrier table (see
          [r4p1c_reset_params]): this reduction always precedes this
@@ -727,12 +737,13 @@ minting_policy_paragraph:
   | MINTING_POLICY_OF policy = STRING_LITERAL DOT { policy }
 
 script_purpose_paragraph:
-  | SCRIPT_PURPOSE DOT SPENDING DOT   { Spending }
-  | SCRIPT_PURPOSE DOT MINTING DOT    { Minting }
-  | SCRIPT_PURPOSE DOT CERTIFYING DOT { Certifying }
-  | SCRIPT_PURPOSE DOT REWARDING DOT  { Rewarding }
-  | SCRIPT_PURPOSE DOT VOTING DOT     { Voting }
-  | SCRIPT_PURPOSE DOT PROPOSING DOT  { Proposing }
+  | SCRIPT_PURPOSE DOT SPENDING DOT   { Named Spending }
+  | SCRIPT_PURPOSE DOT MINTING DOT    { Named Minting }
+  | SCRIPT_PURPOSE DOT CERTIFYING DOT { Named Certifying }
+  | SCRIPT_PURPOSE DOT REWARDING DOT  { Named Rewarding }
+  | SCRIPT_PURPOSE DOT VOTING DOT     { Named Voting }
+  | SCRIPT_PURPOSE DOT PROPOSING DOT  { Named Proposing }
+  | SCRIPT_PURPOSE DOT ANY DOT        { Any_purpose }
 
 /* ENVIRONMENT DIVISION */
 environment_division:
@@ -1018,7 +1029,8 @@ data_description_entry_non_01:
       let desc =
         { level; name; picture = Some pic; usage = Some usage;
           occurs = None; value; redefines = None;
-          field_index = None; map_of = None; subordinates = [] } in
+          field_index = None; map_of = None;
+          tag = None; optional_item = false; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
   | lv = level_number_non_01
@@ -1027,7 +1039,7 @@ data_description_entry_non_01:
     field_index = option(field_index_clause)
     pic = option(pic_clause)
     usage = option(usage_clause)
-    option(tag_and_optional_clause)
+    tag_opt = option(tag_and_optional_clause)
     occurs = option(occurs_clause)
     map_of = option(map_of_clause)
     value = option(value_clause)
@@ -1036,9 +1048,12 @@ data_description_entry_non_01:
       let occurs = (match occurs with
         | Some (_is_dynamic, occ) -> occ
         | None -> None) in
+      let tag, optional_item = match tag_opt with
+        | None -> None, false
+        | Some (tag, optional_item) -> tag, optional_item in
       let desc =
         { level; name; picture = pic; usage; occurs; value; redefines;
-          field_index; map_of; subordinates = [] } in
+          field_index; map_of; tag; optional_item; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
 
@@ -1071,7 +1086,8 @@ data_description_entry:
       let desc =
         { level; name; picture = Some pic; usage = Some usage;
           occurs = None; value; redefines = None;
-          field_index = None; map_of = None; subordinates = [] } in
+          field_index = None; map_of = None;
+          tag = None; optional_item = false; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
   | lv = level_number
@@ -1080,7 +1096,7 @@ data_description_entry:
     field_index = option(field_index_clause)
     pic = option(pic_clause)
     usage = option(usage_clause)
-    option(tag_and_optional_clause)
+    tag_opt = option(tag_and_optional_clause)
     occurs = option(occurs_clause)
     map_of = option(map_of_clause)
     value = option(value_clause)
@@ -1089,9 +1105,12 @@ data_description_entry:
       let occurs = (match occurs with
         | Some (_is_dynamic, occ) -> occ
         | None -> None) in
+      let tag, optional_item = match tag_opt with
+        | None -> None, false
+        | Some (tag, optional_item) -> tag, optional_item in
       let desc =
         { level; name; picture = pic; usage; occurs; value; redefines;
-          field_index; map_of; subordinates = [] } in
+          field_index; map_of; tag; optional_item; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
 
@@ -1226,7 +1245,10 @@ usage_type:
       | "PAYMENT-KEY-HASH" -> Blockchain PKH
       | "POSIX-TIME-RANGE" -> Data
       | "POSIX-TIME" -> Blockchain Timestamp
-      | "BYTE-STRING" -> OctetVector
+      (* EP-CABOL M1: BYTE-STRING is a Cardano on-chain leaf carried as
+         raw Plutus Data (e.g. the fixture's TX-ID). It must not map to
+         OctetVector: TARGET007 stays reserved for the Midnight carrier. *)
+      | "BYTE-STRING" -> Data
       | _ -> raise_semantic "PARSE-005" $startpos $endpos (Printf.sprintf "Unknown usage type: %s" id)
     }
 
@@ -1244,23 +1266,39 @@ occurs_clause:
     { expect_keyword ~startpos:$startpos(id) ~endpos:$endpos(id) "DYNAMIC" id;
       (true, None) }
 
-(* QR route landing 2026-10-03: the locked tagged-Data entry spelling
-   `USAGE DATA TAG 0 OPTIONAL.` (LOCK:40, CBL-09). The Constr tag and
-   the Maybe wrapper document the boundary encoding; the [data_description]
-   ADT has no carrier for either (src/common is outside this lane's
-   ACL), so the clauses are checked for their exact spelling and
-   dropped. A program reading an OPTIONAL datum through the locked
-   omission condition (`IS [NOT] OMITTED`) parses but fails closed at
-   compile time until the locked-surface lowering lane lands. *)
+(* EP-CABOL M1: the TAG and OPTIONAL clauses are kept on the
+   [data_description] with the tag's source span. On the script-info
+   group the tag is a purpose word ([TAG SPENDING]); everywhere else
+   it stays a number. Whether the tag is legal in its position is a
+   validation-step check (PURP002/PURP003), not a parse error: `cabol
+   parse` must still accept the locked fixture's numeric tag. *)
+tag_purpose_word:
+  | SPENDING   { Spending }
+  | MINTING    { Minting }
+  | CERTIFYING { Certifying }
+  | REWARDING  { Rewarding }
+  | VOTING     { Voting }
+  | PROPOSING  { Proposing }
+
 tag_and_optional_clause:
-  | t = IDENTIFIER _n = INTEGER_LITERAL
-    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t }
-  | t = IDENTIFIER _n = INTEGER_LITERAL o = IDENTIFIER
+  | t = IDENTIFIER n = INTEGER_LITERAL
     { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t;
-      expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o }
+      (Some (TagNumber n, mk_loc $startpos(t) $endpos(n)), false) }
+  | t = IDENTIFIER n = INTEGER_LITERAL o = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t;
+      expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o;
+      (Some (TagNumber n, mk_loc $startpos(t) $endpos(o)), true) }
+  | t = IDENTIFIER p = tag_purpose_word
+    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t;
+      (Some (TagPurpose p, mk_loc $startpos(t) $endpos(p)), false) }
+  | t = IDENTIFIER p = tag_purpose_word o = IDENTIFIER
+    { expect_keyword ~startpos:$startpos(t) ~endpos:$endpos(t) "TAG" t;
+      expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o;
+      (Some (TagPurpose p, mk_loc $startpos(t) $endpos(o)), true) }
   (* corpus spelling without a tag: `USAGE DATA OPTIONAL.` (31 rows) *)
   | o = IDENTIFIER
-    { expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o }
+    { expect_keyword ~startpos:$startpos(o) ~endpos:$endpos(o) "OPTIONAL" o;
+      (None, true) }
 
 indexed_clause:
   | INDEXED BY id = IDENTIFIER { id }
@@ -2231,10 +2269,10 @@ procedure_division:
   (* QR route landing 2026-10-03: the locked USING form
      `PROCEDURE DIVISION USING SCRIPT-CONTEXT.` (LOCK:45, CBL-06)
      names the single context record the preamble binds. Additive:
-     the bare form keeps its production; the USING tail accepts only
-     a record name and carries no extra lowering (the V3 preamble
-     binds the context by purpose, not by the declared name). *)
-  | PROCEDURE DIVISION USING _record = IDENTIFIER DOT
+     the bare form keeps its production. EP-CABOL M1: the name is
+     kept on the AST; validation checks it is the LINKAGE 01
+     record (PURP004). *)
+  | PROCEDURE DIVISION USING record = IDENTIFIER DOT
     items = list(procedure_item)
     { let paragraphs, entry_points =
         List.fold_right
@@ -2244,7 +2282,8 @@ procedure_division:
              | `EntryPoint e -> (ps, e :: es))
           items ([], [])
       in
-      mk_node { paragraphs; entry_points } $startpos $endpos }
+      mk_node { paragraphs; entry_points; procedure_using = Some record }
+        $startpos $endpos }
   | PROCEDURE DIVISION DOT
     items = list(procedure_item)
     { let paragraphs, entry_points =
@@ -2255,7 +2294,8 @@ procedure_division:
              | `EntryPoint e -> (ps, e :: es))
           items ([], [])
       in
-      mk_node { paragraphs; entry_points } $startpos $endpos }
+      mk_node { paragraphs; entry_points; procedure_using = None }
+        $startpos $endpos }
 
 procedure_item:
   | p = paragraph { `Paragraph p }

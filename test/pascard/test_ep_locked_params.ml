@@ -1,0 +1,472 @@
+(* EP-PASCARD PAS-26 port — typed script parameters on the params line.
+
+   Characterization through the public entries ([Pascard.compile_source]
+   with a sidecar and the shipped CLI), evaluated with
+   [Cabol_backend.Eval_reference.evaluate_validator_with_data] on the
+   six-purpose matrix from [Ep_test_context]. The value-level suite of
+   the original lane stays in [test_r4p1p_params.ml]; this file adds what
+   the port decides: purpose rules (a cast keeps its gate, no cast is
+   R2), a parameter is a value wherever its type is allowed, malformed
+   sidecar values fail closed, and one located refusal per malformed
+   parameter-line class. *)
+
+open OUnit2
+
+module Diag = Cabol_backend.Diagnostic
+module Ctx = Ep_test_context
+module U = Cabol_uplc.Uplc_ast
+module Purpose = Cabol_kernel.Script_context
+
+let cli_path =
+  match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
+  | Some p when Sys.file_exists p -> p
+  | Some p -> failwith ("PASCARD_PUBLIC_CLI set but missing: " ^ p)
+  | None ->
+      failwith
+        "PASCARD_PUBLIC_CLI unset — run via the dune test stanza (injected \
+         test path)"
+
+let read_text path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
+let write_text path content =
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc content)
+
+let run_cli args =
+  let out_p = Filename.temp_file "ep_par_out" ".txt" in
+  let err_p = Filename.temp_file "ep_par_err" ".txt" in
+  let status =
+    Sys.command
+      (Printf.sprintf "%s %s >%s 2>%s" (Filename.quote cli_path) args
+         (Filename.quote out_p) (Filename.quote err_p))
+  in
+  let stdout = read_text out_p and stderr = read_text err_p in
+  List.iter (fun p -> try Sys.remove p with _ -> ()) [ out_p; err_p ];
+  (status, stdout, stderr)
+
+let accept artifact label data =
+  try Ctx.require_accept artifact label data
+  with Ctx.Verdict_mismatch msg -> assert_failure msg
+
+let reject artifact label data =
+  try Ctx.require_reject artifact label data
+  with Ctx.Verdict_mismatch msg -> assert_failure msg
+
+(* --- Sidecars (CBOR hex of the Data value). --- *)
+
+let hex_of_string s =
+  String.concat ""
+    (List.init (String.length s) (fun i ->
+         Printf.sprintf "%02x" (Char.code s.[i])))
+
+(* A 28-byte byte string: 0x58 0x1c, then the bytes. *)
+let cbor_pkh key28 = "581c" ^ hex_of_string key28
+
+(* Unsigned integers up to 2^32 - 1: 0x1a, then four bytes. *)
+let cbor_int n = Printf.sprintf "1a%08x" n
+
+let sidecar entries =
+  let entry (name, data) =
+    Printf.sprintf "{\"name\": \"%s\", \"data\": \"%s\"}" name data
+  in
+  ("params.json", "{\"params\": [" ^ String.concat ", " (List.map entry entries) ^ "]}")
+
+let compile_with ?params_sidecar src =
+  Cabol_pascard.Pascard.compile_source ?params_sidecar src
+
+let artifact_or_fail ~label out =
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ " did not compile: "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+
+let applied ~label ~entries src =
+  artifact_or_fail ~label
+    (compile_with ~params_sidecar:(sidecar entries) src)
+
+(* --- Programs. --- *)
+
+(* The locked fixture with one added parameter and one added leg. *)
+let fixture_fee_src =
+  {|program FamilyVestingClaimFee;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  require(SignedBy(ctx.TxInfo, fee));
+  accept
+end.
+|}
+
+(* The register example: no cast, so R2 (any purpose, raw context). *)
+let escrow_src =
+  {|program EscrowGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; deadline: Integer;
+begin
+  require(SignedBy(ctx.TxInfo, fee));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
+  accept
+end.
+|}
+
+(* The same program with a purpose cast and no datum cast: spending only.
+   This is the form that keeps the purpose the state-machine route gave
+   every typed-parameter program (spending only). *)
+let escrow_spending_src =
+  {|program EscrowSpend;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; deadline: Integer;
+var
+  SpendScript: PlutusV3.SpendingScript;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, fee));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
+  accept
+end.
+|}
+
+(* Parameters as values: routine arguments, comparisons, an unread Data
+   parameter. *)
+let forms_src =
+  {|program Forms;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; limit: Integer; blob: Data;
+procedure Need(who: PaymentKeyHash; t: PosixTime);
+begin
+  require(SignedBy(ctx.TxInfo, who));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, t));
+end;
+begin
+  Need(fee, limit);
+  if limit > 100 then accept else reject
+end.
+|}
+
+let other28 = Ctx.other28
+let ben28 = Ctx.ben28
+
+(* A spending context of the fixture, or the same transaction under
+   another purpose. *)
+let context_under ~base purpose =
+  match purpose with
+  | Purpose.Spending -> base
+  | _ -> Ctx.with_script_info ~base (Ctx.script_info_of_purpose purpose)
+
+(* --- (a) A cast keeps its purpose check. --- *)
+
+let test_locked_param_keeps_purpose_check _ =
+  let artifact =
+    applied ~label:"fixture + fee" ~entries:[ ("fee", cbor_pkh ben28) ]
+      fixture_fee_src
+  in
+  let good = Ctx.spending_data () in
+  accept artifact "spending, beneficiary = fee signs, at the deadline" good;
+  List.iter
+    (fun purpose ->
+      match purpose with
+      | Purpose.Spending -> ()
+      | _ ->
+          (* The transaction satisfies every leg; only the purpose is
+             wrong. *)
+          reject artifact
+            ("purpose " ^ Ctx.purpose_name purpose)
+            (context_under ~base:good purpose);
+          reject artifact
+            ("purpose " ^ Ctx.purpose_name purpose ^ " (own context)")
+            (Ctx.context_of_purpose purpose))
+    Ctx.known_purposes;
+  (* The fixture's own conditions still bind. *)
+  reject artifact "validity before the deadline"
+    (Ctx.spending_data ~validity_lower:(Ctx.deadline - 1) ());
+  reject artifact "beneficiary does not sign"
+    (Ctx.spending_data ~signatories:[ other28 ] ());
+  (* The parameter leg binds too: the fee payer must sign as well. *)
+  let fee_other =
+    applied ~label:"fixture + fee=other" ~entries:[ ("fee", cbor_pkh other28) ]
+      fixture_fee_src
+  in
+  reject fee_other "fee payer absent" good;
+  accept fee_other "both sign"
+    (Ctx.spending_data ~signatories:[ ben28; other28 ] ())
+
+(* --- (b) No cast: R2, any purpose. --- *)
+
+let test_no_cast_is_r2_any_purpose _ =
+  let bound = 1_790_000_000 in
+  let artifact =
+    applied ~label:"escrow"
+      ~entries:[ ("fee", cbor_pkh ben28); ("deadline", cbor_int bound) ]
+      escrow_src
+  in
+  let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:bound () in
+  List.iter
+    (fun purpose ->
+      let name = "purpose " ^ Ctx.purpose_name purpose in
+      accept artifact name (context_under ~base:good purpose);
+      reject artifact (name ^ ", wrong signer")
+        (context_under
+           ~base:
+             (Ctx.spending_data ~signatories:[ other28 ] ~validity_lower:bound ())
+           purpose);
+      reject artifact (name ^ ", bound not reached")
+        (context_under
+           ~base:
+             (Ctx.spending_data ~signatories:[ ben28 ]
+                ~validity_lower:(bound - 1) ())
+           purpose))
+    Ctx.known_purposes
+
+let test_spending_cast_without_datum_gates_purpose _ =
+  let bound = 1_790_000_000 in
+  let artifact =
+    applied ~label:"escrow + spending cast"
+      ~entries:[ ("fee", cbor_pkh ben28); ("deadline", cbor_int bound) ]
+      escrow_spending_src
+  in
+  let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:bound () in
+  accept artifact "spending" good;
+  List.iter
+    (fun purpose ->
+      match purpose with
+      | Purpose.Spending -> ()
+      | _ ->
+          reject artifact
+            ("purpose " ^ Ctx.purpose_name purpose)
+            (context_under ~base:good purpose))
+    Ctx.known_purposes;
+  reject artifact "spending, wrong signer"
+    (Ctx.spending_data ~signatories:[ other28 ] ~validity_lower:bound ())
+
+(* --- A parameter is a value of its type. --- *)
+
+let test_parameters_as_values _ =
+  let entries limit =
+    [
+      ("fee", cbor_pkh ben28);
+      ("limit", cbor_int limit);
+      ("blob", "a10102");  (* a map: opaque to the program *)
+    ]
+  in
+  let artifact = applied ~label:"forms" ~entries:(entries 5000) forms_src in
+  let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:5000 () in
+  List.iter
+    (fun purpose ->
+      accept artifact
+        ("purpose " ^ Ctx.purpose_name purpose)
+        (context_under ~base:good purpose))
+    Ctx.known_purposes;
+  reject artifact "routine argument limit: validity below it"
+    (Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:4999 ());
+  reject artifact "routine argument fee: signer absent"
+    (Ctx.spending_data ~signatories:[ other28 ] ~validity_lower:5000 ());
+  (* limit = 50: the comparison [limit > 100] fails whatever the
+     transaction says. *)
+  let low = applied ~label:"forms/low" ~entries:(entries 50) forms_src in
+  reject low "comparison on a parameter"
+    (Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:5000 ())
+
+(* --- Malformed sidecar values fail closed. --- *)
+
+let test_malformed_values_fail_closed _ =
+  let bound = 1000 in
+  let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:bound () in
+  let run ~label entries =
+    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
+    match out.Cabol_backend.Compile.artifacts with
+    | None ->
+        assert_failure
+          (label ^ " must still compile (the value is checked at run time): "
+          ^ String.concat "; "
+              (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+    | Some artifact -> reject artifact label good
+  in
+  let ok_fee = ("fee", cbor_pkh ben28) and ok_deadline = ("deadline", cbor_int bound) in
+  (* Baseline: the well-formed pair accepts. *)
+  accept
+    (applied ~label:"baseline" ~entries:[ ok_fee; ok_deadline ] escrow_src)
+    "well-formed values" good;
+  run ~label:"fee is an integer" [ ("fee", cbor_int 7); ok_deadline ];
+  run ~label:"fee is 27 bytes"
+    [ ("fee", "581b" ^ hex_of_string (String.sub ben28 0 27)); ok_deadline ];
+  run ~label:"fee is 29 bytes"
+    [ ("fee", "581d" ^ hex_of_string (ben28 ^ "b")); ok_deadline ];
+  run ~label:"deadline is a byte string"
+    [ ok_fee; ("deadline", cbor_pkh ben28) ];
+  run ~label:"deadline is a list" [ ok_fee; ("deadline", "820102") ]
+
+(* --- (c) One located refusal per malformed parameter-line class. --- *)
+
+let first_error src =
+  let out = Cabol_pascard.Pascard.compile_source src in
+  match
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  with
+  | None -> None
+  | Some d ->
+      let line, col =
+        match d.Diag.primary with
+        | Some loc -> (loc.Diag.line_start, loc.Diag.col_start)
+        | None -> (0, 0)
+      in
+      Some (d.Diag.code, line, col)
+
+let header = "program Bad;\nuses PlutusV3;\nplutus v3;\n"
+
+let check_refusal ~label ~code ~line ~col src _ =
+  match first_error src with
+  | None -> assert_failure (label ^ ": must be refused")
+  | Some (c, l, k) ->
+      assert_equal ~msg:(label ^ ": code, line:col")
+        (Printf.sprintf "%s %d:%d" code line col)
+        (Printf.sprintf "%s %d:%d" c l k)
+        ~printer:(fun s -> s)
+
+let refusals =
+  let ctx = "params ctx: PlutusV3.ScriptContext; " in
+  let tail = "\nbegin\n  accept\nend.\n" in
+  [
+    ("missing colon", "PASC-EP-E002", 4, 41,
+     header ^ ctx ^ "fee PaymentKeyHash;" ^ tail);
+    ("missing type", "PASC-EP-E002", 4, 42, header ^ ctx ^ "fee: ;" ^ tail);
+    ("missing semicolon", "PASC-EP-E002", 5, 1,
+     header ^ ctx ^ "fee: PaymentKeyHash" ^ tail);
+    ("unknown type", "PASC-EP-E005", 4, 42,
+     header ^ ctx ^ "fee: Voltage;" ^ tail);
+    ("unit-qualified type", "PASC-EP-E005", 4, 42,
+     header ^ ctx ^ "fee: PlutusV3.Hash;" ^ tail);
+    ("duplicate name", "PASC-EP-E013", 4, 58,
+     header ^ ctx ^ "fee: PaymentKeyHash; fee: Integer;" ^ tail);
+    ("named like the context", "PASC-EP-E013", 4, 37,
+     header ^ ctx ^ "ctx: Integer;" ^ tail);
+    ("named like a const", "PASC-EP-E013", 4, 37,
+     header ^ ctx ^ "limit: Integer;\nconst\n  Limit: PosixTime = 5;" ^ tail);
+    ("named like a var", "PASC-EP-E007", 6, 3,
+     header ^ ctx ^ "fee: Integer;\nvar\n  fee: PlutusV3.SpendingScript;" ^ tail);
+    ("compiler-generated name shape", "PASC-EP-E013", 4, 37,
+     header ^ ctx ^ "cmp_3: Integer;" ^ tail);
+    ("context parameter missing", "PASC-EP-E005", 4, 13,
+     header ^ "params fee: PaymentKeyHash;" ^ tail);
+    ("bare item before the context parameter", "PASC-EP-E002", 4, 13,
+     header ^ "params extra; ctx: PlutusV3.ScriptContext;" ^ tail);
+    ("params before plutus (the retired state-machine header order)",
+     "PASC-EP-E002", 3, 1,
+     "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext; \
+      fee: PaymentKeyHash;\nplutus v3;" ^ tail);
+    ("no uses clause for PlutusV3.ScriptContext", "PASC-EP-E003", 3, 13,
+     "program NoUses;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext; \
+      fee: PaymentKeyHash;" ^ tail);
+    ("selector on a parameter", "PASC-EP-E008", 6, 32,
+     header ^ ctx ^ "fee: PaymentKeyHash;\nbegin\n  require(SignedBy(ctx.TxInfo, fee.x));\n  accept\nend.\n");
+    ("Data parameter in a comparison", "PASC-EP-E008", 6, 6,
+     header ^ ctx ^ "blob: Data;\nbegin\n  if blob > 1 then accept else reject\nend.\n");
+  ]
+
+(* --- CLI: parse, check and compile on a typed-parameter program. --- *)
+
+let test_cli_parse_check_compile _ =
+  let dir = Filename.get_temp_dir_name () in
+  let src = Filename.concat dir "ep_params_cli.pascard" in
+  let json = Filename.concat dir "ep_params_cli.json" in
+  let out_applied = Filename.concat dir "ep_params_cli_applied.uplc" in
+  let out_audit = Filename.concat dir "ep_params_cli_audit.uplc" in
+  let cleanup () =
+    List.iter
+      (fun p -> try Sys.remove p with _ -> ())
+      [ src; json; out_applied; out_audit ]
+  in
+  Fun.protect ~finally:cleanup (fun () ->
+      write_text src escrow_src;
+      write_text json
+        (snd
+           (sidecar
+              [ ("fee", cbor_pkh ben28); ("deadline", cbor_int 1000) ]));
+      let status, out, err = run_cli ("parse " ^ Filename.quote src) in
+      assert_equal ~msg:("parse exit 0; " ^ err) 0 status;
+      assert_bool "parse lists the context and both parameters"
+        (let needle = "params: [ctx, fee, deadline]" in
+         let n = String.length needle in
+         let rec go i =
+           i + n <= String.length out
+           && (String.sub out i n = needle || go (i + 1))
+         in
+         go 0);
+      let status, _, err = run_cli ("check " ^ Filename.quote src) in
+      assert_equal ~msg:("check exit 0; " ^ err) 0 status;
+      let status, _, err =
+        run_cli
+          (Printf.sprintf "compile %s -o %s --params %s" (Filename.quote src)
+             (Filename.quote out_applied) (Filename.quote json))
+      in
+      assert_equal ~msg:("compile --params exit 0; " ^ err) 0 status;
+      let status, _, err =
+        run_cli
+          (Printf.sprintf "compile %s -o %s" (Filename.quote src)
+             (Filename.quote out_audit))
+      in
+      assert_equal ~msg:("compile (audit) exit 0; " ^ err) 0 status;
+      assert_bool "audit compile carries BE-PARAM-AUDIT"
+        (let needle = "BE-PARAM-AUDIT" in
+         let n = String.length needle in
+         let rec go i =
+           i + n <= String.length err
+           && (String.sub err i n = needle || go (i + 1))
+         in
+         go 0);
+      assert_bool "the audit form keeps the fee binder"
+        (let text = read_text out_audit in
+         let needle = "(lam fee" in
+         let n = String.length needle in
+         let rec go i =
+           i + n <= String.length text
+           && (String.sub text i n = needle || go (i + 1))
+         in
+         go 0))
+
+let () =
+  let tests =
+    [
+      "cast keeps its purpose check" >:: test_locked_param_keeps_purpose_check;
+      "no cast is R2 (any purpose)" >:: test_no_cast_is_r2_any_purpose;
+      "a spending cast without a datum cast gates the purpose"
+      >:: test_spending_cast_without_datum_gates_purpose;
+      "parameters as values" >:: test_parameters_as_values;
+      "malformed sidecar values fail closed"
+      >:: test_malformed_values_fail_closed;
+      "CLI parse, check, compile" >:: test_cli_parse_check_compile;
+    ]
+    @ List.map
+        (fun (label, code, line, col, src) ->
+          ("refuses: " ^ label) >:: check_refusal ~label ~code ~line ~col src)
+        refusals
+  in
+  run_test_tt_main ("ep-locked-params" >::: tests)

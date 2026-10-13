@@ -34,12 +34,14 @@ let arithmetic_proper_counts _ =
                |> List.map label_of in
   let total = List.length labels in
   (* 6 PIC use-sites + 5 encoding (1 WS ChurchEncoded + ScriptContext,
-     TxInfo, Redeemer, Datum as PlutusData) + 8 FIELD-INDEX (the three
-     ScriptContext 05s and nested Constr fields under them). *)
-  assert_equal ~printer:string_of_int ~msg:"total" 19 total;
+     TxInfo, Redeemer, ScriptInfo, Datum as PlutusData) + 8 FIELD-INDEX
+     (the three ScriptContext 05s and nested Constr fields under them).
+     ScriptInfo joined the roots when the compiler started resolving
+     through the exploded script-info group (EP-CABOL M2). *)
+  assert_equal ~printer:string_of_int ~msg:"total" 20 total;
   assert_equal ~printer:string_of_int ~msg:"ChurchEncoded count" 1
     (count_matching labels "ChurchEncoded");
-  assert_equal ~printer:string_of_int ~msg:"PlutusData count" 4
+  assert_equal ~printer:string_of_int ~msg:"PlutusData count" 5
     (count_matching labels "PlutusData")
 
 let fortuna_has_field_index _ =

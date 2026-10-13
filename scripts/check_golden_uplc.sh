@@ -113,7 +113,7 @@ for golden in "$GOLDEN_DIR"/*.uplc; do
     echo -e "${RED}FAIL${NC} $name - UPLC differs from golden"
     echo "  source: $src"
     echo "  golden: $golden"
-    diff -u "$golden" "$out" | head -n 20 | sed 's/^/  /'
+    diff -u "$golden" "$out" | head -n 20 | sed 's/^/  /' || true
     FAILED=$((FAILED + 1))
   fi
 done

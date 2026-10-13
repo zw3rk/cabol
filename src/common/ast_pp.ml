@@ -515,14 +515,23 @@ let rec show_data_description dd =
     | None -> ""
     | Some idx -> Printf.sprintf " FIELD-INDEX %d" idx
   in
+  let tag_part =
+    match dd.tag with
+    | None -> ""
+    | Some (TagNumber n, _) -> Printf.sprintf " TAG %d" n
+    | Some (TagPurpose purpose, _) ->
+        Printf.sprintf " TAG %s" (Purpose.word purpose)
+  in
+  let optional_part = if dd.optional_item then " OPTIONAL" else "" in
   let value_part =
     match dd.value with
     | None -> ""
     | Some v -> Printf.sprintf " VALUE %s" (show_operand v)
   in
-  let main_line = Printf.sprintf "%s %s%s%s%s%s%s%s."
+  let main_line = Printf.sprintf "%s %s%s%s%s%s%s%s%s%s."
     (show_level_number dd.level)
-    dd.name redefines_part field_index_part pic_part usage_part occurs_part value_part
+    dd.name redefines_part field_index_part pic_part usage_part
+    tag_part optional_part occurs_part value_part
   in
   (* Handle subordinates *)
   match dd.subordinates with
@@ -708,6 +717,11 @@ let show_script_purpose = function
   | Rewarding -> "REWARDING"
   | Voting -> "VOTING"
   | Proposing -> "PROPOSING"
+
+let show_program_purpose = function
+  | No_context -> ""
+  | Any_purpose -> "ANY"
+  | Named purpose -> show_script_purpose purpose
 
 let show_blaster_predicate = function
   | BlasterFunctionBoolIs (operand, expected) ->
@@ -1571,7 +1585,13 @@ let show_entry_point ep =
 let show_procedure_division pd =
   let paragraphs = List.map (fun p -> show_paragraph p.node) pd.paragraphs in
   let entry_points = List.map (fun e -> show_entry_point e.node) pd.entry_points in
-  Printf.sprintf "PROCEDURE DIVISION.\n%s"
+  let using_part =
+    match pd.procedure_using with
+    | None -> ""
+    | Some record -> " USING " ^ record
+  in
+  Printf.sprintf "PROCEDURE DIVISION%s.\n%s"
+    using_part
     (String.concat "\n\n" (paragraphs @ entry_points))
 
 (** Show identification division.
@@ -1603,21 +1623,14 @@ let show_identification_division id =
     | None -> sections
     | Some p -> Printf.sprintf "MINTING-POLICY-OF \"%s\"." p :: sections
   in
-  (* Preserve explicit SCRIPT-PURPOSE, but keep the legacy SPENDING
-     default omitted when it was not written in source. *)
+  (* Print the paragraph exactly when it was written in source. There
+     is no default purpose to preserve or omit. *)
   let sections =
-    if id.script_purpose_declared || id.script_purpose <> Spending then
-      let purpose =
-        match id.script_purpose with
-        | Spending -> "SPENDING"
-        | Minting -> "MINTING"
-        | Certifying -> "CERTIFYING"
-        | Rewarding -> "REWARDING"
-        | Voting -> "VOTING"
-        | Proposing -> "PROPOSING"
-      in
-      Printf.sprintf "SCRIPT-PURPOSE. %s." purpose :: sections
-    else sections
+    match id.script_purpose with
+    | No_context -> sections
+    | purpose ->
+        Printf.sprintf "SCRIPT-PURPOSE. %s." (show_program_purpose purpose)
+        :: sections
   in
   Printf.sprintf "IDENTIFICATION DIVISION.\n%s"
     (String.concat "\n" (List.rev sections))

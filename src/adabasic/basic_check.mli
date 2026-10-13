@@ -53,6 +53,14 @@ val error_to_string : error -> string
 val check :
   Syntax_ast.program -> (Basic_core.contract, error) result
 
+(* EP-ADABASIC M3: like [check], but USES sibling lookup resolves against
+   the importing file's directory. [None] skips the sibling step
+   (embedded, then mined). *)
+val check_with_filename :
+  ?filename:string ->
+  Syntax_ast.program ->
+  (Basic_core.contract, error) result
+
 val check_program :
   Syntax_ast.program -> (Basic_core.contract, error) result
 

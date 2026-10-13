@@ -59,6 +59,7 @@ let co_omission_source guard_stmt =
   Printf.sprintf {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. CO-OMIT.
+SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -70,7 +71,7 @@ LINKAGE SECTION.
    02 TX-INFO USAGE DATA TAG 0.
       03 FILLER USAGE DATA.
    02 REDEEMER USAGE DATA.
-   02 SPENDING-INFO USAGE DATA TAG 1.
+   02 SPENDING-INFO USAGE DATA TAG SPENDING.
       03 SPENDING-REF USAGE DATA TAG 0.
          04 TX-ID PIC X(32) USAGE BYTE-STRING.
          04 TX-INDEX USAGE INTEGER.
@@ -150,17 +151,17 @@ let co_expect_located_refusal ~line ~needle source =
                 program lowered" needle))
 
 let test_co_omitted_wrong_usage_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"requires a USAGE DATA (optional datum) field"
     (co_omission_source "        IF SIGNATORY IS OMITTED REJECT BECAUSE \"X\" END-IF.")
 
 let test_co_omitted_occurs_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"declared OCCURS"
     (co_omission_source "        IF BAG IS OMITTED REJECT BECAUSE \"X\" END-IF.")
 
 let test_co_omitted_record_itself_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"is always present"
     (co_omission_source
        "        IF SCRIPT-CONTEXT IS OMITTED REJECT BECAUSE \"X\" END-IF.")
@@ -173,13 +174,13 @@ let test_co_omitted_record_itself_located_refusal _ =
    runtime, a TX-INFO probe read the TxInfo constr tag). The refusal
    is runtime-shape-independent; both spellings refuse. *)
 let test_co_omitted_txinfo_root_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"tx-info argument, which is always present"
     (co_omission_source
        "        IF TX-INFO IS NOT OMITTED REJECT BECAUSE \"X\" END-IF.")
 
 let test_co_omitted_redeemer_root_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"redeemer argument, which is always present"
     (co_omission_source
        "        IF REDEEMER IS OMITTED REJECT BECAUSE \"X\" END-IF.")
@@ -226,6 +227,7 @@ let co_88_omitted_source ~ws_if =
   Printf.sprintf {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. CO-OMIT-88.
+SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -241,7 +243,8 @@ LINKAGE SECTION.
    02 TX-INFO USAGE DATA TAG 0.
       03 FILLER USAGE DATA.
    02 REDEEMER USAGE DATA.
-   02 SPENDING-INFO USAGE DATA TAG 1.
+   02 SPENDING-INFO USAGE DATA TAG SPENDING.
+      03 FILLER USAGE DATA.
       03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
 
 PROCEDURE DIVISION USING SCRIPT-CONTEXT.
@@ -271,6 +274,7 @@ let test_basic_parse _ =
   let source = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. TestBasic.
+SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -308,15 +312,6 @@ CONTRACT-ID. TestCPS.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
-
-DATA DIVISION.
-LINKAGE SECTION.
-01 SCRIPT-CONTEXT.
-05 FILLER PIC X(1).
-05 FILLER PIC X(1).
-05 SCRIPT-INFO.
-10 CONTRACT-DATUM.
-   15 DATUM-VALUE PIC 9(10).
 
 PROCEDURE DIVISION.
 MAIN-LOGIC.
@@ -1610,11 +1605,12 @@ let sp_expect_refusal ~what ~code ~line ?(col = 3) source =
         err.Cabol_parser.Parse.column
 
 (* The base fixture body shared by the malformation cases below: the
-   entry under test is on source line 8. *)
+   entry under test is on source line 9. *)
 let sp_program_with entry_lines =
   Printf.sprintf
     {|IDENTIFICATION DIVISION.
 CONTRACT-ID. SP-DIAG.
+SCRIPT-PURPOSE. SPENDING.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
 COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -1628,7 +1624,8 @@ LINKAGE SECTION.
    02 TX-INFO USAGE DATA TAG 0.
       03 SP-TXINFO-FIELDS USAGE DATA.
    02 REDEEMER USAGE DATA.
-   02 SPENDING-INFO USAGE DATA TAG 1.
+   02 SPENDING-INFO USAGE DATA TAG SPENDING.
+      03 FILLER USAGE DATA.
       03 SP-VESTING USAGE DATA TAG 0 OPTIONAL.
          04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
 PROCEDURE DIVISION USING SCRIPT-CONTEXT.
@@ -1647,7 +1644,7 @@ let test_sp_params_carries_names_and_locations _ =
         (List.map fst ast.Cabol_common.Ast.script_parameters);
       (match ast.Cabol_common.Ast.script_parameters with
        | [ (_, loc) ] ->
-           assert_equal ~msg:"entry line recorded" 8 loc.line_start;
+           assert_equal ~msg:"entry line recorded" 9 loc.line_start;
            assert_equal ~msg:"entry column recorded (the name)" 3
              loc.col_start
        | other ->
@@ -1679,53 +1676,53 @@ END CONTRACT SP-NONE.
         ast.Cabol_common.Ast.script_parameters
 
 let test_sp_value_clause_refused_located _ =
-  sp_expect_refusal ~what:"VALUE clause" ~code:"PARSE-043" ~line:8
+  sp_expect_refusal ~what:"VALUE clause" ~code:"PARSE-043" ~line:9
     (sp_program_with "05 FEE-THRESHOLD USAGE DATA VALUE 42.")
 
 let test_sp_pic_clause_refused_located _ =
-  sp_expect_refusal ~what:"PIC clause" ~code:"PARSE-043" ~line:8
+  sp_expect_refusal ~what:"PIC clause" ~code:"PARSE-043" ~line:9
     (sp_program_with "05 FEE-THRESHOLD PIC 9(4) USAGE DATA.")
 
 let test_sp_occurs_clause_refused_located _ =
-  sp_expect_refusal ~what:"OCCURS clause" ~code:"PARSE-043" ~line:8
+  sp_expect_refusal ~what:"OCCURS clause" ~code:"PARSE-043" ~line:9
     (sp_program_with "05 FEE-THRESHOLD USAGE DATA OCCURS 3 TIMES.")
 
 let test_sp_subordinate_refused_located _ =
-  sp_expect_refusal ~what:"subordinate entry" ~code:"PARSE-043" ~line:9
+  sp_expect_refusal ~what:"subordinate entry" ~code:"PARSE-043" ~line:10
     ~col:10
     (sp_program_with
        "05 CONFIG USAGE DATA.\n       10 FIELD-A USAGE DATA.")
 
 let test_sp_condition_name_refused_located _ =
-  sp_expect_refusal ~what:"88-level entry" ~code:"PARSE-043" ~line:8 ~col:0
+  sp_expect_refusal ~what:"88-level entry" ~code:"PARSE-043" ~line:9 ~col:0
     (sp_program_with "88 FEE-FLAG VALUE IS 1.")
 
 let test_sp_duplicate_name_refused_located _ =
-  sp_expect_refusal ~what:"duplicate declaration" ~code:"PARSE-044" ~line:8
+  sp_expect_refusal ~what:"duplicate declaration" ~code:"PARSE-044" ~line:9
     (sp_program_with
        "05 FEE-THRESHOLD USAGE DATA.\n       05 FEE-THRESHOLD USAGE DATA.")
 
 let test_sp_ws_collision_refused_located _ =
   sp_expect_refusal ~what:"WORKING-STORAGE collision" ~code:"PARSE-044"
-    ~line:8
+    ~line:9
     (sp_program_with "05 WS-KEEPER USAGE DATA.")
 
 let test_sp_linkage_collision_refused_located _ =
   sp_expect_refusal ~what:"LINKAGE field collision" ~code:"PARSE-044"
-    ~line:8
+    ~line:9
     (sp_program_with "05 REDEEMER USAGE DATA.")
 
 let test_sp_reserved_ctx_name_refused_located _ =
-  sp_expect_refusal ~what:"reserved CTX name" ~code:"PARSE-044" ~line:8
+  sp_expect_refusal ~what:"reserved CTX name" ~code:"PARSE-044" ~line:9
     (sp_program_with "05 CTX USAGE DATA.")
 
 let test_sp_reserved_current_prefix_refused_located _ =
   sp_expect_refusal ~what:"reserved CURRENT- prefix" ~code:"PARSE-044"
-    ~line:8
+    ~line:9
     (sp_program_with "05 CURRENT-POLICY-ID USAGE DATA.")
 
 let test_sp_empty_section_refused_located _ =
-  sp_expect_refusal ~what:"empty section" ~code:"PARSE-046" ~line:7 ~col:0
+  sp_expect_refusal ~what:"empty section" ~code:"PARSE-046" ~line:8 ~col:0
     (sp_program_with "")
 
 let test_sp_header_typo_refused_located _ =
@@ -1752,7 +1749,7 @@ let test_sp_header_typo_refused_located _ =
          with Not_found -> false)
 
 let test_sp_midnight_target_refused_located _ =
-  sp_expect_refusal ~what:"Midnight target" ~code:"PARSE-045" ~line:8 ~col:3
+  sp_expect_refusal ~what:"Midnight target" ~code:"PARSE-045" ~line:9 ~col:3
     (Str.global_replace
        (Str.regexp_string "COMPILER-TARGET. CARDANO-UPLC-V3.")
        "COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
@@ -1790,7 +1787,7 @@ let test_sp_write_to_param_refused_located _ =
                    true
                  with Not_found -> false);
               assert_bool "refusal is located at the MOVE statement"
-                (loc.line_start = 21 && loc.col_start = 4)
+                (loc.line_start = 23 && loc.col_start = 4)
           | Cabol_cps.Transform_error.Error _ ->
               assert_failure "expected a located Transform_error")
 
@@ -1833,7 +1830,7 @@ let sp_expect_write_refused ~what statement_text =
                  with Not_found -> false);
               assert_bool
                 (Printf.sprintf "refusal is located at the %s statement" what)
-                (loc.line_start = 21 && loc.col_start = 4)
+                (loc.line_start = 23 && loc.col_start = 4)
           | Cabol_cps.Transform_error.Error _ ->
               assert_failure "expected a located Transform_error")
 

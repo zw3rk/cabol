@@ -301,6 +301,7 @@
       * no builds, parsers, or compilers — the controller
       * verifies.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -454,7 +455,7 @@
       * tag on this group is the one purpose declaration (LD-C3).
       * The source's find_input leg (pool_validator.ak:49, 104)
       * is subsumed by this boundary (banner).
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

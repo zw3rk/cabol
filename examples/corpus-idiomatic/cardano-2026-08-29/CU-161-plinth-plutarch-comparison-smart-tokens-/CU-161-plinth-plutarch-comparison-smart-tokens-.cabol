@@ -202,6 +202,7 @@
       * accepted artifacts typed only BYTESTRING keys, CU-084) —
       * the post-lock re-gate must confirm this spelling.
       *
+       SCRIPT-PURPOSE. ANY.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.

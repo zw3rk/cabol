@@ -74,22 +74,6 @@ type cardano_plan =
           ([Constr 0 [B beneficiary; I deadline]]) at run time instead of
           being baked into the artifact, so one compiled script serves every
           agreement. Datum-bound legs compose with each other only. *)
-  | Param_bound of {
-      signer : string option;
-          (** [Some fee] — a PaymentKeyHash script parameter: the required
-              signer is the parameter's sidecar value ([unBData] on the
-              leading binder). *)
-      validity : string option;
-          (** [Some deadline] — an Integer script parameter: the validity
-              lower bound is the parameter's sidecar value ([unIData]). *)
-    }
-      (** PAS-26 (residual-closure 2026-10-05): the vesting operands are
-          compile-time script parameters (SUB-PARAM-1) — the deployment
-          sidecar supplies their values, the compiler substitutes the
-          LEADING binders (declaration order, [ctx] last) and emits the
-          applied instance, whose hash is the deployment hash. The same
-          signer/validity walks as {!Datum_bound} consume the decoded
-          values; parameter legs compose with each other only. *)
   | Script_record of {
       purpose : Cabol_kernel.Script_context.purpose;
           (** The declared purpose; on the narrowing surface this is the

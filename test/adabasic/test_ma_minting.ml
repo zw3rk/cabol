@@ -28,10 +28,11 @@
      MINTING CONTEXT keeps the located ABAS-E2279 refusal — datum is a
      spending concept).
    - additive-only guards: the GEN-10 CONTEXT-minting route
-     (TRANSACTION_MINTS_EXACTLY_ONE) keeps its exact route; empty CONTEXT
-     minting ACCEPT and empty structural MINTING ACCEPT stay ABAS-E2402;
-     WITH PAYLOAD under a non-minting purpose keeps the pre-lane WITH
-     refusal; the GEN-5 structural mint-only shape is untouched. *)
+     (TRANSACTION_MINTS_EXACTLY_ONE) keeps its exact route; empty
+     structural MINTING ACCEPT stays ABAS-E2402 (empty CONTEXT minting
+     ACCEPT compiles since review A-1); WITH PAYLOAD under a non-minting
+     purpose keeps the pre-lane WITH refusal; the GEN-5 structural
+     mint-only shape is untouched. *)
 
 open OUnit2
 
@@ -264,7 +265,7 @@ let test_parse_positive _ =
       | [ validator ] -> (
           (* The purpose line fixed the purpose and the context name. *)
           match validator.Ast.purpose with
-          | Ast.Minting -> (
+          | Some Ast.Minting -> (
               match validator.Ast.context with
               | Some ctx -> assert_equal ~printer:(fun s -> s) "Ctx" ctx.spelling
               | None -> assert_failure "expected the MINTING CONTEXT name")
@@ -561,7 +562,7 @@ let test_parse_diagnostics _ =
       | Ok program -> (
           match program.validators with
           | [ validator ] ->
-              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") expected
+              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") (Some expected)
                 validator.Ast.purpose;
               assert_equal ~msg:(purpose ^ " CONTEXT: context") "Ctx"
                 (match validator.Ast.context with
@@ -655,9 +656,11 @@ let test_route_refusals_located _ =
     (compile_error ~label:"payload without legs" empty_src)
 
 (* The minting-context datum gate (WO-R3-MA mission item 3): a datum-module
-   DIM under a MINTING CONTEXT line keeps the located ABAS-E2279 refusal —
-   the sanctioned datum form is SPENDING-only (datum is a spending
-   concept). *)
+   DIM under a MINTING CONTEXT line is refused — the sanctioned datum form
+   is SPENDING-only (datum is a spending concept). EP-ADABASIC M1: the
+   refusal moved from the ABAS-E2279 shape gate to the ABAS-E2312 purpose
+   table (a purpose-specific read under the wrong named purpose is a
+   located check error). This pin flipped on purpose. *)
 let test_datum_dim_refused_under_minting _ =
   let dim_src =
     String.concat "\n"
@@ -671,11 +674,11 @@ let test_datum_dim_refused_under_minting _ =
   let (diagnostic, text) =
     compile_error ~label:"DIM under minting" dim_src in
   assert_bool
-    ("DIM under minting names ABAS-E2279: " ^ text)
-    (contains ~needle:"ABAS-E2279" text);
+    ("DIM under minting names ABAS-E2312: " ^ text)
+    (contains ~needle:"ABAS-E2312" text);
   assert_bool
     ("DIM under minting names the SPENDING-only sanctioned form: " ^ text)
-    (contains ~needle:"SPENDING validator" text);
+    (contains ~needle:"SPENDING purpose" text);
   match diagnostic.Diagnostic.primary with
   | None -> assert_failure "DIM under minting: expected a located diagnostic"
   | Some loc ->
@@ -738,9 +741,11 @@ let test_gen10_context_mint_unchanged _ =
      |> with_script_info
           (spending_script_info (d_constr 0 [ d_b "ma-ben"; d_i 0 ])))
 
-(* Empty minting ACCEPT keeps its exact previous route (ABAS-E2402) in both
-   the CONTEXT and structural shapes — the GEN-7/GEN-10 law stands. *)
-let test_empty_minting_accept_stays_e2402 _ =
+(* Review A-1: empty CONTEXT minting ACCEPT now compiles through the
+   general lowering and gates on the minting purpose. Empty structural
+   MINTING ACCEPT keeps its exact previous route (ABAS-E2402). That pin
+   flipped on purpose; the structural law stands. *)
+let test_empty_minting_accept_context_compiles _ =
   let empty_context_src =
     String.concat "\n"
       [ "CONTRACT ContextMint"; "TARGET PlutusV3";
@@ -748,10 +753,16 @@ let test_empty_minting_accept_stays_e2402 _ =
         "    MINTING CONTEXT Ctx"; "    ACCEPT"; "END VALIDATOR";
         "END CONTRACT"; "" ]
   in
-  let (_, text) =
-    compile_error ~label:"empty context minting" empty_context_src in
-  assert_bool ("empty CONTEXT minting stays E2402: " ^ text)
-    (contains ~needle:"ABAS-E2402" text);
+  let arts =
+    compile_artifacts ~label:"empty CONTEXT minting" empty_context_src
+  in
+  assert_bool "empty CONTEXT minting accepts a minting context"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data arts
+          (minting_ctx ~policy:own_policy
+             ~payload:(payload ~token:token_name ~amount:1) ())));
+  assert_bool "empty CONTEXT minting rejects a spending context"
+    (Eval.is_failure (Eval.evaluate_validator_with_data arts base_context));
   let empty_structural_src =
     String.concat "\n"
       [ "CONTRACT AnyMintEmpty"; "TARGET Cardano.PlutusV3";
@@ -783,7 +794,7 @@ let test_format_round_trip _ =
           match reparsed.validators with
           | [ validator ] -> (
               match validator.Ast.purpose with
-              | Ast.Minting -> (
+              | Some Ast.Minting -> (
                   match validator.Ast.context with
                   | Some ctx ->
                       assert_equal ~printer:(fun s -> s) "Ctx" ctx.spelling
@@ -814,8 +825,8 @@ let suite =
          "WITH PAYLOAD refused outside minting" >::
          test_payload_refused_outside_minting;
          "GEN-10 context mint unchanged" >:: test_gen10_context_mint_unchanged;
-         "empty minting ACCEPT stays E2402" >::
-         test_empty_minting_accept_stays_e2402;
+         "empty CONTEXT minting ACCEPT compiles; structural stays E2402" >::
+         test_empty_minting_accept_context_compiles;
          "format round trip" >:: test_format_round_trip;
        ]
 
