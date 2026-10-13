@@ -233,6 +233,16 @@ replay. **N3/N4** still require authentic map runtime/proof/replay checks before
 product map admission. Wider scalar types and privacy follow separate family
 increments; Minocrab/Minokawa ledger-v9 remains a later retarget/comparison lane.
 
+Consolidation completed at merge `47f09d35d`. Its tree exactly matches the
+qualified author candidate; the merge introduced no executable changes.
+Twelve completed task worktrees were removed after clean-status checks, with
+their branch tips retained. Four task checkouts remain: the canonical
+`midnight/native-zkir-next` integration, the qualified checked-service checkout
+with native build artifacts, the pinned proof-server checkout/graph for N2, and
+the frozen-boundary adapter toolchain checkout. The owned proof server is stopped.
+`master` remains at `28c6b5421d066f9419ed4e34abd4227421991e1c`; unrelated worktrees
+and shared-checkout edits were preserved. Nothing was pushed or deployed.
+
 ## Native map completion
 
 ### N0 Establish the reproducible native baseline
