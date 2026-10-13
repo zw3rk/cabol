@@ -1628,6 +1628,22 @@ with product selection. Use `--json` for product compile output. The audit
 route retains its proof gate; product compilation does not claim proof
 verification or chain acceptance.
 
+#### Rust proof-adapter tests
+
+The Rust proof adapter has a separate edition-2024 development shell so the
+default OCaml environment stays unchanged. Run its locked unit tests with:
+
+```bash
+make test-midnight-proof-adapter
+```
+
+The command uses `devShells.midnight-proof-adapter`, pins dependencies through
+the adapter's `Cargo.lock`, runs one Cargo job, and writes build output and a
+live test log under `build/midnight-proof-adapter/`. Set
+`MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS` to change the 1200-second deadline.
+This target tests the existing proof adapter; it does not extend its supported
+proof contract or establish network qualification.
+
 ### Compile + evaluate with pluc
 ```bash
 cabol run contract.cabol -- '(con data (Constr 0 []))'

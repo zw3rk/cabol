@@ -25,6 +25,12 @@
     # z3 >= 4.15.2 for theorem proving. Keep this input narrow: only the
     # proof-runner z3 binary comes from here.
     nixpkgs-z3.url = "github:nixos/nixpkgs/567a49d1913ce81ac6e9582e3553dd90a955875f";
+    # Keep the edition-2024 proof adapter on the Rust MSRV required by its
+    # locked dependency graph, without changing the default shell's compiler.
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs@{ self, nixpkgs, flake-parts, pluc, ... }:
@@ -63,6 +69,11 @@
         leanToolchain = leanPkgs.lean.lean-all;
         solverPkgs = import inputs.nixpkgs-z3 { inherit system; };
         proofZ3 = solverPkgs.z3;
+        rustPkgs = import nixpkgs {
+          inherit system;
+          overlays = [ inputs.rust-overlay.overlays.default ];
+        };
+        midnightProofRust = rustPkgs.rust-bin.stable."1.95.0".default;
 
         # A minimal path-dep workspace: the three pinned source inputs vendored
         # as path requires (git requires can't resolve offline in the nix
@@ -330,6 +341,30 @@
             echo "  - python3 (+ pynacl, coincurve, cryptography, py-ecc): test-fixture signing"
             echo ""
             echo "Run 'make help' for available build targets"
+          '';
+        };
+
+        # The proof adapter is an edition-2024 Rust crate and intentionally
+        # stays out of the default OCaml development shell.
+        devShells.midnight-proof-adapter = pkgs.mkShell {
+          packages = with pkgs; [
+            midnightProofRust
+            stdenv.cc
+            cmake
+            pkg-config
+          ];
+
+          shellHook = ''
+            rustc_version="$(rustc --version | awk '{print $2}')"
+            rustc_major="''${rustc_version%%.*}"
+            rustc_rest="''${rustc_version#*.}"
+            rustc_minor="''${rustc_rest%%.*}"
+            if [ "$rustc_major" -lt 1 ] || \
+               { [ "$rustc_major" -eq 1 ] && [ "$rustc_minor" -lt 85 ]; }; then
+              echo "Rust 1.85 or newer is required for edition 2024 (found $rustc_version)" >&2
+              return 1
+            fi
+            echo "CABOL Midnight proof-adapter Rust environment ($rustc_version)"
           '';
         };
       };

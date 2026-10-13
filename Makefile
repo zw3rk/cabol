@@ -7,6 +7,7 @@ COMPILE_EXAMPLES_TIMEOUT_SECONDS ?= 300
 MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
 MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900
+MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS ?= 1200
 MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
 MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
 MIDNIGHT_WALLET_SYNC_SECONDS ?= 180
@@ -435,6 +436,10 @@ endif
 	@mkdir -p "$(MIDNIGHT_AUDIT_OUT)"
 	@dune build src/midnight_audit/
 	@dune exec src/midnight_audit/midnight_official_audit.exe -- test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol "$(MIDNIGHT_AUDIT_OUT)" "$(CABOL_MIDNIGHT_OFFICIAL_ZKIR)" || echo "audit exit=$$? (1 = fail-closed, expected while the proof-runner gate is unavailable)"
+
+.PHONY: test-midnight-proof-adapter
+test-midnight-proof-adapter: ## Build and run the locked Rust proof-adapter unit tests in its dedicated Nix shell
+	@timeout --kill-after=30s $(MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS) nix develop .\#midnight-proof-adapter -c bash scripts/midnight/test-proof-adapter.sh
 
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
