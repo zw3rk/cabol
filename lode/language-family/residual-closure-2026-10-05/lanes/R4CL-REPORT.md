@@ -1,0 +1,378 @@
+# LANE REPORT — R4-C/r4cl: list traversal (the census-class ship-or-record lane)
+
+Residual-closure 2026-10-05, stage R4 census-class wave. Worktree
+`cabol-r4cl-res01`, branch `family/r4cl-res01`, branch point `e582c2e00`
+(the controller HEAD at dispatch; includes this lane's work order).
+Work order: `work-orders/WO-R4C-CL.md`; common laws:
+`work-orders/COMMON-LAWS.md`. ACL used: `src/cps/` (cabol substrate CALL
+surface), `test/test_call_cps.ml`, `src/karda/locked_surface.ml`,
+`test/karda/` (new suite + dune line), the two touched units'
+LIMITATIONS/VERIFICATION, this report + dispositions.
+
+## 1. Summary
+
+The class census (§2) decomposes the list-traversal class into four
+sub-forms: **(i) total counts / list length over the CONTEXT lists**
+(tx inputs/outputs), **(ii) length over datum-borne lists**, **(iii)
+positional indexing** (`list.at` under expect-Some), and **(iv)
+element-wise folds/recursion with policy code**. Reading the registers
+against the substrate showed the class is already PARTIALLY carried —
+cabol's CBL-31 probe family (sums/counts AT a script/address,
+positional `value-of-nth-*` reads, own-script identity), karda's
+KRD-20 checked value views plus the locked membership walk
+(`LInVec`: `signed:(datum`signers) in tx`signatories` fused with
+`+/`/`&/`), and cardalog's relation families (`tx_output/2`,
+`count/2`, `sum/3`, the at-script mirrors). The genuinely missing,
+substrate-proven, additively shippable slices were TWO, and this lane
+ships both:
+
+**Ship 1 — cabol total-count probes (`count-tx-inputs`,
+`count-tx-outputs`; commit `d111dfd9b`).** The CBL-31 probe family
+counted entries KEYED by script/address/asset; CU-214's cabol bullet
+names the exact missing probe: "no total output-count probe (only
+at-script/at-full-Address variants), no list length". The two new CALL
+spellings return the exact element count of `txInfo.inputs` /
+`txInfo.outputs` — the list-length walk proper (`UnListData`, then a
+`fix` fold adding one per element; elements are NEVER inspected — a
+count is a length, not a validation, unlike the at-script counts that
+unpack each element's TxOut). A non-list field faults `UnListData` —
+fail-closed, never a zero count. Value-level matrix on concrete V3
+TxInfos, the exactly-one-total-output REJECT leg, the non-list
+fail-closed, the codegen delta, and located misuse diagnostics
+(257/257 in the suite).
+
+**Ship 2 — karda list-length operator `count[<byte-list>]` (commit
+`470c742fd`).** The locked karda surface could walk a byte-list datum
+field for MEMBERSHIP (the `LInVec` stack) and reduce a Boolean vector
+(`+/`/`&/`, KRD-08) — but the LENGTH did not exist: the
+"signers_nr >= threshold" / "length > 0" guards of CU-061/CU-082/CU-230
+have no spelling. `count[...]` (q's count in its bracket application)
+is the length walk proper over `TBytesList` operands (a datum's
+`T_list` field, `tx`signatories`) and unchecked datum fields
+(fail-closed at the untag). Elements are never read — the value suite
+discriminates count from the membership-sum on ONE context (signers
+`[a; a; dud]`: count = 3, `+/` membership = 2). Scalars, Booleans,
+vectors, and value views refuse located (`KARD-E2828` naming the law).
+The spelling is strictly additive: bare `count` stays a plain NAME
+(the corpus's established `count:+/signed; enough:count>=...` idiom
+keeps its exact parse shape — FC03's canonical threshold reading), and
+`count[` was the user-lambda-call refusal before this lane, so no
+pre-existing program parsed the new form.
+
+**Record — cardalog, pascard, adabasic.** The remaining class forms
+for these languages are carrier designs, not bounded surface work:
+cardalog's missing shapes are indexed context access (`list.at` with
+expect-Some, CU-052), datum-list traversal relations, and drop/tail/
+recursion (CU-047) — relation-schema extensions (CLG-15's recorded-gap
+law; the compile gate for locked modules is itself recorded-with-design
+per CLG-25, so new surface there would be check-route-only).
+pascard/adabasic are flat surfaces with no list VALUES at all
+(PAS-15(6)/(8); ABA-13/ABA-08/ABA-20) — a list carrier for either is a
+substrate design (the WO's own example of a future-campaign carrier).
+
+**No row flips.** The two landed forms are new surface; every census
+bullet's blocking set has other members still missing (§5), and all
+corpus artifacts of the touched rows are byte-frozen (accepted) or
+keep their no-export/refusal posture (recorded-gap) — goal §0.7. The
+corpus step is therefore note sharpening only: CU-214 (cabol bullet)
+and CU-230 (karda bullet) now name the landed slice beside their
+remaining forms; `R4CL-dispositions.json` carries the ledger note
+refresh for the one flippable row (CU-230 karda, disposition stays
+`recorded-gap`).
+
+Commits (on `family/r4cl-res01`, in order):
+
+1. `d111dfd9b` — residual-closure(R4CL): the cabol total-count probes —
+   count-tx-inputs / count-tx-outputs
+2. `470c742fd` — residual-closure(R4CL): the karda list-length
+   operator — count[<byte-list>]
+3. `ac4f0b858` — residual-closure(R4CL): corpus note sharpening for the
+   two rows the class forms touch
+4. this report commit
+
+## 2. The census
+
+`python3 scripts/test/family/gap_census.py` at the dispatch HEAD
+(`e582c2e00`): units 154, bullets 8122; **list-traversal 124** (the
+goal's class card said 194 at goal-authoring time — the census is
+expected to DROP as waves re-express; earlier waves already did).
+Per language (the patterns of `gap_census.py` as seed, every gated
+bullet then hand-read — full listing extracted to /tmp and reviewed):
+
+| language | bullets | dominant named blockers |
+|---|---|---|
+| cabol | 52 | "no list-length intrinsic (CBL-25)" + OCCURS fixed-bound walks + dynamic-count scans |
+| pascard | 19 | PAS-15(6) collection access + PAS-15(8) Option/expect-Some partial lookups |
+| adabasic | 16 | ABA-13 no iteration + ABA-08 no tx-output access + ABA-20 no list values |
+| karda | 17 | KRD-15(5)/(6) ledger/redeemers views + positional `list.at` + folds/early return (KRD-07) |
+| cardalog | 20 | indexed context access (list.at + expect-Some), datum-list relations, drop/tail/recursion (CLG-15) |
+
+Mesh edges (bullets shared with sibling classes; counted by both):
+positional-I/O (the `list.at`/index bullets CU-052/059/083/084/085/087
+across languages — indexing is the R4PI class, traversal-length is
+this one); value-multi-asset (the sum/count-over-VALUE walks CU-088/
+CU-094/CU-062 — carried by CBL-31/KRD-20 value probes, not length);
+map-operations (CU-083's "TxInfo fields 6/9 rendered as Maps");
+script-parameterization (CU-144's signer tables — R4-P1/P2 landed);
+higher-order-callbacks (CU-162/CU-165's recursive interpreters —
+KRD-07/CLG-15 recursion, the CC-0238 posture).
+
+Sub-form decomposition behind the ship-or-record decisions:
+
+| sub-form | cabol | karda | cardalog | pascard | adabasic |
+|---|---|---|---|---|---|
+| context-list total count / length | **SHIPPED** (`count-tx-inputs/outputs`) | views carry keyed counts; total count = `count[tx`signatories]` (shipped); inputs/outputs totals have no view spelling — recorded remainder | `count(tx_output(_,_),N)` approximates payee-keyed counts; total count over ALL outputs is not a relation — recorded | no list values — recorded | no list values — recorded |
+| datum-list length | OCCURS tables are static (declared bound); runtime length not retained — recorded | **SHIPPED** (`count[datum`field]` over T_list fields) | datum lists not exposed — recorded | — | — |
+| positional indexing | `value-of-nth-*` + CBL-32 guard already carried | unattested (CU-230/CU-087) — recorded | no indexed relation (CU-052) — recorded | PAS-15(6)/(8) — recorded | ABA-13 — recorded |
+| element-wise folds/recursion | PERFORM loops to declared bounds (carried, bounded) | KRD-07 bars policy-code walks — recorded | CLG-15 recursion — recorded | PAS-15 gaps — recorded | ABA-13/20 — recorded |
+
+## 3. Semantics tables for the new forms
+
+### cabol: `count-tx-inputs` / `count-tx-outputs`
+
+| aspect | law |
+|---|---|
+| spelling | `CALL "count-tx-inputs" RETURNING WS-N.` / `CALL "count-tx-outputs" RETURNING WS-N.` — no USING params, one RETURNING integer (exact CBL-31 probe shape); misuse is a located compile error |
+| lowering | `txinfo_list_count_lookup` (src/cps/transform_v3_helpers.ml): extract TxInfo field (inputs 0 / outputs 2) → `UnListData` → one `fix` walker per probe, accumulator +1 per element; elements never inspected (no `HeadList`/`UnConstrData` on the walk) |
+| empty side | reads 0 (the fold's zero seed) |
+| non-list field | `UnListData` faults the CEK — fail-closed, never a zero count |
+| composition | guard a datum/redeemer-supplied index against the count BEFORE a `value-of-nth-*` read (CBL-32's law, now with a total-count guard); the exactly-one-total-output leg is `IF WS-OUTS IS NOT EQUAL TO 1 REJECT BECAUSE "…"` |
+| additive-only | two new dispatch-table names; every existing CALL spelling, lowering, and artifact route unchanged (sweep drift 0) |
+
+### karda: `count[<operand>]`
+
+| aspect | law |
+|---|---|
+| spelling | `count[datum`signers]`, `count[tx`signatories]` — q's count in its BRACKET application; the operand parses at expression level inside the brackets. BARE `count` is a plain name (binder head AND name read: `count:+/signed; enough:count>=datum`threshold` keeps its exact parse shape); `count[` was the user-lambda-call refusal before this lane — strictly additive |
+| operand law | `TBytesList` (a datum's `T_list T_bytes/T_pub_key_hash/T_script_hash/T_string` field, `tx`signatories`) or `TUnknown` (an unchecked datum field); result `Integer` |
+| refusals (located) | any other operand type: `KARD-E2828` at the `count` span — "count[...] reads the length of a byte list (a datum's list-typed field, tx`signatories); this operand is <type> — a count is a length, not a sum or a validation (KRD-08; the +/- reductions own vectors and unknown-width integer lists)" (pinned for Integer field, PosixTime view, Boolean, membership vector) |
+| lowering | `emit_as_list` repr consult (the signatories view arrives the UNTAGGED list — RList; a datum list field untags ONCE here — RData), then a `fix` fold accumulator +1 per element; elements never read; the increment binds INSIDE the walker body (a let from outside the fix lambda is a free variable after CPS optimization — the value test caught exactly that shape during development) |
+| empty list | counts 0 (the `>0` guard fires) |
+| non-list runtime value | faults the untag — fail-closed, never a zero count |
+| count ≠ membership-sum | signers `[a; a; dud]`, tx signed by `[a]`: `count` = 3, `+((datum`signers) in tx`signatories)` = 2 — a `>=3` quorum accepts under count and rejects under the membership walk on the SAME context (pinned both directions) |
+
+## 4. Test evidence (real tails)
+
+All commands serialized (`DUNE_CACHE=enabled direnv exec . … -j 1`) in
+this worktree at the lane head.
+
+- `dune build -j 1` — **exit 0** (full workspace).
+- cabol suite: `_build/default/test/test_call_cps.exe` →
+  `Ran: 257 tests in: 0.26 seconds. OK` (exit 0; 252 pre-existing +
+  5 new `test_r4cl_*`). Pins: (a) the value matrix — 0+0 / 1+2 / 3+1
+  exact totals on concrete V3 TxInfos whose elements are PLAIN INTEGERS
+  (`I 0`, not TxOut shapes — the no-element-inspection law pinned at
+  the value level: a walker that unpacked elements like the at-script
+  counts do would fault `UnConstrData` on every element); (b) the
+  exactly-one-total-output leg — accepts at 1 output, rejects at 0 and
+  2 (CU-214's shape); (c) non-list inputs field (an `I 7` in the list
+  slot) — `Failure` outcome, never a zero count; (d) codegen delta —
+  exactly one `PUnListData` + one `PNullList` + one `fix` per probe,
+  elements never unpacked; (e) located misuse — `count-tx-inputs
+  takes no USING params and requires a RETURNING variable` at
+  17:8 for both probes (the RETURNING-only form is the VALID usage —
+  no-param probes take none).
+- karda suite (new `test/karda/test_karda_count_route.ml`):
+  `Ran: 11 tests in: 0.11 seconds. OK` (exit 0). Pins: three
+  check-positives (datum list field, `tx`signatories` view, and the
+  `count:`-binding composition), four located diagnostics
+  (`KARD-E2828` at the count span: Integer field line 4, validity view
+  line 4, Boolean line 4, membership vector line 5), and four
+  value-level matrices — the declared-length law (2-of-2 accepts with
+  NOBODY signed; 1-of-2 rejects; empty rejects `>0`), the
+  count-vs-membership discriminator (above), the signatories-view
+  count (`=2` accepts at 2, rejects at 1 and 0 — the RList repr law),
+  and the non-list field fail-closed.
+- karda directory: `dune test -j 1 test/karda/` — **exit 0** (all
+  executables, including `test_karda_locked_route.exe` →
+  `Ran: 43 tests in: 0.33 seconds. OK` — the pre-existing
+  `count:+/signed; enough:count>=...` idiom suites unchanged).
+- CLI probes: `dune exec karda -- check /tmp/r4cl_count_probe.karda`
+  (count over `datum\`signers` composed with the membership idiom) →
+  `ok` exit 0; the scalar probe → `KARD-E2828 line 4, column 5-line 4,
+  column 10: count[...] reads the length of a byte list …` exit 1;
+  FC03's canonical `port.karda` → `ok:` exit 0 (its bare-`count`
+  reads unaffected).
+- **Full failure-set gate**: `dune build -j 1` exit 0, then
+  `dune test -j 1 --force` (full workspace, forced) — exit 1 with the
+  failure signatures extracted by the lane-merge regex
+  (`^Error: ([^:]+:\d+):`): **all 17 reproducible base signatures
+  present** (`constant provenance:{6,7}`, `CPS producer
+  seams:{0,1,10,11,12,13}`, `flagship-envelope:5`,
+  `adabasic-installed-api:{0,1,8}`, `lsp_compile_helper:5`,
+  `pascard-pc03-installed-api:0`, `test_blaster_theorem_keywords:2`,
+  `threshold-v2:15`, `a4g-fc05-residual:12`);
+  `reg-c07-lexer-columns:15` (base-ruled, the default-TMPDIR
+  contention class) did NOT fire in this run — the record allows it,
+  none requires it. The only non-base lines were `driver-d2:{6,8,9,
+  10,11,13,15}` — the suite's own 1.000-second per-route wall-clock
+  law (`route-timeout: r000: route exceeded 1.000 seconds …`)
+  **discriminated per the one-rerun law**: solo rerun →
+  `Ran: 50 tests in: 11.93 seconds. OK`, exit 0, at this lane's head.
+  **Zero standing NEW signatures.**
+- Sweeps, before AND after: `python3
+  scripts/test/family/route_sweep.py --langs <lang> --out …` for all
+  five languages — **cabol/karda/cardalog/pascard/adabasic: 154 rows,
+  HOLD 154, IMPROVE 0, REGRESS 0** at both runs; per-row verdict
+  comparison before→after: **zero drift in all 770 rows** (additive-only
+  holds: no corpus artifact spells the new forms).
+
+## 5. Fixture pin check
+
+Before and after byte-identical (all five, `shasum -a 256`):
+
+```
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  family_vesting_claim.cabol
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  family_vesting_claim.pascard
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  family_vesting_claim.abas
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  family_vesting_claim.karda
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  family_vesting_claim.clog
+```
+
+Route exits, before → after (all `dune exec <lang> -- <cmd> <fixture>`,
+serialized; the after run executes this lane's built binaries):
+
+| route | before | after |
+|---|---|---|
+| `cabol parse …cabol` | 0 | **0 (unchanged)** |
+| `pascard parse …pascard` | 0 | **0 (unchanged)** |
+| `adabasic parse …abas` | 0 | **0 (unchanged)** |
+| `karda check …karda` | 0 | **0 (unchanged)** |
+| `cardalog check …clog` | 0 | **0 (unchanged)** |
+
+## 6. Per-class verdict
+
+| language | verdict | why |
+|---|---|---|
+| cabol | **shipped** (the context-list total-count slice) + recorded remainder | `count-tx-inputs`/`count-tx-outputs` land the total-count half of CBL-25's list-length gap; the datum-table runtime length (OCCURS is a static declaration) and element-wise policy folds past declared bounds stay recorded |
+| karda | **shipped** (the byte-list length slice) + recorded remainder | `count[...]` lands the length over `T_list` datum fields and tx views; positional indexing, redeemers/reference-input views, element-wise policy folds, and recursion stay recorded (KRD-15/KRD-07) |
+| cardalog | **recorded posture** | the missing shapes (indexed `list.at` access, datum-list relations, drop/tail/recursion) are relation-schema carriers — CLG-15 recorded gaps; a carrier design is future-campaign work at this scale (and the locked-module compile gate is itself CLG-25 recorded-with-design) |
+| pascard | **recorded posture** | the flat surface has no list values (PAS-15(6)/(8)); a list carrier is a substrate design |
+| adabasic | **recorded posture** | same flat-surface law (ABA-13/ABA-08/ABA-20) |
+
+Rows: **0 accepted flips, 1 ledger note refresh** (CU-230 karda,
+`recorded-gap` unchanged), 2 LIMITATIONS bullet sharpenings with
+`## R4CL provenance` lines (CU-214 cabol, CU-230 karda). The sharpened
+notes name the landed slice AND the row's remaining forms — no bare
+"honest residual" survives in anything this lane touched.
+
+## 7. Uncertainties / findings
+
+1. **The `count` keyword near-miss (design finding).** The first draft
+   spelled the operator as a prefix keyword (`count <expr>`), which the
+   value tests caught breaking the corpus's own canonical idiom:
+   `enough:count>=datum`threshold` re-parses `count` as the operator
+   and refuses at the `>=` (KARD-E2801). The landed spelling — q's
+   count in its BRACKET application — is strictly additive (bare
+   `count` is a name everywhere it was a name before; `count[` was the
+   ECall refusal), and the suite pins the composition
+   (`test_check_count_still_a_legal_binding_name`). The additive-only
+   law has teeth exactly here.
+2. **Cabal free-variable catch.** The first cabol walker bound its
+   +1 increment OUTSIDE the fix lambda; the CPS well-formedness check
+   refused the compiled program (`[BE-CPS-WF] Free variable in CPS …
+   r4cl_cti_one_8`). The value test caught it on the first run; the
+   increment now binds inside the walker body. Recorded as the
+   value-level discipline working as intended.
+3. **driver-d2 under the full gate.** The 7 `driver-d2` signature
+   lines are the suite's 1.000-second per-route wall-clock law under a
+   serialized full run on this host — green solo (50/50, 11.93 s) at
+   this lane's head, the same class the R3-XK lane proved standing at
+   ITS branch point and recorded inconclusive. No assertion weakened,
+   no timeout changed. Flagged for the controller: the full-gate
+   environment remains slower than the wave-close environments that
+   recorded driver-d2 green.
+4. **CU-214's sharpening is LIMITATIONS-only by ledger law.** The
+   apply-dispositions script refuses entries for non-flippable rows
+   (state accepted, no honest-residual marker), so CU-214's accepted
+   ledger note is untouched; the sharpening lives in the unit's
+   LIMITATIONS.md + VERIFICATION.md provenance line. The one flippable
+   touched row (CU-230 karda) carries the ledger note refresh in
+   `R4CL-dispositions.json`.
+5. **`count[tx`signatories]` composes, but the karda inputs/outputs
+   totals stay recorded.** KRD-20's views are keyed reads
+   (`count_at`), not list values, so `count[tx[...]]` refuses (a view
+   is an Integer read, and the refusal is pinned) — the inputs/outputs
+   total-count half of karda's class would need list-valued views
+   (a KRD-20 extension). Recorded as the honest boundary of this
+   lane's karda ship; cabol carries that half.
+6. **No coverage ledgers touched by this lane** beyond the scripted
+   path (`R4CL-dispositions.json` is lane-owned; the ledger flip
+   itself is the controller's scripted `apply-dispositions.py` run at
+   merge, per goal §0.7).
+7. **Register numbering race.** The tails checked per the WO: CBL-41 /
+   PAS-26 / ABA-36 / KRD-29 / CLG-28 (all verified in this worktree).
+   Same-stage sibling census lanes may propose CBL-42/KRD-30 in
+   parallel; the controller owns the final numbers.
+
+## 8. REGISTER PROPOSAL
+
+Verbatim, ready to paste (controller applies; numbering assumes
+same-stage siblings may race — drafted as **CBL-42** against the
+verified cabol tail CBL-41, and **KRD-30** against the verified karda
+tail KRD-29).
+
+---
+
+**CBL-42 — The total-count probes: `count-tx-inputs` /
+`count-tx-outputs` are the context-list length reads.** The CBL-31
+probe family extends with the two no-param spellings `CALL
+"count-tx-inputs" RETURNING WS-N.` and `CALL "count-tx-outputs"
+RETURNING WS-N.` — the exact element count of `txInfo.inputs` /
+`txInfo.outputs` (the list-length walk proper; elements are never
+inspected — a count is a length, not a validation). An empty side
+reads 0; a non-list field faults the script (fail-closed — never a
+zero count); the probes compose with CBL-32's guard law: compare a
+datum/redeemer-supplied index against the count BEFORE any
+`value-of-nth-*` read. DO (the exactly-one-total-output leg):
+
+```cobol
+               CALL "count-tx-outputs" RETURNING WS-OUTS.
+               IF WS-OUTS IS NOT EQUAL TO 1
+                  REJECT BECAUSE "expected exactly one total output"
+               END-IF.
+```
+
+DON'T: key the total counts (the at-script/address-keyed probes of
+CBL-31 own entry selection — the total counts own the SIDE); treat a
+count as a presence test for a specific entry (use the keyed counts);
+or read `value-of-nth-*` with a datum index unguarded against
+`count-tx-inputs`/`count-tx-outputs` (CBL-32).
+
+**KRD-30 — The list-length operator `count[...]` reads the length of
+a byte list; bare `count` stays a name.** DO: read the number of
+elements of a byte-list value — a datum's list-typed field
+(`n:count[datum`signers];` over a `T_list T_pub_key_hash` field) or
+the signatory view (`ns:count[tx`signatories];`) — and consume it in
+the usual integer comparisons/compositions. The length walk inspects
+no elements: `count` is a length, not a sum or a validation — the
+`+/-&/` reductions own vectors and unknown-width integer lists (the
+KRD-08 division of labor; `+/` over an unknown-width list UnIData-sums
+each element, `count[...]` reads nothing per element). An empty list
+counts 0; a non-list operand faults the CEK at the untag —
+fail-closed, never a zero count. Scalars, Booleans, membership
+vectors, and `tx[...]` views refuse located (`KARD-E2828` — a view is
+a read, never a traversal). The bracket application is the ONLY
+operator spelling: BARE `count` remains an ordinary name — the
+canonical threshold idiom `count:+/signed; enough:count>=datum`minNumSignatures`
+keeps its exact reading. DO (the declared-quorum guard, CU-061's
+`signers_nr >= threshold` shape):
+
+```
+n:count[datum`signers];
+require["no signers declared";n>0];
+require["quorum of declared signers";n>=datum`threshold];
+```
+
+DON'T: spell the operator bare (`count datum`signers` reads a NAME
+and refuses unknown-name); count a vector or a view (`count[signed]`,
+`count[tx[`validity;`from]]` refuse — reduce the vector, read the
+view); or substitute the membership sum for the length: signers
+`[a; a; dud]` count 3 while `+/((datum`signers) in tx`signatories)`
+counts 2 — a `>=3` quorum is TRUE under one and FALSE under the other
+on the same context (the value-pinned discriminator).
+
+---
+
+*Prepared by the R4CL lane worker; expect an independent GLM-5.3
+review per COMMON-LAWS.*
