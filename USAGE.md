@@ -1644,6 +1644,20 @@ live test log under `build/midnight-proof-adapter/`. Set
 This target tests the existing proof adapter; it does not extend its supported
 proof contract or establish network qualification.
 
+#### Focused Midnight map transcript tests
+
+Run the transcript-to-ledger binding checks and public builder-control tests
+without invoking the monolithic Midnight suite:
+
+```bash
+make test-midnight-map-transcripts
+```
+
+The target builds only `test_binding.exe` and `test_builder_controls.exe` with
+Dune `-j1`, then runs both through the isolated OCaml environment wrapper with
+the OUnit runner set to sequential. Build and test timeouts use
+`MIDNIGHT_BUILD_TIMEOUT_SECONDS` and `MIDNIGHT_TEST_TIMEOUT_SECONDS`.
+
 ### Compile + evaluate with pluc
 ```bash
 cabol run contract.cabol -- '(con data (Constr 0 []))'

@@ -441,6 +441,12 @@ endif
 test-midnight-proof-adapter: ## Build and run the locked Rust proof-adapter unit tests in its dedicated Nix shell
 	@timeout --kill-after=30s $(MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS) nix develop .\#midnight-proof-adapter -c bash scripts/midnight/test-proof-adapter.sh
 
+.PHONY: test-midnight-map-transcripts
+test-midnight-map-transcripts: ## Run focused Midnight map binding and builder-control tests sequentially
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/midnight_map_transcript/test_binding.exe test/midnight_map_transcript/test_builder_controls.exe
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) _build/default/test/midnight_map_transcript/test_binding.exe -runner sequential
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) _build/default/test/midnight_map_transcript/test_builder_controls.exe -runner sequential
+
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe
