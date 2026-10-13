@@ -1159,7 +1159,7 @@ def tracked_files():
 # Trees below examples/ that the family census does not own.  The idiomatic
 # corpus (examples/corpus-idiomatic, 620 translated sources added 2026-09-22
 # after the last census pin) is a separate artifact set with its own parse-state
-# ledgers and gates (see FAMILY-CONTRACT-COVERAGE.md, corpus note); it carries
+# ledgers and gates (corpus-idiomatic/cardano-2026-08-29/coverage.jsonl); it carries
 # no family policy, route profile or level, so it has no census row.
 CENSUS_EXCLUDED_TREES = ("examples/corpus-idiomatic/",)
 

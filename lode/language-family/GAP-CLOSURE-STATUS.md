@@ -219,9 +219,9 @@ committed, readiness final update.
 
 ## Coverage-report notes (moved 2026-10-13)
 
-These notes were appended by hand to the generated `FAMILY-CONTRACT-COVERAGE.md`, which `--check-generated` requires byte-equal to the generator output. They are moved here verbatim (heading level lowered).
+These notes were appended by hand to the generated `FAMILY-CONTRACT-COVERAGE.md`, which `--check-generated` requires byte-equal to the generator output. They are moved here verbatim.
 
-### Gap-closure note (2026-10-03, W1 stage)
+## Gap-closure note (2026-10-03, W1 stage)
 
 The gap-closure campaign superseded this file's I-3-style updates for its
 own scope (goal §0): capability coverage now derives from the gap census
@@ -234,7 +234,7 @@ fences, arithmetic follow in W2. The 770 corpus artifacts' parse states
 are unchanged (770/770 HOLD at the boundary — the new forms are
 additive-only; corpus re-expression is follow-on work).
 
-### Gap-closure W2 note (2026-10-04)
+## Gap-closure W2 note (2026-10-04)
 
 After W2: identity (own-script credential equality, role-token reads),
 output-datum/continuation reads, validity upper bounds with strict
@@ -244,7 +244,7 @@ sanctioned + implemented in the family languages (registers amended,
 unchanged (770/770 HOLD at the W2 boundary) — the new forms are
 additive-only; corpus re-expression is follow-on work with Q-R.
 
-### Gap-closure Q-R note (2026-10-04)
+## Gap-closure Q-R note (2026-10-04)
 
 After Q-R: the locked FC01 surface is accepted on the shipped base
 routes in all five languages (register rows CBL-33, KRD-22, CLG-21,
@@ -258,7 +258,7 @@ keep their recorded state with first-error classes
 (cabol `IS OMITTED`, adabasic initialized DIM) are recorded as such in
 their register rows.
 
-### Gap-closure W3 note (2026-10-05)
+## Gap-closure W3 note (2026-10-05)
 
 After W3: the rewarding purpose boundary is sanctioned + implemented in
 all five family languages (CBL-35, PAS-24, ABA-28, KRD-23, CLG-22) and
