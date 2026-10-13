@@ -1,0 +1,256 @@
+type command = Check | Compile
+
+type options = {
+  command : command;
+  source_path : string;
+  output_dir : string option;
+  common : Midnight_product_cli.common;
+}
+
+type parse_error = { message : string; json : bool }
+type parse_result = Parsed of options | Help of string | Error of parse_error
+
+let help = {|Midnight source commands:
+  cabol check SOURCE.cabol [--target MIDNIGHT-ZKIR-V1] [--json]
+  cabol compile SOURCE.cabol -o BUNDLE --profile PATH
+      [--network NAME] [--timeout SECONDS] [--target MIDNIGHT-ZKIR-V1] [--json]
+
+Only the MIDNIGHT-ZKIR-V1 target is accepted by this frontend.
+|}
+
+exception Invalid of string * bool
+
+let parse args =
+  let json_requested = ref false in
+  let bad message = raise (Invalid (message, !json_requested)) in
+  match args with
+  | ("check" | "compile" as command_name) :: rest ->
+      (try
+         let profile_path = ref None and network = ref None in
+         let timeout_seconds = ref None and json = ref false in
+         let target = ref None and output_dir = ref None in
+         let source_path = ref None and seen = Hashtbl.create 8 in
+         let once option =
+           if Hashtbl.mem seen option then bad ("Duplicate option " ^ option);
+           Hashtbl.add seen option ()
+         in
+         let value option = function
+           | value :: remaining
+             when value <> "" && not (String.starts_with ~prefix:"--" value) ->
+               value, remaining
+           | _ -> bad ("Missing value for " ^ option)
+         in
+         let set_text option target_ref remaining =
+           once option;
+           let value, remaining = value option remaining in
+           target_ref := Some value;
+           remaining
+         in
+         let rec collect = function
+           | [] -> ()
+           | ("--help" | "-h") :: _ -> raise Exit
+           | "--profile" :: remaining -> collect (set_text "--profile" profile_path remaining)
+           | "--network" :: remaining -> collect (set_text "--network" network remaining)
+           | "--target" :: remaining -> collect (set_text "--target" target remaining)
+           | "--timeout" :: remaining ->
+               once "--timeout";
+               let value, remaining = value "--timeout" remaining in
+               (match int_of_string_opt value with
+                | Some seconds when seconds > 0 && seconds <= 86400 ->
+                    timeout_seconds := Some seconds
+                | _ -> bad "--timeout requires a positive whole number at most 86400");
+               collect remaining
+           | "--json" :: remaining ->
+               once "--json";
+               json := true;
+               json_requested := true;
+               collect remaining
+           | "-o" :: remaining when command_name = "compile" ->
+               collect (set_text "-o" output_dir remaining)
+           | "-o" :: _ -> bad "-o is available only for compile"
+           | "--" :: _ -> bad "Literal trailing arguments are unsupported"
+           | value :: _ when String.starts_with ~prefix:"-" value ->
+               bad "Unknown option"
+           | value :: remaining ->
+               (match !source_path with
+                | None -> source_path := Some value; collect remaining
+                | Some _ -> bad "Extra positional input")
+         in
+         collect rest;
+         let target_ok = function
+           | None | Some "MIDNIGHT-ZKIR-V1" | Some "MidnightZkirV1" -> true
+           | Some _ -> false
+         in
+         if not (target_ok !target) then bad "Unsupported target";
+         let source_path = match !source_path with
+           | Some path when path <> "-" -> path
+           | Some _ -> bad "Standard input is unsupported"
+           | None -> bad "Missing source path" in
+         let command = if command_name = "check" then Check else Compile in
+         (match command, !output_dir with
+          | Check, None -> ()
+          | Check, Some _ -> bad "-o is available only for compile"
+          | Compile, Some _ -> ()
+          | Compile, None -> bad "compile requires -o BUNDLE");
+         Parsed {
+           command;
+           source_path;
+           output_dir = !output_dir;
+           common = {
+             Midnight_product_cli.profile_path = !profile_path;
+             network = !network;
+             state_directory = None;
+             witness_config_path = None;
+             timeout_seconds = !timeout_seconds;
+             json = !json;
+           };
+         }
+       with
+       | Invalid (message, json) -> Error { message; json }
+       | Exit -> Help help)
+  | _ -> Error { message = "Expected check or compile"; json = false }
+
+let read_source path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+    really_input_string channel (in_channel_length channel))
+
+let json_error ?diagnostics code message exit_code =
+  `Assoc [
+    "format", `String "cabol-midnight-product-result";
+    "version", `Int 1;
+    "ok", `Bool false;
+    "error", `Assoc [
+      "code", `String code;
+      "message", `String message;
+      "exitCode", `Int exit_code;
+    ];
+    "diagnostics", `List (Option.value diagnostics ~default:[]);
+  ]
+
+let diagnostic_json (diagnostic : Cabol_midnight.Checked_input.diagnostic) =
+  let span = diagnostic.span in
+  `Assoc [
+    "code", `String diagnostic.code;
+    "message", `String diagnostic.message;
+    "span", `Assoc [
+      "filename", `String span.filename;
+      "lineStart", `Int span.line_start;
+      "columnStart", `Int span.col_start;
+      "lineEnd", `Int span.line_end;
+      "columnEnd", `Int span.col_end;
+    ];
+  ]
+
+let report_diagnostics ~json diagnostics =
+  List.iter (fun diagnostic ->
+    let span = diagnostic.Cabol_midnight.Checked_input.span in
+    Printf.eprintf "%s:%d:%d: error: [%s] %s\n%!"
+      span.filename span.line_start span.col_start diagnostic.code diagnostic.message)
+    diagnostics;
+  if json then
+    Yojson.Safe.to_channel stdout
+      (json_error ~diagnostics:(List.map diagnostic_json diagnostics)
+         "MIDNIGHT-PRODUCT-INPUT" "Invalid source input" 2);
+  if json then output_char stdout '\n';
+  flush stdout;
+  2
+
+let report_product_error ~json error =
+  if json then
+    Yojson.Safe.to_channel stdout
+      (json_error error.Midnight_product_bridge.code error.message error.exit_code)
+  else
+    Printf.eprintf "error: [%s] %s\n%!" error.code error.message;
+  if json then output_char stdout '\n';
+  flush stdout;
+  error.exit_code
+
+let print_json value =
+  Yojson.Safe.to_channel stdout value;
+  output_char stdout '\n';
+  flush stdout
+
+let report_cli_error ~json message =
+  if json then
+    print_json
+      (json_error "MIDNIGHT-PRODUCT-INPUT" "Invalid command input" 2)
+  else Printf.eprintf "error: %s\n%!" message;
+  2
+
+let run ~check_source args =
+  match parse args with
+  | Help text -> print_string text; flush stdout; 0
+  | Error error -> report_cli_error ~json:error.json error.message
+  | Parsed options ->
+      let json = options.common.Midnight_product_cli.json in
+      let checked = try
+        let source = read_source options.source_path in
+        check_source ~filename:options.source_path ~source
+      with
+      | Sys_error _ | Unix.Unix_error _ ->
+          Error [ {
+            Cabol_midnight.Checked_input.code = "MIDNIGHT-SOURCE-READ";
+            message = "Could not read source file";
+            span = {
+              Cabol_midnight.Checked_input.filename = options.source_path;
+              line_start = 1; col_start = 1; line_end = 1; col_end = 1;
+            };
+          } ]
+      in
+      (match checked with
+       | Error diagnostics -> report_diagnostics ~json diagnostics
+       | Ok checked ->
+           let prepared = match Cabol_midnight.Product_service.prepare_checked checked with
+             | Ok prepared -> Ok prepared
+             | Error diagnostics -> Error diagnostics
+           in
+           (match prepared with
+            | Error diagnostics -> report_diagnostics ~json diagnostics
+            | Ok prepared ->
+                match options.command with
+                | Check ->
+                    let report = Cabol_midnight.Product_service.source_check_json prepared in
+                    if json then print_json report
+                    else Printf.printf "Check passed (source).\n%!";
+                    0
+                | Compile ->
+                    let selected = Midnight_product_config.load options.common in
+                    (match selected with
+                     | Error error -> report_product_error ~json error
+                     | Ok selected ->
+                         let toolchain = Midnight_product_config.toolchain selected in
+                         (match toolchain with
+                          | Error error -> report_product_error ~json error
+                          | Ok toolchain ->
+                              let source_digest = match Cabol_midnight.Direct_toolchain.file_sha256 options.source_path with
+                                | Ok digest -> Ok digest
+                                | Error _ -> Error (Midnight_product_bridge.error "INPUT")
+                              in
+                              (match source_digest with
+                               | Error error -> report_product_error ~json error
+                               | Ok source_digest ->
+                                   let output_dir = Option.get options.output_dir in
+                                   match Cabol_midnight.Product_service.compile
+                                     ?timeout_seconds:options.common.timeout_seconds
+                                     prepared ~toolchain ~source_digest ~output_dir () with
+                                   | Error _ ->
+                                       report_product_error ~json
+                                         (Midnight_product_bridge.error "ENVIRONMENT")
+                                   | Ok result ->
+                                       let descriptor = result.descriptor in
+                                       let report = `Assoc [
+                                         "format", `String "cabol-bundle-check";
+                                         "version", `Int 1;
+                                         "kind", `String "bundle";
+                                         "packageDigest", Yojson.Safe.Util.member "packageDigest" descriptor;
+                                         "compileSucceeded", `Bool result.compile_succeeded;
+                                         "artifactReady", `Bool result.artifact_ready;
+                                         "deploymentReady", `Bool result.deployment_ready;
+                                         "proofVerified", `String result.proof_verified;
+                                         "chainOutcome", `String "not-requested";
+                                         "circuits", Yojson.Safe.Util.member "circuits" descriptor;
+                                       ] in
+                                       if json then print_json report
+                                       else Printf.printf "Compiled bundle %s.\n%!" output_dir;
+                                       0)))))

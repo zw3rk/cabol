@@ -1,0 +1,4 @@
+(test
+ (name test_frontend_cli)
+ (modules test_frontend_cli)
+ (libraries cabol.midnight.frontend unix yojson str))
