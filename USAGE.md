@@ -1377,6 +1377,39 @@ does not apply. Register entry: CBL-75 in
 
 ## Subcommands
 
+### Native Midnight source frontends
+
+AdaBasic, PasCard, Karda and CardaLog accept the shared Boolean state-transition
+subset through their ordinary source commands. Each source declares the
+Midnight ZKIR v1 target, a Boolean public ledger, a Boolean public argument, a
+unit entry and one write after successful validation. The canonical examples
+are [AdaBasic](test/midnight_family/fixtures/boolean_transition.abas),
+[PasCard](test/midnight_family/fixtures/boolean_transition.pascard),
+[Karda](test/midnight_family/fixtures/boolean_transition.karda) and
+[CardaLog](test/midnight_family/fixtures/boolean_transition.clog); the
+[language-specific syntax and boundaries](lode/MIDNIGHT_NEXT.md#f0-agree-the-smallest-public-language-contract)
+show how each keeps its own source idiom.
+
+Use `check SOURCE --json` to validate a source file and `compile SOURCE` to
+write a profile-bound bundle through the shared checked-input service. The
+frontends do not emit compact compiler output. For example:
+
+```bash
+cardalog check test/midnight_family/fixtures/boolean_transition.clog --json
+cardalog compile test/midnight_family/fixtures/boolean_transition.clog \
+  -o build/cardalog-transition --profile profile.json --timeout 300 --json
+cabol check build/cardalog-transition --prove scenarios.json \
+  --profile profile.json
+```
+
+`adabasic`, `pascard` and `karda` use the same `check` and `compile` options
+with their corresponding fixture. `make test-midnight-family-ocaml` runs the
+focused offline frontend and CLI checks; it does not run a proof. This admitted
+slice does not claim privacy features, maps, arrays or advanced relations.
+The pinned profile still identifies the deployed proof-server 8.0.3 line; the
+locally built upstream 8.1.0 server is a source-revision compatibility probe,
+not qualification of that deployed service.
+
 ### Midnight product commands
 
 These commands use a source with `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`.
