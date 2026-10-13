@@ -277,19 +277,31 @@ let pad_bytes_right ~width raw =
 (* Resolve a wire constantValue string against its compact type. *)
 let resolve_wire_constant ~typ const_text =
   let trimmed = String.trim const_text in
-  match parse_decimal trimmed with
-  | Some decimal -> (
+  match trimmed with
+  | "true" | "false" -> (
       match typ with
-      | Some t when String.length t >= 4 && String.sub t 0 4 = "Uint" ->
-          Ok (VUint decimal)
+      | Some "Boolean" -> Ok (VBool (String.equal trimmed "true"))
       | _ -> error ("constant-type-mismatch", trimmed))
-  | None -> (
-      match parse_pad trimmed with
-      | Some (width, raw) -> (
-          match pad_bytes_right ~width raw with
-          | Some bytes -> Ok (VBytes (hex_of_bytes bytes))
-          | None -> error ("constant-pad-overflow", trimmed))
-      | None -> error ("constant-unparseable", trimmed))
+  | _ -> (
+      match parse_decimal trimmed with
+      | Some decimal -> (
+          match typ with
+          | Some t when String.length t >= 4 && String.sub t 0 4 = "Uint" ->
+              Ok (VUint decimal)
+          | _ -> error ("constant-type-mismatch", trimmed))
+      | None -> (
+          match parse_pad trimmed with
+          | Some (width, raw) -> (
+              match typ with
+              | Some t
+                when String.length t >= 7
+                     && String.sub t 0 6 = "Bytes<"
+                     && t.[String.length t - 1] = '>' -> (
+                  match pad_bytes_right ~width raw with
+                  | Some bytes -> Ok (VBytes (hex_of_bytes bytes))
+                  | None -> error ("constant-pad-overflow", trimmed))
+              | _ -> error ("constant-type-mismatch", trimmed))
+          | None -> error ("constant-unparseable", trimmed)))
 
 (* ---------- descriptors ---------- *)
 
