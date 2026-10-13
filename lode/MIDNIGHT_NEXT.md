@@ -278,22 +278,18 @@ package-validation path.
 
 ### F0 Agree the smallest public language contract
 
-The first contract is a Boolean ledger transition. `accepting` starts false;
-`proposed` is the public Boolean argument. The entry rejects when the stored
-value already equals `proposed`; otherwise it explicitly writes `proposed` to
-the one public cell and returns unit. Thus false initially rejects, true changes
-the state, a repeated true rejects, and false changes it back. No signer,
-purpose, callback, witness, disclosure, map, or numeric behavior is implied.
+The first contract has one public Boolean ledger cell, `accepting`, initialized
+false, and one public Boolean argument, `proposed`. It rejects when both values
+are equal; otherwise it explicitly writes `proposed` to `accepting` and returns
+unit. In `(state, proposed)` order, the truth table is: `(false,false)`
+rejects, `(false,true)` writes true, `(true,true)` rejects, and `(true,false)`
+writes false. This is the behavior of this contract, not a universal admission
+rule for every Boolean program. No signer,
+Cardano purpose, callback, witness, private value, or map is part of this slice.
 
-The CABOL reference below uses the current Midnight source forms already present
-in `disclosed_scalar_ledger_write.cabol` and `privacy_bulletin_board.cabol`.
-Its Boolean value is represented as a `PIC 9` restricted by condition names to
-0/1, because the currently checked source has no Boolean PIC. The source-level
-`EXIT-CIRCUIT` is the existing unit-returning form. `WITH DISCLOSURE` is
-retained because it is the current explicit persistent-write form; whether the
-single Boolean is an ordinary public ledger value remains subject to current
-admission and serialization behavior, and this example is a design reference,
-not a claim that this exact checked behavior has already been qualified.
+CABOL already has the required current forms: `PIC BOOLEAN VALUE FALSE`,
+`PIC BOOLEAN` linkage arguments, equality control, explicit persistent `MOVE`,
+and `EXIT-CIRCUIT` for unit return. This reference needs no new CABOL syntax:
 
 ```cabol
 IDENTIFICATION DIVISION.
@@ -305,22 +301,14 @@ CONFIGURATION SECTION.
 
 DATA DIVISION.
 LEDGER-STORAGE SECTION.
-01  ACCEPTING PIC 9 VALUE 0.
-    88  ACCEPTING-FALSE VALUE 0.
-    88  ACCEPTING-TRUE  VALUE 1.
+01  ACCEPTING PIC BOOLEAN VALUE FALSE.
 
 LINKAGE SECTION.
 01  RUN-INPUTS.
-    05 PROPOSED PIC 9.
-        88 PROPOSED-FALSE VALUE 0.
-        88 PROPOSED-TRUE  VALUE 1.
+    05 PROPOSED PIC BOOLEAN.
 
 PROCEDURE DIVISION.
 ENTRY-POINT TRANSITION USING PROPOSED.
-    IF PROPOSED NOT EQUAL 0 AND PROPOSED NOT EQUAL 1
-        REJECT-TRANSACTION BECAUSE "PROPOSED MUST BE BOOLEAN"
-            CODE "BOOL-001"
-    END-IF.
     IF ACCEPTING EQUAL PROPOSED
         REJECT-TRANSACTION BECAUSE "STATE IS UNCHANGED"
             CODE "BOOL-UNCHANGED"
@@ -331,132 +319,162 @@ ENTRY-POINT TRANSITION USING PROPOSED.
 END CONTRACT BOOLEAN-LEDGER-TRANSITION.
 ```
 
-For the other frontends, the following are **proposed source designs**, not
-current accepted syntax or shipped target support. Each keeps its language's
-existing declaration, control-flow, and logic idiom; the `MIDNIGHT` target,
-`LEDGER`, `ENTRY`, and `WRITE` forms below require explicit language-contract
-agreement and parser/checker work. In every version the entry result is unit,
-the write is explicit, and only the named Boolean ledger cell is mutable.
+`WITH DISCLOSURE` is CABOL's current spelling for publishing a ledger write.
+It describes the public state effect here; this example has no private witness
+or private-to-public disclosure flow. The input and cell are statically Boolean,
+so no 0/1 encoding guard is needed. The reference uses the existing Midnight
+target and entry spellings already present in shipped CABOL fixtures; establish
+this exact state transition through the public CABOL route before claiming it
+qualified.
 
-AdaBasic proposal (BASIC declarations and statement order):
+The other four examples are explicitly **future syntax proposals**. They are
+not accepted today and require separate user agreement before frontend changes.
+Their outer structures follow each language's locked contract idiom: AdaBasic's
+`CONTRACT`/`TARGET`/`VALIDATOR`; PasCard's `program`/`params`/`begin`/`end.`;
+Karda's q-style named bindings, lambda, module call and explicit export; and
+CardaLog's Prolog module/directives, uppercase variables and clauses. Only the
+Midnight target, public ledger declaration, write effect, and unit-returning
+entry behavior are new.
+
+AdaBasic proposal. `IF` has both arms and `END IF`, as required by the current
+AdaBasic control-flow form; the target, ledger, argument and return declarations
+are proposed extensions:
 
 ```text
-PROGRAM BooleanLedgerTransition
-TARGET MIDNIGHT-ZKIR-V1
-LEDGER accepting : BOOLEAN = FALSE
-ENTRY Transition(proposed : BOOLEAN) : UNIT
-  IF accepting = proposed THEN
-    REJECT "STATE IS UNCHANGED"
-  END IF
-  WRITE accepting := proposed
-  RETURN
-END ENTRY
-END PROGRAM
+CONTRACT BooleanLedgerTransition
+TARGET MidnightZkirV1
+LEDGER Accepting AS BOOLEAN INITIAL FALSE
+VALIDATOR Transition
+    ARGUMENT Proposed AS BOOLEAN
+    IF Accepting = Proposed THEN
+        REJECT "STATE IS UNCHANGED"
+    ELSE
+        WRITE Accepting := Proposed
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT
 ```
 
-PasCard proposal (Pascal typed declarations and `begin`/`end` block):
+PasCard proposal. The program's `params` is the named entry's public argument;
+the entry result and public effect are new Midnight forms inside the Pascal
+program shell:
 
 ```text
 program BooleanLedgerTransition;
 target MidnightZkirV1;
-ledger
-  accepting: Boolean := False;
-entry Transition(proposed: Boolean): Unit;
+ledger accepting: Boolean := False;
+params proposed: Boolean;
 begin
-  if accepting = proposed then
-    reject 'STATE IS UNCHANGED';
-  write accepting := proposed;
-  return;
-end;
+  require(accepting <> proposed);
+  MidnightV1.write(accepting, proposed);
+  return unit
 end.
 ```
 
-Karda proposal (functional array-language value flow; one scalar state is not
-an array and no array operation is introduced):
+Karda proposal. The policy remains a q lambda and returns a typed write action;
+the Midnight entry combinator consumes that action once and returns the
+contract's unit result. There is no Haskell-style `do` block or unit literal in
+the Karda policy:
 
 ```text
-program BooleanLedgerTransition
-(target = MIDNIGHT-ZKIR-V1)
-ledger accepting : Bool = false
-entry transition(proposed : Bool) : Unit = do
-  require (accepting != proposed) else reject "STATE IS UNCHANGED"
-  write accepting = proposed
-  unit
+imports:`MidnightV1;
+
+transitionLogic:{[current;proposed]
+  require["STATE IS UNCHANGED";current!=proposed];
+  MidnightV1.write[`accepting;proposed]
+ };
+
+transition:MidnightV1.booleanTransition[
+  `accepting;0b;transitionLogic
+ ];
+MidnightV1.export[`transition;transition];
 ```
 
-CardaLog proposal (finite fact derivation with an explicit, uniquely determined
-effect; relation iteration does not select write order):
+`MidnightV1.write` and `booleanTransition` are proposed typed adapter calls.
+The adapter maps the Boolean write action to the contract's unit result, while
+Karda continues to use its own scalar and array types.
+
+CardaLog proposal. The two clauses encode exactly the two changed-value cases.
+Same-value transitions have no matching clause and reject through the entry
+adapter. Predicate, argument type/mode and determinism declarations follow the
+sanctioned CardaLog directive style; the target, ledger, input, write and entry
+declarations are new. The module/export, `use_module`, uppercase variables and
+period-terminated Horn clauses follow the locked CardaLog form. There is no
+negation-as-failure or unbound lowercase atom:
 
 ```text
-% mode: finite
-% target: MIDNIGHT-ZKIR-V1
-ledger accepting : Bool = false
-input proposed : Bool
-entry transition : Unit
-  unchanged :- ledger(accepting, proposed).
-  reject "STATE IS UNCHANGED" :- unchanged.
-  next_accepting(proposed) :- not unchanged.
-  write accepting from next_accepting.
-  return unit.
+:- module(boolean_ledger_transition, [transition/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- predicate(transition/1).
+:- argument(transition/1, 1, boolean, in).
+:- determinism(transition/1, semidet).
+:- new_ledger(accepting, boolean, false).
+:- input(transition/1, proposed, boolean).
+:- write(transition/1, accepting, proposed/1).
+:- entry(transition/1, unit).
+
+transition(true) :-
+    ledger(accepting, false),
+    write_ledger(accepting, true).
+transition(false) :-
+    ledger(accepting, true),
+    write_ledger(accepting, false).
 ```
 
-The chosen design makes target and ledger storage explicit in source, gives the
-entry a typed public argument and unit result, and spells the persistent effect
-as `WRITE`. This keeps target mismatch detectable before compilation and makes
-state mutation visible in review. The cost is a small new surface in each
-frontend, especially CardaLog where effects must remain declarative and unique.
-An alternative CLI-only target avoids source grammar changes but cannot express
-or review ledger layout with the contract; an implicit “last assignment writes”
-rule hides effects and is not proposed. Keep each language's own capitalization,
-terminators, block form and typing rules when settling exact spellings.
+`target/1`, `new_ledger/3`, `input/3`, `write/3`, `entry/2`, `ledger/2`, and
+`write_ledger/2` name the proposed effect declarations and primitives; their
+spellings and relation shapes need user agreement. The two branch outcomes do
+not depend on clause enumeration order, and the single effect directive admits
+one write per successful entry.
 
-Rejection controls for the agreed contract are shared across frontends: missing
-ledger initializer, integer instead of Boolean argument, a second write, target
-mismatch, and writing `proposed` without first rejecting equality. These are
-semantic controls, not proposed parser spellings. Representative source-level
-negative cases (the syntax around the bad declaration/effect is intentionally
-shown using each proposal's notation):
+The tradeoff is deliberate: source target selection and state effects become
+reviewable in each frontend, at the cost of a small additive syntax surface.
+A CLI-only target would leave ledger layout and the entry effect hidden from the
+source contract. An implicit “last assignment writes” rule would hide mutation
+and is not proposed. The source target and CLI-selected target must agree before
+the compiler chooses an elaboration path. A Midnight selection must happen
+before Cardano-specific context/CPS elaboration; existing Cardano source,
+purpose rules, and acceptance behavior remain unchanged. Cardano transaction
+signatories do not become Midnight authorization checks.
 
-```text
-AdaBasic: LEDGER accepting : INTEGER = 0       # reject: wrong cell type
-PasCard:  entry Transition(proposed: Integer)   # reject: wrong argument type
-Karda:    write accepting = proposed            # reject if equality guard absent
-CardaLog: next_accepting(false). next_accepting(true). # reject: ambiguous effect
-```
-
-The examples specify the intended contract, not a new shared surface. Each
-frontend must first resolve and type-check its own syntax and establish one
-unambiguous Boolean effect. Reject a missing cell, duplicate cell/effect,
-non-Boolean initializer or argument, undeclared reference, same-value write,
-unsupported target, target disagreement, witness/private value, callback, or
-implicit return. For CardaLog, reject a non-finite/ambiguous derivation or
-multiple `next_accepting` values. Signatories remain transaction facts in the
-Cardano languages and do not become Midnight authorization checks.
+Semantic controls for this contract are: reject the same-value pairs in the
+truth table; reject an integer argument or initializer; reject a second write;
+reject a missing or duplicate cell; and reject a source/CLI target mismatch.
+These check the agreed contract's behavior. The shared admission layer checks
+types, resolved declarations, target capability and effect shape; it must not
+require a same-value guard from every Boolean program or recognize only this
+contract template.
 
 Proposed minimal frontend-neutral checked input (names illustrative):
 
 ```ocaml
 type declaration_id = { frontend : string; ordinal : int }
-type value_type = Bool
-type storage = Public_ledger | Public_argument | Local
+type value_type = Boolean | Unit
+type constant = Boolean_constant of bool
+type storage_class = Public_ledger | Public_argument | Local
 
 type source_span = { file : string; start_offset : int; end_offset : int }
 type declaration = {
-  id : declaration_id; name : string; ty : value_type; storage : storage;
+  id : declaration_id; name : string; value_type : value_type;
+  storage : storage_class;
   initializer : constant option; span : source_span;
 }
 type expression =
-  | Boolean of bool * source_span
+  | Boolean_literal of bool * source_span
   | Reference of declaration_id * source_span
   | Equal of expression * expression * source_span
 
 type effect =
-  | Require of expression * string * source_span
-  | Write_public of { target : declaration_id; value : expression;
-                      span : source_span }
+  | Require of { condition : expression; span : source_span }
+  | Reject_if of { condition : expression; message : string; span : source_span }
+  | Write_public of {
+      target : declaration_id; value : expression; span : source_span;
+    }
 type entry = {
   id : declaration_id; arguments : declaration_id list;
-  effects : effect list; result : Unit; span : source_span;
+  effects : effect list; result_type : value_type; span : source_span;
 }
 type contract = {
   target : Midnight_zkir_v1; declarations : declaration list;
@@ -464,33 +482,38 @@ type contract = {
 }
 ```
 
-The actual representation should avoid duplicating identifiers already owned by
-a frontend, but must retain stable resolved declaration references, value type,
-storage class, entry argument order, explicit unit result, ordered effects and
-each original source span. Admission rejects any unrecognized node and checks
-initializer/type agreement, unique IDs/names, argument membership and order,
-public-ledger-only write targets, Boolean expression types, the same-value guard,
-one write to the declared cell, and target capability before artifact work. A
-single shared compatibility adapter privately translates this checked value to
-the current `Midnight_ir` and validates its output; frontends must not build
-CABOL AST nodes or `source`/`compact` expression strings. The reusable product
-service then calls the existing `Direct_lifecycle.compile` path. This boundary
-is deliberately scalar and typed; it is not a universal cross-chain IR, and
-must not route Cardano compilation through Midnight.
+The boundary retains stable resolved declaration IDs, source names, types,
+storage classes, argument order, ordered effects, result type and original
+source spans. Admission rejects unknown nodes; mismatched initializer/type;
+duplicate or unresolved declarations; wrong argument type/order; writes to
+anything except the declared public ledger Boolean; multiple writes outside
+the first-slice contract; or a non-unit result. It does not infer authorization,
+privacy, callback, or hidden-write semantics. The contract's `Reject_if` guard
+is checked as part of the Boolean transition's actual behavior, not as a global
+Boolean type law.
 
-Migration order: establish CABOL's existing-syntax Boolean reference through
-the public check/compile/runtime route; prove the checked-input adapter retains
-its located provenance and effects; then agree each new public spelling before
-implementing that frontend. Do not force current CABOL bulletin-board,
-wide-scalar, or map contracts through this initial subset: retain their existing
-checked path until the input is expanded to model those capabilities. The same
-principle preserves each family's current accepted Cardano behavior.
+A single shared compatibility adapter privately translates this checked input
+to today's `Midnight_ir` and validates the translation. Frontends must not
+construct CABOL AST nodes or `source`/`compact` expression strings. The
+reusable service then calls the existing `Direct_lifecycle.compile` path. This
+is a narrow typed frontend boundary, not a universal cross-chain IR; existing
+CABOL bulletin-board, wider scalar and map contracts retain their current
+checked routes until this input models those features.
 
-Witnesses and disclosure are a later, separate F4 design. That milestone must
-name local witness storage, public/private value flow, explicit disclosure and
-its public effect, and prove that witnesses stay out of artifacts and logs.
-Maps are another later slice gated by N1–N4. Neither capability is implied by
-this Boolean proposal.
+Migration order: establish the CABOL reference through public check, compile
+and runtime; prove source locations and ordered effects survive the checked
+adapter; then take the proposed language forms through contract review and get
+user agreement before implementing them. AdaBasic and PasCard retain their
+current Cardano shells and typed checks. Karda retains its q-shaped expression
+and array idioms. CardaLog retains finite, deterministic Horn planning and
+rejects ambiguous effects. No new route may turn a checked-only source into a
+shipped runtime claim.
+
+Witness storage, private dataflow and disclosure of private values are later,
+separate F4 work. That milestone must define its own syntax and privacy rules,
+reuse the established witness/hash runtime, and prove private values stay out of
+public artifacts and logs. Native maps are a separate increment gated by N1–N4.
+Neither capability is implied by this Boolean proposal.
 
 ### F1 Introduce the checked boundary through CABOL
 
