@@ -57,3 +57,14 @@
 ## R4-P2 R4P2C provenance
 
 - 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("withdraw_script_hash relocated to WS placeholder VALUE SPACES (CBL-30(...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+
+
+## R4-P3 R4P3 provenance
+
+- 2026-10-13 (lane R4P3, branch family/r4p3-res01): docs-only posture record —
+  LIMITATIONS.md gained the "R4-P3 CC-0238 posture" section (re-derivation
+  posture for this unit's CC-0238 higher-order-callback bullets: why no locked
+  surface carries the function-typed form, the closest sanctioned spelling per
+  language with register citations, the future-campaign unblocking condition).
+  No artifact, test, ledger, or register byte was touched by this lane.
+  This unit is one of the three karda recorded-gap rows in the class (with CU-085/CU-088): R4P3-dispositions.json carries the refreshed ledger note naming the callback blocker (controller applies the ledger flip).

@@ -93,3 +93,41 @@ Lane uncertainties for the reviewer: IdentityDatumV1 is referenced, not authored
 - Not machine-checked: no cardalog check/parse/compile was run (forbidden by this lane's ask); locked forms are accepted-pending-route per A6 (HARNESS.md baseline 2026-09-22).
 
 Lane uncertainties for the reviewer: No compiler/parser route was run: the ask forbids builds/parsers (controller verifies), and per the style guide the locked surface fails today's check route anyway, so the artifact is accepted-pending-route (A6). Tag numbering assumes Aiken constructor tags follow declaration order (standard Aiken encoding; consistent with every prior cardalog unit from this repo family, e.g. CU-007/CU-017). The locked just(...) head is taken to require the present, well-formed spent datum, matching the source's expect InlineDatum/IdentityDatum decodes (CU-037 accepted precedent); the guide does not spell out whether it also distinguishes inline vs by-hash datums. identity_datum_v1's exact list typing for delegates is a controller-owned product-library concern (schema modules are not yet resolvable products at the base commit, CLG-15).
+
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - pascard #9: has_delegate helper using list.any unmapped: no function declarations (PAS-15(7)).
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - pascard — flat legs in the PAS-17 shell (guard comparisons; no function declarations, PAS-15(7)); the callback's per-case policy restates flat or drops disclosed (PAS-19 posture rungs).
+
+Single-bullet unit. The adabasic/karda cells' has_delegate bullets block on iteration/counting (their own classes), not the function form — mesh edge disclosed in the lane report.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

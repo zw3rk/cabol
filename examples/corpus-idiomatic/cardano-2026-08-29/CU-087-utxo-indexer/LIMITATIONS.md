@@ -105,3 +105,49 @@ Lane uncertainties for the reviewer: Posture: the bare-accept boundary shell fol
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): a LIBRARY-ONLY module (the spending validators it serves live in consumer scripts; its helpers take caller callbacks and fold walks — the higher-order-callbacks class): KRD-03/KRD-05 give no endpoint to register. Unblocks at a queued controller decision (a sanctioned library-module form) plus higher-order callback support — the (b) callback posture stays with the R4-P3 posture lane. R4-P2 parameterization finding: the census bullet's parameters spending_script_hash and stake_script_hash are identity-valued script hashes — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the five indices/position counter arrive as lambda binders (the recorded CU-084 amounts deviation), not declared script parameters, so the KRD-29 channel has no consuming entry here.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - cabol #1,#4: validation_logic (caller-supplied fn) not rendered (CBL-25); one_to_one_with_redeemer helper not rendered.
+  - pascard #1,#2: helper functions cannot ship as callables (PAS-15(1)); validation_logic and the coercer/extractor callbacks undeclarable (PAS-15(7)).
+  - adabasic #3: functions and higher-order callbacks are gaps (ABA-20).
+  - karda #6: function-valued parameters outside the locked set.
+  - cardalog #4,#8: higher-order callbacks, no Horn spelling (CLG-15); parameter list names the coercer and validation_logic.
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - cabol — inline the callee body as named paragraphs under PERFORM (passes nothing, CBL-25) plus CALL builtin probes for the intrinsic parts (LD-C4 catalogue); what cannot inline records the gap (CBL-26, citing CBL-25).
+  - pascard — flat legs in the PAS-17 shell (guard comparisons; no function declarations, PAS-15(7)); the callback's per-case policy restates flat or drops disclosed (PAS-19 posture rungs).
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22).
+  - karda — the KRD-08 fused reductions — a callback-driven fold re-derives as fused `+/`/`&/` reductions over an explicit vector (q lambdas as local binders only, KRD-15); where the walked collection itself needs an unsanctioned TxInfo view, the leg stays contract comments (KRD-17 posture ladder).
+  - cardalog — clause-based helpers — one ground clause per case under the export_validator/1 entry (CLG-03/CLG-08/CLG-09); no meta-call, no closure forms (CLG-15).
+
+The karda row's ledger note is refreshed via R4P3-dispositions.json (controller applies). The unit's karda fold-walk bullet (list_extra.foldl4) blocks on iteration/control flow (its own census class); the KRD-08 fused-reduction spelling is the re-derivation route once the walked collection is available.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

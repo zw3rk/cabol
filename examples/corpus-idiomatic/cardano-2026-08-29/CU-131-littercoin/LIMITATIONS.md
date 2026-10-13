@@ -84,3 +84,41 @@ Lane uncertainties for the reviewer: Posture follows the CU-207/CU-210 precedent
 - Policy hashes are plain string facts (no policy-hash constructor; pkh/1 would mistype them, CU-210 ruling) with no call sites; merchant token name is redeemer-carried, no literal fabricated.
 
 Lane uncertainties for the reviewer: Helios enum tag order (AddAda=0, Mint=1, Burn=2) rests on the campaign's recorded compiler finding (CU-210 header: @helios-lang/compiler 0.17.0-74 EnumStatement.js findEnumMember) plus this repo's own @hyperionbt/helios 0.12.12 lockfile read this session; I did not execute the compiler, and the work order forbids executing corpus code. Helios Bool::trace print-only semantics and truncated integer division likewise cite CU-210's findings, not a fresh run. Whether clauseless-carrier declarations and the datum-module import pass today's pre-lock check route is untested by design: locked-form artifacts are accepted-pending-route (A6) and the controller owns route verification.
+
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - adabasic #6: get_ratio datum method dropped: user-defined functions unattested (ABA-20).
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22).
+
+Single-bullet unit; the pascard/karda cells' get_ratio bullets block on arithmetic (PAS-15(11)) and division spelling — their own classes.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

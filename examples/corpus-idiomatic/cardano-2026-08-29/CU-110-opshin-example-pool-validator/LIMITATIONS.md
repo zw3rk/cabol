@@ -90,3 +90,41 @@ Lane uncertainties for the reviewer: Provenance verified: shasum -a 256 on the l
 - No check route run by this lane (instructions forbid builds/parsers); artifact is accepted-pending-route per A6 (the locked fixture itself fails today's check route; HARNESS.md baseline 2026-09-22); the controller verifies.
 
 Lane uncertainties for the reviewer: opshin declares the redeemer a plain int; the facts carry the source constants 0/1/2 verbatim. If a reviewer reads opshin's compiled int redeemer as constructor-indexed data, the pre-lock tx_redeemer_constr/1 narrowing would become spellable - but no selected_* relation is defined under the reject-all posture, so the posture is unchanged. resolve_datum_unsafe (:68-71) also resolves datum hashes from other inputs, a shape the locked just(...) head cannot capture; moot here since no clause exists - the header's datum contract is prose, not a claimed head pattern. fee_den=1000 (:36) lives only in the header census because no arithmetic is written. Sibling lanes (.abas/.pascard, same unit) rendered the purpose gate and redeemer case dispatch as their expressible subset; cardalog's locked surface attests no redeemer narrowing, so per-language postures legitimately differ.
+
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - cabol #10: get_diff/check_swap have no parameterized subroutines (CBL-25); get_diff inlined twice, check_split as named paragraphs.
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - cabol — inline the callee body as named paragraphs under PERFORM (passes nothing, CBL-25) plus CALL builtin probes for the intrinsic parts (LD-C4 catalogue); what cannot inline records the gap (CBL-26, citing CBL-25).
+
+Single-bullet unit; the sibling-language bullets for the same helpers block on arithmetic/operator gaps (their own classes).
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

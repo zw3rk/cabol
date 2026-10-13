@@ -109,3 +109,43 @@ Lane uncertainties for the reviewer: The Scalus prelude's isEntirelyAfter/isEnti
 - Parse gate not run per lane constraints (ask forbids running parsers/compilers) - controller verifies
 
 Lane uncertainties for the reviewer: Provenance verified: I ran shasum -a 256 on the local source; it printed exactly 1f4d9ab4...a7322. The parse gate (dune exec pascard -- parse) was NOT run - the ask forbids running parsers/compilers; controller verifies. Senior-review open questions: (1) the Timeout OR-signature leg keeps the player1 arm and drops player2-solo (CU-208 one-arm idiom) rather than CU-017's both-signers idiom - reasoning (empty-hash sentinel would vacuously kill the unjoined full-refund arm) is in the header for review to adjudicate; (2) net relation per branch stated in header: Join strictly stronger (liveness loss), AnnounceWinner strictly weaker, Timeout neither weaker nor stronger, whole spend entry neither weaker nor stronger. A parallel CardaLog lane wrote a .clog sibling in the unit dir; I did not touch it.
+
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - adabasic #11: betTokenName/totalPaidTo helpers have no surface counterpart (functions unattested).
+  - pascard #27: helpers unrendered — no function declarations (PAS-15(7)).
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22).
+  - pascard — flat legs in the PAS-17 shell (guard comparisons; no function declarations, PAS-15(7)); the callback's per-case policy restates flat or drops disclosed (PAS-19 posture rungs).
+
+Single-bullet user-defined-subroutine unit: two source helpers cannot ship as functions; their policy effect is covered by the recorded weakness entries.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

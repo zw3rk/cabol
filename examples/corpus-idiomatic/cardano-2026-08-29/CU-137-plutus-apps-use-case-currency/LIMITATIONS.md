@@ -69,3 +69,41 @@ Lane uncertainties for the reviewer: Route check NOT run: the ask prohibits runn
 - Accepted-pending-route per A6: today's check route rejects the locked fixture surface itself (HARNESS.md baseline 2026-09-22); the controller verifies the route.
 
 Lane uncertainties for the reviewer: The functor spelling minting_script/1 is inferred from the authority's V3 wire fact (MintingScript = Constr 0 [CurrencySymbol]) and sibling dispositions, not attested on the locked surface — the artifact deliberately never writes it in code. currencyValue's empty-map edge (fold of [] = zero value, i.e. minted must equal zero) is subsumed under the same inexpressible C0 leg; no separate disposition taken. Module/entry names follow the CU-104/CU-108 sibling convention and CLG-02/CLG-14; entry selection is independent of the atom. Check route NOT run: the ask prohibits running parsers/compilers (controller verifies) — checks run here were shasum -a 256 (exact match to 8583f217…3d28) and grep-based structural checks (token order, comment discipline, directive set).
+
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - pascard #7: mkCurrency/currencyValue helpers: no function declarations (PAS-15(7)).
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - pascard — flat legs in the PAS-17 shell (guard comparisons; no function declarations, PAS-15(7)); the callback's per-case policy restates flat or drops disclosed (PAS-19 posture rungs).
+
+Single-bullet unit; the helpers fold into the recorded C0 gap with the AssocMap amounts.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.
