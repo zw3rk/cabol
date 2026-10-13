@@ -91,8 +91,19 @@ let source_factory =
 (* ------------------------------------------------------------------ *)
 (* Sidecar hex values, each self-checked against the real decoder.      *)
 
-let hex_owner_k1 = "486f776e65722d6b31" (* B "owner-k1" *)
-let hex_owner_k2 = "486f776e65722d6b32" (* B "owner-k2" *)
+(* Owner keys are 28-byte PaymentKeyHash values (ruling of 2026-10-13:
+   a PaymentKeyHash parameter takes exactly 28 bytes). *)
+let key_k1 = "owner-k1" ^ String.make 20 '.'
+let key_k2 = "owner-k2" ^ String.make 20 '.'
+
+let hex_of_string str =
+  String.concat ""
+    (List.init (String.length str) (fun i ->
+         Printf.sprintf "%02x" (Char.code str.[i])))
+
+let cbor_bytes28 str = "581c" ^ hex_of_string str
+let hex_owner_k1 = cbor_bytes28 key_k1 (* B 28 bytes *)
+let hex_owner_k2 = cbor_bytes28 key_k2
 let hex_floor_1000 = "1903e8" (* I 1000 *)
 let hex_floor_9000 = "192328" (* I 9000 *)
 
@@ -207,15 +218,15 @@ let test_applied_instance_owner_sidecar_changes_the_verdict _ =
   (* Deployment A (Owner = owner-k1): the owner's signature accepts, an
      intruder's rejects — same artifact, only the transaction varies. *)
   assert_bool "A: owner-k1 signs at 2000 → accept"
-    (accepted deployment_a (eval_ctx ~signer:"owner-k1" ~validity_lower:2000));
+    (accepted deployment_a (eval_ctx ~signer:key_k1 ~validity_lower:2000));
   assert_bool "A: intruder at 2000 → reject"
     (not (accepted deployment_a (eval_ctx ~signer:"intruder" ~validity_lower:2000)));
   (* Deployment B (Owner = owner-k2) REVERSES both verdicts at the SAME
      transactions: the sidecar value is the instance's constant. *)
   assert_bool "B: owner-k1 signs at 2000 → reject"
-    (not (accepted deployment_b (eval_ctx ~signer:"owner-k1" ~validity_lower:2000)));
+    (not (accepted deployment_b (eval_ctx ~signer:key_k1 ~validity_lower:2000)));
   assert_bool "B: owner-k2 signs at 9500 → accept"
-    (accepted deployment_b (eval_ctx ~signer:"owner-k2" ~validity_lower:9500))
+    (accepted deployment_b (eval_ctx ~signer:key_k2 ~validity_lower:9500))
 
 let test_applied_instance_floor_sidecar_changes_the_verdict _ =
   let deployment_early = deploy [ ("Owner", hex_owner_k1); ("Floor", hex_floor_1000) ] in
@@ -224,12 +235,12 @@ let test_applied_instance_floor_sidecar_changes_the_verdict _ =
      (lower 2000) clears Floor=1000 but not Floor=9000 — the deadline
      parameter rides the sidecar, not the source, not the transaction. *)
   assert_bool "Floor=1000, lower 2000 → accept"
-    (accepted deployment_early (eval_ctx ~signer:"owner-k1" ~validity_lower:2000));
+    (accepted deployment_early (eval_ctx ~signer:key_k1 ~validity_lower:2000));
   assert_bool "Floor=9000, lower 2000 → reject"
     (not
-       (accepted deployment_late (eval_ctx ~signer:"owner-k1" ~validity_lower:2000)));
+       (accepted deployment_late (eval_ctx ~signer:key_k1 ~validity_lower:2000)));
   assert_bool "Floor=9000, lower 9500 → accept"
-    (accepted deployment_late (eval_ctx ~signer:"owner-k1" ~validity_lower:9500))
+    (accepted deployment_late (eval_ctx ~signer:key_k1 ~validity_lower:9500))
 
 (* 2. The applied instance is the deployable artifact. *)
 
@@ -303,7 +314,7 @@ let test_audit_form_warns_and_stays_curried _ =
   assert_bool "audit form does not accept"
     (not
        (accepted artifacts
-          (eval_ctx ~signer:"owner-k1" ~validity_lower:2000)))
+          (eval_ctx ~signer:key_k1 ~validity_lower:2000)))
 
 (* 4. The sidecar laws surface as located BE-PARAM-* codes. *)
 
@@ -404,6 +415,136 @@ let test_backend_binder_law_refuses_wrong_name _ =
         (Printf.sprintf "route lowered the source instead (%d diagnostics)"
            (List.length outcome.Compile.diagnostics))
 
+(* 4b. Ruling of 2026-10-13: a sidecar value that does not fit the
+   declared PARAMETER type is BE-PARAM-TYPE, located in the sidecar, no
+   artifact. Fit rules: PaymentKeyHash is a byte string of exactly 28
+   bytes; PosixTime, Lovelace and Integer are integers; ByteString and
+   TxId are byte strings. *)
+
+(* Every supported PARAMETER type in one source; the extra parameters are
+   declared and bound but unused by the legs. *)
+let source_all_types =
+  "CONTRACT R4P1ATypes\n\
+   TARGET PlutusV3\n\
+   TYPE VestingParam AS RECORD\n\
+  \  Beneficiary AS PaymentKeyHash\n\
+  \  Deadline AS PosixTime\n\
+   END TYPE\n\
+   VALIDATOR Claim\n\
+  \  SPENDING CONTEXT Ctx\n\
+  \  PARAMETER Owner AS PaymentKeyHash\n\
+  \  PARAMETER Floor AS PosixTime\n\
+  \  PARAMETER Cash AS Lovelace\n\
+  \  PARAMETER Count AS Integer\n\
+  \  PARAMETER Blob AS ByteString\n\
+  \  PARAMETER Tx AS TxId\n\
+  \  WITH DATUM AS VestingParam\n\
+  \    REQUIRE TRANSACTION_SIGNED_BY(Owner)\n\
+  \    REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Floor)\n\
+  \    ACCEPT\n\
+  \  END WITH\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let hex_bytes3 = "43010203" (* B, 3 bytes *)
+let hex_bytes32 = "5820" ^ String.make 64 'a' (* B, 32 bytes *)
+
+let all_types_entries ?(owner = hex_owner_k1) ?(floor = hex_floor_1000)
+    ?(cash = hex_floor_1000) ?(count = hex_floor_1000) ?(blob = hex_bytes3)
+    ?(tx = hex_bytes32) () =
+  [ ("Owner", owner); ("Floor", floor); ("Cash", cash); ("Count", count);
+    ("Blob", blob); ("Tx", tx) ]
+
+(* Exactly one BE-PARAM-TYPE error, no artifact, located in the sidecar,
+   with this exact message. *)
+let assert_type_refusal ~message entries =
+  let path = temp_sidecar entries in
+  let outcome = compile_with (Some path) source_all_types in
+  assert_bool "no artifact" (outcome.Compile.artifacts = None);
+  match outcome.Compile.diagnostics with
+  | [ d ] ->
+      assert_equal ~msg:"code" "BE-PARAM-TYPE" d.Diagnostic.code
+        ~printer:(fun s -> s);
+      assert_equal ~msg:"message" message d.Diagnostic.message
+        ~printer:(fun s -> s);
+      (match d.Diagnostic.primary with
+       | Some loc ->
+           assert_equal ~msg:"located in the sidecar file" path
+             loc.Diagnostic.filename ~printer:(fun s -> s)
+       | None -> assert_failure "BE-PARAM-TYPE must be located")
+  | ds ->
+      assert_failure
+        (Printf.sprintf "expected one error, got %d: %s" (List.length ds)
+           (String.concat "; " (List.map Diagnostic.to_string ds)))
+
+let test_good_values_of_every_type_compile _ =
+  ignore
+    (artifacts_of
+       (compile_with
+          (Some (temp_sidecar (all_types_entries ())))
+          source_all_types))
+
+let test_param_type_pkh_wrong_length _ =
+  assert_type_refusal
+    ~message:
+      "parameter 'Owner' is declared PaymentKeyHash (28 bytes), but the \
+       sidecar value is a byte string of 3 bytes"
+    (all_types_entries ~owner:hex_bytes3 ())
+
+let test_param_type_pkh_not_bytes _ =
+  assert_type_refusal
+    ~message:
+      "parameter 'Owner' is declared PaymentKeyHash (28 bytes), but the \
+       sidecar value is an integer"
+    (all_types_entries ~owner:hex_floor_1000 ())
+
+let test_param_type_integer_like_given_bytes _ =
+  assert_type_refusal
+    ~message:
+      "parameter 'Floor' is declared PosixTime, but the sidecar value is a \
+       byte string"
+    (all_types_entries ~floor:hex_bytes3 ());
+  assert_type_refusal
+    ~message:
+      "parameter 'Cash' is declared Lovelace, but the sidecar value is a \
+       byte string"
+    (all_types_entries ~cash:hex_bytes3 ());
+  assert_type_refusal
+    ~message:
+      "parameter 'Count' is declared Integer, but the sidecar value is a \
+       byte string"
+    (all_types_entries ~count:hex_bytes3 ())
+
+let test_param_type_bytes_like_given_integer _ =
+  assert_type_refusal
+    ~message:
+      "parameter 'Blob' is declared ByteString, but the sidecar value is \
+       an integer"
+    (all_types_entries ~blob:hex_floor_1000 ());
+  assert_type_refusal
+    ~message:
+      "parameter 'Tx' is declared TxId, but the sidecar value is an integer"
+    (all_types_entries ~tx:hex_floor_1000 ())
+
+let test_param_type_other_data_kinds_described _ =
+  assert_type_refusal
+    ~message:
+      "parameter 'Floor' is declared PosixTime, but the sidecar value is a \
+       list"
+    (all_types_entries ~floor:"80" ());
+  assert_type_refusal
+    ~message:
+      "parameter 'Floor' is declared PosixTime, but the sidecar value is a \
+       map"
+    (all_types_entries ~floor:"a0" ())
+
+(* Name and arity errors come first: a misfit value never hides them. *)
+let test_param_name_error_before_type _ =
+  let path =
+    temp_sidecar [ ("Owne", hex_bytes3); ("Floor", hex_floor_1000) ]
+  in
+  assert_refusal ~code:"BE-PARAM-NAME" (compile_with (Some path) source)
+
 (* 5. Spelling refusals. *)
 
 let test_reserved_parameter_name_refused _ =
@@ -494,6 +635,20 @@ let suite =
          >:: test_factory_route_still_compiles_without_sidecar;
          "factory route refuses a sidecar (ABAS-PARAM-SIDECAR-SCOPE)"
          >:: test_factory_route_refuses_sidecar;
+       "every supported PARAMETER type accepts a fitting value"
+         >:: test_good_values_of_every_type_compile;
+       "PaymentKeyHash: a value of the wrong length is BE-PARAM-TYPE"
+         >:: test_param_type_pkh_wrong_length;
+       "PaymentKeyHash: a non-bytes value is BE-PARAM-TYPE"
+         >:: test_param_type_pkh_not_bytes;
+       "PosixTime/Lovelace/Integer: a bytes value is BE-PARAM-TYPE"
+         >:: test_param_type_integer_like_given_bytes;
+       "ByteString/TxId: an integer value is BE-PARAM-TYPE"
+         >:: test_param_type_bytes_like_given_integer;
+       "list and map values are described in the message"
+         >:: test_param_type_other_data_kinds_described;
+       "a name error is reported before a type error"
+         >:: test_param_name_error_before_type;
        ]
 
 let () = run_test_tt_main suite
