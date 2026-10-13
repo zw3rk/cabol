@@ -29,16 +29,25 @@
 > cardalog; byte operations in pascard, adabasic and cardalog; the callback
 > class (CC-0238); cardalog `compile` on locked modules (CLG-25). No coverage
 > row changed state in R4 (717 accepted / 53 recorded-gap).
-> Corpus closure so far: N-1 re-baselined 707 of 770 VERIFICATION.md blocks
+> Corpus closure: N-1 re-baselined 707 of 770 VERIFICATION.md blocks
 > (`f3af38a33`); H-3 normalized 210 artifacts in 67 units (`74abda132`);
-> header dates are not rewritten; 114 stale ledger digests refreshed. Base
-> failure record: 14 signatures. Merge gate: until `864d2141c` the test
-> step did not read the full test output (see the close report).
-> Remaining: PENDING(controller): Hydra `deposit.ak` unit CC-0125;
-> PENDING(controller): PAS-23 / CLG-20 renumbering and the CU-128 note
-> correction; PENDING(controller): landing of the two explicit-purpose
-> follow-up batches; PENDING(controller): final 770-row sweep, census re-run
-> and their numbers; PENDING(controller): final integration head.
+> header dates are not rewritten; 114 stale ledger digests refreshed. PAS-23
+> stays with lane I-P (D-P is PAS-30); CLG-20 stays with lane RL (I-L is
+> CLG-32, T-L is CLG-33); five other collisions are recorded, not renumbered.
+> CU-128 notes corrected. New unit CU-125 (Hydra `deposit.ak`): cabol,
+> cardalog and adabasic accepted; karda and pascard recorded-gap (the catalogue
+> row stays deferred-capability-gap-kzg-layer2). Ledger: 775 rows, 720
+> accepted, 55 recorded-gap. Final sweep 775 HOLD. Base failure record: 14
+> signatures. The two explicit-purpose follow-up batches landed (`13d63031e`):
+> a sidecar value that does not fit its parameter is a compile error
+> (`BE-PARAM-TYPE`) in AdaBasic, Karda and CardaLog. Gap census at close
+> 8,472 bullets (stage 0: 7,882); it rose, against the goal's expectation,
+> because it counts the size of the recorded notes. Merge gate: until
+> `864d2141c` the test step did not read the full test output (see the close
+> report).
+> Next: cost research plan `cost-autoresearch-2026-10-13/PLAN.md` (equalize
+> strictness first, one fee score, Blaster postponed). Open: the final full
+> forced test run and the integration head, both tracked in the close report.
 
 
 > **RESIDUAL-CLOSURE R4-P3 (2026-10-13, landed):** the CC-0238

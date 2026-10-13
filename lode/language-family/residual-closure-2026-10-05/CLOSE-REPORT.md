@@ -1,16 +1,14 @@
-# RESIDUAL-CLOSURE 2026-10-05 — close report (draft, pending items marked)
+# RESIDUAL-CLOSURE 2026-10-05 — close report (final run and head pending)
 
 Authority: `RESIDUAL-CLOSURE-2026-10-05.goal` §0. Campaign directory:
 `lode/language-family/residual-closure-2026-10-05/`. Period: 2026-10-05
-(goal) → 2026-10-13 (this draft). Predecessor close report:
+(goal) → 2026-10-13. Predecessor close report:
 `gap-closure-2026-10-03/CLOSE-REPORT.md`.
 
-PENDING(controller): head at close (the final integration head, after the
-corpus closure, the two explicit-purpose follow-up batches and the final
-gate).
+PENDING(controller): integration head at close
 
-A line that starts with `PENDING(controller):` marks a fact not yet known.
-The controller fills or removes each before the report is final.
+Two facts are still open: the head hash and the second full forced test run.
+Each is marked in this file.
 
 ## §0 verdict table (goal success definition, item by item)
 
@@ -20,13 +18,13 @@ The controller fills or removes each before the report is final.
 | 2 | The three lowering gates close | **MET** (one gate recorded, not shipped) | R2 (`5fde2b05d`). cabol `IS [NOT] OMITTED` shipped (`396da1499`). adabasic initialized `DIM` shipped (`422855a66`). cardalog `compile` on locked modules is **recorded with design** (`600a8bcfd`, register CLG-25): `CLOG-LOCKED-ROUTE` still refuses; the joint redesign is written down and not built. |
 | 3 | MINTING, CERTIFYING, VOTING, PROPOSING in every language | **MET** | R3 (`f30d2d7a3`). Minting wave `22291f28b`, governance wave `f30d2d7a3`. Karda: policy leg first (`c665e67e6`), then `mintingValidator` (`85c75fee8`). Postures that are not new surface: cabol governance purposes closed as shipped by evidence only, with no compiler change (XC report); cardalog gets checked-route relations and its `compile` stays `CLOG-LOCKED-ROUTE`. |
 | 4 | The census classes reach terminal states | **MET as ship-or-record** | Parameterization shipped in five languages (P0 to P2). Callbacks closed at recorded posture (P3, `e312a5250`). The six census-class lanes merged (`7c5ddcb9d`, `f38fb6570`, `91fecb22b`, `47440c66d`, `8a40d44ae`, `1f6910765`). Shipped: see the capability delta. Recorded, not shipped: positional I/O everywhere (no language sanctions a new form); map operations, reference inputs, list traversal and byte operations in the languages without a carrier. No census row changed state in R4: every R4 disposition was a note refresh. |
-| 5 | CC-0125 Hydra `deposit.ak` carve | **PENDING** | PENDING(controller): the unit CU-125 disposition (ledger row or recorded posture), its review dossier and commit. State at drafting: written, rejected in review, second round open. |
-| 6 | Corpus closure | **PARTIAL** | Done: H-3 (`74abda132`), N-1 with CU-045 and CU-057 (`f3af38a33`), digest refresh (`14841e8f9`). Pending: PAS-23 / CLG-20 renumbering and N-3 CU-128. PENDING(controller): the commits of the renumbering, the CU-128 note correction and CC-0125 (item 5). |
-| 7 | Protection law | **MET, one disclosed change** | The karda, pascard, adabasic and cardalog fixtures have their stage-0 sha256 (`fixture-pins-stage0.txt`; checked 2026-10-13). The cabol fixture changed: `612f1c1e0` (explicit-purpose track, user approval of 2026-10-12) added the purpose paragraph; the pin went from `e04afa5e…` to `8d249a7e…`. No campaign lane made that change. Every committed sweep shows only HOLD, so no recorded state got worse; the ledger holds 717 `accepted` today. |
-| 8 | No-regression sweep at every merge; 770-row sweep at close | **PENDING** (interim met) | Eleven committed sweep files, each 770 rows or one language's 154 rows, all HOLD (stage 0, R1 ×2, R2, R3 ×2, R4 P1, P2, three census re-bases). The per-merge sweep outputs of the other merges are not committed. PENDING(controller): the final 770-row sweep file and its result. |
-| 9 | Review law, registers at every stage exit, build and test gate, close report | **MET with deviations** | Every lane has a dossier under `lode/critical-review/residual-closure-<stage>/`. Deviations: (a) after the takeover, reviews were by gpt-6.1-sol through the codex CLI, not GLM-5.3 (user assignment); (b) the merge gate did not read the test output (process record). Registers were applied at every stage exit (R1 `9aed182ee`, R2 per merge, R3 `26804f6f8` and `9a1a4a52c`, R4 P1 `cf3946747`, P2 `47ab2c7a2`, census `3d3a9956e`). PENDING(controller): the final full gate result (item 8 and the full forced test run on the final head). This file is the close report. |
+| 5 | CC-0125 Hydra `deposit.ak` carve | **MET** (translated subset with recorded gaps) | Unit `CU-125-hydra-on-chain-scripts` (merge `c3b7b2c00`, ledger rows `b6ba44a38`). Author grok-4.7; reviewer gpt-6.1-sol in three rounds: REJECT with twelve required changes, REVISE with two wording corrections, ACCEPT (`lode/critical-review/residual-closure-rc/cc0125/`). States: cabol, cardalog and adabasic `accepted`; karda and pascard `recorded-gap` (no three-field deposit datum module, no input-value and redeemer-map views, no sorted commit hash). Recorded instead of shipped: CABOL Recover stays a stronger posture that never accepts; cardalog keeps a no-solution carrier for the missing part; adabasic is a reject posture (ABA-22). The whole CC-0125 catalogue row stays `deferred-capability-gap-kzg-layer2`; a cross-reference note is appended to its catalogue-map and dispositions rows. The ledger has 775 rows: 720 `accepted`, 55 `recorded-gap`, 155 units. |
+| 6 | Corpus closure | **MET** (with deviations) | H-3 (`74abda132`), N-1 with CU-045 and CU-057 (`f3af38a33`), digest refresh (`14841e8f9`). Renumbering and N-3: merge `2b411b91f` (branch commits `9ab1e111f`, `26b2508d8`, `aa9adf033`). PAS-23 stays with lane I-P; lane D-P is PAS-30. CLG-20 stays with lane RL; I-L is CLG-32 and T-L is CLG-33 (three entries, not two). 11 ledger notes changed CLG-20 to CLG-33. CU-128: the PasCard and CardaLog notes now say the validity window must end strictly before the license deadline. Review of the renumbering: one gpt-6.1-sol dossier (`residual-closure-rc/renumber/REVIEW.md`): Item A passes, Item B REVISE with one exact text, applied verbatim (`aa9adf033`) and checked by the controller; no second review round. Deviations: header dates not rewritten (no rule exists); the tool's counts (146 lane, 73 purpose) differ from the goal's (118, 76); five collisions are recorded by controller notes and not renumbered (CBL-31, ABA-25, KRD-20, PAS-22, KRD-21; `DEBT-RC-REGISTER-COLLISIONS`). |
+| 7 | Protection law | **MET, one disclosed change** | The karda, pascard, adabasic and cardalog fixtures have their stage-0 sha256 (`fixture-pins-stage0.txt`; checked 2026-10-13; 5 of 5 also match the pins in `lane-merge.sh` at close). The cabol fixture changed: `612f1c1e0` (explicit-purpose track, user approval of 2026-10-12) added the purpose paragraph; the pin went from `e04afa5e…` to `8d249a7e…`. No campaign lane made that change. Every committed sweep shows only HOLD, so no recorded state got worse; the ledger holds 720 `accepted` and 55 `recorded-gap` today (775 rows). |
+| 8 | No-regression sweep at every merge; 770-row sweep at close | **MET** | Eleven committed sweep files from stage 0 to the census re-bases, each 770 rows or one language's 154 rows, all HOLD. The per-merge sweep outputs of the other merges are not committed. Final sweep: `route_sweep.py` over all 775 rows at `b6ba44a38`: 775 HOLD, 0 IMPROVE, 0 REGRESS (155 per language); result file `sweep-final.jsonl` in this directory (the controller commits it; not present at the head this report was written on). The goal says 770 rows; the corpus has 775 since CU-125. |
+| 9 | Review law, registers at every stage exit, build and test gate, close report | **MET with deviations** | Every lane has a dossier under `lode/critical-review/residual-closure-<stage>/`. Deviations: (a) after the takeover, reviews were by gpt-6.1-sol through the codex CLI, not GLM-5.3 (user assignment); (b) the merge gate did not read the test output (process record). Registers were applied at every stage exit (R1 `9aed182ee`, R2 per merge, R3 `26804f6f8` and `9a1a4a52c`, R4 P1 `cf3946747`, P2 `47ab2c7a2`, census `3d3a9956e`). The one open item is the second full forced test run (process record). This file is the close report. |
 
-Sources disagree in four places that touch this table:
+Sources disagree in three places that touch this table:
 - The task statement names `5fde2d05d` as the R2 close. No such object
   exists. The R2 close commit is `5fde2b05d`.
 - Item 4 quotes class sizes from the goal (583, 194, 177, 145, 126, 101, 79,
@@ -34,9 +32,6 @@ Sources disagree in four places that touch this table:
   The next table lists both.
 - Item 7 says "five fixtures keep exact bytes". The cabol fixture changed
   at `612f1c1e0` (above).
-- `lode/DEBT.md` (`e61fa0ecc`) says PAS-23 and CLG-20 "were renumbered on
-  2026-10-13". On this branch the renumbering is not applied; the controller
-  reports it as done on a branch in review (item 6).
 
 ### Class sizes: goal, stage-0 census, lane count
 
@@ -128,22 +123,27 @@ succeed. Both predate the census lanes. Neither form occurs in the corpus.
 
 ## Gap census (recorded-limitation surface)
 
-`scripts/test/family/gap_census.py`, bullets over the 154 `LIMITATIONS.md`.
+`scripts/test/family/gap_census.py`, bullets over the `LIMITATIONS.md` of each unit (154 units at stage 0, 155 at close).
 
 | Point | Total | adabasic | cabol | cardalog | karda | pascard | Source |
 |-------|------:|---------:|------:|---------:|------:|--------:|--------|
 | stage 0 (2026-10-07) | 7,882 | 1,498 | 1,480 | 1,653 | 1,572 | 1,679 | `census-stage0.json` |
 | R1 exit (2026-10-07) | 7,972 | 1,499 | 1,480 | 1,653 | 1,661 | 1,679 | `census-r1-exit.json` |
 | census-wave dispatch (`e582c2e00`) | 8,122 | n/a | n/a | n/a | n/a | n/a | R4MO and R4CL reports |
-| close | PENDING(controller) | | | | | | final census re-run |
+| close (2026-10-13) | 8,472 | 1,508 | 1,500 | 1,854 | 1,877 | 1,733 | `census-final.json`, 155 units |
 
-The census rose by 90 at R1 exit (karda +89, adabasic +1): the sharpened
-recorded-gap notes add bullets. The goal expected a drop once re-expression
-landed. The counts above do not show a drop. The census counts recorded
-text, so notes that name a blocker more exactly also raise it. The 8,122
+The census did not drop. The goal (item 9) expected a drop once
+re-expression landed. It rose at every point: +90 at R1 exit (karda +89,
+adabasic +1), and at close 8,472 bullets in 155 units, 590 more than stage 0
+(7,882 in 154). Every language rose: adabasic +10, cabol +20, cardalog +201,
+karda +305, pascard +54. The controller reports that it rose in every class,
+most in reference-input access. The close numbers come from the controller;
+`census-final.json` is not present at the head this report was written on.
+Cause (the controller's reading, not tested here): the script counts every
+bullet under a unit's notes. That includes the census and posture record
+sections that the R4 lanes appended, and the new unit CU-125. The census
+therefore measures the size of the recorded notes, not capability. The 8,122
 figure comes from two lane reports; no JSON file holds it.
-PENDING(controller): the close census, the per-class comparison, and the
-reason for any drop or rise.
 
 ## Rulings and residuals open at close
 
@@ -199,15 +199,19 @@ findings of 2026-10-13", unless noted):
 - `reg-c07-lexer-columns:15` depends on a shared temp path.
 - A `uses`-only PasCard program without `plutus` and `params` gets
   `PASC-P5-E010` "expected params".
-- Registers PAS-26, ABA-35, KRD-29 and CLG-28 are described in the
-  controller notes as needing the sidecar type rule (`BE-PARAM-TYPE`) once
-  the second explicit-purpose batch lands. This repository does not state
-  it. PENDING(controller): confirm or drop.
-- PENDING(controller): the Hydra `deposit.ak` unit (item 5).
-- PENDING(controller): the PAS-23 and CLG-20 renumbering and the CU-128 note
-  correction (item 6), with the final count of renumbered citations.
-- PENDING(controller): landing of `integration/explicit-purpose-followup-20261013`
-  and `family/param-types-20261013`, and the effect on the register text above.
+
+After the campaign. The two explicit-purpose follow-up batches landed on the
+integration branch on 2026-10-13 with the user's word (register commit
+`13d63031e`). They bring the PasCard header-order and sidecar-type rulings
+and the sidecar value type rule `BE-PARAM-TYPE` (AdaBasic, Karda and
+CardaLog, through `Apply_params.check_types`): a sidecar value that does not
+fit its parameter is a compile error and makes no artifact. `13d63031e`
+amends KRD-29, PAS-26, ABA-35 and CLG-28 to say so; CABOL (CBL-41) needs no
+amendment. The next work is the cost research plan
+`lode/language-family/cost-autoresearch-2026-10-13/PLAN.md` (user rulings of
+2026-10-13, `1d59af588`): equalize strictness first, one fee score, byte pins
+re-baselined per batch, all five languages in scope, Blaster postponed. The
+backlog of the takeover is in `lode/DEBT.md`.
 
 ## Process record
 
@@ -292,6 +296,7 @@ The `pascard-pc03` pin had been stale since `7c5ddcb9d`; the record hid it,
 because the gate does not check a listed signature. The merge `43b329d4d`
 message reports a different run: `dune test -j 1`, 101 suites, 14 signatures.
 The 438-suite figure comes from the forced run.
+PENDING(controller): final full forced run on the head at close
 
 **Other incidents.**
 - R1: a merge drain raced a controller commit and made one accidental merge
@@ -318,7 +323,7 @@ The 438-suite figure comes from the forced run.
 | R4 P2 re-expression | 5 | 2026-10-13 | `47ab2c7a2` | `128c7c424`, `845e175f9`, `f4f0a0655`, `3e3aba408`, `4e2a84016` |
 | R4 P3 posture | 1 | 2026-10-13 | `e312a5250` | `8b9c5fddd` |
 | R4 census classes | 6 | 2026-10-13 (registers `3d3a9956e`) | `3d3a9956e` | `7c5ddcb9d`, `f38fb6570` (ZCode); `91fecb22b`, `47440c66d`, `8a40d44ae`, `1f6910765` (takeover) |
-| RC corpus closure | tools 2 | open | PENDING(controller): RC close commit | tools `d65e16ae4`, `ce7b594be`; apply `f3af38a33`, `74abda132`, `14841e8f9` |
-| Final gate | n/a | open | PENDING(controller): final gate commit | PENDING(controller): batches, sweep, census, head |
+| RC corpus closure | 2 tools, 1 unit | 2026-10-13 | `b6ba44a38` (last RC commit) | tools `d65e16ae4`, `ce7b594be`; apply `f3af38a33`, `74abda132`, `14841e8f9`; renumbering `2b411b91f`; CU-125 `c3b7b2c00` |
+| Final gate | n/a | open | PENDING(controller): integration head at close | batches `13d63031e`; sweep `sweep-final.jsonl` (775 HOLD); census `census-final.json` (8,472) |
 
 Lanes before RC: 12 + 3 + 10 + 18 = 43.
