@@ -45,6 +45,8 @@ let test_reference_and_typed_ids () =
     "the Midnight source selector missed the approved q metadata";
   assert_true (not (S.claims_source ~filename:"cardano.karda" ~source:"imports:`PlutusV3;"))
     "the Midnight selector claimed a Cardano source";
+  assert_true (S.claims_source ~filename:"incomplete.karda" ~source:"imports:`MidnightV1;")
+    "an explicit Midnight import without a valid entry fell through to Cardano";
   let invalid_initial = replace_once source "`accepting;0b;transitionLogic" "`accepting;7;transitionLogic" in
   assert_true (S.claims_source ~filename:"transition.karda" ~source:invalid_initial)
     "the selector let an invalid claimed initializer fall through to Cardano";

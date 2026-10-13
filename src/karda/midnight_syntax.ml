@@ -93,20 +93,9 @@ let claims_source ~filename:_ ~source =
     in
     scan tokens
   in
-  let has_transition_binding tokens =
-    let rec scan = function
-      | { Locked_lex.tok = Locked_lex.TIdent "booleanTransition"; _ }
-        :: { tok = Locked_lex.TLbrack; _ }
-        :: { tok = Locked_lex.TSym _; _ }
-        :: _ -> true
-      | _ :: rest -> scan rest
-      | [] -> false
-    in
-    scan tokens
-  in
   match Locked_lex.lex source with
   | Error _ -> false
-  | Ok tokens -> has_import tokens && has_transition_binding tokens
+  | Ok tokens -> has_import tokens
 
 let parse ~filename source =
   let failure span message =
