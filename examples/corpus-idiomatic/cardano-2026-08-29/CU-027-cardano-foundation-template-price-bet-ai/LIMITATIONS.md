@@ -86,3 +86,59 @@ Lane uncertainties for the reviewer: Lane id w5-cu-0027-karda follows the operat
 
 Lane uncertainties for the reviewer: 1) Timeout fence `From > Deadline` boundary semantics vs the source's raw `tx_lower > deadline`: closed finite and non-finite arms exact (Phase 8 fc01-cardalog: tx_validity_start/2 fails on infinite/malformed lower bounds = the source's non-Finite -> False arm); the open-finite arm is one tick wider at exactly the deadline (open L -> L+1, CLG-16) — disclosed in the artifact header and the entry above (round-1 review F-1 correction); residual: whether the product relation implements the authority's closed-t/open-t+1 rules exactly (both arms) is a controller post-lock verification matter (A6). 2) Timeout posture is rung (a) expressible-subset (the signer is the source leg's own payee, CU-041 clawback treatment), deliberately contrasted with Win's fail-closed (adversarial player, CU-008 Timeout posture); a reviewer preferring CU-008's stricter Timeout posture would flip one leg. 3) The `nothing` spelling for the player option is cited from CU-088's header record, not exercised in any clause. 4) Lane id w5-cu-027-cardalog follows the W4 spelling convention (w4-cu-0146-cardalog); no W5 cardalog artifact existed yet to copy. 5) No builds/parsers/compilers were run in-lane (work-order law); accepted-pending-route per A6 — the controller verifies the route.
 
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- pascard #8: - Win: oracle UTxO discovery among REFERENCE inputs by script payment credential == oracle_vkh (96-106) - no reference-input access; gap beyond the PAS-15 register
+- adabasic #1: - Reference-input enumeration, transaction-output/value inspection, address-to-key resolution, Option operations, and validity upper-bound views are unexpressible on the locked surface (ABA-08/13/20); the oracle read (oracle_datum.ak), both payout-routing legs, and Join's continuing-output/updated-datum discipline are recorded gaps.
+- karda #4: - Win price leg (reference-input find by oracle script-hash credential, inline OracleDatum decode, price-map key 0, price >= target_rate, price_bet.ak:96-112,130) inexpressible: no reference-input, credential, or output views (KRD-15(6)).
+- cardalog #2: - Win leg fail-closed (CLG-17 b, CU-008 Timeout posture): oracle reference-input selection by script-hash credential (96-108), oracle inline datum + nested PriceData/price-map extraction (109-112; oracle_datum.ak:10-17,32-41), price>=target (130), oracle validity at tx upper (124-127), payout>=pot to player (117-122), tx-upper<=deadline (133-136); expressible residue is the player signature alone, which would authorize an adversarial drain — win_tag(1) kept, no clause selects it.
+- cardalog #6: - No reference-input, output-enumeration, own-input-address, output-datum, value/lovelace-of, from_verification_key, or map-lookup relations attested (LD-D1; the CU-084/CU-088 sweep) — the oracle verdict path is fully gapped; oracle_datum.ak never imported (no clause consumes it).
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

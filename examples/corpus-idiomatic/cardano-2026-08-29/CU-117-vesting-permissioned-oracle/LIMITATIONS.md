@@ -65,3 +65,60 @@ Lane uncertainties for the reviewer: Syntax route not run: the lane ask forbids 
 - No source params exist in the source (datum-configured design); no key hashes invented — source/beneficiary/fee_address remain datum fields.
 
 Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running parsers/builds; the controller must run `dune exec pascard -- parse <artifact>`. The shell-2 + case-dispatch combination follows ten accepted W1 siblings (CU-030/031/037/038/039/040/021/022/204/207, grep-verified), but I could not execute the parse myself. ValuePaidToAtLeast's exact lowering (recipient matched by key hash vs full payment credential, amount = pure lovelace) was checked only by reading route-register usage (FC05:19, CU-005:57, src/pascard/parser.mly:2759), not by compiling; if it matches key-hash addresses only, a script-credential fee payout would reject where the source accepts. Header date 2026-09-22 taken from the ask (today is 2026-09-23). Lane id w1-cc-0117-pascard taken from the ask verbatim.
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- adabasic #2: - Oracle-condition leg (contract.py:82-91) inexpressible: reference-input access, resolved output datum, PublishParams decode, and strict info > limit comparison unexposed (ABA-20); covered by the same fail-closed REJECT.
+- cabol #2: - Claim oracle leg (reference input with NoScriptHash + inline PublishParams datum whose info > limit; contract.py:82-91) inexpressible for the same scan/union reasons — covered by the same fail-closed REJECT BECAUSE "FEE AND ORACLE CONDITION CANNOT BE VERIFIED"; source literals 'Fee address not found in outputs!', 'Fee too small!', 'Claim condition not met!' have no direct counterpart.
+- cabol #6: - Oracle PublishParams shape (contract.py:25-36) is documented in the banner only; reference inputs remain opaque FILLER (marked '> reference inputs (gap)').
+- cardalog #1: - Oracle-permission leg (contract.py:82-91) inexpressible - no reference-input relation, resolved-output datum access, or PublishParams decode on the surface; carried by clauseless oracle_info_exceeds(TxInfo, Limit) so the claim arm rejects all; net acceptance relation: strictly stronger than source (refund arm identical), matching the adabasic sibling and diverging from the pascard sibling's fail-open drop.
+- karda #4: - Oracle leg inexpressible (needs reference-inputs view, reference-script/output-datum inspection, second PublishParams datum decode; contract.py:82-91, 25-36): fail-closed; PublishParams has no locked-surface home.
+- pascard #1: - Oracle leg (contract.py:82-91) dropped: no reference-input/other-input access, no loops (PAS-15(6)), no Option/SomeOutputDatum (PAS-15(8)); PublishParams (25-36) undeclared.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

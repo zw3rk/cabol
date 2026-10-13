@@ -84,3 +84,62 @@ Lane uncertainties for the reviewer: License GPL-3.0 is recorded verbatim as the
 - Accepted-pending-route per A6: locked forms not checkable by today's pre-lock route; route not exercised in-lane (prohibited by the work order; controller verifies).
 
 Lane uncertainties for the reviewer: License recorded verbatim as GPL-3.0 per the work order's user-ruling promotion caveat; independently grounded: the pinned checkout's LICENSE file is GNU GPL v3, so the value matches upstream, but the promotion ruling is disclosed as instructed. Posture divergence inside the unit: the pascard sibling rendered the spending shell as a fail-open accept (weaker than source) under PAS law, while cardalog law CLG-17(b) with the CU-103/CU-110 whole-policy precedent directs reject-all (strictly stronger); both disclosed in the artifact header for controller reconciliation. The check route was NOT exercised in-lane (work order prohibits running the compiler); A6 accepted-pending-route applies and the controller verifies. Sibling-language artifacts appeared in the unit directory from concurrent lanes during this session; this lane wrote only the .clog.
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #3: - Config reference-input selection diverges: source selects by token presence, quantity 1 of (config policy, "CONFIG") (utils.ak:20); the probe selects the FIRST reference input at the config script address — identical only while the config UTxO is the sole reference input at that address.
+- cabol #8: - Net acceptance relation (CBL-28): weaker than the source on the disclosed fail-open legs; one strengthening direction (config first-match can reject where the source accepts, multiple reference inputs at the config address); the placeholder-unresolved deployment corner rejects everything; no signature, deadline, or amount policy added or dropped (source checks none — A2).
+- pascard #2: - get_config_datum reference-input scan for the CONFIG token + ConfigDatum decode (utils.ak:12-26) unexpressible: no reference-input access or token-quantity predicate (PAS-15(6)/(8)/(12)); account_script_credential therefore unnameable
+- adabasic #1: - Entire bank accounting policy inexpressible on the locked adabasic surface (no reference-input, input/output, value/mint, other-output-datum, or arithmetic constructs; ABA-08/ABA-13/ABA-20) - artifact is the spending shell plus one fail-closed REJECT; net relation strictly stronger (accepts nothing).
+- adabasic #2: - Validator parameter config_policy_id dropped, not datum-relocated: its only consumer is the inexpressible reference-input lookup; a datum field would be dead payload (ABA-24(3); CU-152 precedent).
+- adabasic #3: - No USES module / datum DIM: the source ignores its own datum (bank.ak:16) and ConfigDatum/AccountDatum sit on a reference input and other outputs this surface cannot reach - no stand-in datum module fabricated (ABA-03).
+- karda #2: - Reference-input ConfigDatum fetch incl. CONFIG-token quantity==1 find and inline-datum decode (bank.ak:23-24; utils.ak:12-26) unexpressed — no reference-input/datum views (KRD-15(6)).
+- cardalog #2: - Reference-input config scan + ConfigDatum inline decode (bank.ak:23-24, utils.ak:12-26) - no reference-input or output-datum relation on the surface.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.
