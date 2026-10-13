@@ -1657,3 +1657,39 @@ DO: bind an integer, for example `{"params":[{"name":"min_total","data":"1819"}]
 
 DON'T: bind a byte string, a list or a map:
 `[BE-PARAM-TYPE] parameter 'min_total' must be an integer (CardaLog reads every parameter as an integer), but the sidecar value is a byte string`.
+
+---
+
+cost research, strictness equalization (ruling 1 of 2026-10-13), lane family/eq-cardalog (2026-10-14), author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/eq-cardalog/REVIEW.md`: REVISE; `REVIEW-R2.md`: ACCEPT), merged; CLG-34 (the lane proposed the text without a number). The second sentence group (ownership of the record) is added from the review: the first round's check could be changed or switched off by another imported module. The reviewer ran the DO and the DON'T on the fixed compiler.
+
+### CLG-34 — The spending boundary validates the spent output reference
+
+A locked spending clause checks the spent output reference as the library
+record `tx_out_ref` (`src/cardalog/lib/cardano_plutus_v3.clog`): Plutus
+constructor 0 with two fields, bytes then integer. The check runs when the
+spending script info is decoded, also when the clause does not read the
+fields. A different constructor tag, a different field count, or a field
+of the wrong Data kind ends in the script error term. The byte length and
+the integer value are not part of the check: an empty transaction id and a
+negative index pass.
+
+The record and the kinds of its fields come from the schema that owns the
+matched library boundary. A scalar or a constructor with the same name in
+another imported module does not change the check and does not switch it
+off, in either import order. A program in which the ownership of the
+record cannot be resolved is refused at compile time with the located
+diagnostic `CLOG-E3103`; it never compiles to an unchecked boundary.
+
+Scope: the locked route (`spending_script(...)` heads lowered by
+`src/cardalog/locked_lower_common.ml`). The older canonical surface
+(`script(Ctx, spending(_Ref, just(D)))`, `residual_sc_narrowing`) does not
+share this lowering and has no such check; the FC00 to FC07 CardaLog ports
+are on that surface. A head that never decodes the spending script info is
+not checked.
+
+DO: `go(script_context(_Tx, _R, spending_script(_Ref, _D))).` accepts
+`Constr 0 [bytes, integer]`, including empty bytes with index -1.
+
+DON'T: expect `Constr 1 [tx id, index]`, `Constr 0 [tx id, index, extra]`,
+an integer in place of the record, an integer id or a bytes index to pass:
+each ends in the error term.
