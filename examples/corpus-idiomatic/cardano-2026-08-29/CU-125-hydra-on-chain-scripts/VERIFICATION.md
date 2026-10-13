@@ -19,6 +19,41 @@ Round-2 binaries, used for every command in the round-2 section:
 
 `pluc` is the evaluator on `PATH`. Captures are under `.../scratchpad/takeover/grok/cc0125/r2/`.
 
+## cabol
+
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.cabol | Contract: CU-125-HYDRA-ON-CHAIN-SCRIPTS | Author: RC-CC0125-CABOL
+
+## pascard
+
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 1
+- mechanical state: parse-rejected-route-prelock
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard:44:12: error: [PASC-P5-E010] expected a type name
+
+## adabasic
+
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: HydraOnChainScripts | target: PlutusV3 | validators: 1 | validator 1: Deposit (purpose: SPENDING, body items: 1)
+
+## karda
+
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- exit: 1
+- mechanical state: parse-rejected-route-prelock
+- diagnostic: karda vector: empty
+
+## cardalog
+
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: deposit/1 | clauses: 4
+
 ## Round 1 history (2026-10-13, `bin/*-8a40d44ae`)
 
 The five captures below are the text that was in this file before the rejection. They describe the round-1 bytes. They are not descriptions of the current Karda, PasCard, CABOL, or CardaLog files. The AdaBasic file is unchanged; its round-2 rerun is in the next section. The round-1 sentence that treated route exit 0 as the proposed ledger state "accepted" is withdrawn.
@@ -155,3 +190,7 @@ Reviewer stays `queued` on every row. Round-1 verdict remains REJECT by gpt-6.1-
 ## Ledger
 
 The proposal file is `.../scratchpad/takeover/grok/cc0125/CC-0125-ledger-proposal-r2.json`. It does not change the CC-0125 catalogue-map row or the dispositions row off `deferred-capability-gap-kzg-layer2`, and it does not add a `units.jsonl` row. `units.jsonl` has 171 rows, every disposition is `selected`, and `contract_id` is unique. Notes that say "split at wave selection" (for example CC-0019) stay inside that one selected row. There is no precedent here for a second unit under one contract_id, or for a deferred catalogue row with a selected child unit. The smallest addition the existing rows allow is a cross-reference in the CC-0125 notes plus the five coverage rows in the proposal.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda, pascard blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
