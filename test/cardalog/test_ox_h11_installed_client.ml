@@ -679,6 +679,11 @@ let approved_facade_epf1_aliases =
    pre-lane-48 baseline digest; do not replace the whole digest. *)
 let approved_facade_lane48_purpose_shape_gate_alias =
   "module Purpose_shape_gate = Cabol_cardalog__Purpose_shape_gate\n"
+(* F2/F3 approved native-family additions contribute these exact generated
+   public facade aliases. *)
+let approved_facade_midnight_aliases =
+  [ "module Midnight_check = Cabol_cardalog__Midnight_check\n";
+    "module Midnight_syntax = Cabol_cardalog__Midnight_syntax\n" ]
 
 let remove_private_wrapper_alias text =
   let stripped_private =
@@ -710,6 +715,15 @@ let remove_private_wrapper_alias text =
           ~needle text)
       stripped_qr approved_facade_epf1_aliases
   in
+  let stripped =
+    List.fold_left
+      (fun text needle ->
+        remove_once
+          ~lost_message:
+            "generated facade lost an approved Midnight frontend alias"
+          ~needle text)
+      stripped approved_facade_midnight_aliases
+  in
   assert_bool
     "facade gained Constr_redeemer_head lines beyond the approved R-L alias"
     (not (contains_text ~needle:"Constr_redeemer_head" stripped));
@@ -734,6 +748,13 @@ let remove_private_wrapper_alias text =
   assert_bool
     "facade gained Purpose_shape_gate lines beyond the approved lane-48 alias"
     (not (contains_text ~needle:"Purpose_shape_gate" stripped));
+  List.iter
+    (fun name ->
+      assert_bool
+        (Printf.sprintf "facade gained %s lines beyond the approved Midnight alias"
+           name)
+        (not (contains_text ~needle:name stripped)))
+    [ "Midnight_check"; "Midnight_syntax" ];
   stripped
 
 let inferred_interface source_filename =
