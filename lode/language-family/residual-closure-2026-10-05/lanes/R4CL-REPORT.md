@@ -145,7 +145,7 @@ Sub-form decomposition behind the ship-or-record decisions:
 |---|---|
 | spelling | `count[datum`signers]`, `count[tx`signatories]` — q's count in its BRACKET application; the operand parses at expression level inside the brackets. BARE `count` is a plain name (binder head AND name read: `count:+/signed; enough:count>=datum`threshold` keeps its exact parse shape); `count[` was the user-lambda-call refusal before this lane — strictly additive |
 | operand law | `TBytesList` (a datum's `T_list T_bytes/T_pub_key_hash/T_script_hash/T_string` field, `tx`signatories`) or `TUnknown` (an unchecked datum field); result `Integer` |
-| refusals (located) | any other operand type: `KARD-E2828` at the `count` span — "count[...] reads the length of a byte list (a datum's list-typed field, tx`signatories); this operand is <type> — a count is a length, not a sum or a validation (KRD-08; the +/- reductions own vectors and unknown-width integer lists)" (pinned for Integer field, PosixTime view, Boolean, membership vector) |
+| refusals (located) | any other operand type: `KARD-E2828` at the `count` span — "count[...] reads the length of a byte list (a datum's list-typed field, tx`signatories); this operand is <type> — a count is a length, not a sum or a validation (KRD-08; the +/- reductions own vectors) [round-1 text said "and unknown-width integer lists"; SUPERSEDED, see Fix round 2: that path does not compile]" (pinned for Integer field, PosixTime view, Boolean, membership vector) |
 | lowering | `emit_as_list` repr consult (the signatories view arrives the UNTAGGED list — RList; a datum list field untags ONCE here — RData), then a `fix` fold accumulator +1 per element; elements never read; the increment binds INSIDE the walker body (a let from outside the fix lambda is a free variable after CPS optimization — the value test caught exactly that shape during development) |
 | empty list | counts 0 (the `>0` guard fires) |
 | non-list runtime value | faults the untag — fail-closed, never a zero count |
@@ -347,10 +347,13 @@ Constr field list, the signatory view
 (`ns:count[tx`signatories];`), or an unchecked datum field — and
 consume it in the usual integer comparisons/compositions. The length
 walk inspects no elements: `count` is a length, not a sum or a
-validation — the `+/-&/` reductions own vectors and unknown-width
-integer lists (the KRD-08 division of labor; `+/` over an
-unknown-width list UnIData-sums each element, `count[...]` reads
-nothing per element). An empty list counts 0; a non-list operand
+validation — the `+/-&/` reductions own Boolean membership vectors
+(the KRD-08 division of labor, e.g. `signed:(datum`signers) in
+tx`signatories; c:+/signed;`), while `count[...]` reads nothing per
+element. Do NOT offer `+/` or `&/` over an unchecked datum list as a
+working form: the checker accepts it but it does not compile at this
+head (`KARD-E2801 ... [BE-CPS-WF] Free variable in CPS (compiler bug):
+lk_red_head_NN`; see Fix round 2). An empty list counts 0; a non-list operand
 faults the CEK at the untag — fail-closed, never a zero count.
 Scalars, Booleans, membership vectors, and `tx[...]` views refuse
 located (`KARD-E2905`: "`count` counts a data list (a signatory
@@ -539,3 +542,51 @@ round-1 gate results in this report stand unchanged because no
 non-documentation file changed. The untracked re-base sweep artifact
 `sweep-r4-r4cl-rebase-merge.jsonl` is left as found (outside this
 round's report-only scope).
+
+## Fix round 2 (2026-10-13)
+
+Round-2 review (`lode/critical-review/residual-closure-r4/r4cl/REVIEW-R2.md`,
+new finding, MEDIUM): the verbatim-ready §8 KRD-30 text said the
+reductions own "unknown-width integer lists" and that `+/` over such a
+list UnIData-sums each element. That path does not compile at this
+head. The reviewer's three points of fix round 1 are resolved. Report-only;
+no source, test, register or ledger change; no build.
+
+Changed lines: §8 KRD-30 (lines ~349-355) now says the reductions own
+Boolean membership vectors, keeps "count[...] reads nothing per element",
+and tells the register NOT to offer a reduction over an unchecked datum
+list as a working form (with the diagnostic). The round-1 phrase quoted
+in the §3 refusal-message table (line 148, pre-rebase narrative that
+quoted a retired E2828 message) is marked SUPERSEDED in place. Other
+occurrences searched (`UnIData`, `unknown-width`, `unknown`,
+`TUnknown`, `reduction`, `+/`): lines 47 and 54 mention `+/` only over
+membership vectors (true); lines 51, 147, 347, 416 and the §re-base
+and fix-round-1 text concern `count` over TUnknown, which does
+compile (`count[datum`data]` checks green per the review); no other
+statement of the unknown-list-sum claim exists.
+
+Probes (`karda check`, `_build/default/src/karda/karda_main.exe`),
+reviewer files under `scratchpad/takeover/codex/r4cl-probes/`. All three
+exit 1 with identical output:
+
+```
+CPS optimizations: 7 substitutions
+KARD-E2801 line 3, column 1-line 3, column 11: error: [BE-CPS-WF] Free variable in CPS (compiler bug): lk_red_head_68
+note: CPS well-formedness failed after optimize; this is a frontend/compiler bug, not a user program error.
+```
+
+- `probe-unchecked-sum.karda`: `s:+/datum`data;` (StakeDatumV1.StakeDatum)
+- `probe-unchecked-all.karda`: `a:&/datum`data;`
+- `probe-bound-unchecked-sum.karda`: `xs:datum`data; s:+/xs;`
+
+Boolean membership vectors still work (MultisigDatumV1 template,
+`signed:(datum`signers) in tx`signatories;`; scratchpad
+`takeover/r4cl/`): `c:+/signed;` and `enough:&/signed` shapes each
+print `ok: ...` and `CPS optimizations: 9 substitutions`, exit 0.
+
+The compiler defect itself is NOT fixed by this lane. It predates the
+lane (the reduction walker in `src/karda/locked_emit.ml` ~680-696
+allocates `lk_red_head` and uses it in the UnIData step without ever
+binding it with HeadList; the checker accepts `TUnknown` at
+`locked_check.ml:396-397`). It is handed to the controller as a separate
+defect: reductions over a TUnknown list.
