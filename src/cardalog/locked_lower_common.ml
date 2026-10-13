@@ -196,6 +196,107 @@ let unify_var scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bou
 
 let hex_to_bytes = Locked_core.hex_to_bytes
 
+(* Plutus Data tags in [PChooseData] branch order. *)
+let data_tag_constr = 0
+let data_tag_int = 3
+let data_tag_bytes = 4
+
+type scalar_kind = Sk_bytes | Sk_int
+
+let scalar_kind_of_field (env : Locked_schema.env) (typ : Locked_schema.styp) =
+  match typ with
+  | Locked_schema.SInteger -> Some Sk_int
+  | Locked_schema.SString -> Some Sk_bytes
+  | Locked_schema.SNamed name -> (
+      match Locked_schema.find_scalar env name with
+      | Some Locked_schema.Scalar_bytes -> Some Sk_bytes
+      | Some Locked_schema.Scalar_integer -> Some Sk_int
+      | None -> None)
+  | Locked_schema.SApp _ | Locked_schema.SVar _ -> None
+
+let constructors_of_type (env : Locked_schema.env) type_head =
+  List.concat_map
+    (fun (file : Locked_schema.schema_file) ->
+      List.filter
+        (fun (decl : Locked_schema.constructor_decl) ->
+          String.equal decl.type_head type_head)
+        file.constructors)
+    env.modules
+
+(* A script-info field whose library type is one constructor of scalar
+   fields. Today that is [tx_out_ref]: Constr [tag] with one bytes field
+   and one integer field. The datum option and the other purpose payloads
+   are not records of scalars, so they stay on their own decode. *)
+let script_info_scalar_record (env : Locked_schema.env) ~type_head field_ty =
+  if not (String.equal type_head "script_info") then None
+  else
+    match field_ty with
+    | Locked_schema.SNamed name -> (
+        match constructors_of_type env name with
+        | [ decl ] ->
+            let kinds = List.map (scalar_kind_of_field env) decl.field_types in
+            if List.for_all Option.is_some kinds then
+              Some (decl.index, List.map Option.get kinds)
+            else None
+        | _ -> None)
+    | _ -> None
+
+(* Require Data tag [want] by [PChooseData]. A different kind runs the
+   mode's reject; [unConstrData] is not asked to fault. *)
+let expect_data_tag scope (span : Builder.span) mode scrutinee want k =
+  let fail = fail_term mode span in
+  with_prim scope span C.PChooseData
+    [
+      scrutinee;
+      Builder.int span 0;
+      Builder.int span 1;
+      Builder.int span 2;
+      Builder.int span 3;
+      Builder.int span 4;
+      Builder.int span 5;
+    ]
+    (fun tag ->
+      with_prim scope span C.PEq [ tag; Builder.int span want ] (fun ok ->
+          let* yes = k () in
+          Ok (Builder.if_ span ok yes fail)))
+
+(* [Constr tag] with one field per [kinds], each field the named Data
+   kind. Short and long field lists reject before a head projection.
+   The byte length and the integer's sign are not checked. *)
+let expect_scalar_record scope (span : Builder.span) mode ~scrutinee ~tag ~kinds k =
+  let fail = fail_term mode span in
+  let kind_tag = function Sk_bytes -> data_tag_bytes | Sk_int -> data_tag_int in
+  let rec check_kinds terms kinds_left =
+    match (terms, kinds_left) with
+    | [], [] -> k ()
+    | term :: rest, kind :: kinds_rest ->
+        expect_data_tag scope span mode term (kind_tag kind) (fun () ->
+            check_kinds rest kinds_rest)
+    | _ -> failwith "cardalog: scalar-record field count drifted"
+  in
+  let rec take n current acc =
+    with_prim scope span C.PNullList [ current ] (fun is_null ->
+        if n = 0 then
+          let* yes = check_kinds (List.rev acc) kinds in
+          Ok (Builder.if_ span is_null yes fail)
+        else
+          let* longer =
+            with_prim scope span C.PHeadList [ current ] (fun head ->
+                with_prim scope span C.PTailList [ current ] (fun tail ->
+                    take (n - 1) tail (head :: acc)))
+          in
+          Ok (Builder.if_ span is_null fail longer))
+  in
+  expect_data_tag scope span mode scrutinee data_tag_constr (fun () ->
+      with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+          with_prim scope span C.PFstPair [ pair ] (fun found ->
+              with_prim scope span C.PEq [ found; Builder.int span tag ] (fun tag_ok ->
+                  let* yes =
+                    with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                        take (List.length kinds) fields [])
+                  in
+                  Ok (Builder.if_ span tag_ok yes fail)))))
+
 let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
@@ -210,17 +311,39 @@ let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee boun
       let loc = loc_of_span span in
       decode_to scope loc rep scrutinee (fun value ->
           unify_var scope ~mode loc span bound name rep value k)
-  | T.P_constr { index; fields; span; _ } ->
+  | T.P_constr { ctor; index; type_head; fields; span } ->
       let loc = loc_of_span span in
+      let declared =
+        match Locked_schema.find_constructor scope.env ctor (List.length fields) with
+        | Some decl -> decl.Locked_schema.field_types
+        | None -> []
+      in
       decode_constr scope ~mode loc ~scrutinee ~index ~arity:(List.length fields)
         (fun field_terms ->
-          let rec nest bound = function
+          let rec nest bound pairs types =
+            match pairs with
             | [] -> k bound
             | (field, field_term) :: rest ->
-                lower_pattern scope ~mode field ~scrutinee:field_term bound
-                  (fun bound' -> nest bound' rest)
+                let field_ty, types_rest =
+                  match types with ty :: more -> (Some ty, more) | [] -> (None, [])
+                in
+                let continue bound' = nest bound' rest types_rest in
+                let lower () =
+                  lower_pattern scope ~mode field ~scrutinee:field_term bound continue
+                in
+                match
+                  match field_ty with
+                  | None -> None
+                  | Some ty -> script_info_scalar_record scope.env ~type_head ty
+                with
+                | None -> lower ()
+                | Some (record_tag, record_kinds) ->
+                    (* The spending reference is checked from its declared
+                       record even when the pattern ignores the field. *)
+                    expect_scalar_record scope loc mode ~scrutinee:field_term
+                      ~tag:record_tag ~kinds:record_kinds lower
           in
-          nest bound (List.combine fields field_terms))
+          nest bound (List.combine fields field_terms) declared)
   | T.P_int { value; span } ->
       let loc = loc_of_span span in
       decode_to scope loc RInt scrutinee (fun decoded ->
