@@ -520,8 +520,10 @@ let test_diag_collision_sibling_type_refuses_located _ =
        ^ message)
         (contains_sub ~sub:"line 10," message)
 
-let test_diag_user_lambda_call _ =
-  assert_refusal_at ~label:"diag-call" ~code:"KARD-E2829" ~line:4
+(* M2 (EP-KARDA): user-lambda calls inline (KRD-22 retired); calling an
+   undefined name is an unknown function. *)
+let test_diag_unknown_function_call _ =
+  assert_refusal_at ~label:"diag-call" ~code:"KARD-E2905" ~line:4
     (locked_source ~body:"  require[\"x\";helper[1]];\n  1b\n" ())
 
 let test_diag_missing_export _ =
@@ -1088,7 +1090,7 @@ let () =
              "unknown-module" >:: test_diag_unknown_module;
              "collision-sibling-type" >::
              test_diag_collision_sibling_type_refuses_located;
-             "user-lambda-call" >:: test_diag_user_lambda_call;
+             "unknown-function-call" >:: test_diag_unknown_function_call;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
              "wrong-export-value" >:: test_diag_wrong_export_value;

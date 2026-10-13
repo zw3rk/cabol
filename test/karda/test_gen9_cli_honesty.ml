@@ -191,6 +191,7 @@ let string_of_honesty_route = function
   | Karda_cli_honesty.Teaching_fc03 -> "Teaching_fc03"
   | Karda_cli_honesty.Teaching_fc01 _ -> "Teaching_fc01"
   | Karda_cli_honesty.Teaching_fc05 _ -> "Teaching_fc05"
+  | Karda_cli_honesty.Teaching_locked _ -> "Teaching_locked"
   | Karda_cli_honesty.Unsupported reason -> "Unsupported " ^ reason
 
 let assert_eval_does_not_require_flagship ~label ~must_compile src =
