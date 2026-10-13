@@ -177,10 +177,14 @@ let test_finite_partial_relation_is_not_a_fixed_two_fact_template _ =
   assert_bool "unlisted changed tuple remains partial and rejects"
     (evaluate_boolean true false condition)
 
-let test_duplicate_clause_and_unsupported_directive_are_refused _ =
+let test_duplicate_facts_are_deduplicated_and_unsupported_directive_is_refused _ =
   let duplicate = approved_source ^ "\ntransition(false, true).\n" in
-  assert_equal "CARDALOG-MIDNIGHT-FINITE-RELATION"
-    (refused_code duplicate).Input.code;
+  let entry = List.hd (Input.contract (checked duplicate)).entries in
+  assert_equal 1
+    (List.length
+       (List.filter
+          (function Input.Write_public _ -> true | _ -> false)
+          entry.effects));
   let extra = approved_source ^ "\n:- witness(secret, boolean).\n" in
   assert_equal "CARDALOG-MIDNIGHT-DIRECTIVE"
     (refused_code extra).Input.code
@@ -212,7 +216,7 @@ let suite =
          "write and finite relation bounds" >:: test_write_policy_and_relation_are_exactly_bounded;
          "Boolean initializer and same-value fact" >:: test_boolean_initializer_and_same_value_fact_are_preserved;
          "finite partial relation" >:: test_finite_partial_relation_is_not_a_fixed_two_fact_template;
-         "duplicates and unsupported directive" >:: test_duplicate_clause_and_unsupported_directive_are_refused;
+         "duplicate facts and unsupported directive" >:: test_duplicate_facts_are_deduplicated_and_unsupported_directive_is_refused;
          "located syntax refusal" >:: test_malformed_syntax_keeps_filename_and_location;
          "token-based source selection" >:: test_source_claim_is_token_and_directive_based ]
 

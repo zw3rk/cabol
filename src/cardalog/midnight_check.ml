@@ -235,11 +235,17 @@ let check_source ~filename ~source =
         if relation_facts = [] then
           refuse module_directive.span "CARDALOG-MIDNIGHT-FINITE-RELATION"
             "The finite Boolean relation must have at least one ground clause";
-        let pairs = List.map (fun (left, right, _) -> left, right) relation_facts in
-        if List.length (List.sort_uniq compare pairs) <> List.length pairs then
-          refuse (let _, _, span = List.hd relation_facts in span)
-            "CARDALOG-MIDNIGHT-FINITE-RELATION"
-            "Duplicate relation facts make the semidet relation nondeterministic";
+        let relation_facts =
+          let _, facts =
+            List.fold_left
+              (fun (seen, facts) ((left, right, _) as fact) ->
+                let pair = left, right in
+                if List.mem pair seen then seen, facts
+                else pair :: seen, fact :: facts)
+              ([], []) relation_facts
+          in
+          List.rev facts
+        in
         let to_input_span = input_span in
         let id ordinal : Input.declaration_id =
           { frontend = "cardalog"; ordinal }
