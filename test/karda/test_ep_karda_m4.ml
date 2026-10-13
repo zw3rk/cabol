@@ -280,7 +280,7 @@ let test_lib_parse_counts _ =
   let lib = plutus_lib () in
   assert_equal ~msg:"16 library lambdas" 16
     (List.length lib.Locked_lib.llambdas);
-  assert_equal ~msg:"9 library types" 9 (List.length lib.Locked_lib.ltypes);
+  assert_equal ~msg:"10 library types" 10 (List.length lib.Locked_lib.ltypes);
   (* R4MV re-base: the shipped library also declares the two mint
    census views (TxInfo + ScriptContext alias each). *)
   assert_equal ~msg:"9 library views" 9 (List.length lib.Locked_lib.lviews);
