@@ -460,6 +460,12 @@ test-midnight-family-ocaml: ## Check typed Midnight family admission and public 
 	@timeout --kill-after=10s 60 _build/default/test/cardalog/test_midnight_syntax.exe -runner sequential
 	@timeout --kill-after=10s 300 python3 scripts/test/midnight_family_cli.py
 
+.PHONY: test-midnight-family-native
+test-midnight-family-native: ## Compile and prove the five Boolean references with configured real tools
+	@test -n "$(MIDNIGHT_FAMILY_PROFILE)" -a -n "$(MIDNIGHT_RUNTIME_ROOT)" || { echo "Set MIDNIGHT_FAMILY_PROFILE and MIDNIGHT_RUNTIME_ROOT; a running proof server is required." >&2; exit 2; }
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe
+	@timeout --kill-after=30s 900 python3 scripts/test/midnight_family_native.py --profile "$(MIDNIGHT_FAMILY_PROFILE)" --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --report build/midnight-family-native/results.json
+
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe

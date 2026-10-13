@@ -47,10 +47,10 @@ and [remaining-gates record](midnight-product-work-orders/H-remaining-gates-curr
 | Area | Implemented today | Remaining work |
 | --- | --- | --- |
 | CABOL native product | Direct scalar source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Public product admission still refuses maps; map runtime/proof completion and installed-product preprod readiness remain separate |
-| Map emission and replay | M1/M2a/M2b and testable M3; N1 now binds full ledger layout and corrects replay byte order/framing, with independent asymmetric captures and builder-wide controls | Full Rust operation oracle/audit adapter, authentic M4 runtime/proof/replay coverage, M5 admission/promotion |
-| AdaBasic and PasCard | Their own checked language cores and public Cardano compile paths | Midnight target, ledger/circuit declarations, native lowering and privacy semantics |
-| Karda | Array language analysis, shape/bound checks and Cardano lowering | Midnight state effects and bounded array-to-circuit lowering |
-| CardaLog | Typed finite relational analysis and Cardano routes, with recorded compile refusals for some checked forms | Midnight state facts, deterministic effects and finite circuit lowering |
+| Map emission and replay | M1/M2a/M2b and testable M3; N1 now binds full ledger layout and corrects replay byte order/framing, with independent asymmetric captures and builder-wide controls | Operation/preimage parity, enrolled audit adapter and VM replay; authentic M4 runtime/proof coverage and M5 admission/promotion |
+| AdaBasic and PasCard | Public Midnight Boolean source check/compile, SDK state cycles and local ledger-verified proofs through the shared checked interface; existing Cardano routes | Broader scalar types, privacy and maps; installed/deployed qualification |
+| Karda | Approved q-style Boolean ledger action/export, public native commands, SDK state cycle and local ledger-verified proofs; existing Cardano routes | Arrays, privacy and maps on Midnight; installed/deployed qualification |
+| CardaLog | Approved ground Boolean finite relation and one write after success, set deduplication, public native commands, SDK state cycle and local ledger-verified proofs | Broader finite rules, privacy and maps; existing checked-but-unlowered Cardano forms remain gaps |
 
 The October investigation disproved the supposed upstream `membershipProof`
 and `selectedValueMembershipBinding` fields. Map reads use public transcript
@@ -139,24 +139,99 @@ Validation commands for this batch:
   240` and build with bounded `dune -j1` first. Unselected tests are skipped;
   this is not a whole-suite qualification.
 
-F0's complete source proposals below passed Astra review. The user approved
-the four proposals on 2026-10-13 under the language-contract rule; they remain
-future syntax until their implementations pass the specified public checks. No capability
-for the four new Midnight frontends is claimed yet. Continue with N2's explicit
-enrolled map request/profile and full upstream operation/preimage parity;
-preserve the frozen certified commit boundary. N3 also needs a real map runtime
-and admission seam before public-source proof/verify-mode replay can qualify.
-Keep any temporary experimental entry explicit until N4 promotion criteria pass.
-The narrow scalar family interface may proceed independently after its F0
-contract is implemented through the checked boundary.
+F0's complete source proposals below passed gpt-6-astra review. The user
+approved all four public syntax proposals on 2026-10-13. The narrow Boolean
+implementations are now verified below; the wider language and map milestones
+remain bounded follow-up work.
 
-An authentic public check of the CABOL Boolean reference exposed a current
-execution-IR defect: the Boolean `false` ledger constant was reported as
-`constant-unparseable`, making the circuit unavailable. A separate Luna author
-lane, `midnight/f0-boolean-reference-20261013`, is fixing typed Boolean constants
-and adding public-route regression coverage. Treat this as a reference
-prerequisite; source checking alone will not qualify its state transitions or
-proof behavior.
+## Second implementation batch: checked scalar family
+
+The integrated candidate is assembled on `midnight/f1-checked-service-20261013`
+and consolidated into `midnight/native-zkir-next`, outside `master`. Separate
+Luna worktrees authored CABOL adaptation, AdaBasic/PasCard syntax, the shared
+CLI, Karda, CardaLog, proof-server bootstrap, the upstream operation capture,
+and installed API fixtures. gpt-6-astra independently reviewed the shared
+boundary, each language admission, captures and consequential fixes; source
+acceptance is recorded at `c01a7be43`, and operation-oracle acceptance at
+`48789956c`. Authors retained ownership through fixes. Heavy builds were bounded
+and serialized; independent edits and reviews continued concurrently.
+
+The actual path is each frontend's own located parser/checker → immutable
+[`Checked_input`](../src/midnight/checked_input.mli) →
+[`Product_service`](../src/midnight/product_service.mli) → native serialization,
+key generation and atomic bundle publication. Frontends do not manufacture
+CABOL ASTs or legacy expression strings. The private bridge keeps declaration
+IDs and original expression spans in ABI provenance. CABOL retains its wider
+checked compatibility route; the four family routes have no legacy fallback.
+Source/CLI target selection precedes Cardano elaboration.
+
+The reference programs in [the canonical fixtures](../test/midnight_family/fixtures/)
+all check and compile through their public commands. CABOL's Boolean reference
+also passes through this seam. The
+[captured native validation](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/boolean-family-2026-10-13.json)
+records all five source hashes, bundle digests, the four-step SDK state cycle
+(reject unchanged false, write true, reject unchanged true, write false), and
+two strict ledger-verified native proofs per frontend. An additional authentic
+CABOL source with two separate repeated-state guards produces a verified proof.
+Thirty-two production-executor SDK cases cover Boolean NOT/AND/OR, literal
+comparisons, both reject-arm orientations and repeated state reads.
+
+These checks use source `b3551952593f44e82308ca4802bfb849453ea199`, ZKIR 2.1.0,
+Compact runtime 0.16.0 and ledger-v8 8.1.2. The native proof server built from
+that source reports **8.1.0**. This establishes local compatibility with that
+server; the profile's **8.0.3** service pin is unchanged and remains unqualified
+by this run. The dry ledger verifies contract/native proofs and limits, with
+balancing/signatures disabled for isolated setup. No wallet funding, signing,
+chain submission or new testnet deployment was requested or performed.
+
+Authentic checks found and fixed omitted/LOW-VALUES Boolean defaults, greedy
+legacy unary parsing, parenthesized Boolean literal admission, eager validation
+of both initializer operands, PasCard EOF/column diagnostics, CardaLog identifier
+and set semantics, and contextual `ledger` selector collisions. Pure expressions
+with repeated references read the live public cell into a fresh generated local
+immediately before evaluation. The local has no constant initializer; a real
+assignment dominates every use. Original source provenance remains separate
+from marked synthetic lowering metadata. Duplicate execution-wire names are
+safe and collision-free. Existing shared-ledger validation is unchanged.
+Reads after a public write still refuse with `query-order-interleaved`; this
+batch does not promote that capability.
+
+Relevant validation:
+
+- `nix develop -c make test-midnight-family-ocaml`: typed admission, located
+  rejection/target controls, failed-profile output preservation, and all four
+  existing Cardano source checks passed.
+- `nix develop -c make test-midnight-product-ocaml`: existing offline CLI,
+  scalar ABI, toolchain, deadline/cleanup, lifecycle and package checks passed.
+- `dune runtest -j 1 test/midnight_product/boolean`: typed Boolean constant and
+  executor consistency checks passed.
+- `dune build -j 1 @install`: integrated compiler/libraries built. Exact installed
+  API inventories admit only the new Midnight modules/aliases; existing interface
+  and source-truth assertions remain pinned. Installed CardaLog (2), AdaBasic (34),
+  PasCard route/API (22 + 3) and Karda (2) tests passed with the installed stub
+  directory and public CLI fixtures configured.
+- `scripts/test/midnight_family_native.py`: five authentic public native builds,
+  SDK state cycles and ten strict ledger-verified reference proofs passed.
+
+The new `test-midnight-family-native` Make target requires an explicit profile,
+installed runtime root, configured native tools and a running proof server. Its
+report distinguishes local proof evidence from deployed-service qualification.
+See [USAGE](../USAGE.md) for commands. Keys, passwords, private preimages and
+encrypted proof databases remain outside committed evidence.
+
+The [executed upstream operation oracle](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/upstream-aligned-2026-10-13/)
+now calls upstream `Op<ResultModeVerify, InMemoryDB>::field_vec` for ten operations,
+including distinct empty Cell `[0x10, 0x1, 0x0]` and empty Map `[0x10, 0x2]`.
+Its exact Rust source, graph, command and hashes are retained. The original
+unexecuted draft/provenance remain verbatim historical evidence. This is field
+encoding evidence, not VM execution, map proof/preimage parity or public admission.
+
+Continue with **N2**: enroll an explicit map request/profile and boundary in the
+Rust adapter while preserving the frozen certified commit boundary. Compare the
+actual C1 transcript/preimage with pinned upstream operations and execute verify-mode
+replay. **N3/N4** still require authentic map runtime/proof/replay checks before
+product map admission. Wider scalar types and privacy follow separate family
+increments; Minocrab/Minokawa ledger-v9 remains a later retarget/comparison lane.
 
 ## Native map completion
 
@@ -543,41 +618,13 @@ types, resolved declarations, target capability and effect shape; it must not
 require a same-value guard from every Boolean program or recognize only this
 contract template.
 
-Proposed minimal frontend-neutral checked input (names illustrative):
-
-```ocaml
-type declaration_id = { frontend : string; ordinal : int }
-type value_type = Boolean | Unit
-type target = Midnight_zkir_v1
-type constant = Boolean_constant of bool
-type storage_class = Public_ledger | Public_argument | Local
-
-type source_span = { file : string; start_offset : int; end_offset : int }
-type declaration = {
-  id : declaration_id; name : string; value_type : value_type;
-  storage : storage_class;
-  initializer : constant option; span : source_span;
-}
-type expression =
-  | Boolean_literal of bool * source_span
-  | Reference of declaration_id * source_span
-  | Equal of expression * expression * source_span
-
-type effect =
-  | Require of { condition : expression; span : source_span }
-  | Reject_if of { condition : expression; message : string; span : source_span }
-  | Write_public of {
-      target : declaration_id; value : expression; span : source_span;
-    }
-type entry = {
-  id : declaration_id; arguments : declaration_id list;
-  effects : effect list; result_type : value_type; span : source_span;
-}
-type contract = {
-  target : target; declarations : declaration list;
-  entries : entry list; provenance : source_span;
-}
-```
+The implemented frontend-neutral input is
+[`Checked_input`](../src/midnight/checked_input.mli). It carries typed Boolean
+expressions, resolved declaration IDs, storage classes, ordered statements,
+unit entries and original line/column spans. `check` returns an immutable,
+abstract checked value. The public
+[`Product_service`](../src/midnight/product_service.mli) admits that value before
+native generation; the legacy IR conversion is private to the library.
 
 The boundary retains stable resolved declaration IDs, source names, types,
 storage classes, argument order, ordered effects, result type and original
