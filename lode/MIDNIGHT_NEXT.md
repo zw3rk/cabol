@@ -46,8 +46,8 @@ and [remaining-gates record](midnight-product-work-orders/H-remaining-gates-curr
 
 | Area | Implemented today | Remaining work |
 | --- | --- | --- |
-| CABOL native product | Direct source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Current map proof and replay completion; installed-product preprod readiness remains separate |
-| Map emission | M1/M2a/M2b and testable M3 landed; map descriptors, operations, wiring, OCaml field encoding and replay fields | Ledger-cell binding, independent asymmetric-key capture, builder-wide test, Rust audit adapter, M4/M5 |
+| CABOL native product | Direct scalar source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Public product admission still refuses maps; map runtime/proof completion and installed-product preprod readiness remain separate |
+| Map emission and replay | M1/M2a/M2b and testable M3; N1 now binds full ledger layout and corrects replay byte order/framing, with independent asymmetric captures and builder-wide controls | Full Rust operation oracle/audit adapter, authentic M4 runtime/proof/replay coverage, M5 admission/promotion |
 | AdaBasic and PasCard | Their own checked language cores and public Cardano compile paths | Midnight target, ledger/circuit declarations, native lowering and privacy semantics |
 | Karda | Array language analysis, shape/bound checks and Cardano lowering | Midnight state effects and bounded array-to-circuit lowering |
 | CardaLog | Typed finite relational analysis and Cardano routes, with recorded compile refusals for some checked forms | Midnight state facts, deterministic effects and finite circuit lowering |
@@ -72,6 +72,91 @@ Two details affect the next implementation briefs:
   artifact digests. E4 requires request/profile and boundary validation work
   as well as transcript serialization. Adding fields to `ProofPreimage` alone
   cannot complete it.
+
+## First implementation batch: N0/N1
+
+Work is isolated on `midnight/native-zkir-next`; `master` and the shared
+`integration/corpus-idiomatic-translation-20260917` checkout are unchanged.
+The controller authors replay binding on `midnight/n0-n1-binding-20261013`.
+Two gpt-6-luna lanes own toolchain/test-driver work
+(`midnight/n0-n1-toolchain-20261013`) and captures/language proposals
+(`midnight/n1-builder-controls-20261013`,
+`midnight/n0-n1-language-design-20261013`). Concurrent authors use distinct
+worktrees. Cargo/Dune jobs are serialized with explicit bounds and one build
+job. gpt-6-astra independently reviewed N0, N1 and F0; all three received
+ACCEPT for their stated scope after the authors addressed findings.
+
+N0 adds the dedicated `midnight-proof-adapter` Nix shell with Rust 1.95.0 and
+a pinned rust-overlay. Existing Rust sources and Cargo.lock are unchanged.
+`MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS=1200 make test-midnight-proof-adapter`
+passed four library tests and one CLI test on aarch64-darwin. The shell
+evaluates for all four declared platforms; the other platforms were not built.
+This is adapter build/test evidence, not a new proof result.
+
+The freshly built public CLI accepted the scalar bulletin-board source and
+refused read-only, insert/read, insert-only and raw-Data map sources at admission
+with `MIDNIGHT-PRODUCT-INPUT` (exit 2), before tool/key generation. Exact
+commands, output and compiler hash are in the
+[nine-case baseline](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/native-public-baseline-2026-10-13.json).
+`Direct_executor_template.validate` currently admits scalar descriptors/steps;
+legacy native candidate readiness alone does not establish public map support.
+
+N1 derives each expected map cell from the full live ABI ledger declaration
+order, including unused scalar/map declarations. Supplied transcripts with
+missing, ambiguous or wrong cell bindings fail. Existing absent-transcript
+behavior remains compatible and does not promote map proofs.
+The replay encoder now uses little-endian leaves with trailing-zero trimming,
+alignment count followed by all tags then payload fields, Stack key -1 modulo
+the selected field, and the pushed Cell tag. Empty Map is a distinct StateValue;
+the flat Cell helper now refuses to fabricate map initialization. The native
+emitter and its actual constructor path were not changed by that correction.
+
+Builder controls also found and fixed a separate defect: the selected map value
+was always generated as `10`, ignoring the requested integer. Generated values
+now retain the requested multi-byte or full Uint64 magnitude. Tests compare
+whole public transcripts with real asymmetric Compact gathers and all twelve
+[pinned upstream Rust aligned-value vectors](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/upstream-aligned-2026-10-13/).
+The Rust oracle calls upstream `AlignedValue::field_vec` directly. Its preserved
+full-operation oracle source is explicitly uncompiled/unexecuted. Compact
+runtime 0.16.0 / ledger-v8 8.1.2 captures do not by themselves prove bit-for-bit
+identity with upstream Git revision b355195.
+
+Validation commands for this batch:
+
+- `make test-midnight-map-transcripts`: four binding tests and two builder
+  tests, including cell/layout, key/claim/shape, wide-value overflow/mismatch,
+  exact captured transcripts and the twelve independent encoding vectors.
+- `make test-midnight-product-ocaml`: offline CLI, ABI, toolchain, lifecycle
+  and package checks. This gate uses controlled offline tools, not new network
+  deployment/proof qualification.
+- `_build/default/test/test_midnight.exe -runner sequential` with selectors
+  `Midnight backend:618`, `:619`, `:6`, `:13`, `:151`, `:253`, `:254`,
+  `:256`, `:257`, `:258`, `:286`, `:288`, `:290`, `:310`, `:311`, `:312`,
+  `:313`: the affected legacy transcript, replay and map-lowering cases.
+  All 37 selected cases passed (736 other cases skipped). Each selector uses
+  the full `Midnight backend:<index>` prefix.
+  Use `/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s
+  240` and build with bounded `dune -j1` first. Unselected tests are skipped;
+  this is not a whole-suite qualification.
+
+F0's complete source proposals below passed Astra review. The user approved
+the four proposals on 2026-10-13 under the language-contract rule; they remain
+future syntax until their implementations pass the specified public checks. No capability
+for the four new Midnight frontends is claimed yet. Continue with N2's explicit
+enrolled map request/profile and full upstream operation/preimage parity;
+preserve the frozen certified commit boundary. N3 also needs a real map runtime
+and admission seam before public-source proof/verify-mode replay can qualify.
+Keep any temporary experimental entry explicit until N4 promotion criteria pass.
+The narrow scalar family interface may proceed independently after its F0
+contract is implemented through the checked boundary.
+
+An authentic public check of the CABOL Boolean reference exposed a current
+execution-IR defect: the Boolean `false` ledger constant was reported as
+`constant-unparseable`, making the circuit unavailable. A separate Luna author
+lane, `midnight/f0-boolean-reference-20261013`, is fixing typed Boolean constants
+and adding public-route regression coverage. Treat this as a reference
+prerequisite; source checking alone will not qualify its state transitions or
+proof behavior.
 
 ## Native map completion
 
@@ -328,7 +413,7 @@ this exact state transition through the public CABOL route before claiming it
 qualified.
 
 The other four examples are explicitly **future syntax proposals**. They are
-not accepted today and require separate user agreement before frontend changes.
+not implemented today; the user approved them on 2026-10-13 for frontend changes.
 Their outer structures follow each language's locked contract idiom: AdaBasic's
 `CONTRACT`/`TARGET`/`VALIDATOR`; PasCard's `program`/`params`/`begin`/`end.`;
 Karda's q-style named bindings, lambda, module call and explicit export; and
@@ -432,7 +517,7 @@ transition(true, false).
 
 `target/1`, `new_ledger/3`, `ledger_argument/3`, `public_input/4`,
 `write_after_success/4`, and `entry/2` are proposed directives whose exact
-spellings and semantics need user agreement. The existing-style
+spellings and semantics were approved by the user on 2026-10-13. The existing-style
 `argument/4` and `determinism/2` declarations type and constrain the pure
 relation. `ledger_argument/3` supplies its first argument from the current
 ledger value; `public_input/4` supplies the second argument from the public
@@ -514,8 +599,8 @@ checked routes until this input models those features.
 
 Migration order: establish the CABOL reference through public check, compile
 and runtime; prove source locations and ordered effects survive the checked
-adapter; then take the proposed language forms through contract review and get
-user agreement before implementing them. AdaBasic and PasCard retain their
+adapter; then implement the language forms approved by the user on 2026-10-13 and
+review their consequential semantics. AdaBasic and PasCard retain their
 current Cardano shells and typed checks. Karda retains its q-shaped expression
 and array idioms. CardaLog retains finite, deterministic Horn planning and
 rejects ambiguous effects. No new route may turn a checked-only source into a
@@ -691,7 +776,7 @@ numbers as CABOL evidence.
   [native lifecycle](../src/midnight/direct_lifecycle.mli),
   [current Midnight IR](../src/midnight/midnight_ir.mli) and
   [direct planner](../src/midnight/direct_zkir_plan.ml).
-- [Replay validation and ignored cell](../src/midnight/backend.ml),
+- [Replay validation and bound ledger cell](../src/midnight/backend.ml),
   [OCaml transcript encoder](../src/midnight/transcript_repr.ml),
   [strict Rust proof adapter](../src/midnight_audit/proof_adapter/src/lib.rs),
   [its pinned dependencies](../src/midnight_audit/proof_adapter/Cargo.toml),
