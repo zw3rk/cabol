@@ -1,8 +1,9 @@
 # Cost auto-research: plan
 
-Status: PLAN. Nothing is built and no experiment has run. The user asked for
-this plan on 2026-10-13; six planning agents and the controller (Claude
-Opus 5.5) wrote it. The decisions in "Open decisions" are the user's.
+Status: PLAN with rulings. Nothing is built and no experiment has run. The
+user asked for this plan on 2026-10-13; six planning agents and the
+controller (Claude Opus 5.5) wrote it. The user ruled on four of the open
+decisions on 2026-10-13 (section "Rulings of 2026-10-13").
 
 Backlog entry: `DEBT-EP-PASCARD-COST` in `lode/DEBT.md`.
 
@@ -192,22 +193,57 @@ script checks or how it fails:
    negative control.
 4. Settle the pins (see "Open decisions"), then start the loop.
 
+## Rulings of 2026-10-13
+
+The user ruled in session (asked by the controller with four questions):
+
+1. **Strictness: equalize first.** Before the baseline, all five languages
+   reject all 13 malformed shapes (malformed variants of the datum, the
+   `Maybe` wrapper and the spent reference). Today PasCard rejects 13, CABOL
+   11, AdaBasic, Karda and CardaLog 10. The four languages get more
+   expensive first; then all are compared on equal checks. This changes what
+   four compilers check; it is its own work package with review, before the
+   loop.
+2. **Keep rule: one fee score.** The loop judges a change by one number that
+   combines on-chain size, CPU and memory with the protocol's fee prices
+   (script size in bytes at the per-byte fee, execution units at the
+   execution prices). A change may trade one metric for another when the
+   score goes down. The harness still records the three raw metrics per
+   program, and the log shows them next to the score.
+3. **Byte pins: ignore on the branch, re-baseline per batch.** An experiment
+   ignores byte pins on its own branch. Each accepted batch is re-baselined
+   in one step with the user's word. The 88 failing golden UPLC files are
+   re-baselined once at the start. Behaviour suites and the guard always
+   hold.
+4. **Scope: all five languages; Blaster is postponed.** The loop may change
+   the shared backend, the UPLC optimizer, and the lowering of all five
+   languages, the CABOL transform included. The Blaster proofs are out of the
+   loop and are not kept in step for now; a later task brings them to the
+   changed transform.
+
+Consequences for the sections above:
+- "Guard": the baseline matrix is taken after the equalization, so every
+  language rejects the 13 shapes in it. The rule "a flip in either direction
+  fails the experiment" then holds from that baseline.
+- "Loop", step 5: the keep rule is the fee score, not "nothing gets worse".
+  The score needs the protocol parameters as a pinned input (prices per
+  memory unit, per CPU step and per byte; one fixed parameter set, recorded
+  with each row).
+- "First candidates" and "Out of bounds": unchanged. No experiment may
+  remove a check; the equalization only adds checks.
+- "Order of work": step 2 gains "equalize strictness in CABOL, AdaBasic,
+  Karda and CardaLog" before the baseline of step 3.
+
 ## Open decisions
 
-1. **Strictness.** Does the loop freeze each language's verdicts as they are
-   today (recommended), and is "all five reject all 13 shapes" a separate
-   ruling?
-2. **Keep rule.** "Nothing gets worse" with flat bytes as the size metric, or
-   a weighted fee score?
-3. **Default level.** May the loop change the default optimization level of
-   the mapped routes? It changes what a source map refers to.
-4. **Pins.** May an experiment ignore byte pins on its own branch, with the
-   user's word for each re-baseline? Are the 88 failing golden files
-   re-baselined once, or is that gate dropped?
-5. **Scope.** The proofs stay out. Is the CABOL transform in scope? A change
-   there starts a new proof revision.
-6. **Author and budget.** `muse` or Sonnet subagents as the author; the
-   budget per run.
+1. **Default level.** May the loop change the default optimization level of
+   the mapped routes? It changes what a source map refers to. Until ruled,
+   such a change is a proposal that waits for the user.
+2. **Author and budget.** By the user's role assignment of 2026-10-13:
+   `grok` as implementer where appropriate, `gpt-6.1-sol` through `codex`
+   as reviewer. The budget per run is not ruled; the plan's proposal
+   (8 hours, 40 experiments, or eight experiments without a keep) stands
+   until changed.
 
 ## Not checked
 
