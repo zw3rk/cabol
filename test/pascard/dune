@@ -905,3 +905,17 @@
   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; -O LEVEL / --no-optimize on `pascard compile` (CLI option test).
+(test
+ (name test_optflag_cli)
+ (modules test_optflag_cli)
+ (libraries ounit2 unix)
+ (deps ../../src/pascard/pascard_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_OPTFLAG_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_OPTFLAG_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.pascard}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))

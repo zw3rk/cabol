@@ -39,10 +39,10 @@ let usage () =
     "Usage:\n\
     \  pascard compile FILE.pascard [-o OUT.uplc] [--params SIDECAR.json] \
      [--source-map] \
-     [--cost-report] [--blueprint]\n\
+     [--cost-report] [--blueprint] [-O LEVEL | --no-optimize]\n\
     \  pascard compile --family-diagnostic --source FILE.pascard \
      --out PRETTY --compact-out COMPACT --map MAP \
-     --fingerprint FINGERPRINT --blueprint BLUEPRINT\n\
+     --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]\n\
     \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
     \  pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]\n\
@@ -759,6 +759,10 @@ let main () =
   | _ :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "cost" :: _ -> prerr_endline "Usage: pascard cost FILE.pascard"; 1
   | _ :: "compile" :: rest ->
+      Backend_config.run_with_optimization_flags ~tool:"pascard compile"
+        ~error_exit:(if occurs_at_flag_position "--source" rest then 2 else 1)
+        rest
+        (fun rest ->
       (* DEF-H-08: route the public profile by flag position — ["--source"]
          must appear as a flag, never as another flag's value. Both compile
          grammars' value-taking flags consume the following token. *)
@@ -782,7 +786,7 @@ let main () =
               blueprint,
               family_diagnostic ) ->
             cmd_compile path out_opt ~source_map ~cost_report ~blueprint
-              ~family_diagnostic ~params_sidecar)
+              ~family_diagnostic ~params_sidecar))
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);
