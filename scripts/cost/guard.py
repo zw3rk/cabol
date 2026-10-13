@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Verdict matrix of a program, and a compare of two matrices.
+
+The matrix of a case is: one well-formed context for each of the six
+script purposes; the case's accepting and rejecting contexts; the 13
+malformed vesting shapes when the case is a vesting fixture; and a
+bounded mutation of every field of each accepting context.
+
+``compare`` exits 0 when every verdict agrees and 1 when any verdict
+flips. A reject by an error term and a reject by an evaluator failure
+are both ``reject``. The kind is recorded and is not itself a flip.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from cost.contexts import (  # noqa: E402
+    MUTATION_DEPTH,
+    malformed_vesting,
+    mutate,
+    named_context,
+    purpose_context,
+    render_arg,
+    PURPOSES,
+)
+from cost.evaluate import (  # noqa: E402
+    compile_argv,
+    evaluate_arg,
+    file_sha256,
+    params_argv,
+    pluc_version,
+    run_compile,
+    script_sizes,
+)
+from cost.fee import default_parameters_path, load_parameters  # noqa: E402
+from cost.manifest import Case, cases as manifest_cases, repo_root  # noqa: E402
+
+
+def dumps(value: object) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"
+
+
+def purpose_rows(case: Case) -> list[tuple[str, object]]:
+    """Six purposes. A purpose that has an accepting context uses that context."""
+    by_tag = {}
+    for name in case.accepting:
+        ctx = named_context(name)
+        info = ctx.fields[2]
+        by_tag.setdefault(getattr(info, "tag", None), ctx)
+    rows = []
+    for purpose in PURPOSES:
+        from cost.contexts import PURPOSE_FIELD_COUNTS
+
+        tag = PURPOSE_FIELD_COUNTS[purpose][0]
+        if tag in by_tag:
+            rows.append((f"purpose.{purpose}", by_tag[tag]))
+        elif purpose == "minting":
+            rows.append((f"purpose.{purpose}", purpose_context("minting")))
+        else:
+            rows.append((f"purpose.{purpose}", purpose_context(purpose)))
+    return rows
+
+
+def matrix_contexts(case: Case, *, max_depth: int) -> list[tuple[str, object]]:
+    rows = purpose_rows(case)
+    for name in case.accepting:
+        rows.append((f"accept.{name}", named_context(name)))
+    for name in case.rejecting:
+        rows.append((f"reject.{name}", named_context(name)))
+    if case.vesting_fixture and case.accepting:
+        base = named_context(case.accepting[0])
+        for name, ctx in malformed_vesting(base):
+            rows.append((f"malformed.{name}", ctx))
+    for name in case.accepting:
+        base = named_context(name)
+        for mutation_name, ctx in mutate(base, max_depth=max_depth):
+            rows.append((f"mutate.{name}.{mutation_name}", ctx))
+    return rows
+
+
+def compile_one(
+    case: Case,
+    *,
+    bindir: Path | None,
+    work: Path,
+    root: Path,
+) -> tuple[Path | None, str, list[str], Path]:
+    output = work / f"{case.id}.uplc"
+    binary = Path(case.binary) if case.binary else None
+    argv = compile_argv(
+        case.compiler,
+        root / case.source,
+        output,
+        bindir=bindir,
+        binary=binary,
+        extra=(*case.compile_args, *params_argv(case.params_json, work, case.id)),
+        profile=case.profile,
+    )
+    if binary is not None:
+        compiler = binary.resolve()
+    elif bindir is not None:
+        compiler = (bindir / case.compiler).resolve()
+    else:
+        compiler = Path(case.compiler)
+    code, err = run_compile(argv, cwd=root)
+    if code != 0 or not output.is_file():
+        return None, err, argv, compiler
+    return output, "", argv, compiler
+
+
+def build_matrix(
+    case: Case,
+    uplc: Path | None,
+    *,
+    pluc: str,
+    version: str,
+    compiler: Path,
+    argv: list[str],
+    compile_error: str,
+    parameters_sha: str,
+    max_depth: int,
+) -> dict:
+    matrix = {
+        "case_id": case.id,
+        "language": case.language,
+        "source": case.source,
+        "compiler": case.compiler,
+        "compiler_path": str(compiler),
+        "compiler_sha256": file_sha256(compiler) if compiler.is_file() else None,
+        "compile_argv": argv,
+        "pluc_version": version,
+        "parameters_sha256": parameters_sha,
+        "mutation_depth": max_depth,
+        "note": case.note,
+        "uplc_sha256": None,
+        "rows": [],
+    }
+    if uplc is None:
+        matrix["note"] = compile_error or case.note
+        matrix["rows"] = [
+            {"name": "compile", "verdict": "reject", "reject_kind": "evaluator"}
+        ]
+        return matrix
+    sizes = script_sizes(uplc, pluc=pluc)
+    matrix["uplc_sha256"] = sizes["uplc_sha256"]
+    contexts = matrix_contexts(case, max_depth=max_depth)
+
+    def one(item: tuple[str, object]) -> dict:
+        name, ctx = item
+        outcome = evaluate_arg(uplc, render_arg(ctx), pluc=pluc)
+        return {
+            "name": name,
+            "verdict": outcome["verdict"],
+            "reject_kind": outcome["reject_kind"],
+        }
+
+    # pluc is a separate process, so a few at a time is safe. The rows
+    # are sorted afterwards, so the order of completion does not matter.
+    workers = min(4, len(contexts)) or 1
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        rows = list(pool.map(one, contexts))
+    rows.sort(key=lambda row: row["name"])
+    matrix["rows"] = rows
+    return matrix
+
+
+def load_document(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def compare_matrices(baseline: dict, changed: dict) -> list[dict]:
+    """Verdict flips between two matrix documents.
+
+    Same case ids are paired. A single case on each side is paired even
+    when the ids differ, which is how the deleted PasCard route is
+    compared with the locked fixture.
+    """
+    left = {item["case_id"]: item for item in baseline["cases"]}
+    right = {item["case_id"]: item for item in changed["cases"]}
+    pairs: list[tuple[dict, dict]]
+    if set(left) == set(right):
+        pairs = [(left[key], right[key]) for key in sorted(left)]
+    elif len(left) == 1 and len(right) == 1:
+        pairs = [(next(iter(left.values())), next(iter(right.values())))]
+    else:
+        raise SystemExit("the two matrices do not name the same cases")
+    flips = []
+    for before, after in pairs:
+        brow = {row["name"]: row for row in before["rows"]}
+        arow = {row["name"]: row for row in after["rows"]}
+        for name in sorted(set(brow) | set(arow)):
+            bver = brow[name]["verdict"] if name in brow else None
+            aver = arow[name]["verdict"] if name in arow else None
+            if bver != aver:
+                flips.append(
+                    {
+                        "case_id": before["case_id"],
+                        "changed_case_id": after["case_id"],
+                        "name": name,
+                        "baseline": bver,
+                        "changed": aver,
+                        "baseline_reject_kind": brow.get(name, {}).get("reject_kind"),
+                        "changed_reject_kind": arow.get(name, {}).get("reject_kind"),
+                    }
+                )
+    return flips
+
+
+def write_document(path: Path, cases: list[dict], version: str, parameters_sha: str) -> None:
+    document = {
+        "cases": cases,
+        "parameters_sha256": parameters_sha,
+        "pluc_version": version,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dumps(document), encoding="utf-8")
+
+
+def cmd_matrix(args: argparse.Namespace) -> int:
+    root = repo_root()
+    parameters = load_parameters(args.parameters or default_parameters_path())
+    version = pluc_version(args.pluc)
+    work = args.work or args.out.with_suffix(args.out.suffix + ".work")
+    work.mkdir(parents=True, exist_ok=True)
+    selected = manifest_cases()
+    if args.case:
+        wanted = set(args.case)
+        selected = [case for case in selected if case.id in wanted]
+    if args.source:
+        selected = [
+            Case(
+                id=args.id or "adhoc",
+                language=args.language or "pascard",
+                source=str(Path(args.source).resolve()),
+                compiler=args.compiler or "pascard",
+                accepting=tuple(args.accepting or ()),
+                rejecting=tuple(args.rejecting or ()),
+                vesting_fixture=args.vesting_fixture,
+                binary=str(Path(args.binary).resolve()) if args.binary else None,
+                note=None,
+            )
+        ]
+    matrices = []
+    for case in selected:
+        source_root = root
+        run_case = case
+        if args.source:
+            source_path = Path(case.source)
+            if not source_path.is_absolute():
+                source_path = root / source_path
+            source_path = source_path.resolve()
+            try:
+                relative = source_path.relative_to(root.resolve())
+            except ValueError:
+                source_root = source_path.parent
+                run_case = Case(
+                    id=case.id,
+                    language=case.language,
+                    source=source_path.name,
+                    compiler=case.compiler,
+                    accepting=case.accepting,
+                    rejecting=case.rejecting,
+                    vesting_fixture=case.vesting_fixture,
+                    binary=case.binary,
+                    note=case.note,
+                )
+            else:
+                run_case = Case(
+                    id=case.id,
+                    language=case.language,
+                    source=relative.as_posix(),
+                    compiler=case.compiler,
+                    accepting=case.accepting,
+                    rejecting=case.rejecting,
+                    vesting_fixture=case.vesting_fixture,
+                    binary=case.binary,
+                    note=case.note,
+                )
+        uplc, err, argv, compiler = compile_one(
+            run_case, bindir=args.bindir.resolve() if args.bindir else None, work=work, root=source_root
+        )
+        matrices.append(
+            build_matrix(
+                run_case,
+                uplc,
+                pluc=args.pluc,
+                version=version,
+                compiler=compiler,
+                argv=argv,
+                compile_error=err,
+                parameters_sha=str(parameters["sha256"]),
+                max_depth=args.depth,
+            )
+        )
+    matrices.sort(key=lambda item: item["case_id"])
+    write_document(args.out, matrices, version, str(parameters["sha256"]))
+    for matrix in matrices:
+        counts = {}
+        for row in matrix["rows"]:
+            counts[row["verdict"]] = counts.get(row["verdict"], 0) + 1
+        print(f"{matrix['case_id']}: {len(matrix['rows'])} rows {counts}")
+    return 0
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    flips = compare_matrices(load_document(args.baseline), load_document(args.changed))
+    text = dumps(flips)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8")
+    sys.stdout.write(text)
+    if flips:
+        print(f"{len(flips)} flip(s)", file=sys.stderr)
+        return 1
+    print("no flips", file=sys.stderr)
+    return 0
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Verdict guard for compiled scripts.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    matrix = sub.add_parser("matrix", help="Write the verdict matrix.")
+    matrix.add_argument("--bindir", type=Path, default=None)
+    matrix.add_argument("--out", type=Path, required=True)
+    matrix.add_argument("--pluc", default="pluc")
+    matrix.add_argument("--parameters", type=Path, default=None)
+    matrix.add_argument("--case", action="append", default=None)
+    matrix.add_argument("--work", type=Path, default=None)
+    matrix.add_argument("--depth", type=int, default=MUTATION_DEPTH)
+    matrix.add_argument("--source", default=None, help="One source, instead of the manifest.")
+    matrix.add_argument("--binary", default=None, help="Compiler executable for --source.")
+    matrix.add_argument("--compiler", default=None)
+    matrix.add_argument("--language", default=None)
+    matrix.add_argument("--id", default=None)
+    matrix.add_argument("--accepting", action="append", default=None)
+    matrix.add_argument("--rejecting", action="append", default=None)
+    matrix.add_argument("--vesting-fixture", action="store_true")
+    matrix.set_defaults(func=cmd_matrix)
+
+    compare = sub.add_parser("compare", help="Fail when any verdict flips.")
+    compare.add_argument("baseline", type=Path)
+    compare.add_argument("changed", type=Path)
+    compare.add_argument("--out", type=Path, default=None)
+    compare.set_defaults(func=cmd_compare)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

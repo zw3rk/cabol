@@ -694,3 +694,15 @@ python3 scripts/contract_review/contract_review.py reopen CR-0001
 ```
 
 The server binds to `127.0.0.1` only and serves only tracked contract files.
+
+## Cost measurement and guard
+
+Measure the core tier and score each accepting run. The fee's size is the double-CBOR witness: the flat encoding wrapped twice as a CBOR byte string, the bytes of the script in a transaction witness (CIP-57). `fee_ref_script_lovelace` uses `minFeeRefScriptCostPerByte` in place of `txFeePerByte`. Prices are the pinned protocol parameters. The sum does not add `txFeeFixed`.
+
+```sh
+python3 scripts/cost/measure.py --bindir DIR --out costs.json
+python3 scripts/cost/guard.py matrix --bindir DIR --out matrix.json
+python3 scripts/cost/guard.py compare baseline.json changed.json
+```
+
+`--bindir` defaults to the compilers on `PATH`. `measure.py` prints one table per language: CPU, memory, witness bytes, the fee, and the reference-script fee. `compare` exits 1 and lists every verdict that flipped. A reject by a failed check and a reject by an evaluator error are both reject. `python3 -m unittest discover -s scripts/test/cost` runs the harness tests.
