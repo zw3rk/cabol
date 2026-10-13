@@ -1027,6 +1027,18 @@ let parse_program_tokens ~file:_ (tokens : token list) :
     let routines = parse_routines c in
     (match (peek c).kind with
     | K_begin -> ignore (advance c)
+    (* Header lines out of place: say what is wrong. *)
+    | K_plutus ->
+        fail (peek c)
+          "expected 'begin': the 'plutus' line stands once, and this is a \
+           second one"
+    | K_params ->
+        fail (peek c)
+          "expected 'begin': all parameters go on one 'params' line, and \
+           this is a second one"
+    | K_uses ->
+        fail (peek c)
+          "expected 'begin': 'uses' stands before 'plutus' and 'params'"
     | _ -> fail (peek c) "expected 'begin'");
     let stmts = ref [] in
     let rec body () =

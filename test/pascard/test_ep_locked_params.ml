@@ -448,10 +448,10 @@ let refusals =
      header ^ "params extra; ctx: PlutusV3.ScriptContext;" ^ tail);
     (* Ruling of 2026-10-13: params may stand before plutus. The
        refusals that remain are a missing plutus line and a second one. *)
-    (* No plutus line at all is not locked-route work (no script-argument
-       token): the canonical-v2 owner refuses at the uses line, in either
-       order, as it did before the ruling. *)
-    ("params first, plutus line missing", "PASC-P5-E010", 2, 1,
+    (* No plutus line at all: the locked parser reports the missing line
+       (the older-surface owner's "expected params" misdescribed it). The
+       place is the token where the line should stand. *)
+    ("params first, plutus line missing", "PASC-EP-E002", 4, 1,
      "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext; \
       fee: PaymentKeyHash;" ^ tail);
     ("params first, duplicate plutus line", "PASC-EP-E002", 5, 1,
@@ -474,6 +474,47 @@ let refusals =
     ("Data parameter in a comparison", "PASC-EP-E008", 6, 6,
      header ^ ctx ^ "blob: Data;\nbegin\n  if blob > 1 then accept else reject\nend.\n");
   ]
+
+(* The header refusals say what is wrong: the exact message text. *)
+let first_error_message src =
+  let out = Cabol_pascard.Pascard.compile_source src in
+  match
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  with
+  | Some d -> d.Diag.message
+  | None -> "<no error>"
+
+let header_message_rows =
+  let ctx = "params ctx: PlutusV3.ScriptContext;" in
+  let tail = "\nbegin\n  accept\nend.\n" in
+  [
+    ("plutus line missing",
+     "expected 'plutus vN;'",
+     "program P;\nuses PlutusV3;\n" ^ ctx ^ tail);
+    ("plutus line missing, script parameters",
+     "expected 'plutus vN;'",
+     "program P;\nuses PlutusV3;\n" ^ ctx ^ " fee: PaymentKeyHash;" ^ tail);
+    ("second plutus line",
+     "expected 'begin': the 'plutus' line stands once, and this is a second \
+      one",
+     "program P;\nuses PlutusV3;\nplutus v3;\n" ^ ctx ^ "\nplutus v3;" ^ tail);
+    ("second params line",
+     "expected 'begin': all parameters go on one 'params' line, and this is \
+      a second one",
+     "program P;\nuses PlutusV3;\nplutus v3;\n" ^ ctx ^ "\n" ^ ctx ^ tail);
+    ("plutus before uses",
+     "expected 'begin': 'uses' stands before 'plutus' and 'params'",
+     "program P;\nplutus v3;\nuses PlutusV3;\n" ^ ctx ^ tail);
+  ]
+
+let test_header_messages _ =
+  List.iter
+    (fun (label, want, src) ->
+      assert_equal ~msg:(label ^ ": message") want (first_error_message src)
+        ~printer:(fun s -> s))
+    header_message_rows
 
 (* --- CLI: parse, check and compile on a typed-parameter program. --- *)
 
@@ -595,6 +636,7 @@ let () =
       >:: test_malformed_values_refused;
       "BE-PARAM-TYPE messages" >:: test_param_type_messages;
       "a Data parameter accepts every kind" >:: test_data_param_accepts_all_kinds;
+      "header refusals say what is wrong" >:: test_header_messages;
       "CLI parse, check, compile" >:: test_cli_parse_check_compile;
       "params-first header compiles to the same bytes"
       >:: test_header_order_same_bytes;
