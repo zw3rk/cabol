@@ -218,6 +218,12 @@ type program = {
 (* Checker IR (moved from the Checking section for the M2 split)      *)
 (* ------------------------------------------------------------------ *)
 
+(** Data kind of one TxOutRef-shaped field. The cast checks this kind and
+    nothing else: bytes is any length, an integer is any integer. This is
+    not a datum scalar — those stay [NFChecked] and are not kind-checked
+    at the cast. *)
+type shape_kind = Shape_bytes | Shape_int
+
 (** M4 nominal values: a checked Constr cell of a declared type — either an
     imported datum-module constructor or a PlutusV3 library nominal with
     explicit fields. Arity-only types (TxInfo) and opaque types (ScriptInfo)
@@ -229,6 +235,7 @@ type nominal_field =
   | NFRaw                        (* PlutusV3.Data: raw unchecked data *)
   | NFNominal of nominal         (* a nested nominal cell *)
   | NFOpaque                     (* an opaque cell: reads below refuse E2903 *)
+  | NFShape of shape_kind        (* a kind-checked Data field (TxOutRef) *)
 and nominal = {
   nspelling : string;            (* "Module.Type" as the artifact spells it *)
   ntag : int;
@@ -311,8 +318,11 @@ type lexpr =
   | LCount of lexpr                     (* M4: count[xs] — the list length *)
   | LFirst of lexpr                     (* M4: first[xs] — the head element *)
   | LCast of { ctag : int; carity : int; cspelling : string; csubject : lexpr;
-               cctx : ctx_shape option }
-      (* M4: cast[T;x] — the checked cell (tag + exact arity, then the cell) *)
+               cctx : ctx_shape option; cshapes : shape_kind option list }
+      (* M4: cast[T;x] — the checked cell (tag + exact arity, then the cell).
+         [cshapes] is index-aligned with the fields. [None] is the historical
+         cast (no field-kind check). [Some] is an explicit Data-kind check
+         of that field, before any builtin unwrap. *)
   | LNominalField of lexpr * int
       (* M4: a nominal field read — index into the subject cell's fields *)
   (* R4BS re-base: the byte views — computations over byte-valued

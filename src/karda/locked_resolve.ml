@@ -39,6 +39,7 @@ let rec nominal_of_typedef ~(lib : Locked_lib.library) ~(stack : string list)
       | Locked_lib.FScalar ft -> NFChecked (ty_of_ftype ft)
       | Locked_lib.FData -> NFRaw
       | Locked_lib.FOpaque _ -> NFOpaque
+      | Locked_lib.FShape kind -> NFShape kind
       | Locked_lib.FNominal name -> (
           match
             List.find_opt

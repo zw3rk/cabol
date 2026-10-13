@@ -94,6 +94,7 @@ type field_type =
   | FData
   | FOpaque of string
   | FNominal of string
+  | FShape of shape_kind
 
 type typedef = {
   tname : string;
@@ -524,13 +525,16 @@ let parse_library (toks : ltoken list) : library =
       fail tspan
         (Printf.sprintf
            "unknown scalar type `%s.%s`: field types spell \
-            PlutusV3.PubKeyHash, PlutusV3.POSIXTime, PlutusV3.Data, or a \
-            nominal type declared in this library" m t)
+            PlutusV3.PubKeyHash, PlutusV3.POSIXTime, PlutusV3.Data, \
+            PlutusV3.Bytes, PlutusV3.Integer, or a nominal type declared \
+            in this library" m t)
     else
       match t with
       | "PubKeyHash" -> FScalar FD.T_pub_key_hash
       | "POSIXTime" -> FScalar FD.T_posix_time
       | "Data" -> FData
+      | "Bytes" -> FShape Shape_bytes
+      | "Integer" -> FShape Shape_int
       | _ ->
           if List.mem t opaque_names then FOpaque t
           else if List.mem t shell_names then FNominal t
@@ -539,7 +543,8 @@ let parse_library (toks : ltoken list) : library =
               (Printf.sprintf
                  "unknown scalar type `%s.%s`: field types spell \
                   PlutusV3.PubKeyHash, PlutusV3.POSIXTime, PlutusV3.Data, \
-                  or a nominal type declared in this library" m t)
+                  PlutusV3.Bytes, PlutusV3.Integer, or a nominal type \
+                  declared in this library" m t)
   in
   let types =
     List.rev_map
@@ -622,7 +627,7 @@ let schema_of_library ~(source : string) (lib : library) : FD.schema =
                   (fun (fname, ftype) ->
                     match ftype with
                     | FScalar ftype -> Some { FD.fname; ftype }
-                    | FData | FOpaque _ | FNominal _ -> None)
+                    | FData | FOpaque _ | FNominal _ | FShape _ -> None)
                   fields
               in
               if List.exists Option.is_none scalar_fields then None
