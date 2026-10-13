@@ -351,17 +351,20 @@ let with_bound_parts supply span bound_var reject body =
                                           reject
                                           (body extended closure_tag)))))))))))
 
+(* The integer inside a Finite point whose pair is already unwrapped and
+   whose tag is already proven to be Finite: exactly one field, integer. *)
+let with_finite_payload supply span pair reject body =
+  with_snd supply span pair (fun fields ->
+      exact supply span fields 1 reject
+        (nth supply span fields 0 (fun t_data ->
+             with_un_int supply span t_data body)))
+
 (* Decode Finite [t] to its integer; anything else rejects. *)
 let with_finite supply span extended_var reject body =
   with_unconstr supply span extended_var (fun pair ->
       with_fst supply span pair (fun tag ->
           check_tag supply span tag Pv3.Interval.Extended.finite_tag reject
-            (with_snd supply span pair (fun fields ->
-                 exact supply span fields 1 reject
-                   (nth supply span fields 0 (fun t_data ->
-                        let sp = Runtime.builder_span span in
-                        ignore sp;
-                        with_un_int supply span t_data body))))))
+            (with_finite_payload supply span pair reject body)))
 
 (* The effective validity lower bound: closed t reads t, open t reads
    t + 1; an infinite or malformed lower bound rejects. *)
@@ -525,8 +528,10 @@ let with_validity_upper supply span ~txinfo_fields ~body =
                                                            "is_pos" span
                                                        in
                                                        let finite_branch =
-                                                         with_finite supply
-                                                           span extended
+                                                         (* The point is already unwrapped and its tag
+                                                            tested above: reuse them. *)
+                                                         with_finite_payload supply
+                                                           span ext_pair
                                                            "AdaBasic validity interval is malformed"
                                                            (fun tval ->
                                                              let closed_k =
