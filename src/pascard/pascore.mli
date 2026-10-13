@@ -301,6 +301,15 @@ type v2_predicate =
       bound : int_operand;
       span : Surface_ast.span;
     }
+  (* R4MV: the exact-quantity mint read — the equality twin; a negative
+     quantity is a burn. *)
+  | V2_mints_asset_exactly of {
+      context : binding;
+      symbol : bytes_operand;
+      token : bytes_operand;
+      quantity : int_operand;
+      span : Surface_ast.span;
+    }
   | V2_spends_asset_at_least of {
       context : binding;
       symbol : bytes_operand;

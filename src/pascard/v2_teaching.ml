@@ -110,6 +110,7 @@ let leg_of_predicate = function
      Value_predicates first. Kept total with a located-free refusal. *)
   | P.V2_output_pays_asset_at_least _ | P.V2_asset_paid_to_at_least _
   | P.V2_output_pays_lovelace_at_least _ | P.V2_mints_asset_at_least _
+  | P.V2_mints_asset_exactly _
   | P.V2_spends_asset_at_least _ ->
       Error "value predicates use the Value_predicates route"
   (* I-P lane (gap-closure 2026-10-03): own-credential equality rides the

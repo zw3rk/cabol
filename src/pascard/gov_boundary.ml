@@ -290,6 +290,7 @@ let scan_program (program : P.v2_program) : scan =
                   | P.V2_asset_paid_to_at_least _
                   | P.V2_output_pays_lovelace_at_least _
                   | P.V2_mints_asset_at_least _
+                  | P.V2_mints_asset_exactly _
                   | P.V2_spends_asset_at_least _ ->
                       "a value predicate"
                   | P.V2_reward_cred_is _

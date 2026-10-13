@@ -518,6 +518,15 @@ let at_least b ~(bound : int_term) ~have (k : string -> C.term) : C.term =
   C.TLetCont (k', [ ok ], k ok,
     C.TPrimApp (C.PLte, [ int_term_of b bound; v b have ], k'))
 
+(** [have = quantity] on integer terms: [quantity = have], then [k ok].
+    R4MV: the exact-quantity read — the equality twin of [at_least]; no
+    non-negative guard (a negative quantity is a burn). *)
+let int_equal b ~(quantity : int_term) ~have (k : string -> C.term) : C.term =
+  let k' = fresh b "eq" in
+  let ok = fresh b "eqok" in
+  C.TLetCont (k', [ ok ], k ok,
+    C.TPrimApp (C.PEq, [ int_term_of b quantity; v b have ], k'))
+
 (** Guard a datum-supplied bound against negatives (a negative live
     minimum rejects, mirroring the backend's bound value-paid walk).
     Applied on every leg: the three sum legs at the threshold, the two
@@ -634,6 +643,7 @@ let is_value_predicate = function
   | P.V2_asset_paid_to_at_least _
   | P.V2_output_pays_lovelace_at_least _
   | P.V2_mints_asset_at_least _
+  | P.V2_mints_asset_exactly _
   | P.V2_spends_asset_at_least _
   (* I-P lane (gap-closure 2026-10-03): own-credential equality rides the
      same flat-guard route and the same pascard-side residual builder. *)
@@ -1324,6 +1334,30 @@ let mint_leg b ~context_var ~operands ~span ~(asset : bytes_term * bytes_term)
   in
   Ok term
 
+(* Mint-side — MintsAssetExactly (R4MV): the TxInfo mint Value (field 4),
+   the spending-context view, carries EXACTLY [quantity] of the asset
+   (any sign; a negative quantity is a burn).  The quantity may be an
+   arithmetic tree (M-P): materialize it in CPS before the walk.  No
+   non-negative guard: equality is not trivially true on the absent-asset
+   zero. *)
+let mint_exact_leg b ~context_var ~operands ~span ~(asset : bytes_term * bytes_term)
+    ~quantity ~reject_message ~success : (C.term, B.Diagnostic.t) result =
+  let cs, tn = asset in
+  let reject = reject_t b reject_message in
+  let term =
+    int_operand_value b ~span ~operands quantity (fun quantity_term ->
+      txinfo_fields b ~context_var ~reject (fun ti_fields ->
+        mint_value b ~ti_fields (fun mint_d ->
+          value_qty b ~value:mint_d
+            ~cs_term_term:(bytes_term_of b cs)
+            ~tn_term_term:(bytes_term_of b tn)
+            ~reject
+            (fun q ->
+              int_equal b ~quantity:quantity_term ~have:q (fun ok ->
+                C.TIf (v b ok, success, reject))))))
+  in
+  Ok term
+
 (** Input-side — SpendsAssetAtLeast: sum the asset quantity over DISTINCT
     inputs' TxOut Values (TxInInfo = Constr 0 [TxOutRef, TxOut]; dedup by
     serialized TxInInfo), accept iff ≥ [bound]. The bound may be an
@@ -1499,6 +1533,10 @@ let datum_needs (body : (P.v2_predicate * S.span) list) :
           bytes_op symbol;
           bytes_op token;
           int_op bound
+      | P.V2_mints_asset_exactly { symbol; token; quantity; _ } ->
+          bytes_op symbol;
+          bytes_op token;
+          int_op quantity
       | P.V2_spends_asset_at_least { symbol; token; bound; _ } ->
           bytes_op symbol;
           bytes_op token;
@@ -1526,6 +1564,8 @@ let predicate_uses_own_hash (pred : P.v2_predicate) : bool =
       bytes party || bytes symbol || bytes token
   | P.V2_output_pays_lovelace_at_least { party; _ } -> bytes party
   | P.V2_mints_asset_at_least { symbol; token; _ } ->
+      bytes symbol || bytes token
+  | P.V2_mints_asset_exactly { symbol; token; _ } ->
       bytes symbol || bytes token
   | P.V2_spends_asset_at_least { symbol; token; _ } ->
       bytes symbol || bytes token
@@ -1604,6 +1644,8 @@ let check_datum_operands ~records (body : (P.v2_predicate * S.span) list) :
           check_bytes party @ check_int lovelace
       | P.V2_mints_asset_at_least { symbol; token; bound; _ } ->
           check_bytes symbol @ check_bytes token @ check_int bound
+      | P.V2_mints_asset_exactly { symbol; token; quantity; _ } ->
+          check_bytes symbol @ check_bytes token @ check_int quantity
       | P.V2_spends_asset_at_least { symbol; token; bound; _ } ->
           check_bytes symbol @ check_bytes token @ check_int bound
       | P.V2_own_hash_is { expected; _ } -> check_bytes expected
@@ -1615,6 +1657,7 @@ let pretty_predicate_name = function
   | P.V2_asset_paid_to_at_least _ -> "AssetPaidToAtLeast"
   | P.V2_output_pays_lovelace_at_least _ -> "OutputPaysLovelaceAtLeast"
   | P.V2_mints_asset_at_least _ -> "MintsAssetAtLeast"
+  | P.V2_mints_asset_exactly _ -> "MintsAssetExactly"
   | P.V2_spends_asset_at_least _ -> "SpendsAssetAtLeast"
   (* T-P lane (gap-closure 2026-10-03): upper-bound fences (the route owns
      its own names; this shared pretty-printer names them honestly). *)
@@ -1698,6 +1741,18 @@ let leg_of_predicate b ~context_var ~operands ~success (pred, span) :
           ~reject_message:
             "pascard-value: minted quantity of the asset is below the \
              bound (or a malformed mint shape appeared)"
+          ~success
+      in
+      term_of term)
+  | P.V2_mints_asset_exactly { symbol; token; quantity; _ } -> (
+      let* cs = operand_bytes b ~span ~operands symbol in
+      let* tn = operand_bytes b ~span ~operands token in
+      let* term =
+        mint_exact_leg b ~context_var ~operands ~span ~asset:(cs, tn)
+          ~quantity
+          ~reject_message:
+            "pascard-value: minted quantity of the asset deviates from \
+             the exact requirement (or a malformed mint shape appeared)"
           ~success
       in
       term_of term)

@@ -108,6 +108,9 @@ let predicate_has_read = function
       bytes_has_read party || int_has_read lovelace
   | P.V2_mints_asset_at_least { symbol; token; bound; _ } ->
       bytes_has_read symbol || bytes_has_read token || int_has_read bound
+  | P.V2_mints_asset_exactly { symbol; token; quantity; _ } ->
+      bytes_has_read symbol || bytes_has_read token
+      || int_has_read quantity
   | P.V2_spends_asset_at_least { symbol; token; bound; _ } ->
       bytes_has_read symbol || bytes_has_read token || int_has_read bound
   (* I-P / T-P families (merged 2026-10-03): enumerated so the new
@@ -189,6 +192,8 @@ let supported_leg (pred : P.v2_predicate) : (unit, S.span * string) result
       Error (span, "an OutputPaysLovelaceAtLeast leg")
   | P.V2_mints_asset_at_least { span; _ } ->
       Error (span, "a MintsAssetAtLeast leg")
+  | P.V2_mints_asset_exactly { span; _ } ->
+      Error (span, "a MintsAssetExactly leg")
   | P.V2_spends_asset_at_least { span; _ } ->
       Error (span, "a SpendsAssetAtLeast leg")
   | P.V2_own_hash_is { span; _ } -> Error (span, "an OwnHashIs leg")

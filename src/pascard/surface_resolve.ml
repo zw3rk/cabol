@@ -1910,6 +1910,34 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
             symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
             token = expect_asset_bytes_operand ~label:"token name" token;
             bound = bound_value; span }
+    (* R4MV: the exact-quantity mint read — the equality twin.  The
+       quantity is an Integer slot of ANY sign (a negative quantity is a
+       burn): finite-range literals only, no non-negative law. *)
+    | S.V2_mints_asset_exactly { context; symbol; token; quantity; span; _ } ->
+        let quantity_value = expect_int_operand quantity in
+        (match quantity_value with
+         | P.Int_lit value -> validate_finite "PASC-P5-E009" "mint quantity"
+                               (S.span_of_expr quantity) value
+         | P.Int_datum _ -> ()
+         | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+         | P.Int_output_datum_field _ | P.Int_output_datum_tag _ -> ()
+         | P.Int_arith { lhs; rhs; _ } ->
+             let rec leaf = function
+               | P.Int_lit value ->
+                   validate_finite "PASC-P5-E009" "mint quantity"
+                     (S.span_of_expr quantity) value
+               | P.Int_datum _ -> ()
+               | P.Int_redeemer_field _ | P.Int_redeemer_tag _ -> ()
+               | P.Int_output_datum_field _ | P.Int_output_datum_tag _ -> ()
+               | P.Int_arith { lhs; rhs; _ } -> leaf lhs; leaf rhs
+             in
+             leaf lhs;
+             leaf rhs);
+        P.V2_mints_asset_exactly
+          { context = expect_context context;
+            symbol = expect_asset_bytes_operand ~label:"currency symbol" symbol;
+            token = expect_asset_bytes_operand ~label:"token name" token;
+            quantity = quantity_value; span }
     | S.V2_spends_asset_at_least { context; symbol; token; bound; span; _ } ->
         let bound_value = expect_int_operand bound in
         validate_int_operand "PASC-P5-E009" "input bound"
