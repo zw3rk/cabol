@@ -535,3 +535,16 @@ val count_withdrawals_at_credential_lookup :
 val withdrawal_lovelace_at_credential_lookup :
   Transform_context.context ->
   cred_data_term:Cps_ast.term -> Cps_ast.term
+
+(** {2 R4CL list-traversal class (residual-closure 2026-10-05)}
+
+    The total-count probes: the list-length walk proper over a TxInfo
+    list field.  Elements are never inspected (a count is a length,
+    not a validation); a non-list field faults [UnListData] —
+    fail-closed.  The context stays the apply seam: the at-script /
+    address-keyed count family keys entries, these count the side. *)
+
+val txinfo_list_count_lookup :
+  Transform_context.context ->
+  prefix:string ->
+  txinfo_field:int -> Cps_ast.term

@@ -56,3 +56,15 @@
   named-reason adjudication of the unit's in/out mesh edges). No artifact,
   test, ledger, or register byte was touched by this lane.
   
+
+## R4CL provenance
+
+- 2026-10-13 (lane R4CL, census-class wave): karda LIMITATIONS "No
+  fold/recursion/list traversal…" bullet sharpened — the list-length slice of
+  traversal landed as the `count[...]` operator (list-traversal class; the
+  byte-list length walk over T_list datum fields and tx views, value-tested in
+  test/karda/test_karda_count_route.ml); the bullet now names the landed slice
+  and keeps the row's unsanctioned shapes (positional indexing, element-wise
+  folds, cons construction, recursion). Zero artifact bytes (the karda row
+  keeps its comment-only no-export posture); LIMITATIONS.md and this
+  provenance line are the only changes in this unit.

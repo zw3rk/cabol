@@ -51,6 +51,10 @@
 
 - 2026-10-13 (lane R4P2C, R2 fix round): cabol LIMITATIONS bullet derived at the R2 fix round (the round-1 SS1 mesh missed this gated (a)-home bullet; review finding 2) — the "govActionId parameter is undeclared…" bullet now carries the appended R4-P2 terminal note: WS-EXPIRY/WS-OWNER-PKH named as the served external-configuration component (deployment deadline + the reward owner's payment key hash, live consumers at .cabol:267/:277; CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar, SUB-PARAM-1), govActionId named as the dead-consumer residual (undeclared; its only consumer is the gapped vote lookup — the recorded gaps, not the parameter channel). Zero artifact bytes (accepted row, goal §0.7); LIMITATIONS.md and this provenance line are the only changes in this unit.
 
+## R4CL provenance
+
+- 2026-10-13 (lane R4CL, census-class wave): cabol LIMITATIONS "Exactly-one-total-output…" bullet sharpened — the bullet's named missing probe (a total output-count) LANDED as the `count-tx-inputs` / `count-tx-outputs` CALL probes (list-traversal class; the list-length walk proper over txInfo.inputs/outputs, value-tested in test/test_call_cps.ml `test_r4cl_*`); the bullet now names the landed form and the row's remaining inexpressible forms (own-input-by-TxOutRef scan, Address construction from a bare pkh). Zero artifact bytes (accepted row, byte-frozen, goal §0.7); the artifact's fail-closed leg is unchanged. LIMITATIONS.md and this provenance line are the only changes in this unit.
+
 ## R4 R4MO provenance
 
 Lane R4MO (map operations census class, 2026-10-13) appended a
