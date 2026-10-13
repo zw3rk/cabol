@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## cabol
 
 - Dropped subject: oracle_nfts minting policy (oracle.ak:51-207) — total-reject at the boundary decode; oracle instance creation/scaling/destruction unrenderable under this artifact alone
-- auth_by_nft platform-authority leg (nft_based_auth.ak:7-27) inexpressible (no per-input policy-existence probes, no address reads, no value-map decomposition) — ManageSettings/ScaleDown/DismissRewards/RemoveOracle fail closed at their authorizer
+- auth_by_nft platform-authority leg (nft_based_auth.ak:7-27) inexpressible — R4PI 2026-10-13 sharpen: per-input policy-existence IS now probe-readable at runtime indexes (CALL "value-of-nth-input-asset ix policy name" > 0, CBL-31/32; the count guard orders the index first); the leg still fails closed because its address reads and value-map decomposition have no carrier (credential/value classes own the remainder)
 - consensus.median (consensus.ak:10-27) uncomputable (sorting + rational quantile; no sort on the surface) — the median == price tie (oracle.ak:303) is not rendered
 - check_reward_distribution (checks.ak:475-542) unrendered — IQR/Tukey-fence statistics plus per-node reward dict accounting
 - Redeemers-map folds dropped (ScriptPurpose key shape unpinned by any in-repo authority, the CU-083 gap): spends_one_account_utxo_for_aggregation leg (b), spends_one_script_utxo_with_nft equality leg, spends_protocol_nft_inputs, count_dismissed_reward_accounts, check_reward_accounts_in_to_out_mapping
@@ -20,7 +20,7 @@ deviation — never a silent simplification.
 - Whole-value/whole-datum equality restated per-name/per-field — junk assets and decode-arity corners pass (fail-open)
 - check_settings_sanity / validate_settings_form / check_nodes_update (checks.ak:585-623, 752-786) recorded not rendered
 - does_not_produce_own_nft_outputs (checks.ak:334-347) unrenderable — no policy-keyed output scan
-- find_node_by_signature first-signatory read (checks.ak:634-641) unrenderable; arm 3's runtime output index list.at(outputs, ix) unrenderable (value-of-output-asset N is a compile-time literal)
+- find_node_by_signature first-signatory read (checks.ak:634-641) unrenderable (signatory read — credential class); arm 3's runtime output-index asset read (list.at(outputs, ix)) is expressible since the VC lane: CALL "value-of-nth-output-asset ix policy name" (CBL-31/32) walks outputs at any runtime index, fail-closed past the end, empty-policy/name literals reading the element's lovelace (value-pinned at every index by the concrete-CEK tests, R4PI 2026-10-13); the accepted artifact keeps its census restatement as history (accepted-row artifacts are byte-frozen this wave)
 - WS-MAX-FEEDS=32 and WS-MAX-PAIRS=16 walk bounds are artifact-introduced (source lists unbounded); exceeding rejects, never truncates
 - S9(18) COMP-5 arithmetic width vs Aiken unbounded Int (out-of-spec beyond 18 digits)
 - Locked forms expected rejected by today's pre-lock route (A6) — no parser/build run by this lane; the controller verifies

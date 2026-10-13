@@ -53,3 +53,7 @@
 ## R4-P2 R4P2C provenance
 
 - 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("WS-OWN-HASH is the CBL-30(3) disclosed deployment placeholder (VALUE S...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+
+## R4PI provenance
+
+- 2026-10-13 (lane R4PI, branch family/r4pi-res01, residual-closure R4 positional-io census class): cabol LIMITATIONS bullet sharpened in place (1): 'Leg 2 (OrderValidator.hs:145-146)' — the stale 'no runtime input index on this surface' claim updated to name the landed runtime-index carrier (CALL "value-of-nth-input-asset", CBL-31/32); the accepted artifact's fail-open sum restatement stands as history (byte-frozen, goal §0.7). Artifact bytes untouched.

@@ -48,3 +48,7 @@
 ## R4-P2 R4P2K provenance
 
 - 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): karda route re-run on this unit's artifact — exit 1 ('karda vector: empty' (comment-only artifact; fail-closed at route selection)); refusal confirmed as the row's terminal state (recorded-gap; artifact bytes unchanged). LIMITATIONS.md gained the 'karda — R4-P2 R4P2K residual disposition' section (note refreshed with the R4-P2 parameterization finding: why the landed KRD-29 params channel does not flip this row). No artifact, ledger, or sibling-language file was touched.
+
+## R4PI provenance
+
+- 2026-10-13 (lane R4PI, branch family/r4pi-res01, residual-closure R4 positional-io census class): cabol LIMITATIONS bullet sharpened in place (1): 'Per-input exact-1 probe' — the stale 'value-of-input-asset requires an integer literal index' claim updated to name the landed runtime-index carrier (CALL "value-of-nth-input-asset", CBL-31/32); the per-input quantification stays unexpressible (no input-count intrinsic, CBL-25). Artifact bytes untouched (accepted row, goal §0.7).
