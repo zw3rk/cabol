@@ -5788,8 +5788,13 @@ let generate_v3_preamble ctx (purpose : program_purpose)
     then mk body else body
   in
 
+  (* Total decode (EP-CABOL identical-matrices round): the Data kind is
+     tested before the unwrap, so a value that is not a constructor
+     ends in the same explicit reject as a wrong tag, never in an
+     [UnConstrData] fault. *)
   let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
       ~tag_error ~body =
+    H.require_kind ~kind:H.KConstr ~reject:tag_error data_var (
     bind_primop PUnConstrData [TVar data_var] pair_var (
       bind_primop PFstPair [TVar pair_var] tag_var (
         let tag_equal = fresh_var "v3_shape_tag_equal" in
@@ -5797,7 +5802,34 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           (TIf (TVar tag_equal,
              bind_primop PSndPair [TVar pair_var] fields_var
                body,
-             TError tag_error))))
+             TError tag_error)))))
+  in
+
+  (* The declared typed children of the TX-INFO group are checked at the
+     boundary as their declared types (PAYMENT-KEY-HASH OCCURS DYNAMIC:
+     a list of 28-byte hashes; POSIX-TIME-RANGE: the interval's lower
+     bound; INTEGER / POSIX-TIME / BYTE-STRING: their Data kind). Child
+     [i] is TxInfo field [i] unless FIELD-INDEX names the field. *)
+  let txinfo_typed_children =
+    match pieces.txinfo with
+    | None -> []
+    | Some name -> (
+        match Cabol_common.Linkage_role.find_group name ctx.linkage_records with
+        | None -> []
+        | Some (_, _, entries) ->
+            List.mapi
+              (fun i (d : data_description) ->
+                (Option.value d.field_index ~default:i, d))
+              (Cabol_common.Linkage_role.groups entries)
+            |> List.filter (fun (_, (d : data_description)) ->
+                   d.declared_type <> None))
+  in
+  let with_txinfo_typed body =
+    H.check_declared_children ~positioned:txinfo_typed_children
+      ~fields_var:"v3_txinfo_fields"
+      ~reject_for:(fun (d : data_description) ->
+        Printf.sprintf "S-02A: invalid TxInfo %s" d.name)
+      body
   in
 
   (* M4 walker (Transform_si_walker): on tagged records the declared
@@ -5830,7 +5862,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_si_tag" ~fields_var:"v3_si_fields"
         ~tag:P.ScriptInfo.spending_tag
         ~tag_error:"S-02A: invalid Spending ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_si_fields" ~expected:2
           ~fields:[(0, "CURRENT-SPENDING-UTXO"); (1, "v3_maybeDatum")]
           ~reject:"S-02A: invalid Spending ScriptInfo arity"
@@ -5842,7 +5874,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
                ~tag:P.Maybe.just_tag
                ~tag_error:"S-02A: Spending datum is not Just"
-               ~body:(H.validate_exact_list_with_fields
+               ~body:(H.validate_exact_list_with_fields_explicit
                  ~from_var:"v3_md_fields" ~expected:1
                  ~fields:[(0, datum_var)]
                  ~reject:"S-02A: invalid Spending Just arity" body)))
@@ -5854,7 +5886,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_mint_tag" ~fields_var:"v3_mint_fields"
         ~tag:P.ScriptInfo.minting_tag
         ~tag_error:"S-02A: invalid Minting ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_mint_fields" ~expected:1
           ~fields:[(0, "v3_mint_currency_data")]
           ~reject:"S-02A: invalid Minting ScriptInfo arity"
@@ -5891,7 +5923,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_cert_tag" ~fields_var:"v3_cert_fields"
         ~tag:P.ScriptInfo.certifying_tag
         ~tag_error:"S-02A: invalid Certifying ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_cert_fields" ~expected:2
           ~fields:[(0, "v3_cert_idx_data"); (1, "CURRENT-CERTIFICATE")]
           ~reject:"S-02A: invalid Certifying ScriptInfo arity"
@@ -5926,7 +5958,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_rew_tag" ~fields_var:"v3_rew_fields"
         ~tag:P.ScriptInfo.rewarding_tag
         ~tag_error:"S-02A: invalid Rewarding ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_rew_fields" ~expected:1
           ~fields:[(0, "CURRENT-STAKE-CRED")]
           ~reject:"S-02A: invalid Rewarding ScriptInfo arity"
@@ -5945,7 +5977,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_vote_tag" ~fields_var:"v3_vote_fields"
         ~tag:P.ScriptInfo.voting_tag
         ~tag_error:"S-02A: invalid Voting ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_vote_fields" ~expected:1
           ~fields:[(0, "CURRENT-VOTER")]
           ~reject:"S-02A: invalid Voting ScriptInfo arity"
@@ -5966,7 +5998,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_prop_tag" ~fields_var:"v3_prop_fields"
         ~tag:P.ScriptInfo.proposing_tag
         ~tag_error:"S-02A: invalid Proposing ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_prop_fields" ~expected:2
           ~fields:[(0, "v3_prop_idx_data"); (1, "CURRENT-PROPOSAL")]
           ~reject:"S-02A: invalid Proposing ScriptInfo arity"
@@ -6025,7 +6057,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
     ~tag_var:"v3_ctx_tag" ~fields_var:"v3_ctx_fields"
     ~tag:P.ScriptContext.constr_tag
     ~tag_error:"S-02A: invalid ScriptContext tag"
-    ~body:(H.validate_exact_list_with_fields
+    ~body:(H.validate_exact_list_with_fields_explicit
       ~from_var:"v3_ctx_fields" ~expected:(P.ScriptContext.script_info_idx + 1)
       ~fields:[(P.ScriptContext.txinfo_idx, ctx_var);
                (P.ScriptContext.redeemer_idx, rdr_var);
@@ -6035,18 +6067,19 @@ let generate_v3_preamble ctx (purpose : program_purpose)
          ~tag_var:"v3_txinfo_tag" ~fields_var:"v3_txinfo_fields"
          ~tag:P.TxInfo.constr_tag
          ~tag_error:"S-02A: invalid TxInfo tag"
-         ~body:(H.validate_exact_list
+         ~body:(H.validate_exact_list_explicit
            ~from_var:"v3_txinfo_fields"
            ~expected:(P.TxInfo.treasury_donation + 1)
            ~reject:"S-02A: invalid TxInfo arity"
-           (si_tail
+           (with_txinfo_typed
+            (si_tail
              (let body =
                 wrap_reference_input_lookups ctx
                   ~txinfo_fields_var:"v3_txinfo_fields"
                   ref_input_bindings body
               in
               wrap_txinfo_field_caches ctx
-                ~txinfo_fields_var:"v3_txinfo_fields" body)))))
+                ~txinfo_fields_var:"v3_txinfo_fields" body))))))
   in
   match purpose, pieces.context with
   (* R1: no paragraph and no context record — no preamble at all.

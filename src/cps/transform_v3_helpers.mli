@@ -16,6 +16,31 @@ val validate_exact_list_explicit :
   from_var:Cps_ast.var ->
   expected:int ->
   reject:string -> Cps_ast.term -> Cps_ast.term
+val validate_exact_list_with_fields_explicit :
+  from_var:Cps_ast.var ->
+  expected:int ->
+  fields:(int * Cps_ast.var) list ->
+  reject:string -> Cps_ast.term -> Cps_ast.term
+type data_kind = KConstr | KMap | KList | KInt | KBytes
+val require_kind :
+  kind:data_kind -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val expect_constr_exact :
+  tag:int -> arity:int -> fields:(int * Cps_ast.var) list ->
+  reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val expect_bytes28 :
+  reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val expect_key_hash_list :
+  reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val expect_interval_lower :
+  reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val check_declared :
+  Cabol_common.Ast.data_description -> reject:string -> Cps_ast.var ->
+  Cps_ast.term -> Cps_ast.term
+val check_declared_children :
+  positioned:(int * Cabol_common.Ast.data_description) list ->
+  fields_var:Cps_ast.var ->
+  reject_for:(Cabol_common.Ast.data_description -> string) ->
+  Cps_ast.term -> Cps_ast.term
 val validate_exact_list_with_fields :
   from_var:Cps_ast.var ->
   expected:int ->

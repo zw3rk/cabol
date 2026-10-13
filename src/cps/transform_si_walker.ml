@@ -76,13 +76,15 @@ let bind_any_fallback_flags omitted_flags body =
     FILLER included (a FILLER states that the field exists), condition
     names and REDEFINES overlays excluded. [None] for a group that
     declares no children: it states no count, so none is checked. *)
+let declared_children (d : data_description) =
+  List.filter
+    (fun (k : data_description) -> k.redefines = None)
+    (Linkage_role.groups d.subordinates)
+
 let declared_arity (d : data_description) =
-  let kids =
-    List.filter
-      (fun (k : data_description) -> k.redefines = None)
-      (Linkage_role.groups d.subordinates)
-  in
-  match kids with [] -> None | _ -> Some (List.length kids)
+  match declared_children d with
+  | [] -> None
+  | kids -> Some (List.length kids)
 
 (** Bind the positioned children against the script-info fields list
     [fields_var]. [validate_constr] is the preamble's constructor
@@ -108,7 +110,16 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
           ~reject:
             (Printf.sprintf "S-02A: invalid %s %s arity" purpose_name
                d.name)
-          body
+          (* Declared types at the boundary: each typed child (INTEGER,
+             POSIX-TIME, BYTE-STRING, PAYMENT-KEY-HASH, ...) is checked
+             as its declared type once the count is proven. *)
+          (H.check_declared_children
+             ~positioned:(List.mapi (fun i k -> (i, k)) (declared_children d))
+             ~fields_var
+             ~reject_for:(fun (k : data_description) ->
+               Printf.sprintf "S-02A: invalid %s %s %s" purpose_name d.name
+                 k.name)
+             body)
   in
   let rec walk positions rest =
     match positions with
@@ -122,7 +133,11 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
     | false, (None | Some (TagPurpose _, _)) ->
         (* A purpose word off the script-info group is refused by
            PURP005; unvalidated programs reach here: ignore it. *)
-        H.access_field_at fields_var pos d.name rest
+        H.access_field_at fields_var pos d.name
+          (H.check_declared d
+             ~reject:
+               (Printf.sprintf "S-02A: invalid %s %s" purpose_name d.name)
+             d.name rest)
     | false, Some (TagNumber n, _) ->
         H.access_field_at fields_var pos d.name
           (let fields_var = fresh_var "v3_sitag_fields" in
@@ -165,30 +180,46 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
     let is_nothing = fresh_var "v3_siopt_is_nothing" in
     let is_just = fresh_var "v3_siopt_is_just" in
     let just_value =
+      let null_var = fresh_var "v3_siopt_just_null" in
       let tail_var = fresh_var "v3_siopt_just_tail" in
       let single_var = fresh_var "v3_siopt_just_single" in
       let inner_var = fresh_var "v3_siopt_inner" in
-      bind_primop PTailList [ TVar maybe_fields_var ] tail_var
-        (bind_primop PNullList [ TVar tail_var ] single_var
-          (TIf
-             ( TVar single_var,
-               bind_primop PHeadList [ TVar maybe_fields_var ] inner_var
-                 (match tag_opt with
-                 | Some (TagNumber n, _) ->
-                     let fields_var = fresh_var "v3_sitag_fields" in
-                     validate_constr ~data_var:inner_var
-                       ~pair_var:(fresh_var "v3_sitag_pair")
-                       ~tag_var:(fresh_var "v3_sitag_tag")
-                       ~fields_var
-                       ~tag:n
-                       ~tag_error:
-                         (Printf.sprintf "S-02A: invalid %s %s tag"
-                            purpose_name d.name)
-                       ~body:(exact_fields d ~fields_var (TVar inner_var))
-                 | _ -> TVar inner_var),
-               TError
-                 (Printf.sprintf "S-02A: invalid %s Just arity"
-                    purpose_name) )))
+      let arity_error =
+        TError
+          (Printf.sprintf "S-02A: invalid %s Just arity" purpose_name)
+      in
+      (* Just is exactly [Constr 0 [x]]: an empty or longer field list
+         ends in the explicit reject, never in a head/tail fault. *)
+      bind_primop PNullList [ TVar maybe_fields_var ] null_var
+        (TIf
+           ( TVar null_var,
+             arity_error,
+             bind_primop PTailList [ TVar maybe_fields_var ] tail_var
+               (bind_primop PNullList [ TVar tail_var ] single_var
+                  (TIf
+                     ( TVar single_var,
+                       bind_primop PHeadList [ TVar maybe_fields_var ]
+                         inner_var
+                         (match tag_opt with
+                         | Some (TagNumber n, _) ->
+                             let fields_var = fresh_var "v3_sitag_fields" in
+                             validate_constr ~data_var:inner_var
+                               ~pair_var:(fresh_var "v3_sitag_pair")
+                               ~tag_var:(fresh_var "v3_sitag_tag")
+                               ~fields_var
+                               ~tag:n
+                               ~tag_error:
+                                 (Printf.sprintf "S-02A: invalid %s %s tag"
+                                    purpose_name d.name)
+                               ~body:
+                                 (exact_fields d ~fields_var (TVar inner_var))
+                         | _ ->
+                             H.check_declared d
+                               ~reject:
+                                 (Printf.sprintf "S-02A: invalid %s %s"
+                                    purpose_name d.name)
+                               inner_var (TVar inner_var)),
+                       arity_error )))))
     in
     let maybe_error =
       TError
@@ -219,7 +250,12 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
           mk_value (VBool true),
           TIf (TVar is_just, mk_value (VBool false), maybe_error) )
     in
-    bind_primop PUnConstrData [ TVar field_var ] pair_var
+    H.require_kind ~kind:H.KConstr
+      ~reject:
+        (Printf.sprintf "S-02A: invalid %s %s optional tag" purpose_name
+           d.name)
+      field_var
+    (bind_primop PUnConstrData [ TVar field_var ] pair_var
       (bind_primop PFstPair [ TVar pair_var ] tag_var
         (bind_primop PSndPair [ TVar pair_var ] maybe_fields_var
           (bind_primop PEq
@@ -229,6 +265,6 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
                 [ TVar tag_var; mk_value (VInt 0) ]
                 is_just
                 (TLet
-                   (d.name, value_if, TLet (flag_var, flag_if, rest)))))))
+                   (d.name, value_if, TLet (flag_var, flag_if, rest))))))))
   in
   walk positioned body

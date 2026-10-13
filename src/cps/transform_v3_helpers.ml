@@ -58,6 +58,208 @@ let validate_exact_list_explicit ~from_var ~expected ~reject body =
   in
   walk from_var expected
 
+(** As [validate_exact_list_explicit], while projecting selected fields
+    from the same walk: a null test before every step, so a short or long
+    list ends in the explicit [reject] and the heads projected afterwards
+    cannot fault. *)
+let validate_exact_list_with_fields_explicit ~from_var ~expected ~fields
+    ~reject body =
+  let field_at index =
+    List.find_opt (fun (field_index, _) -> field_index = index) fields
+  in
+  let rec walk current index =
+    let is_null = fresh_var "v3_shape_is_null" in
+    if index = expected then
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, body, TError reject))
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      let rest = walk tail (index + 1) in
+      let rest =
+        match field_at index with
+        | None -> rest
+        | Some (_, field_var) ->
+            bind_primop PHeadList [TVar current] field_var rest
+      in
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, TError reject,
+              bind_primop PTailList [TVar current] tail rest))
+  in
+  walk from_var 0
+
+(** {2 Total decode: the Data kind is tested before every unwrap}
+
+    A malformed context value ends in the script's own [error] term, never
+    in a builtin fault: [UnConstrData], [UnIData], [UnBData] and
+    [UnListData] are reached only after [ChooseData] has proven the kind,
+    and head/tail steps only after a [NullList] test. *)
+
+type data_kind = KConstr | KMap | KList | KInt | KBytes
+
+(* [ChooseData] branch order: constr, map, list, int, bytes (+ string). *)
+let kind_code = function
+  | KConstr -> 0 | KMap -> 1 | KList -> 2 | KInt -> 3 | KBytes -> 4
+
+let int_term n = Utils.mk_value (VInt n)
+
+(** Run [body] when [data_var] is Data of [kind]; otherwise reject. *)
+let require_kind ~kind ~reject data_var body =
+  let code = fresh_var "v3_kind" in
+  let ok = fresh_var "v3_kind_ok" in
+  bind_primop PChooseData (TVar data_var :: List.init 6 int_term) code
+    (bind_primop PEq [ TVar code; int_term (kind_code kind) ] ok
+       (TIf (TVar ok, body, TError reject)))
+
+(** [Constr tag] with exactly [arity] fields; the fields at the listed
+    positions are bound to the listed variables. Any other Data kind, tag
+    or field count rejects. *)
+let expect_constr_exact ~tag ~arity ~fields ~reject data_var body =
+  let pair = fresh_var "v3_x_pair" in
+  let tag_v = fresh_var "v3_x_tag" in
+  let ok = fresh_var "v3_x_tag_ok" in
+  let fields_v = fresh_var "v3_x_fields" in
+  require_kind ~kind:KConstr ~reject data_var
+    (bind_primop PUnConstrData [ TVar data_var ] pair
+       (bind_primop PFstPair [ TVar pair ] tag_v
+          (bind_primop PEq [ TVar tag_v; int_term tag ] ok
+             (TIf (TVar ok,
+                   bind_primop PSndPair [ TVar pair ] fields_v
+                     (validate_exact_list_with_fields_explicit
+                        ~from_var:fields_v ~expected:arity ~fields ~reject
+                        body),
+                   TError reject)))))
+
+(** A bytes value of exactly 28 bytes (a key hash). *)
+let expect_bytes28 ~reject data_var body =
+  let bs = fresh_var "v3_x_bytes" in
+  let len = fresh_var "v3_x_len" in
+  let ok = fresh_var "v3_x_len_ok" in
+  require_kind ~kind:KBytes ~reject data_var
+    (bind_primop PUnBData [ TVar data_var ] bs
+       (bind_primop PLengthOfByteString [ TVar bs ] len
+          (bind_primop PEq [ TVar len; int_term 28 ] ok
+             (TIf (TVar ok, body, TError reject)))))
+
+(** A list of key hashes: every element is bytes of length 28, the whole
+    list is walked (an element after a match is checked too). *)
+let expect_key_hash_list ~reject data_var body =
+  let lst = fresh_var "v3_kh_list" in
+  let loop = fresh_var "v3_kh_loop" in
+  let self = fresh_var "v3_kh_self" in
+  let xs = fresh_var "v3_kh_xs" in
+  let is_null = fresh_var "v3_kh_null" in
+  let hd = fresh_var "v3_kh_head" in
+  let tl = fresh_var "v3_kh_tail" in
+  let chk = fresh_var "v3_kh_ok" in
+  let step =
+    bind_primop PNullList [ TVar xs ] is_null
+      (TIf (TVar is_null, Utils.mk_value (VBool true),
+            bind_primop PHeadList [ TVar xs ] hd
+              (expect_bytes28 ~reject hd
+                 (bind_primop PTailList [ TVar xs ] tl
+                    (TApp (TVar self, [ TVar tl ]))))))
+  in
+  let lam v b = TApp (Utils.mk_value (VBuiltin "lambda"), [ TVar v; b ]) in
+  require_kind ~kind:KList ~reject data_var
+    (bind_primop PUnListData [ TVar data_var ] lst
+       (TLet (loop,
+              TApp (Utils.mk_value (VBuiltin "fix"),
+                    [ lam self (lam xs step) ]),
+              TLet (chk, TApp (TVar loop, [ TVar lst ]),
+                    TIf (TVar chk, body, TError reject)))))
+
+(** The lower bound of a validity interval, as the locked surface reads
+    it: [Interval = Constr 0 [Lower; Upper]], [Lower = Constr 0
+    [Extended; Closure]], [Extended] is [NegInf] / [PosInf] (no fields)
+    or [Finite t] (one integer), [Closure] is a Bool (tag 0 or 1, no
+    fields). The upper bound is a field of the interval and is not
+    inspected here. A non-finite lower bound is well formed: the reading
+    statement fails it closed. *)
+let expect_interval_lower ~reject data_var body =
+  let lower = fresh_var "v3_iv_lower" in
+  let ext = fresh_var "v3_iv_ext" in
+  let clos = fresh_var "v3_iv_clos" in
+  let yes = Utils.mk_value (VBool true) in
+  (* Each shape check below evaluates to [true] or ends in the reject; the
+     program continues once, after the last of them. (A continuation
+     shared by several branches would be inlined per use, and the rest of
+     the program with it.) *)
+  let clos_check =
+    let pair = fresh_var "v3_iv_cpair" in
+    let tag = fresh_var "v3_iv_ctag" in
+    let lt2 = fresh_var "v3_iv_clt" in
+    let fs = fresh_var "v3_iv_cfields" in
+    require_kind ~kind:KConstr ~reject clos
+      (bind_primop PUnConstrData [ TVar clos ] pair
+         (bind_primop PFstPair [ TVar pair ] tag
+            (bind_primop PLt [ TVar tag; int_term 2 ] lt2
+               (TIf (TVar lt2,
+                     bind_primop PSndPair [ TVar pair ] fs
+                       (validate_exact_list_with_fields_explicit
+                          ~from_var:fs ~expected:0 ~fields:[] ~reject yes),
+                     TError reject)))))
+  in
+  (* The point: NegInf / PosInf carry no field, Finite carries one
+     integer; any other tag is not an Extended. *)
+  let ext_check =
+    let pair = fresh_var "v3_iv_epair" in
+    let tag = fresh_var "v3_iv_etag" in
+    let fs = fresh_var "v3_iv_efields" in
+    let is_fin = fresh_var "v3_iv_fin" in
+    let t = fresh_var "v3_iv_time" in
+    let le2 = fresh_var "v3_iv_ele" in
+    let finite_check =
+      validate_exact_list_with_fields_explicit ~from_var:fs ~expected:1
+        ~fields:[ (0, t) ] ~reject (require_kind ~kind:KInt ~reject t yes)
+    in
+    let infinite_check =
+      bind_primop PLt [ TVar tag; int_term 3 ] le2
+        (TIf (TVar le2,
+              validate_exact_list_with_fields_explicit ~from_var:fs
+                ~expected:0 ~fields:[] ~reject yes,
+              TError reject))
+    in
+    require_kind ~kind:KConstr ~reject ext
+      (bind_primop PUnConstrData [ TVar ext ] pair
+         (bind_primop PFstPair [ TVar pair ] tag
+            (bind_primop PSndPair [ TVar pair ] fs
+               (bind_primop PEq [ TVar tag; int_term 1 ] is_fin
+                  (TIf (TVar is_fin, finite_check, infinite_check))))))
+  in
+  let ext_ok = fresh_var "v3_iv_ext_ok" in
+  let all_ok = fresh_var "v3_iv_ok" in
+  expect_constr_exact ~tag:0 ~arity:2 ~fields:[ (0, lower) ] ~reject
+    data_var
+    (expect_constr_exact ~tag:0 ~arity:2 ~fields:[ (0, ext); (1, clos) ]
+       ~reject lower
+       (TLet (ext_ok, ext_check,
+              TIf (TVar ext_ok,
+                   TLet (all_ok, clos_check,
+                         TIf (TVar all_ok, body, TError reject)),
+                   TError reject))))
+
+(** The boundary check of a declared type: "a declared type is checked
+    where the Data enters". [None] when the item declares no typed USAGE.
+
+    - USAGE INTEGER / POSIX-TIME: an integer.
+    - USAGE BYTE-STRING: bytes of any length (a transaction id's length
+      is not checked).
+    - USAGE PAYMENT-KEY-HASH: bytes of length 28; with OCCURS DYNAMIC a
+      list of them, every element checked.
+    - USAGE POSIX-TIME-RANGE: the interval and its lower bound
+      ([expect_interval_lower]).
+    - Any other OCCURS DYNAMIC: a list (its elements are not checked). *)
+let check_declared (d : data_description) ~reject data_var body =
+  match d.declared_type, d.occurs_dynamic with
+  | Some DtPaymentKeyHash, true -> expect_key_hash_list ~reject data_var body
+  | Some _, true -> require_kind ~kind:KList ~reject data_var body
+  | Some (DtInteger | DtPosixTime), false ->
+      require_kind ~kind:KInt ~reject data_var body
+  | Some DtByteString, false -> require_kind ~kind:KBytes ~reject data_var body
+  | Some DtPaymentKeyHash, false -> expect_bytes28 ~reject data_var body
+  | Some DtPosixTimeRange, false -> expect_interval_lower ~reject data_var body
+  | None, _ -> body
+
 (** As [validate_exact_list], while projecting selected fields from the same
     fixed chain.  This keeps outer constructor fields bound once and avoids
     exposing generated shape binders as semantic roles. *)
@@ -92,6 +294,21 @@ let rec access_field_at list_var idx result_var body =
     let tail_var = fresh_var "tl" in
     bind_primop PTailList [TVar list_var] tail_var
       (access_field_at tail_var (idx - 1) result_var body)
+
+(** Check every declared typed child of a record whose field list is
+    proven to hold at least the declared children (its count was checked).
+    Child [i] is field [i]; FILLER holds a place. A child's check binds
+    its field once, in order. *)
+let check_declared_children ~positioned ~fields_var ~reject_for body =
+  List.fold_right
+    (fun (pos, (d : data_description)) acc ->
+      match d.declared_type with
+      | None -> acc
+      | Some _ ->
+          let field = fresh_var "v3_dt_field" in
+          access_field_at fields_var pos field
+            (check_declared d ~reject:(reject_for d) field acc))
+    positioned body
 
 (** Find the LINKAGE name bound to txInfo Data by the V3 preamble.
     That is the first 05 of the ScriptContext 01. *)

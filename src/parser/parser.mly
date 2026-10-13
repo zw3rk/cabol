@@ -1030,7 +1030,8 @@ data_description_entry_non_01:
         { level; name; picture = Some pic; usage = Some usage;
           occurs = None; value; redefines = None;
           field_index = None; map_of = None;
-          tag = None; optional_item = false; subordinates = [] } in
+          tag = None; optional_item = false;
+          declared_type = None; occurs_dynamic = false; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
   | lv = level_number_non_01
@@ -1045,15 +1046,23 @@ data_description_entry_non_01:
     value = option(value_clause)
     DOT
     { let (level, level_src) = lv in
+      let occurs_raw = occurs in
       let occurs = (match occurs with
         | Some (_is_dynamic, occ) -> occ
         | None -> None) in
       let tag, optional_item = match tag_opt with
         | None -> None, false
         | Some (tag, optional_item) -> tag, optional_item in
+      let usage, declared_type = match usage with
+        | Some (u, d) -> Some u, d
+        | None -> None, None in
+      let occurs_dynamic = (match occurs_raw with
+        | Some (true, _) -> true
+        | _ -> false) in
       let desc =
         { level; name; picture = pic; usage; occurs; value; redefines;
-          field_index; map_of; tag; optional_item; subordinates = [] } in
+          field_index; map_of; tag; optional_item; declared_type;
+          occurs_dynamic; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
 
@@ -1087,7 +1096,8 @@ data_description_entry:
         { level; name; picture = Some pic; usage = Some usage;
           occurs = None; value; redefines = None;
           field_index = None; map_of = None;
-          tag = None; optional_item = false; subordinates = [] } in
+          tag = None; optional_item = false;
+          declared_type = None; occurs_dynamic = false; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
   | lv = level_number
@@ -1102,15 +1112,23 @@ data_description_entry:
     value = option(value_clause)
     DOT
     { let (level, level_src) = lv in
+      let occurs_raw = occurs in
       let occurs = (match occurs with
         | Some (_is_dynamic, occ) -> occ
         | None -> None) in
       let tag, optional_item = match tag_opt with
         | None -> None, false
         | Some (tag, optional_item) -> tag, optional_item in
+      let usage, declared_type = match usage with
+        | Some (u, d) -> Some u, d
+        | None -> None, None in
+      let occurs_dynamic = (match occurs_raw with
+        | Some (true, _) -> true
+        | _ -> false) in
       let desc =
         { level; name; picture = pic; usage; occurs; value; redefines;
-          field_index; map_of; tag; optional_item; subordinates = [] } in
+          field_index; map_of; tag; optional_item; declared_type;
+          occurs_dynamic; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
 
@@ -1202,18 +1220,25 @@ usage_clause:
   | usage = usage_type { usage }
 
 usage_type:
-  | DISPLAY { Display }
-  | COMP_5 { Comp5 }
-  | BINARY { Binary }
-  | DATA { Data }
-  | INTEGER { Comp5 }
-  | OCTET_VECTOR { OctetVector }
-  | COMPUTATIONAL_X { ComputationalX }
-  | ZK_FIELD_ELEMENT { ComputationalX }
-  | STAKE_CREDENTIAL { Blockchain StakeCredential }
-  | REWARD_ADDRESS { Blockchain RewardAddress }
-  | SCRIPT_HASH { Blockchain ScriptHash }
+  | DISPLAY { (Display, None) }
+  | COMP_5 { (Comp5, None) }
+  | BINARY { (Binary, None) }
+  | DATA { (Data, None) }
+  | INTEGER { (Comp5, Some DtInteger) }
+  | OCTET_VECTOR { (OctetVector, None) }
+  | COMPUTATIONAL_X { (ComputationalX, None) }
+  | ZK_FIELD_ELEMENT { (ComputationalX, None) }
+  | STAKE_CREDENTIAL { (Blockchain StakeCredential, None) }
+  | REWARD_ADDRESS { (Blockchain RewardAddress, None) }
+  | SCRIPT_HASH { (Blockchain ScriptHash, None) }
   | id = IDENTIFIER {
+      let declared = (match String.uppercase_ascii id with
+        | "PAYMENT-KEY-HASH" -> Some DtPaymentKeyHash
+        | "POSIX-TIME-RANGE" -> Some DtPosixTimeRange
+        | "POSIX-TIME" -> Some DtPosixTime
+        | "BYTE-STRING" -> Some DtByteString
+        | _ -> None) in
+      let usage =
       (* Handle blockchain types as identifiers *)
       match String.uppercase_ascii id with
       | "PKH" -> Blockchain PKH
@@ -1250,6 +1275,8 @@ usage_type:
          OctetVector: TARGET007 stays reserved for the Midnight carrier. *)
       | "BYTE-STRING" -> Data
       | _ -> raise_semantic "PARSE-005" $startpos $endpos (Printf.sprintf "Unknown usage type: %s" id)
+      in
+      (usage, declared)
     }
 
 occurs_clause:
