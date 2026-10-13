@@ -184,3 +184,15 @@ plan, not additional review phases or requests for broader testing.
 
 Only this review file was changed during re-review. No cleanup, ref mutation,
 commit, build, deployment or network request was performed.
+
+## Amended plan and executable workflow — ACCEPT
+
+Native subagent `/root/midnight_cleanup_astra_review`, actual model `gpt-6-astra`, independently re-reviewed the cache/process amendment and driver on 2026-10-13. The original code REVISE is preserved in `WORKFLOW-REVISE.json`; the exact final verdict and discriminating probes are preserved in `WORKFLOW-REVIEW.json`. All W1–W5 findings and the interruption-recovery follow-up are resolved.
+
+Accepted PLAN SHA-256: `5efc55219363c2b34370e793dbe9039bb4576af8469346010d47f77a9bdff25b`.
+
+Accepted INPUT SHA-256: `cf64b7f37bb7bdf494b79716207fb4e608c581d46f7f26ff02b6b63f31f83eb9`.
+
+Accepted workflow SHA-256: `c73c28d409144474ed62570f082b73b65ec7c63c5544b6456f188c8c5999ce24`.
+
+Acceptance is bounded to the original 98 worktrees and 103 branch names. Opaque caches are preserved privately outside Git; cache space is not reclaimed. No retirement had occurred when this amendment was accepted.
