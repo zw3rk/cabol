@@ -272,7 +272,7 @@ let of_ir (ir : Midnight_ir.t) =
          in
          let contract =
            {
-             Checked_input.frontend;
+             Checked_input.frontend = frontend;
              name = ir.contract_name;
              target = Checked_input.Midnight_zkir_v1;
              declarations;
