@@ -318,6 +318,28 @@ PAS-26), which now run on the new compiler:
 The one-line record `type X record f:T g:U` on the locked shape is retired; a
 Pascal record in the program (`type X = record … end;`) or a unit replaces it.
 
+#### Sidecar value rule in the other languages (2026-10-13)
+
+The user ruled the same rule for the other languages: a sidecar value that does
+not fit its parameter is a compile error (`BE-PARAM-TYPE`), the message names
+the parameter, and no artifact is written. One backend function,
+`Apply_params.check_types`, holds the rule, the wording and the sidecar
+location. Name, arity and sidecar-format errors still come first.
+
+- **AdaBasic** (`PARAMETER Name AS Type`). `PaymentKeyHash` is a byte string of
+  28 bytes. `PosixTime`, `Lovelace` and `Integer` are integers. `ByteString`
+  and `TxId` are byte strings of any length. Other types are refused by the
+  lowering and are not checked here.
+- **Karda** and **CardaLog.** Every parameter is read as an integer, so the
+  value must be an integer. Karda checks it where the sidecar is bound. CardaLog
+  checks it where the library route binds the values; the CLI still refuses
+  every `PARAM` source, and locked modules still refuse `:- param`.
+- **CABOL** has `USAGE DATA` only and needs no check.
+- **PasCard messages.** A locked-shape program with no `plutus` line reports
+  `PASC-EP-E002 expected 'plutus vN;'` where the line is missing. A second
+  `plutus` line, a second `params` line and `plutus` before `uses` report
+  `PASC-EP-E002` with a message that says which header line is out of place.
+
 ### Karda
 
 ```
