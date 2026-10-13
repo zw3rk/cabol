@@ -196,6 +196,10 @@ let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
    transform.ml, so no other closure member can have moved. *)
 let pascard_cmi_digest = "bc0b4ec14dfa61189fb02c6cf887f54f"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
+(* Approved Midnight public parser/checker aliases widen the generated
+   Cabol_pascard wrapper. Keep the CMI-import checks and re-pin their affected
+   unit CRCs from the installed candidate; the tested PasCard signatures stay
+   unchanged. *)
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 let surface_bridge_unit = "Cabol_pascard__Surface_bridge"

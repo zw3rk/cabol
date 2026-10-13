@@ -1270,7 +1270,8 @@ let test_product_examples_compile_file _ =
 
 (* Public installed compilation units after the approved route-consolidation
    removals relative to 62e52606b: Parse, Lexer, Parser, and Vesting_portfolio
-   CMIs are gone. No Surface_bridge_impl and no new public parse API. *)
+   CMIs are gone. No Surface_bridge_impl. The two additive Midnight parser and
+   checker CMIs are an approved public source API, not a Cardano parse route. *)
 let approved_public_cmi_basenames =
   [
     "cabol_pascard.cmi";
@@ -1284,6 +1285,8 @@ let approved_public_cmi_basenames =
     "cabol_pascard__host_codec.cmi";
     "cabol_pascard__host_eval.cmi";
     "cabol_pascard__lower.cmi";
+    "cabol_pascard__midnight_check.cmi";
+    "cabol_pascard__midnight_syntax.cmi";
     "cabol_pascard__pascard.cmi";
     "cabol_pascard__pascore.cmi";
     "cabol_pascard__pretty.cmi";
@@ -1332,7 +1335,12 @@ let test_installed_cmi_inventory_against_approved_base _ =
   assert_bool "Surface_bridge of_string remains removed"
     (not (contains ~needle:"val of_string" bridge_text));
   assert_bool "Surface_bridge must not add parse_fc05_recovery"
-    (not (contains ~needle:"parse_fc05_recovery" bridge_text))
+    (not (contains ~needle:"parse_fc05_recovery" bridge_text));
+  List.iter
+    (fun name ->
+      assert_bool ("installed Midnight interface is present: " ^ name)
+        (Sys.file_exists (install_pascard_lib // name)))
+    [ "midnight_syntax.mli"; "midnight_check.mli" ]
 
 let test_public_compile_source_and_file_agree_on_fc00 _ =
   let path = abs "examples/family/contracts/FC00-always-accept/pascard/port.pascard" in

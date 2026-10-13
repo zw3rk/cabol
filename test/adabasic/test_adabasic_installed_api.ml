@@ -249,7 +249,12 @@ let baseline_interfaces =
     ("syntax_function_parser.mli", "968a5a38c6712e9180d1da8e823d9e7f");
     ("syntax_nongoal.mli", "18761198c0d2fedaa15effbf84aa0a3b");
     ("syntax_parser.mli", "c87bcc28ef095f1c5fff7ba02134aeda");
-    ("syntax_type_parser.mli", "f5a8f7d988cb5ba63af6f88e9bd1e2c2") ]
+    ("syntax_type_parser.mli", "f5a8f7d988cb5ba63af6f88e9bd1e2c2");
+    (* Approved Midnight Boolean parser/checker additions. These remain
+       separate installed interfaces and are exported by the Cabol_adabasic
+       wrapper; the historical interface digests above stay unchanged. *)
+    ("midnight_check.mli", "1988a2ad8200f85cf1d79c3ad4788e6e");
+    ("midnight_syntax.mli", "150398235578b6ab165a5f7a1b22518f") ]
 
 let assert_exact_installed_interfaces () =
   let installed =
@@ -284,6 +289,8 @@ module Formatter = A.Syntax_format
 module Canonical_cli = A.Adabasic_canonical_cli
 module Contract_install = A.Adabasic_contract_install
 module Ir = A.Basic_ir
+module Midnight_syntax = Cabol_adabasic.Midnight_syntax
+module Midnight_check = Cabol_adabasic.Midnight_check
 
 let () =
   ignore Check.error_to_string;
@@ -296,6 +303,8 @@ let () =
   ignore Formatter.format;
   ignore Canonical_cli.route_source;
   ignore Contract_install.install;
+  ignore Midnight_syntax.parse;
+  ignore Midnight_check.check_source;
   ignore (Ir.compile_program (Ir.require_positive ~name:"installed-api" ~x:1));
   print_endline A.language_id
 |}
@@ -406,14 +415,26 @@ let test_public_inventory_matches_exact_base _ =
               = Unix.S_REG)
     |> List.sort String.compare
   in
-  let expected =
+  let historical_expected =
     read (Filename.concat baseline_dir "public-cmi-inventory.txt")
     |> String.split_on_char '\n'
     |> List.filter (fun name -> name <> "")
     |> List.sort String.compare
   in
-  assert_equal ~msg:"historical public CMI count" 27 (List.length expected);
-  assert_equal ~msg:"complete public CMI inventory vs exact base 504370356"
+  assert_equal ~msg:"historical public CMI count at exact base 504370356" 27
+    (List.length historical_expected);
+  let approved_midnight_additions =
+    [ "cabol_adabasic__Midnight_check.cmi";
+      "cabol_adabasic__Midnight_syntax.cmi" ]
+  in
+  let expected =
+    List.sort String.compare (historical_expected @ approved_midnight_additions)
+  in
+  assert_equal ~msg:"public CMI count after the approved Midnight additions" 29
+    (List.length expected);
+  assert_equal
+    ~msg:
+      "complete public CMI inventory equals exact base 504370356 plus the two approved Midnight interfaces"
     ~printer:(String.concat "\n") expected installed;
   assert_bool "installed basic_cps_spans.ml must not exist"
     (not (Sys.file_exists (Filename.concat installed_api_dir "basic_cps_spans.ml")));
@@ -464,8 +485,9 @@ let reg_M33_surface_census _ =
     Sys.readdir installed_api_dir |> Array.to_list
     |> List.filter (fun filename -> Filename.check_suffix filename ".cmi")
   in
-  assert_equal ~msg:"reg M33: public CMI count after moving test-only eval"
-    27 (List.length installed);
+  assert_equal
+    ~msg:"reg M33 plus approved Midnight modules: public CMI count"
+    29 (List.length installed);
   List.iter
     (fun unit ->
       assert_bool

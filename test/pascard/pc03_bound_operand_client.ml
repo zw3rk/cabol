@@ -7,6 +7,8 @@
 
 module L = Cabol_pascard.Lower
 module P = Cabol_pascard.Pascard
+module Midnight_syntax = Cabol_pascard.Midnight_syntax
+module Midnight_check = Cabol_pascard.Midnight_check
 
 let classify_lower (op : L.bound_operand) =
   match op with
@@ -35,6 +37,10 @@ let classify_facade (op : P.Lower.bound_operand) =
   | P.Lower.Op_redeemer -> "redeemer"
 
 let () =
+  (* These additive aliases expose the installed Midnight source frontend
+     without changing the established Cardano Lower/Pascard client surface. *)
+  ignore Midnight_syntax.parse;
+  ignore Midnight_check.check;
   let shape : L.datum_record_shape =
     { record_name = "GiftDatum"; constr_tag = 0; field_count = 1 }
   in
