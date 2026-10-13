@@ -173,3 +173,14 @@ let parse ~filename source =
   match Syntax.lex ~filename source with
   | Error error -> Error error
   | Ok lines -> parse_lines ~filename lines
+let claims_source ~filename ~source =
+  match Syntax.lex ~filename source with
+  | Error _ -> false
+  | Ok lines -> List.exists (fun (line : Syntax.logical_line) ->
+      match line.tokens with
+      | { kind = Syntax.Keyword Syntax.Target; _ } ::
+        { kind = Syntax.Identifier name; _ } :: _ ->
+          String.uppercase_ascii name = "MIDNIGHTZKIRV1"
+      | { kind = Syntax.Identifier name; _ } :: _ ->
+          String.uppercase_ascii name = "LEDGER"
+      | _ -> false) lines

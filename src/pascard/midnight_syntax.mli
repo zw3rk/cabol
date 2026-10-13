@@ -46,3 +46,4 @@ type program = {
 type diagnostic = { code : string; message : string; span : span }
 
 val parse : filename:string -> string -> (program, diagnostic list) result
+val claims_source : filename:string -> source:string -> bool

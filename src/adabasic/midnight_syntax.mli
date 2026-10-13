@@ -26,3 +26,4 @@ type error = Syntax.error
 val parse : filename:string -> string -> (program, error) result
 val parse_lines : filename:string -> Syntax.logical_line list -> (program, error) result
 val error_to_string : error -> string
+val claims_source : filename:string -> source:string -> bool

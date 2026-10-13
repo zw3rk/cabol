@@ -265,3 +265,17 @@ let parse ~filename source =
           span = join start ending;
         }
       with Parse_failure diagnostic -> Error [diagnostic]
+let claims_source ~filename ~source =
+  match Ep_lex.tokenize ~file:filename source with
+  | Error _ -> false
+  | Ok tokens ->
+      let rec scan = function
+        | { Ep_lex.kind = Ep_lex.K_ident word; _ } ::
+          { Ep_lex.kind = Ep_lex.K_ident target; _ } :: _
+          when String.lowercase_ascii word = "target" ->
+            String.lowercase_ascii target = "midnightzkirv1"
+        | { Ep_lex.kind = Ep_lex.K_ident word; _ } :: _
+          when String.lowercase_ascii word = "ledger" -> true
+        | _ :: rest -> scan rest
+        | [] -> false
+      in scan tokens

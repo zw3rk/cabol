@@ -1120,6 +1120,10 @@ let contract_compile_with_flags ~tool rest =
 
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: args when Cabol_midnight_frontend.Frontend_cli.selected
+      ~claims_source:Midnight_syntax.claims_source args ->
+      Cabol_midnight_frontend.Frontend_cli.run
+        ~check_source:Midnight_check.check_source args
   | [] | [ _ ] ->
       usage ();
       1

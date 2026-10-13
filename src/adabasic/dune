@@ -60,5 +60,5 @@
 (executable
  (public_name adabasic)
  (name adabasic_main)
- (libraries cabol.adabasic adabasic_public_profile_private cabol.backend cabol.common cabol.kernel yojson)
+ (libraries cabol.adabasic adabasic_public_profile_private cabol.backend cabol.common cabol.kernel cabol.midnight.frontend yojson)
  (modules adabasic_main adabasic_contract_cli))

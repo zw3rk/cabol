@@ -952,6 +952,17 @@ let parse_public_compile_args (args : string list) :
 
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: args when Cabol_midnight_frontend.Frontend_cli.selected
+      ~claims_source:Cabol_pascard.Midnight_syntax.claims_source args ->
+      Cabol_midnight_frontend.Frontend_cli.run ~check_source:(fun ~filename ~source ->
+        match Cabol_pascard.Midnight_syntax.parse ~filename source with
+        | Ok program -> Cabol_pascard.Midnight_check.check program
+        | Error diagnostics -> Error (List.map (fun (d : Cabol_pascard.Midnight_syntax.diagnostic) ->
+            let span = d.span in
+            { Cabol_midnight.Checked_input.code = d.code; message = d.message;
+              span = { Cabol_midnight.Checked_input.filename = span.file;
+                line_start = span.start_p.line; col_start = span.start_p.col;
+                line_end = span.end_p.line; col_end = span.end_p.col } }) diagnostics)) args
   | [] | [ _ ] ->
       usage ();
       1
