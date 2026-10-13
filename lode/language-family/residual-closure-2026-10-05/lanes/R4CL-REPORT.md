@@ -339,23 +339,30 @@ count as a presence test for a specific entry (use the keyed counts);
 or read `value-of-nth-*` with a datum index unguarded against
 `count-tx-inputs`/`count-tx-outputs` (CBL-32).
 
-**KRD-30 — The list-length operator `count[...]` reads the length of
-a byte list; bare `count` stays a name.** DO: read the number of
-elements of a byte-list value — a datum's list-typed field
-(`n:count[datum`signers];` over a `T_list T_pub_key_hash` field) or
-the signatory view (`ns:count[tx`signatories];`) — and consume it in
-the usual integer comparisons/compositions. The length walk inspects
-no elements: `count` is a length, not a sum or a validation — the
-`+/-&/` reductions own vectors and unknown-width integer lists (the
-KRD-08 division of labor; `+/` over an unknown-width list UnIData-sums
-each element, `count[...]` reads nothing per element). An empty list
-counts 0; a non-list operand faults the CEK at the untag —
-fail-closed, never a zero count. Scalars, Booleans, membership
-vectors, and `tx[...]` views refuse located (`KARD-E2828` — a view is
-a read, never a traversal). The bracket application is the ONLY
-operator spelling: BARE `count` remains an ordinary name — the
-canonical threshold idiom `count:+/signed; enough:count>=datum`minNumSignatures`
-keeps its exact reading. DO (the declared-quorum guard, CU-061's
+**KRD-30 — The list-length operator `count[...]` counts a data list;
+bare `count` stays a name.** DO: read the number of elements of a
+data-list value — a datum's list-typed field
+(`n:count[datum`signers];` over a `T_list T_pub_key_hash` field), a
+Constr field list, the signatory view
+(`ns:count[tx`signatories];`), or an unchecked datum field — and
+consume it in the usual integer comparisons/compositions. The length
+walk inspects no elements: `count` is a length, not a sum or a
+validation — the `+/-&/` reductions own vectors and unknown-width
+integer lists (the KRD-08 division of labor; `+/` over an
+unknown-width list UnIData-sums each element, `count[...]` reads
+nothing per element). An empty list counts 0; a non-list operand
+faults the CEK at the untag — fail-closed, never a zero count.
+Scalars, Booleans, membership vectors, and `tx[...]` views refuse
+located (`KARD-E2905`: "`count` counts a data list (a signatory
+list, Constr fields, or an unchecked list field)" — a view is a read,
+never a traversal). Operand law (landed): `TBytesList | TDataList |
+TUnknown`. The bracket application `count[...]` is the documented
+spelling (the landed M4 prim also accepts juxtaposition, as in
+`count constrFields ctx`redeemer`); `count` NOT applied is never the
+operator — it stays an ordinary name, so the canonical threshold idiom
+`count:+/signed; enough:count>=datum`minNumSignatures` keeps its exact
+reading, and a bare `count` read with no binding refuses (`KARD-E2821`).
+DO (the declared-quorum guard, CU-061's
 `signers_nr >= threshold` shape):
 
 ```
@@ -364,11 +371,17 @@ require["no signers declared";n>0];
 require["quorum of declared signers";n>=datum`threshold];
 ```
 
-DON'T: spell the operator bare (`count datum`signers` reads a NAME
-and refuses unknown-name); count a vector or a view (`count[signed]`,
+DON'T: read `count` unapplied expecting the operator (`n:count;`
+refuses `KARD-E2821`, "primitive `count` is not a value: call it, as
+in count[...]"); count a vector or a view (`count[signed]`,
 `count[tx[`validity;`from]]` refuse — reduce the vector, read the
-view); or substitute the membership sum for the length: signers
-`[a; a; dud]` count 3 while `+/((datum`signers) in tx`signatories)`
+view); call the prim after binding the name — under KRD-06's ordering
+law a program VALUE binding named `count` shadows the prim, so a
+`count[...]` call after `count:+/signed;` refuses located
+(`KARD-E2905` — "bound to data, not a function"); when both appear,
+call the prim first (`c2:count[datum`signers]; count:+/signed; …`
+checks green); or substitute the membership sum for the length:
+signers `[a; a; dud]` count 3 while `+/((datum`signers) in tx`signatories)`
 counts 2 — a `>=3` quorum is TRUE under one and FALSE under the other
 on the same context (the value-pinned discriminator).
 
@@ -464,3 +477,65 @@ empty):
   karda,clog}` — **all exit 0** (the cabol fixture parses clean WITH its
   landed purpose paragraph — the new pin's text through the landed
   route).
+
+## Fix round 1 (2026-10-13)
+
+Round-1 review verdict REVISE (dossier `lode/critical-review/
+residual-closure-r4/r4cl/REVIEW.md`, finding 1, MEDIUM): the
+verbatim-ready §8 KRD-30 register text was stale against the merged
+surface. Report-only edit; the round-1 text stays in git history at
+`7ba3f2a7a`. The dated re-base section above still governs every
+pre-rebase narrative (review INFO items 2-3); nothing here contradicts
+it. CBL-42 is unchanged. No source, test, register or ledger file was
+touched, and no build was run (the prebuilt `karda_main.exe` was used).
+
+What changed in §8 KRD-30 (lines ~342-385):
+
+1. **Diagnostic code.** `KARD-E2828` replaced by `KARD-E2905` with the
+   message the compiler prints (`src/karda/locked_check.ml:607-614`,
+   `code_call_misuse` = `KARD-E2905` at `src/karda/locked_ast.ml:45`;
+   pins `test/karda/test_karda_count_route.ml:277,288,297,307,313`).
+2. **KRD-06 ordering law.** New DON'T clause: a program VALUE binding
+   named `count` shadows the prim, so `count[...]` after
+   `count:+/signed;` refuses; call the prim first (pins
+   `test_karda_count_route.ml:258-281`, tests
+   `compose-with-the-binding` and `diag-count-shadowed-prim`).
+3. **Operand law.** Heading and DO reworded from "byte list" to the
+   landed superset `TBytesList | TDataList | TUnknown`
+   (`locked_check.ml:607-609`): byte lists, Constr field lists
+   (`count constrFields ctx`redeemer` is pinned in
+   `test/karda/test_ep_karda_m4.ml:546`), and unchecked datum fields.
+4. **Second stale claim found while probing (not in the dossier).** The
+   draft text said bare `count` spelling "reads a NAME and refuses
+   unknown-name" and that brackets are the ONLY spelling. False at the
+   landed surface: `n:count datum`signers;` checks green (the M4 prim
+   also applies by juxtaposition; m4 tests use it). Reworded: brackets
+   are the documented spelling; juxtaposition also works; `count`
+   unapplied is never the operator (`KARD-E2821` when read with no
+   binding; a `count:3` binding still checks green).
+
+Probes (`karda check`, prebuilt `_build/default/src/karda/karda_main.exe`,
+MultisigDatumV1 spending-validator template of
+`test_karda_count_route.ml:199-210`; files under the session scratchpad
+`takeover/r4cl/`):
+
+| probe body | result |
+|---|---|
+| `n:count[datum`signers]; require[..;n>0]; require[..;n>=datum`threshold];` | `ok`, exit 0 |
+| `ns:count[tx`signatories]; require[..;ns>=datum`threshold];` | `ok`, exit 0 |
+| `count[datum`threshold]` (scalar) | exit 1: `KARD-E2905 line 4, column 5-line 4, column 10: `count` counts a data list (a signatory list, Constr fields, or an unchecked list field); this argument is Integer` |
+| `count[tx[`validity;`from]]` (view) | exit 1: same text, `this argument is PosixTime` |
+| `count[1b]` | exit 1: same text, `this argument is Boolean` |
+| `count[signed]` (membership vector) | exit 1: same text, line 5, `this argument is a Boolean vector` |
+| `signed:..; count:+/signed; n:count[datum`signers];` | exit 1: `KARD-E2905 line 6, column 5-line 6, column 10: `count` is bound to data, not a function: only lambdas, projections and types apply` |
+| `signed:..; c2:count[datum`signers]; count:+/signed; enough:count>=datum`threshold; ..` | `ok`, exit 0 |
+| canonical `count:+/signed; enough:count>=datum`threshold` only | `ok`, exit 0 |
+| `n:count datum`signers;` | `ok`, exit 0 (juxtaposition accepted) |
+| `n:count;` | exit 1: `KARD-E2821 line 4, column 5-line 4, column 10: primitive `count` is not a value: call it, as in count[...]` |
+| `count:3; require[..;count>0];` | `ok`, exit 0 |
+
+Not run: any build or test suite (report-only round); the earlier
+round-1 gate results in this report stand unchanged because no
+non-documentation file changed. The untracked re-base sweep artifact
+`sweep-r4-r4cl-rebase-merge.jsonl` is left as found (outside this
+round's report-only scope).
