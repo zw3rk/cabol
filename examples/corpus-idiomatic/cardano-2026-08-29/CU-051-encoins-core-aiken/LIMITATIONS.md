@@ -101,3 +101,58 @@ Lane uncertainties for the reviewer: The reject-all spelling is this unit's judg
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused (comment-only KRD-17 gap recording; karda vector: empty at route selection). Blocking form (unchanged): both endpoints wholly inexpressible — the mint endpoint's seven conditions need mint inspection, Value algebra and ed25519/sha2_256 crypto; the spend endpoint's datum is the source's Void (no attested constrType spelling) and its sole check needs the TxInfo redeemers view and ScriptPurpose construction (R3/R4 classes). R4-P2 parameterization finding: the census bullet's parameters par (beacon Value, verifierPKH ByteArray) and policyId split two walls — the Value/ByteArray payloads are non-integer Data the landed KRD-29 channel cannot consume (declared parameters read as integer bounds through unIData; a parameter datum-destructuring form is the unblocking stage), and policyId/verifierPKH are identity values, unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged).
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 ('karda vector: empty' (comment-only artifact; fail-closed at route selection); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #6: - cond2 (92-100) not restated: no reference-input value probes, no whole-Address equality, and the beacon is an undeclarable Value parameter (CBL-25)
+- pascard #6: - cond2 (a reference input at the Ledger address holds the beacon, :91-100) dropped: no reference-input access, address comparison, or Value arithmetic (PAS-15(11)/(12)).
+- adabasic #4: - cond2 (some reference input at ledgerAddr holds the beacon; encoins.ak:91-100) inexpressible: no reference-input or value merge/negate projection.
+- cardalog #4: - cond2 (reference input at ledgerAddr holding beacon; lines 91-100) inexpressible: no reference-input, output-address, or Value relations; beacon parameter has no expressible use.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

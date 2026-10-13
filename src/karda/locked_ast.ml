@@ -117,6 +117,12 @@ type expr =
   | EMintAsset of mint_slot * string * S.span
       (* tx[`mint;`asset(`script;"<hex tn>")] — the minted quantity of one
          token under the context-derived own policy id (R3-MK) *)
+  | EMintCountAt of mint_slot * S.span
+      (* tx[`mint;`count_at(`script)] — the distinct token names minted
+         under the context-derived own policy id (R4MV census). *)
+  | EMintCount of S.span
+      (* tx[`mint;`count] — the distinct (policy, token) assets of the
+         whole mint map (R4MV census). *)
   | EIn of expr * expr * S.span
   | ECmp of cmp_op * expr * expr * S.span
   | EAnd of expr * expr * S.span
@@ -283,6 +289,10 @@ type lexpr =
   | LMintAsset of Bytes.t  (* tx[`mint;`asset(`script;"<hex tn>")] — the minted
                               quantity of one token under the context-derived
                               own policy id (the R3-MK policy leg) *)
+  | LMintCountAt           (* tx[`mint;`count_at(`script)] — the distinct token
+                              names minted under the own policy id (R4MV) *)
+  | LMintCount             (* tx[`mint;`count] — the distinct (policy, token)
+                              assets of the whole mint map (R4MV) *)
   | LIn of lexpr * lexpr                (* scalar membership *)
   | LInVec of lexpr * lexpr             (* list-left membership: a vector *)
   | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
@@ -372,8 +382,8 @@ let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
-  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo
-  | LConstrTag _ | LCount _ ->
+  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LMintCountAt | LMintCount
+  | LValidityFrom | LValidityTo | LConstrTag _ | LCount _ ->
       RInt
   | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
   | LByteSlice _ | LByteConcat _ -> RBytes
@@ -451,6 +461,7 @@ let span_of_expr = function
   | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
   | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp) -> sp
   | EMintAsset (_, _, sp) -> sp
+  | EMintCountAt (_, sp) | EMintCount sp -> sp
   | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp) -> sp
   | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
   | EByteView (_, _, sp) -> sp
@@ -478,7 +489,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
                 through the lambda's parameters and bindings; there is no \
                 fallback to a global name (KRD-06)" n)
     | EKey (s, _, _) | EIndex (s, _, _) -> names_of s
-    | EMintAsset _ -> ()
+    | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
     | EAdd (l, r, _) ->
         names_of l;
@@ -506,9 +517,9 @@ let eof_span : S.span = point_span ~line:1 ~col:1
     only when a mint view consumes it). *)
 let rec expr_mentions_mint (e : lexpr) : bool =
   match e with
-  | LMintAsset _ -> true
+  | LMintAsset _ | LMintCountAt -> true
   | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories
-  | LValidityFrom | LValidityTo ->
+  | LValidityFrom | LValidityTo | LMintCount ->
       false
   | LIn (a, b) | LInVec (a, b) | LCmpInt (_, a, b) | LEqBytes (a, b)
   | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)

@@ -71,3 +71,8 @@
 ## R4BS fix round 3 provenance
 
 - 2026-10-13 (lane R4BS fix round 3, branch family/r4bs-res01): LIMITATIONS.md line 55 R4BS suffix corrected — the byte views index, decode and concat but cannot turn an Integer into a single byte (KARD-E2833 on bytes[`concat(x;bytes[`at(y;0)])]; no encode view), so the integer-to-single-byte construction of bytes([ref.idx]) is not landed. Artifact bytes untouched (goal §0.7); LIMITATIONS.md and VERIFICATION.md are the only files changed in this unit.
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): adabasic LIMITATIONS bullet sharpened — the amount==1 equality leg is expressible via MINTS_ASSET_EXACTLY (ABA-37); the per-policy census leg is the named residual; artifact bytes untouched; route re-run `dune exec adabasic -- parse` exit 0 (accepted row, byte-frozen).
+- 2026-10-13 (lane R4MV): cardalog LIMITATIONS bullet sharpened — mint_policy_asset_count (CLG-29) landed the per-policy census at the checked/referenced level; A6 pending-route status unchanged; route re-run `dune exec cardalog -- check` exit 0 (accepted row, byte-frozen).

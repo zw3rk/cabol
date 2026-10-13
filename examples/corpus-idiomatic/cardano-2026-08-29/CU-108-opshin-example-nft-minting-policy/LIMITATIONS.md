@@ -35,7 +35,7 @@ Lane uncertainties for the reviewer: Parse gate `dune exec pascard -- parse` NOT
 
 - Purpose: source is MINTING; locked surface sanctions only SPENDING CONTEXT (ABA-20, LD-A3), so the artifact is a fail-closed record, not a deployable policy; net acceptance relation: this validator accepts nothing, which is stronger than the source (reject-all, ABA-22).
 - Mint leg (exactly one token-name entry under own_symbol) inexpressible: no mint-value access, map indexing by policy id, or length/iteration on this surface.
-- Amount==1 leg inexpressible: no minted-quantity comparison.
+- Amount==1 leg inexpressible: no minted-quantity comparison. — R4MV (2026-10-13): superseded as a gap — MINTS_ASSET_EXACTLY(Policy, TokenName, Quantity) (ABA-37) states the equality (and an exact -1 burn); the unit's standing residual is the sibling census leg (exactly one token-name entry under own_symbol), which needs an adabasic per-policy mint census form — the named residual this record leaves for a future wave.
 - Name-derivation leg inexpressible: derive_nft_name needs helper functions, TxOutRef field projection (ref.id, ref.idx), bytestring concatenation, and index-to-byte construction - all unsanctioned (ABA-20); the ref.idx < 256 guard and 'Invalid purpose' assert are subsumed by the reject-all.
 - One-shot spend leg (initial_spend equals some input's out_ref) inexpressible: no transaction-input access, scan, or TxOutRef equality.
 - Redeemer (raw TxOutRef) unbound: only LD-A4's variant SELECT CASE REDEEMER is sanctioned; not relocated into a datum because using it would still need the missing mint, input, and bytestring machinery (ABA-24(3), CU-104 pattern).
@@ -64,7 +64,7 @@ Lane uncertainties for the reviewer: Disposition rests on the Phase 8 frozen ext
 
 - Whole policy inexpressible on the locked surface: minting-purpose narrowing (would-be minting_script/1) unattested — the purpose gate is not spelled; purpose preserved as metadata only (CLG-15, CLG-17 rung (b)).
 - Redeemer is policy-bearing TxOutRef payload (source line 17); redeemer-pattern clause heads unattested — initial_spend cannot bind (CLG-15).
-- TxInfo mint field (field 4) and its per-policy token entries (source line 18) expose no locked relation — len==1 (line 19) and amount==1 (line 23) checks unexpressible; count/2 is pre-lock only (CLG-11).
+- TxInfo mint field (field 4) and its per-policy token entries (source line 18) expose no locked relation — len==1 (line 19) and amount==1 (line 23) checks unexpressible; count/2 is pre-lock only (CLG-11). — R4MV (2026-10-13): superseded as a gap at the checked level — mint_policy_asset_count(P, 1) (CLG-29, the per-policy mint census) states len==1 and tx_mint_asset(P, T, Q), Q = 1 states amount==1; the family's accepted-pending-route (A6) status is unchanged.
 - Token-name derivation ref.id + bytes([ref.idx]) with the idx<256 bound (source lines 5-7) needs byte concatenation and integer-to-byte conversion — no construct exists on the surface.
 - Provenance-consumption check initial_spend ∈ inputs' out_ref (source lines 28-30) unexpressible; pre-lock FC04 authority_spent/2 has no locked counterpart and no dead fact was fabricated (CLG-10).
 - Posture is reject-all (export_validator with no clause): net acceptance relation strictly stronger than the source — stated in the artifact header per CLG-17; the source conditionally accepts, the artifact never accepts.

@@ -14,7 +14,7 @@ deviation — never a silent simplification.
 - Spend entry (PoolScoop + Manage arms) is a dropped subject: total (reject) at the boundary decode; the process_orders batch executor, order-count census, amortized fees, protocol-fee accounting, market-open gate, authorized-scooper check, stake-credential and datum immutability legs are recorded in the banner, not rendered.
 - The separate manage validator (WithdrawFees/UpdatePoolFees via sundae/multisig.satisfied) is a dropped subject: total (reject).
 - System consequence: LP deposits/withdrawals and pool burns cannot complete under this artifact alone (their spend-side authorizer rejects all).
-- Mint whole-value equality (CreatePool pool.ak:443; BurnPool 553) restated per-name only: extra mint entries under the own or any other policy pass (fail-open).
+- Mint whole-value equality (CreatePool pool.ak:443; BurnPool 553) restated per-name only: extra mint entries under the own or any other policy pass (fail-open). — R4MV (2026-10-13): the exact whole-value mint equality is now expressible (per-name value-of-mint-asset + count-mint-assets-under-policy = 1 + count-mint-assets = 1, CBL-42); the accepted artifact is byte-frozen this wave (goal §0.7), so the sharper restatement stays recorded, not rendered.
 - Settings authentication re-keyed from the (settings_policy_id, "settings", 1) NFT gate to first-reference-input-at-placeholder-address — a CBL-30(3) trust-model relocation: fake datums paid at that address authenticate (fail-open); a settings UTxO elsewhere fails; as shipped (VALUE SPACES) the CreatePool arm rejects all (fail closed). — R4-P2 (2026-10-13): the compile-time parameter channel now exists (CBL-41 SCRIPT-PARAMETERS SECTION, R4-P1; values from the `cabol compile --params` deployment sidecar, SUB-PARAM-1) and is the sanctioned spelling for this deployment-configuration placeholder — a sidecar value configures what the policy checks, never what the script IS — a declared SETTINGS-POLICY-ID parameter with the policy id applied from the sidecar is the sanctioned spelling for the source's settings NFT gate; the re-keyed first-reference-input trust-model deviation stands as recorded history (goal §0.7).
 - authorized_staking_keys leg (pool.ak:504-508) dropped: pool outputs with unauthorized stake credentials pass (fail-open).
 - Metadata reference-token quantity leg (pool.ak:467-472) dropped: the admin output need not carry the (100) token (fail-open).
@@ -119,3 +119,60 @@ Lane uncertainties for the reviewer: License: the row pins unknown, recorded exa
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2826 line 300: the market-open require names datum key `marketOpen` (the pool's POSIX-ms open timestamp, pool.ak:26, banner field 7 of 8), outside the installed PoolDatumV1 declared set {identifier, assets, circulatingLp, bidFeesPer10Thousand, askFeesPer10Thousand, feeManager}; the mined record leaves positions 7/8 unnamed and no declared field carries a POSIXTime open-timestamp slot. Blocking form (unchanged): datum-record mismatch; unblocks at a queued controller decision extending the mined module set. R4-P2 parameterization finding: the census bullet's parameters manage_stake_script_hash (ScriptHash) and settings_policy_id (PolicyId) are identity-valued — FAM-2 unchanged; KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar, so the KRD-29 channel cannot carry them; datum relocation would change the policy (the bullet's own refusal stands).
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2826 line 300 (marketOpen outside installed PoolDatumV1 declared set); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #6: - Settings authentication re-keyed from the (settings_policy_id, "settings", 1) NFT gate to first-reference-input-at-placeholder-address — a CBL-30(3) trust-model relocation: fake datums paid at that address authenticate (fail-open); a settings UTxO elsewhere fails; as shipped (VALUE SPACES) the CreatePool arm rejects all (fail closed). — R4-P2 (2026-10-13): the compile-time parameter channel now exists (CBL-41 SCRIPT-PARAMETERS SECTION, R4-P1; values from the `cabol compile --params` deployment sidecar, SUB-PARAM-1) and is the sanctioned spelling for this deployment-configuration placeholder — a sidecar value configures what the policy checks, never what the script IS — a declared SETTINGS-POLICY-ID parameter with the policy id applied from the sidecar is the sanctioned spelling for the source's settings NFT gate; the re-keyed first-reference-input trust-model deviation stands as recorded history (goal §0.7).
+- pascard #1: - Authorized-scooper leg (pool.ak:243-255) inexpressible: settings datum rides reference inputs (no accessor, PAS-15(6)/(8); CU-165 recording) and the scooper/signatory match indexes two lists by redeemer payloads (PAS-15(6), PAS-13) - carried as fail-closed SignedBy(56-zero nobody), PAS-19(b); the FC03 const-set form would need fabricated key hashes (A7/PAS-21(3))
+- adabasic #4: - All PoolScoop conjuncts inexpressible: context projections beyond Ctx.Signers/Ctx.ValidityStart (outputs, reference inputs, mint, withdrawals, datums, extra signatories, input-by-outref) unspellable (ABA-08)
+- karda #3: - Settings fetch find_settings_datum over reference inputs (pool.ak:89; types/settings.ak:88-101) needs the reference-inputs view — unsanctioned (KRD-15(6)); recorded, not rendered.
+- cardalog #5: - Authorized-scooper gate (pool.ak:243-255) unspellable: redeemer-payload indexes into extra_signatories and the settings datum's authorized_scoopers (no redeemer-pattern heads, no positional indexing, reference inputs unexposed); no tx_signer goal spelled (CLG-10/LD-D4 never-unify rule).
+- cardalog #9: - Settings reference-input resolution (pool.ak:88-89 over settings.ak:88-101) and all output-datum reads (find_pool_output :563-573, metadata output :464-479) gapped: no reference-input or output-datum relations.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

@@ -475,7 +475,8 @@ let rec first_signer_present_expression (expression : Core.expr) =
   | Core.Transaction_validity_starts_after _
   | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
   | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
-  | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _
+  | Core.Mints_asset_at_least _ | Core.Mints_asset_exactly _
+  | Core.Output_paid_any_asset _
   | Core.Continuation_datum_int_at_least _
   | Core.Continuation_datum_bytes_equal _
   | Core.Own_script_credential_eq _

@@ -61,3 +61,16 @@
 ## R4BS provenance
 
 - 2026-10-13 (lane R4BS fix round 1, residual-closure R4 census-class wave, branch family/r4bs-res01): karda LIMITATIONS bullet(s) sharpened — appended the R4BS note naming the landed karda byte views (bytes[`len/at/slice/concat/int], KRD-30 proposal) and the remaining blockers of each bullet (ordering stays refused KARD-E2823; the redeemer stays unreachable; hash/signature/encode classes stand); artifact bytes untouched (accepted rows byte-frozen, recorded-gap rows stay refused, goal §0.7); LIMITATIONS.md and VERIFICATION.md are the only files changed in this unit.
+
+## R4 R4RI provenance
+
+Docs-only record (lane R4RI, 2026-10-13): LIMITATIONS.md gained the
+`## R4RI reference-input census record` section (the unit's class
+bullets + the per-language ship-or-record terminal). No artifact
+bytes touched — accepted rows stay byte-frozen; recorded rows stay
+refused (the shipped census forms do not re-express frozen
+artifacts this wave).
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): cabol LIMITATIONS bullet sharpened — the mint-census probes (CBL-42) close the fail-open extra-entry corner of the recorded per-name restatement; artifact bytes untouched (accepted row, goal §0.7); route re-run `dune exec cabol -- parse` exit 0.

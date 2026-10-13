@@ -56,3 +56,12 @@
 ## R4BS provenance
 
 - 2026-10-13 (lane R4BS, residual-closure R4 census-class wave, branch family/r4bs-res01): karda LIMITATIONS bullet(s) sharpened — appended the R4BS terminal note naming the landed karda byte views (bytes[`len/at/slice/concat/int], KRD-30 proposal) and/or the stale cabol FUNCTION-catalogue citations (SLICE-BYTES/APPEND-BYTES landed 2026-06-15, cd0eadb06), each bullet keeping its remaining blocking classes; artifact bytes untouched (accepted rows byte-frozen, recorded-gap rows stay refused at their hosts, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+
+## R4 R4RI provenance
+
+Docs-only record (lane R4RI, 2026-10-13): LIMITATIONS.md gained the
+`## R4RI reference-input census record` section (the unit's class
+bullets + the per-language ship-or-record terminal). No artifact
+bytes touched — accepted rows stay byte-frozen; recorded rows stay
+refused (the shipped census forms do not re-express frozen
+artifacts this wave).

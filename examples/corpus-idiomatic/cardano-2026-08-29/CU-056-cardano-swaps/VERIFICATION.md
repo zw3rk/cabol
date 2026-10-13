@@ -48,3 +48,16 @@
 ## R4-P2 R4P2P provenance
 
 - LIMITATIONS.md pascard section only: dapp_hash bullet sharpened — named residual (ScriptHash outside the PAS-26 evidenced type set, PASC-E2322; parameter unconsumed in the mapped validator; raw-Data applies-but-unread PASC-E2323). Artifact bytes NOT touched.
+
+## R4 R4RI provenance
+
+Docs-only record (lane R4RI, 2026-10-13): LIMITATIONS.md gained the
+`## R4RI reference-input census record` section (the unit's class
+bullets + the per-language ship-or-record terminal). No artifact
+bytes touched — accepted rows stay byte-frozen; recorded rows stay
+refused (the shipped census forms do not re-express frozen
+artifacts this wave).
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): cabol LIMITATIONS bullet sharpened — the per-policy mint census (CBL-42) states the non-empty-mint-under-policy leg exactly; artifact bytes untouched (accepted row, goal §0.7); route re-run `dune exec cabol -- parse` exit 0.

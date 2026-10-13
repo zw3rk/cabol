@@ -38,13 +38,24 @@ let credential_script_tag = 1
     library-declared dotted name (the view declaration's [vprim], after
     alias resolution). The checker reaches a view's lowering only through
     this registry — never source text. *)
-type view_prim = V_signatories | V_validity_from | V_validity_to | V_mint_asset
+type view_prim =
+  | V_signatories
+  | V_validity_from
+  | V_validity_to
+  | V_mint_asset
+  (* Residual-closure 2026-10-05 stage R4 lane R4MV: the mint census
+     views (the per-policy distinct-name census and the whole-mint
+     census) — TxInfo.mint reads like V_mint_asset. *)
+  | V_mint_count_at
+  | V_mint_count
 
 let view_prim_of_name = function
   | "TxInfo.signatories" -> Some V_signatories
   | "TxInfo.validity.from" -> Some V_validity_from
   | "TxInfo.validity.to" -> Some V_validity_to
   | "TxInfo.mint.asset" -> Some V_mint_asset
+  | "TxInfo.mint.count_at" -> Some V_mint_count_at
+  | "TxInfo.mint.count" -> Some V_mint_count
   | _ -> None
 
 (** Calls the checker resolves through the primitive table when no

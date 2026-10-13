@@ -130,6 +130,9 @@ let requirement_text = function
   | S.V2_mints_asset_at_least { context; tx; symbol; token; bound; _ } ->
       path2 context tx "MintsAssetAtLeast" ^ "(" ^ expr_text symbol ^ ", "
       ^ expr_text token ^ ", " ^ expr_text bound ^ ")"
+  | S.V2_mints_asset_exactly { context; tx; symbol; token; quantity; _ } ->
+      path2 context tx "MintsAssetExactly" ^ "(" ^ expr_text symbol ^ ", "
+      ^ expr_text token ^ ", " ^ expr_text quantity ^ ")"
   | S.V2_spends_asset_at_least { context; tx; symbol; token; bound; _ } ->
       path2 context tx "SpendsAssetAtLeast" ^ "(" ^ expr_text symbol ^ ", "
       ^ expr_text token ^ ", " ^ expr_text bound ^ ")"
@@ -908,6 +911,7 @@ let v2_predicate_spans = function
   | P.V2_output_pays_lovelace_at_least { context; span; _ } ->
       binding_spans context @ [ span ]
   | P.V2_mints_asset_at_least { context; span; _ }
+  | P.V2_mints_asset_exactly { context; span; _ }
   | P.V2_spends_asset_at_least { context; span; _ } ->
       binding_spans context @ [ span ]
   (* I-P lane (gap-closure 2026-10-03): own-credential equality spans. *)

@@ -74,3 +74,60 @@ Lane uncertainties for the reviewer: Posture: KRD-17 rung (a) expressible-guards
 
 Lane uncertainties for the reviewer: Posture call: Join and Win fail-closed follows the same-contract cardalog lineage (CU-027, same wave) plus CU-008/CU-040 adversarial-party reasoning; the same-wave pascard sibling kept Win's player signature (a weaker posture) - per-language divergence disclosed in-artifact for controller reconciliation. Net relation claimed: neither weaker nor stronger — strictly stronger on Join and Win (reject-all) and on the ordinary Timeout class (Timeout exact: owner-signed + strict-after + present decodable datum + tag), strictly wider on payload-carrying Constr 2 redeemers (tag-only redeemer decode admits a payload-carrying Constr 2 the source decoder would reject). L-1 note: I read the sibling pascard artifact early; every disposition is grounded in cardalog authorities and prior-wave cardalog precedents only (disclosed in header). pricebet_state_v1 spelling pending schema products.
 
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #1: - Beacon NFT leg (source :116-126, quantityOf(oracleScriptHash,"ORACLE")==1) has no reference-input value probe — dropped, disclosed in banner; forged datums at the oracle address become acceptable.
+- pascard #2: - Win strictly weaker on the artifact-ABI datum class: any player-signed tx accepted at any time; deadline fence (negated isEntirelyAfter), reference-input view, credential equality, beacon-NFT quantityOf, oracle inline datum, oracle-timestamp fence, and Rational cross-multiplication all inexpressible (two new gaps beyond the PAS-15 register: negated lower-bound validity spelling; reference-input access)
+- adabasic #2: - Win oracle authentication entirely unexpressed: reference-input access (:110), Win index payload (ABA-20), script-credential match vs oracleScriptHash (:111-115), beacon NFT quantity (:117-126), 'ORACLE' constant literal (ABA-16), oracle datum read (:128-131, OracleState), timestamp-in-range (:133-138), cross-multiplied rational comparison (:140-145); net weaker on this leg
+- karda #4: - Win remaining legs need unsanctioned views: Option-typed player authorization (:103-105), redeemer-indexed reference input (:110), script-credential match against the parameter (:111-115), beacon-NFT quantityOf (:117-126, OracleBeaconName constant kept as contract, not code), inline oracle datum (:128-131), oracle-timestamp entirely-after fence (:133-138), cross-multiplied Rational comparison (:140-145) (KRD-15(5)/(6)).
+- cardalog #2: - Win leg fail-closed (CLG-17(b)): reference-input selection by index, script-credential check, beacon-NFT quantityOf, oracle OracleState decode, oracle-timestamp fence and cross-multiplied rate comparison inexpressible; player-isDefined guard unattested (Some/None field discrimination, CU-006).
+- cardalog #4: - Win redeemer payload oracleOut (reference-input index) unreachable - tag-only redeemer decode on this surface (CU-008 record).
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

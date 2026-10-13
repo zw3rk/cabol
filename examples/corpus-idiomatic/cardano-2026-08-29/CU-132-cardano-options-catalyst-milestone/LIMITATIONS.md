@@ -103,3 +103,60 @@ Lane uncertainties for the reviewer: Source hash verified by running shasum -a 2
 - net acceptance: weaker than source on all three option_spend legs; strictly stronger on option_mint
 
 Lane uncertainties for the reviewer: 1. OptionRedeemer Constr indices 0/1/2 assume Aiken declaration order (types.ak:58-65; CU-056/CU-089 convention) - the pinned file does not print indices. 2. tx_validity_start/2 behavior when the tx has no finite lower bound is unpinned by the locked fixture; the source helper yields False for non-finite (:55-60), and the clauses assume the relation fails (fail-closed) - if it instead succeeds unbounded, Execute/Retrieve would be weaker than stated. 3. seller_key typed pkh in the option_datum_v1 stand-in per CU-041/CU-017; module unresolvable at base commit. 4. is_ada (:336-338) is defined after use (Aiken hoisting); treated as ordinary helper. 5. has_required_sigs (:101-119) is dead in the pinned file; treated as out-of-policy scaffolding, disclosed.
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #3: - find_fee_config NFT-membership keying (option.ak 79-98) replaced by address-keyed WS-FEE-REF-HASH read-reference-input-datum-field-* probe: a reference input at that address WITHOUT the fee NFT is read where the source fails (fail-open corner; fee arithmetic exact)
+- pascard #7: - Execute fee_ok leg (option.ak:224-253) dropped: reference-input scan, Option lookup, fee division, output fold — PAS-15(6)/(8)/(11); fee_config_nft parameter consequently unconsumed.
+- pascard #16: - Trace/error strings dropped ('expected exactly one deposit output' option.ak:74, 'fee config not in reference inputs' :231): a failed require aborts silently, no reject channel (PAS-07).
+- adabasic #3: - Execute: token-burn, NFT-continuity, unchanged-datum, deposit/ADA-cap, price-payment, and fee legs inexpressible (tx output/value/mint/reference-input access, iteration, arithmetic, redeemer payload; ABA-08/13/20)
+- karda #6: - Ledger traversal/inspection views unattested (KRD-15(5)): find_deposit (:71-76), own/deposit value reads, same_datum (:187-194), reference-input fee lookup (:79-98, :230), fee-address output fold (:238-249), VerificationKey credential check (:279-288), script-address construction (:364-369) unstatable
+- cardalog #6: - reference inputs unexposed: whole fee branch (:225-253) with OptionFeeConfigDatum (types.ak:72-82)
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

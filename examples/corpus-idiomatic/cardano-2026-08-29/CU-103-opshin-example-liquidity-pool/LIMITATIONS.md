@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- License gate (333-345) fully unexpressible: redeemer-driven input index (value-of-input-asset N is integer-literal-only, transform.ml:2645-2648), first-token-name enumeration of an input's policy map (CU-104 inner-map gap), byte slice [16:32] (no slice spelling; bytestring-to-integer unreachable), big-endian decode — add/remove/swap legs fail closed (CBL-28(b)).
+- License gate (333-345) fails closed (CBL-28(b)) — R4PI 2026-10-13 sharpen: the redeemer-driven input INDEX leg alone is no longer a blocker (CALL "value-of-nth-input-asset ix policy name", CBL-31/32, reads inputs[ix] at any runtime index, fail-closed); the gate still needs, in one expression, the first-token-name enumeration of that input's policy map (CU-104 inner-map gap) and the byte slice [16:32] / big-endian decode (no slice spelling; bytestring-to-integer unreachable), so the leg remains unexpressible as a whole (map-ops/bytestring classes own the remainder)
 - before_ext validity-range-before-expiry is spellable (IS BEFORE, CBL-27) but has no computable operand; not restated.
 - x-y-k and fee math (362-398, 462-489) unexpressible: reserves are own-input asset amounts at a redeemer-driven index; decimals/floating point are banned (CBL-25), integer arithmetic incl. division is grammatical but has no reachable operands here; whole-Value add/subtract/compare (58-134, 24-32) absent (CU-104 A2 sum-substitute refusal).
 - LP mint exact-n (42) uncomputable (needs reserves) and single-token arity (43) is the inner-map enumeration gap; only the top-level presence census is restated.

@@ -9222,6 +9222,168 @@ let mc_eval_integer ~label ~n ~d ~expected code =
         (Printf.sprintf "%s: expected Success Integer %d, got %s" label expected
            (Mc_cek.string_of_outcome other))
 
+(* R4PI (residual-closure 2026-10-13, positional-io lane): concrete-case
+   evaluation of the runtime-indexed positional probes through the FULL
+   pipeline + the in-tree reference CEK. The index is datum-carried (the
+   CBL-32 scenario: the index originates in script data), the
+   inputs/outputs lists carry chain-shaped TxOuts with Map Values, and
+   the empty-policy/empty-name literals read each element's lovelace
+   (the CBL-31 convention). Value-level law: exact halt integer on the
+   accept path, fail-closed Fault on the past-the-end and negative
+   paths — never a 0 substitution. *)
+let pi_nth_program ~probe =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-pi-nth.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-NTH-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 REQUESTED-INDEX PIC S9(18) USAGE COMP-5.
+   15 D-PAD PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "%s"
+             USING REQUESTED-INDEX OF D "" ""
+             RETURNING WS-NTH-ASSET.
+        GOBACK RETURNING WS-NTH-ASSET.
+
+END CONTRACT test-pi-nth.
+|}
+    probe
+
+(* TxInfo = Constr 0 [inputs; ref-inputs; outputs; f3..f15]: the probes
+   walk fields 0/2 as Data lists; the chain-shaped elements mirror
+   Sc_fixture's S1 encodings (TxInInfo = Constr 0 [TxOutRef, TxOut];
+   TxOut = Constr 0 [address; Map Value; NoOutputDatum; Nothing];
+   ADA-only Value = Map [("", Map [("", I lovelace)])]). *)
+let pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx =
+  let txout lov =
+    Mc_uplc.Constr
+      ( Z.zero,
+        [ Mc_uplc.B (Bytes.of_string "addr");
+          Mc_uplc.Map
+            [ ( Mc_uplc.B (Bytes.of_string ""),
+                Mc_uplc.Map [ (Mc_uplc.B (Bytes.of_string ""), Mc_uplc.I (Z.of_int lov)) ] );
+            ];
+          Mc_uplc.Constr (Z.zero, []);
+          Mc_uplc.Constr (Z.one, []) ] )
+  in
+  let txin lov =
+    Mc_uplc.Constr
+      ( Z.zero,
+        [ Mc_uplc.Constr
+            (Z.zero, [Mc_uplc.B (Bytes.of_string "txid"); Mc_uplc.I Z.zero]);
+          txout lov ] )
+  in
+  let txinfo =
+    Mc_uplc.Constr
+      ( Z.zero,
+        Mc_uplc.DataList (List.map txin in_lovelaces)
+        :: Mc_uplc.DataList []
+        :: Mc_uplc.DataList (List.map txout out_lovelaces)
+        :: List.init 13 (fun _ -> Mc_uplc.I Z.zero) )
+  in
+  Mc_uplc.Data
+    (Mc_uplc.Constr
+       ( Z.zero,
+         [ txinfo;
+           Mc_uplc.I Z.zero;
+           Mc_uplc.Constr
+             ( Z.of_int 1,
+               [ Mc_uplc.I Z.zero;
+                 Mc_uplc.Constr
+                   ( Z.zero,
+                     [ Mc_uplc.Constr
+                         (Z.zero, [Mc_uplc.I (Z.of_int idx); Mc_uplc.I Z.zero]) ] ) ] ) ] ))
+
+let pi_eval_nth ~probe ~out_lovelaces ~in_lovelaces ~idx =
+  let artifacts =
+    mc_compile_artifacts ~label:"test-pi-nth"
+      (pi_nth_program ~probe)
+  in
+  Mc_cek.run_applied artifacts.uplc_program
+    [ pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx ]
+
+let test_pi_nth_output_asset_concrete_value _ =
+  (* Two outputs; the datum-carried index selects exactly one. *)
+  let at_idx idx =
+    pi_eval_nth ~probe:"value-of-nth-output-asset"
+      ~out_lovelaces:[1_000_000; 4_200_000] ~in_lovelaces:[7_000_000] ~idx
+  in
+  (match at_idx 1 with
+   | Mc_cek.Success (Mc_cek.VConst (Mc_uplc.Integer v)) ->
+       assert_bool
+         (Printf.sprintf "nth-output read index 1: expected 4200000, got %s"
+            (Z.to_string v))
+         (Z.equal v (Z.of_int 4_200_000))
+   | other ->
+       assert_failure
+         (Printf.sprintf "nth-output read index 1: expected halt 4200000, got %s"
+            (Mc_cek.string_of_outcome other)));
+  (match at_idx 0 with
+   | Mc_cek.Success (Mc_cek.VConst (Mc_uplc.Integer v)) ->
+       assert_bool
+         (Printf.sprintf "nth-output read index 0: expected 1000000, got %s"
+            (Z.to_string v))
+         (Z.equal v (Z.of_int 1_000_000))
+   | other ->
+       assert_failure
+         (Printf.sprintf "nth-output read index 0: expected halt 1000000, got %s"
+            (Mc_cek.string_of_outcome other)))
+
+let test_pi_nth_output_asset_fail_closed _ =
+  (* Past-the-end and negative datum indexes error the script — the
+     probe never substitutes 0 for an absent position (CBL-32 DON'T). *)
+  let at_idx idx =
+    pi_eval_nth ~probe:"value-of-nth-output-asset"
+      ~out_lovelaces:[1_000_000; 4_200_000] ~in_lovelaces:[7_000_000] ~idx
+  in
+  (match at_idx 2 with
+   | Mc_cek.Failure _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "nth-output read index 2: expected fail-closed fault, got %s"
+            (Mc_cek.string_of_outcome other)));
+  (match at_idx (-1) with
+   | Mc_cek.Failure _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "nth-output read index -1: expected fail-closed fault, got %s"
+            (Mc_cek.string_of_outcome other)))
+
+let test_pi_nth_input_asset_concrete_value _ =
+  (* Inputs side: TxInInfo wrapper decode (resolved TxOut at field 1),
+     datum-carried index 0 reads the first input's lovelace. *)
+  match
+    pi_eval_nth ~probe:"value-of-nth-input-asset"
+      ~out_lovelaces:[1_000_000; 4_200_000] ~in_lovelaces:[7_000_000] ~idx:0
+  with
+  | Mc_cek.Success (Mc_cek.VConst (Mc_uplc.Integer v)) ->
+      assert_bool
+        (Printf.sprintf "nth-input read index 0: expected 7000000, got %s"
+           (Z.to_string v))
+        (Z.equal v (Z.of_int 7_000_000))
+  | other ->
+      assert_failure
+        (Printf.sprintf "nth-input read index 0: expected halt 7000000, got %s"
+           (Mc_cek.string_of_outcome other))
+
 (* Word MOD lowers through PMod (the shared FUNCTION MOD-INTEGER
    primop); the glyph operators lower through PDiv / PMul. Datum-driven
    operands keep the optimizer from constant-folding the probes. *)
@@ -11197,6 +11359,276 @@ END CONTRACT test-xr-malformed.
     (malformed_call
        "        CALL \"withdrawal-lovelace-at-credential\" USING WS-A.")
 
+(* R4CL lane (residual-closure 2026-10-05 list-traversal class): the
+   total-count probes count-tx-inputs / count-tx-outputs — the
+   list-length walk proper over txInfo.inputs / txInfo.outputs.  Value
+   matrix on concrete V3 fixtures (0/1/3 entries), the
+   exactly-one-total-output REJECT leg (CU-214's named missing probe),
+   the fail-closed non-list field, the no-element-inspection codegen
+   law, and the located misuse diagnostics. *)
+
+(* TxInfo = the canonical 16-field V3 shape with fields 0 (inputs) and
+   2 (outputs) parameterized; elements are plausible minimal TxOut /
+   TxInInfo shapes (the count never inspects them — that is the law
+   under test, so the elements carry no data the count could need). *)
+let r4cl_txinfo ~(inputs : Cabol_uplc.Uplc_ast.data list)
+    ~(outputs : Cabol_uplc.Uplc_ast.data list) =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ Cabol_uplc.Uplc_ast.DataList inputs;    (*  0 inputs *)
+       Cabol_uplc.Uplc_ast.DataList [];        (*  1 referenceInputs *)
+       Cabol_uplc.Uplc_ast.DataList outputs;   (*  2 outputs *)
+       xr_lovelace 0;                            (*  3 fee *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  4 mint *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  5 certificates *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  6 wdrl *)
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.one, [ xr_lovelace 0 ]); tc_closed_cl ]);
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero, [ tc_pos_inf_ext; tc_closed_cl ]) ]); (* 7 valid_range *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  8 signatories *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  9 redeemers *)
+       Cabol_uplc.Uplc_ast.Map [];               (* 10 datums *)
+       Cabol_uplc.Uplc_ast.B Bytes.empty;        (* 11 txId *)
+       Cabol_uplc.Uplc_ast.Map [];               (* 12 votes *)
+       Cabol_uplc.Uplc_ast.DataList [];          (* 13 proposalProcedures *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []);   (* 14 treasury (Nothing) *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) (* 15 donation (Nothing) *)
+
+let r4cl_spending_ctx ~inputs ~outputs =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ r4cl_txinfo ~inputs ~outputs;
+       xr_lovelace 0;
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.one,
+          [ xr_lovelace 0;
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ])
+
+let r4cl_counts_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4CL-COUNTS.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-TOTAL PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 T.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs" RETURNING WS-INS.
+        CALL "count-tx-outputs" RETURNING WS-OUTS.
+        COMPUTE WS-TOTAL = WS-INS + WS-OUTS.
+        GOBACK RETURNING WS-TOTAL.
+
+END CONTRACT R4CL-COUNTS.
+|}
+
+let r4cl_eval_total ~inputs ~outputs =
+  let artifacts =
+    mc_compile_artifacts ~label:"r4cl-counts" r4cl_counts_source in
+  match
+    Tc_eval.run_applied artifacts.uplc_program
+      [ Cabol_uplc.Uplc_ast.Data (r4cl_spending_ctx ~inputs ~outputs) ]
+  with
+  | Tc_eval.Success (Tc_eval.VConst (Cabol_uplc.Uplc_ast.Integer z)) ->
+      Z.to_int z
+  | other ->
+      assert_failure
+        (Printf.sprintf "r4cl-counts: expected integer, got %s"
+           (Tc_eval.string_of_outcome other))
+
+let test_r4cl_total_counts_value_matrix _ =
+  (* 0 + 0, 1 + 2, 3 + 1 — the exact side counts, empty side reads 0. *)
+  assert_equal ~printer:string_of_int ~msg:"empty tx counts 0" 0
+    (r4cl_eval_total ~inputs:[] ~outputs:[]);
+  assert_equal ~printer:string_of_int ~msg:"1 input + 2 outputs counts 3" 3
+    (r4cl_eval_total ~inputs:[ xr_lovelace 0 ] ~outputs:[ xr_lovelace 0;
+                                                        xr_lovelace 0 ]);
+  assert_equal ~printer:string_of_int ~msg:"3 inputs + 1 output counts 4" 4
+    (r4cl_eval_total ~inputs:[ xr_lovelace 0; xr_lovelace 0; xr_lovelace 0 ]
+       ~outputs:[ xr_lovelace 0 ])
+
+let test_r4cl_exactly_one_total_output_reject_leg _ =
+  (* The CU-214 shape: "exactly-one-total-output" keyed on the TOTAL
+     count, not an at-script variant. *)
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4CL-ONE-OUT.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 T.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs" RETURNING WS-OUTS.
+        IF WS-OUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "expected exactly one total output"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4CL-ONE-OUT.
+|}
+  in
+  let outs n = List.init n (fun _ -> xr_lovelace 0) in
+  xr_expect_accept ~label:"r4cl one-output accepts at 1" source
+    (r4cl_spending_ctx ~inputs:[] ~outputs:(outs 1));
+  xr_expect_reject ~label:"r4cl one-output rejects at 0" source
+    (r4cl_spending_ctx ~inputs:[] ~outputs:[]);
+  xr_expect_reject ~label:"r4cl one-output rejects at 2" source
+    (r4cl_spending_ctx ~inputs:[] ~outputs:(outs 2))
+
+let test_r4cl_count_non_list_field_fails_closed _ =
+  (* A txInfo whose inputs field is an Integer, not a list: the probe
+     faults at the UnListData untag — never a zero count. *)
+  let artifacts =
+    mc_compile_artifacts ~label:"r4cl-counts" r4cl_counts_source in
+  let ctx =
+    Cabol_uplc.Uplc_ast.Data
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ xr_lovelace 7;                       (* 0 inputs — NOT a list *)
+                 Cabol_uplc.Uplc_ast.DataList [];     (* 1 referenceInputs *)
+                 Cabol_uplc.Uplc_ast.DataList [];
+                 xr_lovelace 0;
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.DataList [];
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.Constr (Z.one, []);
+                 Cabol_uplc.Uplc_ast.DataList [];
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.B Bytes.empty;
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.DataList [];
+                 Cabol_uplc.Uplc_ast.Constr (Z.one, []);
+                 Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]);
+            xr_lovelace 0;
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.one,
+               [ xr_lovelace 0;
+                 Cabol_uplc.Uplc_ast.Constr
+                   (Z.zero,
+                    [ Cabol_uplc.Uplc_ast.Constr
+                        (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ]))
+  in
+  (match Tc_eval.run_applied artifacts.uplc_program [ ctx ] with
+   | Tc_eval.Failure _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf
+            "r4cl-counts: non-list inputs field must fail the CEK, got %s"
+            (Tc_eval.string_of_outcome other)))
+
+let test_r4cl_total_count_codegen_elements_uninspected _ =
+  (* Codegen identity: each total-count probe adds exactly one fix
+     walker, one UnListData, and one NullList check — and NO HeadList:
+     elements are never inspected (a count is a length, not a
+     validation). *)
+  let count_in code counter =
+    match
+      Parse.parse_string ~filename:"r4cl_codegen.cabol" code with
+    | Ok prog -> counter (Transform.transform_program prog).body
+    | Error err ->
+        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+  in
+  let without_calls =
+    List.fold_left
+      (fun acc needle ->
+         Str.global_replace (Str.regexp_string needle) "" acc)
+      r4cl_counts_source
+      [ "        CALL \"count-tx-inputs\" RETURNING WS-INS.\n";
+        "        CALL \"count-tx-outputs\" RETURNING WS-OUTS.\n" ]
+  in
+  let delta counter ~msg ~expected =
+    assert_equal ~printer:string_of_int ~msg expected
+      (count_in r4cl_counts_source counter
+       - count_in without_calls counter)
+  in
+  delta (count_primop Cps_ast.PUnListData)
+    ~msg:"each total-count probe untags its side once" ~expected:2;
+  delta (count_primop Cps_ast.PNullList)
+    ~msg:"each fold terminates on the empty list" ~expected:2;
+  assert_equal ~printer:string_of_int
+    ~msg:"each probe keeps its own unbounded fix walker" 2
+    (count_in r4cl_counts_source (count_builtin "fix")
+     - count_in without_calls (count_builtin "fix"))
+  (* The "elements are never inspected" law is pinned at the VALUE
+     level by test_r4cl_total_counts_value_matrix: its elements are
+     plain integers (I 0), not TxOut shapes — a walker that unpacked
+     elements the way the at-script counts do would fault UnConstrData
+     on every one of them, yet the counts return exactly N. *)
+
+let test_r4cl_total_count_misuse_located _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-r4cl-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-r4cl-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "count-tx-inputs takes no USING params and requires a RETURNING \
+     variable"
+    17 8
+    (malformed_call
+       "        CALL \"count-tx-inputs\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "count-tx-outputs takes no USING params and requires a RETURNING \
+     variable"
+    17 8
+    (malformed_call
+       "        CALL \"count-tx-outputs\" USING WS-A RETURNING WS-B.")
+
 (* MC lane (R3 minting wave): the MINTING purpose boundary on concrete
    V3 fixtures — value-level accept/reject through the full pipeline
    and the reference CEK, the fail-closed wrong-purpose law on both
@@ -11716,6 +12148,215 @@ END CONTRACT test-mc-family-gate.
    (guards against over-gating the surface). *)
 let test_mcm_gate_own_purpose_still_compiles _ =
   vc_expect_compiles ~label:"mc-own-purpose-policyid" mcm_policy_source
+
+(* R4MV lane (mint-field views in spending): the per-policy mint
+   census probe count-mint-assets-under-policy — value-level
+   accept/reject through the full pipeline (parse → CPS → backend)
+   evaluated by the reference CEK on concrete V3 SPENDING fixtures.
+
+   txInfo.mint = Map CurrencySymbol (Map TokenName Integer): the probe
+   counts the distinct token names the map carries under the queried
+   policy (burn entries count; an absent policy reads 0). The queried
+   policy rides the REDEEMER — external-policy configuration, never a
+   source literal (FAM-2). Combined with count-mint-assets the
+   "whole mint == under-policy census" spelling states "nothing else
+   minted under any other policy". *)
+let r4mv_policy_a = "r4mv-policy-a"
+let r4mv_policy_b = "r4mv-policy-b"
+
+let r4mv_two_policy_mint =
+  Cabol_uplc.Uplc_ast.Map
+    [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string r4mv_policy_a),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "alpha"),
+              xr_lovelace 5 );
+            ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "beta"),
+              xr_lovelace (-2)) ] );
+      ( Cabol_uplc.Uplc_ast.B (Bytes.of_string r4mv_policy_b),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "gamma"),
+              xr_lovelace 1 ) ] ) ]
+
+let r4mv_one_policy_mint =
+  Cabol_uplc.Uplc_ast.Map
+    [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string r4mv_policy_a),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "alpha"),
+              xr_lovelace 5 );
+            ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "beta"),
+              xr_lovelace (-2)) ] ) ]
+
+let r4mv_burn_only_mint =
+  Cabol_uplc.Uplc_ast.Map
+    [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string r4mv_policy_a),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "alpha"),
+              xr_lovelace (-1)) ] ) ]
+
+(* The spending fixture: ScriptInfo = Constr 1 [TxOutRef; Just datum]
+   (the xr_spending_ctx shape), the mint map under test at TxInfo
+   field 4, the queried policy in the redeemer. *)
+let r4mv_spending_ctx ~policy ~mint =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ mcm_txinfo ~mint;
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string policy) ]);
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.one,
+          [ xr_lovelace 0;
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ])
+
+(* The census contract: the redeemer names the policy; the artifact
+   demands exactly two distinct names under it and that the whole
+   mint carry nothing beyond them. *)
+let r4mv_census_source ~expected_under ~expect_nothing_else =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MV-MINT-CENSUS.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-UNDER PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-WHOLE PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 TARGET-POLICY PIC X(56) USAGE POLICY-ID.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-mint-assets-under-policy"
+             USING TARGET-POLICY OF SPEND-REDEEMER
+             RETURNING WS-UNDER.
+        IF WS-UNDER IS NOT EQUAL TO %d
+           REJECT BECAUSE "mint census deviates under the policy"
+        END-IF.
+        CALL "count-mint-assets" RETURNING WS-WHOLE.
+        IF WS-WHOLE IS NOT EQUAL TO %s
+           REJECT BECAUSE "nothing else minted under another policy"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4MV-MINT-CENSUS.
+|}
+    expected_under
+    (if expect_nothing_else then "WS-UNDER" else "WS-WHOLE")
+
+let r4mv_expect_accept ~label source sc =
+  match mcm_eval source sc with
+  | Mcm_accept -> ()
+  | Mcm_reject msg | Mcm_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | Mcm_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+let r4mv_expect_reject ~label source sc =
+  match mcm_eval source sc with
+  | Mcm_reject _ -> ()
+  | Mcm_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Mcm_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Mcm_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* (a) The exact two-name census under the queried policy accepts when
+   the whole mint matches (nothing minted elsewhere). *)
+let test_r4mv_census_accepts_exact_two_names _ =
+  r4mv_expect_accept
+    ~label:"per-policy census accepts the exact two-name mint"
+    (r4mv_census_source ~expected_under:2 ~expect_nothing_else:true)
+    (r4mv_spending_ctx ~policy:r4mv_policy_a ~mint:r4mv_one_policy_mint)
+
+(* (b) A foreign policy entry fails the nothing-else leg even though
+   the under-policy census is exact. *)
+let test_r4mv_census_rejects_foreign_policy_entry _ =
+  r4mv_expect_reject
+    ~label:"per-policy census rejects a foreign-policy mint entry"
+    (r4mv_census_source ~expected_under:2 ~expect_nothing_else:true)
+    (r4mv_spending_ctx ~policy:r4mv_policy_a ~mint:r4mv_two_policy_mint)
+
+(* (c) A deviating under-policy census rejects. *)
+let test_r4mv_census_rejects_deviating_count _ =
+  r4mv_expect_reject
+    ~label:"per-policy census rejects a deviating name count"
+    (r4mv_census_source ~expected_under:1 ~expect_nothing_else:false)
+    (r4mv_spending_ctx ~policy:r4mv_policy_a ~mint:r4mv_one_policy_mint)
+
+(* (d) An absent policy reads 0: the zero-census claim accepts, a
+   nonzero claim over the same ledger rejects. *)
+let test_r4mv_census_absent_policy_reads_zero _ =
+  r4mv_expect_accept
+    ~label:"per-policy census reads 0 for an absent policy"
+    (r4mv_census_source ~expected_under:0 ~expect_nothing_else:false)
+    (r4mv_spending_ctx ~policy:"no-such-policy" ~mint:r4mv_one_policy_mint);
+  r4mv_expect_reject
+    ~label:"per-policy census rejects a nonzero claim on an absent policy"
+    (r4mv_census_source ~expected_under:1 ~expect_nothing_else:false)
+    (r4mv_spending_ctx ~policy:"no-such-policy" ~mint:r4mv_one_policy_mint)
+
+(* (e) A burn entry counts: the empty-mint / burn-only ledger shapes
+   the census serves (CU-016/CU-092 burn legs). *)
+let test_r4mv_census_counts_burn_entries _ =
+  r4mv_expect_accept
+    ~label:"per-policy census counts a burn-only mint entry"
+    (r4mv_census_source ~expected_under:1 ~expect_nothing_else:true)
+    (r4mv_spending_ctx ~policy:r4mv_policy_a ~mint:r4mv_burn_only_mint)
+
+(* (f) Located usage refusals: the census probe is per-form gated —
+   missing USING and extra USING both refuse with the usage message at
+   the CALL sentence. *)
+let r4mv_malformed_call call_sentence =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-r4mv-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-r4mv-malformed.
+|} call_sentence
+
+let test_r4mv_census_usage_refusals_located _ =
+  vc_expect_located_error
+    "count-mint-assets-under-policy requires (policy) and a RETURNING \
+     variable"
+    17 8
+    (r4mv_malformed_call
+       "        CALL \"count-mint-assets-under-policy\" RETURNING WS-B.");
+  vc_expect_located_error
+    "count-mint-assets-under-policy requires (policy) and a RETURNING \
+     variable"
+    17 8
+    (r4mv_malformed_call
+       "        CALL \"count-mint-assets-under-policy\" USING WS-A WS-B \
+            RETURNING WS-B.")
 
 (* CO lane (CBL-33 boundary (a)): IS [NOT] OMITTED value-level
    semantics — the full pipeline (parse → CPS → backend) evaluated by
@@ -13202,6 +13843,724 @@ let test_sp_batch_isolation_params_then_midnight _ =
                         inherited script parameters"
         [] ast.Cabol_common.Ast.script_parameters
 
+(* ------------------------------------------------------------------ *)
+(* R4RI — reference-input census probes (2026-10-13):                  *)
+(* count-tx-reference-inputs / count-tx-reference-inputs-at-script.    *)
+(* Value-level tests through the real pipeline (compile_from_cps +     *)
+(* Eval_reference) on concrete V3 teaching contexts, plus the located  *)
+(* usage refusals.                                                     *)
+(* ------------------------------------------------------------------ *)
+
+(* TxOut = Constr 0 [Address; Value; OutputDatum; Maybe ScriptHash] —
+   the real ledger shape; the at-script walker reads field 0 (Address),
+   the Address walker reads field 0 (Credential), typed tag + payload. *)
+let ri_txout ~(cred_tag : int) ~(cred_hash : string) =
+  let address =
+    Mc_uplc.Constr
+      ( Z.zero,
+        [ Mc_uplc.Constr
+            (Z.of_int cred_tag, [ Mc_uplc.B (Bytes.of_string cred_hash) ]);
+          Mc_uplc.Constr (Z.of_int 2, []) ] )
+  in
+  Mc_uplc.Constr
+    ( Z.zero,
+      [ address; Mc_uplc.Map []; Mc_uplc.Constr (Z.of_int 0, []);
+        Mc_uplc.Constr (Z.of_int 1, []) ] )
+
+(* TxInInfo = Constr 0 [TxOutRef = Constr 0 [B txid; I ix]; TxOut]. *)
+let ri_txin ~(tx_id : string) ~(index : int) ~(cred_tag : int)
+    ~(cred_hash : string) =
+  Mc_uplc.Constr
+    ( Z.zero,
+      [ Mc_uplc.Constr
+          ( Z.zero,
+            [ Mc_uplc.B (Bytes.of_string tx_id);
+              Mc_uplc.I (Z.of_int index) ] );
+        ri_txout ~cred_tag ~cred_hash ] )
+
+(* TxInfo = Constr 0 [16 canonical fields]; field 1 carries the
+   caller's reference inputs. The spending ScriptInfo is the canonical
+   Just-datum shape the spending preamble destructures. *)
+let ri_txinfo ~(ref_inputs : Mc_uplc.data list) =
+  Mc_uplc.Constr
+    ( Z.zero,
+      [ Mc_uplc.DataList []; (*  0 inputs *)
+        Mc_uplc.DataList ref_inputs; (*  1 referenceInputs — side under test *)
+        Mc_uplc.DataList []; (*  2 outputs *)
+        Mc_uplc.I Z.zero; (*  3 fee *)
+        Mc_uplc.Map []; (*  4 mint *)
+        Mc_uplc.DataList []; (*  5 certificates *)
+        Mc_uplc.Map []; (*  6 wdrl *)
+        Mc_uplc.Constr
+          ( Z.zero,
+            [ Mc_uplc.Constr
+                ( Z.zero,
+                  [ Mc_uplc.Constr (Z.one, [ Mc_uplc.I Z.zero ]);
+                    tc_closed_cl ] );
+              Mc_uplc.Constr (Z.zero, [ tc_pos_inf_ext; tc_closed_cl ]) ] );
+        (*  7 valid_range *)
+        Mc_uplc.DataList []; (*  8 signatories *)
+        Mc_uplc.Map []; (*  9 redeemers *)
+        Mc_uplc.Map []; (* 10 datums *)
+        Mc_uplc.B Bytes.empty; (* 11 txId *)
+        Mc_uplc.Map []; (* 12 votes *)
+        Mc_uplc.DataList []; (* 13 proposalProcedures *)
+        Mc_uplc.Constr (Z.one, []); (* 14 treasury (Nothing) *)
+        Mc_uplc.Constr (Z.one, []) (* 15 donation (Nothing) *) ] )
+
+let ri_ctx ~(ref_inputs : Mc_uplc.data list)
+    ~(redeemer : Mc_uplc.data) : Mc_uplc.data =
+  let scriptinfo =
+    Mc_uplc.Constr
+      ( Z.one,
+        [ Mc_uplc.Constr
+            ( Z.zero,
+              [ Mc_uplc.B (Bytes.of_string "own_tx");
+                Mc_uplc.I Z.zero ] );
+          Mc_uplc.Constr
+            ( Z.zero,
+              [ Mc_uplc.Constr
+                  (Z.zero, [ Mc_uplc.I Z.zero; Mc_uplc.I Z.zero ]) ] ) ] )
+  in
+  Mc_uplc.Constr
+    (Z.zero, [ ri_txinfo ~ref_inputs; redeemer; scriptinfo ])
+
+(* The census policy: the transaction must carry exactly two reference
+   inputs total, and exactly one reference input resolved at the
+   redeemer-declared config script's credential. *)
+let ri_config_program_of ?(tx_decl = "   10 FILLER PIC X(1).") () =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4RI-REF-COUNT.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-REF-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-AT-CONFIG PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+%s
+05 SPEND-REDEEMER.
+   10 EXPECTED-SCRIPT USAGE DATA.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-reference-inputs" RETURNING WS-REF-COUNT.
+        IF WS-REF-COUNT IS NOT EQUAL TO 2
+           REJECT BECAUSE "reference-input census mismatch"
+        END-IF.
+        CALL "count-tx-reference-inputs-at-script"
+             USING EXPECTED-SCRIPT OF SPEND-REDEEMER
+             RETURNING WS-AT-CONFIG.
+        IF WS-AT-CONFIG IS NOT EQUAL TO 1
+           REJECT BECAUSE "config reference input not present exactly once"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4RI-REF-COUNT.
+|}
+    tx_decl
+
+let ri_config_program = ri_config_program_of ()
+
+let ri_eval source ctx =
+  match Parse.parse_string ~filename:"r4ri_ref_count.cabol" source with
+  | Error err -> `Compile_failed ("parse: " ^ Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Transform.transform_program ast in
+        let field_info = Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        match
+          (Cabol_backend.Compile.compile_from_cps
+             (Cabol_backend.Backend_config.default ())
+             input).artifacts
+        with
+        | None -> `Compile_failed "compile_from_cps produced no artifacts"
+        | Some arts -> (
+            match Tc_eval.evaluate_validator_with_data arts ctx with
+            | Tc_eval.Success _ -> `Accept
+            | Tc_eval.Failure msg -> `Reject msg
+            | Tc_eval.Unsupported msg -> `Unsupported msg)
+      with
+      | Cabol_cps.Transform_error.Error e ->
+          `Compile_failed (Cabol_cps.Transform_error.to_string e))
+
+let ri_expect_accept ~label source ctx =
+  match ri_eval source ctx with
+  | `Accept -> ()
+  | `Reject msg | `Unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | `Compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* An evaluator gap must never count as a rejection (no faked gates). *)
+let ri_expect_reject ~label source ctx =
+  match ri_eval source ctx with
+  | `Reject _ -> ()
+  | `Accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | `Unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | `Compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+let ri_config_script_hash = "configscript5678"
+
+let ri_redeemer_of hash =
+  Mc_uplc.Constr (Z.zero, [ Mc_uplc.B (Bytes.of_string hash) ])
+
+(* Concrete fixture: two reference inputs — one script-credentialed at
+   the config hash (credential tag 1), one pubkey-credentialed (tag 0). *)
+let ri_two_ref_ctx ~script_hash =
+  ri_ctx
+    ~ref_inputs:
+      [ ri_txin ~tx_id:"cfg" ~index:0 ~cred_tag:1 ~cred_hash:script_hash;
+        ri_txin ~tx_id:"roy" ~index:1 ~cred_tag:0
+          ~cred_hash:"somepubkeyhash000000000000000000000000" ]
+    ~redeemer:(ri_redeemer_of script_hash)
+
+let test_r4ri_ref_count_accepts_exactly_one_at_config _ =
+  ri_expect_accept
+    ~label:"ref-input census accepts 2 total / exactly 1 at config"
+    ri_config_program (ri_two_ref_ctx ~script_hash:ri_config_script_hash)
+
+let test_r4ri_ref_count_at_script_rejects_absent_script _ =
+  (* The census total still reads 2 (both pubkey-credentialed), but no
+     reference input is resolved at the declared config script's
+     credential — the exactly-once leg fails. *)
+  let absent_ctx =
+    ri_ctx
+      ~ref_inputs:
+        [ ri_txin ~tx_id:"roy" ~index:0 ~cred_tag:0
+            ~cred_hash:"somepubkeyhash000000000000000000000000";
+          ri_txin ~tx_id:"misc" ~index:1 ~cred_tag:0
+            ~cred_hash:"otherpubkeyhash0000000000000000000000" ]
+      ~redeemer:(ri_redeemer_of ri_config_script_hash)
+  in
+  ri_expect_reject
+    ~label:"ref-input at-script count 0 rejects the exactly-once policy"
+    ri_config_program absent_ctx
+
+let test_r4ri_ref_count_rejects_empty_reference_input_set _ =
+  (* Zero reference inputs: the total-count leg fails first. *)
+  ri_expect_reject
+    ~label:"empty reference-input set rejects the census policy"
+    ri_config_program
+    (ri_ctx ~ref_inputs:[]
+       ~redeemer:(ri_redeemer_of ri_config_script_hash))
+
+let test_r4ri_ref_count_pubkey_reference_inputs_do_not_count_at_script _ =
+  (* A pubkey-credentialed reference input at the SAME hash bytes never
+     matches the script-credential probe (typed credential equality). *)
+  let pubkey_only_ctx =
+    ri_ctx
+      ~ref_inputs:
+        [ ri_txin ~tx_id:"impostor" ~index:0 ~cred_tag:0
+            ~cred_hash:ri_config_script_hash;
+          ri_txin ~tx_id:"other" ~index:1 ~cred_tag:0
+            ~cred_hash:"somepubkeyhash000000000000000000000000" ]
+      ~redeemer:(ri_redeemer_of ri_config_script_hash)
+  in
+  ri_expect_reject
+    ~label:"pubkey reference input at the config hash does not count"
+    ri_config_program pubkey_only_ctx
+
+let test_r4ri_ref_count_bounded_declaration_compiles_and_evaluates _ =
+  (* A declared FIELD-INDEX REFERENCE-INPUTS OCCURS 2 bound takes the
+     bounded-scan path; the value-level census inside the declared
+     bound is unchanged. *)
+  let bounded =
+    ri_config_program_of
+      ~tx_decl:
+        "   10 SCR-REF-INPUTS FIELD-INDEX REFERENCE-INPUTS OCCURS 2 TIMES."
+      ()
+  in
+  ri_expect_accept
+    ~label:"bounded declaration keeps the census value"
+    bounded (ri_two_ref_ctx ~script_hash:ri_config_script_hash)
+
+let test_r4ri_ref_count_usage_refusals_are_located _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-r4ri-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-r4ri-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "count-tx-reference-inputs takes no USING params and requires a \
+     RETURNING variable"
+    18 8
+    (malformed_call
+       {|
+        CALL "count-tx-reference-inputs" USING WS-A RETURNING WS-B.|});
+  vc_expect_located_error
+    "count-tx-reference-inputs-at-script requires (script-hash) and a \
+     RETURNING variable"
+    18 8
+    (malformed_call
+       {|
+        CALL "count-tx-reference-inputs-at-script" USING WS-A.|})
+
+(* ------------------------------------------------------------------ *)
+(* R4-MO census class (map operations, 2026-10-13): value-level tests  *)
+(* for the keyed datum-map CALL probes (map-value-of-key /             *)
+(* map-contains-key / map-entry-count / data-as-integer /              *)
+(* data-as-bytestring) through the real compiler and the reference     *)
+(* evaluator on concrete V3 Data fixtures — concrete-case accept /     *)
+(* reject, the strict fail-closed miss, and the located malformed-use  *)
+(* diagnostics.                                                        *)
+(* ------------------------------------------------------------------ *)
+
+let mo_int n = Cabol_uplc.Uplc_ast.I (Z.of_int n)
+
+let mo_map entries =
+  Cabol_uplc.Uplc_ast.Map
+    (List.map (fun (k, v) -> (mo_int k, mo_int v)) entries)
+
+let mo_bytes s = Cabol_uplc.Uplc_ast.B (Bytes.of_string s)
+
+let mo_spending_scriptinfo =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.one, [ mo_int 0;
+               Cabol_uplc.Uplc_ast.Constr
+                 (Z.zero,
+                  [ Cabol_uplc.Uplc_ast.Constr
+                      (Z.zero, [ mo_int 0; mo_int 0 ]) ]) ])
+
+(* Spending ScriptContext whose redeemer slot carries the map under
+   test (the probes read any raw Data operand). *)
+let mo_ctx ~redeemer =
+  xr_ctx_data ~redeemer ~scriptinfo:mo_spending_scriptinfo
+    ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
+
+let mo_eval source sc =
+  match Parse.parse_string ~filename:"r4mo_map_probes.cabol" source with
+  | Error err -> Xr_compile_failed ("parse: " ^ Parse.format_error err)
+  | Ok ast -> (
+      try
+        let cps_prog = Transform.transform_program ast in
+        let field_info = Field_analysis.analyze_program ast cps_prog in
+        let input : Cabol_backend.Backend_input.t =
+          { program = cps_prog;
+            source_files = [];
+            field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+            language_id = "cabol";
+            language_version = "0.0.0";
+            purpose = None;
+            source_map_locs = None }
+        in
+        match
+          (Cabol_backend.Compile.compile_from_cps
+             (Cabol_backend.Backend_config.default ())
+             input).artifacts
+        with
+        | None -> Xr_compile_failed "compile_from_cps produced no artifacts"
+        | Some arts -> (
+            match Tc_eval.evaluate_validator_with_data arts sc with
+            | Tc_eval.Success _ -> Xr_accept
+            | Tc_eval.Failure msg -> Xr_reject msg
+            | Tc_eval.Unsupported msg -> Xr_unsupported msg)
+      with
+      | Cabol_cps.Transform_error.Error e ->
+          Xr_compile_failed (Cabol_cps.Transform_error.to_string e))
+
+let mo_expect_accept ~label source sc =
+  match mo_eval source sc with
+  | Xr_accept -> ()
+  | Xr_reject msg | Xr_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | Xr_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* An evaluator gap must never count as a rejection (no faked gates). *)
+let mo_expect_reject ~label source sc =
+  match mo_eval source sc with
+  | Xr_reject _ -> ()
+  | Xr_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Xr_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Xr_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* The price-oracle validator shape CU-027 records as inexpressible
+   before this class: read entry key 0 (price) and key 2 (timestamp)
+   of a redeemer-carried DataMap, membership-check a forbidden key,
+   and census the entries. The redeemer field is DECLARED
+   MAP-OF INTEGER TO INTEGER, so the value unwrap rides the landed
+   MAP-OF type discipline (UnIData at the probe). *)
+let mo_source_price_map =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MO-MAP-PROBES.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-PRICE    PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-TS       PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-HAS-NINE PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-COUNT    PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 PRICE-REDEEMER USAGE DATA MAP-OF INTEGER TO INTEGER.
+05 SPEND-SCRIPT-INFO.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+        CALL "map-value-of-key" USING PRICE-REDEEMER 0
+             RETURNING WS-PRICE.
+        IF WS-PRICE IS LESS THAN 50
+           REJECT BECAUSE "PRICE BELOW FLOOR"
+        END-IF.
+        CALL "map-value-of-key" USING PRICE-REDEEMER 2
+             RETURNING WS-TS.
+        IF WS-TS IS GREATER THAN 2000000000
+           REJECT BECAUSE "ORACLE STALE"
+        END-IF.
+        CALL "map-contains-key" USING PRICE-REDEEMER 9
+             RETURNING WS-HAS-NINE.
+        IF WS-HAS-NINE IS EQUAL TO 1
+           REJECT BECAUSE "FORBIDDEN KEY PRESENT"
+        END-IF.
+        CALL "map-entry-count" USING PRICE-REDEEMER
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 2
+           REJECT BECAUSE "UNEXPECTED ENTRY COUNT"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4MO-MAP-PROBES.
+|}
+
+(* The mint-cardinality composition CU-115 records as lost: two raw
+   Data maps carried in a Constr redeemer (the undeclared-map path
+   — fields reached via data-constr-field-data). Look up the
+   policy's inner token map, census it (len(mint[policy]) == 1),
+   look the token up inside it, and unwrap the quantity strictly
+   (data-as-integer). A second map exercises the strict
+   data-as-bytestring unwrap and the raw-bytes equality. *)
+let mo_source_mint_shape =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MO-MINT-SHAPE.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINT-MAP    USAGE DATA.
+77 WS-NAME-MAP    USAGE DATA.
+77 WS-INNER       USAGE DATA.
+77 WS-TOKEN-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-QTY-RAW     USAGE DATA.
+77 WS-QTY         PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-NAME-RAW    USAGE DATA.
+77 WS-NAME-VAL    PIC X(8).
+77 WS-NAME-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 R4MO-REDEEMER USAGE DATA.
+05 SPEND-SCRIPT-INFO.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+        CALL "data-constr-field-data" USING R4MO-REDEEMER 0
+             RETURNING WS-MINT-MAP.
+        CALL "data-constr-field-data" USING R4MO-REDEEMER 1
+             RETURNING WS-NAME-MAP.
+        CALL "map-value-of-key" USING WS-MINT-MAP "aabb"
+             RETURNING WS-INNER.
+        CALL "map-entry-count" USING WS-INNER
+             RETURNING WS-TOKEN-COUNT.
+        IF WS-TOKEN-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "POLICY MINTS MORE THAN ONE TOKEN"
+        END-IF.
+        CALL "map-value-of-key" USING WS-INNER "cafe"
+             RETURNING WS-QTY-RAW.
+        CALL "data-as-integer" USING WS-QTY-RAW
+             RETURNING WS-QTY.
+        IF WS-QTY IS LESS THAN 1
+           REJECT BECAUSE "MINT QUANTITY BELOW ONE"
+        END-IF.
+        CALL "map-value-of-key" USING WS-NAME-MAP 1
+             RETURNING WS-NAME-RAW.
+        CALL "data-as-bytestring" USING WS-NAME-RAW
+             RETURNING WS-NAME-VAL.
+        IF WS-NAME-VAL IS NOT EQUAL TO "marker"
+           REJECT BECAUSE "UNEXPECTED TOKEN NAME"
+        END-IF.
+        CALL "map-entry-count" USING WS-NAME-MAP
+             RETURNING WS-NAME-COUNT.
+        IF WS-NAME-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "UNEXPECTED NAME COUNT"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4MO-MINT-SHAPE.
+|}
+
+let mo_mint_ctx =
+  let inner =
+    Cabol_uplc.Uplc_ast.Map [ (mo_bytes "cafe", mo_int 1) ] in
+  mo_ctx
+    ~redeemer:
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.Map
+              [ (mo_bytes "aabb", inner) ];
+            Cabol_uplc.Uplc_ast.Map
+              [ (mo_int 1, mo_bytes "marker") ] ]))
+
+(* Empty-map law: membership reads 0 and the census reads 0 — the
+   checked probes answer on an empty map (no false presence). *)
+let mo_source_empty =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MO-EMPTY-MAP.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-HAS  PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 PRICE-REDEEMER USAGE DATA MAP-OF INTEGER TO INTEGER.
+05 SPEND-SCRIPT-INFO.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+        CALL "map-contains-key" USING PRICE-REDEEMER 7
+             RETURNING WS-HAS.
+        IF WS-HAS IS NOT EQUAL TO 0
+           REJECT BECAUSE "GHOST KEY ON EMPTY MAP"
+        END-IF.
+        CALL "map-entry-count" USING PRICE-REDEEMER
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 0
+           REJECT BECAUSE "EMPTY MAP COUNTS NONZERO"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4MO-EMPTY-MAP.
+|}
+
+(* Strict unwraps fail closed: data-as-integer on a non-integer Data
+   faults the transaction. *)
+let mo_source_strict_unwrap =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MO-STRICT-UNWRAP.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 PRICE-REDEEMER USAGE DATA.
+05 SPEND-SCRIPT-INFO.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    MAIN.
+        CALL "data-as-integer" USING PRICE-REDEEMER
+             RETURNING WS-QTY.
+        ACCEPT.
+
+END CONTRACT R4MO-STRICT-UNWRAP.
+|}
+
+let test_mo_price_map_accepts_concrete_entries _ =
+  mo_expect_accept ~label:"price-map probes accept the concrete oracle map"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (2, 1_700_000_000) ]))
+
+let test_mo_price_map_rejects_below_floor _ =
+  mo_expect_reject ~label:"price-map probe rejects a below-floor price"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 49); (2, 1_700_000_000) ]))
+
+let test_mo_price_map_rejects_stale_timestamp _ =
+  mo_expect_reject ~label:"price-map probe rejects a stale timestamp"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (2, 2_000_000_001) ]))
+
+let test_mo_price_map_rejects_forbidden_key _ =
+  mo_expect_reject ~label:"map-contains-key rejects a forbidden key"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (2, 1_700_000_000); (9, 1) ]))
+
+let test_mo_price_map_rejects_wrong_entry_count _ =
+  mo_expect_reject ~label:"map-entry-count rejects a 3-entry map"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (2, 1_700_000_000); (3, 7) ]))
+
+let test_mo_strict_lookup_fails_closed_on_missing_key _ =
+  (* The strict KeyError reading: an absent key faults the
+     transaction (the evaluator reports a Failure, never an
+     accept). *)
+  mo_expect_reject
+    ~label:"map-value-of-key fails closed on a missing key"
+    mo_source_price_map
+    (mo_ctx ~redeemer:(mo_map [ (0, 100); (5, 1_700_000_000) ]))
+
+let test_mo_mint_shape_accepts_single_token_policy _ =
+  mo_expect_accept
+    ~label:"mint-shape composition accepts the single-token policy"
+    mo_source_mint_shape mo_mint_ctx
+
+let test_mo_mint_shape_rejects_second_token _ =
+  let inner =
+    Cabol_uplc.Uplc_ast.Map
+      [ (mo_bytes "cafe", mo_int 1); (mo_bytes "beef", mo_int 2) ] in
+  let redeemer =
+    Cabol_uplc.Uplc_ast.Constr
+      (Z.zero,
+       [ Cabol_uplc.Uplc_ast.Map [ (mo_bytes "aabb", inner) ];
+         Cabol_uplc.Uplc_ast.Map [ (mo_int 1, mo_bytes "marker") ] ]) in
+  mo_expect_reject
+    ~label:"mint-shape composition rejects a second token under the policy"
+    mo_source_mint_shape (mo_ctx ~redeemer)
+
+let test_mo_mint_shape_rejects_zero_quantity _ =
+  let inner = Cabol_uplc.Uplc_ast.Map [ (mo_bytes "cafe", mo_int 0) ] in
+  let redeemer =
+    Cabol_uplc.Uplc_ast.Constr
+      (Z.zero,
+       [ Cabol_uplc.Uplc_ast.Map [ (mo_bytes "aabb", inner) ];
+         Cabol_uplc.Uplc_ast.Map [ (mo_int 1, mo_bytes "marker") ] ]) in
+  mo_expect_reject
+    ~label:"data-as-integer leg rejects a zero mint quantity"
+    mo_source_mint_shape (mo_ctx ~redeemer)
+
+let test_mo_empty_map_law _ =
+  mo_expect_accept ~label:"empty-map membership and census read zero"
+    mo_source_empty (mo_ctx ~redeemer:(mo_map []))
+
+let test_mo_empty_map_rejects_on_singleton _ =
+  mo_expect_reject ~label:"singleton map fails the empty-map census"
+    mo_source_empty (mo_ctx ~redeemer:(mo_map [ (7, 1) ]))
+
+let test_mo_strict_unwrap_faults_on_non_integer _ =
+  mo_expect_reject
+    ~label:"data-as-integer faults on a non-integer Data"
+    mo_source_strict_unwrap
+    (mo_ctx ~redeemer:(Cabol_uplc.Uplc_ast.Constr (Z.zero, [ mo_int 1 ])))
+
+let test_mo_map_probe_misuse_located _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-r4mo-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-r4mo-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "map-value-of-key requires (map, key) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"map-value-of-key\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "map-contains-key requires (map, key) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"map-contains-key\" USING WS-A WS-B WS-A \
+        RETURNING WS-B.");
+  vc_expect_located_error
+    "map-entry-count requires (map) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"map-entry-count\" USING WS-A WS-B RETURNING WS-B.");
+  vc_expect_located_error
+    "data-as-integer requires (data) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"data-as-integer\" USING WS-A WS-B RETURNING WS-B.");
+  vc_expect_located_error
+    "data-as-bytestring requires (data) and a RETURNING variable"
+    17 8
+    (malformed_call
+       "        CALL \"data-as-bytestring\" RETURNING WS-B.")
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -13477,6 +14836,12 @@ let suite =
       test_vc_compile_value_of_nth_input_asset;
     "test_vc_compile_value_of_nth_output_asset" >::
       test_vc_compile_value_of_nth_output_asset;
+    "test_pi_nth_output_asset_concrete_value" >::
+      test_pi_nth_output_asset_concrete_value;
+    "test_pi_nth_output_asset_fail_closed" >::
+      test_pi_nth_output_asset_fail_closed;
+    "test_pi_nth_input_asset_concrete_value" >::
+      test_pi_nth_input_asset_concrete_value;
     "test_tc_at_or_before_boundary_ticks" >::
       test_tc_at_or_before_boundary_ticks;
     "test_tc_strict_vs_inclusive_one_tick" >::
@@ -13547,6 +14912,35 @@ let suite =
       test_mc_mod_in_condition_evaluates;
     "test_xr_rewarding_policy_accepts_claimed_reward" >::
       test_xr_rewarding_policy_accepts_claimed_reward;
+
+    (* R4-MO census class (map operations): keyed datum-map probes —
+       value-level accept/reject on concrete V3 Data, the strict
+       fail-closed miss, and the located malformed-use diagnostics. *)
+    "test_mo_price_map_accepts_concrete_entries" >::
+      test_mo_price_map_accepts_concrete_entries;
+    "test_mo_price_map_rejects_below_floor" >::
+      test_mo_price_map_rejects_below_floor;
+    "test_mo_price_map_rejects_stale_timestamp" >::
+      test_mo_price_map_rejects_stale_timestamp;
+    "test_mo_price_map_rejects_forbidden_key" >::
+      test_mo_price_map_rejects_forbidden_key;
+    "test_mo_price_map_rejects_wrong_entry_count" >::
+      test_mo_price_map_rejects_wrong_entry_count;
+    "test_mo_strict_lookup_fails_closed_on_missing_key" >::
+      test_mo_strict_lookup_fails_closed_on_missing_key;
+    "test_mo_mint_shape_accepts_single_token_policy" >::
+      test_mo_mint_shape_accepts_single_token_policy;
+    "test_mo_mint_shape_rejects_second_token" >::
+      test_mo_mint_shape_rejects_second_token;
+    "test_mo_mint_shape_rejects_zero_quantity" >::
+      test_mo_mint_shape_rejects_zero_quantity;
+    "test_mo_empty_map_law" >:: test_mo_empty_map_law;
+    "test_mo_empty_map_rejects_on_singleton" >::
+      test_mo_empty_map_rejects_on_singleton;
+    "test_mo_strict_unwrap_faults_on_non_integer" >::
+      test_mo_strict_unwrap_faults_on_non_integer;
+    "test_mo_map_probe_misuse_located" >::
+      test_mo_map_probe_misuse_located;
     "test_xr_rewarding_policy_rejects_unclaimed_reward" >::
       test_xr_rewarding_policy_rejects_unclaimed_reward;
     "test_xr_rewarding_policy_rejects_other_recipient" >::
@@ -13573,6 +14967,16 @@ let suite =
       test_xr_preamble_s02a_terror_strings;
     "test_xr_withdrawals_probe_misuse_located" >::
       test_xr_withdrawals_probe_misuse_located;
+    "test_r4cl_total_counts_value_matrix" >::
+      test_r4cl_total_counts_value_matrix;
+    "test_r4cl_exactly_one_total_output_reject_leg" >::
+      test_r4cl_exactly_one_total_output_reject_leg;
+    "test_r4cl_count_non_list_field_fails_closed" >::
+      test_r4cl_count_non_list_field_fails_closed;
+    "test_r4cl_total_count_codegen_elements_uninspected" >::
+      test_r4cl_total_count_codegen_elements_uninspected;
+    "test_r4cl_total_count_misuse_located" >::
+      test_r4cl_total_count_misuse_located;
     "test_co_omitted_nested_window_presence_semantics" >::
       test_co_omitted_nested_window_presence_semantics;
     "test_co_omitted_nested_window_inverted_semantics" >::
@@ -13619,6 +15023,18 @@ let suite =
       test_mcm_scriptinfo_family_gate_located;
     "test_mcm_gate_own_purpose_still_compiles" >::
       test_mcm_gate_own_purpose_still_compiles;
+    "test_r4mv_census_accepts_exact_two_names" >::
+      test_r4mv_census_accepts_exact_two_names;
+    "test_r4mv_census_rejects_foreign_policy_entry" >::
+      test_r4mv_census_rejects_foreign_policy_entry;
+    "test_r4mv_census_rejects_deviating_count" >::
+      test_r4mv_census_rejects_deviating_count;
+    "test_r4mv_census_absent_policy_reads_zero" >::
+      test_r4mv_census_absent_policy_reads_zero;
+    "test_r4mv_census_counts_burn_entries" >::
+      test_r4mv_census_counts_burn_entries;
+    "test_r4mv_census_usage_refusals_located" >::
+      test_r4mv_census_usage_refusals_located;
     "test_xc_cert_policy_accepts_sanctioned_registration" >::
       test_xc_cert_policy_accepts_sanctioned_registration;
     "test_xc_cert_policy_rejects_wrong_index" >::
@@ -13697,6 +15113,18 @@ let suite =
     "SP per-parse isolation: params program does not contaminate a \
      later Midnight parse" >::
       test_sp_batch_isolation_params_then_midnight;
+    "R4RI ref-input census accepts 2 total / exactly 1 at config" >::
+      test_r4ri_ref_count_accepts_exactly_one_at_config;
+    "R4RI ref-input at-script count rejects the absent config script" >::
+      test_r4ri_ref_count_at_script_rejects_absent_script;
+    "R4RI ref-input census rejects an empty reference-input set" >::
+      test_r4ri_ref_count_rejects_empty_reference_input_set;
+    "R4RI pubkey reference inputs never count at the script probe" >::
+      test_r4ri_ref_count_pubkey_reference_inputs_do_not_count_at_script;
+    "R4RI declared REFERENCE-INPUTS OCCURS bound keeps the census value" >::
+      test_r4ri_ref_count_bounded_declaration_compiles_and_evaluates;
+    "R4RI ref-input probe usage refusals are located" >::
+      test_r4ri_ref_count_usage_refusals_are_located;
   ]
 
 let () =

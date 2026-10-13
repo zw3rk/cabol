@@ -449,6 +449,38 @@ let rec emit_expr ~(path : string) ~(env : lenv)
                      (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
                         (C.TVar mint_pairs))),
                 k amt))))
+  | LMintCountAt -> (
+      (* The per-policy mint census (R4MV): the distinct token names the
+         mint map carries under the context-derived own policy id
+         (FAM-2); an absent policy reads 0.  Complete two-level walk —
+         the same walker the checked route and the cabol probes use. *)
+      match own_policy with
+      | None ->
+          invalid_arg
+            "locked_surface: mint census without the derived own policy id"
+      | Some own -> (
+          let mint_d = H.fresh_var "lk_mcnt_d" in
+          let mint_pairs = H.fresh_var "lk_mcnt_pairs" in
+          let cnt = H.fresh_var "lk_mcnt" in
+          C.TLet (cnt,
+              H.count_mint_assets_under_policy_pairs ~prefix:"lk_mcnt"
+                (H.extract_txinfo_field txinfo Schema.TxInfo.mint mint_d
+                   (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
+                      (C.TVar mint_pairs)))
+                ~policy_data_term:(C.TVar own),
+              k cnt)))
+  | LMintCount ->
+      (* The whole-mint census (R4MV): the number of distinct (policy,
+         token) assets the whole mint map carries; an absent mint reads 0. *)
+      let mint_d = H.fresh_var "lk_mall_d" in
+      let mint_pairs = H.fresh_var "lk_mall_pairs" in
+      let cnt = H.fresh_var "lk_mall" in
+      C.TLet (cnt,
+          H.count_mint_assets_pairs ~prefix:"lk_mall"
+            (H.extract_txinfo_field txinfo Schema.TxInfo.mint mint_d
+               (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
+                  (C.TVar mint_pairs))),
+          k cnt)
   | LIn (needle, list_side) ->
       emit_as_data ~path ~env ~txinfo ~own_policy needle
         ~k:(fun nd ->
@@ -656,9 +688,9 @@ and emit_as_int ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
-  | LValidityTo | LConstrTag _ | LCount _ | LByteLen _ | LByteAt _
-  | LByteInt _ ->
+  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
+  | LMintCount | LValidityFrom | LValidityTo | LConstrTag _ | LCount _
+  | LByteLen _ | LByteAt _ | LByteInt _ ->
       (* the byte views' integer results materialize as RAW integers
          (R4BS re-base) *)
       emit_expr ~path ~env ~txinfo ~own_policy e ~k

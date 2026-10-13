@@ -403,6 +403,12 @@ let build_relations cardano =
       String.equal name "mint_asset_count" && declaration_is_reserved name
     then
       Some (Cardano_relations.Typed_table cardano.mint_asset_count)
+    (* R4MV: the per-policy mint census table. *)
+    else if
+      String.equal name "mint_policy_asset_count"
+      && declaration_is_reserved name
+    then
+      Some (Cardano_relations.Typed_table cardano.mint_policy_assets)
     (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
        and proposing purpose-boundary tables — the certificate's kind tag
        and credential views, the voter's role tag and key views, and the

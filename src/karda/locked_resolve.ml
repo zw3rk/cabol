@@ -150,6 +150,16 @@ let tx_view ~(lib : Locked_lib.library) ~(code : string) ~(span : S.span)
             (Printf.sprintf
                "the view `%s` takes the token name argument, as in \
                 tx[`mint;`asset(`script;\"<token-name>\")]" spelling)
+      | Some Locked_prim.V_mint_count_at ->
+          refuse code span
+            (Printf.sprintf
+               "the view `%s` takes the policy slot, as in \
+                tx[`mint;`count_at(`script)]" spelling)
+      | Some Locked_prim.V_mint_count ->
+          refuse code span
+            (Printf.sprintf
+               "the view `%s` reads the whole mint map, as in \
+                tx[`mint;`count]" spelling)
       | None ->
           refuse code span
             (Printf.sprintf

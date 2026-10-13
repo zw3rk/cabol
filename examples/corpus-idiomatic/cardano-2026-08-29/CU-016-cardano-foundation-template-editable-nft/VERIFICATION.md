@@ -52,3 +52,7 @@
 ## R4BS fix round 2 provenance
 
 - 2026-10-13 (lane R4BS fix round 2, branch family/r4bs-res01): LIMITATIONS bullet(s) corrected or sharpened — blocker statements added by R4BS rounds 1-2 were re-probed against the built compilers; sentences naming a minting host, a dyadic-or blocker or a missing certifying combinator were wrong and are corrected, and the byte-prefix/length/take fragments of CU-014/CU-024/CU-225 karda are named as landed (KRD-30 proposal). Artifact bytes untouched (goal §0.7); LIMITATIONS.md and VERIFICATION.md are the only files changed in this unit.
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): adabasic LIMITATIONS bullet sharpened — MINTS_ASSET_EXACTLY (ABA-37) landed the exact-quantity read; the named residual is now the own-policy operand (FAM-2) + the input-read name; artifact bytes untouched; route re-run `dune exec adabasic -- parse` exit 0 (accepted row, byte-frozen).

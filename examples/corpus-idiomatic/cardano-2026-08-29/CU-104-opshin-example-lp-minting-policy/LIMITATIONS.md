@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - Net acceptance: artifact accepts nothing — strictly stronger than the source (fail-closed, CBL-28(b)); the source accepts LP mints/burns whose every minted name carries its pool NFT (exactly one unit) first among the scanned inputs.
 - Minted-name enumeration (source lines 29-30) inexpressible: no map-name intrinsic (CBL-25); the inner per-policy token map is reachable only as a loop-bound raw Data value and no reviewed artifact iterates one.
-- Per-input exact-1 probe (source lines 5-8, 14-16) inexpressible: value-of-input-asset requires an integer literal index (src/cps/transform.ml:2652, 'N must be an integer literal'); no input-count intrinsic (CBL-25).
+- Per-input exact-1 probe (source lines 5-8, 14-16) inexpressible — R4PI 2026-10-13 sharpen: the index operand is no longer literal-only (CALL "value-of-nth-input-asset ix policy name", CBL-31/32, reads inputs[ix] at any runtime index, fail-closed); the probe stays unexpressible as a per-input quantification because it needs to enumerate ALL inputs and there is still no input-count intrinsic to bound the walk (CBL-25)
 - value-spent-of-asset sum substitute refused (A2): incomparable acceptance — accepts 2+(-1)=1 splits the source rejects, rejects 1+1 spreads the source accepts, and is blind to the missing-entry KeyError strictness.
 - Source scan-order strictness (first probed input lacking the entry errors the validator; inputs after the ==1 match are never probed) unexpressible — folded into the same per-input gap.
 - Parameter pool_nft_cs -> WS-POOL-NFT-CS PIC X(28) VALUE SPACES (CBL-30(3)): a minting policy has no datum to relocate it to, so deployment-time substitution replaces opshin's apply_parameters currying (instance/trust-model change, disclosed in banner). — R4-P2 (2026-10-13): the compile-time parameter channel now exists (CBL-41 SCRIPT-PARAMETERS SECTION, R4-P1; values from the `cabol compile --params` deployment sidecar, SUB-PARAM-1) and is the sanctioned spelling for this deployment-configuration placeholder — a sidecar value configures what the policy checks, never what the script IS — POOL-NFT-CS as a declared leading Data binder with the pool NFT currency symbol applied from the sidecar (deployment-time substitution replacing opshin's apply_parameters currying, now with a sanctioned spelling); the accepted artifact keeps its VALUE SPACES posture as history (goal §0.7; accepted-row artifacts are byte-frozen this wave — no re-expression).
@@ -83,3 +83,16 @@ Lane uncertainties for the reviewer: The opshin arity convention (2-arg minting 
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused (comment-only KRD-17 gap recording; karda vector: empty at route selection). Blocking form (unchanged): minting purpose with no combinator (KRD-15(2)); the three legs need the mint view keyed by the own policy, token-name enumeration over it, input traversal with resolved-output value access, and a parameter-keyed two-level lookup — none sanctioned. Unblocks at R3 purposes; the traversal legs then await the R4 census classes. R4-P2 parameterization finding: the census parameter pool_nft_cs (Anything -> PolicyId, source line 21) is identity-valued — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the opshin 2-arg 'parameter + context' shape is the (a) class KRD-29 serves, but no integer-valued parameter exists here and every consuming leg is one of the unsanctioned views above.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 ('karda vector: empty' (comment-only artifact; fail-closed at route selection); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The "no map-name intrinsic (CBL-25)" bullet sharpens: keyed reads over
+  the loop-bound raw-Data inner token map LANDED (R4-MO ship) —
+  `map-value-of-key` takes any raw Data map operand, so the inner
+  per-policy token map (reachable as a loop-bound raw Data value) is
+  keyed-read surface (`test_mo_mint_shape_accepts_single_token_policy`).
+- The minted-name ENUMERATION (source lines 29-30) stays the residual:
+  enumerating the inner map's keys needs the loop-bound map iteration
+  statement (PERFORM VARYING over a map-valued expression — the CU-084
+  named form), not a lookup.
+- No artifact byte change — correct posture (accepted row byte-frozen).
