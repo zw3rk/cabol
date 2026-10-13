@@ -49,10 +49,16 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(flips[0]["baseline"], "reject")
         self.assertEqual(flips[0]["changed"], "accept")
 
-    def test_reject_kind_alone_is_not_a_flip(self) -> None:
+    def test_reject_kind_change_fails_the_gate(self) -> None:
         before = document("a", [row("x", "reject", "check")])
         after = document("a", [row("x", "reject", "evaluator")])
-        self.assertEqual(compare_matrices(before, after), [])
+        flips = compare_matrices(before, after)
+        self.assertEqual(len(flips), 1)
+        self.assertEqual(flips[0]["change"], "reject_kind")
+        self.assertEqual(flips[0]["baseline"], "reject")
+        self.assertEqual(flips[0]["changed"], "reject")
+        self.assertEqual(flips[0]["baseline_reject_kind"], "check")
+        self.assertEqual(flips[0]["changed_reject_kind"], "evaluator")
 
     def test_cli_exit_codes(self) -> None:
         same = document("a", [row("x", "accept")])

@@ -6,10 +6,10 @@ script purposes; the case's accepting and rejecting contexts; the 13
 malformed vesting shapes when the case is a vesting fixture; and a
 bounded mutation of every field of each accepting context.
 
-``compare`` exits 0 when every verdict agrees and 1 when any verdict
-flips. An experiment error is not a verdict: compare refuses a matrix
-that contains one, so two failures never compare equal to each other
-or to a rejection.
+``compare`` exits 0 when every verdict and rejection kind agrees, and 1
+when a verdict flips or a rejection kind changes. A check replaced by a
+builtin fault fails the gate. An experiment error is not a verdict:
+compare refuses a matrix that contains one.
 """
 
 from __future__ import annotations
@@ -249,18 +249,22 @@ def compare_matrices(baseline: dict, changed: dict) -> list[dict]:
         for name in sorted(set(brow) | set(arow)):
             bver = brow[name]["verdict"] if name in brow else None
             aver = arow[name]["verdict"] if name in arow else None
-            if bver != aver:
-                flips.append(
-                    {
-                        "case_id": before["case_id"],
-                        "changed_case_id": after["case_id"],
-                        "name": name,
-                        "baseline": bver,
-                        "changed": aver,
-                        "baseline_reject_kind": brow.get(name, {}).get("reject_kind"),
-                        "changed_reject_kind": arow.get(name, {}).get("reject_kind"),
-                    }
-                )
+            bkind = brow[name].get("reject_kind") if name in brow else None
+            akind = arow[name].get("reject_kind") if name in arow else None
+            if bver == aver and bkind == akind:
+                continue
+            flips.append(
+                {
+                    "case_id": before["case_id"],
+                    "changed_case_id": after["case_id"],
+                    "name": name,
+                    "change": "verdict" if bver != aver else "reject_kind",
+                    "baseline": bver,
+                    "changed": aver,
+                    "baseline_reject_kind": bkind,
+                    "changed_reject_kind": akind,
+                }
+            )
     return flips
 
 
