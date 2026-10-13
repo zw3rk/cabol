@@ -119,7 +119,13 @@ let read_source path =
   Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
     really_input_string channel (in_channel_length channel))
 
-let admit_source ~check_source ~filename ~source =
+let admit_source
+    ~(check_source :
+       filename:string -> source:string ->
+       (Cabol_midnight.Checked_input.checked,
+        Cabol_midnight.Checked_input.diagnostic list) result)
+    ~filename ~source
+    : (checked_snapshot, Cabol_midnight.Checked_input.diagnostic list) result =
   let source_digest =
     Digestif.SHA256.(to_hex (digest_string source))
   in
