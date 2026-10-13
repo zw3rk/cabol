@@ -386,3 +386,81 @@ full-suite capture + the two isolated discrimination reruns (§6), the
 run, and the 7-test nth-only run (§4). The census extractor and the
 adjudication table (§2) are re-runnable from the stated seed patterns
 and rule over `gap_census.py`'s own bullet extraction.
+
+## 11. Re-base 2026-10-13 onto the explicit-purpose landing (`a0cb5da33`)
+
+Per the steering law (no lane merge on old-base gates), the lane branch
+`family/r4pi-res01` merged `a0cb5da33` (the explicit-purpose landing:
+CABOL purpose paragraphs PURP001-6 + TAG-word groups + the 154-corpus
+migration; the PasCard ep_* compiler with the state machine deleted;
+cardalog locked modules compiling; the new cabol fixture pin) as a
+two-parent merge commit (`f0988e248`, parents `4cd0b2c40` + `a0cb5da33`)
+and re-ran every gate on the merged tree.
+
+**Conflicts: zero text conflicts.** The only file changed on both sides
+was `test/test_call_cps.ml`, and the edits sit in disjoint regions, so
+git auto-merged; verified both sides present post-merge: this lane's 3
+`test_pi_nth_*` cases and suite entries, and upstream's `TAG SPENDING`
+migration + `SCRIPT-PURPOSE.` paragraphs + the new
+`test_sp_samples_pass_purpose_validation` case. This lane authored no
+`.cabol` bytes; the five units whose `LIMITATIONS.md`/`VERIFICATION.md`
+it edited (CU-020/059/103/104/127) took upstream's artifact migration
+cleanly (a `SCRIPT-PURPOSE.` paragraph after the header comment and the
+purpose-position TAG word — `TAG SPENDING`/`TAG MINTING`; datum
+children keep `TAG 0`).
+
+**Lane-artifact migration check:** this lane's own authored text (the
+six R4PI 2026-10-13 sharpened bullets, the provenance notes, §5's
+table, `R4PI-dispositions.json`, this report) names no TAG-number or
+purpose-less form, and the `pi_nth_program` test source this lane added
+was already authored in the new style (`SCRIPT-PURPOSE. SPENDING.`,
+FILLER items per unread field, no numeric purpose TAG) — no
+re-expression was needed anywhere.
+
+**Drift observed, not this lane's text (recorded for the owning
+lanes/reviewer, left byte-identical):** CU-020's pre-existing
+`LIMITATIONS.md` bullet still says "reject at the MINTING-INFO TAG 0
+boundary decode" and pins "artifact:186 / was artifact:163" — the
+migration added exactly one line above that position (first
+`USAGE DATA TAG` line: 186 pre-merge → 187 post-merge) and the
+artifact now spells `TAG MINTING`.
+
+**Gates on the merged tree (all re-run here):**
+
+- `DUNE_CACHE=enabled direnv exec . dune build -j 1`: first pass
+  FAILED on stale `_build` state (`Cabol_pascard.Product_compile` alias
+  missing at `src/pascard/pascard_main.ml:124` — `src/pascard/` is
+  byte-identical to `a0cb5da33`); after clearing the stale pascard
+  build dirs (`rm -rf _build/default/src/pascard
+  _build/install/default/lib/cabol_pascard _build/default/test/pascard`)
+  the build exits 0. No source bytes changed.
+- Failure-set gate `DUNE_CACHE=enabled direnv exec . dune test -j 1
+  --force`: exit 1 (base failures + flakes, as at the pre-merge
+  capture). **13 of the 18 base signatures reproduce** (a4g-fc05-residual:12,
+  constant provenance:{6,7}, CPS producer seams:{0,1,10-13},
+  flagship-envelope:5, lsp_compile_helper:5,
+  test_blaster_theorem_keywords:2, threshold-v2:15). **5 absent**
+  (absence, not violation): adabasic-installed-api:{0,1,8} and
+  pascard-pc03-installed-api:0 — those suites were reworked/re-pinned
+  upstream by the ep-adabasic/ep-pascard lanes — and
+  reg-c07-lexer-columns:15 (the recorded environment class). **36 NEW
+  raw signatures, all the known driver route-timeout flake class**
+  (driver-d2:{33 cases}, driver-d3:{3}; every case carries the pinned
+  mechanism "route exceeded 1.000 seconds"): under host load 30-68
+  (sibling census lanes gating concurrently) isolated
+  `@test/family_driver/runtest` reruns failed on exactly one random d2
+  case each (d2:4, then d2:3) with d3 27/27 OK; once contention
+  dropped (load 9), **driver-d2 passed 3× consecutively**
+  (50/50 OK, 16.2/16.1/15.7 s) and driver-d3 27/27 OK — **0 NEW
+  persistent signatures**. This lane's home suite `test_call_cps` (now
+  256 cases: 255 + upstream's purpose-validation case) runs OK, exit 0.
+- Route sweep `python3 scripts/test/family/route_sweep.py --langs all
+  --out …/sweep-r4pi-rebase-merge.jsonl`: **770 rows, HOLD 770,
+  IMPROVE 0, REGRESS 0**, exit 0 — identical to the pre-merge sweep.
+- Fixture pins: **5/5 byte-exact** against `lane-merge.sh`, with cabol
+  now the NEW landed pin `8d249a7e6ba3f89254539fdb643c9450851fdf458ae34a1efb48cd357ce84af5`
+  (the landed fixture states its purpose:
+  `SCRIPT-PURPOSE. SPENDING.` + `TAG SPENDING`); the other four pins
+  unchanged. **Five route exits all 0** on the landed fixture
+  (`cabol parse`/`pascard parse`/`adabasic parse`/`karda check`/
+  `cardalog check`, installed binaries).
