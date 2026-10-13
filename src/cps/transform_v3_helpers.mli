@@ -12,6 +12,10 @@ val validate_exact_list :
   from_var:Cps_ast.var ->
   expected:int ->
   reject:string -> Cps_ast.term -> Cps_ast.term
+val validate_exact_list_explicit :
+  from_var:Cps_ast.var ->
+  expected:int ->
+  reject:string -> Cps_ast.term -> Cps_ast.term
 val validate_exact_list_with_fields :
   from_var:Cps_ast.var ->
   expected:int ->
