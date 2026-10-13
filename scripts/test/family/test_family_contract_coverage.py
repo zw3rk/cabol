@@ -1185,20 +1185,32 @@ class CensusTests(unittest.TestCase):
                          authority["semantic_root"])
 
     def test_live_fe_semantic_gaps_stay_demoted(self):
-        """Executed FE gaps must remain visible at L2."""
+        """Executed FE gaps must remain visible at L2.
+
+        The cells are not named here: they are the policies that have a
+        recorded semantic mismatch in the live evidence.  The selector used to
+        be FC01, FC02 and FC07 (mismatches recorded at b7c25c655); those were
+        fixed on purpose and the evidence regenerated at 233e4386c, leaving
+        FC05 and FC06.
+        """
         evidence = law.load_evidence()
         expectations = law.expected_semantic_outcomes()
-        gaps = 0
-        for policy in ("FC01", "FC02", "FC07"):
-            for impl in evidence["implementations"]:
-                if impl["policy"] != policy:
-                    continue
-                for item in impl["semantic_results"]:
-                    observed = ("success-unit" if item["observed"]
-                                else "validator-failure")
-                    if observed != expectations[item["id"]]:
-                        gaps += 1
-        self.assertGreater(gaps, 0, "expected recorded FE semantic mismatches")
+        gaps = {}
+        for impl in evidence["implementations"]:
+            for item in impl["semantic_results"]:
+                observed = ("success-unit" if item["observed"]
+                            else "validator-failure")
+                if observed != expectations[item["id"]]:
+                    gaps[impl["policy"]] = gaps.get(impl["policy"], 0) + 1
+        self.assertGreater(sum(gaps.values()), 0,
+                           "expected recorded FE semantic mismatches")
+        manifest = law.load_manifest()
+        for policy in gaps:
+            for row in manifest["cell_rows"]:
+                if row[0] == policy:
+                    self.assertLessEqual(
+                        law.LEVEL_ORDER.index(row[2]), law.LEVEL_ORDER.index("L2"),
+                        f"{policy}/{row[1]} has a recorded mismatch but is declared above L2")
 
     def test_completeness_honest_demotion(self):
         result = self.run_cli("--completeness")
