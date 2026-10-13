@@ -945,3 +945,29 @@ ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
   re-derived (the catalogue has `INTEGER-TO-BYTES`).
 - CU-008, CU-082, CU-128: accepted Karda artifacts stay byte-frozen although
   part of their byte-length leg is spellable since lane r4bs.
+
+### DEBT-RC-MIGRATION-LEDGER-GATE: the locked-surface migration ledger gate cannot pass without a decision
+
+`make test-locked-surface-migration-ledger` fails before it compares a row:
+its pinned CardaLog occurrence authority
+(`cardalog-consumer-occurrences.json`, unchanged since `d8a068b1e`) does not
+have the shape the checker expects (no `registry_sha256`; 67 occurrences of
+kind `non-source` where the checker accepts `non-source-product`; 118
+`assembly` resolutions without an id). With that validation forced off in a
+probe, 1,446 errors remain, all CardaLog: the ledger has no occurrence links
+for the 866 authority occurrences, and 76 CardaLog rows have a differing
+link set. The rows of the other four languages validate. Older checker
+versions fail the same way. The gate needs a reissued and re-pinned CardaLog
+authority, or a checker adapter for the old authority shape. Found
+2026-10-13 during the family census re-baseline (which is green again).
+
+### DEBT-RC-GLM-LANE-TESTS: mock tests of the retired GLM lane dispatch fail
+
+`make test-family-contract-coverage-self-test` stops at
+`test_glm_lane_dispatch.sh` (`sync done lane=pascard exit=2`);
+`test-glm-four-launchers` and `test-fe-worktree-isolation` fail too (mock
+dispatch exits 2; `instruction_census` finds an unclassified shared-lane
+identity in `lode/language-family/m10/WO-GEN8.5-PROGRAMME.md`). They fail
+the same way on the base. They test the ZCode and GLM lane tooling, which
+is not in use since 2026-10-13. Decide: repair, or retire the tests with the
+tooling.
