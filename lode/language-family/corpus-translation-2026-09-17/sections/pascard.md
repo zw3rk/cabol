@@ -818,12 +818,14 @@ prescribes.
 
 Applied verbatim from lane D-P's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DP-REPORT.md`).
+Renumbered PAS-23 (as drafted) → PAS-30 (controller, 2026-10-13: the
+drafted number collided with I-P's PAS-23, which keeps it).
 
 (controller applies; pascard register currently ends at PAS-22)
 
 ---
 
-### PAS-23 — Typed output-datum reads: `Context.Tx.OutputDatum(<output>).Tag`, `.IntField(<field>)`, `.BytesField(<field>)`
+### PAS-30 — Typed output-datum reads: `Context.Tx.OutputDatum(<output>).Tag`, `.IntField(<field>)`, `.BytesField(<field>)`
 
 **DO** — read a continuation output's **inline datum** as typed
 **operands of existing predicates** through the dotted accessor family.
@@ -875,7 +877,7 @@ never spell it.
 
 PAS-15(8) ("`Option`/`Some`/`None` and `FindOutput`-style partial
 lookups") remains closed — searches stay unattested. Add to the row's
-capability note: "since PAS-23, direct indexed output-datum reads
+capability note: "since PAS-30, direct indexed output-datum reads
 (`Context.Tx.OutputDatum(<output>)…`) are sanctioned; the
 FindOutput-style partial lookups in this row are not." PAS-15(3) stays
 closed (no `data variant` surface); the reads' inline type spellings
@@ -1013,6 +1015,12 @@ parse error at the `*`), in a `CountUnique(...) >= N` threshold, or in a
 `x mod 2 = 1`-style comparisons (no `=`; restate as an `AtLeast` bound or
 record the gap).
 
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries three entries numbered PAS-22: Value/token predicates
+(lane VP, line 558); Typed redeemer payload reads (lane RP, line
+691); Integer arithmetic in `>=` operand slots (lane M-P, line
+974). Cite them by title or lane, not by number alone.
+
 ---
 
 ## Gap-closure Q-R stage additions (2026-10-04)
@@ -1094,9 +1102,10 @@ Applied verbatim from lane XR-pascard's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/XRpascard-REPORT.md`). Numbering as drafted: PAS-24
 (both conditions of the report's own numbering hedge — renumber or
 as-drafted — resolve to PAS-24 here).
-Controller note (recorded collision, unchanged by this stage): the
-register carries two W2 rows numbered PAS-23 — I-P's own-identity rule
-and D-P's typed output-datum reads — cite them by title or lane.
+Controller note (collision resolved, 2026-10-13): the register carried
+two W2 rows numbered PAS-23. I-P's own-identity rule keeps PAS-23; D-P's
+typed output-datum reads is renumbered PAS-30 (renumbered PAS-23 (as
+drafted) → PAS-30). Cite each by its current number.
 
 
 Verbatim-ready amendment for
