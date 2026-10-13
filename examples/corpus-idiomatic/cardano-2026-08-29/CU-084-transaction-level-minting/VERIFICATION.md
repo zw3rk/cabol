@@ -48,3 +48,14 @@
   row's terminal state (recorded-gap; artifact bytes unchanged). The karda
   residual note is sharpened in LIMITATIONS.md under
   "karda — R1 K1 residual disposition".
+
+
+## R4-P3 R4P3 provenance
+
+- 2026-10-13 (lane R4P3, branch family/r4p3-res01): docs-only posture record —
+  LIMITATIONS.md gained the "R4-P3 CC-0238 posture" section (re-derivation
+  posture for this unit's CC-0238 higher-order-callback bullets: why no locked
+  surface carries the function-typed form, the closest sanctioned spelling per
+  language with register citations, the future-campaign unblocking condition).
+  No artifact, test, ledger, or register byte was touched by this lane.
+  

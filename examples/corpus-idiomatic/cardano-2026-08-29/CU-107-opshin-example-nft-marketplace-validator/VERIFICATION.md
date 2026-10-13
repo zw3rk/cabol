@@ -40,3 +40,15 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.clog:79:59-79:59: invalid
+
+## R4-P3 R4P3 provenance
+
+- 2026-10-13 (lane R4P3, branch family/r4p3-res01; fix round per the round-1
+  lane review's F1): docs-only posture record — LIMITATIONS.md gained the
+  "R4-P3 CC-0238 posture" section (re-derivation posture for this unit's
+  CC-0238 higher-order-callback bullets: why no locked surface carries the
+  function-typed form, the closest sanctioned spelling per language with
+  register citations, the future-campaign unblocking condition, and the
+  named-reason adjudication of the unit's in/out mesh edges). No artifact,
+  test, ledger, or register byte was touched by this lane.
+  

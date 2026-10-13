@@ -114,3 +114,53 @@ Lane uncertainties for the reviewer: License: the work order supplies BSD-3-Clau
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): TWO rewarding endpoints (the base and global validators) whose decision legs read the tx WITHDRAWALS — no sanctioned withdrawals TxInfo view exists (KRD-23's own DON'T records the withdrawal view as a gap) — with the remaining legs in redeemer dispatch (KRD-15(4)) and positional access. Unblocks at the withdrawals view plus a sanctioned multi-entry form. R4-P2 parameterization finding: the census parameters stakeCred (credential) and protocolParamsCS (CurrencySymbol) are identity-valued — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the expressible kernels take relocated values as lambda binders, not declared script parameters.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - adabasic #5: no functions/fixpoints construct (ABA-20) for the helper library (dropFast/dropR, tokenPairsUnion, currencyPairsUnion, subtractTokens, negateTokens, tokenPairsContain, tokensForCurrencySymbol).
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22).
+
+Single-bullet unit: the named blocker is the functions/fixpoints construct
+itself — the source's helper library is the blocked form. The unit's other
+helper-bearing bullets stay out of the strict mesh with named reasons:
+karda (the value-algebra and traversal bullets need pfix recursion, list
+walking and cons construction — the CU-162 JOIN/iteration class), pascard
+(the performance-scaffolding bullet, tailsN/dropR/dropFast, is a
+dropped-subject disclosure riding walks that are themselves unrendered; no
+named function-form blocker), cabol (the helper bullets — valueFromCred,
+checkTransferLogicAndGetProgrammableValue, processThirdPartyTransfer —
+name walk/algebra blockers: exhaustion walks, no list-length intrinsic,
+value-delta algebra), cardalog (positional drop/head indexing has no Horn
+spelling — the traversal class). The adabasic cell's fail-closed posture
+(ABA-22 rung b, both redeemer arms REJECT) is the applied instance of this
+posture on this surface.
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.
