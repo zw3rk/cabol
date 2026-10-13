@@ -63,10 +63,6 @@ let check (program : Midnight_syntax.program) =
   in
   let bindings = [(current_name, ledger_id); (proposed_name, argument_id)] in
   let rec expression (expr : Midnight_syntax.expression) : C.expression =
-    let span = match expr with
-      | Boolean (_, span) | Reference (_, span) | And (_, _, span)
-      | Or (_, _, span) | Equal (_, _, span) | Not_equal (_, _, span) -> span
-    in
     match expr with
     | Boolean (value, span) -> C.Boolean_literal (value, checked_span span)
     | Reference (name, span) ->
