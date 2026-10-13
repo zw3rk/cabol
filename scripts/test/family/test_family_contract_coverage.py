@@ -59,7 +59,7 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=153", result.stdout)
+        self.assertIn("inventory=154", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -408,7 +408,7 @@ class CensusTests(unittest.TestCase):
         self.assertNotIn("vector_rows", manifest)
         self.assertLess(len(law.MANIFEST.read_bytes()), 180000)
         # The census grows by about 16 lines for each source row in this
-        # one-value-per-line layout. It currently owns 153 source rows. The guard is
+        # one-value-per-line layout. It currently owns 154 source rows. The guard is
         # here to stop the census bloating, not to freeze legitimate corpus
         # growth, so it tracks the corpus with margin rather than being removed.
         self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3700)
@@ -418,20 +418,20 @@ class CensusTests(unittest.TestCase):
         tracked = law.tracked_files()
         src = law.source_rows(manifest, tracked)
         live = law.live_inventory_counts(manifest, src)
-        self.assertEqual(live["source_total"], 153)
+        self.assertEqual(live["source_total"], 154)
         self.assertEqual(live["implementation_total"], 40)
         self.assertEqual(live["frontend_by_language"], {
             "PasCard": 15, "AdaBasic": 14, "Karda": 15, "CardaLog": 15,
         })
         self.assertEqual(live["frontend_total"], 59)
         self.assertEqual(live["showcase_by_language"], {
-            "PasCard": 45, "AdaBasic": 18, "Karda": 7, "CardaLog": 16,
+            "PasCard": 45, "AdaBasic": 18, "Karda": 7, "CardaLog": 17,
         })
         stale_cache = copy.deepcopy(manifest)
         stale_cache["inventory_assertion"]["source_total"] = 999
         with self.assertRaisesRegex(ValueError, "INVENTORY-ASSERTION"):
             law.check_inventory_assertion(stale_cache, src)
-        self.assertIn("total source rows: 153", law.report_text(stale_cache))
+        self.assertIn("total source rows: 154", law.report_text(stale_cache))
         self.assertNotIn("total source rows: 999", law.report_text(stale_cache))
         bad = copy.deepcopy(manifest)
         bad["source_rows"][0][1] = "examples/adabasic/not-a-real.abas"
@@ -439,6 +439,14 @@ class CensusTests(unittest.TestCase):
         bad = copy.deepcopy(manifest)
         bad["reference_rows"][0][1] = "comparison/not-live.ak"
         with self.assertRaises(ValueError): law.aiken_rows(bad, tracked)
+
+    def test_census_excludes_the_idiomatic_corpus_tree(self):
+        tracked = [
+            "examples/adabasic/sample.abas",
+            "examples/corpus-idiomatic/cardano-2026-08-29/CU-001/CU-001.abas",
+            "examples/corpus-idiomatic/cardano-2026-08-29/CU-001/CU-001.karda",
+        ]
+        self.assertEqual(law.source_paths(tracked), ["examples/adabasic/sample.abas"])
 
     def test_inventory_falls_back_in_a_clean_git_archive(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -595,8 +603,8 @@ class CensusTests(unittest.TestCase):
         relabeled_manifest = mutate_cardalog_bindings(
             lambda rows: [
                 [source_id, ("action-dispatch"
-                             if source_id == "source-086" else role)]
-                for source_id, role in rows if source_id != "source-085"
+                             if source_id == "source-087" else role)]
+                for source_id, role in rows if source_id != "source-086"
             ])
         with self.assertRaisesRegex(
                 ValueError,
@@ -608,7 +616,7 @@ class CensusTests(unittest.TestCase):
         duplicate_manifest = mutate_cardalog_bindings(
             lambda rows: [
                 [source_id, ("action-dispatch"
-                             if source_id == "source-086" else role)]
+                             if source_id == "source-087" else role)]
                 for source_id, role in rows
             ])
         with self.assertRaisesRegex(
@@ -1177,20 +1185,32 @@ class CensusTests(unittest.TestCase):
                          authority["semantic_root"])
 
     def test_live_fe_semantic_gaps_stay_demoted(self):
-        """Executed FE gaps must remain visible at L2."""
+        """Executed FE gaps must remain visible at L2.
+
+        The cells are not named here: they are the policies that have a
+        recorded semantic mismatch in the live evidence.  The selector used to
+        be FC01, FC02 and FC07 (mismatches recorded at b7c25c655); those were
+        fixed on purpose and the evidence regenerated at 233e4386c, leaving
+        FC05 and FC06.
+        """
         evidence = law.load_evidence()
         expectations = law.expected_semantic_outcomes()
-        gaps = 0
-        for policy in ("FC01", "FC02", "FC07"):
-            for impl in evidence["implementations"]:
-                if impl["policy"] != policy:
-                    continue
-                for item in impl["semantic_results"]:
-                    observed = ("success-unit" if item["observed"]
-                                else "validator-failure")
-                    if observed != expectations[item["id"]]:
-                        gaps += 1
-        self.assertGreater(gaps, 0, "expected recorded FE semantic mismatches")
+        gaps = {}
+        for impl in evidence["implementations"]:
+            for item in impl["semantic_results"]:
+                observed = ("success-unit" if item["observed"]
+                            else "validator-failure")
+                if observed != expectations[item["id"]]:
+                    gaps[impl["policy"]] = gaps.get(impl["policy"], 0) + 1
+        self.assertGreater(sum(gaps.values()), 0,
+                           "expected recorded FE semantic mismatches")
+        manifest = law.load_manifest()
+        for policy in gaps:
+            for row in manifest["cell_rows"]:
+                if row[0] == policy:
+                    self.assertLessEqual(
+                        law.LEVEL_ORDER.index(row[2]), law.LEVEL_ORDER.index("L2"),
+                        f"{policy}/{row[1]} has a recorded mismatch but is declared above L2")
 
     def test_completeness_honest_demotion(self):
         result = self.run_cli("--completeness")
