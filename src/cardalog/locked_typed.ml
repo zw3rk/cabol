@@ -1,0 +1,106 @@
+(* EP-F1 M2 — the checker's typed program: clauses with resolved types,
+   modes, and determinism, for the lowering to CPS.
+
+   The entry head pattern resolves every declared constructor to its
+   on-chain index; an undeclared (constructor, arity) stays [P_unresolved]
+   and the lowerer refuses it. Goals carry the signature they checked
+   under. *)
+
+type pattern =
+  | P_ignore
+  | P_var of {
+      name : string;
+      (* [None] under the inference fallback, whose types pin by use and
+         are unknown while the pattern builds; [Some] on every declared
+         path. The lowerer refuses unresolved patterns before reading it. *)
+      typ : Locked_core.ltyp option;
+      span : Syntax.span;
+    }
+  | P_constr of {
+      ctor : string;
+      index : int;
+      type_head : string;
+      fields : pattern list;
+      span : Syntax.span;
+    }
+  | P_int of {
+      value : Z.t;
+      span : Syntax.span;
+    }
+  | P_string of {
+      value : string;
+      span : Syntax.span;
+    }
+  | P_atom of {
+      value : string;
+      span : Syntax.span;
+    }
+  | P_pkh of {
+      value : string;
+      span : Syntax.span;
+    }
+  | P_unresolved of {
+      ctor : string;
+      fields : pattern list;
+      span : Syntax.span;
+    }
+
+type call_arg =
+  | A_var of string
+  | A_int of Z.t
+  | A_string of string
+  | A_atom of string
+  | A_pkh of string
+
+type call_kind =
+  | K_imported of Locked_core.signature
+  | K_declared of Locked_core.signature
+  | K_defined
+
+type goal =
+  | G_call of {
+      name : string;
+      arity : int;
+      args : call_arg list;
+      kind : call_kind;
+      span : Syntax.span;
+    }
+  | G_compare of {
+      left : call_arg;
+      op : [ `Ge | `Gt | `Le ];
+      right : call_arg;
+      span : Syntax.span;
+    }
+  | G_aggregate of {
+      aggregate : string;
+      inner : goal;
+      value : call_arg option;
+      result : string;
+      span : Syntax.span;
+    }
+  | G_not of {
+      inner : goal;
+      span : Syntax.span;
+    }
+
+type clause = {
+  head_name : string;
+  head_arity : int;
+  head : pattern list;
+  body : goal list;
+  purpose : Locked_schema.purpose option;
+  span : Syntax.span;
+}
+
+type program = {
+  module_name : string;
+  entry : string * int;
+  entry_clauses : clause list;
+  helpers : ((string * int) * clause list) list;
+  (* EP-F1 M3: checked library clauses (one group per relation), inlined
+     at imported-relation call sites. User helpers never merge here. *)
+  libraries : ((string * int) * clause list) list;
+  bounds : (string * int) list;
+  imports : string list;
+  missing_imports : (string * Syntax.span) list;
+}

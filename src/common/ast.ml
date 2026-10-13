@@ -145,6 +145,21 @@ type map_decl = {
   value_type : map_type;
 }
 
+(** Script purpose determines the Plutus V3 ScriptInfo constructor *)
+type script_purpose =
+  | Spending   (* ScriptInfo Constr 1: spending validator *)
+  | Minting    (* ScriptInfo Constr 0: minting policy *)
+  | Certifying (* ScriptInfo Constr 3: certificate validator *)
+  | Rewarding  (* ScriptInfo Constr 2: reward-withdrawal validator *)
+  | Voting     (* ScriptInfo Constr 4: Conway voting validator *)
+  | Proposing  (* ScriptInfo Constr 5: Conway proposing validator *)
+
+(** Declared program purpose (EP-CABOL: explicit purpose, R1/R2/named). *)
+type program_purpose =
+  | No_context
+  | Any_purpose
+  | Named of script_purpose
+
 type data_description = {
   level : level_number;
   name : identifier;
@@ -155,9 +170,15 @@ type data_description = {
   redefines : identifier option; (* REDEFINES clause *)
   field_index : int option; (* FIELD-INDEX clause: explicit txInfo field position *)
   map_of : map_decl option;  (* MAP-OF KEY TO VALUE clause *)
+  tag : (tag_clause * loc) option;
+  optional_item : bool;
   subordinates : data_entry node list; (* Subordinate data items for group items *)
 }
 (** Data description entry *)
+
+and tag_clause =
+  | TagNumber of integer
+  | TagPurpose of script_purpose
 
 and condition_name = { cn_name : identifier; cn_value : literal }
 (** Condition name entry (88 level) *)
@@ -457,15 +478,6 @@ and reference_input_filter =
   | ReferenceInputDatumFieldCompare of integer * comparison_op * operand
   | ReferenceInputDatumFieldConstrTagIs of integer * operand
 
-(** Script purpose determines the Plutus V3 ScriptInfo constructor *)
-type script_purpose =
-  | Spending   (* ScriptInfo Constr 1: spending validator *)
-  | Minting    (* ScriptInfo Constr 0: minting policy *)
-  | Certifying (* ScriptInfo Constr 3: certificate validator *)
-  | Rewarding  (* ScriptInfo Constr 2: reward-withdrawal validator *)
-  | Voting     (* ScriptInfo Constr 4: Conway voting validator *)
-  | Proposing  (* ScriptInfo Constr 5: Conway proposing validator *)
-
 (** Compiler target determines the host ledger / artifact backend. *)
 type compiler_target =
   | CardanoUplcV3
@@ -478,11 +490,10 @@ type identification_division = {
   date_written : literal option;
   contract_hash : literal option;
   minting_policy : literal option;
-  script_purpose : script_purpose;  (* Plutus V3 script purpose *)
+  script_purpose : program_purpose;
   script_purpose_declared : bool;
       (* True when SCRIPT-PURPOSE appeared explicitly in source. Midnight
-         validation uses this to reject Cardano-only source without losing
-         the existing Cardano default of SPENDING. *)
+         validation uses this to reject Cardano-only source. *)
 }
 (** IDENTIFICATION DIVISION *)
 
@@ -506,6 +517,7 @@ type data_division = {
 type procedure_division = {
   paragraphs : paragraph node list;
   entry_points : entry_point node list;
+  procedure_using : identifier option;
 }
 (** PROCEDURE DIVISION *)
 

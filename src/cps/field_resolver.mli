@@ -34,9 +34,19 @@ val base_record_exists :
   string ->
   bool
 
-(** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX");
-    [None] when the base record is unknown OR the field chain does not
-    exist under it (DEF-B-12). *)
+(** Does any LINKAGE item, at any depth, carry this name? *)
+val linkage_name_exists :
+  (string * loc * data_entry node list) list ->
+  string list ->
+  string ->
+  bool
+
+(** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX").
+    The exact chain from a 01 record resolves first; otherwise the
+    qualifiers may name any ancestors of one declaration of the field,
+    in order, skipping levels (COBOL qualification), and the result is
+    the path the bare name resolves to. [None] when no declaration of
+    the field has the given ancestors (DEF-B-12). *)
 val resolve_qualified_field :
   (string * loc * data_entry node list) list ->
   string list ->

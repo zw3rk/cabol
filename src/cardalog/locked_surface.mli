@@ -3,14 +3,10 @@
    sources whose first statement is the locked `:- module(` directive take
    this reader; every other program keeps its pre-existing route. *)
 
-type error_kind = [ `Parse | `Checked ]
+(* EP-F1 M1: the error type moved to [Locked_core] with the head walks. *)
+type error_kind = Locked_core.error_kind
 
-type locked_error = {
-  code : string;
-  span : Syntax.span;
-  message : string;
-  kind : error_kind;
-}
+type locked_error = Locked_core.locked_error
 
 val format_error : locked_error -> string
 val string_of_error : locked_error -> string
@@ -42,12 +38,18 @@ type summary = {
   clauses : int;
   entry_clauses : int;
   source_fingerprint : string;
+  library_fingerprint : string;
 }
 
 (** Parse and check a locked module source. [Error] carries either a
     parse-shape refusal ([`Parse], envelope CLOG-LC2-E-PARSE) or a located
     register violation ([`Checked], CLOG-E30xx codes). *)
 val check_program : filename:string -> string -> (summary, locked_error) result
+
+(** The same check, returning the typed program: clauses with resolved
+    types, modes, and determinism, for the lowering to CPS (EP-F1 M2). *)
+val check_program_typed :
+  filename:string -> string -> (Locked_typed.program, locked_error) result
 
 (** Deterministic check manifest for the accepted module (schema
     [cardalog.locked.manifest.v1]). *)

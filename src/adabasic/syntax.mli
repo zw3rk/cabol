@@ -105,6 +105,9 @@ type token = {
 type logical_line = {
   tokens : token list;
   physical_spans : span list;
+  (* EP-ADABASIC M5: the comment on a single-segment line, if any —
+     the raw text from the comment marker, right-trimmed. *)
+  comment : string option;
 }
 
 type error = {
@@ -114,6 +117,7 @@ type error = {
 }
 
 val lex : filename:string -> string -> (logical_line list, error) result
+val source_comments : string -> (int * string) list
 val token_kind : token -> token_kind
 val token_span : token -> span
 val logical_tokens : logical_line -> token list

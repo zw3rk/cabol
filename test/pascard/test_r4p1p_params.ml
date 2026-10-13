@@ -3,13 +3,21 @@
 
    Everything asserted here runs through the REAL production routes:
    Cabol_pascard.Pascard.compile_file (the exact function the `pascard compile --params`
-   CLI calls), Lower's Param_bound plan, Datum_bound.compile_params (the
-   residual signer/validity walks), Compile.compile_from_cps steps 3b/3c/6b
-   (binder-order law → audit honesty → pre-optimize leading-binder
-   application), and value-level outcomes through the in-tree reference
-   evaluator (Eval_reference) against the teaching ScriptContext blob
-   (Sc_fixture). No structural smoke: every semantic claim is a verdict the
-   evaluator reaches on a concrete instance.
+   CLI calls), the explicit-purpose compiler (Ep_compile: parameters are
+   the leading binders of the lowered entry, each read one decoded at
+   entry), Compile.compile_from_cps steps 3b/3c/6b (binder-order law →
+   audit honesty → pre-optimize leading-binder application), and
+   value-level outcomes through the in-tree reference evaluator
+   (Eval_reference) against the teaching ScriptContext blob (Sc_fixture).
+   No structural smoke: every semantic claim is a verdict the evaluator
+   reaches on a concrete instance.
+
+   Port note (explicit-purpose staging, 2026-10-13): PAS-26 runs on the
+   explicit-purpose compiler; the old parse-time state machine is deleted.
+   A program that names [PlutusV3.ScriptContext] imports the unit
+   ([uses PlutusV3;]); the locked header order is [uses], [plutus],
+   [params]. A PaymentKeyHash parameter is a real 28-byte hash, decoded
+   as a datum field of that type is, so the keys below are 28 bytes.
 
    The shared law under test (SUB-PARAM-1): a script parameter is a LEADING
    binder whose value is supplied at compile time from a deployment sidecar,
@@ -42,8 +50,9 @@ let contains (haystack : string) (needle : string) : bool =
 
 let signer_source =
   {|program FeeGate;
-params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash;
 begin
   require(SignedBy(ctx.TxInfo, fee));
   accept
@@ -52,8 +61,9 @@ end.
 
 let validity_source =
   {|program DeadlineGate;
-params ctx: PlutusV3.ScriptContext; deadline: Integer;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; deadline: Integer;
 begin
   require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
   accept
@@ -62,8 +72,9 @@ end.
 
 let both_source =
   {|program EscrowGate;
-params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; deadline: Integer;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; deadline: Integer;
 begin
   require(SignedBy(ctx.TxInfo, fee));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
@@ -79,8 +90,9 @@ let unused_data_param_source =
      imposes no other condition still compiles: the parameters are leading
      binders; the audit/applied split is observable. *)
   {|program DataCarrier;
-params ctx: PlutusV3.ScriptContext; cfg: Data;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; cfg: Data;
 begin
   accept
 end.
@@ -90,18 +102,39 @@ let plain_locked_source =
   (* No parameters: the locked surface exactly as it shipped. Compiles must
      stay byte-identical to the pre-PAS-26 route (additive-only). *)
   {|program PlainLocked;
-params ctx: PlutusV3.ScriptContext;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext;
 begin
   accept
 end.
 |}
 
-(* CBOR hex: 0x43 "ben"; 0x47 "mallory"; 0x45 "1-key"; 0x19 5000. *)
-let cbor_ben = "4362656e"
-let cbor_mallory = "476d616c6c6f7279"
-let cbor_one_key = "45312d6b6579"
+(* A PaymentKeyHash is 28 bytes (the new compiler checks the length, as
+   it does for a datum field of that type): the test keys are the name
+   padded with '_' to 28 bytes. *)
+let key28 name = name ^ String.make (28 - String.length name) '_'
+
+let hex_of_string s =
+  String.concat ""
+    (List.init (String.length s) (fun i ->
+         Printf.sprintf "%02x" (Char.code s.[i])))
+
+(* CBOR hex of the key as a byte string: 0x58 0x1c, then 28 bytes. *)
+let cbor_key name = "581c" ^ hex_of_string (key28 name)
+
+let ben = key28 "ben"
+let mallory = key28 "mallory"
+let cbor_ben = cbor_key "ben"
+let cbor_mallory = cbor_key "mallory"
+let cbor_one_key = cbor_key "1-key"
+
+(* CBOR 0x19 0x1388 = 5000. *)
 let cbor_int_5000 = "191388"
+
+(* The pretty UPLC spelling of an applied byte-string Data constant. *)
+let data_bytes_constant name =
+  "(con data (b #" ^ hex_of_string (key28 name) ^ "))"
 
 let sidecar_text entries =
   let entry (name, data) =
@@ -109,7 +142,7 @@ let sidecar_text entries =
   in
   "{\"params\": [" ^ String.concat ", " (List.map entry entries) ^ "]}"
 
-let digest_fee_ben = "300e5e6b50b0ad52c3ea13619c55c9193c09b47a112cd499b9ffac3b116a7af4"
+let digest_fee_ben = "f2661774c46e3235acab0c83227bbc654154ce293d95ea531a0b34d7832babb6"
 let digest_deadline_5000 = "9e57e4c31e8d76ad1d3ed8f128ffb64dac7fa974ac186166f2d16c38dbde7ccc"
 
 (* ------------------------------------------------------------------ *)
@@ -149,7 +182,7 @@ let errors_in (outcome : Compile.compile_outcome) =
 (* The teaching Spending ScriptContext blob: the same fixture family the
    residual fragment walks (signer membership / validity lower bound) are
    evaluated against everywhere else in this package. *)
-let teaching_ctx ?signatories:(signatories = [ "ben" ])
+let teaching_ctx ?signatories:(signatories = [ ben ])
     ?validity_lower:(validity_lower = 2000) () =
   Cabol_kernel.Sc_fixture.to_script_context_data
     ~signatories ~validity_lower
@@ -184,7 +217,7 @@ let test_applied_instance_substitutes_sidecar_value _ =
     (not (contains arts.Arts.uplc_text "(lam fee"));
   assert_bool
     "the sidecar value must appear as the applied Data constant b(ben)"
-    (contains arts.Arts.uplc_text "(con data (b #62656e))");
+    (contains arts.Arts.uplc_text (data_bytes_constant "ben"));
   (* Envelope: applied mode + declared name + pinned canonical digest. *)
   (match arts.Arts.script_params_info with
    | None -> assert_failure "script_params_info missing on the applied instance"
@@ -194,7 +227,7 @@ let test_applied_instance_substitutes_sidecar_value _ =
          ~printer:Arts.string_of_params_mode;
        assert_equal [ "fee" ] info.params_names
          ~printer:(String.concat ",");
-       assert_equal digest_fee_ben info.params_digest)
+       assert_equal digest_fee_ben info.params_digest ~printer:(fun d -> d))
 
 let test_hash_after_apply_distinguishes_instances _ =
   let compile fee =
@@ -231,20 +264,20 @@ let test_signer_leg_value_level _ =
   in
   (* Deployed instance with fee = ben: a tx signed by ben accepts. *)
   let ben_instance = compile cbor_ben in
-  let outcome = eval_on ~signatories:[ "ben" ] ben_instance in
+  let outcome = eval_on ~signatories:[ ben ] ben_instance in
   assert_bool "instance(fee=ben) must accept a ben-signed tx"
     (Eval.is_unit_success outcome);
   (* The same deployed instance rejects a tx nobody signed. *)
-  let outcome = eval_on ~signatories:[ "mallory" ] ben_instance in
+  let outcome = eval_on ~signatories:[ mallory ] ben_instance in
   assert_bool "instance(fee=ben) must reject a mallory-signed tx"
     (Eval.is_failure outcome);
   (* A DIFFERENT deployment of the same source — fee = mallory — flips the
      required signer. *)
   let mallory_instance = compile cbor_mallory in
-  let outcome = eval_on ~signatories:[ "mallory" ] mallory_instance in
+  let outcome = eval_on ~signatories:[ mallory ] mallory_instance in
   assert_bool "instance(fee=mallory) must accept a mallory-signed tx"
     (Eval.is_unit_success outcome);
-  let outcome = eval_on ~signatories:[ "ben" ] mallory_instance in
+  let outcome = eval_on ~signatories:[ ben ] mallory_instance in
   assert_bool "instance(fee=mallory) must reject a ben-signed tx"
     (Eval.is_failure outcome)
 
@@ -301,13 +334,13 @@ let test_both_legs_compose_and_apply_in_order _ =
      too early rejects. *)
   assert_bool "composed instance (ben, 5000) accepts (ben signed, lower 5000)"
     (Eval.is_unit_success
-       (eval_on ~signatories:[ "ben" ] ~validity_lower:5000 arts));
+       (eval_on ~signatories:[ ben ] ~validity_lower:5000 arts));
   assert_bool "composed instance (ben, 5000) rejects validity lower 1000"
     (Eval.is_failure
-       (eval_on ~signatories:[ "ben" ] ~validity_lower:1000 arts));
+       (eval_on ~signatories:[ ben ] ~validity_lower:1000 arts));
   assert_bool "composed instance (ben, 5000) rejects a mallory-signed tx"
     (Eval.is_failure
-       (eval_on ~signatories:[ "mallory" ] ~validity_lower:5000 arts))
+       (eval_on ~signatories:[ mallory ] ~validity_lower:5000 arts))
 
 (* ------------------------------------------------------------------ *)
 (* Audit honesty — declared without a sidecar is NOT deployable        *)
@@ -440,95 +473,100 @@ let check_parse_refusal source code ~line ~col _ =
             (d.Diagnostic.severity = Diagnostic.Error))
 
 let test_refuses_unknown_parameter_type _ =
-  (* The offending item spans `fee: Voltage` — fee starts at col 37. *)
+  (* The type word `Voltage` starts at col 42 of the params line. *)
   check_parse_refusal
     {|program Bad;
-params ctx: PlutusV3.ScriptContext; fee: Voltage;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: Voltage;
 begin
   accept
 end.
 |}
-    "PASC-E2322" ~line:2 ~col:37 ()
+    "PASC-EP-E005" ~line:4 ~col:42 ()
 
 let test_refuses_duplicate_parameter_name _ =
-  (* Located at the locked context binding (col 8), where the line's
-     parameter list is checked. *)
+  (* Located at the second `fee` (col 58), the redeclared name. *)
   check_parse_refusal
     {|program Dup;
-params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; fee: Integer;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; fee: Integer;
 begin
   accept
 end.
 |}
-    "PASC-E2102" ~line:2 ~col:8 ()
+    "PASC-EP-E013" ~line:4 ~col:58 ()
 
 let test_refuses_parameter_named_like_context _ =
+  (* The second `ctx` starts at col 37. *)
   check_parse_refusal
     {|program Shadow;
-params ctx: PlutusV3.ScriptContext; ctx: PaymentKeyHash;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; ctx: PaymentKeyHash;
 begin
   accept
 end.
 |}
-    "PASC-E2102" ~line:2 ~col:8 ()
+    "PASC-EP-E013" ~line:4 ~col:37 ()
 
-let test_refuses_bare_item_on_locked_line _ =
-  (* The locked line takes the context binding (+ PAS-26 typed parameters
-     after it). A bare item before the locked binding refuses exactly as it
-     did before PAS-26 — the context binding must be first. *)
+let test_refuses_script_parameter_before_context _ =
+  (* The first params item is the context binding. A script-parameter
+     type there refuses at the type (col 13), naming the context law. *)
   check_parse_refusal
     {|program Bare;
-params extra; ctx: PlutusV3.ScriptContext;
+uses PlutusV3;
 plutus v3;
+params fee: PaymentKeyHash; ctx: PlutusV3.ScriptContext;
 begin
   accept
 end.
 |}
-    "PASC-E2311" ~line:2 ~col:15 ()
+    "PASC-EP-E005" ~line:4 ~col:13 ()
 
 let test_refuses_unknown_parameter_in_leg _ =
   (* The operand `owner` starts at col 32 on the require line. *)
   check_parse_refusal
     {|program UnknownLeg;
-params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash;
 begin
   require(SignedBy(ctx.TxInfo, owner));
   accept
 end.
 |}
-    "PASC-E2323" ~line:5 ~col:32 ()
+    "PASC-EP-E008" ~line:6 ~col:32 ()
 
 let test_refuses_wrong_element_in_leg _ =
   (* An Integer parameter cannot stand in the SignedBy leg (the use site
      is col 32). *)
   check_parse_refusal
     {|program WrongElement;
-params ctx: PlutusV3.ScriptContext; fee: Integer;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; fee: Integer;
 begin
   require(SignedBy(ctx.TxInfo, fee));
   accept
 end.
 |}
-    "PASC-E2323" ~line:5 ~col:32 ()
+    "PASC-EP-E008" ~line:6 ~col:32 ()
 
 let test_refuses_data_parameter_in_leg _ =
-  (* Raw Data has no consuming leg on this surface yet (R4-P2); using one
-     refuses located, naming the law. *)
+  (* Raw Data is opaque: no leg reads it; using one refuses located. *)
   check_parse_refusal
     {|program DataLeg;
-params ctx: PlutusV3.ScriptContext; blob: Data;
+uses PlutusV3;
 plutus v3;
+params ctx: PlutusV3.ScriptContext; blob: Data;
 begin
   require(SignedBy(ctx.TxInfo, blob));
   accept
 end.
 |}
-    "PASC-E2323" ~line:5 ~col:32 ()
+    "PASC-EP-E008" ~line:6 ~col:32 ()
 
 (* ------------------------------------------------------------------ *)
 (* Located refusals — sidecar contract (BE-PARAM codes via the seam)    *)
@@ -668,7 +706,7 @@ let test_cli_params_flag_end_to_end _ =
           (contains out "ok");
         let applied = read_file out_uplc in
         assert_bool "CLI instance must carry the sidecar constant"
-          (contains applied "(con data (b #312d6b6579))");
+          (contains applied (data_bytes_constant "1-key"));
         assert_bool "CLI instance must keep only ctx"
           (not (contains applied "(lam fee"));
         (* Determinism across processes: the same CLI invocation is
@@ -732,19 +770,19 @@ let suite =
          >:: test_unused_data_param_applies_from_sidecar;
          "no declaration: plain compile unchanged; empty sidecar is plain"
          >:: test_plain_program_sidecar_free_is_unchanged;
-         "refuses unknown parameter type (PASC-E2322, located)"
+         "refuses unknown parameter type (PASC-EP-E005, located)"
          >:: test_refuses_unknown_parameter_type;
-         "refuses duplicate parameter name (PASC-E2102)"
+         "refuses duplicate parameter name (PASC-EP-E013)"
          >:: test_refuses_duplicate_parameter_name;
-         "refuses parameter named like the context (PASC-E2102)"
+         "refuses parameter named like the context (PASC-EP-E013)"
          >:: test_refuses_parameter_named_like_context;
-         "refuses bare item on the locked params line (PASC-E2311, unchanged)"
-         >:: test_refuses_bare_item_on_locked_line;
-         "refuses unknown parameter in a leg (PASC-E2323, located)"
+         "refuses a script parameter before the context (PASC-EP-E005)"
+         >:: test_refuses_script_parameter_before_context;
+         "refuses unknown parameter in a leg (PASC-EP-E008, located)"
          >:: test_refuses_unknown_parameter_in_leg;
-         "refuses Integer parameter in the SignedBy leg (PASC-E2323)"
+         "refuses Integer parameter in the SignedBy leg (PASC-EP-E008)"
          >:: test_refuses_wrong_element_in_leg;
-         "refuses raw Data parameter in a leg (PASC-E2323 names R4-P2)"
+         "refuses raw Data parameter in a leg (PASC-EP-E008, opaque)"
          >:: test_refuses_data_parameter_in_leg;
          "sidecar unknown name refuses (BE-PARAM-NAME)"
          >:: test_sidecar_unknown_name_refuses;

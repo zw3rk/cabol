@@ -15,7 +15,10 @@
  (private_modules array_live_impl compile_stage_probe leg_recogniser constr_case_impl
    constr_dispatch_impl family_policy_impl fc01_cps fc01_live_core fc03_live_core
    fc03_residual_core fc05_live_core narrowing_impl reference_scalar
-   script_argument_impl semantic_specialization
+   script_argument_impl semantic_specialization locked_ast locked_lex
+   locked_parse locked_check locked_resolve locked_program locked_emit
+   locked_decode locked_lib
+   locked_prim
    typed_refusal_boundary typed_schema)
  (modules array_core array_ir array_live array_live_impl audit_plan compatibility leg_recogniser
    compile_stage_probe migration family_policy family_policy_impl fc01 fc01_cps
@@ -26,7 +29,27 @@
    output_mask output_mask_residual
    reference reference_scalar smoke residual_sc
    script_argument script_argument_impl semantic_specialization surface syntax typed
-   typed_refusal_boundary typed_schema value_view locked_surface))
+   typed_refusal_boundary typed_schema value_view locked_surface locked_ast
+   locked_lex locked_parse locked_check locked_resolve locked_program
+   locked_emit locked_decode locked_lib
+   locked_prim locked_lib_text))
+; The embedded locked libraries are generated from src/karda/lib/*.karda
+; (the files stay the source of truth; no hand copy to keep in sync).
+(rule
+ (targets locked_lib_text.ml)
+ (deps lib/PlutusV3.karda lib/VestingDatumV1.karda)
+ (action
+  (with-stdout-to
+   locked_lib_text.ml
+   (progn
+    (echo "(* Generated from src/karda/lib/*.karda by src/karda/dune. *)\n")
+    (echo "let plutus_v3 = {karda|")
+    (cat lib/PlutusV3.karda)
+    (echo "|karda}\n")
+    (echo "let vesting_datum_v1 = {karda|")
+    (cat lib/VestingDatumV1.karda)
+    (echo "|karda}\n")))))
+
 ; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
 (executable
  (public_name karda)

@@ -37,6 +37,7 @@
       * source's else(_) fail @"Invalid purpose for storage
       * validator" arm.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -48,7 +49,7 @@
           02 TX-INFO           USAGE DATA. *> source: _tx: Data
           02 REDEEMER          USAGE DATA. *> source: _redeemer: Data
       * SpendingScript = Constr 1 [TxOutRef, Maybe RegistryDatum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA. *> source: _output_ref: Data
              03 STORAGE-DATUM  USAGE DATA. *> Option<RegistryDatum>
       *

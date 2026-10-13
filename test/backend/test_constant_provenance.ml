@@ -231,9 +231,11 @@ let test_constant_only_comparison_control _ =
   assert_equal ~msg:"both comparison operands remain mapped" 2 (List.length origins);
   List.iter (fun origin ->
     assert_bool "comparison operands keep MOVE/IF origin, never paragraph fallback"
-      (List.mem origin.A.line_start [35; 36])) origins;
+      (List.mem origin.A.line_start [36; 37])) origins;
+  (* Lines 36 and 37 since the fixture gained its SCRIPT-PURPOSE paragraph
+     (explicit-purpose lane): MOVE 12345 and IF … = 12345. *)
   assert_bool "authored RHS literal retains IF origin"
-    (List.exists (fun origin -> origin.A.line_start = 36) origins)
+    (List.exists (fun origin -> origin.A.line_start = 37) origins)
 
 let () = run_test_tt_main ("constant provenance" >::: [
   "codegen constant producer" >:: test_codegen_constant_origin;

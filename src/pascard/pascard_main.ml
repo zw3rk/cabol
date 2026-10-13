@@ -136,6 +136,28 @@ let cmd_parse path =
             (String.concat "; "
                (List.map v2_body_kind prog.body));
           0
+      | Ok (Cabol_pascard.Product_compile.Parsed_locked prog) ->
+          let module S = Cabol_pascard.Ep_syntax in
+          Printf.printf "name: %s\n" prog.name.S.text;
+          Printf.printf "params: [%s]\n"
+            (String.concat ", "
+               ((match prog.params with
+                 | Some (n, _) -> [ n.S.text ]
+                 | None -> [])
+                @ List.map
+                    (fun (sp : S.script_param) -> sp.S.sp_name.S.text)
+                    prog.script_params));
+          let kind = function
+            | S.Assign _ | S.ResultAssign _ -> None
+            | S.Require _ -> Some "require-cardano"
+            | S.If _ -> Some "if"
+            | S.Reject _ -> Some "reject"
+            | S.Accept _ -> Some "accept"
+            | S.CallStmt _ -> Some "call"
+          in
+          Printf.printf "body: [%s]\n"
+            (String.concat "; " (List.filter_map kind prog.body));
+          0
       | Ok Cabol_pascard.Product_compile.Parsed_script_record prog ->
           Printf.printf "name: %s\n" prog.name;
           Printf.printf "params: [%s]\n" (String.concat ", " prog.params);

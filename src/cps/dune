@@ -23,7 +23,8 @@
   field_resolver
   add_locations_enhanced
   redefines_types
-  redefines_utils))
+  redefines_utils
+  transform_si_walker))
 
 (executable
  (name test_cps)

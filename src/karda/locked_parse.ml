@@ -1,0 +1,760 @@
+(* Karda locked surface: the program parser and the per-form ownership gate
+   (M2 split). *)
+open Locked_ast
+open Locked_lex
+(* ------------------------------------------------------------------ *)
+(* Parser                                                              *)
+(* ------------------------------------------------------------------ *)
+
+type parser_state = { toks : ltoken array; mutable idx : int }
+
+exception Parse_fail of S.span * string
+
+let pfail span message = raise (Parse_fail (span, message))
+
+let pcurrent (p : parser_state) =
+  if p.idx < Array.length p.toks then Some p.toks.(p.idx) else None
+
+let ppeek p = Option.map (fun t -> t.tok) (pcurrent p)
+
+let ptake (p : parser_state) =
+  let t = pcurrent p in
+  if p.idx < Array.length p.toks then p.idx <- p.idx + 1;
+  t
+
+let tok_span (t : ltoken) =
+  span_of ~line:t.line ~start_col:t.col ~end_col:t.end_col
+
+let pexpect (p : parser_state) (kind : token) what =
+  match pcurrent p with
+  | Some t when t.tok = kind ->
+      ignore (ptake p);
+      t
+  | Some _ ->
+      pfail (tok_span (Option.get (pcurrent p))) (Printf.sprintf "expected %s" what)
+  | None ->
+      pfail (point_span ~line:1 ~col:1) (Printf.sprintf "expected %s" what)
+
+let expect_ident (p : parser_state) what =
+  match ptake p with
+  | Some t -> (
+      match t.tok with
+      | TIdent name -> (name, tok_span t)
+      | _ -> pfail (tok_span t) ("expected " ^ what))
+  | None -> pfail (point_span ~line:1 ~col:1) ("expected " ^ what)
+
+(* Expression precedence (low → high): | ; & ; comparisons + in ; + ;
+   reductions; atoms with postfix key lookup / index-at-depth. *)
+let rec parse_expr p = parse_or p
+and parse_or p =
+  let rec loop left =
+    match ppeek p with
+    | Some TBar ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_and p in
+        loop (EOr (left, right, tok_span t))
+    | _ -> left
+  in
+  loop (parse_and p)
+and parse_and p =
+  let rec loop left =
+    match ppeek p with
+    | Some TAmp ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_cmp p in
+        loop (EAnd (left, right, tok_span t))
+    | _ -> left
+  in
+  loop (parse_cmp p)
+and parse_cmp p =
+  let left = parse_add p in
+  match ppeek p with
+  | Some (TGe | TGt | TLe | TLt | TEq | TNe | TIn) ->
+      let t = Option.get (pcurrent p) in
+      ignore (ptake p);
+      let right = parse_add p in
+      (match t.tok with
+       | TGe -> ECmp (Ge, left, right, tok_span t)
+       | TGt -> ECmp (Gt, left, right, tok_span t)
+       | TLe -> ECmp (Le, left, right, tok_span t)
+       | TLt -> ECmp (Lt, left, right, tok_span t)
+       | TEq -> ECmp (Eq, left, right, tok_span t)
+       | TNe -> ECmp (Ne, left, right, tok_span t)
+       | TIn -> EIn (left, right, tok_span t)
+       | _ -> assert false)
+  | _ -> left
+and parse_add p =
+  let rec loop left =
+    match ppeek p with
+    | Some TPlus ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_reduce p in
+        loop (EAdd (left, right, tok_span t))
+    | _ -> left
+  in
+  loop (parse_reduce p)
+and parse_reduce p =
+  match ppeek p with
+  | Some (TSumRed | TAllRed) ->
+      (* q's reduce applies to the expression at its right — the corpus
+         spells the element-wise threshold idiom `+/x=y` (CU-052:93, the
+         count of matching positions), so the operand parses at comparison
+         level. *)
+      let t = Option.get (pcurrent p) in
+      ignore (ptake p);
+      let operand = parse_cmp p in
+      (match t.tok with
+       | TSumRed -> EReduce (RSum, operand, tok_span t)
+       | _ -> EReduce (RAll, operand, tok_span t))
+  | _ -> parse_postfix p
+and parse_postfix p =
+  let atom = parse_atom p in
+  let rec loop e =
+    match pcurrent p with
+    | Some ({ tok = TSym key; _ } as t) ->
+        ignore (ptake p);
+        loop (EKey (e, key, tok_span t))
+    | Some ({ tok = TLbrack; line; col; _ } as open_t) -> (
+        ignore (ptake p);
+        match ppeek p with
+        | Some (TSym k1) ->
+            let t1 = Option.get (pcurrent p) in
+            ignore (ptake p);
+            (match ppeek p with
+             | Some TSemi -> (
+                 ignore (ptake p);
+                 match ppeek p with
+                 | Some (TSym "asset") when k1 = "mint"
+                    && p.idx + 1 < Array.length p.toks
+                    && (match p.toks.(p.idx + 1).tok with
+                       | TLParen -> true
+                       | _ -> false) -> (
+                     (* The mint view (R3-MK's policy leg):
+                        tx[`mint;`asset(`script;"<hex tn>")].  The policy
+                        slot parses generically (symbol or literal) so the
+                        checker refuses non-`script` slots located with the
+                        FAM-2/KRD-12 wording.  Without the argument paren the
+                        path falls through to the generic index arm: the
+                        checker refuses it (the view needs its token name). *)
+                     ignore (ptake p);
+                     ignore
+                       (pexpect p TLParen
+                          "`(` (the mint view spells tx[`mint;`asset(`script;\"<token-name>\")])");
+                     let slot =
+                       match pcurrent p with
+                       | Some { tok = TSym "script"; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotScript (span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TSym name; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotSym (name, span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TStr text; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotBytes (text, span_of ~line ~start_col:col ~end_col)
+                       | Some t ->
+                           pfail (tok_span t)
+                             "the mint view's policy slot is the symbolic `script, as in tx[`mint;`asset(`script;\"<token-name>\")]"
+                       | None ->
+                           pfail (tok_span open_t)
+                             "the mint view's policy slot is missing"
+                     in
+                     ignore
+                       (pexpect p TSemi
+                          "`;` between the mint view's policy slot and the token name");
+                     let tn =
+                       match pcurrent p with
+                       | Some { tok = TStr tn; _ } ->
+                           ignore (ptake p);
+                           tn
+                       | Some t ->
+                           pfail (tok_span t)
+                             "expected the token name string in the mint view, as in tx[`mint;`asset(`script;\"6e6674\")]"
+                       | None ->
+                           pfail (tok_span open_t)
+                             "expected the token name string in the mint view"
+                     in
+                     ignore (pexpect p TRParen "`)` closing the mint view's asset arguments");
+                     let close = pexpect p TRbrack "`]` closing the mint view" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     loop (EMintAsset (slot, tn, sp)))
+                 | Some (TSym k2) ->
+                     ignore (ptake p);
+                     (* Further `;`symbol keys extend the depth path (M1: the
+                        R2 three-key context paths). *)
+                     let keys = ref [ k2; k1 ] in
+                     let rec more_keys () =
+                       match ppeek p with
+                       | Some TSemi ->
+                           ignore (ptake p);
+                           (match ppeek p with
+                            | Some (TSym k) ->
+                                ignore (ptake p);
+                                keys := k :: !keys;
+                                more_keys ()
+                            | Some _ ->
+                                pfail
+                                  (tok_span (Option.get (pcurrent p)))
+                                  "expected a backtick symbol as the next depth key"
+                            | None ->
+                                pfail (point_span ~line:1 ~col:1)
+                                  "expected a backtick symbol")
+                       | _ -> ()
+                     in
+                     more_keys ();
+                     let close = pexpect p TRbrack "`]`" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     ignore t1;
+                     loop (EIndex (e, List.rev !keys, sp))
+                 | Some _ ->
+                     pfail
+                       (tok_span (Option.get (pcurrent p)))
+                       "expected a backtick symbol as the second depth key"
+                 | None ->
+                     pfail (point_span ~line:1 ~col:1)
+                       "expected a second backtick symbol")
+             | Some TRbrack ->
+                 (* one-depth index: not an attested locked view (the census
+                    attests tx[`validity;`from] / tx[`validity;`to] only) *)
+                 let close = Option.get (pcurrent p) in
+                 ignore (ptake p);
+                 pfail (span_of ~line ~start_col:col ~end_col:close.end_col)
+                   "index-at-depth needs two keys, as in tx[`validity;`from]"
+             | Some _ ->
+                 pfail
+                   (tok_span (Option.get (pcurrent p)))
+                   "expected a backtick symbol after `[`"
+             | None ->
+                 pfail (point_span ~line:1 ~col:1)
+                   "expected a backtick symbol after `[`")
+        | Some _ ->
+            (* A user-lambda call f[a1;…] (M2: inlined where applied) or a
+               projection f[a1;…;] (the trailing elided slot leaves ≥1
+               parameter open). *)
+            (match e with
+             | EName (name, name_span) ->
+                 let args = ref [] in
+                 let elided = ref false in
+                 let rec args_loop () =
+                   match ppeek p with
+                   | Some TRbrack -> ignore (ptake p)
+                   | _ ->
+                       args := parse_arg p :: !args;
+                       (match ppeek p with
+                        | Some TSemi ->
+                            ignore (ptake p);
+                            (match ppeek p with
+                             | Some TRbrack ->
+                                 elided := true;
+                                 ignore (ptake p)
+                             | _ -> args_loop ())
+                        | Some TRbrack -> ignore (ptake p)
+                        | Some _ ->
+                            pfail (tok_span (Option.get (pcurrent p)))
+                              "expected `;` or `]` in the argument list"
+                        | None ->
+                            pfail (point_span ~line:1 ~col:1)
+                              "expected `]` closing the argument list")
+                 in
+                 args_loop ();
+                 if !elided then EProj (name, List.rev !args, name_span)
+                 else ECall (name, List.rev !args, name_span)
+             | _ ->
+                 pfail (span_of ~line ~start_col:col ~end_col:(col + 1))
+                   "expected a backtick symbol after `[`")
+        | None ->
+            pfail (point_span ~line:open_t.line ~col:open_t.col)
+              "expected `[`")
+    | Some { tok = TIdent _ | TInt _ | TStr _ | TBool _ | TLParen; _ } -> (
+        (* M2 prefix application: `f x` applies the name to one argument.
+           Anything else followed by an atom keeps its existing error
+           downstream. *)
+        match e with
+        | EName (name, name_span) ->
+            let arg = parse_postfix p in
+            loop (ECall (name, [ arg ], name_span))
+        | _ -> e)
+    | _ -> e
+  in
+  loop atom
+and parse_atom p =
+  match ptake p with
+  | Some ({ tok = TInt v; line; col; end_col; _ } as t) ->
+      ignore t;
+      EInt (v, span_of ~line ~start_col:col ~end_col)
+  | Some ({ tok = TBool v; line; col; end_col; _ } as t) ->
+      ignore t;
+      EBool (v, span_of ~line ~start_col:col ~end_col)
+  | Some ({ tok = TStr v; line; col; end_col; _ } as t) ->
+      ignore t;
+      EStr (v, span_of ~line ~start_col:col ~end_col)
+  | Some ({ tok = TIdent name; line; col; end_col; _ } as t) ->
+      ignore t;
+      EName (name, span_of ~line ~start_col:col ~end_col)
+  | Some ({ tok = TLParen; _ } as t) ->
+      ignore t;
+      let inner = parse_expr p in
+      (match ppeek p with
+       | Some TRParen ->
+           ignore (ptake p);
+           inner
+       | Some _ ->
+           pfail (tok_span (Option.get (pcurrent p))) "expected `)`"
+       | None -> pfail (point_span ~line:1 ~col:1) "expected `)`")
+  | Some t -> pfail (tok_span t) "expected an expression"
+  | None -> pfail (point_span ~line:1 ~col:1) "expected an expression"
+and parse_arg p =
+  (* M2: a call argument is an expression or a Module.Type reference (a
+     static type argument). *)
+  match pcurrent p with
+  | Some { tok = TIdent m; line; col; end_col; _ }
+    when p.idx + 2 < Array.length p.toks
+         && p.toks.(p.idx + 1).tok = TDot
+         && (match p.toks.(p.idx + 2).tok with TIdent _ -> true | _ -> false)
+    ->
+      ignore (ptake p);
+      ignore (ptake p);
+      let (t, tspan) = expect_ident p "the declared type name" in
+      ETypeRef ((m, span_of ~line ~start_col:col ~end_col), (t, tspan))
+  | _ -> parse_expr p
+
+(* Program-level grammar:
+
+   program := (import | lambda_def | combinator_bind | export_stmt)*
+   import          := `imports` `:` sym_vector `;`
+   lambda_def      := ident `:` `{` `[` params `]` body `}` (`;`)?
+   combinator_bind := ident `:` `PlutusV3` `.` `spendingValidator`
+                      `[` ident `.` ident `;` expr `]` (`;`)?
+   export_stmt     := `PlutusV3` `.` `exportValidator`
+                      `[` sym `;` expr `]` (`;`)?
+
+   A lambda body is `;`-separated units: require[...] / bindings, with the
+   last unit — when it is a bare expression — the lambda's value.  A
+   trailing binding without a following expression is the value (q's
+   statement-value rule: the corpus's helpers all end with a bare name, the
+   fixture ends with the `1b` atom). *)
+
+let parse_sym_vector (p : parser_state) : (string * S.span) list =
+  let rec loop acc =
+    match pcurrent p with
+    | Some ({ tok = TSym name; _ } as t) ->
+        ignore (ptake p);
+        loop ((name, tok_span t) :: acc)
+    | _ -> List.rev acc
+  in
+  loop []
+
+(** Parse one lambda body: statements and optional final expression. *)
+let parse_lambda_body (p : parser_state) :
+    (stmt * S.span) list * (expr * S.span) option =
+  let stmts = ref [] in
+  let final = ref None in
+  let rec unit_loop () =
+    match ppeek p with
+    | Some TRbrace -> ignore (ptake p)
+    | Some (TIdent "require") -> (
+        let kw_t = Option.get (pcurrent p) in
+        let kw_span = tok_span kw_t in
+        ignore (ptake p);
+        ignore (pexpect p TLbrack "`[` (require takes [\"msg\"; condition])");
+        (match ppeek p with
+         | Some (TStr message) ->
+             ignore (ptake p);
+             ignore (pexpect p TSemi "`;` between the require message and its condition");
+             let cond = parse_expr p in
+             ignore (pexpect p TRbrack "`]` closing the require");
+             stmts := (SRequire (message, cond, kw_span), kw_span) :: !stmts;
+             after_unit ()
+         | Some _ ->
+             pfail (tok_span (Option.get (pcurrent p)))
+               "require takes a message string first: require[\"message\"; condition]"
+         | None ->
+             pfail kw_span "expected the require message string"))
+    | Some (TIdent _) ->
+        (* binding or final expression: a unit starting with a name is a
+           binding when a colon follows the name, otherwise the head of the
+           final expression (e.g. the corpus's `coveredCount>=1` unit). *)
+        let name_t = Option.get (pcurrent p) in
+        let colon_next =
+          p.idx + 1 < Array.length p.toks
+          && (match p.toks.(p.idx + 1).tok with TColon -> true | _ -> false)
+        in
+        if colon_next then begin
+          ignore (ptake p);
+          ignore (ptake p);
+          let name =
+            match name_t.tok with
+            | TIdent name -> name
+            | _ -> assert false
+          in
+          let value = parse_expr p in
+          stmts :=
+            (SBind (name, value, tok_span name_t), tok_span name_t) :: !stmts;
+          after_unit ()
+        end
+        else begin
+          (* An expression unit headed by a name: the lambda's final
+             expression before `}`, a bare expression statement before `;`
+             (M2: evaluated for its effects, e.g. a helper call). *)
+          let value = parse_expr p in
+          let span =
+            match value with
+            | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+            | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
+            | EMintAsset (_, _, sp)
+            | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
+            | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+            | ECall (_, _, sp) | EProj (_, _, sp) -> sp
+            | ETypeRef ((_, sp), _) -> sp
+          in
+          (match ppeek p with
+           | Some TSemi ->
+               ignore (ptake p);
+               stmts := (SExpr (value, span), span) :: !stmts;
+               unit_loop ()
+           | Some TRbrace ->
+               final := Some (value, span);
+               ignore (ptake p)
+           | Some _ ->
+               pfail (tok_span (Option.get (pcurrent p)))
+                 "expected `;` or `}` after the expression"
+           | None ->
+               pfail (point_span ~line:1 ~col:1)
+                 "expected `}` closing the lambda body")
+        end
+    | Some _ ->
+        (* A non-name expression unit (1b, 0b, a comparison, …): final
+           before `}`, a bare statement before `;` (M2). *)
+        let value = parse_expr p in
+        let span =
+          match value with
+          | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+          | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
+          | EMintAsset (_, _, sp)
+          | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
+          | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+          | ECall (_, _, sp) | EProj (_, _, sp) -> sp
+          | ETypeRef ((_, sp), _) -> sp
+        in
+        (match ppeek p with
+         | Some TSemi ->
+             ignore (ptake p);
+             stmts := (SExpr (value, span), span) :: !stmts;
+             unit_loop ()
+         | Some TRbrace ->
+             final := Some (value, span);
+             ignore (ptake p)
+         | Some _ ->
+             pfail (tok_span (Option.get (pcurrent p)))
+               "expected `;` or `}` after the expression"
+         | None ->
+             pfail (point_span ~line:1 ~col:1)
+               "expected `}` closing the lambda body")
+    | None -> pfail (point_span ~line:1 ~col:1) "expected `}` closing the lambda body"
+  and after_unit () =
+    match ppeek p with
+    | Some TSemi ->
+        ignore (ptake p);
+        unit_loop ()
+    | Some TRbrace -> ignore (ptake p)
+    | Some _ ->
+        pfail (tok_span (Option.get (pcurrent p))) "expected `;` or `}` in the lambda body"
+    | None ->
+        pfail (point_span ~line:1 ~col:1) "expected `}` closing the lambda body"
+  in
+  unit_loop ();
+  (List.rev !stmts, !final)
+
+(** Parse a lambda definition tail: `{[params] body}` after the already
+    consumed `name:`. Shared by programs and M4 libraries. *)
+let parse_lambda_tail (p : parser_state) ~(name : string)
+    ~(name_span : S.span) : lambda =
+  ignore (ptake p);
+  (* `{` — the caller peeked it *)
+  ignore (pexpect p TLbrack "`[` starting the parameter list");
+  let params = ref [] in
+  let rec params_loop () =
+    match ppeek p with
+    | Some (TIdent _) ->
+        let (pname, _) = expect_ident p "a parameter name" in
+        params := pname :: !params;
+        (match ppeek p with
+         | Some TSemi ->
+             ignore (ptake p);
+             params_loop ()
+         | Some TRbrack -> ()
+         | Some _ ->
+             pfail (tok_span (Option.get (pcurrent p)))
+               "expected `;` or `]` in the parameter list"
+         | None ->
+             pfail (point_span ~line:1 ~col:1)
+               "expected `]` closing the parameter list")
+    | Some TRbrack -> ()
+    | Some _ ->
+        pfail (tok_span (Option.get (pcurrent p)))
+          "expected a parameter name"
+    | None ->
+        pfail (point_span ~line:1 ~col:1)
+          "expected `]` closing the parameter list"
+  in
+  params_loop ();
+  ignore (pexpect p TRbrack "`]` closing the parameter list");
+  let (stmts, final) = parse_lambda_body p in
+  (match ppeek p with
+   | Some TSemi -> ignore (ptake p)
+   | _ -> ());
+  { lrole = RolePlain;
+    lname = name;
+    lparams = List.rev !params;
+    lbody = stmts;
+    lfinal = final;
+    lspan = name_span }
+
+let parse_program (p : parser_state) : program =
+  let imports = ref [] in
+  let import_span = ref None in
+  let lambdas = ref [] in
+  let combinators = ref [] in
+  let exports = ref [] in
+  let take_export ~kw_span =
+    ignore (pexpect p TLbrack "`[` (exportValidator[`name; value])");
+    match ppeek p with
+    | Some (TSym sym) ->
+        let sym_t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        ignore (pexpect p TSemi "`;` between the entry symbol and the value");
+        let value = parse_expr p in
+        ignore (pexpect p TRbrack "`]` closing the exportValidator");
+        (match ppeek p with
+         | Some TSemi -> ignore (ptake p)
+         | _ -> ());
+        (match value with
+         | EName (value_name, _) ->
+             exports :=
+               !exports
+               @ [ { esym = (sym, tok_span sym_t);
+                     evalue = (value_name, kw_span);
+                     espan = kw_span } ]
+         | _ ->
+             pfail kw_span
+               "exportValidator's second argument is the registered binding's name")
+    | Some _ ->
+        pfail (tok_span (Option.get (pcurrent p)))
+          "exportValidator takes a backtick symbol naming the entry first"
+    | None -> pfail kw_span "expected the exportValidator symbol"
+  in
+  let rec loop () =
+    match ppeek p with
+    | None -> ()
+    | Some (TIdent "imports") -> (
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        ignore (pexpect p TColon "`:` after `imports`");
+        let syms = parse_sym_vector p in
+        ignore (pexpect p TSemi "`;` closing the imports line");
+        if syms = [] then
+          pfail (tok_span t)
+            "imports takes a backtick symbol vector, as in imports:`PlutusV3`VestingDatumV1;";
+        imports := !imports @ syms;
+        import_span := Some (tok_span t);
+        loop ())
+    | Some (TIdent "PlutusV3") -> (
+        let kw = Option.get (pcurrent p) in
+        let kw_span = tok_span kw in
+        ignore (ptake p);
+        ignore (pexpect p TDot "`.` after `PlutusV3`");
+        match ppeek p with
+        | Some (TIdent "exportValidator") ->
+            ignore (ptake p);
+            take_export ~kw_span;
+            loop ()
+        | Some _ ->
+            pfail (tok_span (Option.get (pcurrent p)))
+              "expected `exportValidator` after `PlutusV3.` at the top level"
+        | None ->
+            pfail kw_span "expected `exportValidator` after `PlutusV3.`")
+    | Some (TIdent name) -> (
+        let name_t = Option.get (pcurrent p) in
+        let name_span = tok_span name_t in
+        ignore (ptake p);
+        ignore (pexpect p TColon "`:` after the binding name");
+        match ppeek p with
+        | Some TLbrace ->
+            let lam = parse_lambda_tail p ~name ~name_span in
+            lambdas := !lambdas @ [ lam ];
+            loop ()
+        | Some (TIdent "PlutusV3") -> (
+            let kw = Option.get (pcurrent p) in
+            let kw_span = tok_span kw in
+            ignore (ptake p);
+            ignore (pexpect p TDot "`.` after `PlutusV3`");
+            match ppeek p with
+            | Some (TIdent name2) when name2 <> "exportValidator" -> (
+                (* M4: any PlutusV3 name applies; the checker resolves it
+                   through the library's combinator declarations. *)
+                let comb_t = Option.get (pcurrent p) in
+                ignore (ptake p);
+                ignore
+                  (pexpect p TLbrack
+                     (Printf.sprintf "`[` (PlutusV3.%s[...])" name2));
+                (* A `Module.Type;` head declares the datum type; otherwise
+                   the policy name stands alone. *)
+                let has_declared_type =
+                  p.idx + 3 < Array.length p.toks
+                  && (match p.toks.(p.idx).tok with TIdent _ -> true | _ -> false)
+                  && p.toks.(p.idx + 1).tok = TDot
+                  && (match p.toks.(p.idx + 2).tok with TIdent _ -> true | _ -> false)
+                  && p.toks.(p.idx + 3).tok = TSemi
+                in
+                let declared =
+                  if has_declared_type then (
+                    let (module_name, module_span) =
+                      expect_ident p "the imported module name"
+                    in
+                    ignore
+                      (pexpect p TDot
+                         "`.` between the module and the datum type");
+                    let (type_name, type_span) =
+                      expect_ident p "the declared datum type name"
+                    in
+                    ignore
+                      (pexpect p TSemi
+                         "`;` between the datum type and the policy");
+                    Some ((module_name, module_span), (type_name, type_span)))
+                  else None
+                in
+                let policy = parse_expr p in
+                ignore
+                  (pexpect p TRbrack
+                     (Printf.sprintf "`]` closing the PlutusV3.%s application"
+                        name2));
+                (match ppeek p with
+                 | Some TSemi -> ignore (ptake p)
+                 | _ -> ());
+                (match policy with
+                 | EName (policy_name, _) ->
+                     let cmodule = Option.map fst declared in
+                     let ctype = Option.map snd declared in
+                     combinators :=
+                       !combinators
+                       @ [ { cbind = name;
+                             ccomb = (name2, tok_span comb_t);
+                             cmodule;
+                             ctype;
+                             cpolicy = (policy_name, kw_span);
+                             cspan = name_span } ]
+                 | _ ->
+                     pfail name_span
+                       (Printf.sprintf
+                          "PlutusV3.%s's policy argument is the policy \
+                           lambda's name" name2));
+                loop ())
+            | Some (TIdent "exportValidator") ->
+                ignore (ptake p);
+                take_export ~kw_span;
+                loop ()
+            | Some _ ->
+                pfail (tok_span (Option.get (pcurrent p)))
+                  "expected a combinator name or `exportValidator` after \
+                   `PlutusV3.`"
+            | None ->
+                pfail kw_span
+                  "expected a combinator name or `exportValidator` after \
+                   `PlutusV3.`")
+        | Some _ ->
+            pfail (tok_span (Option.get (pcurrent p)))
+              "expected `{[` (a lambda definition) or `PlutusV3.` (a combinator) after `:`"
+        | None ->
+            pfail name_span
+              "expected `{[` or `PlutusV3.` after `:`")
+    | Some _ ->
+        pfail (tok_span (Option.get (pcurrent p)))
+          "expected `imports:`, a lambda definition, or the PlutusV3 combinators"
+  in
+  loop ();
+  { pimports = !imports;
+    pimport_span = !import_span;
+    plambdas = !lambdas;
+    pcombinators = !combinators;
+    pexports = !exports }
+
+(* ------------------------------------------------------------------ *)
+(* Route ownership — per-form, comment-aware                           *)
+(* ------------------------------------------------------------------ *)
+
+(** [true] when the source uses a locked-surface spelling OUTSIDE comments:
+    an [imports:] line start, the PlutusV3.spendingValidator /
+    rewardingValidator / mintingValidator / certifyingValidator /
+    votingValidator / proposingValidator / validator / anyValidator /
+    exportValidator combinator spellings, or a top-level q lambda
+    definition ([name:{[…]).
+    Canonical (pre-lock) programs carry none of these spellings (verified
+    over every canonical example and every test source in this lane), so
+    the gate is additive: it never reroutes a program that parsed before. *)
+let owns (src : string) : bool =
+  let n = String.length src in
+  let prefix_matches prefix i =
+    let len = String.length prefix in
+    i + len <= n && String.sub src i len = prefix
+  in
+  (* [imports:] is only a locked spelling at a line start (optionally
+     indented); the combinators are locked spellings anywhere outside
+     comments. *)
+  let at_line_head i =
+    let rec back j =
+      if j < 0 then true
+      else
+        match src.[j] with
+        | ' ' | '\t' -> back (j - 1)
+        | '\n' -> true
+        | _ -> false
+    in
+    back (i - 1)
+  in
+  (* A top-level lambda definition: [name:{[] where [name] is an identifier
+     preceded only by whitespace back to the line start. *)
+  let lambda_def_at i =
+    let name_end = i in
+    let rec name_start j =
+      if j >= 0 && is_ident_char src.[j] then name_start (j - 1) else j + 1
+    in
+    let ns = name_start (name_end - 1) in
+    ns < name_end
+    && is_ident_start src.[ns]
+    && at_line_head ns
+  in
+  let rec scan i =
+    if i >= n then false
+    else
+      let ch = src.[i] in
+      if ch = '\n' then scan (i + 1)
+      else if ch = ' ' || ch = '\t' || ch = '\r' then scan (i + 1)
+      else if ch = '/' then (
+        (* slash comment (line start or after whitespace, or //): skip it *)
+        let after_ws = i = 0 || (match src.[i - 1] with ' ' | '\t' | '\r' | '\n' -> true | _ -> false) in
+        let double = i + 1 < n && src.[i + 1] = '/' in
+        if after_ws || double then
+          let rec eol j = if j >= n || src.[j] = '\n' then j else eol (j + 1) in
+          scan (eol i)
+        else scan (i + 1))
+  else if (at_line_head i && prefix_matches "imports:" i)
+          || prefix_matches "PlutusV3.spendingValidator[" i
+          || prefix_matches "PlutusV3.rewardingValidator[" i
+          || prefix_matches "PlutusV3.mintingValidator[" i
+          || prefix_matches "PlutusV3.certifyingValidator[" i
+          || prefix_matches "PlutusV3.votingValidator[" i
+          || prefix_matches "PlutusV3.proposingValidator[" i
+          || prefix_matches "PlutusV3.validator[" i
+          || prefix_matches "PlutusV3.anyValidator[" i
+          || prefix_matches "PlutusV3.exportValidator[" i then true
+      else if prefix_matches ":{[" i && lambda_def_at i then true
+      else scan (i + 1)
+  in
+  scan 0
+

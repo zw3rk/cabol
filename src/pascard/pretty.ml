@@ -48,25 +48,10 @@ let pp_cardano_predicate = function
   | Cardano_validity_datum_record { field; record; _ } ->
       Printf.sprintf "require Context.Validity.StartsAtOrAfter(%s.%s)" record
         field
-  | Cardano_signed_by_datum_ref { field; record; _ } ->
-      (* QR route-landing: display-only rendering of the fail-closed
-         module-imported record read. *)
-      Printf.sprintf "require SignedBy(ctx.TxInfo, %s.%s)" record field
-  | Cardano_validity_datum_ref { field; record; _ } ->
-      Printf.sprintf
-        "require StartsAtOrAfter(ctx.TxInfo.Validity, %s.%s)" record field
   | Cardano_signed_by_redeemer ->
       "require Context.Tx.SignedBy(<redeemer>)"
   | Cardano_validity_redeemer ->
       "require Context.Validity.StartsAtOrAfter(<redeemer>)"
-  | Cardano_signed_by_param { name; _ } ->
-      (* PAS-26: display-only rendering — the parameter's value is sidecar
-         configuration, never source text, so no source spelling exists to
-         re-emit beyond the parameter name itself. *)
-      Printf.sprintf "require SignedBy(ctx.TxInfo, <param %s>)" name
-  | Cardano_validity_param { name; _ } ->
-      Printf.sprintf
-        "require StartsAtOrAfter(ctx.TxInfo.Validity, <param %s>)" name
   | Cardano_signed_by_name (name, _)
   | Cardano_signed_by_name_located { name; _ } ->
       Printf.sprintf "require ctx.tx.SignedBy(%s)" name
@@ -393,25 +378,11 @@ module Wirth = struct
              "datum-bound predicate on field %S needs the typed datum \
               parameter ('params Datum: <Record>; …'), which the host AST \
               does not carry; re-format from source" field)
-    | Cardano_signed_by_datum_ref { field; _ }
-    | Cardano_validity_datum_ref { field; _ } ->
-        Error
-          (Printf.sprintf
-             "locked-surface datum read on field %S is fail-closed at \
-              lowering (module-imported record); re-format from source"
-             field)
     | Cardano_signed_by_redeemer | Cardano_validity_redeemer ->
         Error
           "redeemer-bound predicate needs the script-argument record \
            surface ('redeemer <name>: bytes|int'), which the host AST does \
            not carry; re-format from source"
-    | Cardano_signed_by_param { name; _ } | Cardano_validity_param { name; _ }
-      ->
-        Error
-          (Printf.sprintf
-             "script-parameter predicate (param %S) is PAS-26 surface text; \
-              re-format from source"
-             name)
     | Cardano_signed_by_name (name, _)
     | Cardano_signed_by_name_located { name; _ }
     | Cardano_validity_name (name, _)

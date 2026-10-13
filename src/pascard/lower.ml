@@ -47,22 +47,6 @@ type cardano_plan =
           agreement. Kept apart from [Scalar] because its legs bind datum
           fields rather than carry literals, and composing a literal leg
           with a bound one is a source error, not a silent re-route. *)
-  | Param_bound of {
-      signer : string option;
-          (** [Some fee] — a PaymentKeyHash script parameter: the required
-              signer is the parameter's sidecar value ([unBData] on the
-              leading binder). *)
-      validity : string option;
-          (** [Some deadline] — an Integer script parameter: the validity
-              lower bound is the parameter's sidecar value ([unIData]). *)
-    }
-      (** PAS-26 (residual-closure 2026-10-05): the vesting operands are
-          compile-time script parameters (SUB-PARAM-1) — the deployment
-          sidecar supplies their values, the compiler substitutes the
-          LEADING binders (declaration order, [ctx] last) and emits the
-          applied instance, whose hash is the deployment hash. The same
-          signer/validity walks as {!Datum_bound} consume the decoded
-          values; parameter legs compose with each other only. *)
   | Script_record of {
       purpose : Cabol_kernel.Script_context.purpose;
           (** The declared purpose; on the narrowing surface this is the
@@ -834,22 +818,7 @@ let lower_scalar_program (p : Ast.program) :
         match lower_stmt ~funs:p.functions p.params sp body_stmt with
         | Error msg -> Error msg
         | Ok body ->
-            (* PAS-26 (SUB-PARAM-1): declared script parameters are the
-               LEADING CPS binders, in declaration order, ahead of the
-               program's own entry binders ([ctx] stays final). Their names
-               are deliberately NOT added to the lower env — the locked
-               surface consumes parameters through its parameter legs, and
-               a bare reference stays an unbound-name refusal, never a
-               literal. With no declaration this list is [] and the program
-               binds exactly what it bound before. *)
-            let declared_params =
-              List.map (fun (prm : Ast.script_param_decl) -> prm.Ast.prm_name)
-                p.script_params
-            in
-            Ok
-              (Cps_builder.program ~name:p.name
-                 ~params:(declared_params @ p.params)
-                 ~body ()))
+            Ok (Cps_builder.program ~name:p.name ~params:p.params ~body ()))
 
 let rec contains_cardano_expr (e : Ast.expr) : bool =
   match e with
@@ -936,25 +905,8 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   let mints_one = ref false in
   let datum_signer : (string * int) option ref = ref None in
   let datum_deadline : (string * int) option ref = ref None in
-  let param_signer : string option ref = ref None in
-  let param_validity : string option ref = ref None in
   let rec collect = function
     | [] -> Ok ()
-    | Ast.Cardano_signed_by_param { name; _ } :: rest -> (
-        (* PAS-26: the required signer is a declared script parameter's
-           sidecar value. Names were resolved against the declared list at
-           parse; the declared-membership check happens in [lower_program],
-           where the program's [script_params] list is in scope. *)
-        match add_once_option ~label:"script-parameter signer" param_signer name with
-        | Error _ as error -> error
-        | Ok () -> collect rest)
-    | Ast.Cardano_validity_param { name; _ } :: rest -> (
-        match
-          add_once_option ~label:"script-parameter validity bound"
-            param_validity name
-        with
-        | Error _ as error -> error
-        | Ok () -> collect rest)
     | Ast.Cardano_always_accept :: rest ->
         always_accept := true;
         collect rest
@@ -1023,19 +975,6 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
         with
         | Error _ as error -> error
         | Ok () -> collect rest)
-    | ( Ast.Cardano_signed_by_datum_ref { record; field; _ }
-      | Ast.Cardano_validity_datum_ref { record; field; _ } ) :: _ ->
-        (* QR route-landing: the locked surface's field read against a
-           record imported through [uses]. The positional index is ledger
-           ABI the source does not carry, so the read stays fail-closed —
-           a declared in-file record lowers instead. *)
-        Error
-          (Printf.sprintf
-             "PasCard lower: locked-surface datum read %s.%s is fail-closed: \
-              record %s is imported through the uses clause, not declared in \
-              this program, so the field has no positional index here \
-              (declare 'type %s record …' in-file to compile)"
-             record field record record)
     | Ast.Cardano_validity_datum (field, index) :: rest -> (
         match
           add_once_option ~label:"datum-bound validity lower bound"
@@ -1069,24 +1008,6 @@ let cardano_plan_of_predicates (predicates : Ast.cardano_predicate list) :
   in
   match collect predicates with
   | Error _ as error -> error
-  | Ok () when !param_signer <> None || !param_validity <> None ->
-      (* PAS-26: parameter legs are their own residual route — the values
-         are compile-time sidecar substitutions (SUB-PARAM-1), not runtime
-         datum reads, so they compose with each other only. *)
-      if
-        !signers <> [] || !deadline <> None || !paid <> None
-        || !threshold <> None || !authorized <> None || !always_accept
-        || !authority <> None || !mints_one || !redeemer_message <> None
-        || !redeemer_sha256 <> None || !datum_signer <> None
-        || !datum_deadline <> None
-      then
-        Error
-          "PasCard lower: script-parameter requirements compose with each \
-           other only (datum-bound, literal signer/validity/paid-to, \
-           threshold, redeemer, minting, and always-accept legs are separate \
-           residual routes)"
-      else
-        Ok (Param_bound { signer = !param_signer; validity = !param_validity })
   | Ok () when !datum_signer <> None || !datum_deadline <> None ->
       if !signers <> [] || !deadline <> None || !paid <> None
          || !threshold <> None || !authorized <> None || !always_accept
@@ -1390,17 +1311,6 @@ let script_record_plan (p : Ast.program)
             (match set_operand ~label:"validity" validity op with
              | Error _ as error -> error
              | Ok () -> collect rest))
-    | ( Ast.Cardano_signed_by_datum_ref { record; field; _ }
-      | Ast.Cardano_validity_datum_ref { record; field; _ } ) :: _ ->
-        (* QR route-landing: fail-closed module-imported datum read — see
-           the twin arm in [cardano_plan_of_predicates]. *)
-        Error
-          (Printf.sprintf
-             "PasCard lower: locked-surface datum read %s.%s is fail-closed: \
-              record %s is imported through the uses clause, not declared in \
-              this program, so the field has no positional index here \
-              (declare 'type %s record …' in-file to compile)"
-             record field record record)
     | Ast.Cardano_signed_by_redeemer :: rest -> (
         match set_operand ~label:"signer" signer Op_redeemer with
         | Error _ as error -> error
@@ -1605,45 +1515,6 @@ let lower_program (p : Ast.program) : (lowered_program, string) result =
           | Ok predicates -> (
               match cardano_plan_of_predicates predicates with
               | Error _ as error -> error
-              | Ok (Param_bound { signer; validity }) ->
-                  (* PAS-26: every parameter a leg consumes must be declared
-                     on the params line — the declared list is what the
-                     sidecar must match exactly (SUB-PARAM-1), so an
-                     undeclared name would compile an unsidecar-able
-                     artifact. (The parser refuses unknown names already;
-                     this is the same law at the lowering edge, where
-                     hand-built programs also pass.) *)
-                  let declared =
-                    List.map (fun (p : Ast.script_param_decl) -> p.Ast.prm_name)
-                      p.Ast.script_params
-                  in
-                  let check = function
-                    | None -> Ok ()
-                    | Some name ->
-                        if List.exists (String.equal name) declared then Ok ()
-                        else
-                          Error
-                            (Printf.sprintf
-                               "PasCard lower: parameter leg names %S, which \
-                                is not declared on the params line (declared \
-                                script parameters: %s)"
-                               name
-                               (match declared with
-                                | [] -> "none"
-                                | ds -> String.concat ", " ds))
-                  in
-                  (match check signer with
-                   | Error _ as error -> error
-                   | Ok () -> (
-                       match check validity with
-                       | Error _ as error -> error
-                       | Ok () ->
-                           if p.Ast.script_params = [] then
-                             Error
-                               "PasCard lower: parameter legs without a \
-                                declared params line (declare 'params ctx: \
-                                <Module>.ScriptContext; <name>: <Type>;')"
-                           else Ok (Cardano (Param_bound { signer; validity }))))
               | Ok plan -> Ok (Cardano plan))
       else
         match lower_scalar_program p with

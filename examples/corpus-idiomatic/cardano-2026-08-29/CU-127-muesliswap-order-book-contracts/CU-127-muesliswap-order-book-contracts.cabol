@@ -131,6 +131,7 @@
       * than the source. While WS-OWN-HASH is unresolved every
       * FullMatch rejects (fail-closed).
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -195,7 +196,7 @@
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
       * on this group is the one purpose declaration (LD-C3; no
       * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04).
-          05 SPENDING-INFO     USAGE DATA TAG 1.
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
              10 SPENDING-REF   USAGE DATA TAG 0.
                 15 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 15 TX-INDEX    USAGE INTEGER.

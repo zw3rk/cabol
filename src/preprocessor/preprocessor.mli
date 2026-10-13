@@ -21,7 +21,9 @@ exception InvalidReplacingClause of string
 exception CircularCopy of string list
 
 (** [preprocess_file ~copy_dirs filename content] preprocesses the CABOL source
-    content, expanding all COPY statements. 
+    content, expanding all COPY statements. LD-C7: copybooks resolve from
+    the directory of [filename] first, then [copy_dirs]; the working
+    directory is never searched.
     @param copy_dirs List of directories to search for copybooks
     @param filename Name of the source file (for error reporting)
     @param content Source content to preprocess
@@ -59,26 +61,40 @@ val end_origin_at : preprocessed -> int -> origin
     [start_origin_at] where preprocessing joins discontinuous source spans. *)
 
 (** [preprocess_string ~copy_dirs content] preprocesses a string of CABOL source,
-    expanding all COPY statements.
+    expanding all COPY statements. A freestanding string has no containing
+    file, so only [copy_dirs] are searched — never the working directory.
     @param copy_dirs List of directories to search for copybooks
     @param content Source content to preprocess
     @return Preprocessed source with COPY statements expanded *)
 val preprocess_string : copy_dirs:string list -> string -> string
 
-(** [find_copybook ~copy_dirs name] searches for a copybook file.
-    Tries extensions in order: .cpy, .copy, .cabol
+(** [find_copybook ~copy_dirs ~containing_dir name] searches for a copybook
+    file. Tries extensions in order: .cpy, .copy, .cabol. LD-C7: the
+    containing file's directory first, then [copy_dirs], never the
+    working directory.
     @param copy_dirs List of directories to search
+    @param containing_dir The containing file's directory ([None] for
+    freestanding strings)
     @param name Copybook name (may include path like "common/types")
     @return Full path to the copybook file
     @raise CopyFileNotFound if not found *)
-val find_copybook : copy_dirs:string list -> string -> string
+val find_copybook :
+  copy_dirs:string list -> containing_dir:string option -> string -> string
 
-(** [expand_copy ~copy_dirs ~seen stmt] expands a single COPY statement.
+(** [expand_copy ~copy_dirs ~containing_dir ~seen stmt] expands a single COPY
+    statement.
     @param copy_dirs List of directories to search for copybooks
+    @param containing_dir The containing file's directory ([None] for
+    freestanding strings)
     @param seen Set of already processed files (for circular dependency detection)
     @param stmt The COPY statement to expand
     @return Expanded content *)
-val expand_copy : copy_dirs:string list -> seen:string list -> copy_stmt -> string
+val expand_copy :
+  copy_dirs:string list ->
+  containing_dir:string option ->
+  seen:string list ->
+  copy_stmt ->
+  string
 
 (** [apply_replacements replacements content] applies REPLACING clause substitutions.
     @param replacements List of (pattern, replacement) pairs

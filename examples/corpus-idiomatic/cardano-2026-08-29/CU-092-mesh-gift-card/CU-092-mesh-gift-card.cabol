@@ -107,6 +107,7 @@
       * placeholder is unresolved (every arm rejects,
       * fail-closed).
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -170,7 +171,7 @@
       * CURRENT-POLICY-ID — the source's policy_id parameter
       * (oneshot.ak 31), supplied by Aiken as the minting
       * policy's own hash.
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

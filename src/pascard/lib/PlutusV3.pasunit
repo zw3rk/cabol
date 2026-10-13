@@ -1,0 +1,63 @@
+unit PlutusV3;
+interface
+type
+  TxOutRef = record constr 0
+    id: Bytes;
+    idx: Integer;
+  end;
+  DatumOption = variant
+    case Nothing: constr 1 ();
+    case Just: constr 0 (payload: Data);
+  end;
+  Closure = variant
+    case Open: constr 0 ();
+    case Closed: constr 1 ();
+  end;
+  Extended = variant
+    case NegInf: constr 0 ();
+    case Finite: constr 1 (t: PosixTime);
+    case PosInf: constr 2 ();
+  end;
+  Bound = record constr 0
+    point: Extended;
+    closure: Closure;
+  end;
+  ValidityRange = record constr 0
+    lower: Bound;
+    upper: Bound;
+  end;
+  TxInfo = record constr 0
+    inputs: Data;
+    referenceInputs: Data;
+    outputs: Data;
+    fee: Data;
+    mint: Data;
+    certificates: Data;
+    withdrawals: Data;
+    validity: ValidityRange;
+    signatories: list of PaymentKeyHash;
+    redeemers: Data;
+    datums: Data;
+    txId: Data;
+    votes: Data;
+    proposalProcedures: Data;
+    currentTreasuryAmount: Data;
+    treasuryDonation: Data;
+  end;
+  ScriptInfo = variant
+    case MintingScript: constr 0 (policy: Bytes);
+    case SpendingScript: constr 1 (outRef: TxOutRef; datum: DatumOption);
+    case RewardingScript: constr 2 (credential: Data);
+    case CertifyingScript: constr 3 (index: Data; certificate: Data);
+    case VotingScript: constr 4 (voter: Data);
+    case ProposingScript: constr 5 (index: Data; proposal: Data);
+  end;
+  ScriptContext = record constr 0
+    txInfo: TxInfo;
+    redeemer: Data;
+    scriptInfo: ScriptInfo;
+  end;
+function SignedBy(tx: TxInfo; key: PaymentKeyHash): Boolean; primitive signatories_member(signatories);
+function StartsAtOrAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower(validity, Closed);
+implementation
+end.

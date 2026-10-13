@@ -80,6 +80,7 @@
       *     every Buy the source accepts is rejected here, and no
       *     transaction the source rejects is accepted.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -111,7 +112,7 @@
       * Buy = Constr 0 [payout_outputs_offset] |
       * WithdrawOrUpdate = Constr 1 []
       * SpendingScript = Constr 1 [TxOutRef, Maybe ListingDatum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

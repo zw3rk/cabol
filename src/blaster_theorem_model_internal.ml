@@ -195,7 +195,7 @@ let fields_from_record source = function
   | Some (record_name, _, entries) -> fields_at_path source record_name [] entries
 
 let datum_record_fields program =
-  match program.identification.node.script_purpose with
+  match named_contract_purpose program with
   | Spending ->
       let records = program.data.node.linkage_records in
       let datum_record =
@@ -250,7 +250,7 @@ let top_level_data_record_for_operand program = function
         match find_record_by_suffix records ~exact:"DATUM" ~suffix:"-DATUM" with
         | Some record -> Some record
         | None ->
-            (match program.identification.node.script_purpose, records with
+            (match named_contract_purpose program, records with
              | Spending, record :: _ -> Some record
              | _, _ -> None)
       in
@@ -267,7 +267,7 @@ let top_level_data_record_for_operand program = function
                   (TopLevelReferenceInput selected_name, record)))
       in
       let current_records =
-        match program.identification.node.script_purpose with
+        match named_contract_purpose program with
         | Certifying ->
             find_record_by_names records ["CERTIFICATE"]
             |> Option.to_list
@@ -314,7 +314,7 @@ let top_level_data_record_for_operand program = function
   | _ -> None
 
 let current_certificate_record_fields program =
-  match program.identification.node.script_purpose with
+  match named_contract_purpose program with
   | Certifying ->
       let certificate_record =
         find_record_by_names program.data.node.linkage_records
@@ -324,7 +324,7 @@ let current_certificate_record_fields program =
   | Spending | Minting | Rewarding | Voting | Proposing -> []
 
 let current_proposal_record_fields program =
-  match program.identification.node.script_purpose with
+  match named_contract_purpose program with
   | Proposing ->
       let records = program.data.node.linkage_records in
       let action_record =
@@ -338,7 +338,7 @@ let current_proposal_record_fields program =
   | Spending | Minting | Certifying | Rewarding | Voting -> []
 
 let current_stake_credential_record_fields program =
-  match program.identification.node.script_purpose with
+  match named_contract_purpose program with
   | Rewarding ->
       let stake_record =
         find_record_by_names program.data.node.linkage_records
@@ -348,7 +348,7 @@ let current_stake_credential_record_fields program =
   | Spending | Minting | Certifying | Voting | Proposing -> []
 
 let current_voter_record_fields program =
-  match program.identification.node.script_purpose with
+  match named_contract_purpose program with
   | Voting ->
       let voter_record =
         find_record_by_names program.data.node.linkage_records ["VOTER"]

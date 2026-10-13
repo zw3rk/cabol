@@ -649,3 +649,51 @@
  (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common ounit2 zarith)
  (deps (glob_files ../golden/params/*))
  (package cabol))
+
+; EP-F1 M1: the standard library — embedded texts, schema parsing,
+; resolution, and the shipped declarations.
+(test
+ (name test_locked_library)
+ (modules test_locked_library)
+ (libraries cabol.cardalog ounit2 unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M1: the checker reads the declarations — purpose forms, declared
+; datum modules, sibling resolution.
+(test
+ (name test_locked_schema)
+ (modules test_locked_schema)
+ (libraries cabol.cardalog ounit2 str unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M2: lowering refusals and inline shapes.
+(test
+ (name test_locked_lower)
+ (modules test_locked_lower)
+ (libraries cabol.cardalog ounit2 str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M2: fixture verdicts compared with the older port.
+(test
+ (name test_locked_fixture)
+ (modules test_locked_fixture)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.clog
+       ../../examples/family/contracts/FC01-vesting/cardalog/claim.clog)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M3: relation families as library clauses — hand-written verdicts
+; per family on concrete V3 contexts.
+(test
+ (name test_locked_m3)
+ (modules test_locked_m3)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 M4: completeness — count folds, ground negation, fingerprint.
+(test
+ (name test_locked_m4)
+ (modules test_locked_m4)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; EP-F1 follow-up: the purpose matrix of the locked surface.
+(test
+ (name test_locked_purpose)
+ (modules test_locked_purpose)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

@@ -205,6 +205,23 @@ let find_pic ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+(** M2: full description lookup, working-storage first (MOVE
+    destinations usually live there). *)
+let find_data_desc ctx name =
+  let same n = String.uppercase_ascii n = String.uppercase_ascii name in
+  let rec scan entries =
+    List.find_map (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same d.name -> Some d
+      | DataDescription d -> scan d.subordinates
+      | ConditionName _ -> None
+    ) entries
+  in
+  match scan ctx.working_storage_entries with
+  | Some _ as found -> found
+  | None ->
+      List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
+
 (** Transform an identifier that might be a field access or REDEFINES.
 
     Resolution order:
@@ -275,15 +292,121 @@ let require_scriptinfo_name_purpose ctx id =
          if want = name then Some (owner, desc) else None)
       scriptinfo_name_purposes
   with
-  | Some (owner, desc) when owner <> ctx.script_purpose ->
-      Error.raise_located !Utils.current_stmt_loc
-        (Printf.sprintf
-           "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
-            ScriptInfo); %s ScriptInfo carries no %s"
-           want (purpose_spelling owner) desc
-           (purpose_spelling_title owner)
-           (purpose_spelling ctx.script_purpose) desc)
-  | _ -> ()
+  | None -> ()
+  | Some (owner, desc) -> (
+      match ctx.script_purpose with
+      | Named _ when owner = lowering_purpose ctx -> ()
+      | Named _ ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); %s ScriptInfo carries no %s"
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)
+               (purpose_spelling (lowering_purpose ctx))
+               desc)
+      | No_context when is_r1 ctx ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s is a purpose-specific ScriptInfo name, but this program \
+                declares no SCRIPT-PURPOSE and no LINKAGE context (R1), so \
+                it cannot read the script info."
+               want)
+      | No_context when owner = Spending -> ()
+      | No_context ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); Spending ScriptInfo carries no %s"
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)
+               desc)
+      | Any_purpose when ctx.in_scriptinfo_match -> ()
+      | Any_purpose ->
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); under SCRIPT-PURPOSE. ANY. a purpose-specific \
+                name is allowed only inside an EVALUATE MATCHING \
+                <script-info item> WHEN CONSTR arm."
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)))
+
+(** M2 R1: names an R1 program (no paragraph, no LINKAGE context)
+    may still read: working-storage items (any nesting), condition
+    names, transform-local bindings, SELECT constants, and paragraph
+    names. Anything else is a ledger read (or a typo for one) and
+    fails closed with a located error instead of a backend free
+    variable. *)
+let r1_known_names ctx =
+  let names = Hashtbl.create 64 in
+  let add name = Hashtbl.replace names (String.uppercase_ascii name) () in
+  let rec walk_entries entries =
+    List.iter
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc ->
+            add desc.name;
+            walk_entries desc.subordinates
+        | ConditionName cn -> add cn.cn_name)
+      entries
+  in
+  walk_entries ctx.working_storage_entries;
+  List.iter (fun (name, _) -> add name) ctx.condition_values;
+  List.iter (fun (name, _) -> add name) ctx.local_overrides;
+  List.iter (fun (name, _) -> add name) ctx.redefines;
+  List.iter (fun (name, _) -> add name) ctx.vars;
+  List.iter add ctx.select_utxo_names;
+  List.iter add ctx.select_script_names;
+  List.iter add ctx.paragraph_names;
+  names
+
+(** M2 R1: undeclared names that spell the canonical LINKAGE shape.
+    Statement-bound locals such as SEARCH indexes are never declared
+    as data items, so the gate below must not fire on every unknown
+    name — only on these ledger spellings. *)
+let r1_ledger_shaped_name id =
+  let want = String.uppercase_ascii id in
+  want = "TX-INFO" || want = "TXINFO" || want = "REDEEMER"
+  || want = "SCRIPT-INFO" || want = "SCRIPT-CONTEXT"
+  || String.ends_with ~suffix:"-INFO" want
+  (* C-5: the raw argument is the lambda parameter [ctx], and the
+     preamble binds its pieces under [v3...] names. With no purpose
+     there is no context, so a declared item is the only way to own
+     these names. *)
+  || want = "CTX" || String.starts_with ~prefix:"V3" want
+
+(** M2 R1: a resolved LINKAGE read under R1 is a located error. *)
+let r1_reject_linkage_read ctx what =
+  if is_r1 ctx then
+    Error.raise_located !Utils.current_stmt_loc
+      (Printf.sprintf
+         "%s is a LINKAGE field, but this program declares no \
+          SCRIPT-PURPOSE and no LINKAGE context (R1), so it cannot read \
+          the ledger."
+         what)
+
+(** C-1: a qualified LINKAGE name that cannot resolve is a located
+    error, never a read of some other declaration. *)
+let qualification_unresolved what =
+  Error.raise_located !Utils.current_stmt_loc
+    (Printf.sprintf
+       "Field not found in linkage records: %s (no declaration of the \
+        field has the qualifying LINKAGE item(s) as ancestors)"
+       what)
+
+(** The same refusal for a name that resolves to a LINKAGE record: the
+    typed [FieldNotFound] (pinned by reg_WOB_hygiene) with the source
+    position appended, so the diagnostic is located. *)
+let field_not_found_located what =
+  let where =
+    match !Utils.current_stmt_loc with
+    | Some (loc : Cabol_common.Ast.loc) ->
+        Printf.sprintf " (at %s:%d:%d)" loc.filename loc.line_start
+          loc.col_start
+    | None -> ""
+  in
+  Error.raise (FieldNotFound (what ^ where))
 
 let rec transform_identifier ctx id =
   require_scriptinfo_name_purpose ctx id;
@@ -309,13 +432,25 @@ let rec transform_identifier ctx id =
            ctx.script_params
        with
        | Some (name, _loc) -> mk_var name
-       | None ->
+       | None -> (
            match
              Field_resolver.find_field_hierarchical ctx.linkage_records
                ctx.linkage_param_names id
            with
-           | Some result -> field_access_from_result ctx result
-           | None -> mk_var (lookup_var ctx id))
+           | Some result ->
+               r1_reject_linkage_read ctx id;
+               field_access_from_result ctx result
+           | None ->
+               if is_r1 ctx && r1_ledger_shaped_name id
+                  && not (Hashtbl.mem (r1_known_names ctx) (String.uppercase_ascii id))
+               then
+                 Error.raise_located !Utils.current_stmt_loc
+                   (Printf.sprintf
+                      "%s is not declared, and this program declares no \
+                       SCRIPT-PURPOSE and no LINKAGE context (R1), so it cannot \
+                       read the ledger (transaction, redeemer or script info)."
+                      id);
+               mk_var (lookup_var ctx id)))
 
 
 (** Transform operand to CPS term *)
@@ -817,7 +952,9 @@ and transform_operand ctx = function
                 arr_term indices)
   | OpQualified (field, record) ->
       (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [record] with
-      | Some result -> field_access_from_result ctx result
+      | Some result ->
+          r1_reject_linkage_read ctx (field ^ " OF " ^ record);
+          field_access_from_result ctx result
        | None ->
            (* Not a LINKAGE field. Check whether [record] is a WS
               level-01 group whose subordinates include [field]; if so,
@@ -844,13 +981,32 @@ and transform_operand ctx = function
              (* DEF-B-12: the record exists but has no such field — a
                 located diagnostic instead of a confusing downstream
                 free-variable failure. *)
-             Error.raise (FieldNotFound (field ^ " OF " ^ record))
+             field_not_found_located (field ^ " OF " ^ record)
+           else if Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names record then
+             (* C-1: [record] is a LINKAGE item below the 01 level and
+                no declaration of [field] sits under it. Falling back
+                to the bare name would read some other declaration. *)
+             qualification_unresolved (field ^ " OF " ^ record)
            else
              transform_identifier ctx field)
   | OpQualifiedMulti (field, records) -> (
       match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
-      | Some result -> field_access_from_result ctx result
-      | None -> transform_identifier ctx field)
+      | Some result ->
+          r1_reject_linkage_read ctx
+            (field ^ " OF " ^ String.concat " OF " records);
+          field_access_from_result ctx result
+      | None ->
+          if List.exists
+               (Field_resolver.linkage_name_exists
+                  ctx.linkage_records ctx.linkage_param_names)
+               records
+             && Field_resolver.linkage_name_exists
+                  ctx.linkage_records ctx.linkage_param_names field
+          then
+            qualification_unresolved
+              (field ^ " OF " ^ String.concat " OF " records)
+          else transform_identifier ctx field)
   | OpQualifiedArray (field, record, indices) -> (
       (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
          idx], fresh_cont "array") with the continuation never bound —
@@ -1922,6 +2078,17 @@ let is_linkage_field_expr ctx expr =
   | AEOperand (OpArrayAccess (_, _)) -> true
   | _ -> false
 
+(** M4: under Minting, the declared payload child (e.g.
+    POLICY-SYMBOL) denotes the currency symbol — a bytestring —
+    exactly like CURRENT-POLICY-ID. *)
+let is_minting_payload_symbol ctx id =
+  match ctx.script_purpose with
+  | Named Minting -> (
+      match ctx.linkage_pieces.datum with
+      | Some datum -> same_ident id datum
+      | None -> false)
+  | _ -> false
+
 (** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
     literal). Used by [transform_condition] to dispatch [Equal] / [LessThan]
     onto the bytestring relops instead of the integer ones. *)
@@ -1933,6 +2100,8 @@ let is_bytestring_expr ctx expr =
   | AEOperand (OpLiteral _) -> true
   | AEOperand (OpIdentifier "CURRENT-POLICY-ID") -> true
   | AEOperand (OpIdentifier id) ->
+      is_minting_payload_symbol ctx id
+      ||
       (match find_pic ctx id with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
@@ -2565,10 +2734,14 @@ and transform_condition_identifier ctx cond_name var_name =
       the Maybe convention, so a wrapper-tag read would answer an
       arbitrary datum's own tag (a Constr-1 redeemer would read as
       "omitted"; an integer redeemer would error in unConstrData);
-    - the purpose-payload root (the SPENDING datum) answers the
-      constant NOT-omitted: the S-02A preamble requires the Maybe Just
-      and binds the unwrapped payload to that root before any body
-      statement runs, so reaching the body proves presence;
+    - the purpose-payload root answers the preamble's omitted-flag
+      when the declared child is OPTIONAL (M4: Nothing reaches the
+      body with the flag set; Just binds the inner payload with the
+      flag clear, whatever its own Constr tag); a non-optional
+      payload keeps the constant NOT-omitted, since the preamble
+      requires the Maybe Just and binds the unwrapped payload to
+      that root before any body statement runs, so reaching the
+      body proves presence;
     - a leaf that is not a plain USAGE DATA field — wrong usage,
       OCCURS list, MAP-OF map — is refused, naming the declaration.
 
@@ -2642,10 +2815,39 @@ and transform_omitted_probe ctx var_name =
               which is always present and carries no optional wrapper"
              var_name)
       else if is_root pieces.datum then
-        (* Preamble-enforced present: never omitted at body time. The
-           is-omitted answer is the constant false; the parser's NOT
-           spelling negates it at the CondNot arm. *)
-        mk_value (VBool false)
+        (* M4: an OPTIONAL payload child is a real Maybe — the
+           preamble walker binds the child's omitted-flag, and the
+           probe reads it (Nothing reaches the body with the flag
+           set). A non-optional payload is preamble-enforced present
+           exactly as before: the constant NOT-omitted, with the
+           parser's NOT spelling negating it at the CondNot arm. *)
+        let descs =
+          Cabol_common.Linkage_role.si_child_descs ctx.linkage_records
+            ctx.linkage_pieces
+        in
+        let is_optional =
+          match
+            List.find_opt
+              (fun (d : Cabol_common.Ast.data_description) ->
+                same_ident d.name var_name)
+              descs
+          with
+          | Some d -> d.optional_item
+          | None -> false
+        in
+        if not is_optional then mk_value (VBool false)
+        else
+          (* Flags allocate exactly for tagged records, and the
+             walker (or the ANY tail above it) binds every allocated
+             flag — so a miss means untagged, where the legacy
+             preamble requires presence: the M3 constant answer. *)
+          match
+            List.assoc_opt
+              (String.uppercase_ascii var_name)
+              ctx.omitted_flags
+          with
+          | Some flag -> TVar flag
+          | None -> mk_value (VBool false)
       else
         refuse
           (Printf.sprintf
