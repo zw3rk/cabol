@@ -151,4 +151,4 @@ let desugar_program (prog : program) : program =
         })
       pd.entry_points
   in
-  { prog with procedure = { prog.procedure with node = { paragraphs; entry_points } } }
+  { prog with procedure = { prog.procedure with node = { paragraphs; entry_points; procedure_using = pd.procedure_using } } }

@@ -119,6 +119,7 @@
       * route (style-guide A6); this lane ran no parser or build
       * (lane interlock) — the controller verifies.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -164,7 +165,7 @@
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
       * source never reads the datum (42), so the Maybe slot
       * stays an opaque FILLER (CU-031:141).
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

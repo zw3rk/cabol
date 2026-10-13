@@ -6,18 +6,36 @@
    exist was the list LENGTH — `signers_nr >= threshold`, `length > 0`
    guards.  `count` closes exactly that: the length walk proper, elements
    never inspected (unlike +/ over an unknown-width list, which UnIData-
-   sums each element), TBytesList/TUnknown operands only, everything
-   else a located refusal.
+   sums each element), data-list operands only, everything else a
+   located refusal.
+
+   RE-BASE (2026-10-13, onto the explicit-purpose landing a0cb5da33):
+   the landed ep-karda M1-M4 surface carries `count` as an EXPRESSION
+   PRIM (Locked_prim's table — `count[...]` parses as an ECall with no
+   keyword token, checks through Locked_check's check_prim_call into
+   LCount, and lowers through Locked_emit's list_length fix walk — the
+   same never-inspect-elements length law this lane authored).  The
+   landed operand union is the lane's TBytesList/TUnknown PLUS
+   TDataList (Constr fields); the non-list refusal is the landed
+   call-misuse code KARD-E2905 at the call's span (the lane's original
+   dedicated-parse refusal rode KARD-E2828 — retired for count by the
+   prim path).  And the landed KRD-06 shadowing law binds: a program
+   VALUE binding named `count` shadows the prim, so a `count[...]` call
+   after that binding refuses located — the corpus's threshold idiom
+   (`count:+/signed; enough:count>=...`) keeps working, and the
+   operator composes with it when the call precedes the binding.
 
    Per COMMON-LAWS' value-level law, each kind:
 
    (a) check-positives — count over a datum's list-typed field
        (MultisigDatumV1.MultisigDatum.signers, T_list T_pub_key_hash)
        and over the tx`signatories view; a `count:` BINDING NAME still
-       parses (FC03's canonical threshold idiom predates the keyword);
+       parses (FC03's canonical threshold idiom predates the prim);
    (b) located diagnostics — count of an integer datum field, of the
        PosixTime validity view, of a Boolean, of a membership vector:
-       the KARD-E2828 refusal at the count's span;
+       the KARD-E2905 refusal at the count call's span; and the
+       shadowed prim: `count[...]` after a `count` value binding
+       refuses under KRD-06;
    (c) value-level — compiled residuals evaluated (the BE-009 CEK) on
        concrete teaching ScriptContexts: the length law discriminated
        from the membership-sum law on the SAME context (signers
@@ -223,26 +241,51 @@ let test_check_count_signatories_view _ =
      | Error _ -> false)
 
 let test_check_count_still_a_legal_binding_name _ =
-  (* FC03's canonical threshold idiom BINDS a name `count` — the TCount
-     keyword stays a binder head (`count:+/signed;`), and the operator
-     and the binding compose (`c2:count[datum`signers];`). *)
-  assert_bool "count: binding composes with the count operator"
+  (* FC03's canonical threshold idiom BINDS a name `count` — `count` is
+     no keyword on the landed surface (the prim is an ECall), so the
+     idiom binds, reads, and guards exactly as the corpus spells it. *)
+  assert_bool "count: the corpus's threshold idiom keeps its binding"
     (match
        compile_auto ~path:"count-binding.karda"
          (locked_source
             ~body:
-              "  signed:(datum`signers) in tx`signatories;\n  count:+/signed;\n  enough:count>=datum`threshold;\n  require[\"not enough signatures\";enough];\n  c2:count[datum`signers];\n  require[\"no signers declared\";c2>0];\n  1b\n"
+              "  signed:(datum`signers) in tx`signatories;\n  count:+/signed;\n  enough:count>=datum`threshold;\n  require[\"not enough signatures\";enough];\n  1b\n"
             ())
      with
      | Ok outcome -> outcome.artifacts <> None
      | Error _ -> false)
+
+let test_check_count_operator_composes_with_the_binding _ =
+  (* The operator and the `count` BINDING compose in one lambda body —
+     under the landed KRD-06 shadowing law the prim call must PRECEDE
+     the value binding that shadows it. *)
+  assert_bool "count: the operator composes with the count binding"
+    (match
+       compile_auto ~path:"count-compose.karda"
+         (locked_source
+            ~body:
+              "  signed:(datum`signers) in tx`signatories;\n  c2:count[datum`signers];\n  count:+/signed;\n  enough:count>=datum`threshold;\n  require[\"not enough signatures\";enough];\n  require[\"no signers declared\";c2>0];\n  1b\n"
+            ())
+     with
+     | Ok outcome -> outcome.artifacts <> None
+     | Error _ -> false)
+
+let test_diag_count_shadowed_prim _ =
+  (* The landed KRD-06 shadowing law, asserted: `count[...]` AFTER a
+     `count` value binding refuses located — the binding shadows the
+     prim ("bound to data, not a function"). *)
+  assert_refusal_at ~label:"diag-count-shadowed" ~code:"KARD-E2905" ~line:6
+    (locked_source
+       ~body:
+         "  signed:(datum`signers) in tx`signatories;\n  count:+/signed;\n  n:count[datum`signers];\n  require[\"x\";n>0];\n  1b\n"
+       ())
 
 (* ------------------------------------------------------------------ *)
 (* (b) located diagnostics                                             *)
 (* ------------------------------------------------------------------ *)
 
 let test_diag_count_of_integer_field _ =
-  assert_refusal_at ~label:"diag-count-int" ~code:"KARD-E2828" ~line:4
+  assert_refusal_at ~label:"diag-count-int" ~code:"KARD-E2905" ~line:4
     (locked_source
        ~body:
          "  n:count[datum`threshold];\n  require[\"x\";n>0];\n  1b\n"
@@ -251,7 +294,7 @@ let test_diag_count_of_integer_field _ =
 let test_diag_count_of_validity_view _ =
   (* a KRD-20 view is a read, never a traversal: count of the PosixTime
      view refuses like any scalar *)
-  assert_refusal_at ~label:"diag-count-view" ~code:"KARD-E2828" ~line:4
+  assert_refusal_at ~label:"diag-count-view" ~code:"KARD-E2905" ~line:4
     (locked_source
        ~imports:"imports:`PlutusV3`VestingDatumV1;"
        ~combinator:
@@ -261,13 +304,13 @@ let test_diag_count_of_validity_view _ =
        ())
 
 let test_diag_count_of_boolean _ =
-  assert_refusal_at ~label:"diag-count-bool" ~code:"KARD-E2828" ~line:4
+  assert_refusal_at ~label:"diag-count-bool" ~code:"KARD-E2905" ~line:4
     (locked_source
        ~body:"  n:count[1b];\n  require[\"x\";n>0];\n  1b\n" ())
 
 let test_diag_count_of_vector _ =
   (* a membership VECTOR reduces (+/, &/) — it does not count (KRD-08) *)
-  assert_refusal_at ~label:"diag-count-vec" ~code:"KARD-E2828" ~line:5
+  assert_refusal_at ~label:"diag-count-vec" ~code:"KARD-E2905" ~line:5
     (locked_source
        ~imports:"imports:`PlutusV3`MultiSigDatumV1;"
        ~combinator:
@@ -399,10 +442,13 @@ let () =
          "check-signatories-view" >:: test_check_count_signatories_view;
          "count-still-a-legal-binding-name" >::
          test_check_count_still_a_legal_binding_name;
+         "count-operator-composes-with-the-binding" >::
+         test_check_count_operator_composes_with_the_binding;
          "diag-count-integer-field" >:: test_diag_count_of_integer_field;
          "diag-count-validity-view" >:: test_diag_count_of_validity_view;
          "diag-count-boolean" >:: test_diag_count_of_boolean;
          "diag-count-vector" >:: test_diag_count_of_vector;
+         "diag-count-shadowed-prim" >:: test_diag_count_shadowed_prim;
          "eval-count-is-the-declared-length" >::
          test_eval_count_is_the_declared_length;
          "eval-count-is-not-the-membership-sum" >::

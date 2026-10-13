@@ -77,6 +77,7 @@
       *     non-spending purposes is expressed by the TAG 1
       *     purpose declaration itself.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -107,7 +108,7 @@
           05 REDEEMER          USAGE DATA.
       * Buy = Constr 0 [] | Close = Constr 1 []
       * SpendingScript = Constr 1 [TxOutRef, Maybe MarketplaceDatum]
-          05 SPENDING-INFO     USAGE DATA TAG 1.
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
              10 SPENDING-REF   USAGE DATA TAG 0.
                 15 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 15 TX-INDEX    USAGE INTEGER.

@@ -115,10 +115,47 @@ let find_group name records =
   in
   walk records
 
+(** The script-info group's own description: the third 05-or-deeper
+    group of the context 01 (the same positional rule as
+    [of_records]). Needed because [find_group] returns a group's
+    location and subordinates but not its own description, and the
+    TAG/OPTIONAL clauses live on the description. *)
+let script_info_desc records pieces =
+  match pieces.context with
+  | None -> None
+  | Some ctx -> (
+      match find_group ctx records with
+      | None -> None
+      | Some (_, _, entries) -> List.nth_opt (groups entries) 2)
+
+(** Direct children of the script-info group in declared position
+    order (named items and FILLERs alike; condition names excluded).
+    [] when there is no context record or no script-info group. *)
+let si_child_descs records pieces =
+  match script_info_desc records pieces with
+  | None -> []
+  | Some si -> groups si.subordinates
+
+(** True when the script-info group carries a TAG clause (word or
+    number). Only then does the M4 walker drive the preamble
+    bindings; untagged records keep the legacy fixed arms. *)
+let si_tagged records pieces =
+  match script_info_desc records pieces with
+  | None -> false
+  | Some si -> si.tag <> None
+
 (** Field resolution still keys off 01-shaped records. After nesting,
     TxInfo / Redeemer / datum are 05/10 groups; expose them as extra
     records so [BENEFICIARY OF VESTING-DATUM] binds to the datum Data,
-    not a TSelect through ScriptContext. *)
+    not a TSelect through ScriptContext.
+
+    EP-CABOL M2: the script-info group itself is a root too, bound to
+    the preamble's script-info variable (narrowed under a named
+    purpose, raw under ANY), so the declared item and its children
+    (e.g. SPENDING-REF) resolve. It sorts after the datum root, so
+    every name that resolved before keeps its resolution; only names
+    that fell through to the context record (and failed in the
+    backend) are newly captured. *)
 let explode_field_roots records pieces =
   let add opt acc =
     match opt with
@@ -131,5 +168,6 @@ let explode_field_roots records pieces =
   add pieces.txinfo []
   |> add pieces.redeemer
   |> add pieces.datum
+  |> add pieces.script_info
   |> List.rev
   |> fun extra -> extra @ records

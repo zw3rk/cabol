@@ -141,18 +141,89 @@ let base_record_exists linkage_records linkage_param_names record =
   in
   go linkage_records linkage_param_names
 
-(** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX") *)
+(** Every declaration of [field_name] in the LINKAGE records, in source
+    order, with its ancestor names (outermost first, the 01 record
+    included) and the path from the record's children. *)
+let linkage_declarations linkage_records linkage_param_names field_name =
+  (* A record in the list can be an exploded root (a script-info
+     child lifted to a record of its own): its ancestors in the
+     declared tree sit above it, in the 01 record that nests it. *)
+  let outer_ancestors name =
+    let rec search ancestors entries =
+      List.find_map
+        (fun entry ->
+           match entry.node with
+           | ConditionName _ -> None
+           | DataDescription desc ->
+               if same_ident desc.name name then Some (List.rev ancestors)
+               else search (desc.name :: ancestors) desc.subordinates)
+        entries
+    in
+    List.find_map
+      (fun (record_name, _, entries) ->
+         if same_ident record_name name then None
+         else search [ record_name ] entries)
+      linkage_records
+    |> Option.value ~default:[]
+  in
+  let rec walk_entries ~param_name ~ancestors ~path_rev entries acc =
+    List.fold_left
+      (fun acc entry ->
+         match entry.node with
+         | ConditionName _ -> acc
+         | DataDescription desc ->
+             let path_rev' = desc.name :: path_rev in
+             let acc =
+               if same_ident desc.name field_name then
+                 (param_name, List.rev ancestors, List.rev path_rev') :: acc
+               else acc
+             in
+             walk_entries ~param_name ~ancestors:(desc.name :: ancestors)
+               ~path_rev:path_rev' desc.subordinates acc)
+      acc entries
+  in
+  let rec go records params acc =
+    match records, params with
+    | (record_name, _, entries) :: rest_records, param_name :: rest_params ->
+        let outer = outer_ancestors record_name in
+        go rest_records rest_params
+          (walk_entries ~param_name
+             ~ancestors:(record_name :: List.rev outer)
+             ~path_rev:[] entries acc)
+    | _ -> List.rev acc
+  in
+  go linkage_records linkage_param_names []
+
+(** Is [qualifiers] (nearest first, as COBOL writes them) an in-order
+    subsequence of [ancestors] (outermost first)? Any ancestor may
+    qualify a descendant and levels may be skipped. *)
+let qualifiers_match ~ancestors qualifiers =
+  let rec go ancestors = function
+    | [] -> true
+    | q :: rest -> (
+        match ancestors with
+        | [] -> false
+        | a :: tail ->
+            if same_ident a q then go tail rest else go tail (q :: rest))
+  in
+  go ancestors (List.rev qualifiers)
+
+(** Does any LINKAGE item, at any depth, carry [name]? *)
+let linkage_name_exists linkage_records linkage_param_names name =
+  find_field_hierarchical linkage_records linkage_param_names name <> None
+
+(** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX").
+
+    The exact chain from a 01 record resolves first. Otherwise the
+    qualifiers may name any ancestors of one declaration of the field,
+    in order and with levels skipped, as COBOL qualification allows
+    ("TX-ID OF SPENDING-REF", "TX-ID OF SPENDING-INFO"). The result is
+    the same path the bare name resolves to, so a qualified read has the
+    same value and the same representation as the bare read. *)
 let resolve_qualified_field linkage_records linkage_param_names field_name qualifiers =
-  (* For "TX-FEE OF TX-INFO OF SCRIPT-CTX":
-     - field_name = "TX-FEE"
-     - qualifiers = ["TX-INFO", "SCRIPT-CTX"]
-     
-     We need to find SCRIPT-CTX first, then navigate down *)
   match List.rev qualifiers with
   | [] -> None
   | base_record :: path_rev ->
-      (* Find the base record (keeping its entries for the existence
-         check) *)
       let rec find_base records params =
         match (records, params) with
         | (record_name, _, entries) :: rest_records, param_name :: rest_params ->
@@ -162,16 +233,25 @@ let resolve_qualified_field linkage_records linkage_param_names field_name quali
               find_base rest_records rest_params
         | _ -> None
       in
-      match find_base linkage_records linkage_param_names with
-      | None -> None
-      | Some (param_name, entries) ->
-          (* Build the full path *)
-          let full_path = List.rev path_rev @ [field_name] in
-          if path_exists full_path entries then
-            Some { param_name; field_path = full_path }
-          else
-            (* DEF-B-12: the record exists but the field chain does not. *)
-            None
+      let exact =
+        match find_base linkage_records linkage_param_names with
+        | None -> None
+        | Some (param_name, entries) ->
+            let full_path = List.rev path_rev @ [field_name] in
+            if path_exists full_path entries then
+              Some { param_name; field_path = full_path }
+            else None
+      in
+      match exact with
+      | Some _ -> exact
+      | None ->
+          List.find_map
+            (fun (param_name, ancestors, field_path) ->
+               if qualifiers_match ~ancestors qualifiers then
+                 Some { param_name; field_path }
+               else None)
+            (linkage_declarations linkage_records linkage_param_names
+               field_name)
 
 (** Info about a field that is a direct child of an OCCURS group *)
 type occurs_parent_info = {

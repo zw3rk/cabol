@@ -837,6 +837,9 @@ To reproduce the old row after the deletion: build the compiler at
 `287036620` and compile the source `locked_declared_record` from
 `test/pascard/test_qr_locked_route.ml` at that commit.
 
+Plan for the whole language family (2026-10-13):
+`lode/language-family/cost-autoresearch-2026-10-13/PLAN.md`.
+
 Method: follow the performance loop of the shared rules. First measure the
 split (context and TxInfo envelope checks, the two casts, the two library
 functions, optimization level); change code only from that measurement.

@@ -93,6 +93,10 @@ type declaration_node =
 type declaration = {
   node : declaration_node;
   span : Syntax.span;
+  (* EP-ADABASIC M5: leading full-line comments (source order) and an
+     optional trailing comment from the declaration's first line. *)
+  leading : string list;
+  trailing : string option;
 }
 
 type statement_node =
@@ -113,6 +117,10 @@ type statement_node =
 and statement = {
   node : statement_node;
   span : Syntax.span;
+  (* EP-ADABASIC M5: leading full-line comments (source order) and an
+     optional trailing comment from the statement's first line. *)
+  leading : string list;
+  trailing : string option;
 }
 
 and item =
@@ -167,6 +175,9 @@ type purpose =
   | Rewarding
   | Voting
   | Proposing
+  (* EP-ADABASIC M1: [ANY CONTEXT <name>] — the validator reads the
+     transaction and the redeemer under no purpose check. *)
+  | Any
   | Unsupported_purpose of identifier
 
 type parameter = {
@@ -192,17 +203,36 @@ type function_declaration = {
 
 type validator = {
   name : identifier;
-  purpose : purpose;
+  (* EP-ADABASIC M1: [None] is the purpose-free (R1) validator — no
+     purpose line, no context reads. *)
+  purpose : purpose option;
   parameters : parameter list;
   context : identifier option;
   items : item list;
   span : Syntax.span;
+  (* EP-ADABASIC M5: the header used the locked purpose line
+     ([<PURPOSE> CONTEXT <name>]); format keeps that spelling. *)
+  locked_header : bool;
 }
 
 type envelope = {
   kind : envelope_kind;
   name : identifier;
   span : Syntax.span;
+}
+
+(* EP-ADABASIC fix-up B-2: comments and blank lines that sit outside any
+   item (before a terminator, around the envelope, after the last line).
+   Keyed by physical source line; [format] looks the lines up by span.
+   [above] is the comment/blank run directly above a code line ([""] is a
+   blank line, runs collapsed); [trailing] is a code line's own comment;
+   [else_lines] are the lines holding a bare ELSE; [footer] is the run
+   after the last code line. *)
+type trivia = {
+  above : (int * string list) list;
+  trailing : (int * string) list;
+  else_lines : int list;
+  footer : string list;
 }
 
 type program = {
@@ -217,8 +247,10 @@ type program = {
   type_declarations : type_declaration list;
   functions : function_declaration list;
   validators : validator list;
+  trivia : trivia;
 }
 
+val no_trivia : trivia
 val identifier_name : identifier -> string
 val type_name_name : type_name -> string
 val literal_of_expr : expr -> literal option

@@ -224,13 +224,7 @@ let linkage_record_schema (name, _loc, entries) : json =
 (** Map [script_purpose] to the CIP-57 [purpose] enum.
     Spending validators have datum + redeemer; minting policies
     have redeemer only. *)
-let purpose_string = function
-  | Spending   -> "spend"
-  | Minting    -> "mint"
-  | Certifying -> "publish"
-  | Rewarding  -> "withdraw"
-  | Voting     -> "vote"
-  | Proposing  -> "propose"
+let purpose_string = Purpose.blueprint_name
 
 let needs_datum = function
   | Spending   -> true
@@ -239,6 +233,24 @@ let needs_datum = function
   | Rewarding  -> false
   | Voting     -> false
   | Proposing  -> false
+
+(** EP-CABOL M1: the declared purpose as a title suffix and a CIP-57
+    [purpose] value. Named purposes keep today's single value; R1
+    and R2 use the [any] suffix and list all six purposes with
+    [oneOf]. Provisional (spellings live in [Purpose]). *)
+let program_purpose_suffix = function
+  | Named purpose -> purpose_string purpose
+  | No_context | Any_purpose -> Purpose.blueprint_any_suffix
+
+let program_purpose_json = function
+  | Named purpose -> J_str (purpose_string purpose)
+  | No_context | Any_purpose ->
+      J_obj [ "oneOf", J_arr (List.map (fun name -> J_str name)
+                                Purpose.all_blueprint_names) ]
+
+let program_needs_datum = function
+  | Named purpose -> needs_datum purpose
+  | No_context | Any_purpose -> false
 
 (** Build the [validators] array entry for a CABOL program. *)
 let validator_entry ~program ~compiled_code_hex ~hash_hex =
@@ -252,9 +264,9 @@ let validator_entry ~program ~compiled_code_hex ~hash_hex =
        constructor is the V3 ScriptContext and is the same for
        every contract. *)
     match linkage with
-    | a :: b :: _ when needs_datum id.script_purpose ->
+    | a :: b :: _ when program_needs_datum id.script_purpose ->
         Some (a, Some b)
-    | a :: _ when not (needs_datum id.script_purpose) ->
+    | a :: _ when not (program_needs_datum id.script_purpose) ->
         Some (a, None)
     | a :: _ -> Some (a, None)
     | [] -> None
@@ -262,16 +274,19 @@ let validator_entry ~program ~compiled_code_hex ~hash_hex =
   let datum_schema, redeemer_schema =
     match datum_redeemer_context with
     | None -> None, None
-    | Some (a, b_opt) when needs_datum id.script_purpose ->
+    | Some (a, b_opt) when program_needs_datum id.script_purpose ->
         let datum = Some (linkage_record_schema a) in
         let redeemer = Option.map linkage_record_schema b_opt in
         datum, redeemer
     | Some (a, _) ->
         None, Some (linkage_record_schema a)
   in
-  let title = id.contract_id ^ "." ^ purpose_string id.script_purpose in
+  let title =
+    id.contract_id ^ "." ^ program_purpose_suffix id.script_purpose
+  in
   let entries = ref [
     "title", J_str title;
+    "purpose", program_purpose_json id.script_purpose;
     "compiledCode", J_str compiled_code_hex;
   ] in
   (match hash_hex with

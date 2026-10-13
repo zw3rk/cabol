@@ -15,13 +15,13 @@
     "manifest/contract-file-summary.json": "3fbeda7f252835dcc57c661f8e51fa6eaf010cbd8c1bb9c94f5aafe7236cd442"
   },
   "locked_fixture_digests": {
-    "family_vesting_claim.cabol": "e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c",
+    "family_vesting_claim.cabol": "8d249a7e6ba3f89254539fdb643c9450851fdf458ae34a1efb48cd357ce84af5",
     "family_vesting_claim.pascard": "3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196",
     "family_vesting_claim.abas": "964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9",
     "family_vesting_claim.karda": "ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153",
     "family_vesting_claim.clog": "a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5"
   },
-  "phase8_authority_digest": "454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4",
+  "phase8_authority_digest": "4dc356943bc7f7f969b37c6c15145c1b30eb7c564be65bfb08227e7c91aad9f7",
   "t02_drift_checks": {
     "check_locked_fc01_sources.py": "pass \u2014 locked FC01 sources match the Phase 8 authority",
     "check_plutus_v3_abi_pin.py": "pass \u2014 Plutus V3 ABI pin matches cardano-ledger 6176e413b2be9880c23cedbdaa899f9752693b22"

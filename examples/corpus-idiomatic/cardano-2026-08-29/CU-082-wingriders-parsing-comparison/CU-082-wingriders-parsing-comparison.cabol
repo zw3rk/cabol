@@ -161,6 +161,7 @@
       * everything else rejects at the walk dispatch where the
       * source would evaluate the request legs.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -208,7 +209,7 @@
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
       * on this group is the one purpose declaration (LD-C3; the
       * banner token carries the purpose, CBL-04).
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

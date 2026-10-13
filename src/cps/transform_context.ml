@@ -73,13 +73,19 @@ type context = {
       text. References resolve to the leading lambda binder as raw
       Plutus Data (the name is data-bound); procedures may read but
       never write a parameter. *)
-  script_purpose : script_purpose;
+  script_purpose : program_purpose;
   (** SCRIPT-PURPOSE. LINKAGE is one ScriptContext 01; 05s are Constr fields. *)
   reference_input_names : string list;
   (** SELECT … REFERENCE-INPUT record names. They sit in LINKAGE for
       field resolution but are not script-argument slots. *)
   linkage_pieces : Cabol_common.Linkage_role.pieces;
   (** Names of the ScriptContext 01 and its Constr-field children. *)
+  omitted_flags : (string * var) list;
+  (** OPTIONAL script-info children: upper-cased child name to the
+      preamble boolean flag the M4 walker binds (true when the
+      child's Maybe field is Nothing). Allocated in
+      [Transform.transform_program] before the body lowers, since the
+      preamble wraps the already-lowered body. *)
   linkage_records : (string * loc * data_entry node list) list;
   (** Full linkage records for hierarchical field resolution *)
   condition_values : (string * (string * string) list) list;
@@ -174,6 +180,7 @@ type context = {
       Nested PERFORMs override this with their own flag (innermost
       wins), so EXIT PERFORM only escapes the closest enclosing
       loop — matching COBOL semantics. *)
+  in_scriptinfo_match : bool;
 }
 
 (** Empty context for initialization *)
@@ -183,9 +190,10 @@ let empty_context =
     linkage_fields = [];
     linkage_param_names = [];
     script_params = [];
-    script_purpose = Spending;
+    script_purpose = No_context;
     reference_input_names = [];
     linkage_pieces = Cabol_common.Linkage_role.empty;
+    omitted_flags = [];
     linkage_records = [];
     condition_values = [];
     redefines = [];
@@ -207,6 +215,7 @@ let empty_context =
     proven_output_script_hashes = [];
     proven_output_script_count_ones = [];
     current_loop_exit_flag = None;
+    in_scriptinfo_match = false;
   }
 
 (** {2 LINKAGE ScriptContext pieces}
@@ -225,3 +234,13 @@ let lookup_var ctx id =
   with
   | Some (_, v) -> v
   | None -> id
+
+let lowering_purpose ctx =
+  match ctx.script_purpose with
+  | Named purpose -> purpose
+  | No_context | Any_purpose -> Spending
+
+let is_r1 ctx =
+  match ctx.script_purpose with
+  | No_context -> ctx.linkage_pieces.context = None
+  | Named _ | Any_purpose -> false

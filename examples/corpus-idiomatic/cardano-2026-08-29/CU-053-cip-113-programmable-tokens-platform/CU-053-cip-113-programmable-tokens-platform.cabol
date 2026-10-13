@@ -130,6 +130,7 @@
       * unresolved the artifact rejects every transaction
       * (fail-closed, CBL-28b).
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -208,7 +209,7 @@
       * group is the one purpose declaration; the compiler validates
       * the minting constructor and binds the currency symbol as
       * CURRENT-POLICY-ID.
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

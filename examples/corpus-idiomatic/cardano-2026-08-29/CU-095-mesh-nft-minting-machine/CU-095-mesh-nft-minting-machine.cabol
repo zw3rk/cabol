@@ -116,6 +116,7 @@
       * policy — the exact transitions the source policy exists
       * to gate.
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -151,7 +152,7 @@
       * ScriptPurpose Mint = Constr 0 [PolicyId]; the tag on this
       * group is the one purpose declaration (LD-C3) and binds the
       * policy's own currency symbol — the source's policy_id.
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
