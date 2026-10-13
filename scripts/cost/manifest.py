@@ -97,6 +97,14 @@ def cases() -> list[Case]:
     return found
 
 
+def declared_gap(case: Case) -> bool:
+    """A manifest gap: no context is assigned, and the note says why.
+
+    These five rows are excluded coverage. They are not script verdicts.
+    """
+    return not case.accepting and not case.rejecting and bool(case.note)
+
+
 # Each accepting name was accepted by pluc on the bin3 compilers.
 # An empty accepting tuple is a gap: the note says what was tried.
 _FACTORY = (

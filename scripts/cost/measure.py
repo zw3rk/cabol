@@ -33,7 +33,7 @@ from cost.fee import (  # noqa: E402
     load_parameters,
     score_row,
 )
-from cost.manifest import Case, cases as manifest_cases, repo_root  # noqa: E402
+from cost.manifest import Case, cases as manifest_cases, declared_gap, repo_root  # noqa: E402
 
 
 def dumps(rows: list) -> str:
@@ -107,8 +107,12 @@ def base_row(
         "source": case.source,
         "context_id": context_id,
         "context_role": role,
+        "status": "measured",
         "verdict": None,
         "reject_kind": None,
+        "error": None,
+        "returncode": None,
+        "diagnostic": "",
         "compiler": case.compiler,
         "compiler_path": str(compiler),
         "compiler_sha256": file_sha256(compiler) if compiler.is_file() else None,
@@ -120,6 +124,35 @@ def base_row(
     row.update(
         score_row(size_bytes=None, memory=None, cpu=None, parameters=parameters)
     )
+    return row
+
+
+def _error_row(
+    case: Case,
+    *,
+    compiler: Path,
+    version: str,
+    parameters: dict,
+    argv: list[str],
+    category: str,
+    diagnostic: str,
+    returncode: int | None,
+) -> dict:
+    row = base_row(
+        case,
+        context_id=None,
+        role=None,
+        compiler=compiler,
+        version=version,
+        parameters=parameters,
+        argv=argv,
+    )
+    row["status"] = "error"
+    row["verdict"] = "error"
+    row["error"] = category
+    row["returncode"] = returncode
+    row["diagnostic"] = diagnostic
+    row["note"] = diagnostic or case.note
     return row
 
 
@@ -135,6 +168,25 @@ def measure_case(
 ) -> list[dict]:
     output = work / f"{case.id}.uplc"
     binary = Path(case.binary) if case.binary else None
+    if declared_gap(case):
+        # The five manifest gaps have no authentic context. Recording a
+        # verdict here would invent acceptance or rejection evidence.
+        placeholder = binary if binary is not None else (
+            bindir / case.compiler if bindir else Path(case.compiler)
+        )
+        row = base_row(
+            case,
+            context_id=None,
+            role=None,
+            compiler=placeholder,
+            version=version,
+            parameters=parameters,
+            argv=[],
+        )
+        row["status"] = "excluded"
+        row["verdict"] = None
+        row["note"] = case.note
+        return [row]
     argv = compile_argv(
         case.compiler,
         root / case.source,
@@ -149,20 +201,34 @@ def measure_case(
         compiler = (bindir / case.compiler).resolve()
     elif binary is not None:
         compiler = binary.resolve()
-    code, err = run_compile(argv, cwd=root)
+    try:
+        code, err = run_compile(argv, cwd=root)
+    except FileNotFoundError as exc:
+        return [
+            _error_row(
+                case,
+                compiler=compiler,
+                version=version,
+                parameters=parameters,
+                argv=argv,
+                category="missing_tool",
+                diagnostic=f"compiler not found: {exc.filename}",
+                returncode=None,
+            )
+        ]
     if code != 0 or not output.is_file():
-        row = base_row(
-            case,
-            context_id=None,
-            role=None,
-            compiler=compiler,
-            version=version,
-            parameters=parameters,
-            argv=argv,
-        )
-        row["verdict"] = "compile_failed"
-        row["note"] = err or case.note
-        return [row]
+        return [
+            _error_row(
+                case,
+                compiler=compiler,
+                version=version,
+                parameters=parameters,
+                argv=argv,
+                category="compile",
+                diagnostic=err or "compiler exited 0 without writing the output",
+                returncode=code,
+            )
+        ]
 
     sizes = script_sizes(output, pluc=pluc)
     if not case.accepting and not case.rejecting:
@@ -176,7 +242,8 @@ def measure_case(
             argv=argv,
         )
         row.update(sizes)
-        row["verdict"] = "no_accepting_context"
+        row["status"] = "excluded"
+        row["verdict"] = None
         row["note"] = case.note
         row.update(
             score_row(size_bytes=None, memory=None, cpu=None, parameters=parameters)
@@ -190,6 +257,19 @@ def measure_case(
     for name, role in contexts:
         data = named_context(name)
         outcome = evaluate_arg(output, render_arg(data), pluc=pluc)
+        if outcome["verdict"] == "error":
+            return [
+                _error_row(
+                    case,
+                    compiler=compiler,
+                    version=version,
+                    parameters=parameters,
+                    argv=argv,
+                    category=outcome["error"],
+                    diagnostic=f"{name}: {outcome['diagnostic']}",
+                    returncode=outcome["returncode"],
+                )
+            ]
         row = base_row(
             case,
             context_id=name,
@@ -244,11 +324,16 @@ def print_tables(rows: list[dict]) -> None:
                 print(
                     f"{row['case_id']:<42} {row['context_id']} verdict {row['verdict']}"
                 )
-            elif row["verdict"] in ("compile_failed", "no_accepting_context"):
+            elif row.get("status") == "excluded":
                 seen = True
-                print(f"{row['case_id']:<42} {row['verdict']}")
+                print(f"{row['case_id']:<42} excluded")
                 if row.get("note"):
                     print(f"    {row['note']}")
+            elif row.get("status") == "error" or row["verdict"] == "error":
+                seen = True
+                print(f"{row['case_id']:<42} experiment error ({row.get('error')})")
+                if row.get("diagnostic"):
+                    print(f"    {row['diagnostic']}")
         if not seen:
             print("(no accepting row)")
         print()
@@ -280,6 +365,14 @@ def main(argv: list[str] | None = None) -> int:
     text = dumps(rows)
     args.out.write_text(text, encoding="utf-8")
     print_tables(rows)
+    failed = [row for row in rows if row.get("status") == "error" or row.get("verdict") == "error"]
+    if failed:
+        for row in failed:
+            print(
+                f"experiment error: {row['case_id']}: {row.get('diagnostic') or row.get('error')}",
+                file=sys.stderr,
+            )
+        return 1
     return 0
 
 

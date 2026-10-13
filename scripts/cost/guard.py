@@ -7,8 +7,9 @@ malformed vesting shapes when the case is a vesting fixture; and a
 bounded mutation of every field of each accepting context.
 
 ``compare`` exits 0 when every verdict agrees and 1 when any verdict
-flips. A reject by an error term and a reject by an evaluator failure
-are both ``reject``. The kind is recorded and is not itself a flip.
+flips. An experiment error is not a verdict: compare refuses a matrix
+that contains one, so two failures never compare equal to each other
+or to a rejection.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ from cost.evaluate import (  # noqa: E402
     script_sizes,
 )
 from cost.fee import default_parameters_path, load_parameters  # noqa: E402
-from cost.manifest import Case, cases as manifest_cases, repo_root  # noqa: E402
+from cost.manifest import Case, cases as manifest_cases, declared_gap, repo_root  # noqa: E402
 
 
 def dumps(value: object) -> str:
@@ -109,7 +110,10 @@ def compile_one(
         compiler = (bindir / case.compiler).resolve()
     else:
         compiler = Path(case.compiler)
-    code, err = run_compile(argv, cwd=root)
+    try:
+        code, err = run_compile(argv, cwd=root)
+    except FileNotFoundError as exc:
+        return None, f"compiler not found: {exc.filename}", argv, compiler
     if code != 0 or not output.is_file():
         return None, err, argv, compiler
     return output, "", argv, compiler
@@ -138,15 +142,21 @@ def build_matrix(
         "pluc_version": version,
         "parameters_sha256": parameters_sha,
         "mutation_depth": max_depth,
+        "status": "measured",
         "note": case.note,
         "uplc_sha256": None,
         "rows": [],
     }
+    if declared_gap(case):
+        matrix["status"] = "excluded"
+        matrix["note"] = case.note
+        return matrix
     if uplc is None:
-        matrix["note"] = compile_error or case.note
-        matrix["rows"] = [
-            {"name": "compile", "verdict": "reject", "reject_kind": "evaluator"}
-        ]
+        matrix["status"] = "error"
+        matrix["error"] = "compile"
+        matrix["returncode"] = None
+        matrix["diagnostic"] = compile_error or "compiler produced no output"
+        matrix["note"] = matrix["diagnostic"]
         return matrix
     sizes = script_sizes(uplc, pluc=pluc)
     matrix["uplc_sha256"] = sizes["uplc_sha256"]
@@ -155,17 +165,35 @@ def build_matrix(
     def one(item: tuple[str, object]) -> dict:
         name, ctx = item
         outcome = evaluate_arg(uplc, render_arg(ctx), pluc=pluc)
-        return {
+        row = {
             "name": name,
             "verdict": outcome["verdict"],
             "reject_kind": outcome["reject_kind"],
         }
+        if outcome["verdict"] == "error":
+            row["error"] = outcome["error"]
+            row["returncode"] = outcome["returncode"]
+            row["diagnostic"] = outcome["diagnostic"]
+        return row
 
     # pluc is a separate process, so a few at a time is safe. The rows
     # are sorted afterwards, so the order of completion does not matter.
     workers = min(4, len(contexts)) or 1
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(one, contexts))
+    failed = [row for row in rows if row["verdict"] == "error"]
+    if failed:
+        # A partial verdict list would let compare treat the surviving
+        # rows as the whole experiment. Keep the diagnostic, drop the verdicts.
+        first = failed[0]
+        matrix["status"] = "error"
+        matrix["error"] = first.get("error")
+        matrix["returncode"] = first.get("returncode")
+        matrix["diagnostic"] = "; ".join(
+            f"{row['name']}: {row.get('diagnostic') or row.get('error')}" for row in failed
+        )
+        matrix["rows"] = []
+        return matrix
     rows.sort(key=lambda row: row["name"])
     matrix["rows"] = rows
     return matrix
@@ -175,6 +203,25 @@ def load_document(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _invalid_matrix(document: dict, label: str) -> str | None:
+    """An experiment error is not coverage and cannot compare equal to a rejection."""
+    cases = document.get("cases")
+    if not isinstance(cases, list):
+        return f"{label}: not a matrix document"
+    for case in cases:
+        if case.get("status") == "error" or case.get("error"):
+            detail = case.get("diagnostic") or case.get("error")
+            return f"{label}: experiment error in {case.get('case_id')}: {detail}"
+        for row in case.get("rows") or []:
+            verdict = row.get("verdict")
+            if verdict not in ("accept", "reject"):
+                return (
+                    f"{label}: {case.get('case_id')} {row.get('name')} "
+                    f"is not a script verdict ({verdict})"
+                )
+    return None
+
+
 def compare_matrices(baseline: dict, changed: dict) -> list[dict]:
     """Verdict flips between two matrix documents.
 
@@ -182,6 +229,10 @@ def compare_matrices(baseline: dict, changed: dict) -> list[dict]:
     when the ids differ, which is how the deleted PasCard route is
     compared with the locked fixture.
     """
+    for label, document in (("baseline", baseline), ("changed", changed)):
+        reason = _invalid_matrix(document, label)
+        if reason:
+            raise SystemExit(reason)
     left = {item["case_id"]: item for item in baseline["cases"]}
     right = {item["case_id"]: item for item in changed["cases"]}
     pairs: list[tuple[dict, dict]]
@@ -283,9 +334,12 @@ def cmd_matrix(args: argparse.Namespace) -> int:
                     binary=case.binary,
                     note=case.note,
                 )
-        uplc, err, argv, compiler = compile_one(
-            run_case, bindir=args.bindir.resolve() if args.bindir else None, work=work, root=source_root
-        )
+        if declared_gap(run_case):
+            uplc, err, argv, compiler = None, "", [], Path(run_case.compiler)
+        else:
+            uplc, err, argv, compiler = compile_one(
+                run_case, bindir=args.bindir.resolve() if args.bindir else None, work=work, root=source_root
+            )
         matrices.append(
             build_matrix(
                 run_case,
@@ -301,12 +355,23 @@ def cmd_matrix(args: argparse.Namespace) -> int:
         )
     matrices.sort(key=lambda item: item["case_id"])
     write_document(args.out, matrices, version, str(parameters["sha256"]))
+    failed = False
     for matrix in matrices:
-        counts = {}
+        if matrix.get("status") == "excluded":
+            print(f"{matrix['case_id']}: excluded")
+            continue
+        if matrix.get("status") == "error":
+            failed = True
+            print(
+                f"experiment error: {matrix['case_id']}: {matrix.get('diagnostic') or matrix.get('error')}",
+                file=sys.stderr,
+            )
+            continue
+        counts: dict[str, int] = {}
         for row in matrix["rows"]:
             counts[row["verdict"]] = counts.get(row["verdict"], 0) + 1
         print(f"{matrix['case_id']}: {len(matrix['rows'])} rows {counts}")
-    return 0
+    return 1 if failed else 0
 
 
 def cmd_compare(args: argparse.Namespace) -> int:

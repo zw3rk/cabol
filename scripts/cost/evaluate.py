@@ -1,8 +1,10 @@
 """Compile one source and ask pluc for a verdict, a cost, and sizes.
 
-A rejected run has no cost. ``reject_kind`` is ``check`` when pluc reports
-an error term (the script failed a check) and ``evaluator`` when the
-machine rejects the term for another reason. Both verdicts are ``reject``.
+A verdict is ``accept`` or ``reject`` only when the script ran. ``reject_kind``
+is ``check`` for an error term and ``evaluator`` for a runtime builtin fault.
+Anything else — a parse failure, a timeout, a signal, a missing tool, a
+compile failure, or an unknown exit — is an experiment error. An error is
+not a rejection, and two errors do not compare equal.
 """
 
 from __future__ import annotations
@@ -136,19 +138,52 @@ def script_sizes(uplc: Path, pluc: str = "pluc") -> dict:
     }
 
 
+def _diagnostic(stdout: str, stderr: str) -> str:
+    text = (stderr or stdout).strip()
+    if len(text) > 2000:
+        return text[-2000:]
+    return text
+
+
 def classify(returncode: int, stdout: str, stderr: str) -> tuple[str, Optional[str], Optional[int], Optional[int]]:
-    """Return verdict, reject_kind, cpu, memory."""
-    match = COST_RE.search(stdout) or COST_RE.search(stderr)
-    cpu = int(match.group(1)) if match else None
-    memory = int(match.group(2)) if match else None
-    if returncode == 0 and UNIT_MARK in stdout:
-        return "accept", None, cpu, memory
+    """Return verdict, detail, cpu, memory.
+
+    ``detail`` is a reject kind when the verdict is ``reject``, and an
+    error category when the verdict is ``error``. A negative return code
+    is a signal. Parse failures and unknown exits are errors. An error
+    term is ``check``; any other recognized evaluation failure is the
+    runtime-fault kind ``evaluator``.
+    """
+    if returncode < 0:
+        return "error", "signal", None, None
     if returncode == 0:
+        match = COST_RE.search(stdout) or COST_RE.search(stderr)
+        cpu = int(match.group(1)) if match else None
+        memory = int(match.group(2)) if match else None
+        if UNIT_MARK in stdout:
+            return "accept", None, cpu, memory
         return "reject", "non_unit", cpu, memory
     blob = stdout + "\n" + stderr
+    if "Parse error" in blob or "Error parsing" in blob:
+        return "error", "parse", None, None
     if "Encountered error term" in blob:
         return "reject", "check", None, None
-    return "reject", "evaluator", None, None
+    if "Type mismatch:" in blob or "Evaluation error:" in blob:
+        return "reject", "evaluator", None, None
+    return "error", "unknown_exit", None, None
+
+
+def error_outcome(category: str, diagnostic: str, returncode: Optional[int] = None) -> dict:
+    """An experiment error. ``reject_kind`` stays null so it cannot match a rejection."""
+    return {
+        "verdict": "error",
+        "reject_kind": None,
+        "error": category,
+        "returncode": returncode,
+        "diagnostic": diagnostic,
+        "cpu": None,
+        "memory": None,
+    }
 
 
 def evaluate_arg(
@@ -166,18 +201,20 @@ def evaluate_arg(
             check=False,
         )
     except subprocess.TimeoutExpired:
-        return {
-            "verdict": "reject",
-            "reject_kind": "evaluator",
-            "cpu": None,
-            "memory": None,
-        }
+        return error_outcome("timeout", f"evaluator timed out after {timeout}s")
+    except FileNotFoundError:
+        return error_outcome("missing_tool", f"evaluator not found: {pluc}")
     stdout = proc.stdout.decode("utf-8", "replace")
     stderr = proc.stderr.decode("utf-8", "replace")
-    verdict, kind, cpu, memory = classify(proc.returncode, stdout, stderr)
+    verdict, detail, cpu, memory = classify(proc.returncode, stdout, stderr)
+    if verdict == "error":
+        return error_outcome(detail or "unknown_exit", _diagnostic(stdout, stderr), proc.returncode)
     return {
         "verdict": verdict,
-        "reject_kind": kind,
+        "reject_kind": detail,
+        "error": None,
+        "returncode": proc.returncode,
+        "diagnostic": "",
         "cpu": cpu,
         "memory": memory,
     }
