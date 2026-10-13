@@ -15,7 +15,7 @@ interface ReviewVerdict {
 }
 
 const CTRL = "/Users/angerman/Projects/zw3rk/cabol";
-const LANDED_BASE = "a0cb5da33";
+const LANDED_BASE = "a0cb5da33ee3d0fd0a000cdc2703ab4097e77bd9";
 
 const LANE_IDS: Array<{ id: string; slug: string; wo: string }> = [
   { id: "R4CL", slug: "r4cl", wo: "WO-R4C-CL.md" },
@@ -77,7 +77,7 @@ const settled = await Promise.allSettled(
         lane: lane.id,
         verdict: "REJECT",
         findings: [`operational: no reviewable lane diff (anchor=${anchor || "unresolved"}, commits=${laneCommits})`],
-        evidence: [`merge-base exit ${base.exitCode}: ${base.stderr.trim()}`],
+        evidence: [`merge-base exit ${base.exitCode}: ${base.stderr.trim()}`, `rev-list exit ${ahead.exitCode}: ${ahead.stdout.trim()}`],
         dossierPath: "",
         summary: "Controller re-dispatches after correcting the branch.",
       };
