@@ -58,7 +58,7 @@ let rep_of_typ (env : Locked_schema.env) = function
   | Locked_core.LList _ | Locked_core.LMap _ -> RData
   | Locked_core.LNamed name -> (
       match Locked_schema.find_scalar env name with
-      | Some Locked_schema.Scalar_bytes -> RBytes
+      | Some (Locked_schema.Scalar_bytes | Locked_schema.Scalar_bytes_width _) -> RBytes
       | Some Locked_schema.Scalar_integer -> RInt
       | None -> RData)
 
@@ -112,8 +112,6 @@ let if_eq scope (span : Builder.span) rep left right ~then_ ~else_ =
   with_prim scope span op [ left; right ] (fun r ->
       Ok (Builder.if_ span r then_ else_))
 
-(* Decode a Data scrutinee to [rep]. Data that is not of the decoded
-   shape fails the builtin and the validator rejects (fail-closed). *)
 let false_term (span : Builder.span) = Builder.bool span false
 let true_term (span : Builder.span) = Builder.bool span true
 
@@ -140,35 +138,6 @@ let with_acc loc mode acc =
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
   | Fold { value; _ } -> Ok (Fold { acc; value })
   | Count _ -> Ok (Count { acc })
-
-let decode_to scope (span : Builder.span) rep scrutinee f =
-  match rep with
-  | RData -> f scrutinee
-  | RInt -> with_prim scope span C.PUnIData [ scrutinee ] f
-  | RBytes -> with_prim scope span C.PUnBData [ scrutinee ] f
-
-(* Check the scrutinee is [Constr index] with exactly [arity] fields and
-   hand the field Datas to [k]; anything else is false. *)
-let decode_constr scope ?(mode = Bool) (span : Builder.span) ~scrutinee ~index ~arity k =
-  let false_ = fail_term mode span in
-  with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
-      with_prim scope span C.PFstPair [ pair ] (fun tag ->
-          with_prim scope span C.PEq [ tag; Builder.int span index ] (fun tag_ok ->
-              let* yes =
-                with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                    let rec walk n fields acc =
-                      if n = 0 then
-                        with_prim scope span C.PNullList [ fields ] (fun is_null ->
-                            let* yes = k (List.rev acc) in
-                            Ok (Builder.if_ span is_null yes false_))
-                      else
-                        with_prim scope span C.PHeadList [ fields ] (fun head ->
-                            with_prim scope span C.PTailList [ fields ] (fun tail ->
-                                walk (n - 1) tail (head :: acc)))
-                    in
-                    walk arity fields [])
-              in
-              Ok (Builder.if_ span tag_ok yes false_))))
 
 (* EP-F1 M3: context projection moved into library clauses over the
    `current_context` primitive; the M2 field projector is deleted. *)
@@ -198,6 +167,7 @@ let hex_to_bytes = Locked_core.hex_to_bytes
 
 (* Plutus Data tags in [PChooseData] branch order. *)
 let data_tag_constr = 0
+let data_tag_list = 2
 let data_tag_int = 3
 let data_tag_bytes = 4
 
@@ -227,13 +197,15 @@ let scalar_kind_in (file : Locked_schema.schema_file) (typ : Locked_schema.styp)
   | Locked_schema.SString -> Some Sk_bytes
   | Locked_schema.SNamed name -> (
       match Locked_schema.find_scalar_in file name with
-      | Some Locked_schema.Scalar_bytes -> Some Sk_bytes
+      | Some (Locked_schema.Scalar_bytes | Locked_schema.Scalar_bytes_width _) ->
+          Some Sk_bytes
       | Some Locked_schema.Scalar_integer -> Some Sk_int
       | None -> None)
   | Locked_schema.SApp _ | Locked_schema.SVar _ -> None
 
 let string_of_scalar_repr = function
   | Locked_schema.Scalar_bytes -> "bytes"
+  | Locked_schema.Scalar_bytes_width n -> Printf.sprintf "bytes(%d)" n
   | Locked_schema.Scalar_integer -> "integer"
 
 (* Scalars of [name] declared by schemas other than the record's owner. *)
@@ -400,7 +372,204 @@ let expect_scalar_record scope (span : Builder.span) mode ~scrutinee ~tag ~kinds
                   in
                   Ok (Builder.if_ span tag_ok yes fail)))))
 
-let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee bound k =
+(* A named scalar as the schema that owns [owner] declares it. The
+   owner's declaration wins over a same-named scalar in another import.
+   A name the owner does not declare is that unique other declaration,
+   or unresolved when several imports declare it. *)
+type resolved_scalar =
+  | Resolved of Locked_schema.scalar_repr
+  | Unresolved of string list
+  | Not_scalar
+
+let declaring_scalars (env : Locked_schema.env) name =
+  List.filter_map
+    (fun (file : Locked_schema.schema_file) ->
+      match Locked_schema.find_scalar_in file name with
+      | None -> None
+      | Some repr -> Some (file, repr))
+    env.modules
+
+let resolve_named_scalar (env : Locked_schema.env) ~owner name =
+  match Locked_schema.find_scalar_in owner name with
+  | Some repr -> Resolved repr
+  | None -> (
+      match
+        List.filter
+          (fun (file, _) ->
+            not (String.equal file.Locked_schema.module_name owner.Locked_schema.module_name))
+          (declaring_scalars env name)
+      with
+      | [] -> Not_scalar
+      | [ (_, repr) ] -> Resolved repr
+      | many -> Unresolved (List.map (fun (file, _) -> file.Locked_schema.module_name) many))
+
+let resolve_unique_scalar (env : Locked_schema.env) name =
+  match declaring_scalars env name with
+  | [] -> Not_scalar
+  | [ (_, repr) ] -> Resolved repr
+  | many -> Unresolved (List.map (fun (file, _) -> file.Locked_schema.module_name) many)
+
+let scalar_pair = function
+  | Locked_schema.Scalar_bytes -> (RBytes, None)
+  | Locked_schema.Scalar_bytes_width n -> (RBytes, Some n)
+  | Locked_schema.Scalar_integer -> (RInt, None)
+
+let ambiguous_scalar_message ~scalar ~owner modules =
+  Printf.sprintf
+    "cannot lower: scalar `%s` is not declared by schema `%s`, and more than one import declares it (%s). Ownership is unresolved, so the boundary check does not lower unchecked"
+    scalar owner
+    (String.concat ", " modules)
+
+(* The scalar a constructor field decodes as, from the schema that owns
+   the constructor. [None] means the field is not a scalar (a record, a
+   list, a parameter). An unresolved name is a located refusal. *)
+let field_boundary (env : Locked_schema.env) ~owner (typ : Locked_schema.styp) =
+  match typ with
+  | Locked_schema.SInteger -> Ok (Some (RInt, None))
+  | Locked_schema.SString -> Ok (Some (RBytes, None))
+  | Locked_schema.SNamed name -> (
+      match resolve_named_scalar env ~owner name with
+      | Not_scalar -> Ok None
+      | Resolved repr -> Ok (Some (scalar_pair repr))
+      | Unresolved modules ->
+          Error
+            (ambiguous_scalar_message ~scalar:name ~owner:owner.Locked_schema.module_name
+               modules))
+  | Locked_schema.SApp _ | Locked_schema.SVar _ -> Ok None
+
+(* Byte width of a list element's scalar, from the schema that declares
+   the relation. A width means every element is checked, including
+   elements after a match. No width means the element is only unwrapped
+   at its kind. *)
+let list_element_width (env : Locked_schema.env) predicate (element : Locked_core.ltyp) =
+  match element with
+  | Locked_core.LNamed name -> (
+      match
+        List.find_map
+          (fun (file : Locked_schema.schema_file) ->
+            match Locked_schema.find_relation_in file predicate with
+            | None -> None
+            | Some _ -> Some file)
+          env.modules
+      with
+      | None -> Ok None
+      | Some owner -> (
+          match resolve_named_scalar env ~owner name with
+          | Not_scalar -> Ok None
+          | Resolved (Locked_schema.Scalar_bytes_width n) -> Ok (Some n)
+          | Resolved (Locked_schema.Scalar_bytes | Locked_schema.Scalar_integer) -> Ok None
+          | Unresolved modules ->
+              Error
+                (ambiguous_scalar_message ~scalar:name ~owner:owner.Locked_schema.module_name
+                   modules)))
+  | Locked_core.LInteger | Locked_core.LString | Locked_core.LList _ | Locked_core.LMap _ ->
+      Ok None
+
+let scalar_from_type (env : Locked_schema.env) (typ : Locked_core.ltyp) =
+  match typ with
+  | Locked_core.LNamed name -> (
+      match resolve_unique_scalar env name with
+      | Not_scalar -> Ok (rep_of_typ env typ, None)
+      | Resolved repr -> Ok (scalar_pair repr)
+      | Unresolved modules ->
+          Error
+            (Printf.sprintf
+               "cannot lower: scalar `%s` is declared by more than one schema (%s). Ownership is unresolved, so the boundary check does not lower unchecked"
+               name
+               (String.concat ", " modules)))
+  | Locked_core.LInteger | Locked_core.LString | Locked_core.LList _ | Locked_core.LMap _ ->
+      Ok (rep_of_typ env typ, None)
+
+(* Historic unwrap: the builtin faults on the wrong Data kind. Fold and
+   count rows keep this. Their failure term is the running accumulator,
+   so a kind test there would skip the bad row and can turn an evaluator
+   reject into a success. *)
+let decode_unchecked scope (span : Builder.span) rep scrutinee f =
+  match rep with
+  | RData -> f scrutinee
+  | RInt -> with_prim scope span C.PUnIData [ scrutinee ] f
+  | RBytes -> with_prim scope span C.PUnBData [ scrutinee ] f
+
+(* Decode a Data scrutinee to [rep]. On the boolean boundary the Data
+   kind is tested before the unwrap, so a different kind is the script
+   reject and not a builtin fault. A byte [width] is the declared length
+   of that scalar. *)
+let decode_to scope ?(mode = Bool) ?width (span : Builder.span) rep scrutinee f =
+  match mode with
+  | Fold _ | Count _ -> decode_unchecked scope span rep scrutinee f
+  | Bool ->
+      let fail = fail_term mode span in
+      let with_width bytes k =
+        match width with
+        | None -> k bytes
+        | Some n ->
+            with_prim scope span C.PLengthOfByteString [ bytes ] (fun len ->
+                with_prim scope span C.PEq [ len; Builder.int span n ] (fun ok ->
+                    let* yes = k bytes in
+                    Ok (Builder.if_ span ok yes fail)))
+      in
+      match rep with
+      | RData -> f scrutinee
+      | RInt ->
+          expect_data_tag scope span mode scrutinee data_tag_int (fun () ->
+              with_prim scope span C.PUnIData [ scrutinee ] f)
+      | RBytes ->
+          expect_data_tag scope span mode scrutinee data_tag_bytes (fun () ->
+              with_prim scope span C.PUnBData [ scrutinee ] (fun bytes ->
+                  with_width bytes f))
+
+(* [Constr index] with exactly [arity] fields. On the boolean boundary
+   the Data kind is tested before [unConstrData], and the field list is
+   tested for its end before every head or tail. A mismatch is the
+   script reject. *)
+let decode_constr scope ?(mode = Bool) (span : Builder.span) ~scrutinee ~index ~arity k =
+  let fail = fail_term mode span in
+  match mode with
+  | Fold _ | Count _ ->
+      with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+          with_prim scope span C.PFstPair [ pair ] (fun tag ->
+              with_prim scope span C.PEq [ tag; Builder.int span index ] (fun tag_ok ->
+                  let* yes =
+                    with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                        let rec walk n fields acc =
+                          if n = 0 then
+                            with_prim scope span C.PNullList [ fields ] (fun is_null ->
+                                let* yes = k (List.rev acc) in
+                                Ok (Builder.if_ span is_null yes fail))
+                          else
+                            with_prim scope span C.PHeadList [ fields ] (fun head ->
+                                with_prim scope span C.PTailList [ fields ] (fun tail ->
+                                    walk (n - 1) tail (head :: acc)))
+                        in
+                        walk arity fields [])
+                  in
+                  Ok (Builder.if_ span tag_ok yes fail))))
+  | Bool ->
+      let rec take n current acc =
+        with_prim scope span C.PNullList [ current ] (fun is_null ->
+            if n = 0 then
+              let* yes = k (List.rev acc) in
+              Ok (Builder.if_ span is_null yes fail)
+            else
+              let* longer =
+                with_prim scope span C.PHeadList [ current ] (fun head ->
+                    with_prim scope span C.PTailList [ current ] (fun tail ->
+                        take (n - 1) tail (head :: acc)))
+              in
+              Ok (Builder.if_ span is_null fail longer))
+      in
+      expect_data_tag scope span mode scrutinee data_tag_constr (fun () ->
+          with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+              with_prim scope span C.PFstPair [ pair ] (fun tag ->
+                  with_prim scope span C.PEq [ tag; Builder.int span index ]
+                    (fun tag_ok ->
+                      let* yes =
+                        with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                            take arity fields [])
+                      in
+                      Ok (Builder.if_ span tag_ok yes fail)))))
+
+let rec lower_pattern scope ?(mode = Bool) ?scalar (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
   | T.P_var { name = "_"; _ } -> k bound
@@ -410,9 +579,18 @@ let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee boun
            "cannot lower: variable `%s` has no type (it sits under a shape no resolved module declares)"
            name)
   | T.P_var { name; typ = Some typ; span } ->
-      let rep = rep_of_typ scope.env typ in
       let loc = loc_of_span span in
-      decode_to scope loc rep scrutinee (fun value ->
+      (* A constructor field carries the owning schema's scalar. A bare
+         variable uses the unique declaration of its type name. *)
+      let* rep, width =
+        match scalar with
+        | Some pair -> Ok pair
+        | None -> (
+            match scalar_from_type scope.env typ with
+            | Ok pair -> Ok pair
+            | Error message -> lower_error span message)
+      in
+      decode_to scope ~mode ?width loc rep scrutinee (fun value ->
           unify_var scope ~mode loc span bound name rep value k)
   | T.P_constr { ctor; index; type_head; fields; span } ->
       let loc = loc_of_span span in
@@ -440,8 +618,17 @@ let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee boun
                   match types with ty :: more -> (Some ty, more) | [] -> (None, [])
                 in
                 let continue bound' = nest bound' rest types_rest in
+                let* override =
+                  match (field_ty, boundary) with
+                  | Some ty, Some file -> (
+                      match field_boundary scope.env ~owner:file ty with
+                      | Ok override -> Ok override
+                      | Error message -> lower_error span message)
+                  | _ -> Ok None
+                in
                 let lower () =
-                  lower_pattern scope ~mode field ~scrutinee:field_term bound continue
+                  lower_pattern scope ~mode ?scalar:override field
+                    ~scrutinee:field_term bound continue
                 in
                 match
                   match (field_ty, boundary) with
@@ -453,20 +640,23 @@ let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee boun
                 | Refuse_record message -> lower_error span message
                 | Check_record { tag = record_tag; kinds = record_kinds } ->
                     (* The spending reference is checked from its declared
-                       record even when the pattern ignores the field. *)
+                       record even when the pattern ignores the field.
+                       The pattern then binds the Data; it does not unwrap
+                       the record a second time unless it matches the
+                       constructor itself. *)
                     expect_scalar_record scope loc mode ~scrutinee:field_term
                       ~tag:record_tag ~kinds:record_kinds lower
           in
           nest bound (List.combine fields field_terms) declared)
   | T.P_int { value; span } ->
       let loc = loc_of_span span in
-      decode_to scope loc RInt scrutinee (fun decoded ->
+      decode_to scope ~mode loc RInt scrutinee (fun decoded ->
           let* then_ = k bound in
           if_eq scope loc RInt decoded (Builder.integer loc value) ~then_
             ~else_:(fail_term mode loc))
   | T.P_string { value; span } ->
       let loc = loc_of_span span in
-      decode_to scope loc RBytes scrutinee (fun decoded ->
+      decode_to scope ~mode loc RBytes scrutinee (fun decoded ->
           let* then_ = k bound in
           if_eq scope loc RBytes decoded
             (Builder.value loc (C.VByteString (Bytes.of_string value)))
@@ -481,7 +671,7 @@ let rec lower_pattern scope ?(mode = Bool) (pattern : T.pattern) ~scrutinee boun
             (Printf.sprintf "cannot lower: `%s` is not a 56-hex key literal" value)
       | Some bytes ->
           let loc = loc_of_span span in
-          decode_to scope loc RBytes scrutinee (fun decoded ->
+          decode_to scope ~mode loc RBytes scrutinee (fun decoded ->
               let* then_ = k bound in
               if_eq scope loc RBytes decoded
                 (Builder.value loc (C.VByteString bytes))
@@ -778,7 +968,7 @@ let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
                       let* at_field =
                         with_prim scope span C.PHeadList [ Builder.var span rest ]
                           (fun field ->
-                            decode_to scope span val_rep field (fun value ->
+                            decode_to scope ~mode span val_rep field (fun value ->
                                 out_unify scope ~mode span loc bound val_arg
                                   val_rep value k))
                       in

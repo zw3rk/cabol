@@ -2,7 +2,8 @@
    |
    |  Schema files (`src/cardalog/lib/*.clog`, embedded in the binary, and
    |  sibling datum modules beside an importing file) are bare directive
-   |  files: `:- constructor/3`, `:- scalar/2`, `:- predicate/1`,
+   |  files: `:- constructor/3`, `:- scalar/2` (`bytes(N)` names a width),
+   |  `:- predicate/1`,
    |  `:- argument/4`, `:- determinism/2`. This module parses them, resolves
    |  `:- use_module(name).` (sibling file first, then the embedded library),
    |  and serves the declarations the checker and the lowerer read.
@@ -25,7 +26,10 @@ type styp =
   | SApp of string * styp list
   | SVar of string
 
-type scalar_repr = Scalar_bytes | Scalar_integer
+(* [Scalar_bytes_width n] is a byte string of exactly [n] bytes. A bare
+   [Scalar_bytes] accepts any length. The width is part of the
+   declaration, so a boundary check reads it from the owning schema. *)
+type scalar_repr = Scalar_bytes | Scalar_bytes_width of int | Scalar_integer
 
 type constructor_decl = {
   type_head : string;
@@ -348,13 +352,23 @@ let parse_directive st =
         let repr_tok = peek st in
         let repr =
           match repr_tok.kind with
-          | Ident "bytes" -> Scalar_bytes
-          | Ident "integer" -> Scalar_integer
+          | Ident "bytes" ->
+              ignore (advance st);
+              if at_kind st Left_paren then (
+                ignore (advance st);
+                let width = parse_nat st "the byte width" in
+                if width = 0 then
+                  failure_here st (peek st).span "a byte width must be positive";
+                ignore (expect_kind st Right_paren "`)` closing the byte width");
+                Scalar_bytes_width width)
+              else Scalar_bytes
+          | Ident "integer" ->
+              ignore (advance st);
+              Scalar_integer
           | _ ->
               failure_here st repr_tok.span
-                "invalid scalar representation: expected `bytes` or `integer`"
+                "invalid scalar representation: expected `bytes`, `bytes(N)`, or `integer`"
         in
-        ignore (advance st);
         let close = expect_kind st Right_paren "`)` closing the scalar directive" in
         Scalar { name = scalar_name; repr; span = whole close }
     | "predicate" ->

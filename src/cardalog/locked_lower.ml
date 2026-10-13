@@ -24,9 +24,11 @@ type error = Locked_lower_common.error = {
   message : string;
 }
 
-(* A bounded walk over a Data-encoded list. The list Data converts
-   to a real list first ([unListData]); [row] sees each element decoded
-   to [elem_rep] and the recurse term; the walk is false past the end. *)
+(* A bounded walk over a Data-encoded list. The list kind is tested
+   before [unListData]. [row] sees each element decoded to [elem_rep]
+   and the recurse term; the walk is false past the end. A match
+   returns without looking at later elements: a declared byte width
+   uses [walk_width_list], which does not. *)
 let walk_list scope (span : Builder.span) elem_rep list_data row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
@@ -41,11 +43,57 @@ let walk_list scope (span : Builder.span) elem_rep list_data row =
         in
         Ok (Builder.if_ span is_null (false_term span) nonempty))
   in
-  with_prim scope span C.PUnListData [ list_data ] (fun converted ->
-      Ok
-        (Builder.let_ span loop
-           (fix_app span (lambda self (lambda lst body)))
-           (Builder.app span (Builder.var span loop) [ converted ])))
+  expect_data_tag scope span Bool list_data data_tag_list (fun () ->
+      with_prim scope span C.PUnListData [ list_data ] (fun converted ->
+          Ok
+            (Builder.let_ span loop
+               (fix_app span (lambda self (lambda lst body)))
+               (Builder.app span (Builder.var span loop) [ converted ]))))
+
+(* Membership in a list of a declared-width byte scalar. Every element
+   is decoded once, including elements after a match: a wrong kind or
+   the wrong length is the script reject. The rest of the goal runs on
+   the first success and is not run again while the tail is checked. *)
+let walk_width_list scope (span : Builder.span) (loc : Syntax.span) bound
+    elem_arg width list_data k =
+  let loop = fresh scope "loop" in
+  let self = fresh scope "self" in
+  let lst = fresh scope "xs" in
+  let sat = fresh scope "sat" in
+  let* body =
+    with_prim scope span C.PNullList [ Builder.var span lst ] (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span lst ] (fun head ->
+              with_prim scope span C.PTailList [ Builder.var span lst ] (fun tail ->
+                  decode_to scope ~width span RBytes head (fun element ->
+                      let continue satisfied =
+                        Builder.app span (C.TVar self) [ tail; satisfied ]
+                      in
+                      let* search =
+                        bind_or_test_member scope span loc bound elem_arg RBytes
+                          element
+                          ~fail:(continue (Builder.var span sat))
+                          (fun bound' ->
+                            let* rest = k bound' in
+                            Ok
+                              (Builder.if_ span rest
+                                 (continue (true_term span))
+                                 (continue (Builder.var span sat))))
+                      in
+                      Ok
+                        (Builder.if_ span (Builder.var span sat)
+                           (continue (Builder.var span sat))
+                           search))))
+        in
+        Ok (Builder.if_ span is_null (Builder.var span sat) nonempty))
+  in
+  expect_data_tag scope span Bool list_data data_tag_list (fun () ->
+      with_prim scope span C.PUnListData [ list_data ] (fun converted ->
+          Ok
+            (Builder.let_ span loop
+               (fix_app span (lambda self (lambda lst (lambda sat body))))
+               (Builder.app span (Builder.var span loop)
+                  [ converted; false_term span ]))))
 
 (* Bind-or-test one member position inside a walk row: unbound
    variables bind, bound variables and literals test (a miss tries the
@@ -60,12 +108,21 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
         lower_error loc
           (Printf.sprintf "cannot lower: `%s` walks a Data list" name)
       else
-        let elem_rep = rep_of_typ scope.env elem_typ in
-        walk_list scope span elem_rep list_term (fun element recurse ->
-            bind_or_test_member scope span loc bound elem_arg elem_rep element
-              ~fail:recurse (fun bound' ->
-              let* rest = k bound' in
-              Ok (Builder.if_ span rest (true_term span) recurse)))
+        let* width =
+          match list_element_width scope.env name elem_typ with
+          | Ok width -> Ok width
+          | Error message -> lower_error loc message
+        in
+        (match width with
+        | Some n ->
+            walk_width_list scope span loc bound elem_arg n list_term k
+        | None ->
+            let elem_rep = rep_of_typ scope.env elem_typ in
+            walk_list scope span elem_rep list_term (fun element recurse ->
+                bind_or_test_member scope span loc bound elem_arg elem_rep element
+                  ~fail:recurse (fun bound' ->
+                  let* rest = k bound' in
+                  Ok (Builder.if_ span rest (true_term span) recurse))))
   | _ ->
       lower_error loc
         (Printf.sprintf
