@@ -133,10 +133,7 @@ let parse_expression ~loc ids compact =
     | "true" -> Checked_input.Boolean_literal (true, span loc)
     | "false" -> Checked_input.Boolean_literal (false, span loc)
     | _ ->
-        (match Direct_zkir_plan.parse_unary_not compact with
-        | Some operand -> Checked_input.Not (parse operand, span loc)
-        | None ->
-            match Direct_zkir_plan.parse_top_level_binary compact with
+        (match Direct_zkir_plan.parse_top_level_binary compact with
             | Some (left, "==", right) ->
                 Checked_input.Equal (parse left, parse right, span loc)
             | Some (left, "!=", right) ->
@@ -148,6 +145,9 @@ let parse_expression ~loc ids compact =
                 Checked_input.Or (parse left, parse right, span loc)
             | Some _ -> raise Outside
             | None ->
+                match Direct_zkir_plan.parse_unary_not compact with
+                | Some operand -> Checked_input.Not (parse operand, span loc)
+                | None ->
                 if not (is_valid_compact_identifier compact) then
                   invalid loc "MIDNIGHT-CABOL-ADAPTER-EXPRESSION"
                     "CABOL Boolean expression is not a supported typed literal or reference";

@@ -63,6 +63,56 @@ let test_reference () =
        entry.effects)
     "write source location was not preserved"
 
+let rec evaluate_boolean values = function
+  | Cabol_midnight.Checked_input.Boolean_literal (value, _) -> value
+  | Cabol_midnight.Checked_input.Reference (id, _) -> List.assoc id values
+  | Cabol_midnight.Checked_input.Equal (left, right, _) ->
+      evaluate_boolean values left = evaluate_boolean values right
+  | Cabol_midnight.Checked_input.Not (expression, _) ->
+      not (evaluate_boolean values expression)
+  | Cabol_midnight.Checked_input.And (left, right, _) ->
+      evaluate_boolean values left && evaluate_boolean values right
+  | Cabol_midnight.Checked_input.Or (left, right, _) ->
+      evaluate_boolean values left || evaluate_boolean values right
+
+let test_nested_not_binary_precedence_from_source () =
+  let source =
+    replace_once reference "IF ACCEPTING EQUAL PROPOSED"
+      "IF NOT ACCEPTING AND (PROPOSED OR ACCEPTING)"
+  in
+  let contract = checked_contract source in
+  let ledger_id =
+    List.find
+      (fun (declaration : Cabol_midnight.Checked_input.declaration) ->
+        declaration.storage = Cabol_midnight.Checked_input.Public_ledger)
+      contract.declarations
+    |> fun declaration -> declaration.id
+  in
+  let argument_id =
+    List.find
+      (fun (declaration : Cabol_midnight.Checked_input.declaration) ->
+        declaration.storage = Cabol_midnight.Checked_input.Public_argument)
+      contract.declarations
+    |> fun declaration -> declaration.id
+  in
+  let entry = List.hd contract.entries in
+  let condition = match entry.effects with
+    | Cabol_midnight.Checked_input.If { condition; _ } :: _ -> condition
+    | _ -> fail "nested NOT/AND/OR condition did not reach checked input" in
+  (match condition with
+   | Cabol_midnight.Checked_input.And
+       (Cabol_midnight.Checked_input.Not
+          (Cabol_midnight.Checked_input.Reference (id, _), _),
+        Cabol_midnight.Checked_input.Or
+          (Cabol_midnight.Checked_input.Reference (left_id, _),
+           Cabol_midnight.Checked_input.Reference (right_id, _), _), _) ->
+       check (id = ledger_id && left_id = argument_id && right_id = ledger_id)
+         "nested CABOL Boolean references changed identity"
+   | _ -> fail "CABOL NOT did not bind inside the top-level AND/OR structure");
+  check
+    (not (evaluate_boolean [ledger_id, false; argument_id, false] condition))
+    "NOT ledger AND (argument OR ledger) evaluated true for false/false"
+
 let test_renamed_unguarded_write () =
   let renamed =
     reference
@@ -154,6 +204,7 @@ let test_multiple_writes_is_outside () =
 
 let () =
   test_reference ();
+  test_nested_not_binary_precedence_from_source ();
   test_renamed_unguarded_write ();
   test_wrong_reference_is_invalid ();
   test_collision_is_invalid ();
