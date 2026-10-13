@@ -2,7 +2,7 @@
 // Provider law (goal §1): implementation workers = GLM-5.3-Flash via the
 // run's subagent_model; reviews in a separate GLM-5.3 workflow after.
 // Six census-class lanes (goal SS0.4 remaining classes) on the R3 X-R pattern.
-// R4-P0 substrate landed; goal parameterization class).
+// the six remaining SS0.4 census classes; parameterization giant closed at P3.
 
 interface LaneSpec {
   /** Display id — also the report stem. */
@@ -52,7 +52,7 @@ function promptFor(lane: LaneSpec): string {
     `2. ${CAMP}/work-orders/${lane.wo} — your work order: mission, the class census method, the ship-or-record law per language (reuse existing carriers; additive-only new surface; honest posture naming the missing form), the protection law, method constraints, ACL, definition of done.`,
     `3. The R1/R2 lane reports and register rows your WO names (its Ground truth list; sections/<lang>.md is controller-owned — propose, never edit).`,
     ``,
-    `Discipline: root-cause first (quote the refusing code path file:line in your report); value-level tests for any lowered form (concrete-case semantics through the compiler, never structural smoke); located diagnostics for new refusals; serialized builds (DUNE_CACHE=enabled direnv exec . dune build -j 1; dune test -j 1); the full-suite failure-set gate vs ${CAMP}/base-test-failures.txt (17 signatures, no NEW, one rerun discriminates flakes — use --force, cached green runs mask breaks); the fixture pin check before and after (bytes AND five route exits unchanged); the language route sweep (0 REGRESS); small well-described commits (no attribution trailers, never push); the report at ${CAMP}/lanes/${lane.id}-REPORT.md committed on your branch with the REGISTER PROPOSAL (no coverage rows are owned this wave — a dispositions file is N/A).`,
+    `Discipline: root-cause first (quote the refusing code path file:line in your report); value-level tests for any lowered form (concrete-case semantics through the compiler, never structural smoke); located diagnostics for new refusals; serialized builds (DUNE_CACHE=enabled direnv exec . dune build -j 1; dune test -j 1); the full-suite failure-set gate vs ${CAMP}/base-test-failures.txt (18 signatures, no NEW, one rerun discriminates flakes — use --force, cached green runs mask breaks); the fixture pin check before and after (bytes AND five route exits unchanged); the language route sweep (0 REGRESS); small well-described commits (no attribution trailers, never push); the report at ${CAMP}/lanes/${lane.id}-REPORT.md committed on your branch with the REGISTER PROPOSAL (dispositions JSON committed per COMMON-LAWS; flips carry --verify-able route evidence + note refreshes).`,
     ``,
     `Honesty law: if the gate cannot close inside your ACL, a forced flip, an identity smuggle, a byte change to a frozen artifact, or a weakened gate never is. Expect an independent GLM-5.3 review of your diff.`,
     ``,
@@ -95,7 +95,7 @@ for (const lane of LANES) {
   }
   if (head.stdout.trim() !== base.stdout.trim()) {
     return {
-      conclusion: `Aborted before dispatch: worktree for lane ${lane.id} is not at the controller HEAD (lane ${head.stdout.trim().slice(0, 12)} vs controller ${base.stdout.trim().slice(0, 12)}) — fork the census-class worktrees from the current controller HEAD (which includes the R4-P1 work orders) before dispatching.`,
+      conclusion: `Aborted before dispatch: worktree for lane ${lane.id} is not at the controller HEAD (lane ${head.stdout.trim().slice(0, 12)} vs controller ${base.stdout.trim().slice(0, 12)}) — fork the census-class worktrees from the current controller HEAD (which includes the R4 census-class work orders) before dispatching.`,
       lanes: [], verified: [], notCovered: ["no lanes were dispatched"],
     };
   }
@@ -129,7 +129,7 @@ const settled = await Promise.allSettled(
   }),
 );
 
-phase("Verify controller-repo integrity and publish the R4-P1 batch summary");
+phase("Verify controller-repo integrity and publish the R4 census-class batch summary");
 
 const ctrlStatusAfter = await world.run("git", ["-C", CTRL, "status", "--porcelain"]);
 const ctrlUntouched =
@@ -162,7 +162,7 @@ await artifact.markdown(
     "",
     `Per-lane reports: \`${CAMP}/lanes/\` on each branch. Reviews (GLM-5.3, fresh context) dispatch separately before any merge.`,
   ].join("\n"),
-  { title: "R4 census-class authoring batch summary", description: "Six Flash census-class lanes: list traversal, mint-field views, map ops, reference inputs, positional I/O, bytestring.
+  { title: "R4 census-class authoring batch summary", description: "Six Flash census-class lanes: list traversal, mint-field views, map ops, reference inputs, positional I/O, bytestring.",
   },
 );
 

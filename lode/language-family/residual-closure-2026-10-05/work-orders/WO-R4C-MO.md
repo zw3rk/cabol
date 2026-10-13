@@ -11,7 +11,7 @@ per language is bounded.
 
 ## Mission
 
-Close the map operations (the 145-bullet class: MAP-OF lookups/inserts/keys/iteration over datum maps; the M2b/M3 midnight-mre carriers are adjacent but separate) — for EACH language, ship the sanctioned capability or
+Close the map operations (the 145-bullet class: MAP-OF lookups/inserts/keys/iteration over datum maps; adjacent-but-separate: the landed cabol MAP-OF grammar and the R3 minting-purpose lanes) — for EACH language, ship the sanctioned capability or
 its recorded posture:
 
 1. CENSUS: derive the class's per-language row/bullet list from the
