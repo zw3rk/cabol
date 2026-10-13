@@ -69,6 +69,7 @@ let test_reference_and_typed_ids () =
 let test_renamed_names_and_boolean_operators () =
   let source = read_fixture ()
       |> fun s -> replace_once s "transitionLogic" "policy"
+      |> fun s -> replace_once s "transitionLogic" "policy"
       |> fun s -> replace_once s "transition:MidnightV1" "toggle:MidnightV1"
       |> fun s -> replace_once s "`transition;transition" "`toggle;toggle"
       |> fun s -> replace_once s "current" "oldState"
