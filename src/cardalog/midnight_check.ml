@@ -19,7 +19,7 @@ let refuse span code message = raise (Refusal (diagnostic span code message))
 
 let fallback_span filename =
   let position : Syntax.position = { filename; line = 1; column = 1 } in
-  { Syntax.start_pos = position; end_pos = position }
+  ({ start_pos = position; end_pos = position } : Syntax.span)
 
 let node (term : Syntax.term Syntax.located) = term.Syntax.node
 
