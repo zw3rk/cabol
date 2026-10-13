@@ -28,7 +28,9 @@ try {
       const state = () => ledger(context.currentQueryContext.state).accepting;
       assert.equal(state(), row.initial);
       const reject = row.kind === 'not-and' ? (!row.initial && proposed)
-        : row.kind === 'or' ? (row.initial || proposed) : (row.initial === proposed);
+        : row.kind === 'or' ? (row.initial || proposed)
+        : row.kind === 'literal-false' ? !row.initial
+        : row.kind === 'literal-true' ? row.initial : (row.initial === proposed);
       if (reject) {
         assert.throws(() => contract.circuits.transition(context, proposed), /STATE IS UNCHANGED/);
         assert.equal(state(), row.initial, 'rejected Boolean guard preserves state');
@@ -41,6 +43,6 @@ try {
       outcomes.push({ name: row.name, initial: row.initial, proposed, accepted: !reject, after: state() });
     }
   }
-  assert.equal(outcomes.length, 16);
+  assert.equal(outcomes.length, 24);
   console.log(JSON.stringify({ outcomes, proofVerified: 'not-requested' }));
 } finally { fs.rmSync(temporary, { recursive: true, force: true }); }

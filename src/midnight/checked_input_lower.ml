@@ -17,21 +17,26 @@ let lower checked =
     map_of=None;occurs=None;value=Option.map (fun b -> Cabol_common.Ast.OpBool b) d.initial_value;
     loc=loc d.span } in
   let pair op (a_source,a_compact) (b_source,b_compact) =
-    (* The legacy unary parser consumes a leading ! before looking for a
-       binary operator. Parenthesize each operand so it cannot swallow the
-       other operand; this preserves the checked expression tree. *)
-    ("(("^a_source^") "^op^" ("^b_source^"))",
-     "(("^a_compact^") "^op^" ("^b_compact^"))") in
+    (* Nonliteral operands are protected from the legacy greedy unary parser
+       below. Its literal recognizer requires bare true/false tokens. *)
+    ("("^a_source^" "^op^" "^b_source^")",
+     "("^a_compact^" "^op^" "^b_compact^")") in
   let rec render = function
     | Boolean_literal (b,_) -> let s=string_of_bool b in s,s
     | Reference (id,_) -> let d=declaration id in d.name,compact_name d.name
-    | Equal (a,b,_) -> pair "==" (render a) (render b)
-    | And (a,b,_) -> pair "&&" (render a) (render b)
+    | Equal (a,b,_) -> pair "==" (operand a) (operand b)
+    | And (a,b,_) -> pair "&&" (operand a) (operand b)
     | Not (a,_) -> let source,compact=render a in "!("^source^")","!("^compact^")"
     | Or (a,b,span) ->
         (* Executor admission currently supports AND/NOT but not OR. Boolean
            expressions have no effects, so De Morgan preserves this value. *)
-        render (Not (And (Not(a,span),Not(b,span),span),span)) in
+        render (Not (And (Not(a,span),Not(b,span),span),span))
+  and operand e =
+    let source, compact = render e in
+    match e with
+    | Boolean_literal _ -> source, compact
+    | _ -> "("^source^")", "("^compact^")"
+  in
   let expr e = let source,compact=render e in M.expression source compact in
   let reject code message span = M.Reject {code;reason=Some message;loc=loc span} in
   let rec body = function

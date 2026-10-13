@@ -42,6 +42,10 @@ let test_boundary _ =
   (* The equality guard is policy, not admission: a general public Boolean
      write without this policy remains a legal checked contract. *)
   ignore(prepare(with_body[write;C.Return_unit span]));
+  List.iter (fun literal ->
+    ignore (prepare (with_body [C.Require {
+      condition=C.Equal(current,C.Boolean_literal(literal,span),span);
+      code="LITERAL-GUARD";message="literal guard";span};write;C.Return_unit span]))) [false;true];
   let reject=C.Reject{code="BOOL-UNCHANGED";message="STATE IS UNCHANGED";span} in
   ignore(prepare(with_body[C.If{condition=equal;then_body=[reject];
     else_body=[write;C.Return_unit span];span}]));

@@ -38,6 +38,8 @@ let () =
   let variants=[
     "not-and",replace "IF ACCEPTING EQUAL PROPOSED" "IF NOT ACCEPTING AND PROPOSED" source;
     "or",replace "IF ACCEPTING EQUAL PROPOSED" "IF ACCEPTING OR PROPOSED" source;
+    "literal-false",replace "IF ACCEPTING EQUAL PROPOSED" "IF ACCEPTING EQUAL FALSE" source;
+    "literal-true",replace "IF ACCEPTING EQUAL PROPOSED" "IF ACCEPTING EQUAL TRUE" source;
     "reject-first",alternate_body(guarded_body ~reject_first:true);
     "reject-last",alternate_body(guarded_body ~reject_first:false)] in
   let rows=List.concat_map(fun (kind,variant)->List.map(fun initial->
