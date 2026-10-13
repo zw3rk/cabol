@@ -261,7 +261,7 @@ let test_parse_positive _ =
       | [ validator ] -> (
           (* The purpose line fixed the purpose and the context name. *)
           match validator.Ast.purpose with
-          | Ast.Rewarding -> (
+          | Some Ast.Rewarding -> (
               match validator.Ast.context with
               | Some ctx -> assert_equal ~printer:(fun s -> s) "Ctx" ctx.spelling
               | None -> assert_failure "expected the REWARDING CONTEXT name")
@@ -537,7 +537,7 @@ let test_parse_diagnostics _ =
       | Ok program -> (
           match program.validators with
           | [ validator ] ->
-              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") expected
+              assert_equal ~msg:(purpose ^ " CONTEXT: purpose") (Some expected)
                 validator.Ast.purpose;
               assert_equal ~msg:(purpose ^ " CONTEXT: context") "Ctx"
                 (match validator.Ast.context with
@@ -601,7 +601,10 @@ let test_check_diagnostics _ =
 
 (* The route's fail-closed refusals: a claimed REWARDING CONTEXT validator
    whose body is not the sanctioned shape gets a located ABAS-XR-CORE
-   diagnostic naming the shape (never a silent accept). *)
+   diagnostic naming the shape (never a silent accept). EP-ADABASIC M1: a
+   spending-style datum decode is a purpose-specific read under the wrong
+   named purpose, so the checker refuses it (ABAS-E2312) before the route
+   runs. That pin flipped on purpose. *)
 let test_route_refusals_located _ =
   (* A spending-style datum decode under the rewarding line. *)
   let datum_src =
@@ -613,7 +616,7 @@ let test_route_refusals_located _ =
         "    END WITH"; "END VALIDATOR"; "END CONTRACT"; "" ]
   in
   assert_code_and_position ~label:"datum decode under rewarding"
-    ~code:"ABAS-XR-CORE" ~line:6 ~column:1
+    ~code:"ABAS-E2312" ~line:8 ~column:10
     (compile_error ~label:"datum decode" datum_src);
   (* A body without any payload decode. *)
   let plain_src =
@@ -700,7 +703,7 @@ let test_format_round_trip _ =
           match reparsed.validators with
           | [ validator ] -> (
               match validator.Ast.purpose with
-              | Ast.Rewarding -> (
+              | Some Ast.Rewarding -> (
                   match validator.Ast.context with
                   | Some ctx ->
                       assert_equal ~printer:(fun s -> s) "Ctx" ctx.spelling

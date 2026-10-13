@@ -11747,7 +11747,7 @@ LINKAGE SECTION.
    02 TX-INFO USAGE DATA TAG 0.
       03 FILLER USAGE DATA.
    02 REDEEMER USAGE DATA.
-   02 SPENDING-INFO USAGE DATA TAG 1.
+   02 SPENDING-INFO USAGE DATA TAG SPENDING.
       03 SPENDING-REF USAGE DATA TAG 0.
          04 TX-ID PIC X(32) USAGE BYTE-STRING.
          04 TX-INDEX USAGE INTEGER.
@@ -12598,6 +12598,7 @@ let sp_fee_lock_source =
   {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. SP-FEE-LOCK.
+SCRIPT-PURPOSE. SPENDING.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
 COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -12624,7 +12625,8 @@ LINKAGE SECTION.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
    02 REDEEMER          USAGE DATA.
-   02 SPENDING-INFO     USAGE DATA TAG 1.
+   02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+      03 FILLER         USAGE DATA.
       03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
          04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
 PROCEDURE DIVISION USING SCRIPT-CONTEXT.
@@ -12644,6 +12646,7 @@ let sp_two_param_source =
   {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. SP-TWO-PARAM.
+SCRIPT-PURPOSE. SPENDING.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
 COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -12671,7 +12674,8 @@ LINKAGE SECTION.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
    02 REDEEMER          USAGE DATA.
-   02 SPENDING-INFO     USAGE DATA TAG 1.
+   02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+      03 FILLER         USAGE DATA.
       03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
          04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
 PROCEDURE DIVISION USING SCRIPT-CONTEXT.
@@ -12696,6 +12700,7 @@ let sp_constr_param_source =
   {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. SP-CONSTR-PARAM.
+SCRIPT-PURPOSE. SPENDING.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
 COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -12722,7 +12727,8 @@ LINKAGE SECTION.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
    02 REDEEMER          USAGE DATA.
-   02 SPENDING-INFO     USAGE DATA TAG 1.
+   02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+      03 FILLER         USAGE DATA.
       03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
          04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
 PROCEDURE DIVISION USING SCRIPT-CONTEXT.
@@ -13051,6 +13057,39 @@ let test_sp_program_without_section_has_no_params_stamp _ =
         None
         arts.Cabol_backend.Backend_artifacts.script_params_info
   | _ -> assert_failure "plain compile should succeed"
+
+(* (i) The migrated samples pass the validator that [cabol compile]
+   runs ([Validator.validate_program], src/cabol.ml): the SCRIPT-PURPOSE
+   paragraph, TAG SPENDING and one item per spending script-info field
+   leave no PURP error. [sp_compile] above skips that step. *)
+let test_sp_samples_pass_purpose_validation _ =
+  List.iter
+    (fun (label, source) ->
+      match Parse.parse_string ~filename:(label ^ ".cabol") source with
+      | Error err ->
+          assert_failure (label ^ ": parse: " ^ Parse.format_error err)
+      | Ok ast ->
+          let codes =
+            match Cabol_validation.Validator.validate_program ast with
+            | Cabol_validation.Validator.Valid -> []
+            | Cabol_validation.Validator.Invalid issues ->
+                List.filter_map
+                  (fun (e : Cabol_validation.Validator.validation_error) ->
+                    if e.severity = Cabol_validation.Validator.Error then
+                      Some e.code
+                    else None)
+                  issues
+          in
+          let purp =
+            List.filter
+              (fun c -> String.length c >= 4 && String.sub c 0 4 = "PURP")
+              codes
+          in
+          assert_equal ~msg:(label ^ ": no PURP error")
+            ~printer:(String.concat ",") [] purp)
+    [ ("sp-fee-lock", sp_fee_lock_source);
+      ("sp-two-param", sp_two_param_source);
+      ("sp-constr-param", sp_constr_param_source) ]
 
 (* ------------------------------------------------------------------ *)
 (*  R4-P1 fix round — review finding 1: the SCRIPT-PARAMETERS carrier  *)
@@ -14106,6 +14145,8 @@ let suite =
       test_sp_no_sidecar_is_audit_form;
     "SP program without the section has no params stamp" >::
       test_sp_program_without_section_has_no_params_stamp;
+    "SP migrated samples pass the purpose validation" >::
+      test_sp_samples_pass_purpose_validation;
     "SP per-parse isolation: params program does not contaminate a \
      later param-free compile" >::
       test_sp_batch_isolation_params_then_plain;

@@ -123,7 +123,7 @@ let check_envelope (contract : Core.contract) :
     match contract.Core.validators with
     | [ (only : Core.validator) ] when canonical_name expected_name only.name
       ->
-        if only.purpose <> Core.Spending then
+        if only.purpose <> Some Core.Spending then
           error_at only.Core.span envelope_error
             "FC06 validators must have SPENDING purpose"
         else Ok (kind, only)

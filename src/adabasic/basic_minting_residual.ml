@@ -867,7 +867,7 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
    legs is refused located — never a silent accept. *)
 let try_compile ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
-  if validator.Core.purpose <> Core.Minting || validator.Core.context = None
+  if validator.Core.purpose <> Some Core.Minting || validator.Core.context = None
   then Not_applicable
   else
     (* FUNCTION-mediated operands resolve after the shared unfold. *)

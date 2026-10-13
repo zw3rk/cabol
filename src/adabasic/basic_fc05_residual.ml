@@ -185,7 +185,7 @@ let check_canonical_envelope (contract : Core.contract) =
         in
         match contract.validators with
         | [ only ] when canonical_name expected only.name -> (
-            if only.purpose <> Core.Spending then
+            if only.purpose <> Some Core.Spending then
               error_at only.span unsupported_validator
                 "FC05 validators must have SPENDING purpose"
             else Ok ())
@@ -206,8 +206,8 @@ let check_canonical_envelope (contract : Core.contract) =
     | [ claim; cancel ]
       when canonical_name "Claim" claim.name
            && canonical_name "Cancel" cancel.name
-           && claim.purpose = Core.Spending
-           && cancel.purpose = Core.Spending ->
+           && claim.purpose = Some Core.Spending
+           && cancel.purpose = Some Core.Spending ->
         Ok ()
     | claim :: _ when not (canonical_name "Claim" claim.name) ->
         error_at claim.span canonical_envelope
@@ -215,10 +215,10 @@ let check_canonical_envelope (contract : Core.contract) =
     | _ :: cancel :: _ when not (canonical_name "Cancel" cancel.name) ->
         error_at cancel.span canonical_envelope
           "FC05 validators must be ordered Claim then Cancel"
-    | [ claim; _ ] when claim.purpose <> Core.Spending ->
+    | [ claim; _ ] when claim.purpose <> Some Core.Spending ->
         error_at claim.span unsupported_validator
           "FC05 validators must have SPENDING purpose"
-    | [ _; cancel ] when cancel.purpose <> Core.Spending ->
+    | [ _; cancel ] when cancel.purpose <> Some Core.Spending ->
         error_at cancel.span unsupported_validator
           "FC05 validators must have SPENDING purpose"
     | _ ->
@@ -234,7 +234,7 @@ let find_validator kind (contract : Core.contract) =
   | None ->
       error_at contract.span unsupported_validator
         (Printf.sprintf "FC05 source has no %s validator" requested)
-  | Some validator when validator.purpose <> Core.Spending ->
+  | Some validator when validator.purpose <> Some Core.Spending ->
       error_at validator.span unsupported_validator
         "FC05 validators must have SPENDING purpose"
   | Some validator -> Ok validator
@@ -551,7 +551,10 @@ let policy_identity plan =
     (Digest.string
        (String.concat "|"
           ([ "fc05-s2b"; plan.filename; plan.source; plan.contract.name;
-             Core.purpose_name plan.selected.purpose; plan.selected.name ]
+             (match plan.selected.purpose with
+             | Some purpose -> Core.purpose_name purpose
+             | None -> "NONE");
+             plan.selected.name ]
            @ selected_parameters @ checked_sites @ configured)))
 
 let artifact_evidence compiled =

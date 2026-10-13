@@ -112,6 +112,7 @@
        AUTHOR. "W5-CU-0167-CABOL".
        DATE-WRITTEN. "2026-09-29".
       *
+       SCRIPT-PURPOSE. VOTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -159,7 +160,7 @@
       * the source's `_ -> perror` (95). The Voter payload is
       * ignored by the source (`PVotingScript _`, 93) and is
       * carried opaque.
-          02 VOTING-INFO       USAGE DATA TAG 4.
+          02 VOTING-INFO       USAGE DATA TAG VOTING.
              03 FILLER         USAGE DATA. *> voter (ignored)
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

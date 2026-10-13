@@ -496,9 +496,10 @@ END CONTRACT
   assert_final_lower ~label:"mixed CONTEXT" ~filename:"mixed.abas" src
 
 let test_malformed_context_owned_lowering _ =
-  (* CONTEXT residual failure must be final with Lowering origin — not a
-     Parser-origin parse-check fallthrough (the generic ABAS-CHECK envelope
-     was retired by MENV; codes are precise on every route). *)
+  (* EP-ADABASIC M2 flips this pin on purpose: a trivial SPENDING
+     CONTEXT body (lone ACCEPT) now compiles through the general
+     lowering (WO-EP-ADABASIC M2: trivial programs compile) — a
+     purpose-guarded accept, not a CTX-CORE refusal. *)
   let src =
     {|CONTRACT BadCtx
 TARGET Cardano.PlutusV3
@@ -510,18 +511,16 @@ END CONTRACT
 |}
   in
   let out = compile_cli ~filename:"bad-ctx.abas" src in
-  assert_bool "malformed CONTEXT: no artifacts" (out.Compile.artifacts = None);
-  match out.diagnostics with
-  | [] -> assert_failure "malformed CONTEXT: expected diagnostic"
-  | d :: rest ->
-      assert_equal ~msg:"malformed CONTEXT: only one diagnostic" [] rest;
-      assert_equal ~msg:"malformed CONTEXT: outer ABAS-LOWER" lower_diag_code
-        d.code;
-      assert_equal ~msg:"malformed CONTEXT: origin lowering"
-        Diagnostic.Lowering d.origin;
-      assert_bool "malformed CONTEXT: retains CTX core detail"
-        (includes d.message "ABAS-CTX-CORE");
-      assert_bool "malformed CONTEXT: has primary" (Option.is_some d.primary)
+  match out.Compile.artifacts with
+  | None ->
+      assert_failure "trivial CONTEXT now compiles: expected artifacts"
+  | Some arts ->
+      assert_bool "trivial CONTEXT accepts spending"
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data arts (spending_ctx ())));
+      assert_bool "trivial CONTEXT rejects minting"
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data arts (minting_ctx ())))
 
 (* —— Shared product examples: body-owned policies (WO step 7) ——
    Paths come only from dune %{dep:...} env or the baked %{dep} string
@@ -655,13 +654,15 @@ let test_shared_product_layout _ =
     [ ("legacy shared_paid_to", legacy_shared_paid_to_path ());
       ("legacy shared_signer_count", legacy_shared_signer_count_path ()) ]
 
-let test_always_accept_purpose_gate _ =
+(* EP-ADABASIC M1: always_accept migrated to the R1 form — it accepts
+   in any role. This pin flipped on purpose. *)
+let test_always_accept_accepts_any_role _ =
   let arts = compile_example_path (always_accept_path ()) in
   assert_bool "always-accept accepts Spending"
     (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts (spending_ctx ())));
-  assert_bool "always-accept rejects Minting"
-    (Eval_reference.is_failure
+  assert_bool "always-accept accepts Minting (R1: no purpose, no context)"
+    (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts (minting_ctx ())))
 
 let test_shared_signer_enforces_literal _ =
@@ -751,12 +752,12 @@ let suite =
          "zero-validator ownership is final" >:: test_zero_validator_final;
          "multi-validator ownership is final" >:: test_multi_validator_final;
          "mixed-CONTEXT ownership is final" >:: test_mixed_context_final;
-         "malformed CONTEXT is owned lowering"
+         "trivial CONTEXT compiles (general lowering)"
          >:: test_malformed_context_owned_lowering;
          "shared product layout is source-truthful"
          >:: test_shared_product_layout;
-         "always_accept purpose-gates"
-         >:: test_always_accept_purpose_gate;
+         "always_accept accepts in any role (R1)"
+         >:: test_always_accept_accepts_any_role;
          "shared_signer enforces teaching keyhash"
          >:: test_shared_signer_enforces_literal;
          "shared_signer MAX 8 bounds live signatory walk"

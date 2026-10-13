@@ -171,7 +171,7 @@ let exact_validator (contract : Core.contract) =
     match contract.validators with
     | [validator]
       when String.equal (key validator.name) "authorize" ->
-        if validator.purpose <> Core.Spending then
+        if validator.purpose <> Some Core.Spending then
           error_at validator.span unsupported_validator
             "FC03 Authorize validator must have SPENDING purpose"
         else Ok validator
@@ -412,7 +412,10 @@ let policy_identity plan =
     (Digest.string
        (String.concat "|"
           (["fc03-s4"; plan.filename; plan.source; plan.contract.name;
-            Core.purpose_name plan.validator.purpose; plan.validator.name;
+            (match plan.validator.purpose with
+            | Some purpose -> Core.purpose_name purpose
+            | None -> "NONE");
+            plan.validator.name;
             "threshold=2"; "max-signatories=8"]
            @ parameters @ sites
            @ ["SignerA=" ^ digest plan.policy.signer_a;

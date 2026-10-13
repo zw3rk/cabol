@@ -118,6 +118,7 @@
       * TAG 1 boundary (LD-C3), the locked spelling of the
       * source's own expect-based decode.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -191,7 +192,7 @@
              10 SECOND-INTEGER USAGE INTEGER.
       *
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          05 SPENDING-INFO     USAGE DATA TAG 1.
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
              10 SPENDING-REF   USAGE DATA TAG 0.
                 15 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 15 TX-INDEX    USAGE INTEGER.

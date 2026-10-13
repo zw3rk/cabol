@@ -311,9 +311,9 @@ let check_error ~filename src =
 
 let test_parse_positive _ =
   let cases =
-    [ (cert_source "CERT_AT_INDEX(At)", Ast.Certifying);
-      (vote_source "VOTER_IS_COMMITTEE()", Ast.Voting);
-      (propose_source "PROPOSAL_DEPOSIT_AT_LEAST(Bound)", Ast.Proposing) ]
+    [ (cert_source "CERT_AT_INDEX(At)", Some Ast.Certifying);
+      (vote_source "VOTER_IS_COMMITTEE()", Some Ast.Voting);
+      (propose_source "PROPOSAL_DEPOSIT_AT_LEAST(Bound)", Some Ast.Proposing) ]
   in
   List.iter
     (fun (src, expected_purpose) ->
@@ -771,7 +771,9 @@ let test_function_name_collision _ =
 (* The route's fail-closed refusals: a governance CONTEXT body that does
    not decode WITH PAYLOAD AS <record> over that purpose's own legs gets a
    located ABAS-XA-CORE diagnostic naming the shape (never a silent
-   accept). *)
+   accept). EP-ADABASIC M1: a mixed family is a purpose-specific read under
+   the wrong named purpose, so the checker refuses it (ABAS-E2312) before
+   the route runs. That pin flipped on purpose. *)
 let test_route_refusals_located _ =
   (* A mixed family (a voting leg in a certifying body) refuses. *)
   let mixed_src =
@@ -779,8 +781,8 @@ let test_route_refusals_located _ =
       ~fields:[ "At AS Integer"; "Who AS Credential" ]
       [ "CERT_AT_INDEX(At)"; "VOTER_IS_COMMITTEE()" ]
   in
-  assert_code_and_position ~label:"mixed family" ~code:"ABAS-XA-CORE"
-    ~line:7 ~column:1
+  assert_code_and_position ~label:"mixed family" ~code:"ABAS-E2312"
+    ~line:11 ~column:17
     (compile_error ~label:"mixed family" mixed_src);
   (* A payload body with no legs at all (ACCEPT-only) refuses the same
      way. *)
@@ -805,9 +807,10 @@ let test_route_refusals_located _ =
     (compile_error ~label:"non-payload body" non_payload_src)
 
 (* The governance-context datum gate (the lane MA posture extended): a
-   datum-module DIM under a CERTIFYING CONTEXT line keeps the located
-   ABAS-E2279 refusal — the sanctioned datum form is SPENDING-only (datum
-   is a spending concept). *)
+   datum-module DIM under a CERTIFYING CONTEXT line is refused — the
+   sanctioned datum form is SPENDING-only (datum is a spending concept).
+   EP-ADABASIC M1: the refusal moved from the ABAS-E2279 shape gate to the
+   ABAS-E2312 purpose table. This pin flipped on purpose. *)
 let test_datum_dim_refused_under_governance _ =
   let dim_src =
     String.concat "\n"
@@ -821,11 +824,11 @@ let test_datum_dim_refused_under_governance _ =
   let (diagnostic, text) =
     compile_error ~label:"DIM under certifying" dim_src in
   assert_bool
-    ("DIM under certifying names ABAS-E2279: " ^ text)
-    (contains ~needle:"ABAS-E2279" text);
+    ("DIM under certifying names ABAS-E2312: " ^ text)
+    (contains ~needle:"ABAS-E2312" text);
   assert_bool
     ("DIM under certifying names the SPENDING-only sanctioned form: " ^ text)
-    (contains ~needle:"SPENDING validator" text);
+    (contains ~needle:"SPENDING purpose" text);
   match diagnostic.Diagnostic.primary with
   | None ->
       assert_failure "DIM under certifying: expected a located diagnostic"
@@ -916,7 +919,7 @@ let test_format_round_trip _ =
       | Ok reparsed -> (
           match reparsed.validators with
           | [ validator ] -> (
-              if validator.Ast.purpose <> Ast.Certifying then
+              if validator.Ast.purpose <> Some Ast.Certifying then
                 assert_failure "reparse lost the Certifying purpose"
               else
                 match validator.Ast.context with

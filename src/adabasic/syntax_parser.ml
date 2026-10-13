@@ -116,7 +116,7 @@ let parse_declaration (tokens : Syntax.token list) =
        | Ok name, Ok type_name ->
            Ok
              (Declaration
-                { node = Dim (name, type_name);
+                { leading = []; trailing = None; node = Dim (name, type_name);
                   span = span_of_tokens dim type_token }))
   (* Route landing 2026-10-03 lane QR-A: [DIM name AS Type = expr] — the
      locked fixture's typed local with an initializer. The initializer keeps
@@ -134,7 +134,7 @@ let parse_declaration (tokens : Syntax.token list) =
        | Ok name, Ok type_name, Ok value ->
            Ok
              (Declaration
-                { node = Dim_init (name, type_name, value);
+                { leading = []; trailing = None; node = Dim_init (name, type_name, value);
                   span = span_of_expr dim value }))
   | let_token :: name :: equal :: rhs when
       is_keyword Syntax.Let let_token
@@ -146,7 +146,7 @@ let parse_declaration (tokens : Syntax.token list) =
        | Ok name, Ok value ->
            Ok
              (Declaration
-                { node = Let (name, value);
+                { leading = []; trailing = None; node = Let (name, value);
                   span = span_of_expr let_token value }))
   | const_token :: name :: as_token :: type_token :: equal :: rhs when
       is_keyword Syntax.Const const_token
@@ -160,7 +160,7 @@ let parse_declaration (tokens : Syntax.token list) =
        | Ok name, Ok type_name, Ok value ->
            Ok
              (Declaration
-                { node = Typed_const (name, type_name, value);
+                { leading = []; trailing = None; node = Typed_const (name, type_name, value);
                   span = span_of_expr const_token value }))
   | const_token :: name :: equal :: rhs when
       is_keyword Syntax.Const const_token
@@ -172,7 +172,7 @@ let parse_declaration (tokens : Syntax.token list) =
        | Ok name, Ok value ->
            Ok
              (Declaration
-                { node = Const (name, value);
+                { leading = []; trailing = None; node = Const (name, value);
                   span = span_of_expr const_token value }))
   | const_token :: _ when is_keyword Syntax.Const const_token ->
       error_at const_token.span malformed
@@ -189,7 +189,7 @@ let parse_assignment (tokens : Syntax.token list) =
       | Ok name, Ok value ->
           Ok
             (Statement
-               { node = Assign (name, value);
+               { leading = []; trailing = None; node = Assign (name, value);
                  span = span_of_expr name_token value }))
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
@@ -221,7 +221,7 @@ let parse_compute (tokens : Syntax.token list) =
        | Ok name, Ok type_name, Ok value ->
            Ok
              (Statement
-                { node = Compute (name, type_name, value);
+                { leading = []; trailing = None; node = Compute (name, type_name, value);
                   span = span_of_expr compute value }))
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
@@ -249,7 +249,7 @@ let parse_sum (tokens : Syntax.token list) =
                       | Ok expression ->
                           Ok
                             (Statement
-                               { node = Sum_into (expression, accumulator);
+                               { leading = []; trailing = None; node = Sum_into (expression, accumulator);
                                  span =
                                    { start = sum_token.span.start;
                                      stop = accumulator_token.span.stop } })))
@@ -290,7 +290,7 @@ let parse_require (tokens : Syntax.token list) =
            in
            Ok
              (Statement
-                { node = Require value;
+                { leading = []; trailing = None; node = Require value;
                   span = span_of_expr require value }))
   | require :: expression when is_keyword Syntax.Require require ->
       (match Expression_parser.parse_full_expression
@@ -299,7 +299,7 @@ let parse_require (tokens : Syntax.token list) =
        | Ok value ->
            Ok
              (Statement
-                { node = Require value;
+                { leading = []; trailing = None; node = Require value;
                   span = span_of_expr require value }))
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
@@ -309,12 +309,12 @@ let parse_reject (tokens : Syntax.token list) =
     when is_keyword Syntax.Reject reject ->
       Ok
         (Statement
-           { node = Reject message;
+           { leading = []; trailing = None; node = Reject message;
              span = { start = reject.span.start; stop = span.stop } })
   | [ reject ] when is_keyword Syntax.Reject reject ->
       Ok
         (Statement
-           { node = Reject "reject";
+           { leading = []; trailing = None; node = Reject "reject";
              span = reject.span })
   | reject :: _ when is_keyword Syntax.Reject reject ->
       error_at reject.span malformed "REJECT requires one string message"
@@ -323,7 +323,7 @@ let parse_reject (tokens : Syntax.token list) =
 let parse_accept (tokens : Syntax.token list) =
   match tokens with
   | [ accept ] when is_keyword Syntax.Accept accept ->
-      Ok (Statement { node = Accept; span = accept.span })
+      Ok (Statement { leading = []; trailing = None; node = Accept; span = accept.span })
   | _ -> Error { code = ""; message = ""; span = first_token_span tokens }
 
 let parse_if_then_statement (tokens : Syntax.token list) =
@@ -695,7 +695,7 @@ and parse_if lines index : (statement * int, error) result =
                  | None -> if_token
                in
                Ok
-                 (({ node = If (condition, then_block, else_block);
+                 (({ leading = []; trailing = None; node = If (condition, then_block, else_block);
                      span = span_of_tokens if_token end_token } : statement),
                   end_index + 1))
   | Ok (if_token, condition, _, _) ->
@@ -746,7 +746,7 @@ and parse_if lines index : (statement * int, error) result =
                              | None -> if_token
                            in
                            Ok
-                             (({ node = If (condition, then_block, else_block);
+                             (({ leading = []; trailing = None; node = If (condition, then_block, else_block);
                                 span = span_of_tokens if_token end_token } :
                                statement),
                                 end_index + 1))))
@@ -829,7 +829,7 @@ and parse_case_arms lines index select_token scrutinee reversed_cases :
                    in
                    let cases = List.rev reversed_cases in
                    Ok
-                     ({ node = Select (scrutinee, cases, Some else_arm);
+                     ({ leading = []; trailing = None; node = Select (scrutinee, cases, Some else_arm);
                         span = span_of_tokens select_token end_token },
                       end_index + 1)))
     else if is_end_select tokens then
@@ -843,7 +843,7 @@ and parse_case_arms lines index select_token scrutinee reversed_cases :
           | None -> select_token
         in
         Ok
-          ({ node = Select (scrutinee, List.rev reversed_cases, None);
+          ({ leading = []; trailing = None; node = Select (scrutinee, List.rev reversed_cases, None);
              span = span_of_tokens select_token end_token },
             index + 1)
     else if is_case tokens then
@@ -1022,7 +1022,7 @@ and parse_with lines index : (statement * int, error) result =
                                    | None -> with_token
                                  in
                                  Ok
-                                   ( ({ node = With_as (path, type_name, body);
+                                   ( ({ leading = []; trailing = None; node = With_as (path, type_name, body);
                                         span =
                                           span_of_tokens with_token end_token }
                                      : statement),
@@ -1077,7 +1077,7 @@ and parse_match_arms lines index match_token path reversed_arms default_arm :
                | None -> match_token
              in
              Ok
-               (({ node = Match_as (path, List.rev reversed_arms, default_arm);
+               (({ leading = []; trailing = None; node = Match_as (path, List.rev reversed_arms, default_arm);
                    span = span_of_tokens match_token end_token }
                  : statement),
                 index + 1))
@@ -1204,10 +1204,14 @@ let purpose_of_token (token : Syntax.token) : (Syntax_ast.purpose, error) result
       | "REWARDING" -> Ok Syntax_ast.Rewarding
       | "VOTING" -> Ok Syntax_ast.Voting
       | "PROPOSING" -> Ok Syntax_ast.Proposing
+      (* EP-ADABASIC M1: `VALIDATOR V ANY` is the header spelling of the
+         R2 purpose (the purpose line `ANY CONTEXT <name>` is the
+         primary form). *)
+      | "ANY" -> Ok Syntax_ast.Any
       | _ -> Ok (Syntax_ast.Unsupported_purpose identifier))
  | _ ->
      error_at token.span malformed
-       "expected a validator purpose (SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, or PROPOSING)"
+       "expected a validator purpose (SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING, or ANY)"
 
 let parse_parameter_line (line : Syntax.logical_line) :
     (Syntax_ast.parameter, error) result =
@@ -1317,6 +1321,8 @@ let validator_purpose_word (token : Syntax.token) :
        | "REWARDING" -> Some Syntax_ast.Rewarding
        | "VOTING" -> Some Syntax_ast.Voting
        | "PROPOSING" -> Some Syntax_ast.Proposing
+       (* EP-ADABASIC M1: the R2 purpose line. *)
+       | "ANY" -> Some Syntax_ast.Any
        | _ -> None)
   | _ -> None
 
@@ -1343,7 +1349,8 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
                   "the validator purpose line requires a context name \
                    (SPENDING CONTEXT <name>, MINTING CONTEXT <name>, \
                    CERTIFYING CONTEXT <name>, REWARDING CONTEXT <name>, \
-                   VOTING CONTEXT <name>, or PROPOSING CONTEXT <name>)")
+                   VOTING CONTEXT <name>, PROPOSING CONTEXT <name>, or ANY \
+                   CONTEXT <name>)")
          | Some name -> Some (Ok (purpose, name))))
   | purpose_token :: _ when
       (match validator_purpose_word purpose_token with
@@ -1353,7 +1360,8 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
         (error_at purpose_token.span malformed
            "the validator purpose line requires exactly SPENDING CONTEXT <name>, \
             MINTING CONTEXT <name>, CERTIFYING CONTEXT <name>, REWARDING CONTEXT \
-            <name>, VOTING CONTEXT <name>, or PROPOSING CONTEXT <name>")
+            <name>, VOTING CONTEXT <name>, PROPOSING CONTEXT <name>, or ANY \
+            CONTEXT <name>")
   | _ -> None
 
 (* Shared tail of both validator header forms: find END VALIDATOR, split the
@@ -1361,7 +1369,7 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
    versus parameter laws. [context] is the already-fixed context (the
    SPENDING CONTEXT line) or None for the pre-lock header form. *)
 let finish_canonical_validator lines validator_token name purpose context
-    parameters body_start =
+    parameters body_start locked_header =
   let filename = filename_of_lines (Array.to_list lines) in
   let rec find_end cursor =
     if cursor >= Array.length lines then None
@@ -1447,6 +1455,7 @@ let finish_canonical_validator lines validator_token name purpose context
                                        items;
                                        span =
                                          span_of_tokens validator_token end_token;
+                                       locked_header;
                                      },
                                      end_index + 1 ))))))
 
@@ -1477,41 +1486,40 @@ let parse_canonical_validator lines index =
           (match parameters (index + 1) [] with
            | Error error -> Error error
            | Ok (body_start, parameters) ->
-               finish_canonical_validator lines validator_token name purpose
-                 None parameters body_start))
+               finish_canonical_validator lines validator_token name
+                 (Some purpose) None parameters body_start false))
  (* Route landing 2026-10-03 lane QR-A: the locked fixture's two-token header
      — `VALIDATOR Claim` — takes its purpose from the following
      `SPENDING CONTEXT Ctx` line. Parameters may still follow the purpose
      line (they then hit the CONTEXT/PARAMETER mutual-exclusion law in the
-     shared tail, exactly like the pre-lock form). *)
+     shared tail, exactly like the pre-lock form).
+     EP-ADABASIC M1: when the following line is not a purpose line, the
+     two-token header is the purpose-free (R1) validator. *)
  | validator_token :: name_token :: []
    when is_keyword Syntax.Validator validator_token -> (
      match identifier_of_token name_token with
      | Error error -> Error error
      | Ok name ->
          if index + 1 >= Array.length lines then
-           error_at (eof_span filename (Array.to_list lines)) malformed
-             "VALIDATOR requires a purpose (VALIDATOR <name> <PURPOSE>, or a \
-              following SPENDING CONTEXT <name> or REWARDING CONTEXT <name> \
-              line)"
+           finish_canonical_validator lines validator_token name None None []
+             (index + 1) false
          else
            let purpose_line = lines.(index + 1) in
            (match parse_purpose_context_line purpose_line with
-            | None ->
-                error_at
-                  (first_token_span_with filename (Array.to_list lines)
-                     (line_tokens purpose_line))
-                  malformed
-                  "VALIDATOR requires a purpose (VALIDATOR <name> <PURPOSE>, \
-                   or a following SPENDING CONTEXT <name> or REWARDING CONTEXT \
-                   <name> line)"
+            | None -> (
+                match parameters (index + 1) [] with
+                | Error error -> Error error
+                | Ok (body_start, parameters) ->
+                    finish_canonical_validator lines validator_token name None
+                      None parameters body_start false)
             | Some (Error error) -> Error error
             | Some (Ok (purpose, context_name)) ->
                 (match parameters (index + 2) [] with
                  | Error error -> Error error
                  | Ok (body_start, parameters) ->
                      finish_canonical_validator lines validator_token name
-                       purpose (Some context_name) parameters body_start)))
+                       (Some purpose) (Some context_name) parameters body_start
+                       true)))
  | token :: _ ->
      error_at token.span malformed
        "VALIDATOR requires a name and purpose"
@@ -1643,7 +1651,7 @@ let parse_canonical_contract lines header_token name =
            { envelope; items = [];
              span = { start = header_token.span.start; stop = end_token.span.stop };
              target = Some target; uses; type_declarations; functions;
-             validators }
+             validators; trivia = Syntax_ast.no_trivia }
  in
  if Array.length array < 2 then
    error_at (eof_span filename (Array.to_list array)) malformed
@@ -1711,7 +1719,7 @@ let parse_lines ~filename lines =
                         span =
                           { start = envelope_token.span.start; stop = last.stop };
                         target = None; uses = []; type_declarations = [];
-                        functions = []; validators = [] }
+                        functions = []; validators = []; trivia = Syntax_ast.no_trivia }
                     in
                     (match Syntax_validation.validate program with
                      | Error error -> Error error
@@ -1739,4 +1747,9 @@ let parse_lines ~filename lines =
 let parse ~filename source =
   match Syntax.lex ~filename source with
   | Error error -> Error error
-  | Ok lines -> parse_lines ~filename lines
+  | Ok lines ->
+      (* EP-ADABASIC M5: re-attach the comments [parse_lines] drops. *)
+      let trivia = Syntax_trivia.lines_of_lexed lines in
+      (match parse_lines ~filename lines with
+      | Error error -> Error error
+      | Ok program -> Ok (Syntax_trivia.attach_program trivia program))

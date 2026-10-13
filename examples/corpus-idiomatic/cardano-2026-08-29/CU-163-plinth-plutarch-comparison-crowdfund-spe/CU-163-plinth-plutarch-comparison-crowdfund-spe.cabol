@@ -208,6 +208,7 @@
       * work order this lane ran no builds, parsers, or compilers
       * — the controller verifies.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -332,7 +333,7 @@
       *    SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
       *    ref children carry the own-input identity (the LOCK
       *    decode).
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

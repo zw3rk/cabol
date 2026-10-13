@@ -795,3 +795,111 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; EP-PASCARD lane (explicit-purpose 2026-10-12): six-purpose context
+; helpers shared by the lane's milestone tests. Not installed.
+(library
+ (name ep_test_support)
+ (wrapped false)
+ (modules ep_test_context)
+ (libraries cabol.backend cabol.kernel cabol.uplc))
+
+; EP-PASCARD M1: locked fixture compiles with real casts. Dedicated
+; stanza so the focused executable runs sequentially (host-load law).
+(test
+ (name test_ep_locked_m1)
+ (modules test_ep_locked_m1)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../test/family/locked_fc01/family_vesting_claim.pascard
+  ../../examples/family/contracts/FC01-vesting/pascard/claim.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; EP-PASCARD M1: locked compiler unit tests (dispatch, checker
+; refusals, unit drift, CPS diagnostics). Needs the workspace root for
+; the lib unit file, the locked fixture and the corpus sweep. Binds the
+; private Ep_* CMIs through the in-tree objs dir (pascard_main pattern).
+(test
+ (name test_ep_locked_units)
+ (modules test_ep_locked_units)
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.cps cabol.uplc zarith ounit2)
+ (deps
+  ../../src/pascard/lib/VestingDatumV1.pasunit
+  ../../test/family/locked_fc01/family_vesting_claim.pascard
+  ep_pascard_baseline.txt
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard
+  (glob_files ../../examples/corpus-idiomatic/*/*/*.pascard))
+ (package cabol)
+ (action
+  (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; EP-PASCARD M2: three purpose forms and expressions.
+(test
+ (name test_ep_locked_m2)
+ (modules test_ep_locked_m2)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; EP-PASCARD M3: functions, procedures and file units.
+(test
+ (name test_ep_locked_m3)
+ (modules test_ep_locked_m3)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; EP-PASCARD PAS-26 port: typed script parameters on the params line.
+(test
+ (name test_ep_locked_params)
+ (modules test_ep_locked_params)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; EP-PASCARD M4: PlutusV3 as a PasCard unit. White-box over the private
+; Ep_* CMIs (units-stanza pattern).
+(test
+ (name test_ep_locked_m4)
+ (modules test_ep_locked_m4)
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/lib/PlutusV3.pasunit)
+ (package cabol)
+ (action
+  (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

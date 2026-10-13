@@ -234,7 +234,7 @@ let signer_contract expression =
   { Basic_core.name = "HandSigner"; target = Basic_core.PlutusV3;
     type_declarations = [ Basic_core.List_declaration declaration ]; functions = [];
     validators =
-      [ { name = "V"; purpose = Basic_core.Spending;
+      [ { name = "V"; purpose = Some Basic_core.Spending;
           parameters = [ signers_binding; signer_binding ]; context = None;
           body = [ statement 0 (Basic_core.Require body_expression);
                    statement 1 Basic_core.Accept ]; span } ];

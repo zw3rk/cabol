@@ -1,0 +1,220 @@
+# Cost auto-research: plan
+
+Status: PLAN. Nothing is built and no experiment has run. The user asked for
+this plan on 2026-10-13; six planning agents and the controller (Claude
+Opus 5.5) wrote it. The decisions in "Open decisions" are the user's.
+
+Backlog entry: `DEBT-EP-PASCARD-COST` in `lode/DEBT.md`.
+
+## Goal
+
+An autonomous loop reduces execution CPU, execution memory and on-chain
+script size of compiled contracts in all five languages (CABOL, AdaBasic,
+PasCard, Karda, CardaLog). In each experiment an agent proposes one compiler
+change; a script builds, measures, runs a correctness guard, and keeps or
+discards the change. No experiment may remove a check.
+
+The loop follows the performance rule of the shared agent rules: instrument,
+measure, hypothesise, fix, measure again, validate. A code read gives a
+hypothesis, not a result.
+
+## What is measured so far
+
+Measured 2026-10-13 by a planning agent; the CPU column was repeated by the
+controller. Compilers: built from the staging branch at `32bd51f6c`.
+Evaluator: `pluc` 0.1.0, `pluc --costs-stdout FILE --arg CONTEXT`. Program:
+the locked vesting fixture `test/family/locked_fc01/family_vesting_claim.*`
+(CABOL: a copy with the purpose paragraph, `TAG SPENDING` and one item per
+script-info field). Context: spending, signed by the beneficiary, lower
+validity bound after the deadline, one signatory.
+
+| Language | UPLC text bytes | CPU | Memory | Malformed shapes rejected (of 13) |
+|---|---|---|---|---|
+| CABOL, `-O1` (default) | 50,147 | 25,030,723 | 89,504 | 11 |
+| CABOL, `-O3` | 27,746 | 19,750,723 | 56,504 | 11 |
+| AdaBasic | 74,127 | 30,938,223 | 117,689 | 10 |
+| Karda | 63,183 | 31,118,398 | 114,552 | 10 |
+| CardaLog | 95,994 | 40,776,743 | 151,170 | 10 |
+| PasCard | 177,547 | 55,800,042 | 222,339 | 13 |
+
+- **The sizes are UPLC text bytes.** The on-chain size is the flat encoding;
+  it is not measured yet.
+- **The strictness is not equal.** The 13 shapes are malformed variants of
+  the datum, the `Maybe` wrapper and the spent reference. CABOL accepts an
+  extra field in the datum and in the reference. AdaBasic, Karda and
+  CardaLog accept the three malformed reference shapes; their fixture text
+  does not constrain the reference. Only PasCard rejects all 13.
+- **CABOL by level:** `-O0` 25.78 M CPU, `-O1` 25.03 M, `-O2` 21.24 M,
+  `-O3` 19.75 M (memory 92.5 k, 89.5 k, 65.8 k, 56.5 k). The verdicts are the
+  same at every level on the probe's rows.
+- **Only CABOL has an optimization flag** (`-O LEVEL`, `--no-optimize`). The
+  other four command lines have none. The optimizer and its levels O0 to O3
+  are shared backend code (`src/cps/optimize.ml`, `src/uplc/optimize.ml`);
+  each route sets a fixed level in code. The default is O1
+  (`src/common/optimization_level.ml`). The backend raises a residual
+  artifact without a source map to O3 (`[BE-OPT-FORCE]`,
+  `src/backend/compile.ml`); the four new locked routes emit a source map and
+  so run at O1.
+- **Fixed work dominates.** With one signatory, 89% (CABOL `-O3`) to 95%
+  (PasCard) of the CPU is outside the signer loop. An always-accept program
+  (FC00) still costs 7.7 M (Karda) to 9.7 M CPU, because it checks the shape
+  of the script context.
+- **Signer loop:** each extra signatory before the beneficiary costs
+  1.4 M (CardaLog) to 3.2 M (AdaBasic) CPU. AdaBasic rejects when the
+  beneficiary is the ninth or later signatory: that is its approved list
+  bound of 8.
+- **The deleted PasCard route** gave 22.9 M CPU and 63 k memory at O3, and
+  accepted 7 of the 13 malformed shapes.
+
+To repeat one row: compile the fixture, then run `pluc --costs-stdout` with
+the context as `(con data (…))`. `pluc` wants upper-case Data constructors;
+the compilers print applied Data constants in lower case, and
+`src/backend/pluc_process.ml` rewrites them.
+
+## The setup
+
+### 1. Harness
+
+- One manifest of cases: program, language, context.
+- Core tier: the five locked fixtures and the family contracts FC00 to FC07
+  (up to 45 programs). Wide tier: corpus programs that have an accepting
+  context; these must be found by trial, because the corpus ledger records
+  the parse state only.
+- One row per case: CPU, memory, flat bytes, witness bytes, text bytes,
+  verdict, evaluator revision.
+- The harness runs on compiled scripts and `pluc` only. It needs no OCaml
+  build and takes about a minute. The cost model is deterministic, so the
+  noise threshold is zero.
+- Existing parts: `src/backend/pluc_process.ml` (cost line, flat size,
+  double-CBOR size), `scripts/bench.sh`, `scripts/bench_opt_levels.sh`,
+  `bench/baseline.txt`.
+- Gaps: CABOL has no `cost` command; each language's `cost` command uses a
+  different context; four languages have no optimization flag; contexts for
+  FC02, FC04 and FC07 are missing; the 13 malformed shapes exist only in a
+  review probe.
+- Attribution inside one script needs new instrumentation. `pluc` prints no
+  cost for a rejected run and no per-step trace. The in-tree evaluator
+  (`src/backend/eval_reference.ml`) is uncosted; a per-builtin and per-term
+  counter there gives relative attribution.
+
+### 2. Guard
+
+- A verdict matrix per program: six script purposes; accepting and rejecting
+  contexts; malformed context, transaction, datum and reference shapes; and
+  an automatic mutation of every field of an accepting context.
+- The baseline compiler and the changed compiler must give the same matrix.
+  A flip in either direction fails the experiment.
+- Negative control: the guard must flag the deleted PasCard route (compiler
+  at `287036620`, source `locked_declared_record` in
+  `test/pascard/test_qr_locked_route.ml` at that commit).
+- One shared context library replaces about 20 private copies in the tests;
+  `test/pascard/ep_test_context.ml` is the richest one today.
+- The behaviour suites still run for each accepted batch.
+- Limit: the guard cannot catch a dropped check for a shape that nobody
+  listed and that no mutation produces.
+
+### 3. Loop
+
+1. A ranked list holds hypotheses. Each has a key, a profile row and a
+   predicted gain. The script takes the first one whose key is not in the log.
+2. One experiment runs in a warm worktree slot on its own branch.
+3. A worker writes the change. It may not edit tests, the benchmark, the
+   harness or the guard.
+4. The script, not the worker, builds only the changed compiler binaries
+   (`dune build -j 1`, bounded), then measures and runs the guard.
+5. Keep: no program gets worse on any metric, and at least one language
+   improves by 0.5%. A trade-off between metrics is held for the user.
+   Otherwise discard.
+6. One log row per experiment. A reviewer reads every kept change for
+   dropped checks. A discarded change stays in the log, so nobody repeats it.
+7. Budget: about one hour per experiment. A run stops after 8 hours,
+   40 experiments, or eight experiments in a row without a keep.
+
+Defences: programs that no work order names are measured too; the keep rule
+applies per language; the script checks the hash of each measured binary; the
+optimization level is fixed per row.
+
+### 4. Pins
+
+A change in generated code breaks pins that say nothing about correctness.
+
+| Pin | Count | In an experiment |
+|---|---|---|
+| Golden UPLC files (`scripts/check_golden_uplc.sh`) | 115; 88 fail today | ignored |
+| Source-map goldens | 86 | ignored |
+| Example artifact pairs under `examples/` | 83 | ignored |
+| Corpus ledger artifact digests (`coverage.jsonl`) | 770 rows | ignored |
+| Exact sizes in envelope tests | about 20 numbers | ignored |
+| Behaviour suites, ceilings, the accepted failure record | — | must hold |
+| Locked fixture sources and their digests | 5 | never touched |
+| Blaster proof artifacts | hundreds | out of the loop |
+
+An accepted batch is re-baselined in one step (about 400 files) on the
+campaign branch. The ledger step needs a new script.
+
+## First candidates
+
+Only row 1 has a measurement behind it (CABOL). The other rows come from a
+code read and are hypotheses.
+
+| # | Change | Where | Basis |
+|---|---|---|---|
+| 1 | Run the O2 and O3 passes on the mapped routes | backend | CABOL: 21% less CPU, 37% less memory |
+| 2 | Reuse an already decoded field or list tail on the same path | new CPS pass | TxInfo is decoded 2 to 4 times in several languages |
+| 3 | Hoist a forced builtin that is used two or three times | `src/uplc/optimize.ml` | one or two machine steps per use |
+| 4 | Branch directly on the data-kind test | PasCard | about 17 tag tests on the vesting path |
+| 5 | Emit no projection that nothing reads, where the check stays | CardaLog, PasCard | 15 of 16 field heads are unused per view |
+| 6 | Fold a repeated test of one variable | CPS | AdaBasic tests the TxInfo tag twice |
+| 7 | Decode the context once for all entry clauses | CardaLog | each clause decodes again |
+| 8 | Self-application in place of the Z combinator | code generation | loops over long lists |
+| 9 | `case` / `constr`, `dropList` | backend | needs proof that the evaluator and the protocol accept them |
+
+The first three tests: a level sweep on the five fixtures (row 1; it needs an
+optimization flag or an override on the four other compilers); row 2 on
+Karda; row 3.
+
+Out of bounds unless the user rules otherwise, because they change what a
+script checks or how it fails:
+
+- a builtin fault in place of an explicit test;
+- no check of what the ledger already guarantees (context arity, TxInfo tag,
+  16 fields);
+- no check of data that the program does not read;
+- an early exit of a signatory walk, or a change of AdaBasic's limit of 8.
+
+## Order of work
+
+1. Land the explicit-purpose staging branch. It is the base.
+2. Build the harness, the guard and the shared context library; add an
+   optimization flag (or an override) to the four compilers that have none.
+   No change to generated code.
+3. Take the baseline. Run the level sweep on all five languages. Run the
+   negative control.
+4. Settle the pins (see "Open decisions"), then start the loop.
+
+## Open decisions
+
+1. **Strictness.** Does the loop freeze each language's verdicts as they are
+   today (recommended), and is "all five reject all 13 shapes" a separate
+   ruling?
+2. **Keep rule.** "Nothing gets worse" with flat bytes as the size metric, or
+   a weighted fee score?
+3. **Default level.** May the loop change the default optimization level of
+   the mapped routes? It changes what a source map refers to.
+4. **Pins.** May an experiment ignore byte pins on its own branch, with the
+   user's word for each re-baseline? Are the 88 failing golden files
+   re-baselined once, or is that gate dropped?
+5. **Scope.** The proofs stay out. Is the CABOL transform in scope? A change
+   there starts a new proof revision.
+6. **Author and budget.** `muse` or Sonnet subagents as the author; the
+   budget per run.
+
+## Not checked
+
+- Flat and CBOR sizes; cost per phase of one script.
+- Whether PasCard's stricter checks explain its cost.
+- Optimization levels other than the default for the four languages without
+  a flag.
+- The time of one incremental build and of one re-baseline.
+- Whether `pluc` and the protocol accept `case` on builtin types and
+  `dropList`.

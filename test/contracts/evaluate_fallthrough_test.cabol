@@ -20,6 +20,7 @@
       * Pre-fix behaviour: the 10 THRU 19 arm was dead, 15 fell past
       * the only live arm (0 THRU 9), and the contract ACCEPTed.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.

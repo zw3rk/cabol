@@ -33,6 +33,18 @@ val find_group :
   (identifier * loc * data_entry node list) list ->
   (identifier * loc * data_entry node list) option
 
+val script_info_desc :
+  (identifier * loc * data_entry node list) list ->
+  pieces -> data_description option
+
+val si_child_descs :
+  (identifier * loc * data_entry node list) list ->
+  pieces -> data_description list
+
+val si_tagged :
+  (identifier * loc * data_entry node list) list ->
+  pieces -> bool
+
 val explode_field_roots :
   (identifier * loc * data_entry node list) list ->
   pieces ->
