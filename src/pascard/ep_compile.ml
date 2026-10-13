@@ -130,6 +130,23 @@ let is_locked_surface (src : string) : bool =
       in
       has_locked_header || locked_or_named || r1
 
+(* A locked-shape header ([uses] and [params]) with no [plutus] token.
+   The older-surface route selector sends a source without [plutus] to
+   the canonical owner, whose refusal ("expected params") misdescribes
+   it; the locked parser reports the missing line. Only the refusal of
+   such sources moves: none compiles on the older route, which has no
+   [params] line. *)
+let is_locked_shape_missing_plutus (src : string) : bool =
+  is_locked_surface src
+  &&
+  match Ep_lex.tokenize ~file:"<dispatch>" src with
+  | Error _ -> false
+  | Ok tokens ->
+      let kinds = List.map (fun (t : Ep_lex.token) -> t.kind) tokens in
+      List.mem Ep_lex.K_uses kinds
+      && List.mem Ep_lex.K_params kinds
+      && not (List.mem Ep_lex.K_plutus kinds)
+
 (* --- Diagnostics. --- *)
 
 let diagnostic_of_lex (e : Ep_lex.error) : Diag.t =
@@ -235,13 +252,40 @@ let declared_unvalued_params (declared : string list) :
     (fun name -> { B.Backend_config.sp_name = name; sp_data = None })
     declared
 
+(* --- Sidecar values against the declared types (ruling of
+   2026-10-13). The shapes are the ones the entry decode accepts for a
+   datum field of the type: PaymentKeyHash is a byte-string Data of
+   exactly 28 bytes, Integer is an integer Data, Data is any value. --- *)
+
+let param_type_diagnostics ~path ~text
+    ~(types : Ep_check.checked_param list)
+    (bound : B.Backend_config.script_param list) : Diag.t list =
+  let expect =
+    List.map
+      (fun (cp : Ep_check.checked_param) ->
+        let shape, label =
+          match cp.cp_pty with
+          | Ep_check.P_data -> (B.Apply_params.Any_data, "")
+          | Ep_check.P_pkh ->
+              ( B.Apply_params.Bytes_data (Some 28),
+                "is declared PaymentKeyHash (28 bytes)" )
+          | Ep_check.P_int ->
+              (B.Apply_params.Integer_data, "is declared Integer")
+        in
+        { B.Apply_params.pe_name = cp.cp_name; pe_shape = shape;
+          pe_label = label })
+      types
+  in
+  B.Apply_params.check_types ~sidecar:(path, text) ~expect bound
+
 (** Bind the deployment sidecar against the declared parameter list
     BEFORE compiling, so the values ride [Backend_config.script_params]
     through the R4-P0 seam (sidecar-only values, hash-after-apply). No
     sidecar and no declared parameter leaves [config] untouched. *)
-let bind_params ?config ~(declared : string list)
+let bind_params ?config ~(types : Ep_check.checked_param list)
     ?(params_sidecar : (string * string) option) () :
     (B.Backend_config.t option, Diag.t list) result =
+  let declared = List.map (fun (p : Ep_check.checked_param) -> p.cp_name) types in
   let bound =
     match params_sidecar with
     | None when declared = [] -> Ok None
@@ -249,7 +293,10 @@ let bind_params ?config ~(declared : string list)
     | Some (path, text) -> (
         match B.Apply_params.parse_and_bind ~declared ~path ~text with
         | Error diags -> Error diags
-        | Ok params -> Ok (Some params))
+        | Ok params -> (
+            match param_type_diagnostics ~path ~text ~types params with
+            | [] -> Ok (Some params)
+            | diags -> Error diags))
   in
   match bound with
   | Error _ as e -> e
@@ -276,12 +323,10 @@ let compile_source ?config ?params_sidecar
   match parse_and_check ~filename src with
   | Error diags -> refuse diags
   | Ok checked -> (
-      let declared =
-        List.map
-          (fun (p : Ep_check.checked_param) -> p.cp_name)
-          checked.Ep_check.script_params
-      in
-      match bind_params ?config ~declared ?params_sidecar () with
+      match
+        bind_params ?config ~types:checked.Ep_check.script_params
+          ?params_sidecar ()
+      with
       | Error diags -> refuse diags
       | Ok config -> (
           match

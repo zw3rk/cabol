@@ -709,6 +709,13 @@ KRD-15: the validity endpoints are no longer "views beyond the documented
 set" (KRD-15(5)/(6) validity row closed for karda).
 ```
 
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries three entries numbered KRD-20: Checked TxInfo value views
+(lane VK, line 382); Continuation datum reads are checked
+`tx[...]` views (lane D-K, line 612); Validity upper-bound view
+and fences (lane T-K, line 683). Cite them by title or lane, not
+by number alone.
+
 ---
 
 Applied verbatim from lane M-K's REGISTER PROPOSAL (review-ACCEPTed;
@@ -766,6 +773,12 @@ require comparisons; the expressibility-gap rows KRD-15(5)/(6) as amended
 by KRD-20 are unchanged, and subtraction/addition remain unsanctioned on
 this surface (the class is "arithmetic beyond +/-" because neither ever
 existed here — a translation needing them still records the gap).
+
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries two entries numbered KRD-21: Own-script identity views
+(lane I-K, line 554); Integer arithmetic `*` `/` `/` `/` `mod`
+(lane M-K, line 733). Cite them by title or lane, not by number
+alone.
 
 ---
 
@@ -1490,3 +1503,25 @@ int-to-bytes form (KRD-12/FAM-2 open; the encode direction is recorded,
 not shipped); consume a byte result as an integer (`bytes[`concat(…)]
 >= 1` refuses); key the domain with anything but the five views
 (`bytes[`nosuch(x)]` refuses `KARD-E2801`).
+
+---
+
+explicit-purpose follow-up (2026-10-13): user ruling of 2026-10-13 (lode/language-family/explicit-purpose-2026-10-12/DECISION.md, "PasCard rulings of 2026-10-13" and "Sidecar value rule in the other languages"); implemented by Claude Sonnet 5.5 agents, verified by the controller (Claude Opus 5.5) with value probes and the full test gate; KRD-29 amendment.
+
+**KRD-29 amendment (sidecar value type):**
+
+> Every Karda parameter is read as an integer. A sidecar value that is not
+> integer Data is now a compile error with the code `BE-PARAM-TYPE`; no
+> artifact is written. This replaces the sentence of the earlier amendment
+> that such a value "rejects fail-closed at the CEK": a deployment file
+> with a wrong value no longer compiles to a script that rejects every
+> transaction. Unknown names, a wrong count and a malformed sidecar keep
+> their codes (`BE-PARAM-NAME`, `BE-PARAM-ARITY`, `BE-PARAM-SIDECAR`,
+> `BE-PARAM-DATA`) and are reported first.
+
+DO: give each declared parameter an integer, for example
+`{"params":[{"name":"minimum","data":"1864"}]}` (CBOR for 100).
+
+DON'T: give a byte string, a list, a map or a constructor. The compiler
+answers, located in the sidecar file:
+`[BE-PARAM-TYPE] parameter 'minimum' must be an integer (Karda reads every parameter as an integer), but the sidecar value is a byte string`.

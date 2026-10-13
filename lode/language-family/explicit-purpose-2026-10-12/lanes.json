@@ -13,8 +13,8 @@
       "report": "EP-F1-REPORT.md",
       "work_order": "WO-EP-F1-CARDALOG-LIBRARY.md",
       "log": "muse-ep-f1.log",
-      "phase": "ready",
-      "review": "Reviewed by Claude Opus 5.5: all four milestones hold and no defect was found. The library text drives the compiler; 60 of 154 corpus files now compile (33 are reject-all skeletons). Claude Sonnet 5.5 turned the review probes into tests; the suite is green. Ready for your word on a merge.",
+      "phase": "merged",
+      "review": "Merged and on the integration branch since 2026-10-13. Locked modules compile through the library text. A locked module that declares a deployment parameter is still refused at compile.",
       "milestones": [
         "Library files and declarations",
         "General lowering: the fixture compiles",
@@ -31,8 +31,8 @@
       "report": "EP-KARDA-REPORT.md",
       "work_order": "WO-EP-KARDA.md",
       "log": "muse-ep-karda.log",
-      "phase": "ready",
-      "review": "Reviewed by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: the library lambdas now run for all eight combinators, and mintingValidator accepts only a minting context. Suite green (1,394 tests), baseline identical. Ready for your word on a merge.",
+      "phase": "merged",
+      "review": "Merged and on the integration branch since 2026-10-13. The library lambdas run for all eight combinators.",
       "milestones": [
         "The two missing purpose forms",
         "Lambdas that can be called, and smaller modules",
@@ -56,8 +56,8 @@
         "The declared LINKAGE record is the schema",
         "COPY resolution as the design says"
       ],
-      "review": "Reviewed by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: all five milestones of the work order hold. The declared LINKAGE record is the schema, a program states its purpose in words, and 137 of 154 corpus files compile (7 before). Older programs give the same bytes as before, except two that the fix-up corrected. Suite green except one failure that predates the lane (2,337 tests). Ready for your word on a merge.",
-      "phase": "ready"
+      "review": "Merged and on the integration branch since 2026-10-13. The locked fixture is regenerated with the purpose paragraph and TAG SPENDING. The full gate found one break in shared code that the lane suite could not see; it is fixed.",
+      "phase": "merged"
     },
     {
       "name": "AdaBasic",
@@ -75,8 +75,8 @@
         "PlutusV3 as a source module",
         "format keeps what the author wrote"
       ],
-      "review": "Reviewed twice by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: all five milestones hold. The general lowering serves all six purposes, the library file drives the compiler, and format gives the locked fixture back byte for byte and loses no comment. Suite green except one failure that predates the lane (1,083 tests). Ready for your word on a merge.",
-      "phase": "ready"
+      "review": "Merged and on the integration branch since 2026-10-13. The general lowering serves all six purposes; the library file drives the compiler.",
+      "phase": "merged"
     },
     {
       "name": "PasCard",
@@ -93,8 +93,8 @@
         "Functions, procedures and units in source",
         "PlutusV3 as a PasCard unit"
       ],
-      "phase": "ready",
-      "review": "Reviewed by Claude Opus 5.5, fixed by Claude Sonnet 5.5, verified again: all four milestones hold. The cast is checked and states the purpose, and the unit file PlutusV3.pasunit drives the compiler. On 2026-10-13 you approved the last clause: the old state machine is deleted, and the one-line in-file record spelling is refused with a located error. All 277 PasCard sources give the same result as before the deletion. Suite green except two size pins that predate the lane (1,208 tests). The cost of the new compiler is recorded as DEBT-EP-PASCARD-COST. Ready for your word on a merge."
+      "phase": "merged",
+      "review": "Merged and on the integration branch since 2026-10-13. The old state machine is deleted; the script parameters run on the new compiler. Rulings of 2026-10-13 are in DECISION.md. Cost follow-up: DEBT-EP-PASCARD-COST and the cost auto-research plan."
     }
   ]
 }

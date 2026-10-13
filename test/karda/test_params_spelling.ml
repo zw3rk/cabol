@@ -247,17 +247,47 @@ let test_two_params_apply_in_declaration_order _ =
   let ceiling_raised = compile_window "1864" "189c" in
   assert_reject ~label:(label ^ "-ceiling-156") ceiling_raised ctx
 
-(* A sidecar value that is NOT integer Data fails the unIData read
-   fail-closed at the CEK: the transaction rejects, it never guesses. *)
-let test_non_integer_sidecar_value_rejects_fail_closed _ =
-  let label = "param-bytes" in
-  let arts =
-    artifacts_of ~label
-      (compile_auto
-         ~params_sidecar:("bytes.sidecar.json", sidecar_text "minimum" "4101")
-         ~path:"param-bytes.karda" threshold_source)
+(* Ruling of 2026-10-13: every Karda parameter is read as an integer, so a
+   sidecar value that is not integer Data is a compile error. Exactly one
+   BE-PARAM-TYPE error, naming the parameter, located in the sidecar; no
+   artifact. (This replaces the earlier behaviour, where the bytes value
+   compiled and the script rejected at run time.) *)
+let test_non_integer_sidecar_value_is_refused _ =
+  let refuse ~what ~data ~described =
+    let label = "param-type-" ^ what in
+    match
+      compile_auto
+        ~params_sidecar:("bad.sidecar.json", sidecar_text "minimum" data)
+        ~path:"param-type.karda" threshold_source
+    with
+    | Error message -> assert_failure (label ^ ": raised: " ^ message)
+    | Ok outcome ->
+        assert_bool (label ^ ": no artifact") (outcome.Compile.artifacts = None);
+        (match outcome.Compile.diagnostics with
+         | [ d ] ->
+             assert_equal ~msg:(label ^ ": code") "BE-PARAM-TYPE"
+               d.Diagnostic.code ~printer:(fun s -> s);
+             assert_equal ~msg:(label ^ ": message")
+               (Printf.sprintf
+                  "parameter 'minimum' must be an integer (Karda reads every \
+                   parameter as an integer), but the sidecar value is %s"
+                  described)
+               d.Diagnostic.message ~printer:(fun s -> s);
+             (match d.Diagnostic.primary with
+              | Some loc ->
+                  assert_equal ~msg:(label ^ ": located in the sidecar")
+                    "bad.sidecar.json" loc.Diagnostic.filename
+                    ~printer:(fun s -> s)
+              | None -> assert_failure (label ^ ": must be located"))
+         | ds ->
+             assert_failure
+               (Printf.sprintf "%s: expected one error, got %d" label
+                  (List.length ds)))
   in
-  assert_reject ~label arts (spending_ctx ~outputs:[ txout pkh_a (value_map 150) ])
+  refuse ~what:"bytes" ~data:"4101" ~described:"a byte string";
+  refuse ~what:"list" ~data:"80" ~described:"a list";
+  refuse ~what:"map" ~data:"a0" ~described:"a map";
+  refuse ~what:"constr" ~data:"d87980" ~described:"a constructor"
 
 (* ------------------------------------------------------------------ *)
 (* (b) Determinism / hash-after-apply / audit posture                  *)
@@ -619,8 +649,8 @@ let () =
          >:: test_sidecar_value_changes_the_verdict;
        "two parameters apply left-to-right in declaration order"
          >:: test_two_params_apply_in_declaration_order;
-       "a non-integer sidecar value rejects fail-closed (unIData)"
-         >:: test_non_integer_sidecar_value_rejects_fail_closed;
+       "a non-integer sidecar value is refused (BE-PARAM-TYPE)"
+         >:: test_non_integer_sidecar_value_is_refused;
        "same sidecar is byte-identical; a different value re-hashes"
          >:: test_same_sidecar_byte_identical_different_value_rehashes;
        "the applied instance keeps exactly [ctx] and a data constant"

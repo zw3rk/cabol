@@ -881,12 +881,14 @@
  (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
    cabol.uplc zarith ounit2 unix)
  (deps
-  ../../src/pascard/pascard_main.exe)
+  ../../src/pascard/pascard_main.exe
+  ../../test/family/locked_fc01/family_vesting_claim.pascard)
  (package cabol)
  (action
   (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
-   (setenv OUNIT_RUNNER sequential
-    (run %{test})))))
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
 
 ; EP-PASCARD M4: PlutusV3 as a PasCard unit. White-box over the private
 ; Ep_* CMIs (units-stanza pattern).

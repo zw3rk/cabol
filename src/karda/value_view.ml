@@ -1898,8 +1898,28 @@ let compile ?(params_sidecar : (string * string) option)
                            diagnostics. No artifact — a mismatched deployment
                            file never compiles to anything. *)
                         Ok { Compile.artifacts = None; diagnostics = diags }
-                    | Ok script_params ->
-                        finish ~script_params pred message require_span)
+                    | Ok script_params -> (
+                        (* Ruling of 2026-10-13: every parameter is read as
+                           an integer, so a sidecar value that is not
+                           integer Data is BE-PARAM-TYPE, no artifact. *)
+                        let expect =
+                          List.map
+                            (fun name ->
+                              { Cabol_backend.Apply_params.pe_name = name;
+                                pe_shape = Cabol_backend.Apply_params.Integer_data;
+                                pe_label =
+                                  "must be an integer (Karda reads every \
+                                   parameter as an integer)" })
+                            declared_params
+                        in
+                        match
+                          Cabol_backend.Apply_params.check_types
+                            ~sidecar:(sidecar_path, sidecar_text) ~expect
+                            script_params
+                        with
+                        | [] -> finish ~script_params pred message require_span
+                        | diags ->
+                            Ok { Compile.artifacts = None; diagnostics = diags }))
                 | None ->
                     (* Declared but unvalued: the curried AUDIT form plus the
                        backend's BE-PARAM-AUDIT warning (not deployable) —

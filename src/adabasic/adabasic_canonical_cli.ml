@@ -233,13 +233,42 @@ let read_sidecar_text path =
   | exception Sys_error message -> Error message
   | exception error -> Error (Printexc.to_string error)
 
+(* Fit rules per PARAMETER type: the shapes the CONTEXT route's entry
+   decode takes (basic_context_residual.ml [datum_element]): the
+   integer-like types (Integer, PosixTime, Lovelace) are integer Data;
+   ByteString is byte-string Data of any length; PaymentKeyHash is a
+   byte string of exactly 28 bytes and TxId one of exactly 32 bytes (the
+   decode itself has no length check). Other
+   types are refused by the lowering, so they stay unchecked here. *)
+let param_expectations (bindings : Core.binding list) =
+  List.map
+    (fun (b : Core.binding) ->
+      let shape =
+        match b.typ with
+        | Core.PaymentKeyHash -> Cabol_backend.Apply_params.Bytes_data (Some 28)
+        | Core.TxId -> Cabol_backend.Apply_params.Bytes_data (Some 32)
+        | Core.ByteString -> Cabol_backend.Apply_params.Bytes_data None
+        | Core.Integer | Core.PosixTime | Core.Lovelace ->
+            Cabol_backend.Apply_params.Integer_data
+        | _ -> Cabol_backend.Apply_params.Any_data
+      in
+      let label =
+        match b.typ with
+        | Core.PaymentKeyHash -> "is declared PaymentKeyHash (28 bytes)"
+        | Core.TxId -> "is declared TxId (32 bytes)"
+        | t -> "is declared " ^ Core.typ_name t
+      in
+      { Cabol_backend.Apply_params.pe_name = b.declared_name;
+        pe_shape = shape; pe_label = label })
+    bindings
+
 (* [None] path with declared parameters → the declared-unvalued AUDIT list
    (SUB-PARAM-1: the curried audit form is emitted, with the backend's
    BE-PARAM-AUDIT warning that it is not deployable). [Some] path →
    read + parse_and_bind against the declared names; sidecar diagnostics
    surface verbatim (BE-PARAM-SIDECAR/NAME/DATA/ARITY), located in the
    sidecar file. *)
-let resolve_script_params ~path ~declared =
+let resolve_script_params ?(types = []) ~path ~declared () =
   match path with
   | None ->
       if declared = [] then Ok []
@@ -255,7 +284,17 @@ let resolve_script_params ~path ~declared =
           match
             Cabol_backend.Apply_params.parse_and_bind ~declared ~path ~text
           with
-          | Ok params -> Ok params
+          | Ok params -> (
+              (* Ruling of 2026-10-13: a value that does not fit the
+                 declared type is BE-PARAM-TYPE. *)
+              match
+                Cabol_backend.Apply_params.check_types
+                  ~sidecar:(path, text)
+                  ~expect:(param_expectations types) params
+              with
+              | [] -> Ok params
+              | diagnostics ->
+                  Error { Compile.artifacts = None; diagnostics })
           | Error diagnostics ->
               Error { Compile.artifacts = None; diagnostics }))
 
@@ -1640,7 +1679,8 @@ let compile_checked_contract ~output_file ~filename source
           (fun (binding : Core.binding) -> binding.declared_name)
           validator.parameters
       in
-      (match resolve_script_params ~path:script_params_path ~declared with
+      (match resolve_script_params ~types:validator.parameters
+               ~path:script_params_path ~declared () with
        | Error outcome -> outcome
        | Ok script_params -> (
            match
@@ -1846,7 +1886,7 @@ let compile_checked_contract ~output_file ~filename source
          compiles byte-identically. *)
       if script_params_path = None then chain ()
       else
-        (match resolve_script_params ~path:script_params_path ~declared:[] with
+        (match resolve_script_params ~path:script_params_path ~declared:[] () with
          | Error outcome -> outcome
          (* bind against the empty declaration can only succeed as [] —
             nothing declared, nothing applied. *)

@@ -716,7 +716,9 @@ let select_current_route ~(filename : string) (src : string) :
   | Some hit -> Error hit
   | None ->
       Ok
-        (if looks_like_script_argument_surface src then Route_script_record
+        (if looks_like_script_argument_surface src
+            || Ep_compile.is_locked_shape_missing_plutus src
+         then Route_script_record
          else Route_canonical_current)
 
 let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file

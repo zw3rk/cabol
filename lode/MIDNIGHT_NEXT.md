@@ -1,9 +1,25 @@
-# Midnight native ZKIR work — current handoff
+# Midnight native backend and language family plan
 
 **Updated:** 2026-10-13. CABOL’s native direct-ZKIR backend is the default.
-The route is CABOL source → execution IR → ZKIR → official serialization and
-key generation → CABOL executor → Midnight proving and transaction SDKs.
+The route is CABOL source → Midnight contract IR → execution IR plus native
+ZKIR → official serialization and key generation → CABOL executor → Midnight
+proving and transaction SDKs. Execution IR and native ZKIR are generated from
+the same contract IR.
 Compact remains a reference compiler.
+
+Complete CABOL's native map transcript work and open the same native backend to
+AdaBasic, PasCard, Karda and CardaLog through one checked Midnight interface.
+Preserve each language's own syntax and analysis. The first family contract
+should exercise a Boolean ledger transition; privacy and maps follow as
+separate increments. The existing Cardano CPS-to-UPLC route remains the
+Cardano route.
+
+The implementation order is native map completion, a narrow shared Midnight
+interface, AdaBasic, PasCard, Karda, then CardaLog. Language design can proceed
+alongside native map work. A scalar family contract does not depend on map
+qualification; it depends on the shared interface and an established scalar
+native execution path. This is the forward implementation plan. New syntax,
+proof results and network deployments are milestones below.
 
 ## Established deployments and qualification
 
@@ -26,30 +42,433 @@ incomplete: wallet sync/funding readiness was not established. These are
 separate results from the earlier G5 native deployment. See [product status](MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json)
 and [remaining-gates record](midnight-product-work-orders/H-remaining-gates-current.json).
 
-## Current map-emission continuation
+## Current implementation boundaries
 
-The October 4–6 reverse-engineering work established the public transcript-op
-and on-chain replay conventions. M1, M2a, M2b and the testable M3 scope landed.
-The investigation disproved the supposed upstream `membershipProof` and
-`selectedValueMembershipBinding` fields; map reads use transcript operations
-and on-chain replay, like scalar reads. Do not retain the old phantom-field
-blocker or invent a private map proof ABI. The [MRE dossier](critical-review/midnight-membership-reverse-eng-2026-10-04/DETERMINATION.md)
-and [preserved public captures](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/) contain the evidence.
+| Area | Implemented today | Remaining work |
+| --- | --- | --- |
+| CABOL native product | Direct source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Current map proof and replay completion; installed-product preprod readiness remains separate |
+| Map emission | M1/M2a/M2b and testable M3 landed; map descriptors, operations, wiring, OCaml field encoding and replay fields | Ledger-cell binding, independent asymmetric-key capture, builder-wide test, Rust audit adapter, M4/M5 |
+| AdaBasic and PasCard | Their own checked language cores and public Cardano compile paths | Midnight target, ledger/circuit declarations, native lowering and privacy semantics |
+| Karda | Array language analysis, shape/bound checks and Cardano lowering | Midnight state effects and bounded array-to-circuit lowering |
+| CardaLog | Typed finite relational analysis and Cardano routes, with recorded compile refusals for some checked forms | Midnight state facts, deterministic effects and finite circuit lowering |
 
-Next, extend the Rust proof-adapter preimage transcript builder; resolve the
-claimed cell-binding gap; capture an asymmetric key; and add the wide-value
-builder check. Then complete M4 replay bundles/goldens and M5 completion gates
-with the opt-in flag. DATA identity/transcript support remains open. These are
-implementation tasks, not newly executed or qualified results. The exact work
-order is [WO-MAP-EMISSION-E1-E6](critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md).
+The October investigation disproved the supposed upstream `membershipProof`
+and `selectedValueMembershipBinding` fields. Map reads use public transcript
+operations and verify-mode ledger replay. The [determination](critical-review/midnight-membership-reverse-eng-2026-10-04/DETERMINATION.md),
+[preserved captures](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/)
+and [existing work order](critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md)
+retain the technical contract. Their earlier provider and per-lane ceremony
+instructions are superseded by the current repository Build/Harden policy.
 
-## Version policy and research
+Two details affect the next implementation briefs:
 
-CABOL’s deployed G5 route used ledger-v8 and serialized IR 2.0
-(`CABOL_MIDNIGHT_IR_MINOR=0`). The pinned ZKIR toolchain is version 2.1.0;
-keep the deployed ledger/tool pins unchanged. MinoCrab is a separate experimental Rust eDSL
-whose inspected manifest uses ledger-v9 / ZKIR-v3. A future comparison should
-compile one shared contract under matching versions before drawing conclusions.
-Minokawa is the LFDT project hosting Compact. The dated [September 16 ZCode
-research](critical-review/midnight-worktree-reconciliation-2026-10-13/references/zcode-2026-09-16/MIDNIGHT_FINDINGS.md)
-is historical Minokawa/Compact context, not prior MinoCrab implementation.
+- `map_read_js/replay.valid.json` and M3 positive/mismatch/wide replay tests
+  already exist. They validate replay and adapter behavior. Extend them into
+  real proof and verify-mode coverage rather than treating M4 as starting empty.
+  Its asymmetric fixture key does not replace a pinned upstream gather capture.
+- The current Rust adapter is version 0.7.0 and enrolls only the certified
+  `PURE-HASH-COMMITMENT/commit` boundary. Its strict request type lacks
+  `transcriptOps`, rejects ledger snapshots and witnesses, and checks fixed
+  artifact digests. E4 requires request/profile and boundary validation work
+  as well as transcript serialization. Adding fields to `ProofPreimage` alone
+  cannot complete it.
+
+## Native map completion
+
+### N0 Establish the reproducible native baseline
+
+Use the active `midnight/native-zkir-next` checkout. Preserve the selected
+ledger-v8 revision `b3551952593f44e82308ca4802bfb849453ea199`, ZKIR tools 2.1.0,
+serialized IR 2.0 and the current SDK/runtime locks. Record the implementation
+candidate and exact tools for the new checks. The historical G5 source pin
+stays historical; qualify the actual current source used by each new test.
+
+Add a bounded Nix development/build path for
+`src/midnight_audit/proof_adapter`, with Rust supporting edition 2024 and its
+locked dependencies. Cargo/rustc are absent from the current shell and the
+flake does not currently declare this adapter. Keep its Cargo.lock/upstream
+revision fixed while establishing build and existing adapter tests. Use an
+explicit task build directory and wall-clock timeout. Restore only caches
+needed by the active work; the retired cache archive was intentionally deleted.
+
+Trace a current map source through public `cabol check` and `cabol compile`,
+the product ABI, execution IR, native candidate, serialized artifact and SDK
+proof payload. Record where it is currently accepted, rejected or unqualified.
+M2b candidate readiness and the remaining M5 flag are distinct: there is no
+`CABOL_MIDNIGHT_MAP_READS` gate in the current source. Establish this behavior
+before changing promotion policy. Keep an ordinary scalar contract as the
+compatibility control.
+
+**Exit:** a repeatable tool path, existing Rust boundary tests, current public
+route behavior, and an affected-test baseline. Tool setup failures are blockers
+to the affected proof check, never evidence of semantic rejection.
+
+### N1 Bind transcript claims to the actual ledger layout
+
+Resolve the cell-binding gap in
+`Backend.replay_transcript_program_failures`: it currently matches
+`Transcript_map_read { cell = _; ... }`. Derive the expected cell from the
+live ABI/execution layout and the circuit's resolved declaration. Validate its
+full encoding alongside the selected key and claimed value; do not infer it
+from an untrusted replay name or caller-supplied slot.
+
+Add a two-map regression where both cells contain the same key and value:
+changing the claimed cell must fail despite unchanged key/value checks. Cover
+wrong cell width, out-of-range cells, changed slot ordering, wrong opcode,
+wrong key, wrong claim and a missing required binding. Retain the established
+absent-read abort semantics.
+
+Capture a real upstream transcript using a key such as bytes `00..1f` and its
+reverse. Compare public field ordering and bytes against CABOL's builder;
+uniform `ab..ab` keys cannot discriminate every packing mistake. Extend the
+builder test through its public entry point with multi-byte values and
+`2^64-1`, plus off-by-one/overflow controls. The current wide test edits an
+existing replay; the missing builder leg must generate the replay itself.
+
+**Exit:** independent packing/layout expectations, the old mistaken-cell path
+reproduced and fixed, and builder-produced wide values validated without host
+integer truncation or hand-edited expected outputs.
+
+### N2 Complete E4 in the Rust audit adapter
+
+Keep the native SDK proving path and the Rust audit/replay adapter distinct.
+The ordinary product uses the SDK path; the audit adapter supplies an
+additional real proof client. Extend the adapter without rerouting product
+compilation or reenrolling archived July proof stacks.
+
+Design an explicit map request/profile before changing its frozen v1 request.
+Preserve the certified commit boundary and its refusal behavior. Enroll the
+new map boundary with exact circuit/artifact identity, supported operation
+vocabulary, ledger cell layout, argument widths, transcript order, key location
+and output contract. If the new request needs a version, make that version
+explicit; arbitrary circuits must not enter by relaxing fixed digest checks.
+
+Use the pinned upstream operation/`FieldRepr` definitions for full public
+transcript inputs and outputs. Preserve private inputs, communications binding,
+randomness and skip checks according to upstream semantics. Use existing
+cryptographic libraries and the SDK serializer; this task adds no cryptographic
+primitive or private map proof ABI.
+
+Compare Rust, OCaml and SDK/gather results against the pinned independent
+capture. Exercise actual preimage checking and proving, then verify the proof.
+Cover rejected malformed programs, cached flag/path/order changes, incorrect
+claims, wrong artifacts and unsupported boundaries. An encoder round trip or
+successful mock runner does not establish a proof result.
+
+**Exit:** locked adapter build/tests, an authentic enrolled map proof verified
+with the selected keys, and discriminating negative controls. Keep private
+witnesses, wallet material and proving preimages outside committed evidence.
+
+### N3 Complete M4 replay and golden coverage
+
+Extend the existing fixtures into the following matrix using the public source
+and runtime paths:
+
+| Case | Required result |
+| --- | --- |
+| C0 scalar control | Existing scalar transcript and native behavior preserved |
+| C1 map insert then present read | Correct state/result, real proof check/prove, verify-mode replay match |
+| Changed claimed read or changed ledger state | Reject at the appropriate check/verify boundary |
+| C2 member-guard behavior | Pinned op semantics and member-lie rejection; no unapproved source-level member syntax |
+| C3 absent key in empty or nonempty map | Gather abort before proof payload; no synthesized default value |
+| Repeated inserts and multiple map cells | Distinct generation wires, correct cells/order and final state |
+| Wide/asymmetric values and malformed replay | Exact encodings where valid; located, stable refusals otherwise |
+
+Pin captured op programs, IR public-input ordering and the relevant digests.
+Goldens are independent expectations from the reference capture. Source-text
+matches and reconstructed dictionaries do not count as runtime equivalence.
+Use verify-mode replay with its recorded gas convention; do not confuse a
+resource failure with a semantic rejection.
+
+Member checks already exist in JS ledger accessors. A new CABOL member-check
+construct remains a separate language design decision. Generic Plutus DATA
+identity/transcript lowering also remains open; resolved field widening does
+not mean arbitrary DATA maps are supported.
+
+**Exit:** the supported map subset has authentic positive/rejection evidence,
+canonical replay fixtures and preserved scalar compatibility.
+
+### N4 Complete M5 and qualify the supported map subset
+
+Replace current phantom-field inventory entries with actual completion and
+failure conditions. Apply the approved first-wave `CABOL_MIDNIGHT_MAP_READS=1`
+policy at the shared admission/promotion boundary, before tool or network work.
+Check public CLI, internal IR entry points, package metadata and runtime paths
+for bypasses. Define the gate for newly qualified reads without casually
+removing established insert-only capabilities. Test flag off/on and conflicting
+or stale packages.
+
+Keep source acceptance, native candidate eligibility, artifact readiness, proof
+verification and chain outcomes distinct. `Direct_lifecycle.compile` currently
+reports `proof_verified="not-requested"`; successful compilation retains that
+meaning. Promote only the cases whose N1–N3 conditions hold.
+
+Run the full relevant integrated Midnight checks once. When an implementation
+and network scope are authorized, complete one native local-devnet map cycle,
+including rejection and state readback. Public preprod confirmation is a later
+explicit deployment step with wallet/prerequisite checks. It does not depend on
+redoing the historical G5 milestone or enlarging this task into mainnet work.
+
+**Exit:** truthful map capability and rejection records, opt-in tests, current
+integrated checks, and separately scoped live confirmation where claimed.
+
+## One shared Midnight interface
+
+Ordinary native compilation already follows
+[`Midnight_product_commands.lowered/compile`](../src/midnight_product_commands.ml)
+into [`Direct_lifecycle.compile`](../src/midnight/direct_lifecycle.mli).
+That lifecycle owns execution IR, serialization, keys, package validation and
+atomic publication. Reuse it. The existing
+[`Backend.compile_ir_to_directory`](../src/midnight/backend.mli) is legacy/audit
+orchestration and must not become the new family product route accidentally.
+
+[`Midnight_ir`](../src/midnight/midnight_ir.mli) is a useful existing seam but
+embeds CABOL picture/usage/map/operand types and expression strings
+`source`, `compact` and `compact_checked`. The direct planner reparses those
+strings. A family adapter must not manufacture CABOL AST nodes or construct
+these expression strings independently.
+
+Introduce a small checked Midnight contract input with explicit value types,
+resolved declaration references, storage classes, entry arguments, state effects
+and original source spans. Initially admit Boolean values and a single public
+ledger cell. Use one shared compatibility adapter into today's Midnight IR;
+keep its internal rendering private and validate its translation. Grow this
+boundary when a concrete contract requires bytes, witnesses or maps. A full
+backend rewrite is not a prerequisite.
+
+```mermaid
+flowchart LR
+  F[Language parser and checked language IR] --> T{Selected target}
+  T -->|Cardano| C[CPS and compile_from_cps]
+  C --> U[UPLC and source map]
+  T -->|Midnight adapters proposed| M[Checked Midnight contract input]
+  M --> A[Shared admission and compatibility adapter]
+  A --> L[Existing Direct_lifecycle]
+  L --> Z[Native ZKIR bundle and SDK runtime]
+```
+
+Shared admission validates declaration and circuit names, types/widths,
+initializers, slot layout, effect ordering, bounded control flow and target
+capabilities before native artifact generation. Preserve the product path's
+ABI/exec and native eligibility checks. Admission cannot trust a frontend's
+empty diagnostics list. The first public-state slice rejects witnesses and
+callbacks explicitly; privacy support then adds the existing CABOL taint and
+disclosure laws as shared checks.
+
+Move the Boolean CABOL reference through this boundary before adding another
+frontend. Existing CABOL capabilities outside the narrow input continue through
+their existing checked lowering and native lifecycle. Expand the shared input
+before migrating each further capability; the first interface must not reject
+shipped bulletin-board, privacy, wider scalar or map contracts. Use those existing
+examples and compiler diagnostics as regression controls. Family adapters have
+no unchecked fallback when the shared input refuses a feature. Preserve product
+artifact names, version rules, package checks and atomic publication.
+Each frontend retains its own parser, resolution, typing, bounds and idioms;
+target selection precedes Cardano-specific context/CPS elaboration.
+
+Extract frontend-neutral admission and compile services from the application-only
+`Midnight_product_commands` modules into a reusable library. The service accepts
+the checked Midnight input plus source provenance and resolved tool/profile
+configuration; language CLIs remain thin callers. Keep the library independent
+of frontend parsers and avoid dependency cycles. Reuse existing SDK/runtime and
+tool resolution so each frontend does not acquire a separate provisioning or
+package-validation path.
+
+## Language family rollout
+
+### F0 Agree the smallest public language contract
+
+Use one Boolean ledger cell initially false and a public Boolean argument.
+Reject an unchanged value, otherwise explicitly publish the argument to that
+cell and return unit. Calling false initially rejects; true changes the cell;
+a repeated true rejects; false then changes it back. This exercises argument
+binding, a ledger read, a guard and a persistent write without numeric, map or
+privacy ambiguity. Establish the CABOL reference through its real public route.
+
+Specify each language's native target declaration, circuit/entry signature,
+ledger declaration/initializer and explicit public write. Provide complete
+source examples and rejection examples before implementing public syntax.
+Source-declared and CLI-selected targets must agree. Existing Cardano programs
+retain their target and acceptance behavior; transaction signer/purpose policies
+are not automatically reinterpreted as Midnight circuits.
+
+Public syntax choices require the user's agreement under the repository's
+language-contract rule. The logical backend is `MIDNIGHT-ZKIR-V1`; this plan
+does not invent already-supported target spellings for the four frontends.
+
+### F1 Introduce the checked boundary through CABOL
+
+Implement the narrow contract input, shared admission and compatibility adapter,
+plus the reusable product service. Migrate only the Boolean reference/subset.
+Put source provenance, declaration IDs and located diagnostics on this path.
+Feed the current native lifecycle; preserve schema checks and truthful compile
+status. Verify the CABOL Boolean transition through public check/compile,
+installed package execution and native proof/verify-mode behavior when that
+execution scope is authorized. No family claim follows from an internal
+constructed IR test alone.
+
+**Exit:** one authentic CABOL contract through the new shared boundary, current
+scalar/privacy compatibility, and rejection of unsupported/private/target-wrong
+inputs to the new boundary. Existing capabilities outside it retain their current
+checked path until their own migration slice.
+
+### F2 Add AdaBasic then PasCard
+
+| Language | First adapter | Language-owned checks to preserve |
+| --- | --- | --- |
+| AdaBasic | Checked Boolean expressions, `If`, `Require`/`Reject`, and the newly agreed ledger write | Typed BASIC declarations, assignment checks, source order and located errors |
+| PasCard | The same contract using the agreed Pascal declarations and statements | Pascal nominal/subrange types, declaration scope, definite assignment and source locations |
+
+AdaBasic is the first proposed implementation because its checked core already
+has the necessary Boolean/statement vocabulary. It still needs a Midnight
+surface and target. PasCard follows through the same backend interface; it
+must not take a shortcut through AdaBasic or CABOL source.
+
+For each language, compile the native source using its public CLI and consume
+the resulting bundle through the shared SDK runtime. Compare the truth table,
+state transitions and rejection outcomes with CABOL. Check original file/line
+locations, target mismatches, publication failures and the existing Cardano
+compile route. Compare values and effects rather than requiring source-dependent
+package hashes to match.
+
+**Exit per frontend:** public check and native bundle compilation, shared runtime
+execution, authentic proof/replay of the scalar state contract, and preserved
+Cardano behavior. A fixture recognizer or checked-only source is not support.
+
+### F3 Add Karda then CardaLog
+
+| Language | First adapter | Additional semantic work |
+| --- | --- | --- |
+| Karda | Checked Boolean scalar state and an explicit state-transition result in its array idiom | Preserve shape/alignment, reductions, static cardinality and bounds; reject unbounded or unordered effects |
+| CardaLog | Typed finite public state/argument facts and one deterministic derived state effect | Preserve mode, safety, stratification, set semantics and finite planning; reject ambiguous or contradictory writes |
+
+Start with the same single-cell contract. Array and relational analysis runs
+before translation into the shared Midnight input. A Karda array is not a
+ledger map. A CardaLog relation is not a mutable ledger table, and rule iteration
+order cannot define public write order. Define unique effects explicitly.
+
+Existing CardaLog checked-but-unlowered forms remain recorded limitations.
+The new target does not imply that every checked rule compiles. It also does
+not require completing unrelated Cardano campaigns before implementing a
+bounded, fully analyzed Midnight subset.
+
+**Exit per frontend:** the same authentic public compile/runtime/proof criteria
+as F2, plus discriminating shape/determinism/duplicate-effect controls.
+
+### F4 Expand privacy then native maps
+
+First port the current bulletin-board behavior: local secret witness, domain
+separated persistent hash, disclosed message/author commitment, wrong-author
+rejection and clear. Use existing hashing/witness runtime implementations.
+Make storage, witness visibility and disclosure explicit in each source
+language. Validate private dataflow, private control over public effects,
+private returns and host callbacks centrally. Witness data must not enter
+public artifacts or diagnostic logs.
+
+Next expose only the map subset qualified by N1–N4: bounded typed keys/values,
+insert/present-read and existing absent-read behavior. Teach each frontend its
+own storage/effect syntax while sharing slot layout, transcript programs and
+proof validation. Add language-native bounded operations only when their
+compiled proof and resource behavior is established.
+
+Treat arithmetic, dynamic arrays, richer records/ADTs, generic DATA maps and
+membership source constructs as subsequent capability slices. PasCard's
+truncating `div/mod` and AdaBasic's floor division/mod are different contracts;
+both currently use arbitrary-size integers. Midnight's existing `Uint<64>`
+admission is narrower. Preserve signedness, width, overflow/zero-divisor
+behavior and division semantics, or reject unsupported forms precisely.
+Field arithmetic and fixed-width bytes remain separate semantic domains.
+
+## Dependencies and execution
+
+| Work | Depends on | Can proceed independently |
+| --- | --- | --- |
+| N0 tool path and baseline | Current handoff/pins | F0 source-language design |
+| N1 layout/packing fixes | N0 affected baseline | Rust environment setup |
+| N2 Rust E4 | N0 tool path; N1 encoding/layout contract | F0 and interface design |
+| N3 M4 | N1/N2 for complete audit evidence | SDK-path controls while Rust work completes |
+| N4 M5 | N1–N3 | Scalar family work after F1; no family map promotion yet |
+| F1 shared interface | F0; stable scalar native service | Map work in isolated ownership |
+| F2 AdaBasic then PasCard | F1 and agreed per-language syntax | Second adapter after the first authentic vertical works |
+| F3 Karda then CardaLog | Shared interface proven by F2 | Read-only language design and analysis |
+| F4 privacy and maps | Prior frontend vertical; map portion also requires N4 | Privacy slice can proceed before family maps |
+
+The first implementation batch is N0 plus N1. Its concrete output is the
+working locked Rust tool path, live map admission baseline, corrected
+ledger-cell binding and independent packing/wide-builder controls. In parallel,
+prepare F0's complete source examples and the narrow checked-input design.
+Then finish E4/M4/M5 and prove the first AdaBasic scalar vertical. Expand scope
+only after the preceding real contract works.
+
+Use one author per coherent native/adapter change and isolated worktrees for
+concurrent writers. Keep the controller responsible for shared interface
+choices and serial integration. Luna can handle artifact copying, fixed-format
+fixtures, documentation and bounded changes with explicit semantic expectations.
+Astra can independently review admission, transcript binding, privacy and
+language adapter boundaries. Keep authors through fixes and record the actual
+reviewer; older GLM/provider ladders are not current requirements.
+
+Run focused checks for each changed behavior. Existing targets include
+`test-midnight-product-ocaml`, `test-midnight-product-schema`,
+`test-midnight-product-node`, `test-midnight-unlowered-guard`,
+`test-midnight-cli-tokens`, `test-property-midnight`, and the affected frontend's
+`test-adabasic`, `test-pascard`, `test-karda` or `test-cardalog`.
+`test/test_midnight.exe` has the transcript/replay groups. Add small documented
+Make targets for the new Rust/map/family Midnight checks rather than hiding
+commands in agent scripts. Prefer `nix develop -c make <target>`, bounded builds
+with Dune `-j 1`, sequential OUnit, and explicit compiler/proof timeouts.
+
+Run broad relevant gates once on an integrated candidate at a promotion or
+shared semantic boundary. Independent review focuses on changed semantics and
+negative controls. Reuse unchanged evidence; documentation-only updates do not
+run compiler suites. Keep `USAGE.md` current as real CLI/runtime routes land,
+and update this handoff and affected status rows with exact supported subsets.
+
+This planning request does not execute compiler changes or deploy contracts.
+Local-devnet and public-preprod actions receive explicit implementation/network
+scope when scheduled. Authorization to plan a new language target does not
+change an existing selected public language contract.
+
+## Version research and later optimization
+
+MinoCrab is a separate experimental Rust eDSL with direct ZKIR output. Its
+[current manifest](https://github.com/sig-net/minocrab/blob/main/Cargo.toml)
+selects ledger-v9 and ZKIR-v3, unlike CABOL's deployed ledger-v8/IR2.0 route.
+Use it for a bounded later comparison of one identical statement under
+compatible, pinned versions. Check transcript, ABI, proof and state semantics
+before considering adoption. It is not a dependency of native completion or
+family support. [Minokawa hosts Compact](https://github.com/LFDT-Minokawa/compact);
+the [September research](critical-review/midnight-worktree-reconciliation-2026-10-13/references/zcode-2026-09-16/MIDNIGHT_FINDINGS.md)
+remains dated context.
+
+A ledger/ZKIR retarget is its own compatibility milestone: recapture conventions,
+regenerate keys/packages, rerun positive/rejection/verify-mode checks, and keep
+existing deployed-source pins intact. Select it from concrete runtime/tool
+requirements rather than bundling it into the first family adapter.
+
+Optimization follows instrumentation and comparable measurements. Record circuit
+constraints/rows, the proving parameter and ledger/VM gas under the pinned cost
+model. Cardano execution CPU/memory units remain Cardano metrics. Compiler
+latency, proof latency and wallet synchronization are separate measurements.
+Benchmark the same statement, data, pins and warmed state, then validate the
+hypothesis against a second measurement. Do not use MinoCrab's published
+numbers as CABOL evidence.
+
+## Implementation anchors
+
+- [Native product admission and compile](../src/midnight_product_commands.ml),
+  [native lifecycle](../src/midnight/direct_lifecycle.mli),
+  [current Midnight IR](../src/midnight/midnight_ir.mli) and
+  [direct planner](../src/midnight/direct_zkir_plan.ml).
+- [Replay validation and ignored cell](../src/midnight/backend.ml),
+  [OCaml transcript encoder](../src/midnight/transcript_repr.ml),
+  [strict Rust proof adapter](../src/midnight_audit/proof_adapter/src/lib.rs),
+  [its pinned dependencies](../src/midnight_audit/proof_adapter/Cargo.toml),
+  [existing map replay fixture](../test/golden/midnight/map_read_js/replay.valid.json)
+  and [Midnight tests](../test/test_midnight.ml).
+- [AdaBasic core](../src/adabasic/basic_core.mli),
+  [PasCard core](../src/pascard/pascore.mli),
+  [Karda compile route](../src/karda/surface.ml),
+  [CardaLog compile route](../src/cardalog/cardalog_main.ml),
+  [family semantic decisions](language-family/dossier/01-CONTEXT-DECISIONS-AND-PROVENANCE.md)
+  and [current family readiness](language-family/LANGUAGE-READINESS.md).

@@ -818,12 +818,14 @@ prescribes.
 
 Applied verbatim from lane D-P's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DP-REPORT.md`).
+Renumbered PAS-23 (as drafted) → PAS-30 (controller, 2026-10-13: the
+drafted number collided with I-P's PAS-23, which keeps it).
 
 (controller applies; pascard register currently ends at PAS-22)
 
 ---
 
-### PAS-23 — Typed output-datum reads: `Context.Tx.OutputDatum(<output>).Tag`, `.IntField(<field>)`, `.BytesField(<field>)`
+### PAS-30 — Typed output-datum reads: `Context.Tx.OutputDatum(<output>).Tag`, `.IntField(<field>)`, `.BytesField(<field>)`
 
 **DO** — read a continuation output's **inline datum** as typed
 **operands of existing predicates** through the dotted accessor family.
@@ -875,7 +877,7 @@ never spell it.
 
 PAS-15(8) ("`Option`/`Some`/`None` and `FindOutput`-style partial
 lookups") remains closed — searches stay unattested. Add to the row's
-capability note: "since PAS-23, direct indexed output-datum reads
+capability note: "since PAS-30, direct indexed output-datum reads
 (`Context.Tx.OutputDatum(<output>)…`) are sanctioned; the
 FindOutput-style partial lookups in this row are not." PAS-15(3) stays
 closed (no `data variant` surface); the reads' inline type spellings
@@ -1013,6 +1015,12 @@ parse error at the `*`), in a `CountUnique(...) >= N` threshold, or in a
 `x mod 2 = 1`-style comparisons (no `=`; restate as an `AtLeast` bound or
 record the gap).
 
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries three entries numbered PAS-22: Value/token predicates
+(lane VP, line 558); Typed redeemer payload reads (lane RP, line
+691); Integer arithmetic in `>=` operand slots (lane M-P, line
+974). Cite them by title or lane, not by number alone.
+
 ---
 
 ## Gap-closure Q-R stage additions (2026-10-04)
@@ -1094,9 +1102,10 @@ Applied verbatim from lane XR-pascard's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/XRpascard-REPORT.md`). Numbering as drafted: PAS-24
 (both conditions of the report's own numbering hedge — renumber or
 as-drafted — resolve to PAS-24 here).
-Controller note (recorded collision, unchanged by this stage): the
-register carries two W2 rows numbered PAS-23 — I-P's own-identity rule
-and D-P's typed output-datum reads — cite them by title or lane.
+Controller note (collision resolved, 2026-10-13): the register carried
+two W2 rows numbered PAS-23. I-P's own-identity rule keeps PAS-23; D-P's
+typed output-datum reads is renumbered PAS-30 (renumbered PAS-23 (as
+drafted) → PAS-30). Cite each by its current number.
 
 
 Verbatim-ready amendment for
@@ -1472,3 +1481,35 @@ DON'T: invent a byte-length verb. `require(Length(ClaimDatum.beneficiary) =
 pas_dont.pascard` and `pas_dont.pascard:19:11: error: [PASC-EP-E008]
 expected a value operand here`, exit 1. Do not read byte EQUALITY over
 datum-carried names (landed) as a licence for length, slice or concatenation.
+
+---
+
+explicit-purpose follow-up (2026-10-13): user ruling of 2026-10-13 (lode/language-family/explicit-purpose-2026-10-12/DECISION.md, "PasCard rulings of 2026-10-13" and "Sidecar value rule in the other languages"); implemented by Claude Sonnet 5.5 agents, verified by the controller (Claude Opus 5.5) with value probes and the full test gate; PAS-26 amendment.
+
+**PAS-26 amendment (sidecar value types; header order):**
+
+A sidecar value must fit the declared type of its parameter. A value that
+does not fit is a compile error with the code `BE-PARAM-TYPE`; the message
+names the parameter and no artifact is written.
+
+| Declared type | Sidecar value |
+|---|---|
+| `PaymentKeyHash` | a byte string of exactly 28 bytes |
+| `Integer` | an integer |
+| `Data` | any Data value |
+
+Unknown names, a wrong count and a malformed sidecar keep their codes and
+are reported first. The header also follows the ruling of the same day:
+`uses PlutusV3;` is required (`PASC-EP-E003` without it), and after `uses`
+the `plutus vN;` line and the `params` line stand in either order, with the
+same meaning; each stands once. The locked fixture keeps `plutus` first.
+
+DO: `fee: PaymentKeyHash` with a 28-byte value
+(`"581c" + 56 hex digits`), `deadline: Integer` with an integer
+(`"1903e8"`).
+
+DON'T: give a short key or a value of another kind. The compiler answers,
+located in the sidecar file:
+`[BE-PARAM-TYPE] parameter 'fee' is declared PaymentKeyHash (28 bytes), but the sidecar value is a byte string of 3 bytes`
+and
+`[BE-PARAM-TYPE] parameter 'deadline' is declared Integer, but the sidecar value is a byte string`.

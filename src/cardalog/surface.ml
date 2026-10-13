@@ -1279,8 +1279,32 @@ let compile_policy ?(name = "CardaLog-surface-residual") ?config
       | None ->
         { (Relcore.cardalog_residual_config ()) with Backend_config.script_params }
     in
-    Relcore.compile_residual_param_threshold ~config ~name p.base ~pred:p.pred
-      ~col:p.col ~param_name ()
+    (* Ruling of 2026-10-13: the bound is read through unIData, so a
+       value bound to the parameter that is not integer Data is
+       BE-PARAM-TYPE, no artifact. This seam receives already-bound
+       values, not the sidecar text, so the diagnostic has no sidecar
+       location. *)
+    let bound_here =
+      List.filter
+        (fun (sp : Backend_config.script_param) ->
+          String.equal sp.Backend_config.sp_name param_name)
+        config.Backend_config.script_params
+    in
+    let expect =
+      List.map
+        (fun name ->
+          { Apply_params.pe_name = name;
+            pe_shape = Apply_params.Integer_data;
+            pe_label =
+              "must be an integer (CardaLog reads every parameter as an \
+               integer)" })
+        [ param_name ]
+    in
+    match Apply_params.check_types ~expect bound_here with
+    | [] ->
+      Relcore.compile_residual_param_threshold ~config ~name p.base
+        ~pred:p.pred ~col:p.col ~param_name ()
+    | diagnostics -> { Compile.artifacts = None; diagnostics }
 
 (** S1 teaching host-fold: sum facts on host, emit residual_mode Host_fold.
     (A [PARAM]-bound policy never reaches here — [PARAM] conflicts with

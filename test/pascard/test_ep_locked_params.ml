@@ -170,6 +170,11 @@ begin
 end.
 |}
 
+let contains hay needle =
+  let n = String.length needle in
+  let rec go i = i + n <= String.length hay && (String.sub hay i n = needle || go (i + 1)) in
+  go 0
+
 let other28 = Ctx.other28
 let ben28 = Ctx.ben28
 
@@ -295,32 +300,95 @@ let test_parameters_as_values _ =
 
 (* --- Malformed sidecar values fail closed. --- *)
 
-let test_malformed_values_fail_closed _ =
+let test_malformed_values_refused _ =
+  (* Ruling of 2026-10-13: a sidecar value that does not fit the declared
+     type is a compile-time BE-PARAM-TYPE error; no artifact exists. The
+     run-time reject of such a value is therefore not reachable through
+     compile any more. *)
   let bound = 1000 in
   let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:bound () in
-  let run ~label entries =
-    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
-    match out.Cabol_backend.Compile.artifacts with
-    | None ->
-        assert_failure
-          (label ^ " must still compile (the value is checked at run time): "
-          ^ String.concat "; "
-              (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
-    | Some artifact -> reject artifact label good
-  in
   let ok_fee = ("fee", cbor_pkh ben28) and ok_deadline = ("deadline", cbor_int bound) in
   (* Baseline: the well-formed pair accepts. *)
   accept
     (applied ~label:"baseline" ~entries:[ ok_fee; ok_deadline ] escrow_src)
     "well-formed values" good;
-  run ~label:"fee is an integer" [ ("fee", cbor_int 7); ok_deadline ];
-  run ~label:"fee is 27 bytes"
+  let refused ~label ~param entries =
+    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
+    assert_bool (label ^ ": no artifact") (out.Cabol_backend.Compile.artifacts = None);
+    match
+      List.filter
+        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+        out.Cabol_backend.Compile.diagnostics
+    with
+    | [ d ] ->
+        assert_equal ~msg:(label ^ ": code") "BE-PARAM-TYPE" d.Diag.code
+          ~printer:(fun s -> s);
+        assert_bool (label ^ ": names '" ^ param ^ "': " ^ d.Diag.message)
+          (contains d.Diag.message ("parameter '" ^ param ^ "'"));
+        assert_bool (label ^ ": located in the sidecar")
+          (match d.Diag.primary with
+          | Some loc -> loc.Diag.filename = "params.json"
+          | None -> false)
+    | ds -> assert_failure (label ^ ": want one error, got " ^ string_of_int (List.length ds))
+  in
+  refused ~label:"fee is an integer" ~param:"fee" [ ("fee", cbor_int 7); ok_deadline ];
+  refused ~label:"fee is 3 bytes" ~param:"fee"
+    [ ("fee", "43" ^ hex_of_string "abc"); ok_deadline ];
+  refused ~label:"fee is 27 bytes" ~param:"fee"
     [ ("fee", "581b" ^ hex_of_string (String.sub ben28 0 27)); ok_deadline ];
-  run ~label:"fee is 29 bytes"
+  refused ~label:"fee is 29 bytes" ~param:"fee"
     [ ("fee", "581d" ^ hex_of_string (ben28 ^ "b")); ok_deadline ];
-  run ~label:"deadline is a byte string"
+  refused ~label:"fee is a constructor" ~param:"fee"
+    [ ("fee", "d87980"); ok_deadline ];
+  refused ~label:"deadline is a byte string" ~param:"deadline"
     [ ok_fee; ("deadline", cbor_pkh ben28) ];
-  run ~label:"deadline is a list" [ ok_fee; ("deadline", "820102") ]
+  refused ~label:"deadline is a constructor" ~param:"deadline"
+    [ ok_fee; ("deadline", "d87980") ];
+  refused ~label:"deadline is a list" ~param:"deadline"
+    [ ok_fee; ("deadline", "820102") ]
+
+(* The messages: parameter, declared type, what the value is. *)
+let test_param_type_messages _ =
+  let message entries =
+    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
+    match out.Cabol_backend.Compile.diagnostics with
+    | d :: _ -> d.Diag.message
+    | [] -> assert_failure "no diagnostic"
+  in
+  assert_equal
+    "parameter 'fee' is declared PaymentKeyHash (28 bytes), but the sidecar \
+     value is a byte string of 3 bytes"
+    (message [ ("fee", "43" ^ hex_of_string "abc"); ("deadline", cbor_int 1) ])
+    ~printer:(fun s -> s);
+  assert_equal
+    "parameter 'deadline' is declared Integer, but the sidecar value is a \
+     byte string"
+    (message [ ("fee", cbor_pkh ben28); ("deadline", cbor_pkh ben28) ])
+    ~printer:(fun s -> s)
+
+(* A Data parameter takes every kind of value. *)
+let test_data_param_accepts_all_kinds _ =
+  let src =
+    {|program DataGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; blob: Data;
+begin
+  accept
+end.
+|}
+  in
+  List.iter
+    (fun (kind, hex) ->
+      ignore (applied ~label:("Data := " ^ kind) ~entries:[ ("blob", hex) ] src))
+    [
+      ("integer", cbor_int 5);
+      ("byte string, 3 bytes", "43" ^ hex_of_string "abc");
+      ("byte string, 28 bytes", cbor_pkh ben28);
+      ("constructor", "d87980");
+      ("list", "820102");
+      ("map", "a10102");
+    ]
 
 (* --- (c) One located refusal per malformed parameter-line class. --- *)
 
@@ -378,10 +446,26 @@ let refusals =
      header ^ "params fee: PaymentKeyHash;" ^ tail);
     ("bare item before the context parameter", "PASC-EP-E002", 4, 13,
      header ^ "params extra; ctx: PlutusV3.ScriptContext;" ^ tail);
-    ("params before plutus (the retired state-machine header order)",
-     "PASC-EP-E002", 3, 1,
+    (* Ruling of 2026-10-13: params may stand before plutus. The
+       refusals that remain are a missing plutus line and a second one. *)
+    (* No plutus line at all: the locked parser reports the missing line
+       (the older-surface owner's "expected params" misdescribed it). The
+       place is the token where the line should stand. *)
+    ("params first, plutus line missing", "PASC-EP-E002", 4, 1,
      "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext; \
-      fee: PaymentKeyHash;\nplutus v3;" ^ tail);
+      fee: PaymentKeyHash;" ^ tail);
+    ("params first, duplicate plutus line", "PASC-EP-E002", 5, 1,
+     "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext; \
+      fee: PaymentKeyHash;\nplutus v3;\nplutus v3;" ^ tail);
+    ("plutus first, duplicate params line", "PASC-EP-E002", 5, 1,
+     "program Order;\nuses PlutusV3;\nplutus v3;\nparams ctx: \
+      PlutusV3.ScriptContext;\nparams ctx: PlutusV3.ScriptContext;" ^ tail);
+    ("plutus between two params lines", "PASC-EP-E002", 5, 1,
+     "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext;\n\
+      plutus v3;\nparams ctx: PlutusV3.ScriptContext;" ^ tail);
+    ("plutus before uses", "PASC-EP-E002", 3, 1,
+     "program Order;\nplutus v3;\nuses PlutusV3;\nparams ctx: \
+      PlutusV3.ScriptContext;" ^ tail);
     ("no uses clause for PlutusV3.ScriptContext", "PASC-EP-E003", 3, 13,
      "program NoUses;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext; \
       fee: PaymentKeyHash;" ^ tail);
@@ -390,6 +474,47 @@ let refusals =
     ("Data parameter in a comparison", "PASC-EP-E008", 6, 6,
      header ^ ctx ^ "blob: Data;\nbegin\n  if blob > 1 then accept else reject\nend.\n");
   ]
+
+(* The header refusals say what is wrong: the exact message text. *)
+let first_error_message src =
+  let out = Cabol_pascard.Pascard.compile_source src in
+  match
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  with
+  | Some d -> d.Diag.message
+  | None -> "<no error>"
+
+let header_message_rows =
+  let ctx = "params ctx: PlutusV3.ScriptContext;" in
+  let tail = "\nbegin\n  accept\nend.\n" in
+  [
+    ("plutus line missing",
+     "expected 'plutus vN;'",
+     "program P;\nuses PlutusV3;\n" ^ ctx ^ tail);
+    ("plutus line missing, script parameters",
+     "expected 'plutus vN;'",
+     "program P;\nuses PlutusV3;\n" ^ ctx ^ " fee: PaymentKeyHash;" ^ tail);
+    ("second plutus line",
+     "expected 'begin': the 'plutus' line stands once, and this is a second \
+      one",
+     "program P;\nuses PlutusV3;\nplutus v3;\n" ^ ctx ^ "\nplutus v3;" ^ tail);
+    ("second params line",
+     "expected 'begin': all parameters go on one 'params' line, and this is \
+      a second one",
+     "program P;\nuses PlutusV3;\nplutus v3;\n" ^ ctx ^ "\n" ^ ctx ^ tail);
+    ("plutus before uses",
+     "expected 'begin': 'uses' stands before 'plutus' and 'params'",
+     "program P;\nplutus v3;\nuses PlutusV3;\n" ^ ctx ^ tail);
+  ]
+
+let test_header_messages _ =
+  List.iter
+    (fun (label, want, src) ->
+      assert_equal ~msg:(label ^ ": message") want (first_error_message src)
+        ~printer:(fun s -> s))
+    header_message_rows
 
 (* --- CLI: parse, check and compile on a typed-parameter program. --- *)
 
@@ -452,6 +577,53 @@ let test_cli_parse_check_compile _ =
          in
          go 0))
 
+(* --- Header order (ruling of 2026-10-13): after [uses], the [plutus]
+   line and the [params] line stand in either order, with the same
+   meaning. --- *)
+
+let workspace_root =
+  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
+  | Some r when r <> "" -> r
+  | _ -> Sys.getcwd ()
+
+let locked_fixture_src () =
+  read_text
+    (Filename.concat workspace_root
+       "test/family/locked_fc01/family_vesting_claim.pascard")
+
+(* Swap the [plutus v3;] line and the one-line [params] line. *)
+let params_first src =
+  let lines = String.split_on_char '\n' src in
+  let rec go = function
+    | "plutus v3;" :: p :: rest
+      when String.length p >= 6 && String.sub p 0 6 = "params" ->
+        p :: "plutus v3;" :: rest
+    | l :: rest -> l :: go rest
+    | [] -> []
+  in
+  String.concat "\n" (go lines)
+
+let same_bytes ~label ?params_sidecar src =
+  let swapped = params_first src in
+  assert_bool (label ^ ": the swap must change the text") (swapped <> src);
+  let a = artifact_or_fail ~label (compile_with ?params_sidecar src) in
+  let b = artifact_or_fail ~label (compile_with ?params_sidecar swapped) in
+  assert_equal ~msg:(label ^ ": UPLC text")
+    a.Cabol_backend.Backend_artifacts.uplc_text b.Cabol_backend.Backend_artifacts.uplc_text
+    ~printer:(fun s -> string_of_int (String.length s))
+
+let test_header_order_same_bytes _ =
+  same_bytes ~label:"locked fixture" (locked_fixture_src ());
+  let entries =
+    [ ("fee", cbor_pkh ben28); ("deadline", cbor_int 1000) ]
+  in
+  same_bytes ~label:"parameters, no cast" ~params_sidecar:(sidecar entries)
+    escrow_src;
+  same_bytes ~label:"parameters, with a cast" ~params_sidecar:(sidecar entries)
+    escrow_spending_src;
+  (* The audit form (no sidecar) takes both orders too. *)
+  same_bytes ~label:"parameters, audit form" escrow_spending_src
+
 let () =
   let tests =
     [
@@ -460,9 +632,14 @@ let () =
       "a spending cast without a datum cast gates the purpose"
       >:: test_spending_cast_without_datum_gates_purpose;
       "parameters as values" >:: test_parameters_as_values;
-      "malformed sidecar values fail closed"
-      >:: test_malformed_values_fail_closed;
+      "a sidecar value that does not fit its type is refused"
+      >:: test_malformed_values_refused;
+      "BE-PARAM-TYPE messages" >:: test_param_type_messages;
+      "a Data parameter accepts every kind" >:: test_data_param_accepts_all_kinds;
+      "header refusals say what is wrong" >:: test_header_messages;
       "CLI parse, check, compile" >:: test_cli_parse_check_compile;
+      "params-first header compiles to the same bytes"
+      >:: test_header_order_same_bytes;
     ]
     @ List.map
         (fun (label, code, line, col, src) ->
