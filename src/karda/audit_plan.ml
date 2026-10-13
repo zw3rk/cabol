@@ -80,6 +80,7 @@ let string_of_z = Z.to_string
 let string_of_side = function
   | T.View_outputs -> "outputs"
   | T.View_inputs -> "inputs"
+  | T.View_reference_inputs -> "reference_inputs"
 
 let string_of_datum_field_type = function
   | T.Datum_field_int -> "int"

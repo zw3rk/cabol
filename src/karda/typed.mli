@@ -107,6 +107,11 @@ val fc05_schema :
 type view_side =
   | View_outputs
   | View_inputs
+  | View_reference_inputs
+      (** R4RI (2026-10-13): `` tx[`reference_inputs; …] `` — the reference
+          inputs (TxInfo field 1), read never spent. TxInInfo rows like
+          `` `inputs ``; the `` lovelace_at `` / `` asset_at `` / `` count_at
+          `` keys walk the resolved outputs' credentials and values. *)
 
 (** Where a view identity argument comes from.  A quoted hex argument is
     width-decoded to bytes at typing; the symbolic [`` `script ``] argument is

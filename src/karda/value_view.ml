@@ -666,6 +666,14 @@ let fold_list ~prefix ~field_idx
 let side_field_idx = function
   | T.View_outputs -> P.TxInfo.outputs
   | T.View_inputs -> P.TxInfo.inputs
+  | T.View_reference_inputs -> P.TxInfo.reference_inputs
+
+(** Reference inputs are TxInInfo rows exactly like [View_inputs] (Constr
+    [TxOutRef; resolved TxOut]); only [View_outputs] carries bare TxOut
+    rows. *)
+let side_is_txininfo = function
+  | T.View_outputs -> false
+  | T.View_inputs | T.View_reference_inputs -> true
 
 (* ------------------------------------------------------------------ *)
 (* CPS: continuation datum reads (WO D-K)                              *)
@@ -1398,18 +1406,19 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
                    ~policy_data_term:policy_ref
                    ~name_data_term:(C.TVar name))
           | _ ->
-              (* Own parties (either side) and inputs walk through the
-                 lane-owned walker so the own script's Script-credential
-                 tag is honored; the substrate outputs lookup matches
-                 PubKey credentials only. *)
+              (* Own parties (either side), inputs, and reference inputs
+                 walk through the lane-owned walker so the own script's
+                 Script-credential tag is honored; the substrate outputs
+                 lookup matches PubKey credentials only. *)
               amount
                 (fold_list
                    ~prefix:(match side with
                             | T.View_outputs -> "vv_osum"
-                            | T.View_inputs -> "vv_isum")
+                            | T.View_inputs -> "vv_isum"
+                            | T.View_reference_inputs -> "vv_risum")
                    ~field_idx:(side_field_idx side)
                    ~step:(sum_at_party_step
-                             ~is_input:(side = T.View_inputs)
+                             ~is_input:(side_is_txininfo side)
                              ~party:match_party ~policy_ref
                              ~name_ref:(C.TVar name))))))
   in
@@ -1435,8 +1444,12 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
   | T.View_count_at (side, party) ->
       party_matcher party (fun match_party ->
           amount
-            (fold_list ~prefix:"vv_cnt" ~field_idx:(side_field_idx side)
-               ~step:(count_at_party_step ~is_input:(side = T.View_inputs)
+            (fold_list
+               ~prefix:(match side with
+                        | T.View_reference_inputs -> "vv_ricnt"
+                        | _ -> "vv_cnt")
+               ~field_idx:(side_field_idx side)
+               ~step:(count_at_party_step ~is_input:(side_is_txininfo side)
                         ~party:match_party)))
   | T.View_datum_tag party ->
       (* WO D-K: the continuation datum's Constr tag. *)

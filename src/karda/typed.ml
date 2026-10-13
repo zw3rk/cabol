@@ -2,8 +2,9 @@ include Typed_schema
 
 (** {1 Checked TxInfo value views} *)
 
-(** Which TxInfo list a view walks. *)
-type view_side = View_outputs | View_inputs
+(** Which TxInfo list a view walks. [View_reference_inputs] is the R4RI
+    census domain (2026-10-13): TxInfo field 1, read never spent. *)
+type view_side = View_outputs | View_inputs | View_reference_inputs
 
 (** Where a view identity argument comes from (WO-I-K): a width-decoded hex
     literal, or the running script's own identity — read from the
@@ -354,6 +355,10 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
     let side_of = function
       | "outputs" -> Some View_outputs
       | "inputs" -> Some View_inputs
+      (* R4RI (2026-10-13): the reference-input census domain — TxInfo
+         field 1, read never spent. Keys: lovelace_at / asset_at /
+         count_at, the inputs-domain key set. *)
+      | "reference_inputs" -> Some View_reference_inputs
       | _ -> None
     in
     (* WO D-K datum-view argument checks: the declared Constr tag and field
@@ -501,7 +506,7 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
     | None, _ ->
         refuse "KARD-E2700" view.view_domain.Syntax.span
           (Printf.sprintf
-             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `mint`, `validity` — unknown keys fail checking, there is no fallback (KRD-06)"
+             "unknown checked-view domain `%s`; sanctioned domains are `outputs`, `inputs`, `reference_inputs`, `mint`, `validity` — unknown keys fail checking, there is no fallback (KRD-06)"
              domain)
 
 let rec infer ?(names = []) ?resolve_name schema expression =
