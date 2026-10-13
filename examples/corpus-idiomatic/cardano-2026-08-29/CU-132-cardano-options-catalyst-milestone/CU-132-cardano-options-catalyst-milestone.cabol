@@ -159,6 +159,7 @@
       * whole option_mint policy — reject at the TAG 1 boundary
       * where the source conditionally accepts.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -290,7 +291,7 @@
       * OptionRedeemer = Constr 0 Execute{amount} |
       * Constr 1 Retrieve | Constr 2 CancelEarly (types.ak 58-65)
       * SpendingScript = Constr 1 [TxOutRef, Maybe OptionDatum]
-          05 SPENDING-INFO     USAGE DATA TAG 1.
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
              10 SPENDING-REF   USAGE DATA TAG 0.
                 15 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 15 TX-INDEX    USAGE INTEGER.

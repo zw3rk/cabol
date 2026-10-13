@@ -159,6 +159,7 @@
       *     utils.ak 67-69) rejects here, and no transaction the
       *     source rejects is accepted.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -233,7 +234,7 @@
       * Constr 2 ExecuteContract | Constr 3 CloseExpiredContract |
       * Constr 4 UpdatePaymentAddress{new_address, deposit_increase}
       * SpendingScript = Constr 1 [TxOutRef, Maybe OptionsDatum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

@@ -243,6 +243,7 @@
       * baseline 2026-09-22); per the work order this lane ran no
       * builds, parsers, or compilers — the controller verifies.
       *
+       SCRIPT-PURPOSE. REWARDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -369,7 +370,7 @@
       * declared subject of this artifact (banner). The payload
       * stays untagged Data: the source pins neither the staking
       * wrapper's nor the inner credential's arm (banner).
-          02 REWARDING-INFO    USAGE DATA TAG 2.
+          02 REWARDING-INFO    USAGE DATA TAG REWARDING.
              03 STAKING-CRED   USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

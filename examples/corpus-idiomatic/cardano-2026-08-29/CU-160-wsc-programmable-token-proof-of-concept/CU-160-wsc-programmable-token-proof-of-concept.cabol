@@ -156,6 +156,7 @@
       * baseline 2026-09-22); per the work order this lane ran no
       * builds, parsers, or compilers — the controller verifies.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -232,7 +233,7 @@
       * on this group is the one purpose declaration (LD-C3). The
       * base spend reads neither the out-ref nor a datum; its
       * identity is the shared payment credential itself.
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

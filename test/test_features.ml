@@ -59,6 +59,7 @@ let co_omission_source guard_stmt =
   Printf.sprintf {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. CO-OMIT.
+SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -70,7 +71,7 @@ LINKAGE SECTION.
    02 TX-INFO USAGE DATA TAG 0.
       03 FILLER USAGE DATA.
    02 REDEEMER USAGE DATA.
-   02 SPENDING-INFO USAGE DATA TAG 1.
+   02 SPENDING-INFO USAGE DATA TAG SPENDING.
       03 SPENDING-REF USAGE DATA TAG 0.
          04 TX-ID PIC X(32) USAGE BYTE-STRING.
          04 TX-INDEX USAGE INTEGER.
@@ -150,17 +151,17 @@ let co_expect_located_refusal ~line ~needle source =
                 program lowered" needle))
 
 let test_co_omitted_wrong_usage_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"requires a USAGE DATA (optional datum) field"
     (co_omission_source "        IF SIGNATORY IS OMITTED REJECT BECAUSE \"X\" END-IF.")
 
 let test_co_omitted_occurs_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"declared OCCURS"
     (co_omission_source "        IF BAG IS OMITTED REJECT BECAUSE \"X\" END-IF.")
 
 let test_co_omitted_record_itself_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"is always present"
     (co_omission_source
        "        IF SCRIPT-CONTEXT IS OMITTED REJECT BECAUSE \"X\" END-IF.")
@@ -173,13 +174,13 @@ let test_co_omitted_record_itself_located_refusal _ =
    runtime, a TX-INFO probe read the TxInfo constr tag). The refusal
    is runtime-shape-independent; both spellings refuse. *)
 let test_co_omitted_txinfo_root_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"tx-info argument, which is always present"
     (co_omission_source
        "        IF TX-INFO IS NOT OMITTED REJECT BECAUSE \"X\" END-IF.")
 
 let test_co_omitted_redeemer_root_located_refusal _ =
-  co_expect_located_refusal ~line:27
+  co_expect_located_refusal ~line:28
     ~needle:"redeemer argument, which is always present"
     (co_omission_source
        "        IF REDEEMER IS OMITTED REJECT BECAUSE \"X\" END-IF.")
@@ -226,6 +227,7 @@ let co_88_omitted_source ~ws_if =
   Printf.sprintf {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. CO-OMIT-88.
+SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -241,7 +243,8 @@ LINKAGE SECTION.
    02 TX-INFO USAGE DATA TAG 0.
       03 FILLER USAGE DATA.
    02 REDEEMER USAGE DATA.
-   02 SPENDING-INFO USAGE DATA TAG 1.
+   02 SPENDING-INFO USAGE DATA TAG SPENDING.
+      03 FILLER USAGE DATA.
       03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
 
 PROCEDURE DIVISION USING SCRIPT-CONTEXT.
@@ -271,6 +274,7 @@ let test_basic_parse _ =
   let source = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. TestBasic.
+SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -308,15 +312,6 @@ CONTRACT-ID. TestCPS.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
-
-DATA DIVISION.
-LINKAGE SECTION.
-01 SCRIPT-CONTEXT.
-05 FILLER PIC X(1).
-05 FILLER PIC X(1).
-05 SCRIPT-INFO.
-10 CONTRACT-DATUM.
-   15 DATUM-VALUE PIC 9(10).
 
 PROCEDURE DIVISION.
 MAIN-LOGIC.

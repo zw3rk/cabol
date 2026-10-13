@@ -81,6 +81,7 @@
       * any quantity of any single name under the policy passes
       * without consuming the redeemer-named input.
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -125,7 +126,7 @@
       * this group is the one purpose declaration (LD-C3) and
       * binds the currency symbol as CURRENT-POLICY-ID — the
       * source's own_symbol (13).
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

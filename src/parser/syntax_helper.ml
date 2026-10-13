@@ -14,6 +14,23 @@ open Lexing
     header-declared exception from [Parse]. *)
 exception Semantic_error of string * string * Lexing.position * Lexing.position
 
+(** QR integer-level source table (route landing 2026-10-03): maps a
+    [data_description] to its source integer level when the level was
+    spelled as a bare integer (02..06). Grammar actions record
+    ([qr_note_source_level]) and read ([qr_check_level_shape]) this
+    during one parse.
+
+    It lives here rather than in the generated [Parser] (whose .mli
+    is abstract) so [Lexer.reset_state] can clear it at the start of
+    every parse. The table uses structural hashing, so without the
+    reset a structurally identical entry from an earlier parse (same
+    level mapping, name and clauses) would answer a later parse's
+    lookup with a stale source level and misfire PARSE-041. *)
+let qr_source_levels : (Cabol_common.Ast.data_description, int) Hashtbl.t =
+  Hashtbl.create 64
+
+let qr_reset_source_levels () = Hashtbl.clear qr_source_levels
+
 type error_context = {
   expected: string list;
   got: string option;

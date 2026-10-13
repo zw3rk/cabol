@@ -309,6 +309,7 @@
       * no builds, parsers, or compilers — the controller
       * verifies.
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -476,7 +477,7 @@
       * binds the policy's own currency symbol as
       * CURRENT-POLICY-ID — the source's own_policy_id (the
       * CU-104/CU-113 shape).
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

@@ -160,6 +160,7 @@
       * unfilled) every arm rejects (fail-closed).
       *
 
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -233,7 +234,7 @@
       * binds the policy's own currency symbol as
       * CURRENT-POLICY-ID — the source's ownPolicyId (Settings.hs
       * 382-383, 419-421).
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

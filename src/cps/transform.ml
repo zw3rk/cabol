@@ -2058,15 +2058,75 @@ and transform_stmt_body ctx stmt =
         | Some splice -> splice
         | None -> TLet (id, value, mk_value VUnit)
       in
+      let unwrap_with primop id =
+        let unwrapped = Utils.fresh_var (id ^ "_uw") in
+        let k = Utils.fresh_cont (id ^ "_unwrap") in
+        TLetCont (k, [unwrapped],
+          bind_scalar id (TVar unwrapped),
+          TPrimApp (primop, [src_term], k))
+      in
+      (* M2: a linkage group (a Constr) or a USAGE DATA leaf holds raw
+         Data, so the default integer unwrap is wrong for it. Bind raw
+         when the destination keeps Data; unwrap by the destination's
+         PIC when a raw leaf flows into a scalar; refuse a group into
+         a scalar. PIC-leaf sources keep the source-PIC unwrap. *)
+      let has_data_children (desc : data_description) =
+        List.exists (fun (entry : data_entry node) ->
+          match entry.node with
+          | DataDescription d -> d.level <> Level88
+          | ConditionName _ -> false)
+          desc.subordinates
+      in
+      let src_raw_data_desc =
+        let src_name =
+          match src.node with
+          | OpIdentifier src_id -> Some src_id
+          | OpQualified (field, _) -> Some field
+          | _ -> None
+        in
+        match src_name with
+        | None -> None
+        | Some name -> (
+            match Transform_expr.find_datum_description ctx.linkage_records name with
+            | Some desc
+              when desc.usage = Some Data || has_data_children desc ->
+                Some desc
+            | _ -> None)
+      in
       let bind_src id =
-        if src_needs_unwrap then
-          let unwrapped = Utils.fresh_var (id ^ "_uw") in
-          let k = Utils.fresh_cont (id ^ "_unwrap") in
-          TLetCont (k, [unwrapped],
-            bind_scalar id (TVar unwrapped),
-            TPrimApp (src_unwrap_primop, [src_term], k))
-        else
-          bind_scalar id src_term
+        match src_raw_data_desc with
+        | None ->
+            if src_needs_unwrap then unwrap_with src_unwrap_primop id
+            else bind_scalar id src_term
+        | Some src_desc -> (
+            let dest_desc = Transform_expr.find_data_desc ctx id in
+            let dest_keeps_data =
+              match dest_desc with
+              | Some d -> d.usage = Some Data || has_data_children d
+              | None -> false
+            in
+            if dest_keeps_data then bind_scalar id src_term
+            else if has_data_children src_desc then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "Cannot MOVE group item %s to scalar %s: a group holds a \
+                    Data constructor, not an integer or bytestring. MOVE a \
+                    leaf field instead, or move the group into a USAGE DATA \
+                    item."
+                   src_desc.name id)
+            else
+              let dest_pic_is_alphanumeric =
+                match dest_desc with
+                | Some d -> (
+                    match d.picture with
+                    | Some pic ->
+                        String.contains pic 'X' || String.contains pic 'A'
+                    | None -> false)
+                | None -> false
+              in
+              unwrap_with
+                (if dest_pic_is_alphanumeric then PUnBData else PUnIData)
+                id)
       in
       (* Handle different destination types *)
       (match dest with
@@ -3158,7 +3218,8 @@ and ic_purpose_spelling = function
   | Proposing -> "PROPOSING"
 
 and ic_require_own_identity_purpose form_name ctx =
-  match ctx.script_purpose with
+  let purpose = lowering_purpose ctx in
+  match purpose with
   | Spending | Minting | Rewarding -> ()
   | Certifying | Voting | Proposing ->
       Error.raise_located !Utils.current_stmt_loc
@@ -3166,7 +3227,7 @@ and ic_require_own_identity_purpose form_name ctx =
            "%s requires a purpose whose ScriptInfo carries the running \
             script's own credential (SPENDING, MINTING or REWARDING); \
             %s ScriptInfo carries no own credential"
-           form_name (ic_purpose_spelling ctx.script_purpose))
+           form_name (ic_purpose_spelling purpose))
 
 (** [own-script-credential] — RETURNING var binds the running
     validator's own Credential Data (Constr 0 [B pkh] pubkey /
@@ -3283,7 +3344,7 @@ and value_paid_to_own_script ctx call =
     compile-time located reject, not a substitution. *)
 
 and xr_require_rewarding form_name ctx =
-  match ctx.script_purpose with
+  match lowering_purpose ctx with
   | Rewarding -> ()
   | other ->
       Error.raise_located !Utils.current_stmt_loc
@@ -4553,6 +4614,16 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
   let pair_var   = fresh_var "em_pair"  in
   let tag_var    = fresh_var "em_tag"   in
   let fields_var = fresh_var "em_flds"  in
+  (* M2 R2: inside the arms of an EVALUATE MATCHING on the
+     script-info item, purpose-specific CURRENT-* names are allowed
+     (they resolve through the arm binds). WHEN OTHER keeps the
+     caller's context. *)
+  let arm_ctx =
+    match ctx.script_purpose, ctx.linkage_pieces.script_info with
+    | Any_purpose, Some si when same_ident scrutinee si ->
+        { ctx with in_scriptinfo_match = true }
+    | _ -> ctx
+  in
 
   (* Pick the right unwrap op for a bind based on its declared PIC,
      or default to no-unwrap (raw Data) + mark_data_bound when the
@@ -4583,9 +4654,9 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
   let build_arm_body binds stmts =
     let rec walk current_var binds =
       match binds with
-      | [] -> transform_stmts ctx stmts
+      | [] -> transform_stmts arm_ctx stmts
       | "_" :: rest ->
-        if rest = [] then transform_stmts ctx stmts
+        if rest = [] then transform_stmts arm_ctx stmts
         else
           let tail_var = fresh_var "em_tail" in
           bind_primop PTailList [TVar current_var] tail_var
@@ -4597,13 +4668,13 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
           (match unwrap_for_bind name with
            | None ->
                TLet (name, TVar head_var,
-                 (if rest = [] then transform_stmts ctx stmts
+                 (if rest = [] then transform_stmts arm_ctx stmts
                   else
                     bind_primop PTailList [TVar current_var] tail_var
                       (walk tail_var rest)))
            | Some op ->
                bind_primop op [TVar head_var] name
-                 (if rest = [] then transform_stmts ctx stmts
+                 (if rest = [] then transform_stmts arm_ctx stmts
                   else
                     bind_primop PTailList [TVar current_var] tail_var
                       (walk tail_var rest))))
@@ -5438,14 +5509,32 @@ let wrap_txinfo_field_caches ctx ~txinfo_fields_var body =
     declared via SELECT ... ASSIGN TO REFERENCE-INPUT. The preamble
     synthesises a walker per binding inside the txInfo destructuring
     chain so each binding sees txInfo in scope. *)
-let generate_v3_preamble ctx (purpose : script_purpose)
+let generate_v3_preamble ctx (purpose : program_purpose)
                           ?(ref_input_bindings = []) body =
   let module P = Cabol_common.Plutus_v3 in
+  (* A context without a paragraph is rejected by validation
+     (PURP001); direct transform callers get the legacy spending
+     preamble. R1 (No_context with no context record) skips the
+     preamble below; R2 (Any_purpose) skips the purpose check. *)
+  let lowering =
+    match purpose with
+    | Named lowering -> lowering
+    | No_context | Any_purpose -> Spending
+  in
   let pieces = ctx.linkage_pieces in
   let ctx_var = Option.value pieces.txinfo ~default:"v3txInfo" in
   let rdr_var = Option.value pieces.redeemer ~default:"v3redeemer" in
   let datum_var = Option.value pieces.datum ~default:"v3datum" in
   let si_var = Option.value pieces.script_info ~default:"v3_scriptInfo" in
+
+  (* Older-text (untagged) payload bind: emitted only when [body] reads
+     the name, so a program that never reads the payload keeps the
+     bytes it had before the M3 bind (work order: no tagged record,
+     behaves as today). *)
+  let bind_payload_if_read body mk =
+    if Optimize.SSet.mem datum_var (Optimize.free_vars_cps body)
+    then mk body else body
+  in
 
   let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
       ~tag_error ~body =
@@ -5459,10 +5548,28 @@ let generate_v3_preamble ctx (purpose : script_purpose)
              TError tag_error))))
   in
 
+  (* M4 walker (Transform_si_walker): on tagged records the declared
+     script-info children drive the preamble bindings; untagged
+     records keep the legacy datum bind below. *)
+  let si_is_tagged =
+    Cabol_common.Linkage_role.si_tagged ctx.linkage_records pieces
+  in
+  let positioned_children =
+    Transform_si_walker.positioned_children ~lowering ctx.linkage_records
+      pieces
+  in
+  let walk_si_children ~purpose_name ~fields_var body =
+    Transform_si_walker.walk ~validate_constr ~purpose_name ~fields_var
+      ~omitted_flags:ctx.omitted_flags positioned_children body
+  in
+
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
-     selected purpose tag and exact field count before decoding its fields. *)
+     selected purpose tag and exact field count before decoding its fields.
+     The CURRENT-* names stay as aliases. Declared-children bindings
+     come from the M4 walker on tagged records; untagged records keep
+     the legacy datum bind. *)
   let with_scriptinfo body =
-    match purpose with
+    match lowering with
     | Spending ->
       (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  The
          canonical preamble requires Just and deliberately keeps Nothing
@@ -5475,14 +5582,18 @@ let generate_v3_preamble ctx (purpose : script_purpose)
           ~from_var:"v3_si_fields" ~expected:2
           ~fields:[(0, "CURRENT-SPENDING-UTXO"); (1, "v3_maybeDatum")]
           ~reject:"S-02A: invalid Spending ScriptInfo arity"
-          (validate_constr ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
-             ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
-             ~tag:P.Maybe.just_tag
-             ~tag_error:"S-02A: Spending datum is not Just"
-             ~body:(H.validate_exact_list_with_fields
-               ~from_var:"v3_md_fields" ~expected:1
-               ~fields:[(0, datum_var)]
-               ~reject:"S-02A: invalid Spending Just arity" body)))
+          (if si_is_tagged then
+             walk_si_children ~purpose_name:"Spending"
+               ~fields_var:"v3_si_fields" body
+           else
+             validate_constr ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
+               ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
+               ~tag:P.Maybe.just_tag
+               ~tag_error:"S-02A: Spending datum is not Just"
+               ~body:(H.validate_exact_list_with_fields
+                 ~from_var:"v3_md_fields" ~expected:1
+                 ~fields:[(0, datum_var)]
+                 ~reject:"S-02A: invalid Spending Just arity" body)))
     | Minting ->
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
          Data, but check and re-wrap its required bytestring payload before
@@ -5505,7 +5616,17 @@ let generate_v3_preamble ctx (purpose : script_purpose)
                    "v3_mint_currency_valid"
                    (TIf (TVar "v3_mint_currency_valid",
                       (TLet ("CURRENT-POLICY-ID",
-                         TVar "v3_mint_currency_roundtrip", body)),
+                         TVar "v3_mint_currency_roundtrip",
+                         (if si_is_tagged then
+                            walk_si_children ~purpose_name:"Minting"
+                              ~fields_var:"v3_mint_fields" body
+                          else
+                            (* Positional payload: re-extract field 0
+                               structurally (an alias would inline into
+                               TSelect roots the backend cannot resolve). *)
+                            bind_payload_if_read body (fun body ->
+                              bind_primop PHeadList
+                                [TVar "v3_mint_fields"] datum_var body)))),
                       TError "S-02A: invalid Minting currency symbol payload"))))))
     | Certifying ->
       (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
@@ -5532,7 +5653,17 @@ let generate_v3_preamble ctx (purpose : script_purpose)
                    "v3_cert_idx_valid"
                    (TIf (TVar "v3_cert_idx_valid",
                       (TLet ("CURRENT-CERT-INDEX",
-                         TVar "v3_cert_idx", body)),
+                         TVar "v3_cert_idx",
+                         (if si_is_tagged then
+                            walk_si_children ~purpose_name:"Certifying"
+                              ~fields_var:"v3_cert_fields" body
+                          else
+                            (* Positional payload: field 1, structurally. *)
+                            bind_payload_if_read body (fun body ->
+                              bind_primop PTailList [TVar "v3_cert_fields"]
+                                "v3_cert_datum_tail"
+                                (bind_primop PHeadList
+                                   [TVar "v3_cert_datum_tail"] datum_var body))))),
                       TError "S-02A: invalid Certifying certificate index payload"))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
@@ -5546,7 +5677,13 @@ let generate_v3_preamble ctx (purpose : script_purpose)
         ~body:(H.validate_exact_list_with_fields
           ~from_var:"v3_rew_fields" ~expected:1
           ~fields:[(0, "CURRENT-STAKE-CRED")]
-          ~reject:"S-02A: invalid Rewarding ScriptInfo arity" body)
+          ~reject:"S-02A: invalid Rewarding ScriptInfo arity"
+          (if si_is_tagged then
+             walk_si_children ~purpose_name:"Rewarding"
+               ~fields_var:"v3_rew_fields" body
+           else
+             bind_payload_if_read body (fun body ->
+               bind_primop PHeadList [TVar "v3_rew_fields"] datum_var body)))
     | Voting ->
       (* VotingScript = Constr 4 [Voter]
          Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
@@ -5559,7 +5696,13 @@ let generate_v3_preamble ctx (purpose : script_purpose)
         ~body:(H.validate_exact_list_with_fields
           ~from_var:"v3_vote_fields" ~expected:1
           ~fields:[(0, "CURRENT-VOTER")]
-          ~reject:"S-02A: invalid Voting ScriptInfo arity" body)
+          ~reject:"S-02A: invalid Voting ScriptInfo arity"
+          (if si_is_tagged then
+             walk_si_children ~purpose_name:"Voting"
+               ~fields_var:"v3_vote_fields" body
+           else
+             bind_payload_if_read body (fun body ->
+               bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body)))
     | Proposing ->
       (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
          Validate the index's integer Data roundtrip, then bind
@@ -5585,8 +5728,43 @@ let generate_v3_preamble ctx (purpose : script_purpose)
                    "v3_prop_idx_valid"
                    (TIf (TVar "v3_prop_idx_valid",
                       (TLet ("CURRENT-PROPOSAL-INDEX",
-                         TVar "v3_prop_idx", body)),
+                         TVar "v3_prop_idx",
+                         (if si_is_tagged then
+                            walk_si_children ~purpose_name:"Proposing"
+                              ~fields_var:"v3_prop_fields" body
+                          else
+                            (* Positional payload: field 1, structurally. *)
+                            bind_payload_if_read body (fun body ->
+                              bind_primop PTailList [TVar "v3_prop_fields"]
+                                "v3_prop_datum_tail"
+                                (bind_primop PHeadList
+                                   [TVar "v3_prop_datum_tail"] datum_var body))))),
                       TError "S-02A: invalid Proposing proposal index payload"))))))
+  in
+
+  (* R2 tail: the script-info item is bound raw, but the position
+     must still hold a constructor — the roundtrip through
+     UnConstrData/ConstrData fails closed on any other Data while
+     binding the value unchanged, so a malformed script info
+     rejects. Any tag and any arity passes. *)
+  let si_tail body =
+    match purpose with
+    | Any_purpose ->
+        let pair_var = fresh_var "v3_any_si_pair" in
+        let tag_var = fresh_var "v3_any_si_tag" in
+        let fields_var = fresh_var "v3_any_si_fields" in
+        (* M4: ANY binds no walker, so a tagged record's allocated
+           flags bind here to not-omitted. *)
+        let body =
+          Transform_si_walker.bind_any_fallback_flags ctx.omitted_flags
+            body
+        in
+        bind_primop PUnConstrData [TVar si_var] pair_var
+          (bind_primop PFstPair [TVar pair_var] tag_var
+             (bind_primop PSndPair [TVar pair_var] fields_var
+                (bind_primop PConstrData [TVar tag_var; TVar fields_var]
+                   si_var body)))
+    | Named _ | No_context -> with_scriptinfo body
   in
 
   (* ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)]. *)
@@ -5609,7 +5787,7 @@ let generate_v3_preamble ctx (purpose : script_purpose)
            ~from_var:"v3_txinfo_fields"
            ~expected:(P.TxInfo.treasury_donation + 1)
            ~reject:"S-02A: invalid TxInfo arity"
-           (with_scriptinfo
+           (si_tail
              (let body =
                 wrap_reference_input_lookups ctx
                   ~txinfo_fields_var:"v3_txinfo_fields"
@@ -5618,8 +5796,11 @@ let generate_v3_preamble ctx (purpose : script_purpose)
               wrap_txinfo_field_caches ctx
                 ~txinfo_fields_var:"v3_txinfo_fields" body)))))
   in
-  match pieces.context with
-  | Some name when not (same_ident name "ctx") ->
+  match purpose, pieces.context with
+  (* R1: no paragraph and no context record — no preamble at all.
+     The compiled script ignores its argument. *)
+  | No_context, None -> body
+  | _, Some name when not (same_ident name "ctx") ->
       TLet (name, TVar "ctx", term)
   | _ -> term
 
@@ -6421,6 +6602,17 @@ let transform_program_unlocked
       linkage_pieces =
         Cabol_common.Linkage_role.of_records ~skip:reference_input_names
           ctx.linkage_records;
+    }
+  in
+  (* M4: allocate the omitted-flag variables now — the body (IS
+     [NOT] OMITTED probe) lowers before the preamble is built, so the
+     probe and the walker share these names through the context. *)
+  let ctx =
+    {
+      ctx with
+      omitted_flags =
+        Transform_si_walker.alloc_omitted_flags ctx.linkage_records
+          ctx.linkage_pieces;
     }
   in
   let exploded =

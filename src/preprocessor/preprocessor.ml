@@ -43,8 +43,11 @@ let replace_directive_re = Str.regexp
 let replace_off_re = Str.regexp
   "\\(^\\|\n\\)[ \t]*REPLACE[ \t]+OFF[ \t]*\\."
 
-(** Find a copybook file by trying different extensions *)
-let find_copybook ~copy_dirs name =
+(** Find a copybook file by trying different extensions. LD-C7: the
+    containing file's directory first, then the [-I] directories, never
+    the working directory. [containing_dir] is [None] only for
+    freestanding strings, which have no containing file. *)
+let find_copybook ~copy_dirs ~containing_dir name =
   let extensions = [".cpy"; ".copy"; ".cabol"; ""] in
   let try_path dir =
     List.find_map (fun ext ->
@@ -52,15 +55,14 @@ let find_copybook ~copy_dirs name =
       if Sys.file_exists path then Some path else None
     ) extensions
   in
-  
-  (* Try current directory first *)
-  match try_path "." with
+  let dirs =
+    match containing_dir with
+    | Some dir -> dir :: copy_dirs
+    | None -> copy_dirs
+  in
+  match List.find_map try_path dirs with
   | Some path -> path
-  | None ->
-      (* Try each copy directory *)
-      match List.find_map try_path copy_dirs with
-      | Some path -> path
-      | None -> raise (CopyFileNotFound name)
+  | None -> raise (CopyFileNotFound name)
 
 (** Read a file - use cached version *)
 let read_file filename =
@@ -395,7 +397,7 @@ let process_replace_directives_located located =
   in
   process_sections [] [] 0
 
-let rec preprocess_located_content ~copy_dirs ~seen located =
+let rec preprocess_located_content ~copy_dirs ~containing_dir ~seen located =
   let located = process_replace_directives_located located in
   let copy_stmts = extract_copy_stmts located.text in
   List.fold_right
@@ -405,7 +407,7 @@ let rec preprocess_located_content ~copy_dirs ~seen located =
         sub_text current end_pos (String.length current.text - end_pos)
       in
       let statement_origin = current.right_origins.(start_pos) in
-      let expanded = expand_copy_located ~copy_dirs ~seen stmt
+      let expanded = expand_copy_located ~copy_dirs ~containing_dir ~seen stmt
       in
       let separator =
         if
@@ -419,8 +421,8 @@ let rec preprocess_located_content ~copy_dirs ~seen located =
       concat_text ([ prefix ] @ separator @ [ expanded; suffix ]))
     copy_stmts located
 
-and expand_copy_located ~copy_dirs ~seen stmt =
-  let filepath = find_copybook ~copy_dirs stmt.filename in
+and expand_copy_located ~copy_dirs ~containing_dir ~seen stmt =
+  let filepath = find_copybook ~copy_dirs ~containing_dir stmt.filename in
   if List.mem filepath seen then raise (CircularCopy (filepath :: seen));
   let located = source_text ~filename:filepath (read_file filepath) in
   let located =
@@ -433,7 +435,10 @@ and expand_copy_located ~copy_dirs ~seen stmt =
     | Some suppressions -> apply_suppressing_located suppressions located
     | None -> located
   in
-  preprocess_located_content ~copy_dirs ~seen:(filepath :: seen) located
+  (* Nested COPYs resolve from the copybook's own directory first. *)
+  let containing_dir = Some (Filename.dirname filepath) in
+  preprocess_located_content ~copy_dirs ~containing_dir
+    ~seen:(filepath :: seen) located
 
 (* ── M9: the plain-string pipeline is DERIVED from the located one ────
 
@@ -470,30 +475,35 @@ let apply_suppressing suppressions content =
 let process_replace_directives content =
   (process_replace_directives_located (plain_origin_text content)).text
 
-let expand_copy ~copy_dirs ~seen stmt =
-  (expand_copy_located ~copy_dirs ~seen stmt).text
+let expand_copy ~copy_dirs ~containing_dir ~seen stmt =
+  (expand_copy_located ~copy_dirs ~containing_dir ~seen stmt).text
 
-let preprocess_content_uncached ~copy_dirs ~seen content =
-  (preprocess_located_content ~copy_dirs ~seen (plain_origin_text content)).text
+let preprocess_content_uncached ~copy_dirs ~containing_dir ~seen content =
+  (preprocess_located_content ~copy_dirs ~containing_dir ~seen
+     (plain_origin_text content))
+    .text
 
 (** Preprocess content by expanding all COPY statements and processing
     REPLACE directives. DEF-C-13: no processed-text memo — the expansion
-    depends on the resolved copybooks' on-disk contents (cwd, --copy-dirs,
-    edits), which no cheap key can capture; copybook READS stay
-    mtime-cached in [Preprocessor_cache]. *)
-let preprocess_content ~copy_dirs ~seen content =
-  preprocess_content_uncached ~copy_dirs ~seen content
+    depends on the resolved copybooks' on-disk contents (containing dir,
+    --copy-dirs, edits), which no cheap key can capture; copybook READS
+    stay mtime-cached in [Preprocessor_cache]. *)
+let preprocess_content ~copy_dirs ~containing_dir ~seen content =
+  preprocess_content_uncached ~copy_dirs ~containing_dir ~seen content
 
 (** Main preprocessing functions *)
 let preprocess_string ~copy_dirs content =
-  preprocess_content ~copy_dirs ~seen:[] content
+  preprocess_content ~copy_dirs ~containing_dir:None ~seen:[] content
 
 let preprocess_file ~copy_dirs ~filename ~content =
-  preprocess_content ~copy_dirs ~seen:[filename] content
+  preprocess_content ~copy_dirs
+    ~containing_dir:(Some (Filename.dirname filename))
+    ~seen:[filename] content
 
 let preprocess_file_with_origins ~copy_dirs ~filename ~content =
-  preprocess_located_content ~copy_dirs ~seen:[ filename ]
-    (source_text ~filename content)
+  preprocess_located_content ~copy_dirs
+    ~containing_dir:(Some (Filename.dirname filename))
+    ~seen:[ filename ] (source_text ~filename content)
 
 let preprocessed_text preprocessed = preprocessed.text
 
