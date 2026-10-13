@@ -72,6 +72,9 @@ let test_renamed_names_and_boolean_operators () =
       |> fun s -> replace_once s "transition:MidnightV1" "toggle:MidnightV1"
       |> fun s -> replace_once s "`transition;transition" "`toggle;toggle"
       |> fun s -> replace_once s "current" "oldState"
+      |> fun s -> replace_once s "current" "oldState"
+      |> fun s -> replace_once s "proposed" "nextState"
+      |> fun s -> replace_once s "proposed" "nextState"
       |> fun s -> replace_once s "proposed" "nextState"
       |> fun s -> replace_once s "oldState<>nextState" "oldState=nextState|0b" in
   let contract = C.contract (checked source) in
