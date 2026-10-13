@@ -44,3 +44,7 @@
 ## R1 C2 provenance
 
 - 2026-10-07 (residual-closure R1 lane C2): re-leveled the SCRIPT-CONTEXT LINKAGE record from the mixed integer level family 01/02/03/04(+05/06) to the canonical identity family 01/05/10/15/20/25 — CBL-33 one-consistent-family law (the mixed spelling refused with PARSE-041: a 05/06 child desugars back onto the 02/03 levels and would re-nest the tree); tree shape, names, usages, tags, PICs all unchanged; depth-5/6 entries re-indented (cols 17/19) so every level number lexes before column 20; route after: `dune exec cabol -- parse <artifact>` exit 0.
+
+## R4PI provenance
+
+- 2026-10-13 (lane R4PI, branch family/r4pi-res01, residual-closure R4 positional-io census class): cabol LIMITATIONS bullet sharpened in place (1): 'License gate (333-345)' — the stale 'value-of-input-asset N is integer-literal-only' index claim updated to name the landed runtime-index carrier (CALL "value-of-nth-input-asset", CBL-31/32); the leg remains fail-closed as a whole (inner-map enumeration + byte slice/big-endian decode; map-ops/bytestring classes own the remainder). Artifact bytes untouched (accepted row, goal §0.7).

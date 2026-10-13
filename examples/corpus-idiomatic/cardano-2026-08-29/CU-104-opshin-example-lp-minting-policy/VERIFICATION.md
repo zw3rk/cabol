@@ -61,3 +61,7 @@ landed cabol keyed datum-map probes (`map-value-of-key`,
 named per bullet (loop-bound map iteration; votes view). Value-level
 evidence: the R4-MO block in test/test_call_cps.ml (13 tests, concrete V3
 fixtures through the reference evaluator).
+
+## R4PI provenance
+
+- 2026-10-13 (lane R4PI, branch family/r4pi-res01, residual-closure R4 positional-io census class): cabol LIMITATIONS bullet sharpened in place (1): 'Per-input exact-1 probe' — the stale 'value-of-input-asset requires an integer literal index' claim updated to name the landed runtime-index carrier (CALL "value-of-nth-input-asset", CBL-31/32); the per-input quantification stays unexpressible (no input-count intrinsic, CBL-25). Artifact bytes untouched (accepted row, goal §0.7).

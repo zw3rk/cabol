@@ -58,3 +58,7 @@ bullets + the per-language ship-or-record terminal). No artifact
 bytes touched — accepted rows stay byte-frozen; recorded rows stay
 refused (the shipped census forms do not re-express frozen
 artifacts this wave).
+
+## R4PI provenance
+
+- 2026-10-13 (lane R4PI, branch family/r4pi-res01, residual-closure R4 positional-io census class): cabol LIMITATIONS bullets sharpened in place (2): 'find_node_by_signature ... arm 3' and 'auth_by_nft platform-authority leg' — the stale 'value-of-output-asset N is a compile-time literal' / 'no per-input policy-existence probes' claims updated to name the landed runtime-index carriers (CALL "value-of-nth-{input,output}-asset", CBL-31/32; value-pinned by the R4PI concrete-CEK tests); the accepted artifact keeps its census restatement as history (byte-frozen, goal §0.7); remainder (address reads, value-map decomposition) stays recorded under the credential/value classes.
