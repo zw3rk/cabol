@@ -836,6 +836,7 @@
   ../../src/pascard/lib/VestingDatumV1.pasunit
   ../../test/family/locked_fc01/family_vesting_claim.pascard
   ep_pascard_baseline.txt
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard
   (glob_files ../../examples/corpus-idiomatic/*/*/*.pascard))
  (package cabol)
  (action

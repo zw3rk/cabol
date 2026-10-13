@@ -204,7 +204,6 @@ let gate_written_purpose prog cps =
   | Some _, None | None, _ -> cps
 
 let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
-    ?(declared_params : string list = [])
     (plan : Lower.cardano_plan) : Compile.compile_outcome =
   match plan with
   | Lower.Scalar { signers; deadline; paid } ->
@@ -262,15 +261,6 @@ let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
         ~mint_one:mints_one ?authority ()
   | Lower.Datum_bound { beneficiary; deadline } ->
       Datum_bound.compile ~beneficiary ~deadline ()
-  | Lower.Param_bound { signer; validity } ->
-      (* PAS-26 (residual-closure 2026-10-05): the values ride the caller's
-         [config.script_params] (the sidecar the CLI/compile invocation
-         read); the declared parameters are the CPS program's leading
-         binders, [ctx] last, so the backend's binder-order check and
-         leading-binder application land exactly on the declared list
-         (SUB-PARAM-1). *)
-      Datum_bound.compile_params ?config ~declared:declared_params ~signer
-        ~validity ()
   | Lower.Script_record { purpose; target; redeemer; signer; validity; gated } ->
       (* The declared purpose/target are facts about the program, not
          overrides: [compile_program] routes here before the legacy
@@ -382,12 +372,6 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
     ~source ~(plutus_primary : Diagnostic.loc) (prog : Ast.program) :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
-  (* PAS-26: the declared script-parameter list (declaration order) — the
-     CPS binders the sidecar must match exactly and the backend applies. *)
-  let declared_params =
-    List.map (fun (p : Ast.script_param_decl) -> p.Ast.prm_name)
-      prog.Ast.script_params
-  in
   match Lower.lower_program prog with
   | Error msg ->
       {
@@ -412,7 +396,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
   | Ok (Lower.Cardano plan) -> (
       match plan with
       | Lower.Script_record _ ->
-          compile_cardano_plan ~config ~filename ?output_file ~source ~declared_params
+          compile_cardano_plan ~config ~filename ?output_file ~source
             ~plutus_primary plan
       | _ -> (
           match prog.target with
@@ -456,7 +440,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
                         ];
                     }
                   else
-                    compile_cardano_plan ~config ~filename ?output_file ~source ~declared_params
+                    compile_cardano_plan ~config ~filename ?output_file ~source
                       plan)))
 
 (** Like [compile_program], but threads source path / text for residual
@@ -479,11 +463,6 @@ let compile_program ?config ?purpose (prog : Ast.program) :
     Compile.compile_outcome =
   (* Bare compile keeps HEAD behavior: no source path / text threaded. *)
   let config = Option.value config ~default:(default_config ()) in
-  (* PAS-26 declared script parameters (see the located twin above). *)
-  let declared_params =
-    List.map (fun (p : Ast.script_param_decl) -> p.Ast.prm_name)
-      prog.Ast.script_params
-  in
   match Lower.lower_program prog with
   | Error msg ->
       {
@@ -507,7 +486,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
       Compile.compile_from_cps config input
   | Ok (Lower.Cardano plan) -> (
       match plan with
-      | Lower.Script_record _ -> compile_cardano_plan ~config ~declared_params plan
+      | Lower.Script_record _ -> compile_cardano_plan ~config plan
       | _ -> (
           match prog.target with
           | Some ((Ast.Cardano_uplc_v1 | Ast.Cardano_uplc_v2) as t) ->
@@ -518,7 +497,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
                   (* R3 mint wave: same minting purpose law as the
                      source-threaded route above. *)
                   match minting_plan_purpose_ok ?purpose prog with
-                  | Ok () -> compile_cardano_plan ~config ~declared_params plan
+                  | Ok () -> compile_cardano_plan ~config plan
                   | Error msg ->
                       {
                         artifacts = None;
@@ -544,23 +523,10 @@ let compile_program ?config ?purpose (prog : Ast.program) :
                             ~language_id ~origin:Diagnostic.Lowering ();
                         ];
                     }
-                  else compile_cardano_plan ~config ~declared_params plan)))
+                  else compile_cardano_plan ~config plan)))
 
-(** Stable code the PAS-26 audit split rides on: a program that DECLARES
-    script parameters compiled with no sidecar threads the declared list as
-    [Backend_config.script_params] with every value [None] — the R4-P0
-    audit mode. The backend then emits its [BE-PARAM-AUDIT] warning and
-    stamps [params_mode = audit] on the envelope: the artifact is the full
-    curried form, which is NOT deployable (SUB-PARAM-1). *)
-let declared_unvalued_params (declared : string list) :
-    Backend_config.script_param list =
-  List.map (fun name -> { Backend_config.sp_name = name; sp_data = None })
-    declared
-
-let compile_parsed_source ?config ?purpose ?(filename = "<input>")
-    ?output_file ?detailed
-    ?(params_sidecar : (string * string) option)
-    (src : string) (prog : Ast.program) : Compile.compile_outcome =
+let compile_parsed_source ?config ?purpose ?(filename = "<input>") ?output_file
+    ?detailed (src : string) (prog : Ast.program) : Compile.compile_outcome =
   let diags =
     match detailed with
     | Some d -> Parse_checked.validate_detailed ~filename d
@@ -572,54 +538,18 @@ let compile_parsed_source ?config ?purpose ?(filename = "<input>")
   | diags when Diagnostic.has_error diags ->
       { artifacts = None; diagnostics = diags }
   | _ ->
-  (* PAS-26: bind the deployment sidecar against the program's declared
-     parameter list BEFORE compiling, so the values ride
-     [Backend_config.script_params] through the R4-P0 seam (sidecar-only
-     values, applied-instance-only deployable, hash-after-apply). With no
-     sidecar and a declared list, the declared-unvalued audit mode keeps
-     the compile honest: the backend warns and the envelope records
-     [audit]. *)
-  let declared =
-    List.map (fun (p : Ast.script_param_decl) -> p.Ast.prm_name)
-      prog.Ast.script_params
-  in
-  let sidecar_result =
-    match params_sidecar with
-    | None when declared = [] -> Ok None
-    | None -> Ok (Some (declared_unvalued_params declared))
-    | Some (path, text) -> (
-        match Apply_params.parse_and_bind ~declared ~path ~text with
-        | Error diags -> Error diags
-        | Ok params -> Ok (Some params))
-  in
-  match sidecar_result with
-  | Error sidecar_diags -> { artifacts = None; diagnostics = sidecar_diags }
-  | Ok sidecar_params -> (
-      let config =
-        match sidecar_params with
-        | None -> config
-        | Some params ->
-            Some
-              (match config with
-               | Some c -> { c with Backend_config.script_params = params }
-               | None ->
-                   {
-                     (default_config ()) with
-                     Backend_config.script_params = params;
-                   })
-      in
-      (* Script-record owner: Menhir-checked program lowers once. Refusal
-         is final — no recovery-vault, canonical-v2, or residual fallback. *)
-      match detailed with
-      | Some d ->
-          compile_program_with_source_located ?config ?purpose ~filename
-            ?output_file ~source:src
-            ~plutus_primary:
-              (Parse_checked.plutus_primary_of_detailed ~filename d)
-            prog
-      | None ->
-          compile_program_with_source ?config ?purpose ~filename ?output_file
-            ~source:src prog)
+  (* Script-record owner: Menhir-checked program lowers once. Refusal is
+     final — no recovery-vault, canonical-v2, or residual fallback. *)
+  match detailed with
+  | Some d ->
+      compile_program_with_source_located ?config ?purpose ~filename
+        ?output_file ~source:src
+        ~plutus_primary:
+          (Parse_checked.plutus_primary_of_detailed ~filename d)
+        prog
+  | None ->
+      compile_program_with_source ?config ?purpose ~filename ?output_file
+        ~source:src prog
 
 let nongoal_outcome (hit : Nongoal.hit) : Compile.compile_outcome =
   let span = hit.Nongoal.span in
@@ -844,16 +774,21 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
         Ep_compile.compile_source ?config ?purpose ?params_sidecar ~filename
           ?output_file src
       else
-        match Parse_checked.menhir_of_string_detailed ~filename src with
-        | Ok d ->
-            compile_parsed_source ?config ?purpose ~filename ?output_file
-              ?params_sidecar ~detailed:d src
-              (Parse_checked.program_of_detailed d)
-        | Error err ->
-            {
-              artifacts = None;
-              diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
-            })
+        (* No Menhir-route surface declares script parameters. *)
+        with_no_declared_params
+          ~surface:
+            "this surface declares no script parameters: typed script \
+             parameters belong to the locked surface (add 'uses PlutusV3;')"
+          (fun () ->
+            match Parse_checked.menhir_of_string_detailed ~filename src with
+            | Ok d ->
+                compile_parsed_source ?config ?purpose ~filename ?output_file
+                  ~detailed:d src (Parse_checked.program_of_detailed d)
+            | Error err ->
+                {
+                  artifacts = None;
+                  diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
+                }))
   | Ok Route_canonical_current ->
       with_no_declared_params
         ~surface:"the canonical v2 surface has no params line"
@@ -1194,7 +1129,6 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : Ast.program =
       redeemer = None;
       schema = None;
     types = [];
-    script_params = [];
     functions = [];
     }
   in

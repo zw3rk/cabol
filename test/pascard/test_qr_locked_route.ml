@@ -14,18 +14,20 @@
      'require(SignedBy(ctx.TxInfo, d.f));' and
      'require(StartsAtOrAfter(ctx.TxInfo.Validity, d.f));'.
 
-   Value level: with the datum record declared in-file, the locked program
-   compiles to the residual signer+validity plan and is evaluated against
-   concrete script contexts — datum beneficiary signer present and validity
-   at/after the datum deadline accepts; a wrong signer and an early
-   validity lower bound reject fail-closed. The exact fixture (record
-   imported through [uses]) compiles on the EP locked compiler with
-   checked casts (M1); its verdicts are covered in test_ep_locked_m1.
+   Every locked-header source belongs to the EP locked compiler. Value
+   level: with the datum record declared in the program as a Pascal record
+   ([type X = record … end;]), the locked program compiles and is evaluated
+   against concrete script contexts — datum beneficiary signer present and
+   validity at/after the datum deadline accepts; a wrong signer and an
+   early validity lower bound reject. The exact fixture (record imported
+   through [uses]) compiles with checked casts (M1); its verdicts are
+   covered in test_ep_locked_m1. The retired one-line spelling
+   ([type X record f:T g:U]) is refused by parse, check and compile.
 
    Located diagnostics (exact line:col): a non-uses IDENT-led header, a
    locked params line whose type is not a ScriptContext, a require whose
-   context operand is not ctx.TxInfo, and an assignment whose [as] type
-   contradicts the declared var type. Pre-lock regression: every
+   context operand is not ctx.TxInfo, an assignment whose [as] type
+   contradicts the declared var type, and the retired record spelling. Pre-lock regression: every
    FC00–FC07 route-register example still parses exit 0 and FC01-claim
    still compiles to a residual artifact. *)
 
@@ -76,18 +78,20 @@ let with_temp_source ~prefix source f =
     ~finally:(fun () -> try Sys.remove path with _ -> ())
     (fun () -> f path)
 
-(** Run [<cli> parse FILE]; capture (status, stdout, stderr). *)
-let cli_parse path =
-  let out_p = Filename.temp_file "qr_parse_out" ".txt" in
-  let err_p = Filename.temp_file "qr_parse_err" ".txt" in
+(** Run [<cli> SUB FILE]; capture (status, stdout, stderr). *)
+let cli_run sub path =
+  let out_p = Filename.temp_file "qr_cli_out" ".txt" in
+  let err_p = Filename.temp_file "qr_cli_err" ".txt" in
   let status =
     Sys.command
-      (Printf.sprintf "%s parse %s >%s 2>%s" (Filename.quote cli_path)
+      (Printf.sprintf "%s %s %s >%s 2>%s" (Filename.quote cli_path) sub
          (Filename.quote path) (Filename.quote out_p) (Filename.quote err_p))
   in
   let stdout = read_text out_p and stderr = read_text err_p in
   List.iter (fun p -> try Sys.remove p with _ -> ()) [ out_p; err_p ];
   (status, stdout, stderr)
+
+let cli_parse path = cli_run "parse" path
 
 let assert_parses_exit_0 ~label src =
   with_temp_source ~prefix:"qr_locked" src (fun path ->
@@ -193,11 +197,34 @@ begin
 end.
 |}
 
-(* The full locked body with the datum record declared in-file: both
-   parenthesized two-operand requires resolve their field indexes against
-   the declared record and compile to the residual signer+validity plan.
-   Field spellings follow the Menhir route's builtin lattice
-   (PubKeyHash/Integer, FC07-style). *)
+(* The full locked body with the datum record declared in the program as
+   a Pascal record: both two-operand requires resolve their fields against
+   the declared record. *)
+let locked_pascal_record =
+  {|program LockedPascal;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept
+end.
+|}
+
+(* The retired one-line spelling of the same program. *)
 let locked_declared_record =
   {|program LockedDeclared;
 uses PlutusV3, VestingDatumV1;
@@ -252,6 +279,30 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   ClaimDatum :=
     SpendScript.Datum as VestingDatumV1.VestingDatum;
+  require(SignedBy(ctx.SidInfo, ClaimDatum.beneficiary));
+  accept
+end.
+|}
+
+(* The same bad operand over a Pascal record: it reaches the checker. *)
+let spot_bad_context_operand_pascal =
+  {|program SpotBadOperandPascal;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
   require(SignedBy(ctx.SidInfo, ClaimDatum.beneficiary));
   accept
 end.
@@ -390,36 +441,38 @@ let test_locked_vars_and_assignments _test_ctxt =
        locked_vars_and_assignments)
 
 let test_locked_program_value_semantics _test_ctxt =
-  let artifact = compile_artifact_or_fail ~label:"locked declared record" locked_declared_record in
+  let artifact = compile_artifact_or_fail ~label:"locked pascal record" locked_pascal_record in
   (* The c01 spending fixture embeds the inline vesting datum
      (Constr 0 [B beneficiary; I deadline]) — the exact datum shape the
      locked predicates read. *)
-  let beneficiary, deadline =
+  (* The locked compiler checks the datum hash length (28 bytes), so the
+     c01 fixture's 19-byte beneficiary is replaced by a 28-byte one. *)
+  let beneficiary = String.make 28 'b' and intruder = String.make 28 'x' in
+  let fixture, deadline =
     match Fx.c01_accept_fixture () with
-    | Fx.Spending s -> (s.Fx.datum_beneficiary, s.Fx.deadline_posix_ms)
+    | Fx.Spending s ->
+        (Fx.Spending { s with Fx.datum_beneficiary = beneficiary },
+         s.Fx.deadline_posix_ms)
     | Fx.Minting _ -> assert_failure "c01 fixture is spending"
   in
   (* Accept: the datum beneficiary signs and validity starts at the datum
      deadline (inclusive lower bound). *)
   let accept_ctx =
     Fx.to_script_context_data ~signatories:[ beneficiary ]
-      ~validity_lower:deadline
-      (Fx.c01_accept_fixture ())
+      ~validity_lower:deadline fixture
   in
   eval_accept artifact "locked accept (signer + at-deadline)" accept_ctx;
   (* Reject: an unrelated signer, even inside the validity window. *)
   let wrong_signer_ctx =
-    Fx.to_script_context_data ~signatories:[ "intruder_pkh" ]
-      ~validity_lower:deadline
-      (Fx.c01_accept_fixture ())
+    Fx.to_script_context_data ~signatories:[ intruder ]
+      ~validity_lower:deadline fixture
   in
   eval_reject artifact "locked reject (wrong signer)" wrong_signer_ctx;
   (* Reject: the datum beneficiary signs but validity starts one tick
      before the datum deadline (StartsAtOrAfter is inclusive — t-1 fails). *)
   let early_ctx =
     Fx.to_script_context_data ~signatories:[ beneficiary ]
-      ~validity_lower:(deadline - 1)
-      (Fx.c01_accept_fixture ())
+      ~validity_lower:(deadline - 1) fixture
   in
   eval_reject artifact "locked reject (validity before deadline)" early_ctx
 
@@ -441,20 +494,30 @@ let test_exact_fixture_compiles _test_ctxt =
   assert_equal ~msg:"fixture compile: no errors" [] (errors_of out)
 
 let test_spot_unknown_header _test_ctxt =
-  (* 'frobnicate' starts line 2 at column 1. *)
+  (* 'frobnicate' starts line 2 at column 1; the locked compiler reports
+     the missing header (was PASC-E2320 from the retired state machine). *)
   assert_located_error ~label:"unknown IDENT header" ~line:2 ~col:1
-    ~code:"PASC-E2320" spot_unknown_header
+    ~code:"PASC-EP-E002" spot_unknown_header
 
 let test_spot_params_not_scriptcontext _test_ctxt =
-  (* 'ctx' starts line 3 at column 8 ('params ' is 7 columns). *)
-  assert_located_error ~label:"params type not ScriptContext" ~line:3 ~col:8
-    ~code:"PASC-E2321" spot_params_not_scriptcontext
+  (* The type's module 'VestingDatumV1' starts line 3 at column 13
+     ('params ctx: ' is 12 columns); the locked compiler refuses the
+     unit that [uses] does not list (was PASC-E2321 at column 8). *)
+  assert_located_error ~label:"params type not ScriptContext" ~line:3 ~col:13
+    ~code:"PASC-EP-E003" spot_params_not_scriptcontext
 
 let test_spot_bad_context_operand _test_ctxt =
-  (* 'ctx.SidInfo' starts line 14 at column 20
-     ('  require(SignedBy(' is 19 columns). *)
-  assert_located_error ~label:"bad context operand" ~line:14 ~col:20
-    ~code:"PASC-E2321" spot_bad_context_operand
+  (* The retired one-line record spelling is refused first, at the
+     'type' keyword (line 5, column 1). *)
+  assert_located_error ~label:"bad context operand (retired spelling)"
+    ~line:5 ~col:1 ~code:"PASC-EP-E002" spot_bad_context_operand
+
+let test_spot_bad_context_operand_pascal _test_ctxt =
+  (* 'ctx.SidInfo' starts line 18 at column 20
+     ('  require(SignedBy(' is 19 columns). Was PASC-E2321 at 14:20 on the
+     one-line spelling. *)
+  assert_located_error ~label:"bad context operand" ~line:18 ~col:20
+    ~code:"PASC-EP-E008" spot_bad_context_operand_pascal
 
 let test_spot_as_type_mismatch _test_ctxt =
   (* the assignment target starts line 8 at column 3 ('  SpendScript'). *)
@@ -462,6 +525,33 @@ let test_spot_as_type_mismatch _test_ctxt =
      compiler; same location, code PASC-EP-E006 (was PASC-E2321). *)
   assert_located_error ~label:"as-type mismatch" ~line:8 ~col:3
     ~code:"PASC-EP-E006" spot_as_type_mismatch
+
+(* The retired one-line record spelling is refused by parse, check and
+   compile at the 'type' keyword (line 5, column 1) and the message names
+   the replacement. *)
+let test_retired_record_spelling_refused _test_ctxt =
+  with_temp_source ~prefix:"qr_retired" locked_declared_record (fun path ->
+      List.iter
+        (fun sub ->
+          let status, _stdout, stderr = cli_run sub path in
+          assert_equal ~msg:(sub ^ ": exit") 1 status;
+          let want = Filename.basename path ^ ":5:1: error: [PASC-EP-E002]" in
+          let contains hay needle =
+            let n = String.length needle and m = String.length hay in
+            let rec go i =
+              i + n <= m && (String.sub hay i n = needle || go (i + 1))
+            in
+            go 0
+          in
+          assert_bool
+            (sub ^ ": located diagnostic " ^ want ^ " in: "
+           ^ String.escaped stderr)
+            (contains stderr want);
+          assert_bool (sub ^ ": names the Pascal record")
+            (contains stderr "type X = record f: T; … end;"))
+        [ "parse"; "check"; "compile" ]);
+  assert_located_error ~label:"retired record spelling" ~line:5 ~col:1
+    ~code:"PASC-EP-E002" locked_declared_record
 
 let test_route_register_regression _test_ctxt =
   List.iter
@@ -511,7 +601,11 @@ let () =
          "spot: params type not ScriptContext located"
          >:: test_spot_params_not_scriptcontext;
          "spot: bad context operand located" >:: test_spot_bad_context_operand;
+         "spot: bad context operand over a Pascal record located"
+         >:: test_spot_bad_context_operand_pascal;
          "spot: as-type mismatch located" >:: test_spot_as_type_mismatch;
+         "retired one-line record spelling refused"
+         >:: test_retired_record_spelling_refused;
          "FC00-FC07 route register still parses exit 0"
          >:: test_route_register_regression;
          "FC01-claim still compiles to residual" >::

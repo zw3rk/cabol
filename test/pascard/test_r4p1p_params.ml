@@ -3,18 +3,19 @@
 
    Everything asserted here runs through the REAL production routes:
    Cabol_pascard.Pascard.compile_file (the exact function the `pascard compile --params`
-   CLI calls), Lower's Param_bound plan, Datum_bound.compile_params (the
-   residual signer/validity walks), Compile.compile_from_cps steps 3b/3c/6b
-   (binder-order law → audit honesty → pre-optimize leading-binder
-   application), and value-level outcomes through the in-tree reference
-   evaluator (Eval_reference) against the teaching ScriptContext blob
-   (Sc_fixture). No structural smoke: every semantic claim is a verdict the
-   evaluator reaches on a concrete instance.
+   CLI calls), the explicit-purpose compiler (Ep_compile: parameters are
+   the leading binders of the lowered entry, each read one decoded at
+   entry), Compile.compile_from_cps steps 3b/3c/6b (binder-order law →
+   audit honesty → pre-optimize leading-binder application), and
+   value-level outcomes through the in-tree reference evaluator
+   (Eval_reference) against the teaching ScriptContext blob (Sc_fixture).
+   No structural smoke: every semantic claim is a verdict the evaluator
+   reaches on a concrete instance.
 
-   Port note (explicit-purpose staging, 2026-10-13): PAS-26 now runs on
-   the explicit-purpose compiler (the Ep modules), the old parse-time state machine
-   is deleted. A program that names [PlutusV3.ScriptContext] imports the
-   unit ([uses PlutusV3;]); the locked header order is [uses], [plutus],
+   Port note (explicit-purpose staging, 2026-10-13): PAS-26 runs on the
+   explicit-purpose compiler; the old parse-time state machine is deleted.
+   A program that names [PlutusV3.ScriptContext] imports the unit
+   ([uses PlutusV3;]); the locked header order is [uses], [plutus],
    [params]. A PaymentKeyHash parameter is a real 28-byte hash, decoded
    as a datum field of that type is, so the keys below are 28 bytes.
 

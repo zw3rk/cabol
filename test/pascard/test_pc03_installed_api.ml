@@ -45,9 +45,24 @@ let client_source =
    the pin again (Ep_types joins; Ep_check shrinks below budget).
    EP-PASCARD fix-up re-pin: Ep_units_text (generated unit text) joins the
    wrapped inventory and Product_compile gains Parsed_locked; no public
-   signature or installed inventory change. *)
-let lower_cmi_digest = "909d0aa1b0f6eeecd7720c52918f5ecd"
-let pascard_cmi_digest = "64bd4e34bccd4286607d28cea592d625"
+   signature or installed inventory change.
+   EP-PASCARD state-machine deletion re-pin: the two locked-only Ast
+   constructors Cardano_signed_by_datum_ref / Cardano_validity_datum_ref
+   leave the Ast signature (nothing builds them once the Menhir locked
+   productions are gone), so Lower and Pascard move; Surface_bridge does
+   not.
+   Explicit-purpose staging re-pin (2026-10-13), after merging the
+   state-machine deletion into the integration branch: this test already
+   failed on the integration branch before that merge, so the lane's
+   values (Lower d4bb3cdf..., Pascard c0c747e3...) no longer describe the
+   merged tree. The merged Pascard signature also holds the optional
+   [?params_sidecar] argument of [compile_source] and [compile_file]
+   (PAS-26, kept by the port to the new compiler); the Ast typed-parameter
+   constructors of the state machine are gone again. The values below are
+   the ones the test prints after a fresh [dune build @install] of the
+   merge result; Surface_bridge does not move. *)
+let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
+let pascard_cmi_digest = "2f1115b3c4ce0cc2ea788c6ecb9422bb"
 let surface_bridge_cmi_digest = "1ee86a405ae89aa0aed19bd6d743b019"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

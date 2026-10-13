@@ -376,6 +376,15 @@ let refusals =
      header ^ ctx ^ "cmp_3: Integer;" ^ tail);
     ("context parameter missing", "PASC-EP-E005", 4, 13,
      header ^ "params fee: PaymentKeyHash;" ^ tail);
+    ("bare item before the context parameter", "PASC-EP-E002", 4, 13,
+     header ^ "params extra; ctx: PlutusV3.ScriptContext;" ^ tail);
+    ("params before plutus (the retired state-machine header order)",
+     "PASC-EP-E002", 3, 1,
+     "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext; \
+      fee: PaymentKeyHash;\nplutus v3;" ^ tail);
+    ("no uses clause for PlutusV3.ScriptContext", "PASC-EP-E003", 3, 13,
+     "program NoUses;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext; \
+      fee: PaymentKeyHash;" ^ tail);
     ("selector on a parameter", "PASC-EP-E008", 6, 32,
      header ^ ctx ^ "fee: PaymentKeyHash;\nbegin\n  require(SignedBy(ctx.TxInfo, fee.x));\n  accept\nend.\n");
     ("Data parameter in a comparison", "PASC-EP-E008", 6, 6,

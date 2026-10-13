@@ -107,27 +107,22 @@ let test_dispatch_fixture_is_locked _test_ctxt =
 
 let legacy_sources =
   [
-    ( "in-file type keeps the Menhir route",
-      {|program LockedDeclared;
-uses PlutusV3, VestingDatumV1;
-plutus v3;
-params ctx: PlutusV3.ScriptContext;
-type VestingDatum record beneficiary:PubKeyHash deadline:Integer
-var
-  SpendScript: PlutusV3.SpendingScript;
-  ClaimDatum: VestingDatumV1.VestingDatum;
-begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  ClaimDatum :=
-    SpendScript.Datum as VestingDatumV1.VestingDatum;
-  accept
-end.
-|} );
     (* P-4: the single-cast source formerly listed here is now the
        locked surface (test_dispatch_single_cast_locked). *)
     ("canonical route has no uses", {|program SharedSigner;
 params Context
+begin
+  accept
+end.
+|} );
+    ( "older surface with a uses line keeps the legacy route",
+      {|program FamilyGiftSimple;
+uses PlutusV3;
+plutus v3
+purpose spending
+type GiftDatum record beneficiary:PubKeyHash
+params Context: ScriptContext of GiftDatum
+redeemer _
 begin
   accept
 end.
@@ -379,6 +374,63 @@ begin
 end.
 |}
 
+(* The retired one-line record spelling stays on the locked compiler,
+   which refuses it at the [type] keyword (E002, line 5 col 1). *)
+let test_dispatch_retired_record_spelling_refused _test_ctxt =
+  let src =
+    {|program LockedDeclared;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type VestingDatum record beneficiary:PubKeyHash deadline:Integer
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+  accept
+end.
+|}
+  in
+  assert_bool "retired spelling routes to the locked compiler"
+    (Ep_compile.is_locked_surface src);
+  assert_check_error_at ~label:"retired record spelling" ~code:"PASC-EP-E002"
+    ~line:5 ~col:1 src
+
+(* An older-surface program (purpose line) with a [uses] line keeps its
+   route: it compiles to the same UPLC as without the line. *)
+let test_dispatch_uses_older_surface_same_uplc _test_ctxt =
+  let plain =
+    read_text
+      (repo_path
+         "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard")
+  in
+  let lines = String.split_on_char '\n' plain in
+  let with_uses =
+    let rec insert = function
+      | [] -> []
+      | l :: rest
+        when String.length l >= 8 && String.sub l 0 8 = "program " ->
+          l :: "uses PlutusV3;" :: rest
+      | l :: rest -> l :: insert rest
+    in
+    String.concat "\n" (insert lines)
+  in
+  assert_bool "the uses line was inserted" (with_uses <> plain);
+  assert_bool "older surface with uses must not route locked"
+    (not (Ep_compile.is_locked_surface with_uses));
+  let uplc src =
+    match (Cabol_pascard.Pascard.compile_source src)
+            .Cabol_backend.Compile.artifacts with
+    | Some a -> a.Cabol_backend.Backend_artifacts.uplc_text
+    | None -> assert_failure "older-surface source did not compile"
+  in
+  assert_equal ~msg:"same UPLC with and without the uses line"
+    (uplc plain) (uplc with_uses)
+
 (* P-4: one cast that names no purpose is still the locked surface; the
    datum read needs the purpose cast. *)
 let test_dispatch_single_cast_locked _test_ctxt =
@@ -555,6 +607,10 @@ let () =
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
           "check: StartsAfter refused (P-1)" >:: test_check_starts_after_refused;
+          "dispatch: older surface with uses keeps its route (same UPLC)"
+          >:: test_dispatch_uses_older_surface_same_uplc;
+          "dispatch: retired record spelling refused"
+          >:: test_dispatch_retired_record_spelling_refused;
           "dispatch: single cast is locked (P-4)"
           >:: test_dispatch_single_cast_locked;
            "units: embedded matches lib file"

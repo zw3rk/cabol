@@ -96,7 +96,6 @@ let program_with_body body : Pascard.Ast.program =
     redeemer = None;
     schema = None;
     types = [];
-    script_params = [];
     functions = [];
   }
 
@@ -426,7 +425,6 @@ let test_lower_seq_if_left_errors _ =
       redeemer = None;
       schema = None;
     types = [];
-    script_params = [];
     functions = [];
     }
   in
@@ -605,7 +603,6 @@ let test_lower_eq_unit_errors _ =
       redeemer = None;
       schema = None;
     types = [];
-    script_params = [];
     functions = [];
     }
   in
@@ -691,7 +688,6 @@ let test_lower_unbound_var_errors _ =
       redeemer = None;
       schema = None;
     types = [];
-    script_params = [];
     functions = [];
     }
   in
@@ -716,7 +712,6 @@ let test_lower_eq_var_int_residual_peq _ =
       redeemer = None;
       schema = None;
     types = [];
-    script_params = [];
     functions = [];
     }
   in
@@ -1702,7 +1697,6 @@ let test_host_codec_inject_lets_host_eval _ =
       redeemer = None;
       schema = Some sch;
       types = [];
-      script_params = [];
       functions = [];
     }
   in
@@ -2284,7 +2278,6 @@ let test_datum_bound_vesting_one_artifact_many_datums _ =
                 | Pascard.Lower.Redeemer _ -> "Redeemer"
                 | Pascard.Lower.Minting _ -> "Minting"
                 | Pascard.Lower.Script_record _ -> "Script_record"
-                | Pascard.Lower.Param_bound _ -> "Param_bound"
                 | Pascard.Lower.Datum_bound { beneficiary; deadline } ->
                     Printf.sprintf "Datum_bound(beneficiary=%s,deadline=%s)"
                       (match beneficiary with
@@ -2533,7 +2526,6 @@ let script_record_plan_label = function
   | Pascard.Lower.Redeemer _ -> "Redeemer"
   | Pascard.Lower.Minting _ -> "Minting"
   | Pascard.Lower.Datum_bound _ -> "Datum_bound"
-  | Pascard.Lower.Param_bound _ -> "Param_bound"
   | Pascard.Lower.Script_record _ -> "Script_record"
 
 (** Substring search over the emitted UPLC text (AdaBasic's direct
@@ -4443,7 +4435,6 @@ let test_schema_constr_field_inject_eval _ =
       redeemer = None;
       schema = Some sch;
       types = [];
-      script_params = [];
       functions = [];
     }
   in
@@ -8102,7 +8093,6 @@ let test_nested_constr_path_inject_eval _ =
       redeemer = None;
       schema = None;
       types = [];
-      script_params = [];
       functions = [];
     }
   in

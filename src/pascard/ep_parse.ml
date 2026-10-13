@@ -623,6 +623,21 @@ and parse_ctor_payload c =
   ignore (advance c);
   !fields
 
+(* The one-line spelling [type X record f:T g:U] (no [=], no [end]) is
+   retired. Refuse it at the [type] keyword and name the replacement. *)
+and refuse_retired_record c (type_tok : token) =
+  let after_name =
+    if c.pos + 1 < Array.length c.tokens then Some c.tokens.(c.pos + 1).kind
+    else None
+  in
+  match after_name with
+  | Some K_record ->
+      fail type_tok
+        "the one-line record spelling 'type X record f:T …' is retired; \
+         write a Pascal record 'type X = record f: T; … end;' in the \
+         program, or declare the record in a unit"
+  | _ -> ()
+
 and parse_type_decl c =
   let name = read_ident c "type name" in
   (match (peek c).kind with
@@ -858,10 +873,12 @@ let parse_program_sections c =
     | K_type ->
         if !seen_type then fail (peek c) "duplicate 'type' section";
         seen_type := true;
+        let type_tok = peek c in
         ignore (advance c);
         let rec decls () =
           match (peek c).kind with
           | K_ident _ ->
+              refuse_retired_record c type_tok;
               types := !types @ [ parse_type_decl c ];
               decls ()
           | _ -> ()

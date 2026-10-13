@@ -73,22 +73,27 @@ let reject artifact label data =
   try Ctx.require_reject artifact label data
   with Ctx.Verdict_mismatch msg -> assert_failure msg
 
-(* The in-file-declared locked body (older artifact A): stays on the
-   legacy Menhir route because of its in-file [type] section. *)
-let locked_declared_record =
-  {|program LockedDeclared;
-uses PlutusV3, VestingDatumV1;
+(* The locked body with the datum record declared in the program as a
+   Pascal record. The retired one-line spelling
+   ([type X record f:T g:U]) is refused (see test_qr_locked_route). *)
+let locked_pascal_record =
+  {|program LockedPascalRecord;
+uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
-type VestingDatum record beneficiary:PubKeyHash deadline:Integer
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
 var
   SpendScript: PlutusV3.SpendingScript;
-  ClaimDatum: VestingDatumV1.VestingDatum;
+  ClaimDatum: VestingDatum;
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   ClaimDatum :=
-    SpendScript.Datum as VestingDatumV1.VestingDatum;
+    SpendScript.Datum as VestingDatum;
   require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
   accept
@@ -289,9 +294,9 @@ let test_m1_reject_malformed_context_shapes _test_ctxt =
 
 let test_m1_parity_with_older_artifacts _test_ctxt =
   let new_artifact = Lazy.force fixture_artifact_lazy in
-  let old_a =
-    compile_artifact_or_fail ~label:"declared-record body"
-      locked_declared_record
+  let pascal_art =
+    compile_artifact_or_fail ~label:"in-file Pascal record body"
+      locked_pascal_record
   in
   let old_b =
     compile_artifact_or_fail ~label:"FC01 claim port"
@@ -315,7 +320,7 @@ let test_m1_parity_with_older_artifacts _test_ctxt =
   in
   List.iter
     (fun (label, data) ->
-      let expected = verdict old_a data in
+      let expected = verdict pascal_art data in
       let got_b = verdict old_b data in
       let got_new = verdict new_artifact data in
       assert_equal ~msg:("A==B verdict: " ^ label) expected got_b;
@@ -328,10 +333,6 @@ let test_m1_parity_with_older_artifacts _test_ctxt =
 
 let test_m1_documented_malformed_diffs _test_ctxt =
   let new_artifact = Lazy.force fixture_artifact_lazy in
-  let old_a =
-    compile_artifact_or_fail ~label:"declared-record body"
-      locked_declared_record
-  in
   let base = Ctx.spending_data () in
   let verdict artifact data =
     match Ctx.eval_outcome artifact data with
@@ -347,8 +348,8 @@ let test_m1_documented_malformed_diffs _test_ctxt =
     | `Reject msg -> "reject: " ^ msg
     | `Unsupported msg -> "UNSUPPORTED: " ^ msg
   in
-  (* Each entry: old artifact verdict, new artifact verdict. The new
-     compiler is stricter on every row by design (see report). *)
+  (* Each row is a context the retired one-line route accepted; the
+     checked casts reject all of them (see the report). *)
   let diffs =
     [
       ( "non-bytes signatory after match",
@@ -378,12 +379,6 @@ let test_m1_documented_malformed_diffs _test_ctxt =
     (fun (label, data) ->
       assert_equal
         ~msg:
-          ("old accepts (lax): " ^ label ^ " got "
-         ^ verdict_full old_a data)
-        "accept"
-        (verdict old_a data);
-      assert_equal
-        ~msg:
           ("new rejects (strict): " ^ label ^ " got "
          ^ verdict_full new_artifact data)
         "reject"
@@ -398,6 +393,45 @@ let test_m1_documented_malformed_diffs _test_ctxt =
   in
   reject new_artifact "new rejects bad out-ref tag"
     (Ctx.with_spending_out_ref bad_ref base)
+
+(* The Pascal-record spelling gives the fixture's verdicts on the
+   fixture contexts: accept signed and timely; reject unsigned, early,
+   datum Nothing and a wrong datum constructor. *)
+let test_m1_pascal_record_matches_fixture _test_ctxt =
+  let fixture = Lazy.force fixture_artifact_lazy in
+  let pascal =
+    compile_artifact_or_fail ~label:"in-file Pascal record body"
+      locked_pascal_record
+  in
+  let base = Ctx.spending_data () in
+  let wrong_ctor =
+    U.Constr (Z.of_int 7, [ Ctx.bstr Ctx.ben28; Ctx.int Ctx.deadline ])
+  in
+  let accepts =
+    [
+      ("signed at deadline", Ctx.spending_data ());
+      ( "signed after deadline",
+        Ctx.spending_data ~validity_lower:(Ctx.deadline + 500) () );
+    ]
+  and rejects =
+    [
+      ("unsigned", Ctx.spending_data ~signatories:[] ());
+      ("early", Ctx.spending_data ~validity_lower:(Ctx.deadline - 1) ());
+      ("datum Nothing", Ctx.with_spending_datum Ctx.nothing base);
+      ( "wrong datum constructor",
+        Ctx.with_spending_datum (Ctx.just wrong_ctor) base );
+    ]
+  in
+  List.iter
+    (fun (label, data) ->
+      accept fixture ("fixture: " ^ label) data;
+      accept pascal ("pascal record: " ^ label) data)
+    accepts;
+  List.iter
+    (fun (label, data) ->
+      reject fixture ("fixture: " ^ label) data;
+      reject pascal ("pascal record: " ^ label) data)
+    rejects
 
 let () =
   run_test_tt_main
@@ -414,6 +448,8 @@ let () =
            >:: test_m1_reject_other_purposes_and_malformed_info;
            "reject malformed context shapes"
            >:: test_m1_reject_malformed_context_shapes;
+           "pascal record matches fixture verdicts"
+           >:: test_m1_pascal_record_matches_fixture;
            "parity with older artifacts"
            >:: test_m1_parity_with_older_artifacts;
            "documented malformed diffs"
