@@ -204,7 +204,9 @@ lsp: build-lsp ## Run the CABOL LSP server
 test: test-adabasic-registration-inventory ## Run all tests, example compiles, and published artifact identity gates
 	@echo "Running tests..."
 	@$(MAKE) --no-print-directory test-locked-fc01-sources
-	@$(MAKE) --no-print-directory test-locked-surface-migration-ledger
+	# The locked-surface migration ledger gate is retired (user ruling of
+	# 2026-10-14; lode/DEBT.md, DEBT-RC-MIGRATION-LEDGER-GATE). Its targets
+	# below stay for the historical record and are not part of `make test`.
 	@$(MAKE) --no-print-directory test-phase8-action-ledger
 	@$(MAKE) --no-print-directory test-plutus-v3-abi-pin
 	@$(MAKE) --no-print-directory test-locked-surface-write-acl
@@ -236,10 +238,10 @@ test-locked-fc01-sources: ## Check that the five locked FC01 fixtures match the 
 	@python3 -m unittest -q scripts/test/family/test_locked_fc01_sources.py
 	@python3 scripts/test/family/check_locked_fc01_sources.py
 
-generate-locked-surface-migration-ledger: ## Regenerate the five-language source-consumer migration denominator
+generate-locked-surface-migration-ledger: ## RETIRED 2026-10-14 (historical): regenerate the five-language source-consumer migration denominator
 	@python3 scripts/test/family/check_locked_surface_migration_ledger.py --write
 
-test-locked-surface-migration-ledger: ## Check migration-ledger completeness against tracked source consumers
+test-locked-surface-migration-ledger: ## RETIRED 2026-10-14 (historical, fails on the CardaLog authority): check migration-ledger completeness
 	@python3 -m unittest -q scripts/test/family/test_locked_surface_migration_ledger.py
 	@python3 scripts/test/family/check_locked_surface_migration_ledger.py
 
@@ -247,10 +249,10 @@ test-locked-surface-reconciliation-schema: ## Test the pure Stage 0 reconciliati
 	@PYTHONDONTWRITEBYTECODE=1 timeout 60 python3 scripts/test/family/test_locked_surface_migration_ledger.py
 	@PYTHONDONTWRITEBYTECODE=1 timeout $(LOCKED_SURFACE_OCCURRENCE_TIMEOUT_SECONDS) python3 scripts/test/family/test_locked_surface_occurrence_schema.py
 
-audit-locked-surface-migration-stage0: ## Require owned dispositions and identified embedded programs
+audit-locked-surface-migration-stage0: ## RETIRED 2026-10-14 (historical): require owned dispositions and identified embedded programs
 	@python3 scripts/test/family/check_locked_surface_migration_ledger.py --stage0-audit
 
-audit-locked-surface-migration-ledger: ## Require complete baseline and replacement evidence for every row
+audit-locked-surface-migration-ledger: ## RETIRED 2026-10-14 (historical): require complete baseline and replacement evidence for every row
 	@python3 scripts/test/family/check_locked_surface_migration_ledger.py --audit
 
 generate-phase8-action-ledger: ## Regenerate the 21-row Phase 8 action evidence ledger

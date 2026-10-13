@@ -948,6 +948,13 @@ ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
 
 ### DEBT-RC-MIGRATION-LEDGER-GATE: the locked-surface migration ledger gate cannot pass without a decision
 
+**CLOSED 2026-10-14 by user ruling: the gate is retired.** The ledger
+(`lode/language-family/locked-surface-migration-2026-09-14/`) and its
+authority files stay as historical records. `make test` no longer runs
+`test-locked-surface-migration-ledger`; the four ledger targets stay in the
+Makefile, marked RETIRED, for the record. Lost with it: the machine check
+that every CardaLog consumer occurrence is linked. The finding as recorded:
+
 `make test-locked-surface-migration-ledger` fails before it compares a row:
 its pinned CardaLog occurrence authority
 (`cardalog-consumer-occurrences.json`, unchanged since `d8a068b1e`) does not
