@@ -235,12 +235,14 @@ type token =
   | TAllRed  (* &/ *)
   | TIn      (* in *)
   | TMod     (* mod *)
+  | TCount   (* count — the list-length prefix (R4CL) *)
 
 type ltoken = { tok : token; line : int; col : int; end_col : int }
 
 let token_of_keyword = function
   | "in" -> Some TIn
   | "mod" -> Some TMod
+  | "count" -> Some TCount
   | _ -> None
 
 (** The locked-surface lexer: whole-file, position-tracked.  Slash comments
@@ -446,6 +448,14 @@ type expr =
   | EOr of expr * expr * S.span
   | EAdd of expr * expr * S.span
   | EReduce of red_op * expr * S.span
+  | ECount of expr * S.span
+      (* count[<list>] — the list-length operator (R4CL): the number of
+         elements of a byte-list expression (a datum's list-typed field,
+         tx`signatories).  The length walk proper: elements are never
+         inspected — unlike +/ over an unknown list, which sums them
+         (UnIData per element), count reads nothing per element.  The
+         bracket spelling is additive (bare `count` stays a binding
+         name; `count[` was the user-lambda-call refusal). *)
   | ECall of string * expr list * S.span (* user-lambda call — refused *)
 
 type stmt =
@@ -618,6 +628,11 @@ and parse_add p =
     | _ -> left
   in
   loop (parse_reduce p)
+and bracket_count p =
+  (* [count] opens its bracket application only when a `[` follows the
+     keyword — a bare `count` stays the binding name's read. *)
+  p.idx + 1 < Array.length p.toks
+  && (match p.toks.(p.idx + 1).tok with TLbrack -> true | _ -> false)
 and parse_reduce p =
   match ppeek p with
   | Some (TSumRed | TAllRed) ->
@@ -631,6 +646,21 @@ and parse_reduce p =
       (match t.tok with
        | TSumRed -> EReduce (RSum, operand, tok_span t)
        | _ -> EReduce (RAll, operand, tok_span t))
+  | Some TCount when bracket_count p ->
+      (* q's count, spelled with its bracket application — `count[...]`:
+         the list-length operator (R4CL).  BARE `count` never reaches
+         here (parse_atom reads it as the binding name — the corpus's
+         `count:+/signed; enough:count>=...` idiom keeps its parse
+         shape); `count[` was the user-lambda-call refusal before this
+         lane, so the bracket spelling is strictly additive.  The
+         operand parses at expression level inside the brackets. *)
+      let t = Option.get (pcurrent p) in
+      ignore (ptake p);
+      let span = tok_span t in
+      ignore (pexpect p TLbrack "`[` (count takes one list operand: count[datum`signers])");
+      let operand = parse_expr p in
+      ignore (pexpect p TRbrack "`]` closing the count operand");
+      ECount (operand, span)
   | _ -> parse_postfix p
 and parse_postfix p =
   let atom = parse_atom p in
@@ -777,6 +807,14 @@ and parse_atom p =
   | Some ({ tok = TIdent name; line; col; end_col; _ } as t) ->
       ignore t;
       EName (name, span_of ~line ~start_col:col ~end_col)
+  | Some ({ tok = TCount; line; col; end_col; _ } as t) ->
+      (* bare `count` (no bracket) reads the BINDING named count — the
+         corpus's established threshold idiom (`count:+/signed;
+         enough:count>=...`) keeps its parse shape; the LENGTH operator
+         is spelled `count[...]` (the bracket form no pre-R4CL program
+         parsed: it was the user-lambda-call refusal). *)
+      ignore t;
+      EName ("count", span_of ~line ~start_col:col ~end_col)
   | Some ({ tok = TLParen; _ } as t) ->
       ignore t;
       let inner = parse_expr p in
@@ -842,10 +880,13 @@ let parse_lambda_body (p : parser_state) :
                "require takes a message string first: require[\"message\"; condition]"
          | None ->
              pfail kw_span "expected the require message string"))
-    | Some (TIdent _) ->
+    | Some (TIdent _ | TCount) ->
         (* binding or final expression: a unit starting with a name is a
            binding when a colon follows the name, otherwise the head of the
-           final expression (e.g. the corpus's `coveredCount>=1` unit). *)
+           final expression (e.g. the corpus's `coveredCount>=1` unit).
+           `count` joins the binder heads: the corpus names bindings
+           `count` (FC03's threshold idiom), and the count OPERATOR is
+           spelled in prefix position inside the expression. *)
         let name_t = Option.get (pcurrent p) in
         let colon_next =
           p.idx + 1 < Array.length p.toks
@@ -857,6 +898,12 @@ let parse_lambda_body (p : parser_state) :
           let name =
             match name_t.tok with
             | TIdent name -> name
+            (* `count` lexes as the TCount keyword, but a binding may
+               still be NAMED count (FC03's canonical threshold idiom
+               `count:+/flags` predates and keeps the name): the binder
+               head is a name position, the count OPERATOR is a prefix
+               in expression position. *)
+            | TCount -> "count"
             | _ -> assert false
           in
           let value = parse_expr p in
@@ -874,6 +921,7 @@ let parse_lambda_body (p : parser_state) :
             | EMintAsset (_, _, sp)
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+            | ECount (_, sp)
             | ECall (_, _, sp) -> sp
           in
           final := Some (value, span);
@@ -896,6 +944,7 @@ let parse_lambda_body (p : parser_state) :
           | EMintAsset (_, _, sp)
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+          | ECount (_, sp)
           | ECall (_, _, sp) -> sp
         in
         final := Some (value, span);
@@ -1233,6 +1282,7 @@ type lexpr =
   | LAdd of lexpr * lexpr
   | LSumVec of lexpr                    (* +/ — an integer count/sum *)
   | LAllVec of lexpr                    (* &/ — all-nonzero *)
+  | LLenList of lexpr                   (* count — the list-length walk (R4CL) *)
   | LNot of lexpr                       (* negation (the Ne lowerings) *)
 
 (** Field type mapping: Family_datums.plutus_type → the checker's lattice.
@@ -1269,7 +1319,8 @@ let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
-  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo ->
+  | LInt _ | LAdd _ | LSumVec _ | LLenList _ | LMintAsset _ | LValidityFrom
+  | LValidityTo ->
       RInt
   | LTxSignatories -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _ | LDatumField _ -> RData
@@ -1589,6 +1640,26 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 this operand is %s (KRD-08)"
                (if rop = RSum then "+/" else "&/")
                (ty_name oty)))
+  | ECount (operand, span) ->
+      (* R4CL: count is the list-LENGTH prefix — the number of elements,
+          never a sum or a validation.  The operand is a byte list (a
+          datum's list-typed field, tx`signatories) or an unchecked datum
+          field that fails the CEK at the untag when it is not a list —
+          fail-closed.  Scalars, Booleans, vectors, and value views are
+          not lists and refuse located (a KRD-20 view is a read, never a
+          traversal; KRD-08's vectors reduce, not count). *)
+      let (oe, oty) = check_expr ~ctor_name ~ctor_fields ~noun ~env operand in
+      (match oty with
+       | TBytesList | TUnknown -> (LLenList oe, TInt)
+       | _ ->
+           refuse code_reduce span
+             (Printf.sprintf
+                "count[...] reads the length of a byte list (a datum's \
+                 list-typed field, tx`signatories); this operand is %s — \
+                 a count is a length, not a sum or a validation (KRD-08; \
+                 the +/- reductions own vectors and unknown-width integer \
+                 lists)"
+                (ty_name oty)))
   | ECall (name, _, span) ->
       refuse code_call span
         (Printf.sprintf
@@ -1627,7 +1698,7 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
   | LOr (a, b) | LAdd (a, b) ->
       expr_mentions_mint a || expr_mentions_mint b
-  | LSumVec a | LAllVec a | LNot a -> expr_mentions_mint a
+  | LSumVec a | LAllVec a | LLenList a | LNot a -> expr_mentions_mint a
 
 let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =
@@ -1662,6 +1733,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e
+    | ECount (e, _) -> names_of e
     | ECall (_, args, _) -> List.iter names_of args
   in
   List.iter
@@ -2375,6 +2447,56 @@ let rec emit_expr ~(path : string) ~(env : lenv) ~(datum_flds : C.var)
       emit_reduce ~path ~env ~datum_flds ~txinfo ~own_policy ~sum:true operand ~k
   | LAllVec operand ->
       emit_reduce ~path ~env ~datum_flds ~txinfo ~own_policy ~sum:false operand ~k
+  | LLenList operand ->
+      (* R4CL: the list-LENGTH walk proper — normalize the operand through
+         the repr consult (the tx`signatories view arrives the untagged
+         list; a datum list field untags once here, fail-closed on a
+         non-list), then a fix fold adding one per element.  Elements are
+         never read (a count is a length, not a sum or a validation —
+         unlike +/ over an unknown-width list, which UnIData-sums each
+         element); the increment binds INSIDE the walker body. *)
+      emit_as_list ~path ~env ~datum_flds ~txinfo ~own_policy operand
+        ~k:(fun lst ->
+          let k_r = H.fresh_cont "lk_len_out" in
+          let result = H.fresh_var "lk_len_result" in
+          let r_self = H.fresh_var "lk_len_self" in
+          let r_walker = H.fresh_var "lk_len_walker" in
+          let r_lst = H.fresh_var "lk_len_lst" in
+          let r_acc = H.fresh_var "lk_len_acc" in
+          let r_empty = H.fresh_var "lk_len_empty" in
+          let k_r_empty = H.fresh_cont "lk_len_k_empty" in
+          let r_tail = H.fresh_var "lk_len_tail" in
+          let r_one = H.fresh_var "lk_len_one" in
+          let r_new = H.fresh_var "lk_len_acc1" in
+          let k_r_add = H.fresh_cont "lk_len_k_add" in
+          let step =
+            H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+              (C.TLet (r_one, C.TValue (C.VInt 1),
+                  C.TLetCont (k_r_add, [ r_new ],
+                    C.TApp (C.TVar r_self, [ C.TVar r_tail; C.TVar r_new ]),
+                    C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_one ],
+                       k_r_add))))
+          in
+          let walker_body =
+            C.TLetCont (k_r_empty, [ r_empty ],
+              C.TIf (C.TVar r_empty,
+                C.TContApp (k_r, [ C.TVar r_acc ]),
+                step),
+              C.TPrimApp (C.PNullList, [ C.TVar r_lst ], k_r_empty))
+          in
+          let fix =
+            C.TApp (C.TValue (C.VBuiltin "fix"),
+              [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+                  [ C.TVar r_self;
+                    C.TApp (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar r_lst;
+                        C.TApp (C.TValue (C.VBuiltin "lambda"),
+                          [ C.TVar r_acc; walker_body ]) ]) ]) ])
+          in
+          C.TLetCont (k_r, [ result ], k result,
+            C.TLet (r_walker, fix,
+              C.TApp (C.TVar r_walker,
+                [ C.TVar lst; C.TValue (C.VInt 0) ]))))
   | LAnd (left, right) ->
       emit_expr ~path ~env ~datum_flds ~txinfo ~own_policy left ~k:(fun lv ->
           C.TIf (C.TVar lv,
