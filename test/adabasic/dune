@@ -987,3 +987,12 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
    (setenv ADABASIC_MODULE_FILE %{dep:../../src/adabasic/lib/VestingDatumV1.abas}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+; EQ: the spending boundary validates the spent output reference.
+(test
+ (name test_eq_spent_ref)
+ (modules test_eq_spent_ref ep_purpose_context)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 zarith)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.abas))

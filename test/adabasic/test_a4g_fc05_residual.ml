@@ -760,8 +760,10 @@ let test_evidence_and_determinism _ =
     (generated_name ~site:"validity" ~role:"validity_compare_k" ~index:0)
     (generated_name ~site:"overflow" ~role:"paid_overflow_bound" ~index:0);
   (* S1 rebased: the real-shape walks (see the composed pins) roughly
-     doubled the artifact; measured below the ceilings in test 18. *)
-  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 250000)
+     doubled the artifact; measured below the ceilings in test 18.
+     EQ re-pin: the spending boundary checks the spent output reference
+     (Basic_spent_ref); pretty 233,447 -> 275,894 (the new measured value). *)
+  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 275894)
 
 let test_negative_parameters _ =
   match F.compile_claim_source ~filename:"recovery_vault_fc05.abas" ~source
@@ -799,8 +801,9 @@ let test_measure_accepting_context _ =
       (* Enrolled S=8 remaining-counter: measured compact 100,551. *)
       assert_available_under "Claim compact" 110000 sizes.compact_uplc_bytes;
       assert_available_under "Claim source map" 100000 sizes.source_map_bytes;
-      assert_available_under "Claim flat" 2000 sizes.flat_uplc_bytes;
-      assert_available_under "Claim double-CBOR" 2000 sizes.double_cbor_bytes;
+      (* EQ re-pin: flat 1,968 -> 2,138, double 1,974 -> 2,144. *)
+      assert_available_under "Claim flat" 2138 sizes.flat_uplc_bytes;
+      assert_available_under "Claim double-CBOR" 2144 sizes.double_cbor_bytes;
       assert_measured_cost "Claim cost" measurement.execution_cost
 
 let test_measure_cancel _ =
@@ -823,19 +826,21 @@ let test_measure_cancel _ =
          | F.Measured { cpu; memory } -> Printf.sprintf "cpu=%d mem=%d" cpu memory
          | F.Cost_unavailable reason -> "unavailable:" ^ reason);
       (* Enrolled S=8 remaining-counter: measured pretty 29,434. *)
+      (* EQ re-pin: pretty 29,434 -> 43,110, compact -> 22,328, flat -> 641,
+         double -> 647 (the new measured values). *)
       assert_bool "cancel pretty ceiling"
-        (measurement.sizes.pretty_uplc_bytes <= 32000);
-      assert_available_under "cancel compact" 20000 measurement.sizes.compact_uplc_bytes;
+        (measurement.sizes.pretty_uplc_bytes <= 43110);
+      assert_available_under "cancel compact" 22328 measurement.sizes.compact_uplc_bytes;
       (match measurement.sizes.compact_uplc_bytes with
        | F.Available value when value > 16000 ->
-           Printf.printf "%s: %d bytes; hard ceiling remains 20000 bytes\n%!"
+           Printf.printf "%s: %d bytes; hard ceiling remains 22328 bytes\n%!"
              cancel_compact_margin_limitation value
        | F.Available _ -> ()
        | F.Unavailable reason ->
            assert_failure ("cancel compact unavailable: " ^ reason));
       assert_available_under "cancel source map" 30000 measurement.sizes.source_map_bytes;
-      assert_available_under "cancel flat" 500 measurement.sizes.flat_uplc_bytes;
-      assert_available_under "cancel double-CBOR" 500 measurement.sizes.double_cbor_bytes;
+      assert_available_under "cancel flat" 641 measurement.sizes.flat_uplc_bytes;
+      assert_available_under "cancel double-CBOR" 647 measurement.sizes.double_cbor_bytes;
       assert_measured_cost "cancel cost" measurement.execution_cost
 
 let test_cancel_artifact_and_live_terms _ =
@@ -848,7 +853,7 @@ let test_cancel_artifact_and_live_terms _ =
   assert_equal "Residual" evidence.residual_mode;
   assert_bool "cancel compact ceiling"
     (match evidence.sizes.compact_uplc_bytes with
-     | F.Available value -> value <= 20000
+     | F.Available value -> value <= 22328
      | F.Unavailable _ -> false);
   assert_bool "claim has live context decoding"
     (let text = claim_evidence.cps_text in
@@ -1313,12 +1318,14 @@ let test_all_size_ceilings _ =
   let claim_evidence = F.artifact_evidence claim in
   let cancel_evidence = F.artifact_evidence cancel in
   (* Enrolled S=8 remaining-counter: measured pretty 231,827 / compact 100,551. *)
-  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 250000);
+  (* EQ re-pin: Claim pretty 275,894; Cancel pretty 43,110, compact 22,328;
+     flat/double below (the new measured values). *)
+  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 275894);
   assert_available_under "Claim compact" 110000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
   (* Enrolled S=8 remaining-counter: measured pretty 29,434. *)
-  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 32000);
-  assert_available_under "Cancel compact" 20000 cancel_evidence.sizes.compact_uplc_bytes;
+  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 43110);
+  assert_available_under "Cancel compact" 22328 cancel_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Cancel source map" 30000 cancel_evidence.sizes.source_map_bytes;
   List.iter
     (fun (label, compiled, flat_cap, double_cap, context) ->
@@ -1332,8 +1339,8 @@ let test_all_size_ceilings _ =
           (match measurement.execution_cost with
            | cost -> assert_measured_cost (label ^ " cost") cost))
     (* S1 rebased: measured Claim flat/double 1,783/1,789. *)
-    [ ("Claim", claim, 2000, 2000, spending_context [10]);
-      ("Cancel", cancel, 500, 500,
+    [ ("Claim", claim, 2138, 2144, spending_context [10]);
+      ("Cancel", cancel, 641, 647,
        spending_context ~signatories:["custodian"] []) ]
 
 (* 2026-08-22 adversarial review item 5: reordered Claim REQUIREs refuse

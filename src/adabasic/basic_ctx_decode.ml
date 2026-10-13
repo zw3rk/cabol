@@ -120,6 +120,17 @@ let check_txinfo_shape supply span txinfo_var body =
                    (Pv3.TxInfo.treasury_donation + 1)
                    "AdaBasic TxInfo field list is malformed" body))))
 
+(* The spending boundary: a Spending ScriptInfo carries a TxOutRef as its
+   first field. Validate it explicitly (Basic_spent_ref) before any body
+   runs; every other purpose passes straight through. *)
+let with_spent_ref supply span purpose si_fields body =
+  match purpose with
+  | Core.Spending ->
+      Basic_spent_ref.with_reference
+        ~fresh:(fun () -> Pure.fresh supply "spent_ref" span)
+        ~si_fields body
+  | _ -> body
+
 (* Decode the ScriptContext triple and, for a named purpose, check the
    purpose tag and exact arity once. R2 decodes with no purpose check.
    The envelope is strict: exactly three context fields (A-2). *)
@@ -159,7 +170,10 @@ let with_context supply span ~purpose ~ctx_var ~body =
                                                       exact supply span
                                                         si_fields arity
                                                         reject
-                                                        (body decoded))))))))))))))
+                                                        (with_spent_ref
+                                                           supply span named
+                                                           si_fields
+                                                           (body decoded)))))))))))))))
 
 (* LD-A3: validate the whole signatories list. The TxInfo field is
    Data, and the list builtins need a list value (never Data), so

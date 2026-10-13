@@ -489,8 +489,12 @@ let test_measurement_same_artifact _ =
            equality below as the stability check. *)
         assert_bool "FC01 measured CPU is positive" (cpu > 0);
         assert_bool "FC01 measured memory is positive" (memory > 0);
-        assert_bool "FC01 CPU hard ceiling" (cpu <= 20000000);
-        assert_bool "FC01 memory hard ceiling" (memory <= 100000);
+        (* EQ re-pin: the spending boundary checks the spent output
+           reference (Basic_spent_ref); the ceilings are the new measured
+           values (CPU ceiling 20,000,000 -> 26,009,231, memory ceiling 100,000
+           -> 100,315). *)
+        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 26009231);
+        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 100315);
         Printf.sprintf "cpu=%d mem=%d" cpu memory
     | F.Cost_unavailable reason -> assert_failure reason
   in

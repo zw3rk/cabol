@@ -735,13 +735,16 @@ let test_measurement_same_artifact _ =
   in
   let cost = function
     | F.Measured { cpu; memory } ->
-        (* Enrolled S=8 remaining-counter on the accepting 2-of-3 context. *)
+        (* Enrolled S=8 remaining-counter on the accepting 2-of-3 context.
+           EQ re-pin: the spending boundary now checks the spent output
+           reference explicitly (Basic_spent_ref); CPU 29,807,733 ->
+           36,613,997, memory 124,757 -> 151,371. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 29807733"
-          29_807_733 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 36613997"
+          36_613_997 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 124757"
-          124_757 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 151371"
+          151_371 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

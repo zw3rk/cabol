@@ -775,9 +775,12 @@ let lower ~output_file ~filename ~source (contract : Core.contract)
     Gate.gate_term ~sp ~context_var
       ~reject:"AdaBasic validator purpose mismatch" ~purpose:Gate.Spending
       ~body:
-        (decode_script_context supply span ~context_var ~txinfo_var
-         ~script_info_var
-         (decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body))
+        (* Spending boundary: inside the purpose gate, the spent output
+           reference is checked explicitly (Basic_spent_ref). *)
+        (Basic_spent_ref.guard ~gated:true ~context_var
+           (decode_script_context supply span ~context_var ~txinfo_var
+              ~script_info_var
+              (decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body)))
   in
   let program =
     Builder.program ~name:contract.Core.name ~params:[ context_var ] ~body ()
