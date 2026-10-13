@@ -24,14 +24,18 @@ Conventions written (see also the RC report):
              cardalog JSON manifest is summarised). Paths are repo-relative
              (the route is run with cwd = repo root and a relative artifact
              path; any absolute prefix before `examples/corpus-idiomatic/` is
-             also stripped). Capped at 400 characters (marked with an ellipsis).
+             also stripped). Never truncated.
 
 Safety: only those four bullets inside the five language blocks change; a
-block with an unexpected shape is reported and skipped; a block whose route
+block with an unexpected shape (or only inside a code fence) is reported and
+skipped; a block whose route
 result disagrees with the ledger row's parse_state/parse_exit is reported as a
 ledger mismatch and not rewritten. `--apply` (needs `--yes`) also appends a
 `## RC N-1 provenance` bullet to each touched VERIFICATION.md. It is
 idempotent: a second run changes nothing.
+The batch is planned and validated first (ledger paths must be normalized relative
+paths under examples/corpus-idiomatic/cardano-2026-08-29/CU-NNN-*/, no symlinks), then
+installed all-or-nothing through exclusive temp files with rollback.
 
 Usage:
   python3 scripts/test/family/verification_rebaseline.py                # check
@@ -48,10 +52,12 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections import OrderedDict, defaultdict
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from route_sweep import DIRENV_STRIP, ROUTE_SUBCOMMAND  # noqa: E402
@@ -61,14 +67,112 @@ LEDGER_REL = "corpus-idiomatic/cardano-2026-08-29/coverage.jsonl"
 LANGS = ["cabol", "pascard", "adabasic", "karda", "cardalog"]
 CLEAN, PRELOCK, LOCKED = "parsed-clean", "parse-rejected-route-prelock", "accepted-locked-check"
 FIELDS = ("command", "exit", "state", "diagnostic")
-DIAG_CAP = 400
+CORPUS_REL = "examples/corpus-idiomatic/cardano-2026-08-29"
+UNIT_DIR_RE = re.compile(r"CU-\d{3}-[A-Za-z0-9._-]+$")
 PROV_HEADING = "## RC N-1 provenance"
 ABS_PREFIX = re.compile(r"/[^\s|]*?/(?=examples/corpus-idiomatic/)")
 BULLET_KEYS = ("command", "exit", "mechanical state", "diagnostic")
 
 
 class RouteError(Exception):
-    """Operational failure of the route (missing binary, timeout)."""
+    """Operational failure of the route (missing binary, launch failure, timeout)."""
+
+
+class InputError(Exception):
+    """Invalid or unreadable input (bad ledger path, missing file, bad encoding)."""
+
+
+class InstallError(Exception):
+    """A batch install failed; the message says whether the rollback was complete."""
+
+
+def check_artifact_path(root, rel):
+    """Validate a ledger artifact path and return the absolute path under `root`.
+
+    Only normalized relative `examples/corpus-idiomatic/cardano-2026-08-29/CU-NNN-*/<file>`
+    paths are accepted: no absolute path, `..`, `.`, empty component or backslash, and no
+    symlink anywhere in the path (so a link can never lead out of the corpus, and the
+    locked fixtures outside the corpus tree are unreachable).
+    """
+    if not isinstance(rel, str) or not rel or "\\" in rel or "\x00" in rel:
+        raise InputError(f"invalid artifact path {rel!r}")
+    p = PurePosixPath(rel)
+    base = PurePosixPath(CORPUS_REL).parts
+    ok = (not p.is_absolute() and str(p) == rel and ".." not in p.parts
+          and len(p.parts) == len(base) + 2 and p.parts[:len(base)] == base
+          and UNIT_DIR_RE.match(p.parts[len(base)]))
+    if not ok:
+        raise InputError(f"artifact path outside {CORPUS_REL}/CU-NNN-*/: {rel!r}")
+    root = Path(root).resolve()
+    full = root / rel
+    if full.resolve() != full:
+        raise InputError(f"artifact path {rel!r} goes through a symlink")
+    return full
+
+
+def read_text_exact(path):
+    """Read a file byte-exact (no newline translation) as UTF-8."""
+    try:
+        return Path(path).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+
+
+def _replace_bytes(dest, data):
+    """Install `data` over `dest` through an exclusively created temp file next to it."""
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}.", suffix=".stage")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        shutil.copymode(dest, tmp)
+        os.replace(tmp, dest)
+    except BaseException:
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def install_batch(writes, verify=None):
+    """All-or-nothing install of [(dest Path, bytes)] over existing regular files.
+
+    Every output is first staged in an exclusively created temp file next to its
+    destination; the originals are then replaced one by one. `verify()` runs after
+    the last replace; any exception (staging, replace, verify) restores every
+    already-installed file and removes all temp files, then raises InstallError.
+    """
+    staged, installed = [], []
+    try:
+        for dest, data in writes:
+            if dest.is_symlink() or not dest.is_file():
+                raise InstallError(f"refusing to write {dest}: not a regular file")
+            fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}.", suffix=".stage")
+            staged.append((tmp, dest))
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            shutil.copymode(dest, tmp)
+        for tmp, dest in staged:
+            orig = dest.read_bytes()
+            os.replace(tmp, dest)
+            installed.append((dest, orig))
+        if verify is not None:
+            verify()
+    except BaseException as e:
+        failed = []
+        for dest, orig in reversed(installed):
+            try:
+                _replace_bytes(dest, orig)
+            except BaseException as e2:
+                failed.append(f"{dest}: {e2}")
+        for tmp, _dest in staged:
+            if os.path.lexists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+        state = "all installed files restored" if not failed else "ROLLBACK INCOMPLETE: " + "; ".join(failed)
+        if isinstance(e, (KeyboardInterrupt, SystemExit)):
+            raise
+        raise InstallError(f"{e}; {state}") from e
 
 
 class Outcome:
@@ -81,8 +185,10 @@ class Outcome:
 
 def make_route(root, bindir):
     """Return route(lang, artifact_rel) -> (exit, stdout, stderr)."""
+    bindir = Path(bindir).resolve()  # relative --bindir means relative to the caller's cwd
+
     def route(lang, artifact_rel):
-        exe = Path(bindir) / lang
+        exe = bindir / lang
         if not exe.exists():
             raise RouteError(f"missing binary {exe}")
         try:
@@ -90,6 +196,8 @@ def make_route(root, bindir):
                                capture_output=True, text=True, timeout=60)
         except subprocess.TimeoutExpired:
             raise RouteError(f"route timeout {artifact_rel}")
+        except OSError as e:
+            raise RouteError(f"cannot launch {exe}: {e}")
         return p.returncode, p.stdout, p.stderr
     return route
 
@@ -97,10 +205,6 @@ def make_route(root, bindir):
 def _lines(text):
     out = [DIRENV_STRIP.sub("", l).strip() for l in (text or "").splitlines()]
     return [l for l in out if l]
-
-
-def _cap(s):
-    return s if len(s) <= DIAG_CAP else s[: DIAG_CAP - 1] + "…"
 
 
 def diagnostic_text(code, stdout, stderr):
@@ -118,7 +222,7 @@ def diagnostic_text(code, stdout, stderr):
         except ValueError:
             pass
         s = s or " | ".join(out)
-    return _cap(ABS_PREFIX.sub("", s))
+    return ABS_PREFIX.sub("", s)
 
 
 def run_outcome(route, lang, artifact_rel):
@@ -145,6 +249,24 @@ def _split(line):
     return c, line[len(c):]
 
 
+def fenced_flags(lines):
+    """flags[i] is True when line i is inside (or is a delimiter of) a fenced code block."""
+    flags, fence = [], None
+    for l in lines:
+        t = _split(l)[0].lstrip()
+        mark = t[:3] if t[:3] in ("```", "~~~") else None
+        if fence is None and mark:
+            fence = mark
+            flags.append(True)
+        elif fence is not None:
+            flags.append(True)
+            if mark == fence:
+                fence = None
+        else:
+            flags.append(False)
+    return flags
+
+
 def find_block(lines, lang):
     """Locate `## lang`. Returns (start, end, None) or (None, None, reason).
 
@@ -153,7 +275,8 @@ def find_block(lines, lang):
     on single lines, then a blank line, EOF, the next section, or a further bullet (a
     controller note placed directly after the block).
     """
-    heads = [i for i, l in enumerate(lines) if _split(l)[0] == f"## {lang}"]
+    fenced = fenced_flags(lines)
+    heads = [i for i, l in enumerate(lines) if not fenced[i] and _split(l)[0] == f"## {lang}"]
     if len(heads) != 1:
         return None, None, f"{len(heads)} '## {lang}' headings"
     i = heads[0] + 1
@@ -171,7 +294,7 @@ def find_block(lines, lang):
         return None, None, f"bullets are {keys}, expected command/exit/mechanical state/diagnostic"
     if nxt < len(lines):
         c = _split(lines[nxt])[0]
-        if c.strip() and not c.startswith("## ") and not c.startswith("- "):
+        if c.strip() and not (c.startswith("## ") and not fenced[nxt]) and not c.startswith("- "):
             return None, None, "bullet continues on the next line"
     return i, nxt, None
 
@@ -242,34 +365,38 @@ def append_section(text, heading, bullet):
 
     Shared with convention_normalize.py (RC H-3 provenance).
     """
+    eol = "\r\n" if "\r\n" in text else "\n"  # appended lines follow the file's own ending
+    bullet = bullet.rstrip("\n") + eol
     lines = text.splitlines(keepends=True)
-    idx = [i for i, l in enumerate(lines) if _split(l)[0] == heading]
+    fenced = fenced_flags(lines)
+    idx = [i for i, l in enumerate(lines) if not fenced[i] and _split(l)[0] == heading]
     if idx:
         end = idx[0] + 1
-        while end < len(lines) and not lines[end].startswith("## "):
+        while end < len(lines) and (fenced[end] or not lines[end].startswith("## ")):
             end += 1
         while end > idx[0] + 1 and not lines[end - 1].strip():
             end -= 1
-        if not lines[end - 1].endswith("\n"):
-            lines[end - 1] += "\n"
+        if not lines[end - 1].endswith(("\n", "\r")):
+            lines[end - 1] += eol
         lines.insert(end, bullet)
         return "".join(lines)
-    if text and not text.endswith("\n"):
-        text += "\n"
-    if text and not text.endswith("\n\n"):
-        text += "\n"
-    return text + heading + "\n\n" + bullet
+    if text and not text.endswith(("\n", "\r")):
+        text += eol
+    if text and not text.endswith(eol + eol):
+        text += eol
+    return text + heading + eol + eol + bullet
 
 
 # ----------------------------------------------------------------- plan ----
 
-def load_units(ledger_path, langs, unit_filter):
+def load_units(root, ledger_path, langs, unit_filter):
     """{unit_dir: {lang: ledger row}} in ledger order."""
     units = OrderedDict()
-    for l in Path(ledger_path).read_text().splitlines():
+    for l in read_text_exact(ledger_path).splitlines():
         if not l.strip():
             continue
         r = json.loads(l)
+        check_artifact_path(root, r["artifact"])  # reject before anything is routed
         if r["language"] not in langs:
             continue
         d = os.path.dirname(r["artifact"])
@@ -288,31 +415,26 @@ def plan_unit(root, unit_dir, rows, route):
     """Plan one unit. Returns dict with new_text/changed/skipped/kept/mismatch/error."""
     res = {"unit": os.path.basename(unit_dir), "changed": OrderedDict(), "skipped": OrderedDict(),
            "kept": [], "mismatch": OrderedDict(), "new_text": None, "old_text": None}
-    vpath = Path(root) / unit_dir / "VERIFICATION.md"
+    vpath = check_artifact_path(root, f"{unit_dir}/VERIFICATION.md")
     if not vpath.exists():
         res["skipped"]["*"] = "VERIFICATION.md missing"
         return res
+    res["path"] = vpath
     outcomes = OrderedDict()
     for lang, row in rows.items():
-        if not (Path(root) / row["artifact"]).exists():
-            raise RouteError(f"missing artifact {row['artifact']}")
+        if not check_artifact_path(root, row["artifact"]).is_file():
+            raise InputError(f"missing artifact {row['artifact']}")
         o = run_outcome(route, lang, row["artifact"])
         if not ledger_agrees(row, o):
             res["mismatch"][lang] = (f"route exit {o.exit}, ledger {row['parse_state']}/"
                                      f"exit {row['parse_exit']}")
             continue
         outcomes[lang] = o
-    text = vpath.read_text(encoding="utf-8")
+    text = read_text_exact(vpath)
     res["old_text"] = text
     new, res["changed"], res["skipped"], res["kept"] = rebaseline_text(text, outcomes)
     res["new_text"] = new
     return res
-
-
-def atomic_write(path, text):
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8", newline="")
-    os.replace(tmp, path)
 
 
 def main(argv=None):
@@ -334,19 +456,24 @@ def main(argv=None):
 
     root = args.root.resolve()
     ledger = args.ledger or root / LEDGER_REL
-    bindir = args.bindir or root / "_build/install/default/bin"
+    bindir = (args.bindir or root / "_build/install/default/bin").resolve()
     langs = LANGS if args.langs == "all" else args.langs.split(",")
     unit_filter = [u for u in args.units.split(",") if u]
-    units = load_units(ledger, langs, unit_filter)
+    try:
+        units = load_units(root, ledger, langs, unit_filter)
+    except (InputError, ValueError, KeyError) as e:
+        print(f"OPERATIONAL-ERROR {e}", file=sys.stderr)
+        return 2
     route = make_route(root, bindir)
 
     by_class = defaultdict(list)       # field -> ["CU-045 cabol", ...]
     touched_units, n_blocks = [], 0
     skipped, mismatches, kept = [], [], []
+    writes = []  # staged until the whole batch is planned
     for n, (unit_dir, rows) in enumerate(units.items(), 1):
         try:
             res = plan_unit(root, unit_dir, rows, route)
-        except RouteError as e:
+        except (RouteError, InputError) as e:
             print(f"OPERATIONAL-ERROR {e}", file=sys.stderr)
             return 2
         for lang, fields in res["changed"].items():
@@ -358,12 +485,17 @@ def main(argv=None):
         kept += [f"{res['unit']}:{lang}" for lang in res["kept"]]
         if res["changed"]:
             touched_units.append(res["unit"])
-            if args.apply:
-                text = add_provenance(res["new_text"], list(res["changed"]), args.date)
-                atomic_write(Path(root) / unit_dir / "VERIFICATION.md", text)
+            text = add_provenance(res["new_text"], list(res["changed"]), args.date)
+            writes.append((res["path"], text.encode("utf-8")))
         if n % 25 == 0:
             print(f"  ... {n}/{len(units)} units", file=sys.stderr)
 
+    if args.apply and writes:
+        try:
+            install_batch(writes)
+        except (InstallError, OSError) as e:
+            print(f"OPERATIONAL-ERROR install failed: {e}", file=sys.stderr)
+            return 2
     verb = "changed" if args.apply else "would change"
     print(f"units checked: {len(units)}")
     print(f"blocks that {verb}: {n_blocks} in {len(touched_units)} units")

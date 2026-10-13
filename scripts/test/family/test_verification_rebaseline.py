@@ -208,5 +208,173 @@ class OnDisk(unittest.TestCase):
             vr.make_route = orig
 
 
+class ReviewFixes(unittest.TestCase):
+    """RC tools review R1-R3, R6, R7, R9."""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.root = Path(self._td.name).resolve()
+        self.rows = []
+        for n in (901, 902):
+            u = f"examples/corpus-idiomatic/cardano-2026-08-29/CU-{n}-demo"
+            (self.root / u).mkdir(parents=True)
+            for lang in vr.LANGS:
+                (self.root / u / f"CU-{n}-demo.{EXT[lang]}").write_text("x")
+                ok = GOOD[lang][0] == 0
+                self.rows.append({"artifact": f"{u}/CU-{n}-demo.{EXT[lang]}", "language": lang,
+                                  "parse_exit": GOOD[lang][0], "unit_id": f"CU-{n}",
+                                  "parse_state": vr.CLEAN if ok else vr.PRELOCK})
+            (self.root / u / "VERIFICATION.md").write_bytes(sample().replace("\n", "\r\n").encode())
+        self.ledger = self.root / "coverage.jsonl"
+        self.write_ledger()
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def write_ledger(self):
+        self.ledger.write_text("".join(json.dumps(r) + "\n" for r in self.rows))
+
+    def snapshot(self):
+        return {str(p): p.read_bytes() for p in sorted(self.root.rglob("*")) if p.is_file() and not p.is_symlink()}
+
+    def run_tool(self, *extra, table=GOOD):
+        orig = vr.make_route
+        vr.make_route = lambda root, bindir: fake_route(table)
+        try:
+            return vr.main(["--root", str(self.root), "--ledger", str(self.ledger), "--bindir", "x", *extra])
+        finally:
+            vr.make_route = orig
+
+    # R1
+    def test_late_route_failure_leaves_nothing_changed(self):
+        # the second unit's artifact vanishes: operational error before any note is written
+        os.unlink(self.root / self.rows[-1]["artifact"])
+        before = self.snapshot()
+        self.assertEqual(self.run_tool("--apply", "--yes"), 2)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_install_failure_rolls_back_every_file(self):
+        before = self.snapshot()
+        real, calls = os.replace, []
+
+        def flaky(a, b):
+            calls.append(b)
+            if len(calls) == 2:
+                raise OSError("injected")
+            return real(a, b)
+        os.replace = flaky
+        try:
+            rc = self.run_tool("--apply", "--yes")
+        finally:
+            os.replace = real
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.snapshot(), before)  # first installed note restored, no temp files left
+
+    def test_verify_failure_rolls_back(self):
+        paths = [self.root / "a.md", self.root / "b.md"]
+        for p in paths:
+            p.write_text("old")
+
+        def bad():
+            raise RuntimeError("guard")
+        with self.assertRaises(vr.InstallError):
+            vr.install_batch([(p, b"new") for p in paths], verify=bad)
+        self.assertEqual([p.read_text() for p in paths], ["old", "old"])
+        self.assertEqual(sorted(x.name for x in self.root.iterdir() if x.name.endswith(".stage")), [])
+
+    # R2
+    def test_existing_tmp_symlink_is_not_followed(self):
+        target = self.root / "locked.cabol"
+        target.write_text("LOCKED")
+        for u in self.root.glob("examples/corpus-idiomatic/cardano-2026-08-29/CU-*"):
+            (u / "VERIFICATION.md.tmp").symlink_to(target)
+        self.assertEqual(self.run_tool("--apply", "--yes"), 0)
+        self.assertEqual(target.read_text(), "LOCKED")
+        for u in self.root.glob("examples/corpus-idiomatic/cardano-2026-08-29/CU-*"):
+            self.assertTrue((u / "VERIFICATION.md.tmp").is_symlink())  # untouched
+            self.assertFalse((u / "VERIFICATION.md").is_symlink())
+            self.assertIn(b"RC N-1 provenance", (u / "VERIFICATION.md").read_bytes())
+
+    def test_symlinked_destination_is_refused(self):
+        target = self.root / "locked.cabol"
+        target.write_text("LOCKED")
+        v = self.root / "examples/corpus-idiomatic/cardano-2026-08-29/CU-901-demo/VERIFICATION.md"
+        v.unlink()
+        v.symlink_to(target)
+        self.assertEqual(self.run_tool("--apply", "--yes"), 2)
+        self.assertEqual(target.read_text(), "LOCKED")
+
+    # R3
+    def test_bad_ledger_paths_are_rejected_before_anything_runs(self):
+        outside = self.root / "outside.cabol"
+        outside.write_text("OUT")
+        good = self.rows[0]["artifact"]
+        bad = [str(outside), "../" + good, good.replace("CU-901-demo/", "CU-901-demo/../CU-902-demo/"),
+               "test/family/locked_fc01/family_vesting_claim.cabol", "./" + good, good + "/", "",
+               good.replace("examples/corpus-idiomatic/cardano-2026-08-29/CU-901-demo", "examples/other/CU-901-demo")]
+        for b in bad:
+            self.rows[0]["artifact"] = b
+            self.write_ledger()
+            before = self.snapshot()
+            for extra in ((), ("--apply", "--yes")):
+                self.assertEqual(self.run_tool(*extra), 2, b)
+                self.assertEqual(self.snapshot(), before, b)
+        self.rows[0]["artifact"] = good
+
+    def test_symlink_in_artifact_path_is_rejected(self):
+        u = self.root / "examples/corpus-idiomatic/cardano-2026-08-29"
+        (u / "CU-903-link").symlink_to(u / "CU-901-demo")
+        self.rows[0]["artifact"] = "examples/corpus-idiomatic/cardano-2026-08-29/CU-903-link/CU-901-demo.cabol"
+        self.write_ledger()
+        self.assertEqual(self.run_tool(), 2)
+
+    def test_relative_bindir_resolves_against_caller_cwd_and_launch_failure_is_controlled(self):
+        bindir = self.root / "bin"
+        bindir.mkdir()
+        (bindir / "cabol").write_text("not executable")
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        try:
+            route = vr.make_route(self.root / "examples", "bin")  # relative; cwd of the route differs
+        finally:
+            os.chdir(cwd)
+        with self.assertRaises(vr.RouteError):
+            route("cabol", "x")
+        os.chmod(bindir / "cabol", 0o755)
+        (bindir / "cabol").write_text("#!/bin/sh\necho ok\n")
+        self.assertEqual(route("cabol", "x")[0], 0)  # found through the resolved path
+
+    # R6
+    def test_crlf_is_preserved_on_disk(self):
+        self.assertEqual(self.run_tool("--apply", "--yes"), 0)
+        for u in self.root.glob("examples/corpus-idiomatic/cardano-2026-08-29/CU-*"):
+            b = (u / "VERIFICATION.md").read_bytes()
+            self.assertNotIn(b"\n", b.replace(b"\r\n", b""))
+            self.assertIn(b"- narrative: keep me  \r\n", b)
+            self.assertIn(b"## RC N-1 provenance\r\n\r\n- ", b)
+
+    # R7
+    def test_long_diagnostic_is_not_truncated(self):
+        long_line = "karda: " + "x" * 600
+        d = vr.diagnostic_text(1, "", long_line + "\nsecond")
+        self.assertEqual(d, long_line)
+        new, *_ = vr.rebaseline_text(sample(), {"karda": vr.Outcome(1, long_line)})
+        self.assertIn(f"- diagnostic: {long_line}\n", new)
+
+    # R9
+    def test_heading_inside_code_fence_is_not_a_section(self):
+        fenced = HEAD + "```markdown\n" + block("karda", 1, vr.PRELOCK, "old") + "```\n"
+        new, changed, skipped, _ = vr.rebaseline_text(fenced, {"karda": vr.Outcome(0, "d")})
+        self.assertEqual((new, changed), (fenced, {}))
+        self.assertIn("karda", skipped)
+        both = fenced + block("karda", 1, vr.PRELOCK, "old")  # real section after the fence
+        new, changed, skipped, _ = vr.rebaseline_text(both, {"karda": vr.Outcome(0, "d")})
+        self.assertIn("karda", changed)
+        self.assertTrue(new.startswith(fenced))  # the fenced example stays as written
+        t = vr.append_section("# V\n```\n## RC N-1 provenance\n```\n", vr.PROV_HEADING, "- b\n")
+        self.assertEqual(t.count(vr.PROV_HEADING), 2)
+        self.assertTrue(t.endswith(vr.PROV_HEADING + "\n\n- b\n"))
+
+
 if __name__ == "__main__":
     unittest.main()
