@@ -1525,3 +1525,15 @@ DO: give each declared parameter an integer, for example
 DON'T: give a byte string, a list, a map or a constructor. The compiler
 answers, located in the sidecar file:
 `[BE-PARAM-TYPE] parameter 'minimum' must be an integer (Karda reads every parameter as an integer), but the sidecar value is a byte string`.
+
+---
+
+cost research, strictness equalization (ruling 1 of 2026-10-13), lane family/eq-karda (2026-10-14), author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/eq-karda/REVIEW.md`: REVISE; `REVIEW-R2.md`: ACCEPT), merged; KRD-35 as proposed. Application-time correction from the review: "every program" is qualified as every program that uses the shipped `PlutusV3` adapter. The reviewer ran the 70 DO and DON'T rows on the merged compiler.
+
+**KRD-35 — The spending combinator validates the spent output reference.** Every program that uses `PlutusV3.spendingValidator` of the shipped `PlutusV3` adapter (`src/karda/lib/PlutusV3.karda`) casts `spending`txOutRef` to `TxOutRef` before the datum. The cell must be a constructor, constructor tag 0, with exactly two fields: bytes of any length, then an integer of any sign. A miss ends at the script's Error term.
+
+DO: write the policy with `PlutusV3.spendingValidator`. A well-formed reference passes this cast and the policy runs, including an empty transaction id, a negative index, and a transaction id that is not 28 or 32 bytes (`c01tx` passes).
+
+DON'T: spend against constructor tag 1, a third field, an integer in place of the constructor, a non-bytes id, a non-integer index, or a one-field reference. Each of those rejects with the error term on every program that uses the combinator. The older `s: Spending` boundary reads a reference field only when the program names it, and it does not perform this check.
+
+A helper in the program whose name is a library primitive (`cast`, `constrTag`, `constrFields`, `count`, `first`) does not capture calls written in the shipped `PlutusV3` adapter: those calls resolve in the library's own scope. A callback passed to the combinator still runs, and a call the program itself writes still uses the program's lambda of that name.
