@@ -244,7 +244,7 @@ class PathCompilerTest(unittest.TestCase):
                 self.assertEqual(rows[0]["compile_argv"][0], str(real.resolve()))
                 from cost.guard import compile_one
 
-                produced, err, argv, compiler = compile_one(
+                produced, err, argv, compiler, _code = compile_one(
                     case, bindir=None, work=work, root=decoy_dir
                 )
                 self.assertEqual(err, "")

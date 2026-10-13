@@ -97,7 +97,7 @@ def compile_one(
     bindir: Path | None,
     work: Path,
     root: Path,
-) -> tuple[Path | None, str, list[str], Path]:
+) -> tuple[Path | None, str, list[str], Path, int | None]:
     output = work / f"{case.id}.uplc"
     binary = Path(case.binary).resolve() if case.binary else None
     try:
@@ -110,7 +110,7 @@ def compile_one(
         else:
             compiler = resolve_compiler(case.compiler, bindir)
     except FileNotFoundError as exc:
-        return None, f"compiler not found: {exc.filename or case.compiler}", [], Path(case.compiler)
+        return None, f"compiler not found: {exc.filename or case.compiler}", [], Path(case.compiler), None
     argv = compile_argv(
         case.compiler,
         root / case.source,
@@ -125,10 +125,10 @@ def compile_one(
     try:
         code, err = run_compile(argv, cwd=root)
     except FileNotFoundError as exc:
-        return None, f"compiler not found: {exc.filename}", argv, compiler
+        return None, f"compiler not found: {exc.filename}", argv, compiler, None
     if code != 0 or not artifacts_were_written(expected):
-        return None, err or "compiler exited 0 without writing the output", argv, compiler
-    return output, "", argv, compiler
+        return None, err or "compiler exited 0 without writing the output", argv, compiler, code
+    return output, "", argv, compiler, code
 
 
 MUTATION_GENERATOR = "bounded-preorder"
@@ -156,6 +156,7 @@ def build_matrix(
     parameters_sha: str,
     max_depth: int,
     source_root: Path | None = None,
+    compile_returncode: int | None = None,
 ) -> dict:
     matrix = {
         "case_id": case.id,
@@ -184,7 +185,9 @@ def build_matrix(
         matrix["error"] = (
             "missing_tool" if compile_error.startswith("compiler not found:") else "compile"
         )
-        matrix["returncode"] = None
+        # The compiler status from run_compile, including 0 and a signal.
+        # None only when no compiler process was started.
+        matrix["returncode"] = compile_returncode
         matrix["diagnostic"] = compile_error or "compiler produced no output"
         matrix["note"] = matrix["diagnostic"]
         return matrix
@@ -514,9 +517,9 @@ def cmd_matrix(args: argparse.Namespace) -> int:
                     note=case.note,
                 )
         if declared_gap(run_case):
-            uplc, err, argv, compiler = None, "", [], Path(run_case.compiler)
+            uplc, err, argv, compiler, code = None, "", [], Path(run_case.compiler), None
         else:
-            uplc, err, argv, compiler = compile_one(
+            uplc, err, argv, compiler, code = compile_one(
                 run_case, bindir=args.bindir.resolve() if args.bindir else None, work=work, root=source_root
             )
         matrices.append(
@@ -531,6 +534,7 @@ def cmd_matrix(args: argparse.Namespace) -> int:
                 parameters_sha=str(parameters["sha256"]),
                 max_depth=args.depth,
                 source_root=source_root,
+                compile_returncode=code,
             )
         )
     matrices.sort(key=lambda item: item["case_id"])

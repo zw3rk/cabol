@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import signal
 import stat
 import sys
 import tempfile
@@ -261,6 +262,92 @@ class CoverageTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as caught:
             compare_matrices(left, right)
         self.assertIn("context content differs", str(caught.exception))
+
+
+def _executable(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+
+
+class CompileReturnCodeTest(unittest.TestCase):
+    """The matrix stores the compiler process status from a real failure."""
+
+    def test_failed_compile_keeps_the_process_status(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            pluc = root / "pluc"
+            _executable(
+                pluc,
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "if '--version' in sys.argv:\n"
+                "    sys.stdout.write('pluc version test\\n')\n"
+                "    raise SystemExit(0)\n"
+                "raise SystemExit(2)\n",
+            )
+            source = root / "source.pascard"
+            source.write_text("source\n", encoding="utf-8")
+            exit_seven = root / "exit7.py"
+            _executable(
+                exit_seven,
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "sys.stderr.write('deliberate compile failure\\n')\n"
+                "raise SystemExit(7)\n",
+            )
+            silent = root / "silent.py"
+            _executable(silent, "#!/usr/bin/env python3\nraise SystemExit(0)\n")
+            signaled = root / "signal.sh"
+            _executable(signaled, "#!/bin/sh\nkill -TERM $$\n")
+
+            failed = self._matrix(root, source, exit_seven, pluc, "exit7")
+            self.assertEqual(failed["returncode"], 7)
+            self.assertEqual(failed["diagnostic"], "deliberate compile failure\n")
+            with self.assertRaises(SystemExit) as caught:
+                main(["compare", str(root / "exit7.json"), str(root / "exit7.json")])
+            self.assertIn("experiment error", str(caught.exception))
+
+            quiet = self._matrix(root, source, silent, pluc, "silent")
+            self.assertEqual(quiet["returncode"], 0)
+            self.assertEqual(quiet["diagnostic"], "compiler exited 0 without writing the output")
+
+            killed = self._matrix(root, source, signaled, pluc, "signal")
+            self.assertEqual(killed["returncode"], -signal.SIGTERM)
+
+            missing = self._matrix(root, source, root / "absent-compiler", pluc, "missing")
+            self.assertEqual(missing["error"], "missing_tool")
+            self.assertIsNone(missing["returncode"])
+
+    def _matrix(self, root: Path, source: Path, compiler: Path, pluc: Path, name: str) -> dict:
+        out = root / f"{name}.json"
+        code = main(
+            [
+                "matrix",
+                "--source",
+                str(source),
+                "--binary",
+                str(compiler),
+                "--compiler",
+                "pascard",
+                "--language",
+                "pascard",
+                "--id",
+                "control",
+                "--accepting",
+                "vesting_claim",
+                "--pluc",
+                str(pluc),
+                "--out",
+                str(out),
+                "--work",
+                str(root / f"{name}.work"),
+            ]
+        )
+        self.assertEqual(code, 1)
+        case = json.loads(out.read_text(encoding="utf-8"))["cases"][0]
+        self.assertEqual(case["status"], "error")
+        self.assertEqual(case["rows"], [])
+        return case
 
 
 if __name__ == "__main__":
