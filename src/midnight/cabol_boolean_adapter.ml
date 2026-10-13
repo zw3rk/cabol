@@ -217,7 +217,7 @@ let rec translate_statements ~decls ~ids statements =
                 then_body = translate_statements ~decls ~ids then_body;
                 else_body = translate_statements ~decls ~ids else_body;
                 span = source_span } ]
-      | Midnight_ir.Reject { code; reason; loc } ->
+      | Midnight_ir.Reject { code; reason; loc = _ } ->
           [ Checked_input.Reject
               { code; message = Option.value reason ~default:"Transaction rejected"; span = source_span } ]
       | Midnight_ir.ExitCircuit loc -> [ Checked_input.Return_unit (span loc) ]
