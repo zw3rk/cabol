@@ -73,6 +73,30 @@ val parse_and_bind :
   (Backend_config.script_param list, Diagnostic.t list) result
 (** [parse_sidecar] then [bind]. *)
 
+(** Expected shape of a sidecar value: any Data, an integer, or a byte
+    string with an optional exact length. *)
+type param_shape = Any_data | Integer_data | Bytes_data of int option
+
+type param_expect = {
+  pe_name : string;
+  pe_shape : param_shape;
+  pe_label : string;
+      (** The predicate after the quoted name, e.g.
+          ["is declared PaymentKeyHash (28 bytes)"]. *)
+}
+
+val check_types :
+  ?sidecar:string * string ->
+  expect:param_expect list ->
+  Backend_config.script_param list ->
+  Diagnostic.t list
+(** Ruling of 2026-10-13: one [BE-PARAM-TYPE] error per valued parameter
+    (paired with [expect] in declaration order) whose Data does not fit
+    its shape. Message: ["parameter '<n>' <label>, but the sidecar value
+    is <what>"]. [?sidecar] is [(path, text)]; with it the error is
+    located at the first occurrence of the quoted name (column from 0),
+    without it there is no location. Unvalued parameters pass. *)
+
 val declared_names : Backend_config.script_param list -> string list
 
 val canonical_data : Cabol_uplc.Uplc_ast.data -> string

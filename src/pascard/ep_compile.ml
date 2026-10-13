@@ -130,6 +130,23 @@ let is_locked_surface (src : string) : bool =
       in
       has_locked_header || locked_or_named || r1
 
+(* A locked-shape header ([uses] and [params]) with no [plutus] token.
+   The older-surface route selector sends a source without [plutus] to
+   the canonical owner, whose refusal ("expected params") misdescribes
+   it; the locked parser reports the missing line. Only the refusal of
+   such sources moves: none compiles on the older route, which has no
+   [params] line. *)
+let is_locked_shape_missing_plutus (src : string) : bool =
+  is_locked_surface src
+  &&
+  match Ep_lex.tokenize ~file:"<dispatch>" src with
+  | Error _ -> false
+  | Ok tokens ->
+      let kinds = List.map (fun (t : Ep_lex.token) -> t.kind) tokens in
+      List.mem Ep_lex.K_uses kinds
+      && List.mem Ep_lex.K_params kinds
+      && not (List.mem Ep_lex.K_plutus kinds)
+
 (* --- Diagnostics. --- *)
 
 let diagnostic_of_lex (e : Ep_lex.error) : Diag.t =
@@ -240,71 +257,26 @@ let declared_unvalued_params (declared : string list) :
    datum field of the type: PaymentKeyHash is a byte-string Data of
    exactly 28 bytes, Integer is an integer Data, Data is any value. --- *)
 
-let describe_data ~with_length (d : Cabol_uplc.Uplc_ast.data) : string =
-  match d with
-  | Cabol_uplc.Uplc_ast.B b when with_length ->
-      Printf.sprintf "a byte string of %d bytes" (Bytes.length b)
-  | B _ -> "a byte string"
-  | I _ -> "an integer"
-  | Constr _ -> "a constructor"
-  | Map _ -> "a map"
-  | DataList _ -> "a list"
-
-(* The location is the sidecar line and column (column from 0, as
-   [BE-PARAM-NAME] prints it) of the first textual occurrence of the
-   quoted parameter name; sidecar names are unique. Without a match it is
-   the file start. *)
-let sidecar_entry_loc ~path ~text name : Diag.loc =
-  let needle = Yojson.Safe.to_string (`String name) in
-  let n = String.length text and m = String.length needle in
-  let rec find i =
-    if i + m > n then 0
-    else if String.sub text i m = needle then i
-    else find (i + 1)
-  in
-  let off = find 0 in
-  let rec lc i line col =
-    if i >= off then (line, col)
-    else if text.[i] = '\n' then lc (i + 1) (line + 1) 0
-    else lc (i + 1) line (col + 1)
-  in
-  let line, col = lc 0 1 0 in
-  { Diag.filename = path; line_start = line; line_end = line;
-    col_start = col; col_end = col }
-
-(** One [BE-PARAM-TYPE] error per bound value that does not fit the
-    declared type of its parameter. *)
 let param_type_diagnostics ~path ~text
     ~(types : Ep_check.checked_param list)
     (bound : B.Backend_config.script_param list) : Diag.t list =
-  List.concat
-    (List.map
-       (fun ((cp : Ep_check.checked_param), (sp : B.Backend_config.script_param)) ->
-         let want, ok =
-           match (cp.cp_pty, sp.sp_data) with
-           | _, None | Ep_check.P_data, _ -> ("", true)
-           | Ep_check.P_pkh, Some d ->
-               ( "PaymentKeyHash (28 bytes)",
-                 (match d with
-                 | Cabol_uplc.Uplc_ast.B b -> Bytes.length b = 28
-                 | _ -> false) )
-           | Ep_check.P_int, Some d ->
-               ("Integer", (match d with Cabol_uplc.Uplc_ast.I _ -> true | _ -> false))
-         in
-         match (ok, sp.sp_data) with
-         | true, _ | _, None -> []
-         | false, Some d ->
-             [
-               Diag.error ~code:"BE-PARAM-TYPE"
-                 ~message:
-                   (Printf.sprintf
-                      "parameter '%s' is declared %s, but the sidecar value is %s"
-                      cp.cp_name want
-                      (describe_data ~with_length:(cp.cp_pty = Ep_check.P_pkh) d))
-                 ~primary:(sidecar_entry_loc ~path ~text cp.cp_name)
-                 ~origin:Diag.Backend ();
-             ])
-       (List.combine types bound))
+  let expect =
+    List.map
+      (fun (cp : Ep_check.checked_param) ->
+        let shape, label =
+          match cp.cp_pty with
+          | Ep_check.P_data -> (B.Apply_params.Any_data, "")
+          | Ep_check.P_pkh ->
+              ( B.Apply_params.Bytes_data (Some 28),
+                "is declared PaymentKeyHash (28 bytes)" )
+          | Ep_check.P_int ->
+              (B.Apply_params.Integer_data, "is declared Integer")
+        in
+        { B.Apply_params.pe_name = cp.cp_name; pe_shape = shape;
+          pe_label = label })
+      types
+  in
+  B.Apply_params.check_types ~sidecar:(path, text) ~expect bound
 
 (** Bind the deployment sidecar against the declared parameter list
     BEFORE compiling, so the values ride [Backend_config.script_params]

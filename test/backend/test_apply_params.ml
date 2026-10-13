@@ -535,6 +535,72 @@ let test_no_declaration_is_the_plain_route _ =
         (a.script_params_info = None && b.script_params_info = None)
   | _ -> assert_failure "both routes must compile"
 
+
+(* Ruling of 2026-10-13: check_types gives one BE-PARAM-TYPE error per
+   valued parameter whose Data does not fit its declared shape. *)
+let test_check_types _ =
+  let valued name d = { Backend_config.sp_name = name; sp_data = Some d } in
+  let b n = U.B (Bytes.make n 'x') and i n = U.I (Z.of_int n) in
+  let expect name shape label =
+    { Apply_params.pe_name = name; pe_shape = shape; pe_label = label }
+  in
+  let expects =
+    [ expect "key" (Apply_params.Bytes_data (Some 28))
+        "is declared Key (28 bytes)";
+      expect "amount" Apply_params.Integer_data "must be an integer";
+      expect "blob" (Apply_params.Bytes_data None) "is declared Blob";
+      expect "any" Apply_params.Any_data "is declared Data" ]
+  in
+  let message_of params =
+    List.map
+      (fun (d : Diagnostic.t) -> (d.Diagnostic.code, d.Diagnostic.message))
+      (Apply_params.check_types ~expect:expects params)
+  in
+  (* Every value fits: no error. *)
+  assert_equal ~msg:"all fit" []
+    (message_of
+       [ valued "key" (b 28); valued "amount" (i 7); valued "blob" (b 3);
+         valued "any" (U.Map []) ]);
+  (* Every value misfits except the Any one: one error each, in
+     declaration order, with the length shown only for exact-length
+     byte strings. *)
+  assert_equal ~msg:"misfits" ~printer:(String.concat "|")
+    (List.map (fun (c, m) -> c ^ " " ^ m)
+       [ ("BE-PARAM-TYPE",
+          "parameter 'key' is declared Key (28 bytes), but the sidecar \
+           value is a byte string of 3 bytes");
+         ("BE-PARAM-TYPE",
+          "parameter 'amount' must be an integer, but the sidecar value \
+           is a byte string");
+         ("BE-PARAM-TYPE",
+          "parameter 'blob' is declared Blob, but the sidecar value is an \
+           integer") ])
+    (List.map (fun (c, m) -> c ^ " " ^ m)
+       (message_of
+          [ valued "key" (b 3); valued "amount" (b 1); valued "blob" (i 1);
+            valued "any" (i 1) ]));
+  (* A byte string of the wrong length for an exact shape misfits. *)
+  assert_equal ~msg:"28 bytes exactly" 1
+    (List.length (message_of [ valued "key" (b 29); valued "amount" (i 1);
+                               valued "blob" (b 0); valued "any" (i 1) ]));
+  (* Unvalued parameters pass. *)
+  assert_equal ~msg:"unvalued" []
+    (message_of
+       [ { Backend_config.sp_name = "key"; sp_data = None };
+         valued "amount" (i 1); valued "blob" (b 1); valued "any" (i 1) ]);
+  (* With the sidecar text the error is located at the first occurrence
+     of the quoted name (line from 1, column from 0). *)
+  let text = "{\n  \"params\": [\n    {\"name\": \"key\", \"data\": \"4103\"}\n  ]\n}" in
+  match
+    Apply_params.check_types ~sidecar:("p.json", text)
+      ~expect:[ List.hd expects ] [ valued "key" (b 3) ]
+  with
+  | [ { Diagnostic.primary = Some loc; _ } ] ->
+      assert_equal ~msg:"file" "p.json" loc.Diagnostic.filename;
+      assert_equal ~msg:"line" 3 loc.Diagnostic.line_start;
+      assert_equal ~msg:"column" 13 loc.Diagnostic.col_start
+  | _ -> assert_failure "expected one located error"
+
 let () =
   run_test_tt_main
     ("apply-params-r4p0" >::: [
@@ -575,6 +641,8 @@ let () =
          >:: test_parse_and_bind_happy_path;
        "digest canonicalization is spelling-independent and pinned"
          >:: test_digest_canonicalization;
+       "check_types: one BE-PARAM-TYPE per misfit, in declaration order"
+         >:: test_check_types;
        "no declaration compiles byte-identically to the plain route"
          >:: test_no_declaration_is_the_plain_route;
      ])

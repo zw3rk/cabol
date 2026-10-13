@@ -336,6 +336,74 @@ let parse_and_bind ~declared ~path ~text =
   | Ok sidecar -> bind ~declared ~sidecar
 
 (* ------------------------------------------------------------------ *)
+(* Sidecar values against the declared types (ruling of 2026-10-13)    *)
+(* ------------------------------------------------------------------ *)
+
+type param_shape = Any_data | Integer_data | Bytes_data of int option
+
+type param_expect = {
+  pe_name : string;
+  pe_shape : param_shape;
+  pe_label : string;
+}
+
+let describe_data ~with_length (d : Uplc_ast.data) : string =
+  match d with
+  | Uplc_ast.B b when with_length ->
+      Printf.sprintf "a byte string of %d bytes" (Bytes.length b)
+  | Uplc_ast.B _ -> "a byte string"
+  | Uplc_ast.I _ -> "an integer"
+  | Uplc_ast.Constr _ -> "a constructor"
+  | Uplc_ast.Map _ -> "a map"
+  | Uplc_ast.DataList _ -> "a list"
+
+let shape_fits (shape : param_shape) (d : Uplc_ast.data) : bool =
+  match (shape, d) with
+  | Any_data, _ -> true
+  | Integer_data, Uplc_ast.I _ -> true
+  | Bytes_data None, Uplc_ast.B _ -> true
+  | Bytes_data (Some n), Uplc_ast.B b -> Bytes.length b = n
+  | _ -> false
+
+(* Sidecar location of a parameter: line and column (column from 0, as
+   [BE-PARAM-NAME] prints it) of the first textual occurrence of the
+   quoted name; sidecar names are unique. No match: the file start. *)
+let entry_loc_first ~path ~text name =
+  let off =
+    match find_from text (quoted_name name) 0 with Some o -> o | None -> 0
+  in
+  loc_at_offset path text off
+
+let check_types ?sidecar ~(expect : param_expect list)
+    (params : Backend_config.script_param list) : Diagnostic.t list =
+  let pairs =
+    try List.combine expect params
+    with Invalid_argument _ -> []
+  in
+  List.concat_map
+    (fun (pe, (sp : Backend_config.script_param)) ->
+      match sp.Backend_config.sp_data with
+      | None -> []
+      | Some d when shape_fits pe.pe_shape d -> []
+      | Some d ->
+          let with_length =
+            match pe.pe_shape with Bytes_data (Some _) -> true | _ -> false
+          in
+          let primary =
+            Option.map
+              (fun (path, text) -> entry_loc_first ~path ~text pe.pe_name)
+              sidecar
+          in
+          [
+            param_error ?language_id:None ~code:"BE-PARAM-TYPE"
+              ~message:
+                (Printf.sprintf "parameter '%s' %s, but the sidecar value is %s"
+                   pe.pe_name pe.pe_label (describe_data ~with_length d))
+              ?primary ();
+          ])
+    pairs
+
+(* ------------------------------------------------------------------ *)
 (* Declaration queries                                                 *)
 (* ------------------------------------------------------------------ *)
 
