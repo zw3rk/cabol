@@ -363,6 +363,7 @@ program shell:
 ```text
 program BooleanLedgerTransition;
 target MidnightZkirV1;
+circuit transition;
 ledger accepting: Boolean := False;
 params proposed: Boolean;
 begin
@@ -371,6 +372,9 @@ begin
   return unit
 end.
 ```
+
+`circuit transition;` is a proposed explicit entry name; it makes the Pascal
+program's contract and public circuit identity unambiguous.
 
 Karda proposal. The policy remains a q lambda and returns a typed write action;
 the Midnight entry combinator consumes that action once and returns the
@@ -381,7 +385,7 @@ the Karda policy:
 imports:`MidnightV1;
 
 transitionLogic:{[current;proposed]
-  require["STATE IS UNCHANGED";current!=proposed];
+  require["STATE IS UNCHANGED";current<>proposed];
   MidnightV1.write[`accepting;proposed]
  };
 
@@ -395,39 +399,46 @@ MidnightV1.export[`transition;transition];
 The adapter maps the Boolean write action to the contract's unit result, while
 Karda continues to use its own scalar and array types.
 
-CardaLog proposal. The two clauses encode exactly the two changed-value cases.
-Same-value transitions have no matching clause and reject through the entry
-adapter. Predicate, argument type/mode and determinism declarations follow the
-sanctioned CardaLog directive style; the target, ledger, input, write and entry
-declarations are new. The module/export, `use_module`, uppercase variables and
-period-terminated Horn clauses follow the locked CardaLog form. There is no
-negation-as-failure or unbound lowercase atom:
+CardaLog proposal. The pure relation contains the two changed-value cases;
+same-value transitions have no matching clause and reject when relation
+evaluation fails. New entry directives bind argument 1 to the current value of
+ledger `accepting`, bind argument 2 to the public Boolean input `proposed`, and
+write argument 2 to `accepting` exactly once after the relation succeeds. The
+relation itself has no mutation, so clause evaluation order cannot duplicate or
+partially apply a write. Predicate, argument type/mode and determinism
+declarations follow the sanctioned CardaLog directive style; the target,
+ledger, binding, write and entry declarations are proposed extensions. The
+module/export, `use_module`, uppercase variables and period-terminated Horn
+clauses follow the locked CardaLog form. There is no negation-as-failure or
+unbound lowercase atom:
 
 ```text
-:- module(boolean_ledger_transition, [transition/1]).
+:- module(boolean_ledger_transition, [transition/2]).
 :- use_module(midnight_zkir_v1).
 :- target(midnight_zkir_v1).
-:- predicate(transition/1).
-:- argument(transition/1, 1, boolean, in).
-:- determinism(transition/1, semidet).
+:- predicate(transition/2).
+:- argument(transition/2, 1, boolean, in).
+:- argument(transition/2, 2, boolean, in).
+:- determinism(transition/2, semidet).
 :- new_ledger(accepting, boolean, false).
-:- input(transition/1, proposed, boolean).
-:- write(transition/1, accepting, proposed/1).
-:- entry(transition/1, unit).
+:- ledger_argument(transition/2, 1, accepting).
+:- public_input(transition/2, 2, proposed, boolean).
+:- write_after_success(transition/2, accepting, argument(2), once).
+:- entry(transition/2, unit).
 
-transition(true) :-
-    ledger(accepting, false),
-    write_ledger(accepting, true).
-transition(false) :-
-    ledger(accepting, true),
-    write_ledger(accepting, false).
+transition(false, true).
+transition(true, false).
 ```
 
-`target/1`, `new_ledger/3`, `input/3`, `write/3`, `entry/2`, `ledger/2`, and
-`write_ledger/2` name the proposed effect declarations and primitives; their
-spellings and relation shapes need user agreement. The two branch outcomes do
-not depend on clause enumeration order, and the single effect directive admits
-one write per successful entry.
+`target/1`, `new_ledger/3`, `ledger_argument/3`, `public_input/4`,
+`write_after_success/4`, and `entry/2` are proposed directives whose exact
+spellings and semantics need user agreement. The existing-style
+`argument/4` and `determinism/2` declarations type and constrain the pure
+relation. `ledger_argument/3` supplies its first argument from the current
+ledger value; `public_input/4` supplies the second argument from the public
+Boolean input. `write_after_success/4` stages the second argument as the new
+ledger value once, only after deterministic relation success. The two relation
+facts do not depend on clause enumeration order.
 
 The tradeoff is deliberate: source target selection and state effects become
 reviewable in each frontend, at the cost of a small additive syntax surface.
@@ -452,6 +463,7 @@ Proposed minimal frontend-neutral checked input (names illustrative):
 ```ocaml
 type declaration_id = { frontend : string; ordinal : int }
 type value_type = Boolean | Unit
+type target = Midnight_zkir_v1
 type constant = Boolean_constant of bool
 type storage_class = Public_ledger | Public_argument | Local
 
@@ -477,7 +489,7 @@ type entry = {
   effects : effect list; result_type : value_type; span : source_span;
 }
 type contract = {
-  target : Midnight_zkir_v1; declarations : declaration list;
+  target : target; declarations : declaration list;
   entries : entry list; provenance : source_span;
 }
 ```
