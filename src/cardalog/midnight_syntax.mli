@@ -33,6 +33,7 @@ type statement =
   | Query of term located list * span
 type program = statement located list
 type parse_error = Syntax.parse_error
+val is_lower_identifier : string -> bool
 
 val parse : ?filename:string -> string -> (program, parse_error) result
 

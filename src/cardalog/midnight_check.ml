@@ -25,7 +25,10 @@ let node (term : Syntax.term Syntax.located) = term.Syntax.node
 
 let atom term =
   match node term with
-  | Syntax.Atom name -> name
+  | Syntax.Atom name when Syntax.is_lower_identifier name -> name
+  | Syntax.Atom _ ->
+      refuse term.span "CARDALOG-MIDNIGHT-TERM"
+        "Expected an atom using lowercase CardaLog identifier syntax"
   | _ -> refuse term.span "CARDALOG-MIDNIGHT-TERM" "Expected a lowercase atom"
 
 let integer term =

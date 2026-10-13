@@ -29,6 +29,7 @@ type statement =
   | Query of term located list * span
 type program = statement located list
 type parse_error = Syntax.parse_error
+let is_lower_identifier = Syntax.is_lower_identifier
 
 type parser = { tokens : Syntax.token array; mutable index : int }
 
@@ -71,11 +72,15 @@ let rec parse_term parser =
 and parse_identifier parser token name =
   match (current parser).Syntax.kind with
   | Syntax.Left_paren ->
+      if not (Syntax.is_lower_identifier name) then
+        fail token.span "predicate names must use lowercase CardaLog identifiers";
       advance parser |> ignore;
       let arguments, last = parse_arguments parser Syntax.Right_paren in
       located (Call (located name token.Syntax.span, arguments))
         (merge_span token.span last.Syntax.span)
   | Syntax.Slash ->
+      if not (Syntax.is_lower_identifier name) then
+        fail token.span "predicate names must use lowercase CardaLog identifiers";
       advance parser |> ignore;
       let arity = advance parser in
       (match arity.Syntax.kind with

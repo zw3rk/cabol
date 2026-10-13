@@ -131,6 +131,25 @@ let test_non_semidet_mode_is_refused _ =
   assert_equal "CARDALOG-MIDNIGHT-DIRECTIVE"
     (refused_code output_mode).Input.code
 
+let test_cardalog_lowercase_identifier_rules_are_preserved _ =
+  let uppercase_predicate =
+    Str.global_replace (Str.regexp_string "transition") "Transition" approved_source
+  in
+  assert_equal "CARDALOG-MIDNIGHT-SYNTAX"
+    (refused_code uppercase_predicate).Input.code;
+  let camel_case_module =
+    Str.global_replace (Str.regexp_string "boolean_ledger_transition")
+      "booleanLedgerTransition" approved_source
+  in
+  assert_equal "CARDALOG-MIDNIGHT-TERM"
+    (refused_code camel_case_module).Input.code;
+  let double_underscore_cell =
+    Str.global_replace (Str.regexp_string "accepting") "accepting__cell"
+      approved_source
+  in
+  assert_equal "CARDALOG-MIDNIGHT-TERM"
+    (refused_code double_underscore_cell).Input.code
+
 let test_write_policy_and_relation_are_exactly_bounded _ =
   let wrong_write =
     Str.global_replace (Str.regexp_string "argument(2), once")
@@ -213,6 +232,7 @@ let suite =
          "source names and order" >:: test_names_and_clause_order_are_resolved_from_source;
          "target mismatch" >:: test_wrong_target_is_refused;
          "determinism and argument modes" >:: test_non_semidet_mode_is_refused;
+         "lowercase identifiers" >:: test_cardalog_lowercase_identifier_rules_are_preserved;
          "write and finite relation bounds" >:: test_write_policy_and_relation_are_exactly_bounded;
          "Boolean initializer and same-value fact" >:: test_boolean_initializer_and_same_value_fact_are_preserved;
          "finite partial relation" >:: test_finite_partial_relation_is_not_a_fixed_two_fact_template;
