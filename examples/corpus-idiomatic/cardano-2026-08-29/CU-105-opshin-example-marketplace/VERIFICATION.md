@@ -9,30 +9,30 @@
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.abas:60:1: [ABAS-E2101] TARGET requires a dotted target name
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyOpshinMarketplace | target: PlutusV3 | validators: 1 | validator 1: Marketplace (purpose: SPENDING, body items: 2)
 
 ## cabol
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.cabol:89:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.cabol:89:36: Syntax error |   89 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^ | Error: Unknown keyword '0' | 
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.cabol | Contract: CU-105-MARKETPLACE | Author: W2-CU-105-CABOL
 
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.clog:75:45-75:45: invalid character '['
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: marketplace/1 | clauses: 6
 
 ## karda
 
 - command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.karda
 
 ## pascard
 
@@ -56,3 +56,7 @@
   named-reason adjudication of the unit's in/out mesh edges). No artifact,
   test, ledger, or register byte was touched by this lane.
   
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

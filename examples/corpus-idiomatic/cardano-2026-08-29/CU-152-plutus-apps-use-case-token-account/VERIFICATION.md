@@ -9,30 +9,30 @@
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.abas:58:1: [ABAS-E2101] TARGET requires a dotted target name
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyTokenAccount | target: PlutusV3 | validators: 1 | validator 1: Account (purpose: SPENDING, body items: 1)
 
 ## cabol
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.cabol:84:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.cabol:84:36: Syntax error |   84 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.cabol | Contract: CU-152-TOKEN-ACCOUNT | Author: W2-CU-152-CABOL
 
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.clog:83:32-83:32: invalid character '['
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: account_spend/1 | clauses: 1
 
 ## karda
 
 - command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.karda
 
 ## pascard
 
@@ -40,3 +40,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlutusAppsUseCaseTokenAccount | params: [Context] | body: [accept]
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

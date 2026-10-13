@@ -8,17 +8,17 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.ca
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.cabol | Contract: CU-235-IMPERATOR-VALIDATOR | Author: W7-CU-0235-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (controller re-gate 2026-09-30)
-- diagnostic: name: ImperatorProofOfConceptContracts
+- diagnostic: name: ImperatorProofOfConceptContracts | params: [Context] | body: [require-cardano; accept]
 
 - controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
   stale wording): this artifact's A1 header passed the r1 gate AS AUTHORED — no key-block move was
@@ -26,25 +26,29 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.abas:52:1: [ABAS-E2101] TARGET
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyImperatorSigCheck | target: PlutusV3 | validators: 1 | validator 1: SigCheck (purpose: SPENDING, body items: 3)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.karda
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contra
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: beneficiary_signed/1 | clauses: 1
 
 ## R1 K4 provenance
 
 - 2026-10-07 (lane K4, residual-closure R1): `.karda` datum read `datum`pkh` renamed to the imported record's declared (and only) field `datum`beneficiary` (same position-0 PubKeyHash slot; the installed BeneficiaryDatumV1 record's shape_source cites this unit's record for the field name `beneficiary`) — fixes KARD-E2826 at line 81; banner deviation paragraph updated; `karda check` now exits 0.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

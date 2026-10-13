@@ -8,38 +8,38 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.cabol:276:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.cabol:276:36
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.cabol | Contract: CU-056-CARDANO-SWAPS | Author: W4-CU-0056-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoSwaps
+- diagnostic: name: CardanoSwaps | params: [Context] | body: [case]
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.abas:95:1: [ABAS-E2101] TARGET requires a dotted target name
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyCardanoSwaps | target: PlutusV3 | validators: 1 | validator 1: Swap (purpose: SPENDING, body items: 2)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.karda
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.clog:164:32-164:32: invalid character '['
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: swap_spend/1 | clauses: 12
 
 ## R4-P2 R4P2C provenance
 
@@ -61,3 +61,7 @@ artifacts this wave).
 ## R4 R4MV provenance
 
 - 2026-10-13 (lane R4MV): cabol LIMITATIONS bullet sharpened — the per-policy mint census (CBL-42) states the non-empty-mint-under-policy leg exactly; artifact bytes untouched (accepted row, goal §0.7); route re-run `dune exec cabol -- parse` exit 0.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

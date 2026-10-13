@@ -8,39 +8,39 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: error: [CABOL-SYNTAX-ERROR] examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.cabol:199:36
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.cabol | Contract: CU-060-PYTH-PRICE | Author: W5-CU-060-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (re-gated post w5-r1-revise 2026-09-30)
-- diagnostic: name: PythCrosschainCardanoComponents
+- diagnostic: name: PythCrosschainCardanoComponents | params: [Context] | body: [accept]
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.abas:95:1: [ABAS-E2101] TARGET requires a dotted target name
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyPythPrice | target: PlutusV3 | validators: 1 | validator 1: PriceFeed (purpose: SPENDING, body items: 1)
 - controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose header value onto one line; pins unchanged (verified from the fixed header)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w5-r1-revise 2026-09-30)
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.clog:170:53-170:53: invalid character
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: pyth_price/1 | clauses: 0
 
 ## R1 K1 provenance
 
@@ -70,3 +70,7 @@ bullets + the per-language ship-or-record terminal). No artifact
 bytes touched — accepted rows stay byte-frozen; recorded rows stay
 refused (the shipped census forms do not re-express frozen
 artifacts this wave).
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

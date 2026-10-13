@@ -8,38 +8,38 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.cabol:126:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.cabol | Contract: CU-095-MESH-NFT-MINTING-MACHINE | Author: W3-CU-0095-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: MeshNftMintingMachine
+- diagnostic: name: MeshNftMintingMachine | params: [Context] | body: [case]
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.abas:50:1: [ABAS-E2101] TARGET requires a dotted target name
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyPlutusNftMint | target: PlutusV3 | validators: 1 | validator 1: PlutusNft (purpose: SPENDING, body items: 1)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: karda vector: empty
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w3-r1-revise 2026-09-28)
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.clog:89:43-89:43: invalid character '['
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: plutus_nft_mint/1 | clauses: 2
 
 ## R4-P2 R4P2K provenance
 
@@ -56,3 +56,7 @@
 ## R4 R4MV provenance
 
 - 2026-10-13 (lane R4MV): cabol LIMITATIONS bullet sharpened — the mint-census half of only_minted_token landed (CBL-42); the constructed-name and oracle legs stand as the named residual; artifact bytes untouched; route re-run `dune exec cabol -- parse` exit 0.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

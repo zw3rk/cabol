@@ -8,17 +8,17 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.cabol:97:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-e
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.cabol | Contract: CU-108-NFT-MINTING-POLICY | Author: W3-CU-0108-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (post-fix re-parse)
-- diagnostic: name: OpshinExampleNftMintingPolicy
+- diagnostic: name: OpshinExampleNftMintingPolicy | params: [Context] | body: [require; accept]
 - controller r1 gate fix (2026-09-27): dropped the `plutus v3` pragma line and moved `params Context`
   before `purpose minting` — the v3+mint-forms composition is not a grammar combination;
   the body now matches the accepted CU-020/CU-137 minting shell verbatim. Lane require lines unchanged;
@@ -26,24 +26,24 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.abas:14:1: [ABAS-E2101] TARGET requires a dotted target name
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyOpshinNftMinting | target: PlutusV3 | validators: 1 | validator 1: MintNft (purpose: SPENDING, body items: 1)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: karda vector: empty
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.clog:83:52-83:52: invalid character '['
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: nft_mint/1 | clauses: 0
 
 ## R4-P2 R4P2K provenance
 
@@ -76,3 +76,7 @@
 
 - 2026-10-13 (lane R4MV): adabasic LIMITATIONS bullet sharpened — the amount==1 equality leg is expressible via MINTS_ASSET_EXACTLY (ABA-37); the per-policy census leg is the named residual; artifact bytes untouched; route re-run `dune exec adabasic -- parse` exit 0 (accepted row, byte-frozen).
 - 2026-10-13 (lane R4MV): cardalog LIMITATIONS bullet sharpened — mint_policy_asset_count (CLG-29) landed the per-policy census at the checked/referenced level; A6 pending-route status unchanged; route re-run `dune exec cardalog -- check` exit 0 (accepted row, byte-frozen).
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
