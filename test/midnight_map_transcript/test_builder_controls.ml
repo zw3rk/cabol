@@ -134,11 +134,11 @@ let test_asymmetric_upstream_capture _ =
     assert_equal ~msg:(name ^ " transcript value bytes match upstream")
       (`List (List.map (fun byte -> `Int byte) encoded_value))
       (path (transcript_ops replay)
-         [ "3"; "popeq"; "result"; "value"; "value"; "0" ]);
+         [ "3"; "popeq"; "result"; "value"; "0" ]);
     assert_equal ~msg:(name ^ " transcript value alignment is eight bytes")
       upstream_alignment
       (path (transcript_ops replay)
-         [ "3"; "popeq"; "result"; "value"; "alignment" ])
+         [ "3"; "popeq"; "result"; "alignment" ])
   in
   check_case "ascending-key-uint64-max"
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
