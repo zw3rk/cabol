@@ -1553,29 +1553,30 @@ DON'T counter-example:
 
 ---
 
-residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; CLG-29 as drafted (final id equals the draft id).
+residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; CLG-29 as drafted (final id equals the draft id). Application-time presentation correction: the proposal's bold title is rendered as a register heading, with a blank line before the body. Application-time semantic corrections: the checked/reference implementation counts mint-fixture rows without token-name deduplication, source definitions refuse CLOG-E2508, and the DO example binds a fresh output variable before comparing the count.
 
 ### CLG-29 — The per-policy mint census: `mint_policy_asset_count/2`.
 
 The CLG-26 minting family gains the per-policy census at the checked
 level: `pred mint_policy_asset_count(currency_symbol::in, integer::out)
-is semidet.` — for a GROUND policy key, the number of distinct token
-names the transaction's mint map carries under it (a burn entry counts;
-a policy absent from the mint map has NO row — the clause fails closed,
-never a default 0 row; an absent mint fixture materializes zero rows).
+is semidet.` — for a GROUND policy key, the number of mint-fixture rows
+under that decoded policy key (a burn entry counts; a policy absent from
+the mint fixture has NO row — the clause fails closed, never a default 0
+row; an absent mint fixture materializes zero rows).
 The In-keyed policy column follows the `tx_mint_asset` law (CLG-26:
-call only with a bound key — `CLOG-E2301` otherwise); the count is
-computed from the shared mint fixture (the same rows `tx_mint/3`
-enumerates), deduplicated on the canonicalized decoded atoms — a
-repeated hex spelling is one asset, never an inflated count. Reserved
-definition (defining it in source is `CLOG-E2980..E2984`/`-E2985`);
+call only with a bound key and a fresh output variable — `CLOG-E2301`
+otherwise); the count is computed from the shared mint fixture (the same
+rows `tx_mint/3` enumerates), counting every row under the queried
+decoded policy key — repeated decoded token names are not deduplicated
+and increase the count. Reserved
+definition (defining it in source is `CLOG-E2508`);
 status: checked and reference-executed, accepted-pending-route (A6),
 the family's standing status.
 
 ```prolog
 pred mint_policy_asset_count(currency_symbol::in, integer::out) is semidet.
 pred one_name() is semidet.
-one_name :- mint_policy_asset_count("3c3c…(56 hex)", 1).
+one_name :- mint_policy_asset_count("3c3c…(56 hex)", N), N >= 1, N <= 1.
 ```
 
 DON'T: call with an unbound In key (CLOG-E2301), or expect a 0 row for
@@ -1583,7 +1584,7 @@ an absent policy (the absence IS the failure).
 
 ---
 
-residual-closure R4 census lane R4PI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CLG-29 (as drafted) → CLG-30. Posture entry: it records the positional-I/O posture and sanctions nothing new.
+residual-closure R4 census lane R4PI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CLG-29 (as drafted) → CLG-30. Posture entry: it records the positional-I/O posture and sanctions nothing new. Application-time presentation correction: the proposal's bold title is rendered as a register heading and DO is placed in its own paragraph.
 
 ### CLG-30 — Positional I/O posture: no positional Horn spelling.
 
@@ -1598,7 +1599,7 @@ position.
 
 ---
 
-residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered CLG-29 (as drafted) → CLG-31. Amends CLG-15 (the old entry is not edited).
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered CLG-29 (as drafted) → CLG-31. Amends CLG-15 (the old entry is not edited). Application-time editorial corrections: the report's language label is removed from the proposal title, and the report-local R4BS census-record pointer is expanded to lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json with sentence rewrapping.
 
 ### CLG-31 — amendment to CLG-15 (the byte-op class, named).
 

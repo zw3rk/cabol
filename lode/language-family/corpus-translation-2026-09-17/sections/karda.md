@@ -1330,7 +1330,7 @@ reading (`count` is the whole map; `count_at` is per-policy).
 
 ---
 
-residual-closure R4 census lane R4RI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered KRD-30 (as drafted) → KRD-31. Amends KRD-15(5)/(6) (the old entry is not edited).
+residual-closure R4 census lane R4RI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered KRD-30 (as drafted) → KRD-31. Amends KRD-15(5)/(6) (the old entry is not edited). Application-time presentation correction: the proposal's two heading lines are joined into one bold register title.
 
 **KRD-31 — The `reference_inputs` checked views: the read side of the ledger, never spent.**
 
@@ -1435,7 +1435,7 @@ on the same context (the value-pinned discriminator).
 
 ---
 
-residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered KRD-30 (as drafted) → KRD-34.
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered KRD-30 (as drafted) → KRD-34. Application-time example correction: the named guard uses > 4 rather than >= 4 so that a four-byte label with an empty body rejects, as the caption requires.
 
 **KRD-34 — The locked route's byte views: computations over byte values,
 spelled `bytes[`key(args)]`.** The reserved domain word `bytes` admits
@@ -1472,7 +1472,7 @@ imports:`PlutusV3`AuctionDatumV1;
 labelCheck:{[tx;datum]
   require["label"; bytes[`slice(datum`asset_name; 0; 4)]
                       = bytes[`slice(datum`asset_policy; 0; 4)]];
-  require["named"; bytes[`len(datum`asset_name)] >= 4];
+  require["named"; bytes[`len(datum`asset_name)] > 4];
   1b
  };
 c:PlutusV3.spendingValidator[

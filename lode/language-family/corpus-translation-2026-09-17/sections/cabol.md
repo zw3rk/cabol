@@ -1778,7 +1778,7 @@ CU-084/CU-104 posture records (loop-bound iteration residual).
 
 ---
 
-residual-closure R4 census lane R4RI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CBL-42 (as drafted) → CBL-44.
+residual-closure R4 census lane R4RI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CBL-42 (as drafted) → CBL-44. Application-time presentation correction: the proposal's two heading lines are joined into one bold register title.
 
 **CBL-44 — Reference-input census probes: count the read side, never guess presence from amounts.**
 

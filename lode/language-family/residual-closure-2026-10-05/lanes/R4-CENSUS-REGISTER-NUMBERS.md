@@ -18,13 +18,13 @@ Registers are under `lode/language-family/corpus-translation-2026-09-17/sections
 | R4PI | positional I/O posture | PAS-27 | PAS-28 | `pascard.md:1436` |
 | R4PI | positional I/O posture | ABA-37 | ABA-38 | `adabasic.md:1431` |
 | R4PI | positional I/O posture | KRD-30 | KRD-32 | `karda.md:1372` |
-| R4PI | positional I/O posture | CLG-29 | CLG-30 | `cardalog.md:1588` |
+| R4PI | positional I/O posture | CLG-29 | CLG-30 | `cardalog.md:1589` |
 | R4CL | list traversal | CBL-42 | CBL-46 | `cabol.md:1863` |
 | R4CL | list traversal | KRD-30 | KRD-33 | `karda.md:1385` |
 | R4BS | bytestring remainder | KRD-30 | KRD-34 | `karda.md:1440` |
 | R4BS | bytestring remainder | CBL-42 | CBL-47 | `cabol.md:1892` |
 | R4BS | bytestring remainder | ABA-37 | ABA-39 | `adabasic.md:1443` |
 | R4BS | bytestring remainder | PAS-27 | PAS-29 | `pascard.md:1448` |
-| R4BS | bytestring remainder | CLG-29 | CLG-31 | `cardalog.md:1603` |
+| R4BS | bytestring remainder | CLG-29 | CLG-31 | `cardalog.md:1604` |
 
 R4MV keeps its draft ids. R4BS's ABA-39, PAS-29 and CLG-31 amend ABA-20, PAS-15(11) and CLG-15; R4RI's KRD-31 amends KRD-15(5)/(6). The old entries are not edited.

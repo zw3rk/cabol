@@ -1438,7 +1438,7 @@ surface; the CASE-ELSE fail-closed shape is the honest rendering.
 
 ---
 
-residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered ABA-37 (as drafted) → ABA-39. Amends ABA-20, byte operations row (the old entry is not edited).
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered ABA-37 (as drafted) → ABA-39. Amends ABA-20, byte operations row (the old entry is not edited). Application-time editorial corrections: the proposal title is rendered as a bold register title without the report's language label, and the report-local R4BS census-record pointer is expanded to lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json.
 
 **ABA-39 — amendment to the ABA-20 gap table (byte operations row).**
 

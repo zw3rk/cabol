@@ -1443,7 +1443,7 @@ lookup — record the leg (PAS-19) naming the position it needed.
 
 ---
 
-residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered PAS-27 (as drafted) → PAS-29. Amends PAS-15(11) (the old entry is not edited).
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered PAS-27 (as drafted) → PAS-29. Amends PAS-15(11) (the old entry is not edited). Application-time editorial corrections: the proposal title is rendered as a bold register title without the report's language label, and the report-local R4BS census-record pointer is expanded to lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json with sentence rewrapping.
 
 **PAS-29 — amendment to PAS-15(11) (the byte-op class, named).**
 
