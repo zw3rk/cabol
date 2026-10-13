@@ -11717,6 +11717,215 @@ END CONTRACT test-mc-family-gate.
 let test_mcm_gate_own_purpose_still_compiles _ =
   vc_expect_compiles ~label:"mc-own-purpose-policyid" mcm_policy_source
 
+(* R4MV lane (mint-field views in spending): the per-policy mint
+   census probe count-mint-assets-under-policy — value-level
+   accept/reject through the full pipeline (parse → CPS → backend)
+   evaluated by the reference CEK on concrete V3 SPENDING fixtures.
+
+   txInfo.mint = Map CurrencySymbol (Map TokenName Integer): the probe
+   counts the distinct token names the map carries under the queried
+   policy (burn entries count; an absent policy reads 0). The queried
+   policy rides the REDEEMER — external-policy configuration, never a
+   source literal (FAM-2). Combined with count-mint-assets the
+   "whole mint == under-policy census" spelling states "nothing else
+   minted under any other policy". *)
+let r4mv_policy_a = "r4mv-policy-a"
+let r4mv_policy_b = "r4mv-policy-b"
+
+let r4mv_two_policy_mint =
+  Cabol_uplc.Uplc_ast.Map
+    [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string r4mv_policy_a),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "alpha"),
+              xr_lovelace 5 );
+            ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "beta"),
+              xr_lovelace (-2)) ] );
+      ( Cabol_uplc.Uplc_ast.B (Bytes.of_string r4mv_policy_b),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "gamma"),
+              xr_lovelace 1 ) ] ) ]
+
+let r4mv_one_policy_mint =
+  Cabol_uplc.Uplc_ast.Map
+    [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string r4mv_policy_a),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "alpha"),
+              xr_lovelace 5 );
+            ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "beta"),
+              xr_lovelace (-2)) ] ) ]
+
+let r4mv_burn_only_mint =
+  Cabol_uplc.Uplc_ast.Map
+    [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string r4mv_policy_a),
+        Cabol_uplc.Uplc_ast.Map
+          [ ( Cabol_uplc.Uplc_ast.B (Bytes.of_string "alpha"),
+              xr_lovelace (-1)) ] ) ]
+
+(* The spending fixture: ScriptInfo = Constr 1 [TxOutRef; Just datum]
+   (the xr_spending_ctx shape), the mint map under test at TxInfo
+   field 4, the queried policy in the redeemer. *)
+let r4mv_spending_ctx ~policy ~mint =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ mcm_txinfo ~mint;
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string policy) ]);
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.one,
+          [ xr_lovelace 0;
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ])
+
+(* The census contract: the redeemer names the policy; the artifact
+   demands exactly two distinct names under it and that the whole
+   mint carry nothing beyond them. *)
+let r4mv_census_source ~expected_under ~expect_nothing_else =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4MV-MINT-CENSUS.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-UNDER PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-WHOLE PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 TARGET-POLICY PIC X(56) USAGE POLICY-ID.
+05 SCRIPT-INFO.
+10 SPEND-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-mint-assets-under-policy"
+             USING TARGET-POLICY OF SPEND-REDEEMER
+             RETURNING WS-UNDER.
+        IF WS-UNDER IS NOT EQUAL TO %d
+           REJECT BECAUSE "mint census deviates under the policy"
+        END-IF.
+        CALL "count-mint-assets" RETURNING WS-WHOLE.
+        IF WS-WHOLE IS NOT EQUAL TO %s
+           REJECT BECAUSE "nothing else minted under another policy"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4MV-MINT-CENSUS.
+|}
+    expected_under
+    (if expect_nothing_else then "WS-UNDER" else "WS-WHOLE")
+
+let r4mv_expect_accept ~label source sc =
+  match mcm_eval source sc with
+  | Mcm_accept -> ()
+  | Mcm_reject msg | Mcm_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: expected accept, got %s" label msg)
+  | Mcm_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+let r4mv_expect_reject ~label source sc =
+  match mcm_eval source sc with
+  | Mcm_reject _ -> ()
+  | Mcm_accept ->
+      assert_failure (Printf.sprintf "%s: expected reject, got accept" label)
+  | Mcm_unsupported msg ->
+      assert_failure (Printf.sprintf "%s: unsupported eval: %s" label msg)
+  | Mcm_compile_failed msg ->
+      assert_failure (Printf.sprintf "%s: compile failed: %s" label msg)
+
+(* (a) The exact two-name census under the queried policy accepts when
+   the whole mint matches (nothing minted elsewhere). *)
+let test_r4mv_census_accepts_exact_two_names _ =
+  r4mv_expect_accept
+    ~label:"per-policy census accepts the exact two-name mint"
+    (r4mv_census_source ~expected_under:2 ~expect_nothing_else:true)
+    (r4mv_spending_ctx ~policy:r4mv_policy_a ~mint:r4mv_one_policy_mint)
+
+(* (b) A foreign policy entry fails the nothing-else leg even though
+   the under-policy census is exact. *)
+let test_r4mv_census_rejects_foreign_policy_entry _ =
+  r4mv_expect_reject
+    ~label:"per-policy census rejects a foreign-policy mint entry"
+    (r4mv_census_source ~expected_under:2 ~expect_nothing_else:true)
+    (r4mv_spending_ctx ~policy:r4mv_policy_a ~mint:r4mv_two_policy_mint)
+
+(* (c) A deviating under-policy census rejects. *)
+let test_r4mv_census_rejects_deviating_count _ =
+  r4mv_expect_reject
+    ~label:"per-policy census rejects a deviating name count"
+    (r4mv_census_source ~expected_under:1 ~expect_nothing_else:false)
+    (r4mv_spending_ctx ~policy:r4mv_policy_a ~mint:r4mv_one_policy_mint)
+
+(* (d) An absent policy reads 0: the zero-census claim accepts, a
+   nonzero claim over the same ledger rejects. *)
+let test_r4mv_census_absent_policy_reads_zero _ =
+  r4mv_expect_accept
+    ~label:"per-policy census reads 0 for an absent policy"
+    (r4mv_census_source ~expected_under:0 ~expect_nothing_else:false)
+    (r4mv_spending_ctx ~policy:"no-such-policy" ~mint:r4mv_one_policy_mint);
+  r4mv_expect_reject
+    ~label:"per-policy census rejects a nonzero claim on an absent policy"
+    (r4mv_census_source ~expected_under:1 ~expect_nothing_else:false)
+    (r4mv_spending_ctx ~policy:"no-such-policy" ~mint:r4mv_one_policy_mint)
+
+(* (e) A burn entry counts: the empty-mint / burn-only ledger shapes
+   the census serves (CU-016/CU-092 burn legs). *)
+let test_r4mv_census_counts_burn_entries _ =
+  r4mv_expect_accept
+    ~label:"per-policy census counts a burn-only mint entry"
+    (r4mv_census_source ~expected_under:1 ~expect_nothing_else:true)
+    (r4mv_spending_ctx ~policy:r4mv_policy_a ~mint:r4mv_burn_only_mint)
+
+(* (f) Located usage refusals: the census probe is per-form gated —
+   missing USING and extra USING both refuse with the usage message at
+   the CALL sentence. *)
+let r4mv_malformed_call call_sentence =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-r4mv-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-r4mv-malformed.
+|} call_sentence
+
+let test_r4mv_census_usage_refusals_located _ =
+  vc_expect_located_error
+    "count-mint-assets-under-policy requires (policy) and a RETURNING \
+     variable"
+    17 8
+    (r4mv_malformed_call
+       "        CALL \"count-mint-assets-under-policy\" RETURNING WS-B.");
+  vc_expect_located_error
+    "count-mint-assets-under-policy requires (policy) and a RETURNING \
+     variable"
+    17 8
+    (r4mv_malformed_call
+       "        CALL \"count-mint-assets-under-policy\" USING WS-A WS-B \
+            RETURNING WS-B.")
+
 (* CO lane (CBL-33 boundary (a)): IS [NOT] OMITTED value-level
    semantics — the full pipeline (parse → CPS → backend) evaluated by
    the reference CEK on concrete V3 fixtures.
@@ -13580,6 +13789,18 @@ let suite =
       test_mcm_scriptinfo_family_gate_located;
     "test_mcm_gate_own_purpose_still_compiles" >::
       test_mcm_gate_own_purpose_still_compiles;
+    "test_r4mv_census_accepts_exact_two_names" >::
+      test_r4mv_census_accepts_exact_two_names;
+    "test_r4mv_census_rejects_foreign_policy_entry" >::
+      test_r4mv_census_rejects_foreign_policy_entry;
+    "test_r4mv_census_rejects_deviating_count" >::
+      test_r4mv_census_rejects_deviating_count;
+    "test_r4mv_census_absent_policy_reads_zero" >::
+      test_r4mv_census_absent_policy_reads_zero;
+    "test_r4mv_census_counts_burn_entries" >::
+      test_r4mv_census_counts_burn_entries;
+    "test_r4mv_census_usage_refusals_located" >::
+      test_r4mv_census_usage_refusals_located;
     "test_xc_cert_policy_accepts_sanctioned_registration" >::
       test_xc_cert_policy_accepts_sanctioned_registration;
     "test_xc_cert_policy_rejects_wrong_index" >::

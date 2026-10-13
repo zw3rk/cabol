@@ -4018,6 +4018,25 @@ and count_mint_assets ctx call =
         "count-mint-assets takes no USING params and requires a \
          RETURNING variable"
 
+(** [count-mint-assets-under-policy policy] — number of distinct token
+    names [txInfo.mint] carries under [policy]. The spending-side
+    per-policy mint census (R4MV): an absent policy reads 0, so the
+    probe never substitutes a guess for the ledger. *)
+and count_mint_assets_under_policy ctx call =
+  match call.using_params, call.returning with
+  | [ policy_op ], Some result ->
+      let policy_data_term =
+        Transform_expr.lift_operand_to_data ctx policy_op
+      in
+      TLet (result,
+        Transform_v3_helpers.count_mint_assets_under_policy_lookup ctx
+          ~policy_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-mint-assets-under-policy requires (policy) and a \
+         RETURNING variable"
+
 (** [value-of-nth-input-asset i policy name] — per-asset quantity of
     the i-th input, with [i] an arbitrary runtime integer operand
     (unlike the compile-time-literal N of [value-of-input-asset]).
@@ -4150,6 +4169,7 @@ and transform_call_stmt ctx call =
     ("count-output-assets",         count_output_assets);
     ("count-input-assets",          count_input_assets);
     ("count-mint-assets",           count_mint_assets);
+    ("count-mint-assets-under-policy", count_mint_assets_under_policy);
     ("value-of-nth-input-asset",    value_of_nth_input_asset);
     ("value-of-nth-output-asset",   value_of_nth_output_asset);
     ("tx-valid-from",               tx_valid_from);

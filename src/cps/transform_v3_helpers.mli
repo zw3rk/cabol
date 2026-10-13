@@ -446,6 +446,9 @@ val vc_count_value_assets_bounded_aware :
 val count_output_assets_lookup : Transform_context.context -> int -> Cps_ast.term
 val count_input_assets_lookup : Transform_context.context -> int -> Cps_ast.term
 val count_mint_assets_lookup : Transform_context.context -> Cps_ast.term
+val count_mint_assets_under_policy_lookup :
+  Transform_context.context ->
+  policy_data_term:Cps_ast.term -> Cps_ast.term
 val vc_nth_side_asset_lookup :
   Transform_context.context ->
   prefix:string ->
