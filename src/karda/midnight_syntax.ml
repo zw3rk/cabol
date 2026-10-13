@@ -81,6 +81,33 @@ let point filename line column =
 
 exception Parse_error of diagnostic
 
+let claims_source ~filename:_ ~source =
+  let has_import tokens =
+    let rec scan = function
+      | { Locked_lex.tok = Locked_lex.TIdent "imports"; _ }
+        :: { tok = Locked_lex.TColon; _ }
+        :: { tok = Locked_lex.TSym "MidnightV1"; _ }
+        :: { tok = Locked_lex.TSemi; _ } :: _ -> true
+      | _ :: rest -> scan rest
+      | [] -> false
+    in
+    scan tokens
+  in
+  let has_transition_binding tokens =
+    let rec scan = function
+      | { Locked_lex.tok = Locked_lex.TIdent "booleanTransition"; _ }
+        :: { tok = Locked_lex.TLbrack; _ }
+        :: { tok = Locked_lex.TSym _; _ }
+        :: _ -> true
+      | _ :: rest -> scan rest
+      | [] -> false
+    in
+    scan tokens
+  in
+  match Locked_lex.lex source with
+  | Error _ -> false
+  | Ok tokens -> has_import tokens && has_transition_binding tokens
+
 let parse ~filename source =
   let failure span message =
     raise (Parse_error { code = "KARDA-MIDNIGHT-PARSE"; message; span })

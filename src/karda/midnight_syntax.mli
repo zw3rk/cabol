@@ -64,3 +64,7 @@ type program = {
 type diagnostic = { code : string; message : string; span : span }
 
 val parse : filename:string -> string -> (program, diagnostic list) result
+
+val claims_source : filename:string -> source:string -> bool
+(** Lexical source-family selector for the explicit MidnightV1 Boolean entry
+    form. It does not admit or lower the source. *)

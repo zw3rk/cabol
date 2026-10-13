@@ -40,7 +40,15 @@ let rejected text =
   | Ok program -> (match K.check program with K.Invalid _ -> true | _ -> false)
 
 let test_reference_and_typed_ids () =
-  let checked = checked (read_fixture ()) in
+  let source = read_fixture () in
+  assert_true (S.claims_source ~filename:"transition.karda" ~source)
+    "the Midnight source selector missed the approved q metadata";
+  assert_true (not (S.claims_source ~filename:"cardano.karda" ~source:"imports:`PlutusV3;"))
+    "the Midnight selector claimed a Cardano source";
+  let invalid_initial = replace_once source "`accepting;0b;transitionLogic" "`accepting;7;transitionLogic" in
+  assert_true (S.claims_source ~filename:"transition.karda" ~source:invalid_initial)
+    "the selector let an invalid claimed initializer fall through to Cardano";
+  let checked = checked source in
   let contract = C.contract checked in
   assert_true (contract.frontend = "karda") "frontend identity changed";
   assert_true (contract.target = C.Midnight_zkir_v1) "target changed";

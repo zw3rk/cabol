@@ -1390,6 +1390,10 @@ let parse_compile_args (args : string list) :
   else
     parse_legacy_compile_args args
 
+let run_midnight_cli args =
+  Cabol_midnight_frontend.Frontend_cli.run
+    ~check_source:Midnight_frontend.check_source args
+
 let main () =
   match Array.to_list Sys.argv with
   | [] | [ _ ] ->
@@ -1400,6 +1404,10 @@ let main () =
       0
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
+  | _ :: (("compile" | "check") as command) :: rest
+    when Cabol_midnight_frontend.Frontend_cli.selected
+           ~claims_source:Midnight_frontend.claims_source (command :: rest) ->
+      run_midnight_cli (command :: rest)
   | _ :: "compile" :: rest -> (
       match
         Cabol_common.Check_policy.consume_compile ~tool:"karda compile"
