@@ -814,9 +814,13 @@ contain a "no (minting|certifying)? combinator" sentence from earlier lanes
 them. Where a R4BS suffix sits on such a bullet the suffix now says what is
 live.
 
-**General blocker audit (the defect class found three times).** I read every
+**General blocker audit (the defect class found three times).** [Scope
+corrected in Fix round 3, section 11: this audit read every blocker statement
+that rounds 1 and 2 added but PROBED only the statements listed below; it did
+not test every compiler-facing claim. Round 3 found seven more that were
+wrong.] I read every
 blocker statement that rounds 1 and 2 added (dispositions notes, LIMITATIONS
-suffixes) and probed the compiler-facing ones. Further wrong statements found
+suffixes) and probed the ones listed. Further wrong statements found
 and corrected beyond the reviewer's list:
 - Round-1 suffixes at `CU-095/LIMITATIONS.md:55` and `CU-108:55` said "the
   minting host still blocks"; wrong (the minting host is live). Corrected,
@@ -863,6 +867,107 @@ them under the same exclusion.
 "no combinator" sentences of earlier lanes are not re-derived; (c) the
 text-parsing family (9 rows) is the one judgement call a reviewer may reverse;
 (d) accepted CU-008/CU-082/CU-128 karda artifacts stay byte-frozen.
+
+## 11. Fix round 3 (2026-10-13)
+
+Round-3 review (gpt-6.1-sol, `lode/critical-review/residual-closure-r4/r4bs/
+REVIEW-R3.md`, head `f2de06aa0`): round-2 findings resolved; REVISE with an
+exact change list, applied exactly (16 changes). Documentation and census
+only: no source, test, register, ledger or artifact change, no build. Probes
+were rerun with this worktree's binaries (files in the session scratchpad
+`takeover/r4bs/r3/`).
+
+**New counts** (script-counted from `R4BS-dispositions.json`; all added rows
+are `accepted`, the ledger state; no flips):
+
+| | cabol | karda | pascard | adabasic | cardalog | rows | accepted | recorded-gap | units |
+|---|---|---|---|---|---|---|---|---|---|
+| after fix round 2 | 24 | 27 | 24 | 24 | 28 | 127 | 114 | 13 | 33 |
+| added | 2 | 2 | 2 | 1 | 1 | 8 | 8 | 0 | 3 new (CU-048, CU-050, CU-161) |
+| fix round 3 | 26 | 29 | 26 | 25 | 29 | 135 | 122 | 13 | 36 |
+
+**R3-F1 (HIGH), eight rows added** (`R4BS-dispositions.json`, sorted by unit):
+CU-048 pascard (`LIMITATIONS.md:23`) and cardalog (`:76`); CU-050 karda
+(`:74`); CU-056 cabol (`:20`), adabasic (`:50`), karda (`:68`); CU-132 pascard
+(`:40`); CU-161 cabol (`:12`). Each names the byte fragment and the real
+remaining operand or other-class edge. Probes behind the notes:
+`Concat(...)`/`Take(...)` in a pascard require refuse `[PASC-EP-E008]
+expected a value operand here`; cardalog `bytes_slice/4`, `bytes_lt/2` refuse
+`CLOG-E3008 ... unknown relation`; adabasic `<` on a key hash refuses
+`[ABAS-E2207] ... ordering operands must both be Integer, Lovelace, or
+PosixTime` and `SHA256` refuses `[ABAS-E2226] ... unknown function`; karda
+`datum`asset_policy < datum`asset_name` refuses `KARD-E2823`, `serialise_data`
+and `sha2_256` refuse `KARD-E2905 ... unknown function`; cabol APPEND-BYTES and
+LT-BYTES compile (fixture, exit 0). The two rows excluded in round 2 (CU-048
+pascard, cardalog) moved from the exclusion list to the census. Search and
+exclusion account, updated: the round-2 pass found 31 exclusion rows; 29 stand
+(as listed in section 10, minus CU-048 pascard and cardalog); CU-048 cabol
+stays an INFO exclusion (opaque metadata constraints, no named byte
+operation, reviewer concurs). The pass terms did not hit the six other rows of
+the table (CU-050 karda, CU-056 x3, CU-132 pascard, CU-161 cabol): their
+bullets use `bytearray.push`, `sha2_256 ... ||`, `asset1 < asset2` and
+`nodeKey < currCS`, which the T1/T3 terms of section 10 do not match. I did
+not run another pass (the review asked for exactly this change list).
+
+**R3-F2 (MEDIUM), seven lane statements corrected** (dispositions rows; each
+starts "R4BS fix round 3 ... corrected record"):
+- CU-024 adabasic: arithmetic blocker dropped. `a_mod_integer.abas` (Integer
+  `highest_bid MOD 2`): check prints `ok: a_mod_integer.abas`; compile prints
+  `uplc_text length: 101011 mode=residual stamp=[RESIDUAL-SC] ok`. The
+  missing piece is the preimage-length operand.
+- CU-021 adabasic and CU-057 adabasic: "byte equality unsanctioned" dropped.
+  `a_distinct_bytes_eq.abas` (`asset_policy = asset_name`): check `ok:`;
+  compile `uplc_text length: 97555 ... stamp=[RESIDUAL-SC] ok`.
+- CU-228 adabasic: "no byte-string type" dropped. `a_bytes_plain.abas`: check
+  `ok: a_bytes_plain.abas`; compile `uplc_text length: 75746 ...
+  stamp=[RESIDUAL-SC] ok`.
+- CU-108 pascard and CU-114 pascard: "no arithmetic" dropped/scoped.
+  `p_arith_slot.pascard` (dynamic MOD in a canonical integer slot): check
+  `ok: p_arith_slot.pascard`; compile `stamp=[RESIDUAL-SC] ok`.
+- CU-113 cardalog: "tx mint field unexposed" dropped. `l_mint.clog`
+  (`tx_mint(<28-byte policy>, "77", 1)`): check prints the locked manifest,
+  exit 0; compile `CPS optimizations: 14 substitutions`, `stamp=[RESIDUAL-SC] ok`.
+- CU-014 cardalog: blanket value-relation absence dropped.
+  `l_input_enumerate.clog` (`tx_input_value(Beneficiary, _Cs, _Name, _Qty)`):
+  check manifest, exit 0; compile `CPS optimizations: 20 substitutions`,
+  `stamp=[RESIDUAL-SC] ok`. The byte-prefix relation still refuses.
+- CU-108 karda (dispositions row and `CU-108-.../LIMITATIONS.md:55` suffix):
+  "construction landed" corrected. Indexing, binary decode and concat landed;
+  `at` and `int` return an Integer, so the integer-to-single-byte
+  construction of `bytes([ref.idx])` is missing. Probe `k_at_as_byte`
+  (`bytes[`concat(datum`asset_name;bytes[`at("a";0)])] = datum`asset_name`),
+  exit 1: `KARD-E2833 line 3, column 22-line 3, column 67: the byte views
+  consume byte values — a declared bytes-shaped datum field (bytes /
+  pub_key_hash / script_hash), a quoted-string byte operand, or another byte
+  view's byte result; argument 2 of bytes[`concat(…)] is Integer (the byte
+  domain is not an integer width, KRD-09)`; `k_int_as_byte` gives the same
+  with column 22-66; `k_encode` (`bytes[`fromint(28;1)]`) exits 1 with
+  `KARD-E2801 line 3, column 23-line 3, column 31: unknown byte view
+  bytes[`fromint…]: the byte domain spells bytes[`len(x)], bytes[`at(x;i)],
+  bytes[`slice(x;from;to)], bytes[`concat(x;y)], and bytes[`int(x)]`.
+  VERIFICATION.md of CU-108 has a `## R4BS fix round 3 provenance` section.
+- Section 10's audit statement is rescoped (bracket at its head) to what was
+  tested.
+
+**R3-F3 (LOW), CU-149 cabol row.** Argument order corrected to
+`INTEGER-TO-BYTES(big-endian, width, value)` (first argument Boolean).
+Probe: `c_bytes_fixed.cabol` contains `MOVE FUNCTION INTEGER-TO-BYTES(TRUE,
+1, 5) TO WS-RESULT`; `cabol compile` exit 0, `Wrote cbf.uplc`. The row still
+does not claim the sign-prefixed arbitrary-precision encoder was re-derived.
+
+**Seen, not changed.**
+- The CBL-42 register draft in section 7 (`R4BS-REPORT.md` line 341) still
+  says `INTEGER-TO-BYTES (value, width, endianness flag)`; the same wrong
+  argument order as R3-F3. Not in the review's list. (Note also that
+  `cabol compile` accepted my round-2 fixture with the wrong order,
+  `INTEGER-TO-BYTES(WS-N, 8, TRUE)`: argument types are not checked there.)
+- The reviewer's INFO (CU-048 cabol, the text-parsing family, CU-062 cabol)
+  rows stay excluded as before.
+- The CU-113 dual-purpose and CU-226 tri-purpose statements and the 52
+  historical "no combinator" sentences remain not re-derived (section 10).
+
+**Dossier claims that did not hold.** None. The reviewer's file/line
+references and probe outputs reproduced.
 
 ---
 
