@@ -1,0 +1,10 @@
+program BooleanLedgerTransition;
+target MidnightZkirV1;
+circuit transition;
+ledger accepting: Boolean := False;
+params proposed: Boolean;
+begin
+  require(accepting <> proposed);
+  MidnightV1.write(accepting, proposed);
+  return unit
+end.

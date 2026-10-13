@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
-const [input, runtimeRoot] = process.argv.slice(2);
-if (!input || !runtimeRoot || process.argv.length !== 4) {
-  throw new Error('usage: midnight_boolean_runtime.mjs BUNDLE-OR-MODULE RUNTIME-ROOT');
+const [input, runtimeRoot, rejectMessage = 'STATE IS UNCHANGED'] = process.argv.slice(2);
+if (!input || !runtimeRoot || process.argv.length < 4 || process.argv.length > 5) {
+  throw new Error('usage: midnight_boolean_runtime.mjs BUNDLE-OR-MODULE RUNTIME-ROOT [REJECT-MESSAGE]');
 }
 const nodeModules = path.join(path.resolve(runtimeRoot), 'node_modules');
 const require = createRequire(path.join(nodeModules, 'runtime-probe.cjs'));
@@ -35,7 +35,8 @@ try {
   for (const proposed of [false, true, true, false]) {
     const before = read();
     if (before === proposed) {
-      assert.throws(() => contract.circuits.transition(context, proposed), /STATE IS UNCHANGED/);
+      assert.throws(() => contract.circuits.transition(context, proposed), error =>
+        error instanceof RT.CompactError && error.message.includes(rejectMessage));
       assert.equal(read(), before, 'rejected call must leave ledger state unchanged');
       outcomes.push({ before, proposed, accepted: false, after: read() });
     } else {

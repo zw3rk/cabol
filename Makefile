@@ -453,6 +453,13 @@ test-midnight-map-transcripts: ## Run focused Midnight map binding and builder-c
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) _build/default/test/midnight_map_transcript/test_binding.exe -runner sequential
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) _build/default/test/midnight_map_transcript/test_builder_controls.exe -runner sequential
 
+.PHONY: test-midnight-family-ocaml
+test-midnight-family-ocaml: ## Check typed Midnight family admission and public source commands offline
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/cardalog/test_midnight_syntax.exe
+	@OUNIT_RUNNER=sequential timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j 1 test/midnight_family
+	@timeout --kill-after=10s 60 _build/default/test/cardalog/test_midnight_syntax.exe
+	@timeout --kill-after=10s 300 python3 scripts/test/midnight_family_cli.py
+
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe
