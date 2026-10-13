@@ -170,6 +170,11 @@ begin
 end.
 |}
 
+let contains hay needle =
+  let n = String.length needle in
+  let rec go i = i + n <= String.length hay && (String.sub hay i n = needle || go (i + 1)) in
+  go 0
+
 let other28 = Ctx.other28
 let ben28 = Ctx.ben28
 
@@ -295,32 +300,95 @@ let test_parameters_as_values _ =
 
 (* --- Malformed sidecar values fail closed. --- *)
 
-let test_malformed_values_fail_closed _ =
+let test_malformed_values_refused _ =
+  (* Ruling of 2026-10-13: a sidecar value that does not fit the declared
+     type is a compile-time BE-PARAM-TYPE error; no artifact exists. The
+     run-time reject of such a value is therefore not reachable through
+     compile any more. *)
   let bound = 1000 in
   let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:bound () in
-  let run ~label entries =
-    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
-    match out.Cabol_backend.Compile.artifacts with
-    | None ->
-        assert_failure
-          (label ^ " must still compile (the value is checked at run time): "
-          ^ String.concat "; "
-              (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
-    | Some artifact -> reject artifact label good
-  in
   let ok_fee = ("fee", cbor_pkh ben28) and ok_deadline = ("deadline", cbor_int bound) in
   (* Baseline: the well-formed pair accepts. *)
   accept
     (applied ~label:"baseline" ~entries:[ ok_fee; ok_deadline ] escrow_src)
     "well-formed values" good;
-  run ~label:"fee is an integer" [ ("fee", cbor_int 7); ok_deadline ];
-  run ~label:"fee is 27 bytes"
+  let refused ~label ~param entries =
+    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
+    assert_bool (label ^ ": no artifact") (out.Cabol_backend.Compile.artifacts = None);
+    match
+      List.filter
+        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+        out.Cabol_backend.Compile.diagnostics
+    with
+    | [ d ] ->
+        assert_equal ~msg:(label ^ ": code") "BE-PARAM-TYPE" d.Diag.code
+          ~printer:(fun s -> s);
+        assert_bool (label ^ ": names '" ^ param ^ "': " ^ d.Diag.message)
+          (contains d.Diag.message ("parameter '" ^ param ^ "'"));
+        assert_bool (label ^ ": located in the sidecar")
+          (match d.Diag.primary with
+          | Some loc -> loc.Diag.filename = "params.json"
+          | None -> false)
+    | ds -> assert_failure (label ^ ": want one error, got " ^ string_of_int (List.length ds))
+  in
+  refused ~label:"fee is an integer" ~param:"fee" [ ("fee", cbor_int 7); ok_deadline ];
+  refused ~label:"fee is 3 bytes" ~param:"fee"
+    [ ("fee", "43" ^ hex_of_string "abc"); ok_deadline ];
+  refused ~label:"fee is 27 bytes" ~param:"fee"
     [ ("fee", "581b" ^ hex_of_string (String.sub ben28 0 27)); ok_deadline ];
-  run ~label:"fee is 29 bytes"
+  refused ~label:"fee is 29 bytes" ~param:"fee"
     [ ("fee", "581d" ^ hex_of_string (ben28 ^ "b")); ok_deadline ];
-  run ~label:"deadline is a byte string"
+  refused ~label:"fee is a constructor" ~param:"fee"
+    [ ("fee", "d87980"); ok_deadline ];
+  refused ~label:"deadline is a byte string" ~param:"deadline"
     [ ok_fee; ("deadline", cbor_pkh ben28) ];
-  run ~label:"deadline is a list" [ ok_fee; ("deadline", "820102") ]
+  refused ~label:"deadline is a constructor" ~param:"deadline"
+    [ ok_fee; ("deadline", "d87980") ];
+  refused ~label:"deadline is a list" ~param:"deadline"
+    [ ok_fee; ("deadline", "820102") ]
+
+(* The messages: parameter, declared type, what the value is. *)
+let test_param_type_messages _ =
+  let message entries =
+    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
+    match out.Cabol_backend.Compile.diagnostics with
+    | d :: _ -> d.Diag.message
+    | [] -> assert_failure "no diagnostic"
+  in
+  assert_equal
+    "parameter 'fee' is declared PaymentKeyHash (28 bytes), but the sidecar \
+     value is a byte string of 3 bytes"
+    (message [ ("fee", "43" ^ hex_of_string "abc"); ("deadline", cbor_int 1) ])
+    ~printer:(fun s -> s);
+  assert_equal
+    "parameter 'deadline' is declared Integer, but the sidecar value is a \
+     byte string"
+    (message [ ("fee", cbor_pkh ben28); ("deadline", cbor_pkh ben28) ])
+    ~printer:(fun s -> s)
+
+(* A Data parameter takes every kind of value. *)
+let test_data_param_accepts_all_kinds _ =
+  let src =
+    {|program DataGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; blob: Data;
+begin
+  accept
+end.
+|}
+  in
+  List.iter
+    (fun (kind, hex) ->
+      ignore (applied ~label:("Data := " ^ kind) ~entries:[ ("blob", hex) ] src))
+    [
+      ("integer", cbor_int 5);
+      ("byte string, 3 bytes", "43" ^ hex_of_string "abc");
+      ("byte string, 28 bytes", cbor_pkh ben28);
+      ("constructor", "d87980");
+      ("list", "820102");
+      ("map", "a10102");
+    ]
 
 (* --- (c) One located refusal per malformed parameter-line class. --- *)
 
@@ -523,8 +591,10 @@ let () =
       "a spending cast without a datum cast gates the purpose"
       >:: test_spending_cast_without_datum_gates_purpose;
       "parameters as values" >:: test_parameters_as_values;
-      "malformed sidecar values fail closed"
-      >:: test_malformed_values_fail_closed;
+      "a sidecar value that does not fit its type is refused"
+      >:: test_malformed_values_refused;
+      "BE-PARAM-TYPE messages" >:: test_param_type_messages;
+      "a Data parameter accepts every kind" >:: test_data_param_accepts_all_kinds;
       "CLI parse, check, compile" >:: test_cli_parse_check_compile;
       "params-first header compiles to the same bytes"
       >:: test_header_order_same_bytes;

@@ -235,13 +235,85 @@ let declared_unvalued_params (declared : string list) :
     (fun name -> { B.Backend_config.sp_name = name; sp_data = None })
     declared
 
+(* --- Sidecar values against the declared types (ruling of
+   2026-10-13). The shapes are the ones the entry decode accepts for a
+   datum field of the type: PaymentKeyHash is a byte-string Data of
+   exactly 28 bytes, Integer is an integer Data, Data is any value. --- *)
+
+let describe_data ~with_length (d : Cabol_uplc.Uplc_ast.data) : string =
+  match d with
+  | Cabol_uplc.Uplc_ast.B b when with_length ->
+      Printf.sprintf "a byte string of %d bytes" (Bytes.length b)
+  | B _ -> "a byte string"
+  | I _ -> "an integer"
+  | Constr _ -> "a constructor"
+  | Map _ -> "a map"
+  | DataList _ -> "a list"
+
+(* The location is the sidecar line and column (column from 0, as
+   [BE-PARAM-NAME] prints it) of the first textual occurrence of the
+   quoted parameter name; sidecar names are unique. Without a match it is
+   the file start. *)
+let sidecar_entry_loc ~path ~text name : Diag.loc =
+  let needle = Yojson.Safe.to_string (`String name) in
+  let n = String.length text and m = String.length needle in
+  let rec find i =
+    if i + m > n then 0
+    else if String.sub text i m = needle then i
+    else find (i + 1)
+  in
+  let off = find 0 in
+  let rec lc i line col =
+    if i >= off then (line, col)
+    else if text.[i] = '\n' then lc (i + 1) (line + 1) 0
+    else lc (i + 1) line (col + 1)
+  in
+  let line, col = lc 0 1 0 in
+  { Diag.filename = path; line_start = line; line_end = line;
+    col_start = col; col_end = col }
+
+(** One [BE-PARAM-TYPE] error per bound value that does not fit the
+    declared type of its parameter. *)
+let param_type_diagnostics ~path ~text
+    ~(types : Ep_check.checked_param list)
+    (bound : B.Backend_config.script_param list) : Diag.t list =
+  List.concat
+    (List.map
+       (fun ((cp : Ep_check.checked_param), (sp : B.Backend_config.script_param)) ->
+         let want, ok =
+           match (cp.cp_pty, sp.sp_data) with
+           | _, None | Ep_check.P_data, _ -> ("", true)
+           | Ep_check.P_pkh, Some d ->
+               ( "PaymentKeyHash (28 bytes)",
+                 (match d with
+                 | Cabol_uplc.Uplc_ast.B b -> Bytes.length b = 28
+                 | _ -> false) )
+           | Ep_check.P_int, Some d ->
+               ("Integer", (match d with Cabol_uplc.Uplc_ast.I _ -> true | _ -> false))
+         in
+         match (ok, sp.sp_data) with
+         | true, _ | _, None -> []
+         | false, Some d ->
+             [
+               Diag.error ~code:"BE-PARAM-TYPE"
+                 ~message:
+                   (Printf.sprintf
+                      "parameter '%s' is declared %s, but the sidecar value is %s"
+                      cp.cp_name want
+                      (describe_data ~with_length:(cp.cp_pty = Ep_check.P_pkh) d))
+                 ~primary:(sidecar_entry_loc ~path ~text cp.cp_name)
+                 ~origin:Diag.Backend ();
+             ])
+       (List.combine types bound))
+
 (** Bind the deployment sidecar against the declared parameter list
     BEFORE compiling, so the values ride [Backend_config.script_params]
     through the R4-P0 seam (sidecar-only values, hash-after-apply). No
     sidecar and no declared parameter leaves [config] untouched. *)
-let bind_params ?config ~(declared : string list)
+let bind_params ?config ~(types : Ep_check.checked_param list)
     ?(params_sidecar : (string * string) option) () :
     (B.Backend_config.t option, Diag.t list) result =
+  let declared = List.map (fun (p : Ep_check.checked_param) -> p.cp_name) types in
   let bound =
     match params_sidecar with
     | None when declared = [] -> Ok None
@@ -249,7 +321,10 @@ let bind_params ?config ~(declared : string list)
     | Some (path, text) -> (
         match B.Apply_params.parse_and_bind ~declared ~path ~text with
         | Error diags -> Error diags
-        | Ok params -> Ok (Some params))
+        | Ok params -> (
+            match param_type_diagnostics ~path ~text ~types params with
+            | [] -> Ok (Some params)
+            | diags -> Error diags))
   in
   match bound with
   | Error _ as e -> e
@@ -276,12 +351,10 @@ let compile_source ?config ?params_sidecar
   match parse_and_check ~filename src with
   | Error diags -> refuse diags
   | Ok checked -> (
-      let declared =
-        List.map
-          (fun (p : Ep_check.checked_param) -> p.cp_name)
-          checked.Ep_check.script_params
-      in
-      match bind_params ?config ~declared ?params_sidecar () with
+      match
+        bind_params ?config ~types:checked.Ep_check.script_params
+          ?params_sidecar ()
+      with
       | Error diags -> refuse diags
       | Ok config -> (
           match
