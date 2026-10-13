@@ -44,3 +44,15 @@
 ## R1 C1 provenance
 
 - The VERIFY-MEMBERSHIP and VERIFY-NON-MEMBERSHIP paragraph-final sentences lacked terminating periods, so the parser died at the next paragraph name (reported 320:28): the two END-IF periods are added (COBOL sentence law). R0's note blamed an invented `VERIFY-NON-MEMBERSHIP` verb; it is a declared paragraph dispatched by PERFORM (line 295) — no policy text changed; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
+
+## R4-P3 R4P3 provenance
+
+- 2026-10-13 (lane R4P3, branch family/r4p3-res01; fix round per the round-1
+  lane review's F1): docs-only posture record — LIMITATIONS.md gained the
+  "R4-P3 CC-0238 posture" section (re-derivation posture for this unit's
+  CC-0238 higher-order-callback bullets: why no locked surface carries the
+  function-typed form, the closest sanctioned spelling per language with
+  register citations, the future-campaign unblocking condition, and the
+  named-reason adjudication of the unit's in/out mesh edges). No artifact,
+  test, ledger, or register byte was touched by this lane.
+  

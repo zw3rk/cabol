@@ -14,17 +14,23 @@ by recorded posture (CC-0238) — do not invent interpreter surfaces").
 ## 1. Summary
 
 **Outcome: the CC-0238 (b)-class closed to its terminal RECORDED-POSTURE
-state — 16 units' LIMITATIONS.md now carry a `## R4-P3 CC-0238 posture`
+state — 21 units' LIMITATIONS.md now carry a `## R4-P3 CC-0238 posture`
 section (why no locked surface can carry a function-typed value; the
 closest sanctioned spelling per language with register citations; the
-future-campaign unblocking condition), 3 karda recorded-gap ledger-note
-refreshes ride `R4P3-dispositions.json` (CU-083/085/088, route-confirmed
-refusals), and ZERO surface bytes moved.** The derived class lands at
-**62 bullets / 16 units** against the dossier's 65/18 expectation, with
-the concentration reproduced exactly (six units CU-083..088; CU-086 at
-exactly 10; adabasic in-six exactly 8 = the dossier's adabasic total).
-The delta is mesh, not classification: the per-language and edge-bullet
-accounting is disclosed in §3/§4.
+future-campaign unblocking condition; named-reason adjudication of every
+in/out mesh edge), 3 karda recorded-gap ledger-note refreshes ride
+`R4P3-dispositions.json` (CU-083/085/088, route-confirmed refusals), and
+ZERO surface bytes moved.** The derived class lands at **69 bullets /
+21 units** against the dossier's 65/18 expectation (round 1 published
+62/16; the round-1 review's F1 found its tail under-inclusive under the
+lane's own stated subject test, and this round extends the record to the
+units a faithful application admits — CU-089, CU-107, CU-161, plus the
+adjudicated-IN borderlines CU-105 and CU-230 — with every named exclusion
+disclosed in §3), with the concentration reproduced exactly (six units
+CU-083..088; CU-086 at exactly 10; adabasic in-six exactly 8 = the
+dossier's adabasic total). The residual delta vs the dossier is mesh, not
+classification: the per-language and edge-bullet accounting is disclosed
+in §3/§4.
 
 Every claim below was re-derived from the corpus this session: the
 extractor (`7859 bullets across 154 units`), the strict classifier
@@ -59,26 +65,124 @@ the admissible class list is reproduced in full in §4.
 3. **Hand adjudication** — every candidate outside and inside the
    concentrated six was adjudicated to the strict subject test: *the
    bullet's named blocked form must itself be the function shape*. The
-   final admissible list is §4; the deltas are enumerated in §3
-   (mesh-edge disclosure).
+   test as applied (restated so every published in/out assignment is
+   reproducible from this text — round 1's tail was corrected by the
+   round-1 review's F1 for exactly this):
+   - **IN** iff the function form (user-defined function/declaration/
+     abstraction/callback) is itself a named blocked form of the bullet —
+     leading or sole ("FUNCTION is an ABA-20 gap", "no functions/loops/
+     constants", "No functions, parameters or tuples", "function
+     declarations are a gap (PAS-15(7))"). A multi-blocker bullet naming
+     the function form among its blockers counts once as (b) (DESIGN-
+     REVIEW §1 precedence (b) > (c) > (a); its own precedent: a bullet
+     naming both scalars and callbacks counts once as (b)).
+   - **IN** on wrapper-subject grounds, disclosed per unit, iff the
+     bullet's subject is itself the parameterized wrapper consuming a
+     caller callback (CU-087 cabol #4; edge note in that unit's section).
+   - **OUT** iff the function form is absent from the named blockers
+     (subject/type/view/data-shape/crypto/arithmetic blockers named
+     instead); iff the function-form citation rides the recursion/fold leg
+     of a compound register row on an iteration/arithmetic subject
+     (PAS-15(7) and ABA-20 cover recursion; these are the iteration
+     census class — CU-230 pascard #5, CU-161 karda, CU-051); iff the
+     bullet belongs to the CU-043/CU-045 list-helper inventory class
+     (method §2's bare-helper cross-check); or iff the bullet is a
+     no-gap/dead-code disclosure (a no-gap disclosure is not a blocking
+     form).
+   The final admissible list is §4; every exclusion is enumerated with
+   its named reason in §3 (mesh-edge disclosure).
 
 ## 3. Counts vs the dossier expectation — mesh-edge disclosure
 
 | language | dossier §1b | R4-P3 strict mesh | in the six CU-083..088 | singles |
 |---|---|---|---|---|
 | cabol    | 17 | 15 | 10 | 5  |
-| pascard  | 9  | 17 | 11 | 6  |
-| adabasic | 8  | 13 | 8  | 5  |
+| pascard  | 9  | 19 | 11 | 8  |
+| adabasic | 8  | 18 | 8  | 10 |
 | karda    | 13 | 7  | 7  | 0  |
 | cardalog | 18 | 10 | 10 | 0  |
-| **total**| **65** | **62** | **46** | **16** |
-| **units**| **18** | **16** | 6 | 10 |
+| **total**| **65** | **69** | **46** | **23** |
+| **units**| **18** | **21** | 6 | 15 |
+
+(Round 1 published 62/16; the round-1 review found the tail
+under-inclusive under the lane's own stated test and this round extended
+the record: +CU-089 adabasic #3 + pascard #6, +CU-107 pascard #3 +
+adabasic #9, +CU-161 adabasic #5, +CU-105 adabasic #8, +CU-230 adabasic
+#3 — 7 bullets / 5 units.)
 
 The dossier's internal regex was not published bullet-by-bullet; these
-are frequency-signal meshes (GAP-ANALYSIS method), and the WO asks for
-the comparison with mesh-edge disclosure. Where the meshes disagree, the
+are frequency-signal meshes (GAP-ANALYSIS method), and the WO asks for the
+comparison with mesh-edge disclosure. Where the meshes disagree, the
 causes, named:
 
+- **Unit set 21 vs 18 — and the round-1 framing corrected.** Round 1
+  framed the delta as "the two likeliest dossier-only units" (CU-089,
+  CU-233) making up the whole 16-vs-18 shortfall. That framing was
+  inverted: a faithful application of the stated subject test admits
+  MORE units than the dossier's 18, not two fewer — CU-089's adabasic
+  and pascard function-gap bullets (the round-1 exclusion had argued
+  only CU-089's cabol sum-TYPE bullet, which does not cover the unit),
+  CU-107's and CU-161's function-gap bullets, and the two borderlines
+  below. The true residual disagreement with the dossier is per-bullet
+  membership inside shared units, not a unit shortfall: the dossier's
+  own tail wording ("the remaining 12 are single-bullet user-defined-
+  subroutine notes (CBL-25 inlining disclosures)") is narrower than the
+  faithful test, which also admits ABA-20/PAS-15(7) function-gap bullets
+  in units whose cabol cell does not carry a CBL-25 inlining bullet
+  (CU-089/107/161/105/230). The dossier never published its per-bullet
+  rows, so the exact set difference is not derivable; the only named
+  candidate for a dossier-only unit on this mesh is CU-233 (below).
+- **Borderline adjudications (explicit, per the round-1 review's F1).**
+  CU-105 adabasic #8 ("source helper functions are inlined …; no
+  functions/loops/constants exist on the locked surface (ABA-13/16/20)")
+  is IN: the function form is a leading named blocked form and the
+  subject is helper-function inlining — the same multi-blocker shape as
+  counted CU-208 adabasic #2 (FUNCTION named alongside trace/print) and
+  CU-107 adabasic #9; per DESIGN-REVIEW §1 precedence a multi-blocker
+  bullet naming the function form counts once as (b). CU-230 adabasic #3
+  ("No functions, parameters or tuples: the two-entry library API and
+  the (G2,G1) proof pair cannot be represented (ABA-20)") is IN: "no
+  functions" leads the named blockers and the subject (the two-entry
+  library API) is a function library. CU-230 pascard #5
+  (Poly.getG2Commitment) is OUT: its subject is the foldLeft recursion
+  walk; the PAS-15(7) citation rides that row's recursion leg with
+  PAS-15(6)/(11) co-named — the iteration census class (same treatment
+  as CU-087 karda's foldl4 bullet and CU-161 karda's value algebra).
+- **Every named exclusion, with its reason.** CU-233 cabol/pascard (the
+  isPastDeadline bullets pair the function form with an explicit
+  dead-code/no-capability-gap disclosure — "no capability gap is
+  recorded"; a no-gap disclosure is not a blocking form; the one named
+  candidate for a dossier-only unit). CU-089 cabol (subject is a
+  5-constructor sum TYPE — the "no value-returning functions" clause
+  rides the type subject), CU-089 karda (branching and integer
+  arithmetic lead), CU-089 cardalog (the no-Horn-spelling bullet's
+  subject is the module's value-level classification). CU-107 cabol #1
+  (named blockers all data-shape: structured-output list, whole-Value
+  data equality, SomeOutputDatum introspection, runtime list length;
+  the counted cells of the unit name the declaration gap directly),
+  CU-107 adabasic #2 / karda #2 / cardalog #1 (loop / traversal-view /
+  enumeration-relation blockers). CU-105 cabol #1/#2, pascard,
+  cardalog #1/#2, karda (data-shape/enumeration/dispatch blockers; no
+  function form named). CU-161 karda/cabol/pascard/cardalog
+  helper-bearing bullets (pfix recursion and list walking — CU-162
+  JOIN/iteration class; exhaustion walks and value-delta algebra; the
+  pascard scaffolding bullet is a dropped-subject disclosure with no
+  named function-form blocker; positional indexing has no Horn
+  spelling). CU-230 remaining cells (BLS curve primitives, curve types,
+  tuples, indexing, folds — their own classes). CU-001 pascard #3
+  (named blockers lead with blake2b/concat crypto; `list.any(…,
+  fn(pkh){…})` is a higher-order builtin *usage*, kept in the iteration
+  class), CU-047 pascard #7 (arithmetic+recursion lead), CU-210 pascard
+  #5 (arithmetic/if-else lead), CU-204 cabol #4 (explicit no-gap
+  disclosure: "no expressibility gap was hit"). CU-051 adabasic/pascard
+  (the cond5 ladder via recursive checkLedgerOuputValue1/2 — the
+  recursion/iteration subject leads; the function-form cite rides the
+  recursion leg), CU-213 pascard (the CID/bytes computation subject
+  leads; the helpers sit outside the pinned path). CU-043/CU-045 (the
+  list-helper inventory class — e.g. CU-045 cardalog's zip_with/
+  is_list_unique "higher-order predicates" bullet — excluded by method
+  §2's bare-helper cross-check; the disjoint census assigns them their
+  own class).
 - **karda 7 vs 13, cardalog 10 vs 18.** My mesh requires the function
   shape to be the bullet's *named blocked form*. In the (b)-units, karda
   carries fold-walk bullets (e.g. CU-087 karda "The fold walk
@@ -93,32 +197,14 @@ causes, named:
   six units, every karda/cardalog candidate bullet names arithmetic,
   iteration, bytes, trace-diagnostics, or dead code — not the function
   form.
-- **pascard 17 vs 9, adabasic 13 vs 8.** I admit sibling-language
-  inlining bullets inside single-bullet units (e.g. CU-058 carries the
-  CBL-25 cabol bullet AND the PAS-15(7) pascard bullet for the same
-  inlined `must_be_signed_by`); the dossier's "single-bullet … notes"
-  wording indicates one bullet per tail unit — likely the CBL-25 one
-  when present. Counting one per tail unit at the strongest-language
-  bullet would give pascard 8+? — the two meshes agree that the tail is
-  user-defined-subroutine inlining disclosures; they weight the sibling
-  cells differently.
-- **Unit set 16 vs 18.** My admissible tail is 10 units (CU-008, CU-013,
-  CU-020, CU-058, CU-108, CU-110, CU-131, CU-137, CU-205, CU-208). The
-  two likeliest dossier-only units, excluded here with reasons:
-  **CU-089** (its CBL-25 bullet's subject is a 5-constructor sum TYPE —
-  "NormalizedTimeRange … undeclarable - CBL-25 no user-defined types and
-  no value-returning functions" — the blocked form is a type, not a
-  function) and **CU-233** (`isPastDeadline` is DEAD CODE — "no
-  capability gap is recorded"; a no-gap disclosure is not a blocking
-  form). Further named edge-OUT candidates: CU-001 pascard #3 (named
-  blockers lead with blake2b/concat crypto; `list.any(…, fn(pkh){…})` is
-  a higher-order builtin *usage*, kept in the iteration class),
-  CU-047 pascard #7 (arithmetic+recursion lead), CU-210 pascard #5
-  (arithmetic/if-else lead), CU-204 cabol #4 (explicit no-gap
-  disclosure: "no expressibility gap was hit"). A controller ruling to
-  include CU-089/CU-233 would move the unit set to exactly 18; the
-  posture sections for them would be one-line extensions of the same
-  record (not written, since my strict subject test excludes them).
+- **pascard 19 vs 9, adabasic 18 vs 8.** I admit sibling-language
+  inlining bullets inside tail units (e.g. CU-058 carries the CBL-25
+  cabol bullet AND the PAS-15(7) pascard bullet for the same inlined
+  `must_be_signed_by`); the dossier's "single-bullet … notes" wording
+  indicates one bullet per tail unit — likely the CBL-25 one when
+  present. The two meshes agree that the tail is user-defined-subroutine
+  inlining/function-gap disclosures; they weight the sibling cells
+  differently.
 
 Agreements worth noting: the six-unit concentration reproduces exactly
 (same six units, 46/53 bullets at my mesh); CU-086 lands at exactly 10 =
@@ -127,7 +213,7 @@ dossier's adabasic total; both named tail exemplars (CU-058
 `must_be_signed_by`, CU-108 `derive_nft_name`) are in the class with
 their CBL-25 cabol bullets.
 
-## 4. The derived class list (all 46 + 16 admissible bullets)
+## 4. The derived class list (all 46 + 23 admissible bullets)
 
 Concentrated six (46):
 
@@ -149,7 +235,8 @@ CU-086 cardalog #6 (posture/net bullet), CU-088 karda #10 (subject:
 Lovelace deltas). Plus the non-subject karda fold-walk and cardalog
 Horn-traversal bullets noted in §3.
 
-Single-bullet tail (16):
+Single-bullet tail (23; the five units marked ◆ are the round-2 fix-round
+extensions per the round-1 review's F1):
 
 | unit | bullets |
 |---|---|
@@ -163,10 +250,15 @@ Single-bullet tail (16):
 | CU-137-plutus-…-currency | pascard #7 (mkCurrency/currencyValue) |
 | CU-205-donation | cabol #5; adabasic #2 (getDonationAmt) |
 | CU-208-helios-time-lock | adabasic #2; pascard #5 (traceIfFalse helper) |
+| ◆ CU-089-validity-range-handling | adabasic #3; pascard #6 (normalize_time_range/resolve_lower/resolve_upper; private helpers) |
+| ◆ CU-107-opshin-…-nft-marketplace-validator | pascard #3; adabasic #9 (has_valid_payment inlined) |
+| ◆ CU-161-plinth-plutarch-comparison-smart-tokens- | adabasic #5 (no functions/fixpoints for the helper library) |
+| ◆ CU-105-opshin-example-marketplace | adabasic #8 (helper functions inlined; no functions/loops/constants — adjudicated-IN borderline) |
+| ◆ CU-230-scalus-bilinear-accumulators | adabasic #3 (no functions/parameters/tuples for the two-entry library API — adjudicated-IN borderline) |
 
 ## 5. Per-unit posture record (what was written)
 
-Each of the 16 units' LIMITATIONS.md gained `## R4-P3 CC-0238 posture
+Each of the 21 units' LIMITATIONS.md gained `## R4-P3 CC-0238 posture
 (2026-10-13, lane R4P3)`: the unit's (b) bullet list; the terminal-state
 law (goal:131-132); the WHY (function-typed value; no function-typed
 datum field / function literal / declaration form — CBL-25, PAS-15(7),
@@ -187,7 +279,8 @@ against STYLE-GUIDE.md this session:
 
 Every touched VERIFICATION.md gained the `## R4-P3 R4P3 provenance`
 heading (docs-only record; for CU-083/085/088 it names the
-dispositions-carried ledger refresh).
+dispositions-carried ledger refresh; the five fix-round units' blocks name
+the round-1-review F1 extension).
 
 ## 6. Dispositions (3 karda recorded-gap rows)
 
@@ -217,10 +310,20 @@ from the dispositions file, as R4P2K did).
 | fixture routes | `dune exec {cabol,pascard,adabasic} -- parse …` / `{karda,cardalog} -- check …` (repo-root-relative) | exit 0 ×5 (QR-wave record reproduced) |
 | disposition-row routes | `dune exec karda -- check` on CU-083/085/088 | exit 1 ×3, KARD-E2832 (correct, recorded) |
 
-Diff scope verified via `git status --porcelain`: 32 modified files
-(16 × LIMITATIONS.md, 16 × VERIFICATION.md) + 1 new file
-(`lanes/R4P3-dispositions.json`) — zero artifact (.cabol/.pascard/.abas/
-.karda/.clog), src/, or test/ bytes. The full `dune test -j 1` run was
+Diff scope: the round-1 range `c07fd7ec2..a0fba67c3` is **34 files** —
+32 modified (16 × LIMITATIONS.md, 16 × VERIFICATION.md) + 2 new
+(`lanes/R4P3-dispositions.json` and this report; round 1's "32 modified
++ 1 new" line undercounted because the porcelain check ran before this
+report was written — corrected here per the round-1 review's F4). The
+fix round adds the five extension units' LIMITATIONS.md and
+VERIFICATION.md (posture sections + provenance: CU-089, CU-105, CU-107,
+CU-161, CU-230) and edits in place this report, CU-087's LIMITATIONS.md
+(the corrected ledger-scope sentence and the cabol-#4 edge note) and
+CU-084's LIMITATIONS.md (spelling table trimmed to the four carrying
+languages) — all bytes the lane itself added on this branch; vs base
+`c07fd7ec2` the corpus diff remains pure append, zero artifact
+(.cabol/.pascard/.abas/.karda/.clog), src/, test/, ledger, or register
+bytes. The full `dune test -j 1` run was
 NOT executed: the WO's gate list for this lane is build + one sweep
 control + pins ("a docs-only diff cannot move them — verify", verified).
 
@@ -236,15 +339,19 @@ final explicit-argument invocation above.
    faithful re-derivation, not a byte-match (§3). The controller can
    request the per-bullet row file (regenerable from §2's method; the
    admissible list is §4 verbatim).
-2. CU-089 and CU-233 are the two units a polarity-blind regex would add
-   to reach exactly 18; both fail the subject test for recorded reasons
-   (a type, not a function; dead code, no gap). If the controller rules
-   otherwise, the posture sections are mechanical one-line extensions.
+2. CU-233 is the one named candidate for a dossier-only unit on this
+   mesh (its function-form bullets pair with an explicit dead-code/
+   no-gap disclosure — a no-gap disclosure is not a blocking form); its
+   posture section would be a one-line extension of the same record if
+   the controller rules otherwise.
 3. CU-084's karda cell carries the unit's callback subject only in its
    purpose bullet (the coordination endpoint's body IS the
    mint_validator callback parameter); the cell's blocking form there is
    additionally the minting-combinator gap (KRD-15(2)). The unit's
-   posture section records this explicitly.
+   posture section records this explicitly. CU-087 cabol #4 is the
+   disclosed edge-IN on wrapper-subject grounds (edge note in that
+   unit's section; the mirror adjudications at CU-084 karda #3 and
+   CU-086 cabol #4 are OUT on their texts).
 4. The karda KRD-08 fused-reduction spelling requires the walked
    collection to be available; in CU-085/087/088 the collections
    themselves need unsanctioned TxInfo views, so those cells' terminal

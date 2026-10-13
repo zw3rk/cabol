@@ -57,3 +57,15 @@
 ## R4-P2 R4P2K provenance
 
 - 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): karda route re-run on this unit's artifact — exit 1 (KARD-E2832 at the module span (this artifact applies none)); refusal confirmed as the row's terminal state (recorded-gap; artifact bytes unchanged). LIMITATIONS.md gained the 'karda — R4-P2 R4P2K residual disposition' section (note refreshed with the R4-P2 parameterization finding: why the landed KRD-29 params channel does not flip this row). No artifact, ledger, or sibling-language file was touched.
+
+## R4-P3 R4P3 provenance
+
+- 2026-10-13 (lane R4P3, branch family/r4p3-res01; fix round per the round-1
+  lane review's F1): docs-only posture record — LIMITATIONS.md gained the
+  "R4-P3 CC-0238 posture" section (re-derivation posture for this unit's
+  CC-0238 higher-order-callback bullets: why no locked surface carries the
+  function-typed form, the closest sanctioned spelling per language with
+  register citations, the future-campaign unblocking condition, and the
+  named-reason adjudication of the unit's in/out mesh edges). No artifact,
+  test, ledger, or register byte was touched by this lane.
+  

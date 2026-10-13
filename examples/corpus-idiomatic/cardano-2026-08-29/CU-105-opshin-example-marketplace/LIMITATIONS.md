@@ -65,3 +65,54 @@ Lane uncertainties for the reviewer: ListingDatumV1 is described in the header a
 - check_integrity(datum)/check_integrity(redeemer) are expressed as the surface's typed record/enum decoding rather than separate statements (CU-112 precedent).
 
 Lane uncertainties for the reviewer: ValuePaidToAtLeast's pinned aggregation (per-output vs summed) versus the source's per-output lovelace-bucket scan is the one semantic seam; the mapping follows accepted CU-094 and is flagged for senior review. vendor-as-PaymentKeyHash matches only the payment credential of the source Address; no full-Address form exists on this surface. Parse gate not run (forbidden here — controller verifies per A5/A6); conformance rests on form-equivalence with accepted shell-2 case-dispatch artifacts (CU-012:89-119, CU-204:68-89) and FC05 vault:15-26. A sibling .cabol artifact exists in the unit directory from the parallel cabol lane; untouched by this lane.
+
+## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
+
+Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
+this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
+
+  - adabasic #8: source helper functions are inlined as comments + single statements — no functions/loops/constants exist on the locked surface (ABA-13/16/20) and none were invented.
+
+The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is
+the goal's own law: "Higher-order callbacks close by recorded posture (CC-0238) — do not invent interpreter surfaces" (RESIDUAL-CLOSURE-2026-10-05.goal:131-132).
+
+Why no locked surface can carry the shape: every blocked form above is a
+FUNCTION-TYPED value — a caller-supplied callback or a source-defined
+subroutine. No language in the family has a function-typed datum field, a
+function literal, or a function-declaration form on the locked surface
+(cabol CBL-25 — "no user-defined FUNCTION/PROCEDURE definition"; pascard
+PAS-15(7); adabasic ABA-20 FUNCTION row; karda KRD-15 sanctions q lambdas
+only as local binders, never function-valued parameters; cardalog CLG-15
+excludes call/1 and closure forms), and the landed R4-P1 deployment-sidecar
+parameter channel cannot host one — "Parameter values are DATA ONLY: the
+channel must not carry functions (CC-0238 posture)" (SUB-PARAM-1,
+STYLE-GUIDE.md). No interpreter surface exists or will be invented to
+evaluate a stored function (goal law above).
+
+Closest sanctioned spelling (what re-derivation does today, per language
+carrying (b) bullets in this unit):
+
+  - adabasic — flat legs of one SPENDING validator with the delegated policy carried as owed-policy comments (ABA-20 FUNCTION row; no iteration, ABA-13; posture rungs ABA-22).
+
+Mesh-edge adjudication (explicit): this bullet is counted IN. The function
+form is a leading named blocked form ("no functions/loops/constants exist
+on the locked surface") and the subject is the source helper functions
+inlined — the same multi-blocker shape as counted CU-208 adabasic #2
+(FUNCTION named alongside trace/print) and CU-107 adabasic #9; per the
+DESIGN-REVIEW SS1 precedence (b) > (c) > (a), a bullet naming the function
+form among its blockers counts once as (b). The unit's other helper-bearing
+cells stay out with named reasons: cabol #1/#2 (check_paid and
+check_single_utxo_spent block on output introspection, runtime list count
+and address equality — data-shape blockers, the function form not among
+them), pascard (input enumeration PAS-15(6) and the ValuePaidToAtLeast
+capability mapping — no function-form blocker), cardalog #1/#2 (no
+own-address/input-enumeration/output-value relations, CLG-15), karda
+(redeemer dispatch KRD-15(4) and tx.outputs/input traversal views
+KRD-15(5)).
+
+Unblocking condition: a FUTURE campaign's explicit surface design — a
+sanctioned function-typed parameter/combinator form worked across all five
+languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
+parameter channel DATA ONLY, and the goal forbids inventing the interpreter
+surface. Until then the terminal state is the recorded re-derivation
+posture: concrete first-order instances, per-language spellings above.

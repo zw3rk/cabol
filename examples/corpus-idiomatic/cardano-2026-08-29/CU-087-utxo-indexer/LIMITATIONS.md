@@ -143,7 +143,29 @@ carrying (b) bullets in this unit):
   - karda — the KRD-08 fused reductions — a callback-driven fold re-derives as fused `+/`/`&/` reductions over an explicit vector (q lambdas as local binders only, KRD-15); where the walked collection itself needs an unsanctioned TxInfo view, the leg stays contract comments (KRD-17 posture ladder).
   - cardalog — clause-based helpers — one ground clause per case under the export_validator/1 entry (CLG-03/CLG-08/CLG-09); no meta-call, no closure forms (CLG-15).
 
-The karda row's ledger note is refreshed via R4P3-dispositions.json (controller applies). The unit's karda fold-walk bullet (list_extra.foldl4) blocks on iteration/control flow (its own census class); the KRD-08 fused-reduction spelling is the re-derivation route once the walked collection is available.
+The karda row's ledger note keeps its R4P2K refresh unchanged: the
+coverage.jsonl note already names the class ("its helpers take caller
+callbacks and fold walks — the higher-order-callbacks class … the (b)
+callback posture stays with the R4-P3 posture lane") — this section is that
+posture. CU-087 is not in R4P3-dispositions.json: the WO names CU-083/
+085/088 only (the controller applies those), so no further refresh of this
+row is implied by this lane. The unit's karda fold-walk bullet
+(list_extra.foldl4) blocks on iteration/control flow (its own census
+class); the KRD-08 fused-reduction spelling is the re-derivation route
+once the walked collection is available.
+
+cabol #4 sits on the mesh edge, counted IN on wrapper-subject grounds: its
+subject one_to_one_with_redeemer is itself the function-shaped form — the
+second source helper, whose body consumes the caller-supplied
+validation_logic callback — while its named blockers are data-shape
+(redeemer filtering by stake credential, the qualifying-redeemer-per-pair
+count, the inputs[in1] credential expect) and its in-file citation is the
+subject-selection law CBL-29, not CBL-25; cabol #1 carries this unit's
+CBL-25 function-form blocker. The mirror adjudications apply the same rule
+to their texts: CU-084 karda #3 OUT (subject is the minting endpoint's
+purpose wiring, not a function form; named blocker the minting combinator)
+and CU-086 cabol #4 OUT (named blocker output introspection; the (b)
+subject carried by its #6/#8).
 
 Unblocking condition: a FUTURE campaign's explicit surface design — a
 sanctioned function-typed parameter/combinator form worked across all five
