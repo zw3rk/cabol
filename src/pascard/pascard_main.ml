@@ -140,9 +140,13 @@ let cmd_parse path =
           let module S = Cabol_pascard.Ep_syntax in
           Printf.printf "name: %s\n" prog.name.S.text;
           Printf.printf "params: [%s]\n"
-            (match prog.params with
-             | Some (n, _) -> n.S.text
-             | None -> "");
+            (String.concat ", "
+               ((match prog.params with
+                 | Some (n, _) -> [ n.S.text ]
+                 | None -> [])
+                @ List.map
+                    (fun (sp : S.script_param) -> sp.S.sp_name.S.text)
+                    prog.script_params));
           let kind = function
             | S.Assign _ | S.ResultAssign _ -> None
             | S.Require _ -> Some "require-cardano"

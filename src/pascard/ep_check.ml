@@ -27,8 +27,13 @@ let canon s = String.lowercase_ascii s
 
 type fspec = F_bytes | F_int | F_sub of (Z.t * Z.t)
 
+(* PAS-26 script parameter types: a 28-byte payment key hash, an
+   integer, or opaque Data (declared and bound, read by nothing). *)
+type pty = P_pkh | P_int | P_data
+
 type operand =
   | O_datum of { index : int; spec : fspec }
+  | O_param of { name : string; pty : pty }
   | O_const_bytes of string
   | O_const_int of Z.t
   | O_lit of Z.t
@@ -77,9 +82,19 @@ type datum_need = {
   checks : (int * Ep_schema.datum_check) list;
 }
 
+(* A declared script parameter, in declaration order. [cp_used] says
+   whether the policy reads it (only a read parameter is decoded). *)
+type checked_param = {
+  cp_name : string;
+  cp_pty : pty;
+  cp_at : span;
+  cp_used : bool;
+}
+
 type checked = {
   name : string;
   ctx_var : string;
+  script_params : checked_param list;
   ctx_at : span;
   r1 : bool;
   schema : Ep_schema.t option;
@@ -118,6 +133,8 @@ type scope = {
   consts : (string * Ep_types.const_entry) list;
   ctx_var : string option;
   declared : (string * dotted) list;
+  params : (string * pty * span) list;
+  mutable used_params : string list;
   mutable bound : (string * var_kind) list;
   mutable purpose : (Ep_units.purpose * span) option;
   mutable datum_record : datum_record_ref option;
@@ -154,6 +171,22 @@ let declared_type scope name =
   List.find_opt
     (fun (n, _) -> String.equal (canon n) (canon name))
     scope.declared
+
+let find_param scope name =
+  List.find_opt
+    (fun (n, _, _) -> String.equal (canon n) (canon name))
+    scope.params
+
+let params_out scope : checked_param list =
+  List.map
+    (fun (n, pty, at) ->
+      {
+        cp_name = n;
+        cp_pty = pty;
+        cp_at = at;
+        cp_used = List.mem (canon n) scope.used_params;
+      })
+    scope.params
 
 let dotted_equal (a : dotted) (b : dotted) =
   List.length a.segments = List.length b.segments
@@ -204,6 +237,16 @@ let rec resolve_path scope (root : ident) (selectors : ident list)
     | Some _ ->
         err "PASC-EP-E008" root.at
           (Printf.sprintf "'%s' is not a bound datum var" root.text)
+    | None when find_param scope root.text <> None -> (
+        match (find_param scope root.text, selectors) with
+        | Some (name, pty, _), [] ->
+            scope.used_params <- canon name :: scope.used_params;
+            Ok (O_param { name; pty })
+        | _ ->
+            err "PASC-EP-E008" at
+              (Printf.sprintf
+                 "script parameter '%s' is a value: it takes no selectors"
+                 root.text))
     | None -> (
         match (lookup_const scope root.text, selectors) with
         | Some (_, entry), [] -> (
@@ -221,7 +264,13 @@ let rec resolve_path scope (root : ident) (selectors : ident list)
                   (Printf.sprintf "'%s' is not bound" root.text)
             | Some _ ->
                 err "PASC-EP-E008" root.at
-                  (Printf.sprintf "'%s' is not bound here" root.text)))
+                  (Printf.sprintf "'%s' is not bound here%s" root.text
+                     (match scope.params with
+                     | [] -> ""
+                     | ps ->
+                         Printf.sprintf " (declared script parameters: %s)"
+                           (String.concat ", "
+                              (List.map (fun (n, _, _) -> n) ps))))))
 
 and resolve_ctx_path scope (root : ident) (selectors : ident list)
     (at : span) : (operand, error) result =
@@ -254,16 +303,20 @@ and resolve_ctx_path scope (root : ident) (selectors : ident list)
         (Printf.sprintf "'%s' is not a value path here" path)
 
 let operand_is_bytes = function
-  | O_datum { spec = F_bytes; _ } | O_const_bytes _ -> true
-  | O_datum _ | O_const_int _ | O_lit _ -> false
+  | O_datum { spec = F_bytes; _ }
+  | O_const_bytes _
+  | O_param { pty = P_pkh; _ } ->
+      true
+  | O_datum _ | O_const_int _ | O_lit _ | O_param _ -> false
 
 let operand_is_int = function
   | O_datum { spec = F_int; _ }
   | O_datum { spec = F_sub _; _ }
   | O_const_int _
-  | O_lit _ ->
+  | O_lit _
+  | O_param { pty = P_int; _ } ->
       true
-  | O_datum _ | O_const_bytes _ -> false
+  | O_datum _ | O_const_bytes _ | O_param _ -> false
 
 let expr_at : expr -> span = function
   | Path p -> p.at
@@ -299,6 +352,16 @@ let join_names names =
   | [] -> "nothing"
   | [ last ] -> last
   | last :: rest -> String.concat ", " (List.rev rest) ^ " and " ^ last
+
+(* Why an operand does not fit: a Data parameter is opaque. *)
+let operand_why = function
+  | O_param { name; pty = P_data } ->
+      Printf.sprintf " (script parameter '%s' is raw Data: opaque)" name
+  | O_param { name; pty = P_int } ->
+      Printf.sprintf " (script parameter '%s' is an Integer)" name
+  | O_param { name; pty = P_pkh } ->
+      Printf.sprintf " (script parameter '%s' is a PaymentKeyHash)" name
+  | _ -> ""
 
 let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
     (bool_expr, error) result =
@@ -345,8 +408,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                             else
                               err "PASC-EP-E008" (expr_at a1)
                                 (Printf.sprintf
-                                   "'%s' needs a payment-key-hash operand"
-                                   name.text)
+                                   "'%s' needs a payment-key-hash operand%s"
+                                   name.text (operand_why operand))
                         | Ep_schema.Starts_after leg ->
                             if operand_is_int operand then
                               Ok
@@ -361,8 +424,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                             else
                               err "PASC-EP-E008" (expr_at a1)
                                 (Printf.sprintf
-                                   "'%s' needs an integer-time operand"
-                                   name.text))))
+                                   "'%s' needs an integer-time operand%s"
+                                   name.text (operand_why operand)))))
             | _ ->
                 err "PASC-EP-E008" (expr_at a0)
                   "the first operand reads the context")
@@ -413,7 +476,9 @@ let rec check_bool scope (e : expr) : (bool_expr, error) result =
                     Ok (E_cmp { op; left; right; at })
                   else
                     err "PASC-EP-E008" at
-                      "comparisons compare integer operands"
+                      (Printf.sprintf "comparisons compare integer operands%s"
+                         (operand_why
+                            (if operand_is_int left then right else left)))
               | (Error _ as e), _ | _, (Error _ as e) -> e)
           | _ -> err "PASC-EP-E008" at "a comparison takes 2 operands")
       | "neg" | "+" | "-" | "*" ->
@@ -676,6 +741,10 @@ let check_var_decls scope (vars : var_decl list) :
           err "PASC-EP-E007" v.var_name.at
             (Printf.sprintf "'%s' is the context parameter, not a var"
                v.var_name.text)
+        else if find_param scope v.var_name.text <> None then
+          err "PASC-EP-E007" v.var_name.at
+            (Printf.sprintf "'%s' is a script parameter, not a var"
+               v.var_name.text)
         else if List.mem key !seen then
           err "PASC-EP-E007" v.var_name.at
             (Printf.sprintf "duplicate var '%s'" v.var_name.text)
@@ -705,6 +774,26 @@ let check_var_decls scope (vars : var_decl list) :
   in
   go vars
 
+let pty_of_dotted (d : dotted) : (pty, error) result =
+  match d.segments with
+  | [ name ] -> (
+      match canon name with
+      | "paymentkeyhash" -> Ok P_pkh
+      | "integer" -> Ok P_int
+      | "data" -> Ok P_data
+      | _ ->
+          err "PASC-EP-E005" d.at
+            (Printf.sprintf
+               "unknown script parameter type '%s': a script parameter is \
+                PaymentKeyHash, Integer or Data"
+               name))
+  | _ ->
+      err "PASC-EP-E005" d.at
+        (Printf.sprintf
+           "unknown script parameter type '%s': a script parameter is \
+            PaymentKeyHash, Integer or Data"
+           (String.concat "." d.segments))
+
 let resolve_schema units (pname : ident) (ptype : dotted) :
     (Ep_schema.t, error) result =
   let _ = pname in
@@ -732,10 +821,68 @@ let resolve_schema units (pname : ident) (ptype : dotted) :
                       err "PASC-EP-E010" e.Ep_schema.at e.Ep_schema.message
                   | `Unit ->
                       err "PASC-EP-E012" e.Ep_schema.at e.Ep_schema.message))))
+  | [ single ] when Result.is_ok (pty_of_dotted ptype) ->
+      err "PASC-EP-E005" ptype.at
+        (Printf.sprintf
+           "the first params item is the context parameter \
+            ('<name>: <Unit>.<Context>;'), found the script parameter type \
+            '%s'; script parameters follow the context parameter"
+           single)
   | _ ->
       err "PASC-EP-E005" ptype.at
         (Printf.sprintf "expected a '<Unit>.<Type>' name, found '%s'"
            (String.concat "." ptype.segments))
+
+(* --- PAS-26 script parameters. --- *)
+
+(* Names of the shape [word_123] are the compiler's own variables
+   (Ep_decode.fresh): a script parameter is a CPS binder and must not
+   be captured by one. *)
+let generated_name_shape (name : string) : bool =
+  match String.rindex_opt name '_' with
+  | None -> false
+  | Some i ->
+      i > 0
+      && i < String.length name - 1
+      && (let digits = ref true in
+          String.iteri
+            (fun j ch -> if j > i && not (ch >= '0' && ch <= '9') then digits := false)
+            name;
+          !digits)
+
+(* Parameters in declaration order: a known type; a name distinct from
+   the context parameter, the earlier parameters and the consts. *)
+let check_script_params (sps : script_param list) (pname : ident) consts :
+    ((string * pty * span) list, error) result =
+  let rec go seen acc = function
+    | [] -> Ok (List.rev acc)
+    | (sp : script_param) :: rest -> (
+        let key = canon sp.sp_name.text in
+        match pty_of_dotted sp.sp_type with
+        | Error _ as e -> e
+        | Ok pty ->
+            if String.equal key (canon pname.text) then
+              err "PASC-EP-E013" sp.sp_name.at
+                (Printf.sprintf "'%s' is the context parameter"
+                   sp.sp_name.text)
+            else if List.mem key seen then
+              err "PASC-EP-E013" sp.sp_name.at
+                (Printf.sprintf "duplicate script parameter '%s'"
+                   sp.sp_name.text)
+            else if
+              List.exists (fun (n, _) -> String.equal (canon n) key) consts
+            then
+              err "PASC-EP-E013" sp.sp_name.at
+                (Printf.sprintf "'%s' is already a const" sp.sp_name.text)
+            else if generated_name_shape key then
+              err "PASC-EP-E013" sp.sp_name.at
+                (Printf.sprintf
+                   "'%s' has the shape of a compiler-generated name \
+                    (word_digits): choose another script parameter name"
+                   sp.sp_name.text)
+            else go (key :: seen) ((sp.sp_name.text, pty, sp.sp_at) :: acc) rest)
+  in
+  go [] [] sps
 
 let rec check_program ?unit_dir (prog : program) : (checked, error) result =
   if prog.plutus_major <> 3 then
@@ -775,8 +922,14 @@ let rec check_program ?unit_dir (prog : program) : (checked, error) result =
                             (Printf.sprintf "'%s' is already a const"
                                pname.text)
                         else
-                          check_with_params prog units schema infile consts
-                            pname ptype)))))
+                          match
+                            check_script_params prog.script_params pname
+                              consts
+                          with
+                          | Error _ as e -> e
+                          | Ok params ->
+                              check_with_params prog units schema infile
+                                consts pname ptype params)))))
 
 and check_r1 prog units infile consts : (checked, error) result =
   let _ = units and _ = infile and _ = consts in
@@ -790,6 +943,7 @@ and check_r1 prog units infile consts : (checked, error) result =
           {
             name = prog.name.text;
             ctx_var = "_ctx";
+            script_params = [];
             ctx_at = prog.plutus_span;
             r1 = true;
             schema = None;
@@ -804,7 +958,7 @@ and check_r1 prog units infile consts : (checked, error) result =
     | [] -> err "PASC-EP-E007" prog.at "the body is empty"
 
 and check_with_params prog units schema infile consts
-    (pname : ident) (ptype : dotted) : (checked, error) result =
+    (pname : ident) (ptype : dotted) params : (checked, error) result =
   let _ = ptype in
   let scope =
     {
@@ -817,6 +971,8 @@ and check_with_params prog units schema infile consts
         List.map
           (fun (v : var_decl) -> (v.var_name.text, v.var_type))
           prog.vars;
+      params;
+      used_params = [];
       bound = [ (pname.text, V_context) ];
       purpose = None;
       datum_record = None;
@@ -915,6 +1071,7 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                 {
                   name = prog.name.text;
                   ctx_var = pname.text;
+                  script_params = params_out scope;
                   ctx_at = pname.at;
                   r1 = false;
                   schema = Some scope.schema;
@@ -958,6 +1115,7 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                   {
                     name = prog.name.text;
                     ctx_var = pname.text;
+                    script_params = params_out scope;
                     ctx_at = pname.at;
                     r1 = false;
                     schema = Some scope.schema;
@@ -980,6 +1138,7 @@ and assemble_r2 prog scope (pname : ident) (policy : policy_stmt list) :
         {
           name = prog.name.text;
           ctx_var = pname.text;
+          script_params = params_out scope;
           ctx_at = pname.at;
           r1 = false;
           schema = Some scope.schema;

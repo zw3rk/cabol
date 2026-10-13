@@ -128,12 +128,18 @@ type routine_decl =
       at : span;
     }
 
+(* PAS-26 script parameter: a typed binder after the context parameter
+   on the params line ([fee: PaymentKeyHash;]). Its value comes from the
+   deployment sidecar, never from source text. *)
+type script_param = { sp_name : ident; sp_type : dotted; sp_at : span }
+
 type program = {
   name : ident;
   uses : ident list;
   plutus_major : int;
   plutus_span : span;
   params : (ident * dotted) option;
+  script_params : script_param list;
   consts : const_decl list;
   types : type_decl list;
   vars : var_decl list;

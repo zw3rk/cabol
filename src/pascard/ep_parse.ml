@@ -8,7 +8,8 @@
                 'begin' stmt* 'end' '.' EOF
      uses    := 'uses' dotted (',' dotted)* ';'
      plutus  := 'plutus' IDENT ';'            (* vN *)
-     params  := 'params' IDENT ':' dotted ';'
+     params  := 'params' IDENT ':' dotted ';' (IDENT ':' dotted ';')*
+                (* the context parameter, then PAS-26 script parameters *)
      var     := 'var' (IDENT ':' dotted ';')+
      stmt    := IDENT ':=' expr 'as' dotted ';'   (* checked cast *)
               | 'require' '(' expr ')' ';'
@@ -472,6 +473,10 @@ let parse_plutus c =
       (major, span kw.span.file kw.span.start_p (peek c).span.start_p)
   | _ -> fail (peek c) "expected 'plutus vN;'"
 
+(* The params line: the context parameter, then PAS-26 script
+   parameters ([name: Type;], each with its own ';'). A script parameter
+   starts with an identifier; every section keyword that may follow the
+   line is a keyword token, so the loop ends there. *)
 let parse_params c =
   match (peek c).kind with
   | K_params ->
@@ -484,7 +489,27 @@ let parse_params c =
       ignore
         (expect c "';'" (function K_semi -> true | _ -> false)
           : token);
-      Some (name, typ)
+      let rec script_params acc =
+        match (peek c).kind with
+        | K_ident _ ->
+            let sp_name = read_ident c "script parameter name" in
+            (match (peek c).kind with
+            | K_colon -> ignore (advance c)
+            | _ ->
+                fail (peek c)
+                  (Printf.sprintf
+                     "expected ':' after the script parameter '%s', found %s"
+                     sp_name.text (kind_name_of (peek c))));
+            let sp_type = read_dotted c "script parameter type" in
+            let semi =
+              expect c "';' after the script parameter type"
+                (function K_semi -> true | _ -> false)
+            in
+            let sp_at = span sp_name.at.file sp_name.at.start_p semi.span.end_p in
+            script_params ({ sp_name; sp_type; sp_at } :: acc)
+        | _ -> List.rev acc
+      in
+      Some ((name, typ), script_params [])
   | _ -> None
 
 (* --- Program. --- *)
@@ -965,7 +990,11 @@ let parse_program_tokens ~file:_ (tokens : token list) :
       (expect c "';'" (function K_semi -> true | _ -> false) : token);
     let uses = parse_uses c in
     let plutus_major, plutus_span = parse_plutus c in
-    let params = parse_params c in
+    let params, script_params =
+      match parse_params c with
+      | Some (p, sps) -> (Some p, sps)
+      | None -> (None, [])
+    in
     let consts, types, vars = parse_program_sections c in
     let routines = parse_routines c in
     (match (peek c).kind with
@@ -995,6 +1024,7 @@ let parse_program_tokens ~file:_ (tokens : token list) :
         plutus_major;
         plutus_span;
         params;
+        script_params;
         consts;
         types;
         vars;

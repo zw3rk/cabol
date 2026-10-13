@@ -57,6 +57,19 @@ let lower ~filename (c : Chk.checked) : C.program =
       | Some schema -> schema
       | None -> failwith "ep_lower: context schema missing"
     in
+    (* One decoded variable per read script parameter (PAS-26). The
+       entry decode binds it before the context is inspected. *)
+    let param_vars =
+      List.filter_map
+        (fun (p : Chk.checked_param) ->
+          if p.cp_used then Some (p.cp_name, D.fresh b "epp") else None)
+        c.script_params
+    in
+    let param_var name =
+      match List.assoc_opt name param_vars with
+      | Some v -> v
+      | None -> failwith "ep_lower: script parameter read but not decoded"
+    in
     let datum_fields_var = D.fresh b "epdf" in
     let ti_fields_var = D.fresh b "eptf" in
     (* Decode one int operand to a variable. Bytes operands here are a
@@ -71,6 +84,7 @@ let lower ~filename (c : Chk.checked) : C.program =
       | Chk.O_const_int n ->
           let v = D.fresh b "cst" in
           C.TLet (v, D.z b n, k v)
+      | Chk.O_param { name; pty = Chk.P_int } -> k (param_var name)
       | Chk.O_datum { index; spec = Chk.F_int } ->
           D.proj_field b ~fields:datum_fields_var ~index (fun d ->
               D.expect_int b ~d ~reject:reject_malformed k)
@@ -89,7 +103,7 @@ let lower ~filename (c : Chk.checked) : C.program =
                             ~reject:reject_malformed
                             (compare_vars b ~op:Chk.Cmp_le ~left:v ~right:hi
                                ~reject:reject_malformed (k v)) ) )))
-      | Chk.O_datum _ | Chk.O_const_bytes _ ->
+      | Chk.O_datum _ | Chk.O_const_bytes _ | Chk.O_param _ ->
           failwith "ep_lower: bytes operand where an integer is required"
     and with_bytes_operand ~operand ~at ~reject_malformed
         (k : string -> C.term) : C.term =
@@ -98,6 +112,7 @@ let lower ~filename (c : Chk.checked) : C.program =
       | Chk.O_const_bytes s ->
           let v = D.fresh b "cst" in
           C.TLet (v, D.byts b s, k v)
+      | Chk.O_param { name; pty = Chk.P_pkh } -> k (param_var name)
       | Chk.O_datum { index; spec = Chk.F_bytes } ->
           D.proj_field b ~fields:datum_fields_var ~index (fun d ->
               D.expect_bytes28 b ~d ~reject:reject_malformed k)
@@ -370,4 +385,42 @@ let lower ~filename (c : Chk.checked) : C.program =
                  refused at check. *)
               failwith "ep_lower: datum need without a gate")
     in
-    B.Cps_builder.program ~name:c.name ~params:[ c.ctx_var ] ~body ()
+    (* Script parameters are the leading binders, in declaration order,
+       above the context (the backend's binder-order law). A read
+       parameter is decoded by its type, as a datum field of that type
+       is; a value of the wrong shape runs the located reject. *)
+    let rec decode_params ps (k : unit -> C.term) : C.term =
+      match ps with
+      | [] -> k ()
+      | (p : Chk.checked_param) :: rest when p.cp_used -> (
+          let pv = param_var p.cp_name in
+          let bind_rest bs =
+            C.TLet (pv, D.v b bs, decode_params rest k)
+          in
+          match p.cp_pty with
+          | Chk.P_pkh ->
+              D.expect_bytes28 b ~d:p.cp_name
+                ~reject:
+                  (rej p.cp_at
+                     (Printf.sprintf
+                        "pascard locked: malformed script parameter %s (want \
+                         a 28-byte PaymentKeyHash)"
+                        p.cp_name))
+                bind_rest
+          | Chk.P_int ->
+              D.expect_int b ~d:p.cp_name
+                ~reject:
+                  (rej p.cp_at
+                     (Printf.sprintf
+                        "pascard locked: malformed script parameter %s (want \
+                         an Integer)"
+                        p.cp_name))
+                bind_rest
+          | Chk.P_data -> decode_params rest k)
+      | _ :: rest -> decode_params rest k
+    in
+    B.Cps_builder.program ~name:c.name
+      ~params:(List.map (fun (p : Chk.checked_param) -> p.cp_name) c.script_params
+               @ [ c.ctx_var ])
+      ~body:(decode_params c.script_params (fun () -> body))
+      ()

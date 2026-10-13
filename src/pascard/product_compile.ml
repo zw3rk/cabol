@@ -837,14 +837,12 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
       (* EP-PASCARD M1: the locked surface (uses + typed params + entry
          casts) compiles with the new Ep compiler; every other
          script-record source keeps the Menhir owner. The Ep compiler
-         binds no script parameters yet, so it takes the no-parameter
-         sidecar law. *)
+         binds the program's own PAS-26 script parameters from the
+         sidecar; a sidecar entry for a program that declares none is a
+         BE-PARAM-ARITY refusal. *)
       if Ep_compile.is_locked_surface src then
-        with_no_declared_params
-          ~surface:"the locked-surface compiler binds no script parameters yet"
-          (fun () ->
-            Ep_compile.compile_source ?config ?purpose ~filename ?output_file
-              src)
+        Ep_compile.compile_source ?config ?purpose ?params_sidecar ~filename
+          ?output_file src
       else
         match Parse_checked.menhir_of_string_detailed ~filename src with
         | Ok d ->

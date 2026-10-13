@@ -64,6 +64,22 @@ let is_locked_surface (src : string) : bool =
         in
         go kinds
       in
+      (* PAS-26: a [params] line whose FIRST item is a script-parameter
+         type ([params fee: PaymentKeyHash;]) lacks the context
+         parameter. With a [uses] line it is the new compiler's located
+         refusal, not an older-surface program. *)
+      let has_params_script_type_first =
+        let rec go = function
+          | Ep_lex.K_params :: Ep_lex.K_ident _ :: Ep_lex.K_colon
+            :: Ep_lex.K_ident ty :: Ep_lex.K_semi :: _
+            when List.mem (String.lowercase_ascii ty)
+                   [ "paymentkeyhash"; "integer"; "data" ] ->
+              true
+          | _ :: rest -> go rest
+          | [] -> false
+        in
+        go kinds
+      in
       let as_count =
         List.fold_left
           (fun n k -> if k = Ep_lex.K_as then n + 1 else n)
@@ -88,7 +104,8 @@ let is_locked_surface (src : string) : bool =
          locked surface whatever the number of casts; the checker
          refuses a datum read that lacks its purpose cast. *)
       let locked_or_named =
-        has_uses && has_params_context
+        has_uses
+        && (has_params_context || has_params_script_type_first)
         && not legacy_markers
       in
       let r1 =
@@ -189,55 +206,99 @@ let check_source ?(filename = "<input>") (src : string) : Diag.t list =
   | Error diags -> diags
   | Ok _ -> []
 
-let compile_source ?config
+(* --- Script parameters (PAS-26 / SUB-PARAM-1). --- *)
+
+(** A program that DECLARES script parameters compiled with no sidecar
+    threads the declared list as [Backend_config.script_param]s with
+    every value [None]: the R4-P0 audit mode. The backend then emits
+    [BE-PARAM-AUDIT] and stamps [params_mode = audit]: the artifact is
+    the full curried form, which is NOT deployable. *)
+let declared_unvalued_params (declared : string list) :
+    B.Backend_config.script_param list =
+  List.map
+    (fun name -> { B.Backend_config.sp_name = name; sp_data = None })
+    declared
+
+(** Bind the deployment sidecar against the declared parameter list
+    BEFORE compiling, so the values ride [Backend_config.script_params]
+    through the R4-P0 seam (sidecar-only values, hash-after-apply). No
+    sidecar and no declared parameter leaves [config] untouched. *)
+let bind_params ?config ~(declared : string list)
+    ?(params_sidecar : (string * string) option) () :
+    (B.Backend_config.t option, Diag.t list) result =
+  let bound =
+    match params_sidecar with
+    | None when declared = [] -> Ok None
+    | None -> Ok (Some (declared_unvalued_params declared))
+    | Some (path, text) -> (
+        match B.Apply_params.parse_and_bind ~declared ~path ~text with
+        | Error diags -> Error diags
+        | Ok params -> Ok (Some params))
+  in
+  match bound with
+  | Error _ as e -> e
+  | Ok None -> Ok config
+  | Ok (Some params) ->
+      let base =
+        match config with
+        | Some c -> c
+        | None -> B.Backend_config.default ()
+      in
+      Ok (Some { base with B.Backend_config.script_params = params })
+
+let compile_source ?config ?params_sidecar
     ?(purpose : Cabol_kernel.Script_context.purpose option option)
     ?(filename = "<input>") ?output_file (src : string) :
     B.Compile.compile_outcome =
   (* Source-wins: the ScriptInfo cast states the purpose; a caller
      override never changes the checked program. *)
   let _ = purpose in
+  let _ = output_file in
+  let refuse diagnostics =
+    { B.Compile.artifacts = None; diagnostics }
+  in
   match parse_and_check ~filename src with
-  | Error diags -> { B.Compile.artifacts = None; diagnostics = diags }
+  | Error diags -> refuse diags
   | Ok checked -> (
-      let output_file =
-        Option.value output_file ~default:(filename ^ ".uplc")
+      let declared =
+        List.map
+          (fun (p : Ep_check.checked_param) -> p.cp_name)
+          checked.Ep_check.script_params
       in
-      match
-        (try Ok (Ep_lower.lower ~filename checked)
-         with Failure msg -> Error msg)
-      with
-      | Error msg ->
-          {
-            B.Compile.artifacts = None;
-            diagnostics = [ internal_diagnostic "lowering" msg ];
-          }
-      | Ok cps ->
-          let base =
-            Option.value config ~default:(B.Backend_config.default ())
-          in
-          let config : B.Backend_config.t =
-            {
-              base with
-              language_id;
-              language_version;
-              pretty = true;
-              emit_source_map = true;
-              residual_mode = Some B.Backend_artifacts.Residual;
-            }
-          in
-          let input : B.Backend_input.t =
-            {
-              B.Backend_input.program = cps;
-              source_files = [ { path = filename; content = Some src } ];
-              field_strategy = B.Backend_input.No_fields;
-              language_id;
-              language_version;
-              purpose =
-                Option.map
-                  (fun (p, _, _) -> Ep_units.kernel_purpose p)
-                  checked.Ep_check.purpose_gate;
-              source_map_locs = None;
-            }
-          in
-          let _ = output_file in
-          B.Compile.compile_from_cps config input)
+      match bind_params ?config ~declared ?params_sidecar () with
+      | Error diags -> refuse diags
+      | Ok config -> (
+          match
+            (try Ok (Ep_lower.lower ~filename checked)
+             with Failure msg -> Error msg)
+          with
+          | Error msg -> refuse [ internal_diagnostic "lowering" msg ]
+          | Ok cps ->
+              let base =
+                Option.value config ~default:(B.Backend_config.default ())
+              in
+              let config : B.Backend_config.t =
+                {
+                  base with
+                  language_id;
+                  language_version;
+                  pretty = true;
+                  emit_source_map = true;
+                  residual_mode = Some B.Backend_artifacts.Residual;
+                }
+              in
+              let input : B.Backend_input.t =
+                {
+                  B.Backend_input.program = cps;
+                  source_files = [ { path = filename; content = Some src } ];
+                  field_strategy = B.Backend_input.No_fields;
+                  language_id;
+                  language_version;
+                  purpose =
+                    Option.map
+                      (fun (p, _, _) -> Ep_units.kernel_purpose p)
+                      checked.Ep_check.purpose_gate;
+                  source_map_locs = None;
+                }
+              in
+              B.Compile.compile_from_cps config input))

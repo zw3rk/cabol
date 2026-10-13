@@ -873,6 +873,20 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; EP-PASCARD PAS-26 port: typed script parameters on the params line.
+(test
+ (name test_ep_locked_params)
+ (modules test_ep_locked_params)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; EP-PASCARD M4: PlutusV3 as a PasCard unit. White-box over the private
 ; Ep_* CMIs (units-stanza pattern).
 (test
