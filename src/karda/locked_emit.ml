@@ -716,26 +716,29 @@ and emit_reduce ~(path : string) ~(env : lenv)
           let r_new = H.fresh_var "lk_red_acc1" in
           let k_r_add = H.fresh_cont "lk_red_k_add" in
           let start = if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true) in
+          (* The head of [r_lst] is bound before either arm reads it.
+             [PUnIData] fails the CEK on a non-integer element. *)
           let step =
-            if sum then
-              H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
-                (C.TLetCont (k_r_add, [ r_new ],
-                    H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                      (C.TApp (C.TVar r_self,
-                         [ C.TVar r_tail; C.TVar r_new ])),
-                    C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
-            else
-              H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
-                (H.bind_primop
-                   C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
-                   (C.TIf (C.TVar r_zero,
-                      H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                        (bool_const_term false ~k:(fun f ->
-                             C.TApp (C.TVar r_self,
-                               [ C.TVar r_tail; C.TVar f ]))),
-                      H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                        (C.TApp (C.TVar r_self,
-                           [ C.TVar r_tail; C.TVar r_acc ])))))
+            H.bind_primop C.PHeadList [ C.TVar r_lst ] r_head
+              (if sum then
+                 H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+                   (C.TLetCont (k_r_add, [ r_new ],
+                       H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                         (C.TApp (C.TVar r_self,
+                            [ C.TVar r_tail; C.TVar r_new ])),
+                       C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
+               else
+                 H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+                   (H.bind_primop
+                      C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
+                      (C.TIf (C.TVar r_zero,
+                         H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                           (bool_const_term false ~k:(fun f ->
+                                C.TApp (C.TVar r_self,
+                                  [ C.TVar r_tail; C.TVar f ]))),
+                         H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                           (C.TApp (C.TVar r_self,
+                              [ C.TVar r_tail; C.TVar r_acc ]))))))
           in
           let walker_body =
             C.TLetCont (k_r_empty, [ r_empty ],
