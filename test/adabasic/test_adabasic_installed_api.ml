@@ -125,8 +125,12 @@ let baseline_interfaces =
        Voter_is_committee, Voter_is_drep, Voter_is_stake_pool,
        Voter_credential_is, Proposal_deposit_at_least, Proposal_action_is)
        plus the governance_action_kind type extend Basic_core.expr; digest
-       re-pinned. Additive only. *)
-    ("basic_core.mli", "fe92192a83e2a0609109a80a9acb393b");
+       re-pinned. Additive only.
+       Residual-closure 2026-10-05 stage R4 lane R4MV: the
+       Mints_asset_exactly constructor (the spending-side exact-quantity
+       mint read) extends Basic_core.expr; digest re-pinned. Additive
+       only. *)
+    ("basic_core.mli", "0ac50ba93e3b37f50c7680444ab61bf5");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are
