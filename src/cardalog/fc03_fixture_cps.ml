@@ -273,10 +273,10 @@ let backend_error filename outcome =
         (Printf.sprintf "backend rejected FC03 residual: %s" diagnostic.message)
   | None -> error span "CLOG-E2721" "backend produced no FC03 residual artifact"
 
-let compile ~fixture candidate =
+let compile_with ?requested_optimization ~fixture candidate =
   let* program = build_program ~fixture candidate in
   let input = make_input program in
-  let outcome = Backend.Compile.compile_from_cps (config ()) input in
+  let outcome = Backend.Compile.compile_from_cps ?requested_optimization (config ()) input in
   match outcome.Backend.Compile.artifacts with
   | None -> backend_error candidate.filename outcome
   | Some artifacts ->
@@ -294,13 +294,24 @@ let compile ~fixture candidate =
              candidate.reference_accepted
              (Backend.Eval_reference.string_of_outcome evaluation))
 
-let compile_fixture ?(filename = "fc03_fixture.clog") fixture =
+let compile ~fixture __p1 =
+  compile_with ~fixture __p1
+
+let compile_fixture_with ?requested_optimization ?(filename = "fc03_fixture.clog") fixture =
   let* candidate = Plan.build ~filename fixture in
-  compile ~fixture candidate
+  compile_with ?requested_optimization ~fixture candidate
+
+let compile_fixture ?filename __p1 =
+  compile_fixture_with ?filename __p1
 
 let lower = build_program
-let compile_plan = compile
+let compile_plan_with ?requested_optimization = compile_with ?requested_optimization
 
-let evaluate ~fixture candidate =
-  let* compiled = compile ~fixture candidate in
+let compile_plan = compile_plan_with ?requested_optimization:None
+
+let evaluate_with ?requested_optimization ~fixture candidate =
+  let* compiled = compile_with ?requested_optimization ~fixture candidate in
   Ok compiled.evaluation
+let evaluate ~fixture __p1 =
+  evaluate_with ~fixture __p1
+

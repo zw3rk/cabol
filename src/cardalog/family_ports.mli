@@ -9,6 +9,11 @@ val bounded_outcome : BAC.compiled -> Cabol_backend.Compile.compile_outcome
 val try_bounded :
   filename:string -> string -> Cabol_backend.Compile.compile_outcome option
 
+(** [try_bounded] with an explicit optimization request for this call. *)
+val try_bounded_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  filename:string -> string -> Cabol_backend.Compile.compile_outcome option
+
 val refused :
   code:string ->
   span:Syntax.span -> string -> Cabol_backend.Compile.compile_outcome
@@ -253,7 +258,21 @@ val try_signer_count :
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
 
+(** [try_signer_count] with an explicit optimization request for this call. *)
+val try_signer_count_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
 val try_fc05_claim :
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
+(** [try_fc05_claim] with an explicit optimization request for this call. *)
+val try_fc05_claim_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string ->
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
@@ -263,7 +282,21 @@ val try_sha256_signer :
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
 
+(** [try_sha256_signer] with an explicit optimization request for this call. *)
+val try_sha256_signer_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
 val try_fc06_claim :
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
+(** [try_fc06_claim] with an explicit optimization request for this call. *)
+val try_fc06_claim_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string ->
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
@@ -273,7 +306,21 @@ val try_fc06_refund :
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
 
+(** [try_fc06_refund] with an explicit optimization request for this call. *)
+val try_fc06_refund_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
 val try_fc05_cancel :
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
+(** [try_fc05_cancel] with an explicit optimization request for this call. *)
+val try_fc05_cancel_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string ->
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
@@ -283,7 +330,21 @@ val try_custodian_cancel :
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
 
+(** [try_custodian_cancel] with an explicit optimization request for this call. *)
+val try_custodian_cancel_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
 val try_signer_validity :
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
+(** [try_signer_validity] with an explicit optimization request for this call. *)
+val try_signer_validity_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string ->
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
@@ -293,7 +354,21 @@ val try_signer_only :
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
 
+(** [try_signer_only] with an explicit optimization request for this call. *)
+val try_signer_only_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
 val try_paid_sum :
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
+(** [try_paid_sum] with an explicit optimization request for this call. *)
+val try_paid_sum_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string ->
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
@@ -303,7 +378,21 @@ val try_signer_paid :
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
 
+(** [try_signer_paid] with an explicit optimization request for this call. *)
+val try_signer_paid_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
 val try_validity_only :
+  filename:string ->
+  source:string ->
+  Checked.program -> Cabol_backend.Compile.compile_outcome option
+
+(** [try_validity_only] with an explicit optimization request for this call. *)
+val try_validity_only_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string ->
   source:string ->
   Checked.program -> Cabol_backend.Compile.compile_outcome option
@@ -316,7 +405,17 @@ val payment_key_hash_literal_error_outcome :
 val try_typed_residual :
   filename:string -> string -> Cabol_backend.Compile.compile_outcome option
 
+(** [try_typed_residual] with an explicit optimization request for this call. *)
+val try_typed_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  filename:string -> string -> Cabol_backend.Compile.compile_outcome option
+
 val try_compile :
+  filename:string -> string -> Cabol_backend.Compile.compile_outcome option
+
+(** [try_compile] with an explicit optimization request for this call. *)
+val try_compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string -> string -> Cabol_backend.Compile.compile_outcome option
 
 (* DEF-K-01 (defect packet 2026-09-27) test seam: unfold a finite acyclic

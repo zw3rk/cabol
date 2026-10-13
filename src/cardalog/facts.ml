@@ -40,7 +40,7 @@ let decision_program ~(name : string) ~(holds : bool) ~(reject_message : string)
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
 (** Host-query [store], then compile accept (holds) or reject (¬holds). *)
-let compile_query ?config ~(name : string) (store : store) ~(pred : string)
+let compile_query_with ?requested_optimization ?config ~(name : string) (store : store) ~(pred : string)
     ~(args : string list) ~(reject_message : string) : Compile.compile_outcome =
   let config =
     Option.value config ~default:(
@@ -67,9 +67,12 @@ let compile_query ?config ~(name : string) (store : store) ~(pred : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** Fixture store: [authorized("alice")]. *)
+let compile_query ?config ~name __p1 ~pred ~args ~reject_message =
+  compile_query_with ?config ~name __p1 ~pred ~args ~reject_message
+
 let fixture_authorized_alice () : store =
   assert_fact empty ~pred:"authorized" ~args:[ "alice" ]
 
@@ -111,16 +114,19 @@ let fixture_allowed_rule () : store =
   apply_rule s rule_allowed ~args:[ "bob" ]
 
 (** Compile from a derived (or missing) head after applying [rule]. *)
-let compile_from_rule ?config ~(name : string) (store : store) (rule : rule)
+let compile_from_rule_with ?requested_optimization ?config ~(name : string) (store : store) (rule : rule)
     ~(args : string list) ~(reject_message : string) : Compile.compile_outcome =
   let store' = apply_rule store rule ~args in
-  compile_query ?config ~name store' ~pred:rule.head ~args ~reject_message
+  compile_query_with ?requested_optimization ?config ~name store' ~pred:rule.head ~args ~reject_message
 
 (** D3 — host witness / proof label (not on-chain yet).
 
     Stable string form for tests and reject messages:
     [witness:<pred>(<arg1>,…)] when the ground atom holds;
     [witness:missing:<pred>(…)] when it does not. *)
+
+let compile_from_rule ?config ~name __p1 __p2 ~args ~reject_message =
+  compile_from_rule_with ?config ~name __p1 __p2 ~args ~reject_message
 
 let format_atom ~(pred : string) ~(args : string list) : string =
   let args_s = String.concat "," args in
@@ -138,7 +144,7 @@ let reject_with_witness (store : store) ~(pred : string) ~(args : string list)
   "not proven: " ^ witness_label store ~pred ~args
 
 (** Compile accept/reject; reject message always includes the witness label. *)
-let compile_query_with_witness ?config ~(name : string) (store : store)
+let compile_query_with_witness_with ?requested_optimization ?config ~(name : string) (store : store)
     ~(pred : string) ~(args : string list) : Compile.compile_outcome =
   let holds = query_holds store ~pred ~args in
   let reject_message = reject_with_witness store ~pred ~args in
@@ -167,4 +173,7 @@ let compile_query_with_witness ?config ~(name : string) (store : store)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
+let compile_query_with_witness ?config ~name __p1 ~pred ~args =
+  compile_query_with_witness_with ?config ~name __p1 ~pred ~args
+

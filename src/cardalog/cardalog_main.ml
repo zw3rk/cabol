@@ -470,15 +470,15 @@ let validate_public_profile_artifact artifact =
                       (Cabol_backend.Source_map_v3_reader.error_to_string
                          error)))
 
-let cmd_compile_public_profile (profile : public_compile_profile) =
+let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
   match public_profile_preflight profile with
   | Error message ->
       prerr_endline ("cardalog compile: " ^ message);
       2
   | Ok () -> (
       match
-        Cardalog_tooling.compile_public_structured ~input_file:profile.source
-          ~output_file:profile.pretty
+        Cardalog_tooling.compile_public_structured_with ~requested_optimization
+          ~input_file:profile.source ~output_file:profile.pretty
       with
       | Error failure ->
           emit_structured_failure ~command:"compile" failure
@@ -561,11 +561,11 @@ let cmd_version () =
   print_endline version_string;
   0
 
-let cmd_compile_native (path : string) (out_opt : string option)
+let cmd_compile_native ?requested_optimization (path : string) (out_opt : string option)
     ~(source_map : bool) ~(params_sidecar : string option) ~family_diagnostic : int =
   match
-    Cardalog_tooling.compile_bounded_auth_structured ~params_sidecar
-      ~input_file:path
+    Cardalog_tooling.compile_bounded_auth_structured_with
+      ~requested_optimization ~params_sidecar ~input_file:path
   with
   | Error failure ->
       emit_structured_failure ~command:"compile" failure ~family_diagnostic;
@@ -606,7 +606,7 @@ let flagship_name = function
   | Cardalog_tooling.Fc03 -> "fc03"
   | Cardalog_tooling.Fc05 -> "fc05"
 
-let cmd_compile_flagship (path : string) (out_opt : string option)
+let cmd_compile_flagship ?requested_optimization (path : string) (out_opt : string option)
     ~(source_map : bool) (flagship : Cardalog_tooling.flagship)
     ~(params_sidecar : string option) ~family_diagnostic : int =
   (* GEN-8: [--flagship] stays in argv as an optional overlay. It is not a
@@ -622,8 +622,8 @@ let cmd_compile_flagship (path : string) (out_opt : string option)
         compile lowers %s through the same general route as plain \
         'cardalog compile FILE' (GEN-8)"
        (flagship_name flagship) path);
-  cmd_compile_native path out_opt ~source_map ~params_sidecar
-    ~family_diagnostic
+  cmd_compile_native ?requested_optimization path out_opt ~source_map
+    ~params_sidecar ~family_diagnostic
 
 let parse_public_compile_args args =
   let duplicate flag = Error ("cardalog compile: duplicate " ^ flag) in
@@ -919,17 +919,21 @@ let main () =
       cmd_bounded_auth "cost" ~allow_signers:true ~family_diagnostic:false rest
   | _ :: "map" :: rest ->
       cmd_bounded_auth "map" ~allow_signers:false ~family_diagnostic:false rest
-  | _ :: "compile" :: rest ->
-      Cabol_backend.Backend_config.run_with_optimization_flags ~tool:"cardalog compile"
-        ~error_exit:(if List.mem "--source" rest then 2 else 1)
-        rest
-      (fun rest ->
+  | _ :: "compile" :: rest -> (
+      match
+        Cabol_backend.Backend_config.parse_optimization_flags
+          ~tool:"cardalog compile"
+          ~legacy_values:[ "-o"; "--params"; "--flagship" ] rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
       if List.mem "--source" rest then
         (match parse_public_compile_args rest with
         | Error message ->
             prerr_endline message;
             2
-        | Ok profile -> cmd_compile_public_profile profile)
+        | Ok profile ->
+            cmd_compile_public_profile ?requested_optimization profile)
       else
         let family_diagnostic = List.mem "--family-diagnostic" rest in
         let rest =
@@ -948,8 +952,8 @@ let main () =
               native = None;
               params_sidecar;
             } ->
-            cmd_compile_native path out_opt ~source_map ~params_sidecar
-              ~family_diagnostic
+            cmd_compile_native ?requested_optimization path out_opt
+              ~source_map ~params_sidecar ~family_diagnostic
         | Ok
             {
               input_file = path;
@@ -959,8 +963,8 @@ let main () =
               native = None;
               params_sidecar;
             } ->
-            cmd_compile_flagship path out_opt ~source_map flagship
-              ~params_sidecar ~family_diagnostic
+            cmd_compile_flagship ?requested_optimization path out_opt
+              ~source_map flagship ~params_sidecar ~family_diagnostic
         | Ok
             {
               input_file = path;
@@ -970,8 +974,8 @@ let main () =
               native = Some Cardalog_tooling.Bounded_auth;
               params_sidecar;
             } ->
-            cmd_compile_native path out_opt ~source_map ~params_sidecar
-              ~family_diagnostic
+            cmd_compile_native ?requested_optimization path out_opt
+              ~source_map ~params_sidecar ~family_diagnostic
         | Ok { flagship = Some _; native = Some _; _ } ->
             prerr_endline
               "cardalog compile: cannot combine --flagship with --native";

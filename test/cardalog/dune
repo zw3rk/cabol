@@ -704,10 +704,12 @@
  (modules test_optflag_cli)
  (libraries ounit2 unix)
  (deps ../../src/cardalog/cardalog_main.exe
-       ../../test/family/locked_fc01/family_vesting_claim.clog)
+       ../../test/family/locked_fc01/family_vesting_claim.clog
+       ../../examples/family/contracts/FC01-vesting/cardalog/port.clog)
  (package cabol)
  (action
   (setenv CARDALOG_OPTFLAG_CLI %{dep:../../src/cardalog/cardalog_main.exe}
    (setenv CARDALOG_OPTFLAG_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.clog}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+    (setenv CARDALOG_OPTFLAG_PUBLIC_SRC %{dep:../../examples/family/contracts/FC01-vesting/cardalog/port.clog}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))

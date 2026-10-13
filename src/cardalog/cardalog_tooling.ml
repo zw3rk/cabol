@@ -1339,7 +1339,7 @@ let locked_check_ok ~input_file ~source = function
   | Ok summary ->
       Ok (Locked_surface.manifest_json ~input_file ~source summary)
 
-let prepare_bounded_auth_structured ~input_file =
+let prepare_bounded_auth_structured_with ~requested_optimization ~input_file =
   match read_file input_file with
   | Error message ->
       Error
@@ -1419,7 +1419,7 @@ let prepare_bounded_auth_structured ~input_file =
           match Bounded_auth_plan.build_structured ~filename:input_file source with
           | Error error -> Error (failure_of_structured_error error)
           | Ok candidate -> (
-              match Bounded_auth_cps.compile candidate with
+              match Bounded_auth_cps.compile_with ?requested_optimization candidate with
               | Error error -> Error (failure_of_plan_error error)
               | Ok compiled ->
                   let artifact = Bounded_auth_cps.artifacts compiled in
@@ -1463,10 +1463,16 @@ let prepare_bounded_auth_structured ~input_file =
                          in
                          Ok prepared))))
 
-let prepare_bounded_auth ~input_file =
-  match prepare_bounded_auth_structured ~input_file with
+let prepare_bounded_auth_structured ~input_file =
+  prepare_bounded_auth_structured_with ~requested_optimization:None ~input_file
+
+let prepare_bounded_auth_with ~requested_optimization ~input_file =
+  match prepare_bounded_auth_structured_with ~requested_optimization ~input_file with
   | Ok prepared -> Ok prepared
   | Error failure -> Error (format_compile_failure failure)
+
+let prepare_bounded_auth ~input_file =
+  prepare_bounded_auth_with ~requested_optimization:None ~input_file
 
 let check_bounded_auth prepared = prepared.manifest
 let format_bounded_auth prepared = prepared.formatted_source
@@ -1572,8 +1578,8 @@ type locked_prepared = {
 let failure_of_locked_lower (error : Locked_lower.error) =
   { phase = Phase_surface; code = error.code; span = error.span; message = error.message }
 
-let compile_locked_structured ~input_file ~source =
-  match Locked_lower.compile ~filename:input_file source with
+let compile_locked_structured ~requested_optimization ~input_file ~source =
+  match Locked_lower.compile_with ?requested_optimization ~filename:input_file source with
   | Error error -> Error (failure_of_locked_lower error)
   | Ok compiled -> (
       match compiled.outcome.Backend.Compile.artifacts with
@@ -1749,7 +1755,7 @@ let canonical_mismatch_message ~input_file ~flagship_name ~canonical_source
                       differs from the retained plan)"
         input_file boundary canonical_filename
 
-let compile_canonical_checked ~input_file ~source ~checked_input flagship =
+let compile_canonical_checked ?requested_optimization ~input_file ~source ~checked_input flagship =
   match flagship with
   | Fc01 ->
       (match Fc01_live_plan.build () with
@@ -1767,7 +1773,7 @@ let compile_canonical_checked ~input_file ~source ~checked_input flagship =
                       ~canonical_filename:Fc01_live_plan.canonical_filename
                       source)
            else
-             (match Fc01_live_cps.compile plan with
+             (match Fc01_live_cps.compile_with ?requested_optimization plan with
               | Error error -> Error (Fc01_live_cps.string_of_error error)
               | Ok compiled -> Ok (Compiled_fc01 (plan, compiled))))
   | Fc03 ->
@@ -1786,7 +1792,7 @@ let compile_canonical_checked ~input_file ~source ~checked_input flagship =
                       ~canonical_filename:Fc03_live_plan.canonical_filename
                       source)
            else
-             (match Fc03_live_cps.compile plan with
+             (match Fc03_live_cps.compile_with ?requested_optimization plan with
               | Error error -> Error (Fc03_live_cps.string_of_error error)
               | Ok compiled -> Ok (Compiled_fc03 (plan, compiled))))
   | Fc05 ->
@@ -1805,17 +1811,17 @@ let compile_canonical_checked ~input_file ~source ~checked_input flagship =
                       ~canonical_filename:Fc05_dispatch_plan.canonical_filename
                       source)
            else
-             (match Fc05_dispatch_cps.compile plan with
+             (match Fc05_dispatch_cps.compile_with ?requested_optimization plan with
               | Error error -> Error (Fc05_dispatch_cps.string_of_error error)
               | Ok compiled -> Ok (Compiled_fc05 (plan, compiled))))
 
-let compile_canonical_file ~input_file flagship =
+let compile_canonical_file ?requested_optimization ~input_file flagship =
   match read_file input_file with
   | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
   | Ok source ->
       (match parse_and_check ~filename:input_file source with
        | Error message -> Error message
-       | Ok checked_input -> compile_canonical_checked ~input_file ~source ~checked_input flagship)
+       | Ok checked_input -> compile_canonical_checked ?requested_optimization ~input_file ~source ~checked_input flagship)
 
 let compile_artifact ~input_file = function
   | Compiled_fc01 (plan, compiled) ->
@@ -1851,10 +1857,13 @@ let compile_artifact ~input_file = function
 
 (* Library/plan specialized compiler. CLI [compile --flagship] does not
    call this (GEN-8): it uses [compile_bounded_auth_structured]. *)
-let compile_flagship ~input_file flagship =
-  match compile_canonical_file ~input_file flagship with
+let compile_flagship_with ?requested_optimization ~input_file flagship =
+  match compile_canonical_file ?requested_optimization ~input_file flagship with
   | Error message -> Error message
   | Ok compiled -> compile_artifact ~input_file compiled
+
+let compile_flagship ~input_file __p1 =
+  compile_flagship_with ~input_file __p1
 
 let legacy_line_surface (source : string) : bool =
   (* L51: shared line-sniffer. Deliberate edge-case unification: this
@@ -2035,7 +2044,7 @@ let bind_sidecar ~input_file ~source ~path :
             (failure_of_param_diagnostics ~fallback:(default_failure_span input_file)
                diagnostics))
 
-let compile_surface ?(script_params : Cabol_backend.Backend_config.script_param list = [])
+let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Backend_config.script_param list = [])
     ~input_file source =
   (* [Surface.compile] reports located boundary and shape errors by raising
      [Invalid_argument] (the surface's long-standing diagnostic contract).
@@ -2044,7 +2053,7 @@ let compile_surface ?(script_params : Cabol_backend.Backend_config.script_param 
      which obscured the FE boundary the user actually hit. Catch it here so
      the wrapper reports the same text as the surface. *)
   let outcome =
-    try Ok (Surface.compile ~name:input_file ~script_params source)
+    try Ok (Surface.compile_with ?requested_optimization ~name:input_file ~script_params source)
     with Invalid_argument message -> Error message
   in
   match outcome with
@@ -2090,7 +2099,7 @@ let compile_surface ?(script_params : Cabol_backend.Backend_config.script_param 
                       residual_mode = arts.residual_mode;
                     })))
 
-let compile_bounded_auth_structured ~(params_sidecar : string option)
+let compile_bounded_auth_structured_with ~requested_optimization ~(params_sidecar : string option)
     ~input_file =
   match read_file input_file with
   | Error message ->
@@ -2115,9 +2124,9 @@ let compile_bounded_auth_structured ~(params_sidecar : string option)
           }
       else if Locked_surface.has_module_skeleton source then
         (* EP-F1 M2: locked modules lower on the default route. *)
-        compile_locked_structured ~input_file ~source
+        compile_locked_structured ~requested_optimization ~input_file ~source
       else
-        match prepare_bounded_auth_structured ~input_file with
+        match prepare_bounded_auth_structured_with ~requested_optimization ~input_file with
         | Ok prepared -> (
             (* R4-P1: a bounded-auth (typed-surface) program declares no
                canonical PARAM binders. A non-empty sidecar would silently
@@ -2164,7 +2173,7 @@ let compile_bounded_auth_structured ~(params_sidecar : string option)
                 with
                 | Error sidecar_failure -> Error sidecar_failure
                 | Ok script_params -> (
-                match compile_surface ~script_params ~input_file source with
+                match compile_surface ?requested_optimization ~script_params ~input_file source with
                 | Ok artifact -> Ok artifact
                 | Error surface_failure ->
                     (* Prefer Surface FE-boundary codes (E277x/E278x) with their
@@ -2188,10 +2197,16 @@ let compile_bounded_auth_structured ~(params_sidecar : string option)
                       Error surface_failure
                     else Error failure)))
 
-let compile_bounded_auth ~input_file =
-  match compile_bounded_auth_structured ~params_sidecar:None ~input_file with
+let compile_bounded_auth_structured ~(params_sidecar : string option) ~input_file =
+  compile_bounded_auth_structured_with ~requested_optimization:None ~params_sidecar ~input_file
+
+let compile_bounded_auth_with ~requested_optimization ~input_file =
+  match compile_bounded_auth_structured_with ~requested_optimization ~params_sidecar:None ~input_file with
   | Ok artifact -> Ok artifact
   | Error failure -> Error (format_compile_failure failure)
+
+let compile_bounded_auth ~input_file =
+  compile_bounded_auth_with ~requested_optimization:None ~input_file
 
 let public_failure ?span ?(phase = Phase_surface) ~input_file code message =
   { phase;
@@ -2288,7 +2303,7 @@ let checked_failure (error : Checked.error) =
     span = error.span;
     message = error.message }
 
-let public_typed_compile ~input_file ~source ~output_file =
+let public_typed_compile ~requested_optimization ~input_file ~source ~output_file =
   match Syntax.parse ~filename:input_file source with
   | Error error ->
       Error
@@ -2307,7 +2322,7 @@ let public_typed_compile ~input_file ~source ~output_file =
           with
           | Ok candidate -> (
               match
-                Bounded_auth_cps.compile candidate
+                Bounded_auth_cps.compile_with ?requested_optimization candidate
               with
               | Ok compiled ->
                   let outcome = Bounded_auth_cps.compile_outcome compiled in
@@ -2321,7 +2336,7 @@ let public_typed_compile ~input_file ~source ~output_file =
                | Phase_checked | Phase_planner | Phase_recursion
                  | Phase_bounded_auth | Phase_surface | Phase_specialization -> (
                    match
-                     Family_ports.try_compile ~filename:input_file source
+                     Family_ports.try_compile_with ?requested_optimization ~filename:input_file source
                    with
                    | Some outcome ->
                        public_artifact_of_outcome ~input_file ~source
@@ -2335,7 +2350,7 @@ let numbered_source_lines source =
          let trimmed = String.trim source_line in
          trimmed <> "" && trimmed.[0] <> '%' && trimmed.[0] <> '#')
 
-let public_narrowing_compile ~input_file ~source ~output_file =
+let public_narrowing_compile ~requested_optimization ~input_file ~source ~output_file =
   match Syntax.parse ~filename:input_file source with
   | Error error ->
       Error
@@ -2367,7 +2382,7 @@ let public_narrowing_compile ~input_file ~source ~output_file =
                          Cardalog_public_private.with_output ~syntax
                            ~source_file:input_file ~source ~output_file
                            ~optimization:Cabol_common.Optimization_level.O0
-                           (fun () -> Residual_sc_narrowing.compile program)))
+                           (fun () -> Residual_sc_narrowing.compile_with ?requested_optimization program)))
                 with Invalid_argument message -> Error message
               in
               (match outcome with
@@ -2378,7 +2393,7 @@ let public_narrowing_compile ~input_file ~source ~output_file =
                   public_artifact_of_outcome ~input_file ~source ~output_file
                     outcome)))
 
-let public_line_compile ~input_file ~source ~output_file =
+let public_line_compile ~requested_optimization ~input_file ~source ~output_file =
   match Surface.parse source with
   | Error error ->
       let span =
@@ -2418,7 +2433,7 @@ let public_line_compile ~input_file ~source ~output_file =
       in
       match
         Option.bind private_program (fun program ->
-            Cardalog_public_private.compile_cardano_program_public
+            Cardalog_public_private.compile_cardano_program_public_with ?requested_optimization
               ~filename:input_file ~source ~output_file program)
       with
       | None ->
@@ -2441,7 +2456,7 @@ let public_line_compile ~input_file ~source ~output_file =
       | Some outcome ->
           public_artifact_of_outcome ~input_file ~source ~output_file outcome)
 
-let compile_public_structured ~input_file ~output_file =
+let compile_public_structured_with ~requested_optimization ~input_file ~output_file =
   match read_file input_file with
   | Error message ->
       Error
@@ -2449,15 +2464,19 @@ let compile_public_structured ~input_file ~output_file =
            (Printf.sprintf "cannot read %S: %s" input_file message))
   | Ok source ->
       if Family_ports.typed_shape source then
-        public_typed_compile ~input_file ~source ~output_file
+        public_typed_compile ~requested_optimization ~input_file ~source ~output_file
       else if Surface.has_narrowing_header source then
-        public_narrowing_compile ~input_file ~source ~output_file
-      else public_line_compile ~input_file ~source ~output_file
+        public_narrowing_compile ~requested_optimization ~input_file ~source ~output_file
+      else public_line_compile ~requested_optimization ~input_file ~source ~output_file
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an
    additional checked-structure validation and never infers or changes that
    route. *)
+
+let compile_public_structured ~input_file ~output_file =
+  compile_public_structured_with ~requested_optimization:None ~input_file ~output_file
+
 let run_plan args =
   match parse_flagship_args args with
   | Error message -> report_error message

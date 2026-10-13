@@ -345,7 +345,7 @@ type compiled = {
   outcome : Backend.Compile.compile_outcome;
 }
 
-let compile ~filename (source : string) =
+let compile_with ?requested_optimization ~filename (source : string) =
   let* typed =
     match Locked_surface.check_program_typed ~filename source with
     | Ok typed -> Ok typed
@@ -378,7 +378,7 @@ let compile ~filename (source : string) =
       source_map_locs = None;
     }
   in
-  let outcome = Compile.compile_from_cps config input in
+  let outcome = Compile.compile_from_cps ?requested_optimization config input in
   match outcome with
   | { Compile.artifacts = Some _; _ } -> Ok { program; outcome }
   | { Compile.artifacts = None; diagnostics } ->
@@ -394,3 +394,6 @@ let compile ~filename (source : string) =
         }
       in
       Error { code = "CLOG-E3104"; span; message }
+let compile ~filename __p1 =
+  compile_with ~filename __p1
+

@@ -53,7 +53,17 @@ val build_program :
 val lower :
   Fc05_claim_plan.candidate -> (Cabol_cps.Cps_ast.program, error) result
 val compile : Fc05_claim_plan.candidate -> (compiled, error) result
+
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  Fc05_claim_plan.candidate -> (compiled, error) result
 val compile_plan : Fc05_claim_plan.candidate -> (compiled, error) result
+
+(** [compile_plan] with an explicit optimization request for this call. *)
+val compile_plan_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  Fc05_claim_plan.candidate -> (compiled, error) result
 val plan : compiled -> Fc05_claim_plan.candidate
 val metrics : compiled -> artifact_metrics
 val artifacts : compiled -> artifact_view

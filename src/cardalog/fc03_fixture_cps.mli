@@ -35,7 +35,21 @@ val compile :
   Fc03_fixture_plan.candidate ->
   (compiled, error) result
 
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  fixture:Fc03_fixture_plan.fixture ->
+  Fc03_fixture_plan.candidate ->
+  (compiled, error) result
+
 val compile_plan :
+  fixture:Fc03_fixture_plan.fixture ->
+  Fc03_fixture_plan.candidate ->
+  (compiled, error) result
+
+(** [compile_plan] with an explicit optimization request for this call. *)
+val compile_plan_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   fixture:Fc03_fixture_plan.fixture ->
   Fc03_fixture_plan.candidate ->
   (compiled, error) result
@@ -45,7 +59,21 @@ val evaluate :
   Fc03_fixture_plan.candidate ->
   (Cabol_backend.Eval_reference.t, error) result
 
+(** [evaluate] with an explicit optimization request for this call. *)
+val evaluate_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  fixture:Fc03_fixture_plan.fixture ->
+  Fc03_fixture_plan.candidate ->
+  (Cabol_backend.Eval_reference.t, error) result
+
 val compile_fixture :
+  ?filename:string ->
+  Fc03_fixture_plan.fixture ->
+  (compiled, error) result
+
+(** [compile_fixture] with an explicit optimization request for this call. *)
+val compile_fixture_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?filename:string ->
   Fc03_fixture_plan.fixture ->
   (compiled, error) result

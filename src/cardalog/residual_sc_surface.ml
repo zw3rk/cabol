@@ -1774,7 +1774,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
     fragment plumbing lives in the shared line-DSL core; this wrapper keeps
     the CardaLog combination rules and their spellings, and refuses with a
     located diagnostic where the old route raised [Invalid_argument] (S6). *)
-let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
+let compile_redeemer_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   if
     List.exists
       (function
@@ -1803,13 +1803,13 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
     | None, Some hex -> (
         match decode_hex hex with
         | Some digest ->
-            Dsl.compile_redeemer_route cardalog_fe ~residual_mode ~signers
+            Dsl.compile_redeemer_route_with ?requested_optimization cardalog_fe ~residual_mode ~signers
               ~digest ()
         | None ->
             Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
               "tx_redeemer_sha256 digest is not valid hex")
     | Some message, None ->
-        Dsl.compile_redeemer_route cardalog_fe ~residual_mode ~signers ~message ()
+        Dsl.compile_redeemer_route_with ?requested_optimization cardalog_fe ~residual_mode ~signers ~message ()
     | None, None ->
         Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
           "tx_redeemer_message composes with tx_signed_by only"
@@ -1817,7 +1817,10 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
 (** W10-D008: deadline projected from the Spending datum, conjoined with
     the signer legs. The fragment plumbing lives in the shared line-DSL
     core. *)
-let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
+let compile_redeemer ?residual_mode __p1 =
+  compile_redeemer_with ?residual_mode __p1
+
+let compile_datum_deadline_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   if
     List.exists
       (function Paid _ | Signer_bound _ | Valid_bound _ -> true | _ -> false)
@@ -1830,7 +1833,7 @@ let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
     let signers =
       List.filter_map (function Signer p -> Some p | _ -> None) legs
     in
-    Dsl.compile_datum_deadline_route cardalog_fe ~filename:None ~residual_mode
+    Dsl.compile_datum_deadline_route_with ?requested_optimization cardalog_fe ~filename:None ~residual_mode
       ~signers ()
 
 (** C7: [datum(...)] binding. Every declared field is projected from the
@@ -1840,7 +1843,10 @@ let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
     the deadline live in the datum, and changing them changes the decision
     without recompiling. [line] is the declaration's source line; the field
     sites hang off it. *)
-let compile_datum_bound ?(residual_mode = Arts.Residual)
+let compile_datum_deadline ?residual_mode __p1 =
+  compile_datum_deadline_with ?residual_mode __p1
+
+let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Residual)
     ~(fields : datum_field list) ~(line : int) (legs : leg list) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail m = invalid_arg ("cardalog residual SC datum bound: " ^ m) in
@@ -1951,9 +1957,12 @@ let compile_datum_bound ?(residual_mode = Arts.Residual)
       purpose = Some Cabol_kernel.Script_context.Spending;
       source_map_locs = None }
   in
-  Cabol_backend.Compile.compile_from_cps config input
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
 
-let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
+let compile_datum_bound ?residual_mode ~fields ~line __p1 =
+  compile_datum_bound_with ?residual_mode ~fields ~line __p1
+
+let compile_legs_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   if
     List.exists
       (function Signer_bound _ | Valid_bound _ -> true | _ -> false)
@@ -1963,7 +1972,7 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
     Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
       "cardalog residual SC: datum variables require a datum(...) declaration"
   else if List.mem Valid_from_datum legs then
-    compile_datum_deadline ~residual_mode legs
+    compile_datum_deadline_with ?requested_optimization ~residual_mode legs
   else if List.mem Always_accept legs then
     if List.exists (function Always_accept -> false | _ -> true) legs then
       (* S6: the old route raised Invalid_argument here and crashed callers
@@ -1971,7 +1980,7 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
       Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog"
         (Dsl.always_accept_mix_message cardalog_fe)
     else
-      Cardalog_public_private.compile_cardano_program_public
+      Cardalog_public_private.compile_cardano_program_public_with ?requested_optimization
         ~filename:"cardalog-residual-sc.clog" ~source:"always_accept.\n"
         ~output_file:"cardalog-residual-sc.clog.uplc"
         [ Cardalog_public_private.Always_accept, 1 ]
@@ -1980,7 +1989,7 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
     List.exists
       (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
       legs
-  then compile_redeemer ~residual_mode legs
+  then compile_redeemer_with ?requested_optimization ~residual_mode legs
   else
   let signers =
     List.filter_map (function Signer p -> Some p | _ -> None) legs
@@ -1991,7 +2000,10 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
   let valid = List.find_map (function Valid n -> Some n | _ -> None) legs in
   R.compile_residual_sc_legs ~residual_mode ~signers ?deadline:valid ?paid ()
 
-let compile_signer_count ?(residual_mode = Arts.Residual)
+let compile_legs ?residual_mode __p1 =
+  compile_legs_with ?residual_mode __p1
+
+let compile_signer_count_with ?requested_optimization ?(residual_mode = Arts.Residual)
     ({ threshold; authorized } : signer_count) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail msg =
@@ -2056,13 +2068,16 @@ let compile_signer_count ?(residual_mode = Arts.Residual)
           source_map_locs = None;
         }
       in
-      Cabol_backend.Compile.compile_from_cps config input
+      Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
 
 (** Public entry used by the typed family port and the line-policy route so
     both share one unique-count lowering after keyhash normalization. *)
-let compile_signer_count_ge ?(residual_mode = Arts.Residual) ~authorized
+let compile_signer_count ?residual_mode __p1 =
+  compile_signer_count_with ?residual_mode __p1
+
+let compile_signer_count_ge_with ?requested_optimization ?(residual_mode = Arts.Residual) ~authorized
     ~threshold () =
-  compile_signer_count ~residual_mode { threshold; authorized }
+  compile_signer_count_with ?requested_optimization ~residual_mode { threshold; authorized }
 
 (** The record-view compiler: what the source declared, lowered through the
     fragment API.
@@ -2079,7 +2094,10 @@ let compile_signer_count_ge ?(residual_mode = Arts.Residual) ~authorized
     source therefore reaches [compile_from_cps] and is refused there with
     BE-E011 — the honest seam, rather than a frontend refusal or a silent
     V3 rewrite. *)
-let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
+let compile_signer_count_ge ?residual_mode ~authorized ~threshold __p1 =
+  compile_signer_count_ge_with ?residual_mode ~authorized ~threshold __p1
+
+let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Residual) (rp : record_program) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail m = invalid_arg ("cardalog residual SC record view: " ^ m) in
   let loc line =
@@ -2289,7 +2307,7 @@ let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
       source_map_locs = None;
     }
   in
-  Cabol_backend.Compile.compile_from_cps config input
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
 
 (** FC04 minting facts: walk bounds omitted — the source does not declare
     them. The fragment plumbing lives in the shared line-DSL core; the
@@ -2297,17 +2315,23 @@ let compile_record_view ?(residual_mode = Arts.Residual) (rp : record_program) =
     gate excludes Spending. The scanner refuses every minting mix at parse
     time (the fresh mint_seen guards), so nothing can be dropped on the way
     here. *)
-let compile_mint ?(residual_mode = Arts.Residual)
+let compile_record_view ?residual_mode __p1 =
+  compile_record_view_with ?residual_mode __p1
+
+let compile_mint_with ?requested_optimization ?(residual_mode = Arts.Residual)
     ({ mint_one; authority } : mint_facts) =
-  Dsl.compile_mint_route cardalog_fe ~residual_mode ~mint_one ~authority ()
+  Dsl.compile_mint_route_with ?requested_optimization cardalog_fe ~residual_mode ~mint_one ~authority ()
 
 (** [line] becomes the primary span when the failure is about one line; see
     the PasCard surface for why the ladder needs it. *)
+let compile_mint ?residual_mode __p1 =
+  compile_mint_with ?residual_mode __p1
+
 let error_outcome ?line ?(filename = "") msg =
   Dsl.error_outcome ~code:"CLOG-RESIDUAL-SC" ~language_id:"cardalog" ?line
     ~filename msg
 
-let try_compile ?residual_mode (src : string) =
+let try_compile_with ?requested_optimization ?residual_mode (src : string) =
   (* S4: the honesty stamp is selected by an explicit caller flag and/or the
      source's parsed MODE directive — never by comment text. The directive is
      pulled out of the numbered lines once, here, so every route below sees a
@@ -2327,16 +2351,19 @@ let try_compile ?residual_mode (src : string) =
           (match parse_legs_lines lines with
            | Not_residual -> None
            | Residual_error (msg, line) -> Some (error_outcome ?line msg)
-           | Residual legs -> Some (compile_legs ~residual_mode legs)
+           | Residual legs -> Some (compile_legs_with ?requested_optimization ~residual_mode legs)
            | Residual_count fact ->
-               Some (compile_signer_count ~residual_mode fact)
-           | Residual_mint mint -> Some (compile_mint ~residual_mode mint)
+               Some (compile_signer_count_with ?requested_optimization ~residual_mode fact)
+           | Residual_mint mint -> Some (compile_mint_with ?requested_optimization ~residual_mode mint)
            | Residual_datum (fields, legs, line) ->
                guarded ~code:"CLOG-RESIDUAL-SC" (fun () ->
-                   compile_datum_bound ~residual_mode ~fields ~line legs)
+                   compile_datum_bound_with ?requested_optimization ~residual_mode ~fields ~line legs)
            | Residual_record rp ->
                guarded ~code:"CLOG-SC-RECORD" (fun () ->
-                   compile_record_view ~residual_mode rp)
+                   compile_record_view_with ?requested_optimization ~residual_mode rp)
            | Residual_narrowing program ->
                guarded ~code:"CLOG-SC-NARROW" (fun () ->
-                   Residual_sc_narrowing.compile ~residual_mode program)))
+                   Residual_sc_narrowing.compile_with ?requested_optimization ~residual_mode program)))
+let try_compile ?residual_mode __p1 =
+  try_compile_with ?residual_mode __p1
+

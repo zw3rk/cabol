@@ -196,11 +196,11 @@ let backend_error plan outcome message =
   error plan.Plan.spans.finish "CLOG-E2759"
     (Printf.sprintf "C5 backend rejected the residual: %s" detail)
 
-let compile candidate =
+let compile_with ?requested_optimization candidate =
   let* plan = Plan.validate_and_rebuild candidate in
   let* lowered = build_lowered plan in
   let input = make_input plan lowered.source_map_locs lowered.program in
-  let outcome = Backend.Compile.compile_from_cps (config ()) input in
+  let outcome = Backend.Compile.compile_from_cps ?requested_optimization (config ()) input in
   match outcome.Backend.Compile.artifacts with
   | None -> backend_error plan outcome "compile produced no C5 artifact"
   | Some artifacts ->
@@ -233,7 +233,12 @@ let compile candidate =
        | None, _ -> backend_error plan outcome "compile produced no compact UPLC"
        | _, None -> backend_error plan outcome "compile produced no source map")
 
-let compile_plan = compile
+let compile __p1 =
+  compile_with __p1
+
+let compile_plan_with ?requested_optimization = compile_with ?requested_optimization
+
+let compile_plan = compile_plan_with ?requested_optimization:None
 
 let evaluate compiled data =
   match compiled.outcome.Backend.Compile.artifacts with

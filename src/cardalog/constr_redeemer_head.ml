@@ -883,7 +883,7 @@ let config ~optimization =
     residual_mode = Some Backend.Backend_artifacts.Residual;
   }
 
-let compile ?output_file
+let compile_with ?requested_optimization ?output_file
     ?(optimization = Cabol_common.Optimization_level.O1) ~filename ~source
     (program : Checked.program) : Backend.Compile.compile_outcome =
   let outcome_of ~span built =
@@ -901,7 +901,7 @@ let compile ?output_file
       }
     in
     let outcome =
-      Backend.Compile.compile_from_cps (config ~optimization) input
+      Backend.Compile.compile_from_cps ?requested_optimization (config ~optimization) input
     in
     match outcome.Backend.Compile.artifacts with
     | Some _ -> outcome
@@ -936,13 +936,19 @@ let compile ?output_file
       | Error e -> program_error e
       | Ok built -> outcome_of ~span built)
 
-let try_compile ~filename ~source (program : Checked.program) :
+let compile ?output_file ?optimization ~filename ~source __p1 =
+  compile_with ?output_file ?optimization ~filename ~source __p1
+
+let try_compile_with ?requested_optimization ~filename ~source (program : Checked.program) :
     Backend.Compile.compile_outcome option =
   if not (is_constr_redeemer_port program) then None
   else
     match Cardalog_public_private.current () with
     | Some context ->
         Some
-          (compile ~output_file:context.output_file
+          (compile_with ?requested_optimization ~output_file:context.output_file
              ~optimization:context.optimization ~filename ~source program)
-    | None -> Some (compile ~filename ~source program)
+    | None -> Some (compile_with ?requested_optimization ~filename ~source program)
+let try_compile ~filename ~source __p1 =
+  try_compile_with ~filename ~source __p1
+

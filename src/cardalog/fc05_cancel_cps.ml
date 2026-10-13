@@ -199,11 +199,11 @@ let backend_error plan outcome message =
   error plan.Plan.spans.rule "CLOG-E2749"
     ("C4j backend rejected the live residual: " ^ message)
 
-let compile candidate =
+let compile_with ?requested_optimization candidate =
   let* plan = Plan.validate_and_rebuild candidate in
   let* lowered = build_lowered plan in
   let input = make_input ~plan ~source_map_locs:lowered.source_map_locs lowered.program in
-  let outcome = Backend.Compile.compile_from_cps (config ()) input in
+  let outcome = Backend.Compile.compile_from_cps ?requested_optimization (config ()) input in
   match outcome.Backend.Compile.artifacts with
   | None -> backend_error plan outcome "compile produced no C4j artifact"
   | Some artifacts ->
@@ -231,6 +231,9 @@ let compile candidate =
                source_map_locs = lowered.source_map_locs }
        | None, _ -> backend_error plan outcome "compile produced no compact UPLC"
        | _, None -> backend_error plan outcome "compile produced no source map")
+
+let compile __p1 =
+  compile_with __p1
 
 let plan compiled = compiled.plan
 let metrics compiled = compiled.metrics

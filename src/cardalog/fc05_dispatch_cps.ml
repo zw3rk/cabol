@@ -183,11 +183,11 @@ let backend_error plan outcome message =
   error plan.Plan.spans.dispatch "CLOG-E2765"
     ("C6b backend rejected the live residual: " ^ detail)
 
-let compile candidate =
+let compile_with ?requested_optimization candidate =
   let* plan = Plan.validate_and_rebuild candidate in
   let* lowered = build_lowered plan in
   let input = make_input plan lowered.source_map_locs lowered.program in
-  let outcome = Backend.Compile.compile_from_cps (config ()) input in
+  let outcome = Backend.Compile.compile_from_cps ?requested_optimization (config ()) input in
   match outcome.Backend.Compile.artifacts with
   | None -> backend_error plan outcome "compile produced no C6b artifact"
   | Some artifacts ->
@@ -221,7 +221,12 @@ let compile candidate =
        | None, _ -> backend_error plan outcome "compile produced no compact UPLC"
        | _, None -> backend_error plan outcome "compile produced no source map")
 
-let compile_plan = compile
+let compile __p1 =
+  compile_with __p1
+
+let compile_plan_with ?requested_optimization = compile_with ?requested_optimization
+
+let compile_plan = compile_plan_with ?requested_optimization:None
 
 let flat_encode text =
   (* M45: the flat encode runs through the shared contained pluc runner in

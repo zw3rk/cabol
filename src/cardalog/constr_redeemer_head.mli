@@ -79,10 +79,28 @@ val compile :
   source:string ->
   Checked.program ->
   Cabol_backend.Compile.compile_outcome
+
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?output_file:string ->
+  ?optimization:Cabol_common.Optimization_level.t ->
+  filename:string ->
+  source:string ->
+  Checked.program ->
+  Cabol_backend.Compile.compile_outcome
 (** Compile a marked program to one residual Spending UPLC (or a located error
     diagnostic outcome — a recognized program never falls through). *)
 
 val try_compile :
+  filename:string ->
+  source:string ->
+  Checked.program ->
+  Cabol_backend.Compile.compile_outcome option
+
+(** [try_compile] with an explicit optimization request for this call. *)
+val try_compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string ->
   source:string ->
   Checked.program ->

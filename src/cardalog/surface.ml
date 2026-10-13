@@ -1249,12 +1249,12 @@ let resolve (prog : program) : (policy, parse_error) result =
     warning — never a plain, deployable, declaration-free artifact. A
     caller-supplied entry for a DIFFERENT name reaches [Compile]'s
     binder-order law and is refused [BE-PARAM-BINDER]. *)
-let compile_policy ?(name = "CardaLog-surface-residual") ?config
+let compile_policy_with ?requested_optimization ?(name = "CardaLog-surface-residual") ?config
     ?(script_params : Backend_config.script_param list = []) (p : policy) :
     Compile.compile_outcome =
   match p.threshold_param with
   | None ->
-    Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
+    Relcore.compile_residual_sum_threshold_with ?requested_optimization ?config ~name p.base ~pred:p.pred
       ~col:p.col ~threshold:p.threshold ()
   | Some param_name ->
     let script_params =
@@ -1302,7 +1302,7 @@ let compile_policy ?(name = "CardaLog-surface-residual") ?config
     in
     match Apply_params.check_types ~expect bound_here with
     | [] ->
-      Relcore.compile_residual_param_threshold ~config ~name p.base
+      Relcore.compile_residual_param_threshold_with ?requested_optimization ~config ~name p.base
         ~pred:p.pred ~col:p.col ~param_name ()
     | diagnostics -> { Compile.artifacts = None; diagnostics }
 
@@ -1310,7 +1310,10 @@ let compile_policy ?(name = "CardaLog-surface-residual") ?config
     (A [PARAM]-bound policy never reaches here — [PARAM] conflicts with
     [MODE] in [validate_program]; the guard keeps the invariant loud if a
     caller resolves without validation.) *)
-let compile_policy_host_fold ?(name = "CardaLog-surface-host-fold") (p : policy)
+let compile_policy ?name ?config ?script_params __p1 =
+  compile_policy_with ?name ?config ?script_params __p1
+
+let compile_policy_host_fold_with ?requested_optimization ?(name = "CardaLog-surface-host-fold") (p : policy)
     : Compile.compile_outcome =
   if p.threshold_param <> None then
     invalid_arg
@@ -1331,7 +1334,7 @@ let compile_policy_host_fold ?(name = "CardaLog-surface-host-fold") (p : policy)
   let reject =
     Printf.sprintf "host-fold: sum %d < threshold %d" sum p.threshold
   in
-  Relcore.compile_decision ~name ~holds ~reject_message:reject ()
+  Relcore.compile_decision_with ?requested_optimization ~name ~holds ~reject_message:reject ()
 
 (** {1 W9 — residual NAF stand-in surface}
 
@@ -1348,6 +1351,9 @@ let compile_policy_host_fold ?(name = "CardaLog-surface-host-fold") (p : policy)
 
 (** A resolved residual-NAF-stand-in policy ready for the on-chain fold +
     null check. *)
+let compile_policy_host_fold ?name __p1 =
+  compile_policy_host_fold_with ?name __p1
+
 type policy_naf = {
   naf_pred : string;
   naf_col : int;
@@ -1425,9 +1431,9 @@ let resolve_naf (prog : program) : (policy_naf, parse_error) result =
     Longer lists (N > [Relcore.max_residual_sum_n], 8) raise
     [Invalid_argument] (from the residual builder) rather than silently
     truncating — consistent with the W6/W9 bound. *)
-let compile_naf ?(name = "CardaLog-surface-naf") ?config
+let compile_naf_with ?requested_optimization ?(name = "CardaLog-surface-naf") ?config
     (p : policy_naf) : Compile.compile_outcome =
-  Relcore.compile_residual_naf_stand_in ?config ~name p.naf_base
+  Relcore.compile_residual_naf_stand_in_with ?requested_optimization ?config ~name p.naf_base
     ~allow_pred:p.naf_pred ~allow_col:p.naf_col ~threshold:p.naf_threshold
     ~forbid_pred:p.naf_forbid ~forbid_col:p.naf_forbid_col ()
 
@@ -1449,6 +1455,9 @@ let compile_naf ?(name = "CardaLog-surface-naf") ?config
     over one shared variable). [body_var] may differ from [head_var]; when it
     does, the head variable is not bound by the body and [Relcore.check_mode]
     (CLOG-E1004) rejects the rule before derivation. *)
+let compile_naf ?name ?config __p1 =
+  compile_naf_with ?name ?config __p1
+
 type surface_rule = {
   r_head : string;
   r_body_pred : string;
@@ -1541,9 +1550,9 @@ let resolve_rule (prog : program) : (policy, parse_error) result =
     derived head amounts must fit the residual bound (N ≤
     [Relcore.max_residual_sum_n], 8) or the residual builder raises
     [Invalid_argument] rather than silently truncating. *)
-let compile_rule ?(name = "CardaLog-surface-rule") ?config (p : policy) :
+let compile_rule_with ?requested_optimization ?(name = "CardaLog-surface-rule") ?config (p : policy) :
     Compile.compile_outcome =
-  Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
+  Relcore.compile_residual_sum_threshold_with ?requested_optimization ?config ~name p.base ~pred:p.pred
     ~col:p.col ~threshold:p.threshold ()
 
 (** {1 W6-031 — goal directive `:-` drives the residual sum-threshold path}
@@ -1565,6 +1574,9 @@ let compile_rule ?(name = "CardaLog-surface-rule") ?config (p : policy) :
 (** Does a validated parsed program carry a [:- threshold(N).] goal? Such a
     goal carries the threshold value that drives the residual sum-threshold
     fold; other goal predicates are rejected by [validate_program]. *)
+let compile_rule ?name ?config __p1 =
+  compile_rule_with ?name ?config __p1
+
 let has_goal_threshold (prog : program) : bool =
   List.exists
     (function
@@ -1630,13 +1642,16 @@ let resolve_goal_threshold (prog : program) : (policy, parse_error) result =
     Longer amount lists (N > [Relcore.max_residual_sum_n], 8) raise
     [Invalid_argument] (from the residual builder) rather than silently
     truncating — consistent with the W6 bound. *)
-let compile_goal_threshold ?(name = "CardaLog-surface-goal") ?config
+let compile_goal_threshold_with ?requested_optimization ?(name = "CardaLog-surface-goal") ?config
     (p : policy) : Compile.compile_outcome =
-  Relcore.compile_residual_sum_threshold ?config ~name p.base ~pred:p.pred
+  Relcore.compile_residual_sum_threshold_with ?requested_optimization ?config ~name p.base ~pred:p.pred
     ~col:p.col ~threshold:p.threshold ()
 
 (** Does a parsed program carry a [FORBID] directive? Used by the one-shot
     [compile] to auto-route to the NAF stand-in when a [FORBID] is present. *)
+let compile_goal_threshold ?name ?config __p1 =
+  compile_goal_threshold_with ?name ?config __p1
+
 let has_forbid (prog : program) : bool =
   List.exists (function Forbid _ -> true | _ -> false) prog
 
@@ -1682,7 +1697,7 @@ let cardano_policy_legs (prog : program) : cardano_predicate list option =
     including a repeated leg, so the scanner keeps ownership of the precise
     diagnostics. Being more permissive than the route it bypasses would turn a
     rejected source into a compiled one. *)
-let compile_cardano_policy (legs : cardano_predicate list) :
+let compile_cardano_policy_with ?requested_optimization (legs : cardano_predicate list) :
     Compile.compile_outcome option =
   let module R = Cabol_backend.Residual_sc_pred in
   let module Dsl = Cabol_backend.Residual_line_dsl in
@@ -1745,7 +1760,7 @@ let compile_cardano_policy (legs : cardano_predicate list) :
     match legs with
     | [] -> None
     | [ Clog_always_accept ] ->
-        Cardalog_public_private.compile_cardano_program_public
+        Cardalog_public_private.compile_cardano_program_public_with ?requested_optimization
           ~filename:"CardaLog-surface-residual" ~source:"always_accept.\n"
           ~output_file:"CardaLog-surface-residual.uplc"
           [ Cardalog_public_private.Always_accept, 1 ]
@@ -1837,7 +1852,7 @@ let compile_cardano_policy (legs : cardano_predicate list) :
                   else if n > List.length authorized then None
                   else
                     Some
-                      (Residual_sc_surface.compile_signer_count_ge ~authorized
+                      (Residual_sc_surface.compile_signer_count_ge_with ?requested_optimization ~authorized
                          ~threshold:n ()))
         | None ->
             if signers = [] && deadline = None && paid = None then None
@@ -1845,19 +1860,25 @@ let compile_cardano_policy (legs : cardano_predicate list) :
 
 (** Try the line-oriented Cardano policy parser on [lines] (for family-port
     desugaring). Returns [None] when [lines] is not a whole Cardano policy. *)
-let try_compile_line_policy (lines : string) =
+let compile_cardano_policy __p1 =
+  compile_cardano_policy_with __p1
+
+let try_compile_line_policy_with ?requested_optimization (lines : string) =
   match parse lines with
   | Ok prog -> (
       match cardano_policy_legs prog with
-      | Some legs -> Some (compile_cardano_policy legs)
+      | Some legs -> Some (compile_cardano_policy_with ?requested_optimization legs)
       | None -> None)
   | Error _ -> None
+
+let try_compile_line_policy __p1 =
+  try_compile_line_policy_with __p1
 
 let has_narrowing_header (src : string) : bool =
   String.split_on_char '\n' src
   |> List.exists Residual_sc_narrowing.is_marker
 
-let compile ?(name = "CardaLog-surface-residual") ?config
+let compile_with ?requested_optimization ?(name = "CardaLog-surface-residual") ?config
     ?(script_params : Backend_config.script_param list = []) (src : string) :
     Compile.compile_outcome =
   if has_narrowing_header src then
@@ -1868,7 +1889,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config
              (Syntax.format_error error))
     | Ok syntax -> (
         let compile () =
-          match Residual_sc_surface.try_compile src with
+          match Residual_sc_surface.try_compile_with ?requested_optimization src with
           | Some out -> out
           | None ->
               invalid_arg
@@ -1901,7 +1922,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config
           (parse_error_message
              { line; msg; raw = source_line src line })
     | Ok _ -> (
-        match Family_ports.try_compile ~filename:name src with
+        match Family_ports.try_compile_with ?requested_optimization ~filename:name src with
         | Some out -> out
         | None -> (
             let line = Option.value (typed_declaration_line src) ~default:1 in
@@ -1928,10 +1949,10 @@ let compile ?(name = "CardaLog-surface-residual") ?config
     | Ok prog -> (
         match cardano_policy_legs prog with
         | Some [ Clog_always_accept ] ->
-            Cardalog_public_private.compile_cardano_program_public
+            Cardalog_public_private.compile_cardano_program_public_with ?requested_optimization
               ~filename:name ~source:src ~output_file:(name ^ ".uplc")
               [ Cardalog_public_private.Always_accept, 1 ]
-        | Some legs -> compile_cardano_policy legs
+        | Some legs -> compile_cardano_policy_with ?requested_optimization legs
         | None -> None)
     | Error _ -> None
   in
@@ -1939,7 +1960,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config
   | Some out -> out
   | None ->
   (* W8-001: residual SC surface (tx_signed_by / tx_paid_to / …). *)
-  (match Residual_sc_surface.try_compile src with
+  (match Residual_sc_surface.try_compile_with ?requested_optimization src with
    | Some out -> out
    | None ->
   match parse src with
@@ -1977,7 +1998,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config
           if name = "CardaLog-surface-residual" then "CardaLog-surface-naf"
           else name
         in
-        compile_naf ~name:naf_name ?config p)
+        compile_naf_with ?requested_optimization ~name:naf_name ?config p)
     else if has_rule prog then
       (match resolve_rule prog with
        | Error e -> invalid_arg (parse_error_message e)
@@ -1986,7 +2007,7 @@ let compile ?(name = "CardaLog-surface-residual") ?config
           if name = "CardaLog-surface-residual" then "CardaLog-surface-rule"
           else name
         in
-        compile_rule ~name:rule_name ?config p)
+        compile_rule_with ?requested_optimization ~name:rule_name ?config p)
     else if has_goal_threshold prog then
       (match resolve_goal_threshold prog with
        | Error e -> invalid_arg (parse_error_message e)
@@ -1995,13 +2016,13 @@ let compile ?(name = "CardaLog-surface-residual") ?config
           if name = "CardaLog-surface-residual" then "CardaLog-surface-goal"
           else name
         in
-        compile_goal_threshold ~name:goal_name ?config p)
+        compile_goal_threshold_with ?requested_optimization ~name:goal_name ?config p)
     else
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
        | Ok p ->
-           if has_mode_host_fold prog then compile_policy_host_fold ~name p
-           else compile_policy ~name ?config ~script_params p)))
+           if has_mode_host_fold prog then compile_policy_host_fold_with ?requested_optimization ~name p
+           else compile_policy_with ?requested_optimization ~name ?config ~script_params p)))
 
 (** {1 W6-033 — context-fact inject (host facts before residual)}
 
@@ -2026,6 +2047,9 @@ let compile ?(name = "CardaLog-surface-residual") ?config
     base before the residual compile. Wraps [Relcore.atom] so a caller does
     not need to construct [Relcore] values directly for the common
     integer-fact case. *)
+let compile ?name ?config ?script_params __p1 =
+  compile_with ?name ?config ?script_params __p1
+
 type context_atom = {
   ca_pred : string;
   ca_args : Relcore.term list;
@@ -2069,7 +2093,7 @@ let inject_context (base : Relcore.fact_base) (cx : context_atom list) :
     This is the minimal W6-033 inject: a library API. A malformed surface
     program (parse or resolve error) raises [Invalid_argument] carrying the
     formatted message (consistent with [compile]). *)
-let compile_with_context ?(name = "CardaLog-surface-residual") ?config
+let compile_with_context_with ?requested_optimization ?(name = "CardaLog-surface-residual") ?config
     ~(context : context_atom list) (src : string) : Compile.compile_outcome =
   match parse src with
   | Error e ->
@@ -2101,7 +2125,7 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
        rule list, so this is safe for the non-rule paths. *)
     let compile_sum ~(pred : string) ~(col : int) ~(threshold : int)
         (b : Relcore.fact_base) (n : string) =
-      Relcore.compile_residual_sum_threshold ?config ~name:n b ~pred ~col
+      Relcore.compile_residual_sum_threshold_with ?requested_optimization ?config ~name:n b ~pred ~col
         ~threshold ()
     in
     if has_forbid prog then
@@ -2112,7 +2136,7 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
           if name = "CardaLog-surface-residual" then "CardaLog-surface-naf"
           else name
         in
-        compile_naf ?config ~name:naf_name { p with naf_base = base })
+        compile_naf_with ?requested_optimization ?config ~name:naf_name { p with naf_base = base })
     else if has_rule prog then
       (* RULE present ⇒ saturate the enriched base with the rule, then fold
          the derived head column (injected body facts derive new heads). *)
@@ -2175,7 +2199,7 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
          the enriched base. *)
       (match resolve prog with
        | Error e -> invalid_arg (parse_error_message e)
-       | Ok p -> compile_policy ?config ~name { p with base })
+       | Ok p -> compile_policy_with ?requested_optimization ?config ~name { p with base })
     ))
 
 (** {1 W11 — minimal EXPLAIN planner surface (host)}
@@ -2193,6 +2217,9 @@ let compile_with_context ?(name = "CardaLog-surface-residual") ?config
 
     Mirrors the [compile] auto-routing precedence so the EXPLAIN note is an
     honest pointer at the path the residual fold would follow. *)
+let compile_with_context ?name ?config ~context __p1 =
+  compile_with_context_with ?name ?config ~context __p1
+
 type residual_path =
   | RSumThreshold
   (** W8 plain sum-threshold: [PLte threshold sum] on-chain fold (no
