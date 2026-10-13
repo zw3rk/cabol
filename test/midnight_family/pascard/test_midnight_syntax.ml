@@ -1,5 +1,5 @@
 let fail message = failwith message
-let check condition message = if not condition then fail message
+let assert_true condition message = if not condition then fail message
 
 open Cabol_midnight.Checked_input
 
@@ -54,18 +54,35 @@ let invalid_source text =
 let test_reference_and_spans () =
   let checked = check_source source in
   let contract = Cabol_midnight.Checked_input.contract checked in
-  check (contract.frontend = "pascard") "frontend provenance changed";
-  check (contract.target = Cabol_midnight.Checked_input.Midnight_zkir_v1)
+  assert_true (contract.frontend = "pascard") "frontend provenance changed";
+  assert_true (contract.target = Cabol_midnight.Checked_input.Midnight_zkir_v1)
     "Midnight target changed";
-  check (contract.span.filename = "transition.pas" && contract.span.col_start = 0)
+  assert_true (contract.span.filename = "transition.pas" && contract.span.col_start = 0)
     "source filename or zero-based source column was not preserved";
-  check (List.length contract.declarations = 2) "declaration count changed";
+  assert_true (List.length contract.declarations = 2) "declaration count changed";
   let entry = List.hd contract.entries in
-  check (entry.name = "transition" && entry.result_type = Cabol_midnight.Checked_input.Unit)
+  assert_true (entry.name = "transition" && entry.result_type = Cabol_midnight.Checked_input.Unit)
     "unit circuit entry changed";
   match entry.effects with
   | [ Require { condition = Not (Equal _); _ }; Write_public _; Return_unit _ ] -> ()
   | _ -> fail "source effects did not retain require/write/unit-return order"
+
+let test_nested_expression_columns_and_truncated_initializer () =
+  let nested =
+    replace_once source "require(accepting <> proposed)"
+      "require(((accepting <> proposed)))"
+  in
+  let checked = check_source nested in
+  let entry = List.hd (Cabol_midnight.Checked_input.contract checked).entries in
+  (match entry.effects with
+   | Require { condition = Not (Equal (_, _, span), _); _ } :: _ ->
+       assert_true (span.col_start = 10)
+         "nested parentheses shifted the Boolean expression's source column"
+   | _ -> fail "nested Boolean expression changed shape");
+  let truncated = replace_once source "accepting: Boolean := False"
+      "accepting: Boolean := " in
+  assert_true (invalid_source truncated)
+    "truncated initializer did not produce a syntax rejection"
 
 let test_renamed_boolean_operators () =
   let renamed =
@@ -79,10 +96,10 @@ let test_renamed_boolean_operators () =
   in
   let checked = check_source renamed in
   let contract = Cabol_midnight.Checked_input.contract checked in
-  check ((List.hd contract.entries).name = "toggle") "renamed entry was not retained";
+  assert_true ((List.hd contract.entries).name = "toggle") "renamed entry was not retained";
   match (List.hd contract.entries).effects with
   | Require { condition = Or (Not (Reference (not_id, _), _), And (_, _, _), _); _ } :: _ ->
-      check (not_id.frontend = "pascard") "typed reference lost declaration identity"
+      assert_true (not_id.frontend = "pascard") "typed reference lost declaration identity"
   | _ -> fail "PasCard Boolean precedence or declaration references changed"
 
 let test_rejections () =
@@ -103,12 +120,12 @@ let test_rejections () =
       replace_once source "  return unit" "  MidnightV1.write(accepting, proposed);\n  return unit";
   ] in
   List.iter (fun (label, text) ->
-    check (invalid_source text) (label ^ " was accepted")) cases
+    assert_true (invalid_source text) (label ^ " was accepted")) cases
 
 let test_comments_and_trailing_tokens () =
   let commented = "// frontend comment\n" ^ source in
   ignore (check_source commented);
-  check (invalid_source (source ^ " trailing"))
+  assert_true (invalid_source (source ^ " trailing"))
     "trailing source tokens were silently ignored"
 
 let () =
@@ -116,4 +133,5 @@ let () =
   test_renamed_boolean_operators ();
   test_rejections ();
   test_comments_and_trailing_tokens ();
+  test_nested_expression_columns_and_truncated_initializer ();
   print_endline "PasCard Midnight syntax/checker: source, typed Boolean effects and rejection controls passed"

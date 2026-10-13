@@ -11,7 +11,7 @@ let checked_span (span : Midnight_syntax.span) : Cabol_midnight.Checked_input.sp
     col_end = span.end_p.col;
   }
 
-let diagnostic code message span : diagnostic =
+let diagnostic code message span : Cabol_midnight.Checked_input.diagnostic =
   { Cabol_midnight.Checked_input.code; message; span = checked_span span }
 
 let check (program : Midnight_syntax.program) =

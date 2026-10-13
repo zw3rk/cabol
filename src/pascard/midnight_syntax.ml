@@ -96,7 +96,9 @@ let parse ~filename source =
         let last = zero_span last.Ep_lex.span in
         { first with end_p = last.end_p }
       in
-      let join_spans first last = { first with end_p = last.end_p } in
+      let join_spans (first : Ep_syntax.span) (last : Ep_syntax.span) =
+        { first with end_p = last.end_p }
+      in
       let expression_span = function
         | Boolean (_, span) | Integer (_, span) | Reference (_, span)
         | Not (_, span) | And (_, _, span) | Or (_, _, span)
@@ -162,19 +164,21 @@ let parse ~filename source =
         let a = expression_span left and b = expression_span right in
         { a with end_p = b.end_p }
       and set_expr_span span = function
-        | Boolean (value, _) -> Boolean (value, zero_span span)
-        | Integer (value, _) -> Integer (value, zero_span span)
-        | Reference (name, _) -> Reference (name, zero_span span)
-        | Not (value, _) -> Not (value, zero_span span)
-        | And (left, right, _) -> And (left, right, zero_span span)
-        | Or (left, right, _) -> Or (left, right, zero_span span)
-        | Equal (left, right, _) -> Equal (left, right, zero_span span)
-        | Not_equal (left, right, _) -> Not_equal (left, right, zero_span span)
+        | Boolean (value, _) -> Boolean (value, span)
+        | Integer (value, _) -> Integer (value, span)
+        | Reference (name, _) -> Reference (name, span)
+        | Not (value, _) -> Not (value, span)
+        | And (left, right, _) -> And (left, right, span)
+        | Or (left, right, _) -> Or (left, right, span)
+        | Equal (left, right, _) -> Equal (left, right, span)
+        | Not_equal (left, right, _) -> Not_equal (left, right, span)
       in
       let parse_initializer () =
         match (current ()).Ep_lex.kind with
         | Ep_lex.K_assign ->
             ignore (take ());
+            if (current ()).Ep_lex.kind = Ep_lex.K_eof then
+              fail (current ()) "Expected a value after :=";
             let token = take () in
             let value = match token.Ep_lex.kind with
               | Ep_lex.K_ident name when String.lowercase_ascii name = "true" ->
