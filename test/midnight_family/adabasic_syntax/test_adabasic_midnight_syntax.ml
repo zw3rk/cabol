@@ -130,6 +130,10 @@ let has_code code diagnostics =
 
 let test_checked_adapter _ =
   let checked = check_ok approved in
+  (match Cabol_midnight.Product_service.prepare_checked checked with
+   | Ok _ -> ()
+   | Error diagnostics -> assert_failure (String.concat "; "
+       (List.map (fun (d : Cabol_midnight.Checked_input.diagnostic) -> d.message) diagnostics)));
   let contract = Cabol_midnight.Checked_input.contract checked in
   assert_equal "adabasic" contract.frontend;
   assert_equal Cabol_midnight.Checked_input.Midnight_zkir_v1 contract.target;
@@ -143,6 +147,11 @@ let test_wrong_types_and_initializer _ =
   assert_bool "non-Boolean argument type rejected" (has_code "ABAS-MIDNIGHT-TYPE" (check_error wrong_argument_type));
   let wrong_initializer = replace_once ~sub:"INITIAL FALSE" ~by:"INITIAL 0" approved in
   assert_bool "integer initializer rejected" (has_code "ABAS-MIDNIGHT-INITIALIZER" (check_error wrong_initializer));
+  List.iter (fun initial ->
+    let source = replace_once ~sub:"INITIAL FALSE" ~by:("INITIAL " ^ initial) approved in
+    assert_bool ("both initializer operands checked: " ^ initial)
+      (has_code "ABAS-MIDNIGHT-INITIALIZER" (check_error source)))
+    ["FALSE AND MISSING"; "TRUE OR 42"];
   let integer_write = replace_once ~sub:"WRITE Accepting := Proposed" ~by:"WRITE Accepting := 1" approved in
   assert_bool "integer write expression rejected" (has_code "ABAS-MIDNIGHT-EXPRESSION" (check_error integer_write))
 

@@ -54,8 +54,14 @@ module C = Cabol_midnight.Checked_input
          | A.Boolean value -> value
          | A.Parenthesized inner -> constant_bool inner
          | A.Unary (A.Not, inner) -> not (constant_bool inner)
-         | A.Binary (A.And, left, right) -> constant_bool left && constant_bool right
-         | A.Binary (A.Or, left, right) -> constant_bool left || constant_bool right
+         | A.Binary (A.And, left, right) ->
+             let left = constant_bool left in
+             let right = constant_bool right in
+             left && right
+         | A.Binary (A.Or, left, right) ->
+             let left = constant_bool left in
+             let right = constant_bool right in
+             left || right
          | A.Binary (A.Equal, left, right) -> constant_bool left = constant_bool right
          | A.Binary (A.Not_equal, left, right) -> constant_bool left <> constant_bool right
          | _ -> fail filename expr.span "ABAS-MIDNIGHT-INITIALIZER"
