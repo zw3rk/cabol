@@ -64,7 +64,7 @@ let test_reference_and_spans () =
   assert_true (entry.name = "transition" && entry.result_type = Cabol_midnight.Checked_input.Unit)
     "unit circuit entry changed";
   match entry.effects with
-  | [ Require { condition = Not (Equal (_, _), _); _ }; Write_public _; Return_unit _ ] -> ()
+  | [ Require { condition = Not (Equal (_, _, _), _); _ }; Write_public _; Return_unit _ ] -> ()
   | _ -> fail "source effects did not retain require/write/unit-return order"
 
 let test_nested_expression_columns_and_truncated_initializer () =
