@@ -20,6 +20,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cost.contexts import named_context, render_arg  # noqa: E402
 from cost.evaluate import (  # noqa: E402
+    artifact_paths,
+    artifacts_were_written,
+    clear_artifacts,
     compile_argv,
     evaluate_arg,
     file_sha256,
@@ -205,6 +208,8 @@ def measure_case(
         compiler = (bindir / case.compiler).resolve()
     elif binary is not None:
         compiler = binary.resolve()
+    expected = artifact_paths(output, case.profile)
+    clear_artifacts(expected)
     try:
         code, err = run_compile(argv, cwd=root)
     except FileNotFoundError as exc:
@@ -220,7 +225,7 @@ def measure_case(
                 returncode=None,
             )
         ]
-    if code != 0 or not output.is_file():
+    if code != 0 or not artifacts_were_written(expected):
         return [
             _error_row(
                 case,

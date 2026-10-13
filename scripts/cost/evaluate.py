@@ -81,6 +81,28 @@ def compile_argv(
     return [program, "compile", str(source), "-o", str(output), *extra]
 
 
+def artifact_paths(output: Path, profile: Optional[str]) -> list[Path]:
+    """UPLC output, plus the CardaLog profile sidecars written beside it."""
+    paths = [output]
+    if profile == "cardalog-source":
+        side = output.parent
+        stem = output.name
+        for suffix in (".compact", ".map", ".fp", ".bp"):
+            paths.append(side / f"{stem}{suffix}")
+    return paths
+
+
+def clear_artifacts(paths: Sequence[Path]) -> None:
+    """Remove a previous compile's files so a silent compiler cannot reuse them."""
+    for path in paths:
+        if path.is_symlink() or path.is_file():
+            path.unlink()
+
+
+def artifacts_were_written(paths: Sequence[Path]) -> bool:
+    return all(path.is_file() and path.stat().st_size > 0 for path in paths)
+
+
 def run_compile(
     argv: Sequence[str],
     *,

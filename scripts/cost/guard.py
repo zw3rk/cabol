@@ -33,6 +33,9 @@ from cost.contexts import (  # noqa: E402
     PURPOSES,
 )
 from cost.evaluate import (  # noqa: E402
+    artifact_paths,
+    artifacts_were_written,
+    clear_artifacts,
     compile_argv,
     evaluate_arg,
     file_sha256,
@@ -111,12 +114,14 @@ def compile_one(
         compiler = (bindir / case.compiler).resolve()
     else:
         compiler = Path(case.compiler)
+    expected = artifact_paths(output, case.profile)
+    clear_artifacts(expected)
     try:
         code, err = run_compile(argv, cwd=root)
     except FileNotFoundError as exc:
         return None, f"compiler not found: {exc.filename}", argv, compiler
-    if code != 0 or not output.is_file():
-        return None, err, argv, compiler
+    if code != 0 or not artifacts_were_written(expected):
+        return None, err or "compiler exited 0 without writing the output", argv, compiler
     return output, "", argv, compiler
 
 
