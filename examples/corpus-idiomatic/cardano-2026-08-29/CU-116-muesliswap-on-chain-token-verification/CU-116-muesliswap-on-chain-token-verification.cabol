@@ -133,6 +133,7 @@
       * only) at the corners above; total (reject) on the
       * dropped spending subject.
       *
+       SCRIPT-PURPOSE. MINTING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -188,7 +189,7 @@
       * binds the policy's own currency symbol as
       * CURRENT-POLICY-ID — the source's pid (19) and the
       * payment credential of its own address (18, util.py:9-11).
-          02 MINTING-INFO      USAGE DATA TAG 0.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
              03 POLICY-SYMBOL  USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.

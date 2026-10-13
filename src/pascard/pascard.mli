@@ -149,54 +149,6 @@ module Ast : sig
         col_start : int;
         col_end : int;
       }
-    | Cardano_signed_by_datum_ref of {
-        record : string;
-        field : string;
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-      }
-        (** QR route-landing: locked-surface signer leg reading [field] of a
-            module-imported datum record ([uses] clause + [as] downcast). No
-            in-file record, no positional index — parses, and lowering
-            refuses it fail-closed. *)
-    | Cardano_validity_datum_ref of {
-        record : string;
-        field : string;
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-      }
-        (** QR route-landing validity twin of
-            [Cardano_signed_by_datum_ref]. *)
-    | Cardano_signed_by_param of {
-        name : string;
-            (** A PAS-26 script parameter declared on the locked params
-                line ([PaymentKeyHash]); the required signer is the
-                parameter's sidecar value, substituted into the applied
-                instance at compile time. *)
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-      }
-        (** PAS-26 (residual-closure 2026-10-05): locked-surface signer leg
-            whose operand is a declared script parameter; lowers to the
-            param-bound residual ([unBData] on the leading binder, then the
-            signer walk). *)
-    | Cardano_validity_param of {
-        name : string;
-            (** A PAS-26 script parameter declared on the locked params
-                line ([Integer]); the validity lower bound is the
-                parameter's sidecar value. *)
-        filename : string;
-        line : int;
-        col_start : int;
-        col_end : int;
-      }
-        (** PAS-26 validity twin of [Cardano_signed_by_param]. *)
     | Cardano_signed_by_redeemer
         (** The required signer is the bound redeemer
             ([redeemer <name>: bytes]), decoded at run time, instead of a
@@ -307,24 +259,6 @@ module Ast : sig
     fields : (string * string) list;
   }
 
-  (** One PAS-26 script parameter declared on the locked params line
-      ([params ctx: <Module>.ScriptContext; fee: PaymentKeyHash;]). A
-      declared parameter is a LEADING binder (SUB-PARAM-1): its value never
-      appears in source text — it arrives at compile time from the
-      deployment sidecar ([Backend_config.script_params]); the applied
-      instance is the only deployable artifact. *)
-  type script_param_decl = {
-    prm_name : string;
-        (** The declared binder name; also the sidecar entry name. *)
-    prm_typ : string;
-        (** As written; resolves case-insensitively to [PaymentKeyHash]
-            (bytes), [Integer] (int), or [Data] (raw Plutus Data). *)
-    prm_filename : string;
-    prm_line : int;
-    prm_col_start : int;
-    prm_col_end : int;
-  }
-
   type type_decl =
     | Enum of { name : string; tags : string list }
     | Variant of { name : string; tags : string list }
@@ -364,11 +298,6 @@ module Ast : sig
     script_argument : script_argument option;
     schema : schema_decl option;
     types : type_decl list;
-    script_params : script_param_decl list;
-        (** PAS-26 script parameters declared after the locked context
-            binding, in declaration order. Lowered as the CPS program's
-            LEADING binders (declaration order, [ctx] last); values come
-            only from the deployment sidecar at compile time. *)
     functions : fun_decl list;
   }
 end
@@ -417,21 +346,6 @@ module Lower : sig
             ([Constr 0 [B beneficiary; I deadline]]) at run time, so one
             compiled artifact serves every agreement. Datum-bound legs
             compose with each other only. *)
-    | Param_bound of {
-        signer : string option;
-            (** [Some fee] — a PaymentKeyHash script parameter: the required
-                signer is the parameter's sidecar value ([unBData] on the
-                leading binder). *)
-        validity : string option;
-            (** [Some deadline] — an Integer script parameter: the validity
-                lower bound is the parameter's sidecar value ([unIData]). *)
-      }
-        (** PAS-26 (residual-closure 2026-10-05): the vesting operands are
-            compile-time script parameters (SUB-PARAM-1) — the deployment
-            sidecar supplies their values, the compiler substitutes the
-            LEADING binders (declaration order, [ctx] last) and emits the
-            applied instance, whose hash is the deployment hash. Parameter
-            legs compose with each other only. *)
     | Script_record of {
         purpose : Cabol_kernel.Script_context.purpose;
         target : Ast.target_version;
@@ -791,13 +705,14 @@ val compile_program_with_source_located :
 (** Parse source then compile through the singular Menhir v2 product route.
 
     [params_sidecar] (PAS-26 / SUB-PARAM-1) is the deployment sidecar as
-    [(path, text)]: the values are bound against the program's declared
-    parameter list and ride [Backend_config.script_params] into the R4-P0
-    seam, which emits the applied instance — the only deployable artifact.
-    With no sidecar a program that declares parameters compiles as the
-    curried audit form and the outcome carries the [PASC-PARAM-AUDIT]
-    warning. Sidecar diagnostics ([BE-PARAM-*]) are located in the sidecar
-    file. *)
+    [(path, text)]: the values are bound against the script parameters the
+    program declares on its params line (locked surface) and ride
+    [Backend_config.script_params] into the R4-P0 seam, which emits the
+    applied instance — the only deployable artifact. With no sidecar a
+    program that declares parameters compiles as the curried audit form and
+    the outcome carries the [BE-PARAM-AUDIT] warning. A sidecar entry for a
+    program that declares no parameters is a [BE-PARAM-ARITY] refusal.
+    Sidecar diagnostics ([BE-PARAM-*]) are located in the sidecar file. *)
 val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->

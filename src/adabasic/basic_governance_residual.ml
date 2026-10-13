@@ -1106,11 +1106,11 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
 let try_compile ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
   match (validator.Core.purpose, validator.Core.context) with
-  | ((Core.Certifying | Core.Voting | Core.Proposing), Some _) -> (
+  | (Some (Core.Certifying | Core.Voting | Core.Proposing), Some _) -> (
       let family, family_name, leg_names =
         match validator.Core.purpose with
-        | Core.Certifying -> (`Certifying, "CERTIFYING", "CERT_*")
-        | Core.Voting -> (`Voting, "VOTING", "VOTER_*")
+        | Some Core.Certifying -> (`Certifying, "CERTIFYING", "CERT_*")
+        | Some Core.Voting -> (`Voting, "VOTING", "VOTER_*")
         | _ -> (`Proposing, "PROPOSING", "PROPOSAL_*")
       in
       (* FUNCTION-mediated operands resolve after the shared unfold. *)

@@ -117,6 +117,14 @@ module I = Array_ir
 module C = Cabol_cps.Cps_ast
 module H = Cabol_cps.Transform_v3_helpers
 module Ctx = Cabol_cps.Transform_context
+
+(* The substrate lookups find the transaction through the CABOL transform
+   context. Karda binds the transaction itself, under the default name, so
+   the context only has to say that a script context exists. The default
+   context means "no purpose, no context" since the explicit-purpose change,
+   and every ledger read through it is refused. *)
+let ledger_context =
+  { Ctx.empty_context with script_purpose = Cabol_common.Ast.Any_purpose }
 module P = Cabol_common.Plutus_v3
 module Arts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
@@ -1393,7 +1401,7 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
               (* Hex-party outputs keep the substrate lookup lowering (the
                   exact residual shape WO-VK shipped; PubKey-tag match). *)
               amount
-                (H.value_paid_to_pubkey_lookup Ctx.empty_context
+                (H.value_paid_to_pubkey_lookup ledger_context
                    ~pkh_data_term:match_party.payload_ref
                    ~policy_data_term:policy_ref
                    ~name_data_term:(C.TVar name))
@@ -1430,7 +1438,7 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
       with_data tn (fun name ->
         policy_ref_of cs (fun policy_ref ->
           amount
-            (H.mint_asset_value_lookup Ctx.empty_context
+            (H.mint_asset_value_lookup ledger_context
                ~policy_data_term:policy_ref ~name_data_term:(C.TVar name))))
   | T.View_count_at (side, party) ->
       party_matcher party (fun match_party ->

@@ -210,6 +210,7 @@
       * strictly stronger. Non-spending purposes reject at the
       * TAG 1 boundary (LD-C3).
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -294,7 +295,7 @@
       * (unstableMakeIsData order, 262-267, 431-444).
           02 REDEEMER          USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

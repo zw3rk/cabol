@@ -1682,7 +1682,6 @@ let wirth_of_string (src : string) : (Ast.program, E.t) result =
                             redeemer = None;
                             schema = None;
                             types = [];
-                            script_params = [];
                             functions = [];
                           })))
       | _ -> fail ~line:first.line ~text:first.text "Wirth: expected 'program <Name>;'")
@@ -1730,7 +1729,6 @@ let line_oriented_of_string (src : string) : (Ast.program, E.t) result =
                                 redeemer;
                                 schema;
                                 types;
-                                script_params = [];
                                 functions = !functions_ref;
                               }))))
       | _ ->

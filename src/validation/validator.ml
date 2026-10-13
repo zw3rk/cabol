@@ -577,6 +577,179 @@ let validate_linkage collector program =
              argument; nest TxInfo, Redeemer, and ScriptInfo as its 05s. Extra \
              01s are only SELECT REFERENCE-INPUT records."
 
+(** EP-CABOL M1: explicit script purpose (Cardano only; Midnight owns
+    the paragraph via TARGET009). The script-info group is the third
+    child of the single LINKAGE context record, FILLERs counted — the
+    same positional reading as [Linkage_role.of_records]. *)
+let validate_purpose collector program =
+  match program.environment.node.compiler_target with
+  | MidnightZkirV1 -> ()
+  | CardanoUplcV3 ->
+      let id = program.identification.node in
+      let data = program.data.node in
+      let proc = program.procedure.node in
+      let module Purpose = Cabol_common.Purpose in
+      let skip =
+        List.filter_map
+          (function
+            | SelectReferenceInput (n, _, _) -> Some (String.uppercase_ascii n)
+            | _ -> None)
+          program.environment.node.reference_inputs
+      in
+      let is_context_record (name, _, _) =
+        not (List.mem (String.uppercase_ascii name) skip)
+      in
+      let context_records = List.filter is_context_record data.linkage_records in
+      let has_context =
+        context_records <> [] || proc.procedure_using <> None
+      in
+      (* PURP001: a context without a paragraph. *)
+      (match id.script_purpose with
+       | No_context when has_context ->
+           let loc =
+             match context_records with
+             | (_, loc, _) :: _ -> loc
+             | [] -> program.procedure.loc
+           in
+           ErrorCollector.add_error collector loc "PURP001"
+             "This program declares a LINKAGE context (or PROCEDURE DIVISION \
+              USING) but no SCRIPT-PURPOSE paragraph. Write the paragraph: \
+              SCRIPT-PURPOSE. SPENDING. (or MINTING, REWARDING, CERTIFYING, \
+              VOTING, PROPOSING) for a named purpose, or SCRIPT-PURPOSE. ANY. \
+              to bind the script info raw."
+       | _ -> ());
+      (* PURP004: USING must name the LINKAGE 01 record. *)
+      (match proc.procedure_using with
+       | None -> ()
+       | Some name ->
+           let names =
+             List.map
+               (fun (n, _, _) -> String.uppercase_ascii n)
+               data.linkage_records
+           in
+           if not (List.mem (String.uppercase_ascii name) names) then
+             ErrorCollector.add_error collector program.procedure.loc "PURP004"
+               (Printf.sprintf
+                  "PROCEDURE DIVISION USING %s names no LINKAGE SECTION 01 \
+                   record%s."
+                  name
+                  (match data.linkage_records with
+                   | [] -> " (there is no LINKAGE SECTION)"
+                   | records ->
+                       Printf.sprintf " (LINKAGE declares: %s)"
+                         (String.concat ", "
+                            (List.map (fun (n, _, _) -> n) records)))));
+      (* PURP002/PURP003: the tag on the script-info group. *)
+      let script_info_desc =
+        match context_records with
+        | [ (_, _, entries) ] ->
+            let groups =
+              List.filter_map
+                (fun (entry : data_entry node) ->
+                  match entry.node with
+                  | DataDescription desc -> Some desc
+                  | ConditionName _ -> None)
+                entries
+            in
+            List.nth_opt groups 2
+        | _ -> None
+      in
+      (match script_info_desc with
+       | None -> ()
+       | Some si_desc -> (
+           match si_desc.tag with
+           | None -> ()
+           | Some (TagNumber n, tag_loc) ->
+               let want =
+                 match Purpose.purpose_of_tag n with
+                 | Some purpose ->
+                     Printf.sprintf "TAG %s" (Purpose.word purpose)
+                 | None ->
+                     "a purpose word (TAG SPENDING, TAG MINTING, TAG \
+                      REWARDING, TAG CERTIFYING, TAG VOTING or TAG PROPOSING)"
+               in
+               ErrorCollector.add_error collector tag_loc "PURP002"
+                 (Printf.sprintf
+                    "The tag on the script-info group %s must be a purpose \
+                     word, not TAG %d: write %s."
+                    si_desc.name n want)
+           | Some (TagPurpose purpose, tag_loc) ->
+               (* PURP006: the children state the exact arity. A
+                  tagged group that declares children must declare one
+                  per field of its purpose (FILLER holds the place of
+                  a field the program does not read). *)
+               let needed =
+                 match purpose with
+                 | Spending | Certifying | Proposing -> 2
+                 | Minting | Rewarding | Voting -> 1
+               in
+               let declared_children =
+                 List.length
+                   (List.filter
+                      (fun (entry : data_entry node) ->
+                        match entry.node with
+                        | DataDescription _ -> true
+                        | ConditionName _ -> false)
+                      si_desc.subordinates)
+               in
+               if declared_children > 0 && declared_children <> needed then
+                 ErrorCollector.add_error collector tag_loc "PURP006"
+                   (Printf.sprintf
+                      "The script-info group %s (TAG %s) declares %d \
+                       child item(s), but a %s script info has %d fields. \
+                       The children state the exact arity, one item per \
+                       field in order: write FILLER USAGE DATA. for a \
+                       field the program does not read."
+                      si_desc.name (Purpose.word purpose) declared_children
+                      (String.lowercase_ascii (Purpose.word purpose))
+                      needed);
+               (match id.script_purpose with
+               | Named declared when declared = purpose -> ()
+               | Named declared ->
+                   ErrorCollector.add_error collector tag_loc "PURP003"
+                     (Printf.sprintf
+                        "SCRIPT-PURPOSE. %s. disagrees with %s on the \
+                         script-info group %s: the tag word must match the \
+                         paragraph."
+                        (Purpose.word declared) ("TAG " ^ Purpose.word purpose)
+                        si_desc.name)
+               | Any_purpose ->
+                   ErrorCollector.add_error collector tag_loc "PURP003"
+                     (Printf.sprintf
+                        "SCRIPT-PURPOSE. ANY. disagrees with %s on the \
+                         script-info group %s: an ANY program binds the \
+                         script-info item raw, so remove the purpose word."
+                        ("TAG " ^ Purpose.word purpose) si_desc.name)
+               | No_context -> ())));
+      (* PURP005: a purpose word anywhere but the script-info group. *)
+      let is_script_info desc =
+        match script_info_desc with
+        | Some si -> si == desc
+        | None -> false
+      in
+      let rec check_entries entries =
+        List.iter
+          (fun (entry : data_entry node) ->
+            match entry.node with
+            | ConditionName _ -> ()
+            | DataDescription desc ->
+                (match desc.tag with
+                 | Some (TagPurpose purpose, tag_loc)
+                   when not (is_script_info desc) ->
+                     ErrorCollector.add_error collector tag_loc "PURP005"
+                       (Printf.sprintf
+                          "%s is only allowed on the script-info group \
+                           (the third child of the LINKAGE context record); \
+                           every other tag stays a number."
+                          ("TAG " ^ Purpose.word purpose))
+                 | _ -> ());
+                check_entries desc.subordinates)
+          entries
+      in
+      List.iter
+        (fun (_, _, entries) -> check_entries entries)
+        data.linkage_records
+
 (** Main validation function *)
 let validate_program program =
   let collector = ErrorCollector.create () in
@@ -596,6 +769,7 @@ let validate_program program =
   let data_div = program.data.node in
   iter_data_division_entries data_div (validate_data_entry collector);
   validate_linkage collector program;
+  validate_purpose collector program;
   
   (* Validate procedure division *)
   validate_procedure collector program.procedure;

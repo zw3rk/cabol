@@ -193,6 +193,7 @@
       * weaker nor stronger than the source. Total (reject)
       * while WS-OWN-HASH is unresolved.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -332,7 +333,7 @@
       *    redeemer index against this reference — recorded gap
       *    (banner); the reference is carried as the boundary
       *    shape.
-          02 SPENDING-INFO     USAGE DATA TAG 1.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.

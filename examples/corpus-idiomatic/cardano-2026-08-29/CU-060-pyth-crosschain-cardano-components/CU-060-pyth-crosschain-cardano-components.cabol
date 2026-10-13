@@ -160,6 +160,7 @@
       * baseline 2026-09-22); per the work order this lane ran no
       * builds, parsers, or compilers — the controller verifies.
       *
+       SCRIPT-PURPOSE. REWARDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -226,7 +227,7 @@
       * to its Script arm (Constr 1), so the arm is pinned here: a
       * payment-key withdrawal rejects at this decode, as the
       * source's expect does (banner).
-          02 REWARDING-INFO    USAGE DATA TAG 2.
+          02 REWARDING-INFO    USAGE DATA TAG REWARDING.
              03 REWARDED-CRED  USAGE DATA TAG 1.
                 04 WITHDRAW-HASH
                    PIC X(28) USAGE BYTE-STRING.

@@ -644,36 +644,31 @@ let test_bare_projection_condition_located _ =
     (source [ "Ctx.ValidityEnd" ])
 
 let test_unknown_context_field_located _ =
-  (* The locked-surface ValidityStart spelling is NOT unlocked by this lane:
-     the lower-bound fences keep their TRANSACTION_* spellings and the
-     unknown-field rejection stands (additive-only). *)
-  assert_diagnostic ~label:"validitystart stays unknown"
+  (* EP-ADABASIC M2 flips the first half on purpose: the lane unlocks
+     Ctx.ValidityStart (WO-EP-ADABASIC M2), so the spelling checks. A
+     genuinely unknown field keeps the located E2218 refusal. *)
+  (match
+     Check.check_source ~filename:"ve_validity.abas"
+       (source [ "Ctx.ValidityStart <= Close" ])
+   with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("validitystart now checks: " ^ Syntax.error_to_string error));
+  assert_diagnostic ~label:"unknown stays unknown"
     ~code:"ABAS-E2218" ~line:11 ~col:17
-    ~message_part:"ValidityStart"
-    (source [ "Ctx.ValidityStart <= Close" ])
+    ~message_part:"NoSuchField"
+    (source [ "Ctx.NoSuchField <= Close" ])
 
 let test_lowering_refusal_located _ =
-  (* An owned body whose fence bound is not a datum field or literal (here
-     the projection itself) is refused by the lane route with its own
-     located code inside the ABAS-LOWER envelope. *)
-  let outcome =
-    Canonical.compile_source ~filename:"ve_validity.abas"
-      (source [ "Ctx.ValidityEnd <= Ctx.ValidityEnd" ])
-  in
-  match outcome.Compile.artifacts with
-  | Some _ ->
-      assert_failure "lowering refusal: expected a compile refusal"
-  | None -> (
-      match outcome.diagnostics with
-      | [] -> assert_failure "lowering refusal: expected a diagnostic"
-      | d :: _ ->
-          assert_equal ~msg:"lowering refusal: envelope code" "ABAS-LOWER"
-            d.Diagnostic.code;
-          assert_bool "lowering refusal: inner VE-CORE code in message"
-            (contains ~needle:"ABAS-VE-CORE" d.Diagnostic.message);
-          match d.Diagnostic.primary with
-          | None -> assert_failure "lowering refusal: expected location"
-          | Some loc -> assert_equal ~msg:"lowering refusal: line" 11 loc.line_start)
+  (* EP-ADABASIC M2 flips this pin on purpose (LD-A2): a bare
+     Ctx.ValidityEnd in the fence bound has no lowering, so the
+     checker refuses it at its span (the bound projection) — the
+     VE-CORE lowering refusal no longer runs for this shape. *)
+  assert_diagnostic ~label:"bare bound end refused at check"
+    ~code:"ABAS-E2401" ~line:11 ~col:32
+    ~message_part:"Ctx.ValidityEnd"
+    (source [ "Ctx.ValidityEnd <= Ctx.ValidityEnd" ])
 
 (* ------------------------------------------------------------------ *)
 

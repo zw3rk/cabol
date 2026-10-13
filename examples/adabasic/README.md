@@ -7,7 +7,7 @@ policy the validator does not enforce.
 
 | Example | Body-owned policy |
 |---------|-------------------|
-| `always_accept.abas` | Spending-gated `ACCEPT` |
+| `always_accept.abas` | Purpose-free `ACCEPT` (R1: accepts in any role) |
 | `shared_signer.abas` | `REQUIRE SIGNER_PRESENT` then `ACCEPT` |
 | `shared_valid_from.abas` | `REQUIRE VALIDITY_STARTS_AT_OR_AFTER` then `ACCEPT` |
 

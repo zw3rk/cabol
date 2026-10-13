@@ -10,6 +10,7 @@
   plutus_v3
   ledger_v3
   linkage_role
+  purpose
   cip57
   cip171
   sha256

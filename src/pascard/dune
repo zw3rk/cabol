@@ -28,6 +28,19 @@
   parse_diag
   subrange_typing
   parse_checked
+  ep_syntax
+  ep_routine
+  ep_lex
+  ep_parse
+  ep_units
+  ep_units_text
+  ep_check
+  ep_decode
+  ep_lower
+  ep_compile
+  ep_prim
+  ep_schema
+  ep_types
   product_compile
   pretty
   host_eval
@@ -55,6 +68,19 @@
   parse_diag
   subrange_typing
   parse_checked
+  ep_syntax
+  ep_routine
+  ep_lex
+  ep_parse
+  ep_units
+  ep_units_text
+  ep_check
+  ep_decode
+  ep_lower
+  ep_compile
+  ep_prim
+  ep_schema
+  ep_types
   product_compile
   route_capability
   value_predicates
@@ -82,6 +108,23 @@
      (bash
       "case '%{input-file}' in *.ml) printf '%s\\n' '[@@@warning \"-32-37\"]'; printf '%s\\n' 'module Script_record_core = struct'; cat '%{dep:script_record.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' '[@@@warning \"+32+37\"]'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
     product_compile))))
+;; EP-PASCARD fix-up P-3: the embedded unit text is generated from
+;; src/pascard/lib/*.pasunit (the files stay the single source).
+(rule
+ (targets ep_units_text.ml)
+ (deps lib/PlutusV3.pasunit lib/VestingDatumV1.pasunit)
+ (action
+  (with-stdout-to
+   ep_units_text.ml
+   (progn
+    (echo "(* Generated from src/pascard/lib/*.pasunit by src/pascard/dune. *)\n")
+    (echo "let plutus_v3 = {pasunit|")
+    (cat lib/PlutusV3.pasunit)
+    (echo "|pasunit}\n")
+    (echo "let vesting_datum_v1 = {pasunit|")
+    (cat lib/VestingDatumV1.pasunit)
+    (echo "|pasunit}\n")))))
+
 (executable
  (public_name pascard)
  (name pascard_main)

@@ -174,6 +174,7 @@
       * invented. No ACCEPT path exists by policy (the CU-104
       * shape).
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -243,7 +244,7 @@
       *   (opshin CONSTR_IDs 287-323)
           05 REDEEMER          USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe PoolState]
-          05 SPENDING-INFO     USAGE DATA TAG 1.
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
              10 SPENDING-REF   USAGE DATA TAG 0.
                 15 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 15 TX-INDEX    USAGE INTEGER.

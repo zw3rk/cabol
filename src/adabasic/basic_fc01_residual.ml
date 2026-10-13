@@ -239,7 +239,7 @@ let exact_envelope (contract : Core.contract) =
     let* list_type_name, max_signatories = exact_type_declaration contract in
     match contract.Core.validators with
     | [validator] when String.equal (key validator.Core.name) "claim" ->
-        if validator.Core.purpose <> Core.Spending then
+        if validator.Core.purpose <> Some Core.Spending then
           error_at validator.Core.span unsupported_validator
             "FC01 Claim validator must have SPENDING purpose"
         else Ok (list_type_name, max_signatories, validator)
@@ -463,7 +463,10 @@ let policy_identity plan =
     (Digest.string
        (String.concat "|"
           [ "a4h-fc01-live"; plan.filename; plan.source; plan.contract.Core.name;
-            plan.validator.Core.name; Core.purpose_name plan.validator.Core.purpose;
+            plan.validator.Core.name;
+            (match plan.validator.Core.purpose with
+            | Some purpose -> Core.purpose_name purpose
+            | None -> "NONE");
             plan.list_type_name;
             "max-signatories=" ^ string_of_int plan.max_signatories;
             "decoder=" ^ span_key plan.sites.decoder;

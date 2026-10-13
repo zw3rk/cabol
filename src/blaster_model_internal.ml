@@ -157,9 +157,18 @@ let show_script_purpose = function
   | Voting -> "VOTING"
   | Proposing -> "PROPOSING"
 
+let named_contract_purpose program =
+  match program.identification.node.script_purpose with
+  | Named purpose -> purpose
+  | No_context | Any_purpose ->
+      failwith
+        "Blaster models named script purposes only; this program declares no \
+         purpose (R1) or ANY (R2)"
+
 let theorem_effective_purpose program theorem =
-  Option.value theorem.node.theorem_purpose
-    ~default:program.identification.node.script_purpose
+  match theorem.node.theorem_purpose with
+  | Some purpose -> purpose
+  | None -> named_contract_purpose program
 
 let current_policy_id_operand = function
   | OpIdentifier id ->
@@ -200,7 +209,7 @@ let with_source_location loc message =
   Printf.sprintf "%s (at %s)" message (show_source_location loc)
 
 let validate_theorem_purposes program =
-  let contract_purpose = program.identification.node.script_purpose in
+  let contract_purpose = named_contract_purpose program in
   program.verification.node.blaster_theorems
   |> List.iter (fun theorem ->
        match theorem.node.theorem_purpose with
@@ -1271,7 +1280,7 @@ let predicate_required_purpose = function
       None
 
 let validate_theorem_predicate_purposes program =
-  let contract_purpose = program.identification.node.script_purpose in
+  let contract_purpose = named_contract_purpose program in
   let check_predicate theorem pred =
     let theorem_purpose =
       Option.value theorem.node.theorem_purpose ~default:contract_purpose

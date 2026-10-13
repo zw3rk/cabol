@@ -122,6 +122,7 @@
       * the source conditionally accepts compliant reclaims;
       * non-spending purposes reject where the source fails.
       *
+       SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -172,7 +173,7 @@
       * Action = Constr 0 DONATE | Constr 1 WITHDRAW | Constr 2 RECLAIM
           05 REDEEMER          USAGE DATA.
       * SpendingScript = Constr 1 [TxOutRef, Maybe CrowdfundDatum]
-          05 SPENDING-INFO     USAGE DATA TAG 1.
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
              10 SPENDING-REF   USAGE DATA TAG 0.
                 15 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 15 TX-INDEX    USAGE INTEGER.
