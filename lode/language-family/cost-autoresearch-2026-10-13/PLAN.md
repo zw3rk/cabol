@@ -105,9 +105,15 @@ the compilers print applied Data constants in lower case, and
   an automatic mutation of every field of an accepting context.
 - The baseline compiler and the changed compiler must give the same matrix.
   A flip in either direction fails the experiment.
-- Negative control: the guard must flag the deleted PasCard route (compiler
-  at `287036620`, source `locked_declared_record` in
-  `test/pascard/test_qr_locked_route.ml` at that commit).
+- Negative control: on identical source bytes and identical guard inputs,
+  compare the baseline compiler with a deliberately faulty compiler that
+  drops checks; the guard must report the resulting verdict flips and exit
+  nonzero. The deleted PasCard route (compiler at `287036620`) and its
+  historical declared-record source (`locked_declared_record` in
+  `test/pascard/test_qr_locked_route.ml` at that commit) remain historical
+  strictness evidence; a cross-source pair must be refused, and the old
+  binary on the current locked source is not a negative control, because it
+  emits identical UPLC. (Wording from the harness review of 2026-10-13.)
 - One shared context library replaces about 20 private copies in the tests;
   `test/pascard/ep_test_context.ml` is the richest one today.
 - The behaviour suites still run for each accepted batch.
