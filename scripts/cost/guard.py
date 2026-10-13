@@ -37,6 +37,7 @@ from cost.evaluate import (  # noqa: E402
     artifacts_were_written,
     clear_artifacts,
     compile_argv,
+    resolve_compiler,
     evaluate_arg,
     file_sha256,
     params_argv,
@@ -98,22 +99,27 @@ def compile_one(
     root: Path,
 ) -> tuple[Path | None, str, list[str], Path]:
     output = work / f"{case.id}.uplc"
-    binary = Path(case.binary) if case.binary else None
+    binary = Path(case.binary).resolve() if case.binary else None
+    try:
+        if binary is not None:
+            compiler = binary
+            if not compiler.is_file():
+                missing = FileNotFoundError(case.compiler)
+                missing.filename = case.compiler
+                raise missing
+        else:
+            compiler = resolve_compiler(case.compiler, bindir)
+    except FileNotFoundError as exc:
+        return None, f"compiler not found: {exc.filename or case.compiler}", [], Path(case.compiler)
     argv = compile_argv(
         case.compiler,
         root / case.source,
         output,
         bindir=bindir,
-        binary=binary,
+        binary=compiler,
         extra=(*case.compile_args, *params_argv(case.params_json, work, case.id)),
         profile=case.profile,
     )
-    if binary is not None:
-        compiler = binary.resolve()
-    elif bindir is not None:
-        compiler = (bindir / case.compiler).resolve()
-    else:
-        compiler = Path(case.compiler)
     expected = artifact_paths(output, case.profile)
     clear_artifacts(expected)
     try:
@@ -175,7 +181,9 @@ def build_matrix(
         return matrix
     if uplc is None:
         matrix["status"] = "error"
-        matrix["error"] = "compile"
+        matrix["error"] = (
+            "missing_tool" if compile_error.startswith("compiler not found:") else "compile"
+        )
         matrix["returncode"] = None
         matrix["diagnostic"] = compile_error or "compiler produced no output"
         matrix["note"] = matrix["diagnostic"]

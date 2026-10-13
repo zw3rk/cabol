@@ -10,6 +10,7 @@ not a rejection, and two errors do not compare equal.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Optional, Sequence
@@ -24,10 +25,33 @@ _UNIT_TERM = "(con unit ())"
 _PROGRAM_RE = re.compile(r"\(program\s+(\d+\.\d+\.\d+)\s+(.*)\)\s*$")
 
 
+def _missing_compiler(name: str) -> FileNotFoundError:
+    exc = FileNotFoundError(name)
+    exc.filename = name
+    return exc
+
+
+def resolve_compiler(name: str, bindir: Optional[Path]) -> Path:
+    """Absolute path of the compiler that will run.
+
+    ``bindir`` selects that directory. Otherwise the name is looked up
+    on PATH. A same-named file in the working directory is not chosen
+    unless PATH selects it.
+    """
+    if bindir is not None:
+        path = (bindir / name).resolve()
+    else:
+        found = shutil.which(name)
+        if found is None:
+            raise _missing_compiler(name)
+        path = Path(found).resolve()
+    if not path.is_file():
+        raise _missing_compiler(name)
+    return path
+
+
 def compiler_path(compiler: str, bindir: Optional[Path]) -> Path:
-    if bindir is None:
-        return Path(compiler)
-    return bindir / compiler
+    return resolve_compiler(compiler, bindir)
 
 
 def params_argv(params_json: Optional[str], work: Path, case_id: str) -> list[str]:

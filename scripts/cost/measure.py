@@ -28,6 +28,7 @@ from cost.evaluate import (  # noqa: E402
     file_sha256,
     params_argv,
     pluc_version,
+    resolve_compiler,
     run_compile,
     script_sizes,
 )
@@ -174,13 +175,11 @@ def measure_case(
     root: Path,
 ) -> list[dict]:
     output = work / f"{case.id}.uplc"
-    binary = Path(case.binary) if case.binary else None
+    binary = Path(case.binary).resolve() if case.binary else None
     if declared_gap(case):
         # The five manifest gaps have no authentic context. Recording a
         # verdict here would invent acceptance or rejection evidence.
-        placeholder = binary if binary is not None else (
-            bindir / case.compiler if bindir else Path(case.compiler)
-        )
+        placeholder = binary if binary is not None else Path(case.compiler)
         row = base_row(
             case,
             context_id=None,
@@ -194,20 +193,37 @@ def measure_case(
         row["verdict"] = None
         row["note"] = case.note
         return [row]
+    try:
+        if binary is not None:
+            compiler = binary
+            if not compiler.is_file():
+                missing = FileNotFoundError(case.compiler)
+                missing.filename = case.compiler
+                raise missing
+        else:
+            compiler = resolve_compiler(case.compiler, bindir)
+    except FileNotFoundError as exc:
+        return [
+            _error_row(
+                case,
+                compiler=binary if binary is not None else Path(case.compiler),
+                version=version,
+                parameters=parameters,
+                argv=[],
+                category="missing_tool",
+                diagnostic=f"compiler not found: {exc.filename or case.compiler}",
+                returncode=None,
+            )
+        ]
     argv = compile_argv(
         case.compiler,
         root / case.source,
         output,
         bindir=bindir,
-        binary=binary,
+        binary=compiler,
         extra=(*case.compile_args, *params_argv(case.params_json, work, case.id)),
         profile=case.profile,
     )
-    compiler = binary if binary is not None else (bindir / case.compiler if bindir else Path(case.compiler))
-    if bindir is not None and binary is None:
-        compiler = (bindir / case.compiler).resolve()
-    elif binary is not None:
-        compiler = binary.resolve()
     expected = artifact_paths(output, case.profile)
     clear_artifacts(expected)
     try:

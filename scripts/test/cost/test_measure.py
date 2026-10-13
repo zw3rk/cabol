@@ -195,6 +195,103 @@ class StaleWorkTest(unittest.TestCase):
                 self.assertGreater((work / name).stat().st_size, 0, name)
 
 
+class PathCompilerTest(unittest.TestCase):
+    def test_path_resolution_hashes_the_compiler_that_ran(self) -> None:
+        """A cwd file of the same name is not the compiler, and a missing local file is not a null digest."""
+        from cost import contexts
+        from cost.evaluate import file_sha256
+
+        contexts.NAMED_CONTEXTS["test_ok"] = lambda: contexts.Integer(0)
+        old_cwd = Path.cwd()
+        old_path = os.environ.get("PATH", "")
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                root = Path(raw)
+                bindir = root / "bin"
+                bindir.mkdir()
+                real = bindir / "cabol"
+                write_executable(real, COMPILER)
+                write_executable(root / "pluc", PLUC)
+                decoy_dir = root / "cwd"
+                decoy_dir.mkdir()
+                decoy = decoy_dir / "cabol"
+                write_executable(decoy, "#!/bin/sh\nexit 1\n")
+                case = Case(
+                    id="pathc",
+                    language="cabol",
+                    source="unused.cabol",
+                    compiler="cabol",
+                    accepting=("test_ok",),
+                )
+                os.chdir(decoy_dir)
+                python_dir = str(Path(sys.executable).resolve().parent)
+                os.environ["PATH"] = str(bindir) + os.pathsep + python_dir
+                work = root / "work"
+                work.mkdir()
+                rows = measure.measure_case(
+                    case,
+                    bindir=None,
+                    work=work,
+                    pluc=str(root / "pluc"),
+                    version="pluc version 9.9.9",
+                    parameters=dict(PARAMETERS),
+                    root=decoy_dir,
+                )
+                self.assertEqual(rows[0]["verdict"], "accept")
+                self.assertEqual(rows[0]["compiler_sha256"], file_sha256(real))
+                self.assertNotEqual(rows[0]["compiler_sha256"], file_sha256(decoy))
+                self.assertEqual(rows[0]["compiler_path"], str(real.resolve()))
+                self.assertEqual(rows[0]["compile_argv"][0], str(real.resolve()))
+                from cost.guard import compile_one
+
+                produced, err, argv, compiler = compile_one(
+                    case, bindir=None, work=work, root=decoy_dir
+                )
+                self.assertEqual(err, "")
+                self.assertEqual(produced, work / "pathc.uplc")
+                self.assertEqual(compiler, real.resolve())
+                self.assertEqual(argv[0], str(real.resolve()))
+
+                empty = root / "empty"
+                empty.mkdir()
+                os.chdir(empty)
+                work2 = root / "work2"
+                work2.mkdir()
+                rows = measure.measure_case(
+                    case,
+                    bindir=None,
+                    work=work2,
+                    pluc=str(root / "pluc"),
+                    version="pluc version 9.9.9",
+                    parameters=dict(PARAMETERS),
+                    root=empty,
+                )
+                self.assertFalse((empty / "cabol").exists())
+                self.assertEqual(rows[0]["verdict"], "accept")
+                self.assertEqual(rows[0]["compiler_sha256"], file_sha256(real))
+                self.assertEqual(rows[0]["compile_argv"][0], str(real.resolve()))
+
+                os.environ["PATH"] = str(empty)
+                work3 = root / "work3"
+                work3.mkdir()
+                rows = measure.measure_case(
+                    case,
+                    bindir=None,
+                    work=work3,
+                    pluc=str(root / "pluc"),
+                    version="pluc version 9.9.9",
+                    parameters=dict(PARAMETERS),
+                    root=empty,
+                )
+                self.assertEqual(rows[0]["verdict"], "error")
+                self.assertEqual(rows[0]["error"], "missing_tool")
+                self.assertIsNone(rows[0]["cpu"])
+        finally:
+            os.chdir(old_cwd)
+            os.environ["PATH"] = old_path
+            contexts.NAMED_CONTEXTS.pop("test_ok", None)
+
+
 class MeasureDeterminismTest(unittest.TestCase):
     def test_two_runs_match(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
