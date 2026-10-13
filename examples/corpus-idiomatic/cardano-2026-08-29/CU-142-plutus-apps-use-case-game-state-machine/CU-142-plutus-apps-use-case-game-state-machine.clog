@@ -5,7 +5,7 @@
 % source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
 % source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
 % license: Apache-2.0
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-28
 % lane: w4-cu-0142-cardalog

@@ -5,7 +5,7 @@
 % source-path: src/Settings/Contracts/Settings.hs
 % source-sha256: b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34
 % license: BSD-3-Clause
-% purpose: spending+minting
+% purpose: spending/minting
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-30
 % lane: w7-cu-0165-cardalog

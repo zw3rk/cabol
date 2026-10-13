@@ -25,7 +25,7 @@
     purpose: minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
-    lane: pilot-cu-0201-pascard
+    lane: pilot-cu-201-pascard
     reviewer: queued *)
 
 program NftMint;

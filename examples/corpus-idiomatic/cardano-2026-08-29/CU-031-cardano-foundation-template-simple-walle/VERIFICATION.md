@@ -59,3 +59,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-031-cardano-foundation-template-simple-walle.abas: lane `w1-cu-0031-adabasic` -> `w1-cu-031-adabasic`; CU-031-cardano-foundation-template-simple-walle.cabol: lane `w1-cu-0031-cabol` -> `w1-cu-031-cabol`; CU-031-cardano-foundation-template-simple-walle.clog: lane `w1-cu-0031-cardalog` -> `w1-cu-031-cardalog`; CU-031-cardano-foundation-template-simple-walle.karda: lane `w1-cu-0031-karda` -> `w1-cu-031-karda`; CU-031-cardano-foundation-template-simple-walle.pascard: lane `w1-cu-0031-pascard` -> `w1-cu-031-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

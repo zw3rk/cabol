@@ -5,7 +5,7 @@
 % source-path: validators/pool.ak
 % source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
 % license: unknown
-% purpose: spending+minting
+% purpose: spending/minting
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-30
 % lane: w7-cu-0043-cardalog

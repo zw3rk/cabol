@@ -5,7 +5,7 @@
 % source-path: lazer/contracts/cardano/validators/pyth_price.ak
 % source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
 % license: Apache-2.0
-% purpose: certifying+rewarding
+% purpose: certifying/rewarding
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-29
 % lane: w5-cu-060-cardalog

@@ -5,7 +5,7 @@
       * source-path: crowdfund/fullstack/scalus/Crowdfunding.scala
       * source-sha256: b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1
       * license: MIT
-      * purpose: spending+minting
+      * purpose: spending/minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
       * lane: w2-cu-012-cabol

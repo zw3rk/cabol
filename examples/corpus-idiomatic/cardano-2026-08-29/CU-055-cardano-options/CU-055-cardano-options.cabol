@@ -5,7 +5,7 @@
       * source-path: aiken/validators/cardano-options.ak
       * source-sha256: 0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab
       * license: Apache-2.0
-      * purpose: spending+rewarding+certifying+minting
+      * purpose: spending/rewarding/certifying/minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-28
       * lane: w4-cu-0055-cabol

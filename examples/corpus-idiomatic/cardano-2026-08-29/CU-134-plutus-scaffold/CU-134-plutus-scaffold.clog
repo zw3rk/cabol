@@ -5,7 +5,7 @@
 % source-path: onchain/src/Plutarch/ExampleContracts.hs
 % source-sha256: 82215416c4005e45f6628d0c6c32338e1b1c53814da48be428bd052a8892ae9b
 % license: unknown
-% purpose: spending+minting
+% purpose: spending/minting
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-30
 % lane: w7-cu-0134-cardalog

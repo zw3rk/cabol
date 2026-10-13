@@ -5,7 +5,7 @@
 % source-path: editable-nft/fullstack/scalus/EditableNftValidator.scala
 % source-sha256: bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59
 % license: MIT
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-27
 % lane: w3-cu-0016-cardalog

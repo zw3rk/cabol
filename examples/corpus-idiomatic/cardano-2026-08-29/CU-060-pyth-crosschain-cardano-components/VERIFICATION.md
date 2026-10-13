@@ -74,3 +74,7 @@ artifacts this wave).
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-060-pyth-crosschain-cardano-components.cabol: purpose `rewarding+certifying` -> `rewarding/certifying`; CU-060-pyth-crosschain-cardano-components.clog: purpose `certifying+rewarding` -> `certifying/rewarding`; CU-060-pyth-crosschain-cardano-components.karda: purpose `certifying+rewarding (publish/withdraw endpoints; no locked combinator for either -- no entry registered)` -> `certifying/rewarding (publish/withdraw endpoints; no locked combinator for either -- no entry registered)`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

@@ -5,7 +5,7 @@
       * source-path: factory/fullstack/scalus/Factory.scala
       * source-sha256: 610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846
       * license: MIT
-      * purpose: minting+spending
+      * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
       * lane: w3-cu-0020-cabol

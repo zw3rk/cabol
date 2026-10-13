@@ -5,7 +5,7 @@
 % source-path: aiken/validators/two_way_swap.ak
 % source-sha256: f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8
 % license: Apache-2.0
-% purpose: spending+certifying+minting+rewarding
+% purpose: spending/certifying/minting/rewarding
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-28
 % lane: w4-cu-0056-cardalog

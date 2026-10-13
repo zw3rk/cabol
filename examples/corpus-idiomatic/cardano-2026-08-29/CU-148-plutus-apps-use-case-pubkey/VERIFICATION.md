@@ -62,3 +62,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-148-plutus-apps-use-case-pubkey.abas: lane `pilot-cu-0148-adabasic` -> `pilot-cu-148-adabasic`; CU-148-plutus-apps-use-case-pubkey.cabol: lane `pilot-cu-0148-cabol` -> `pilot-cu-148-cabol`; CU-148-plutus-apps-use-case-pubkey.clog: lane `pilot-cu-0148-cardalog` -> `pilot-cu-148-cardalog`; CU-148-plutus-apps-use-case-pubkey.karda: lane `pilot-cu-0148-karda` -> `pilot-cu-148-karda`; CU-148-plutus-apps-use-case-pubkey.pascard: lane `pilot-cu-0148-pascard` -> `pilot-cu-148-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

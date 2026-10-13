@@ -63,7 +63,7 @@
     purpose: spending/minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
-    lane: w1-cu-0037-pascard
+    lane: w1-cu-037-pascard
     reviewer: queued (a senior review is pending; you never self-accept) *)
 
 program CardanoFoundationTemplateUpgradableProxy;

@@ -5,7 +5,7 @@
       * source-path: onchain_token_verification/contracts/token_trust.py
       * source-sha256: cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf
       * license: unknown
-      * purpose: minting+spending
+      * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
       * lane: w3-cu-0116-cabol

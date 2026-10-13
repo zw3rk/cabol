@@ -5,10 +5,10 @@
 % source-path: validators/multisig.ak
 % source-sha256: 45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667
 % license: Apache-2.0
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: w1-cu-0061-cardalog
+% lane: w1-cu-061-cardalog
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
 % Upgradable multisig (source validators/multisig.ak plus its library

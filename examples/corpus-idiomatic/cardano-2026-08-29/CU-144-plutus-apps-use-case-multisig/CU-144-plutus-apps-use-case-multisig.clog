@@ -8,7 +8,7 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: w1-cu-0144-cardalog
+% lane: w1-cu-144-cardalog
 % reviewer: queued
 %
 % N-out-of-m multisig (source MultiSig.hs): validate (source lines 61-65)

@@ -5,7 +5,7 @@
       * source-path: bet/fullstack/scalus/BettingValidator.scala
       * source-sha256: 1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322
       * license: MIT
-      * purpose: spending+minting
+      * purpose: spending/minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
       * lane: w2-cu-008-cabol

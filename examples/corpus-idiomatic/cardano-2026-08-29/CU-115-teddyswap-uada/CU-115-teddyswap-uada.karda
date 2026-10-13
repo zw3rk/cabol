@@ -5,7 +5,7 @@
 / source-path: uada/onchain/uada.py
 / source-sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a
 / license: unknown
-/ purpose: minting+spending+rewarding (one tri-purpose script; no locked combinator for minting or rewarding -- no entry registered)
+/ purpose: minting/spending/rewarding (one tri-purpose script; no locked combinator for minting or rewarding -- no entry registered)
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 / date: 2026-09-30
 / lane: w7-cu-0115-karda

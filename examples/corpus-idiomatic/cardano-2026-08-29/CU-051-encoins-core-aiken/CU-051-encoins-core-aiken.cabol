@@ -5,7 +5,7 @@
       * source-path: validators/encoins.ak
       * source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
       * license: MIT
-      * purpose: minting+spending
+      * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
       * lane: w3-cu-0051-cabol

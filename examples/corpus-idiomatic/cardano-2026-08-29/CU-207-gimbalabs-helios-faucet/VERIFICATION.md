@@ -52,3 +52,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda, pascard blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-207-gimbalabs-helios-faucet.abas: lane `w1-cu-0207-adabasic` -> `w1-cu-207-adabasic`; CU-207-gimbalabs-helios-faucet.clog: lane `w1-cu-0207-cardalog` -> `w1-cu-207-cardalog`; CU-207-gimbalabs-helios-faucet.karda: lane `w1-cu-0207-karda` -> `w1-cu-207-karda`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

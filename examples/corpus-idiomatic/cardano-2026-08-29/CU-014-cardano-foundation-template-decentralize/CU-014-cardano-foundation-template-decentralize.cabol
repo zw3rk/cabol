@@ -5,7 +5,7 @@
       * source-path: decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
       * source-sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57
       * license: MIT
-      * purpose: minting+spending
+      * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-27
       * lane: w3-cu-0014-cabol
