@@ -1,0 +1,23 @@
+(** Shared native admission and compilation. Prepared values bind the ABI,
+    execution IR and native eligibility checked together before any tools run. *)
+type prepared
+type diagnostic = Checked_input.diagnostic
+
+val prepare_checked : Checked_input.checked -> (prepared, diagnostic list) result
+(** Family route. Always uses shared typed admission's immutable result. *)
+
+val prepare_legacy : Midnight_ir.t -> (prepared, diagnostic list) result
+(** Trusted compatibility route for existing checked CABOL capabilities outside
+    the migrated Boolean input. Family adapters must use [prepare_checked]. *)
+
+val ir : prepared -> Midnight_ir.t
+val abi_text : prepared -> string
+val circuits : prepared -> Direct_executor_template.circuit list
+val source_check_json : prepared -> Yojson.Safe.t
+
+val compile : ?timeout_seconds:int -> ?on_diagnostic:(string -> unit) ->
+  prepared -> toolchain:Direct_toolchain.resolved -> source_digest:string ->
+  output_dir:string -> unit -> (Direct_lifecycle.compilation, Direct_lifecycle.error) result
+(** Bounds the whole native compilation, in addition to individual tool bounds,
+    and reuses native serialization, key generation and atomic publication.
+    A completed compile retains proof verification [not-requested]. *)

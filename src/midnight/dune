@@ -2,7 +2,11 @@
  (name cabol_midnight)
  (public_name cabol.midnight)
  (libraries cabol.common cabol.parser cabol.validation yojson unix zarith digestif)
+ (private_modules checked_input_lower)
  (modules
+  checked_input
+  checked_input_lower
+  product_service
   phase_timings
   midnight_ir
   compact_gen
