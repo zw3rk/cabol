@@ -9222,6 +9222,168 @@ let mc_eval_integer ~label ~n ~d ~expected code =
         (Printf.sprintf "%s: expected Success Integer %d, got %s" label expected
            (Mc_cek.string_of_outcome other))
 
+(* R4PI (residual-closure 2026-10-13, positional-io lane): concrete-case
+   evaluation of the runtime-indexed positional probes through the FULL
+   pipeline + the in-tree reference CEK. The index is datum-carried (the
+   CBL-32 scenario: the index originates in script data), the
+   inputs/outputs lists carry chain-shaped TxOuts with Map Values, and
+   the empty-policy/empty-name literals read each element's lovelace
+   (the CBL-31 convention). Value-level law: exact halt integer on the
+   accept path, fail-closed Fault on the past-the-end and negative
+   paths — never a 0 substitution. *)
+let pi_nth_program ~probe =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-pi-nth.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-NTH-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 SPEND-TRANSACTION.
+   10 FILLER PIC X(1).
+05 SPEND-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 D.
+   15 REQUESTED-INDEX PIC S9(18) USAGE COMP-5.
+   15 D-PAD PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "%s"
+             USING REQUESTED-INDEX OF D "" ""
+             RETURNING WS-NTH-ASSET.
+        GOBACK RETURNING WS-NTH-ASSET.
+
+END CONTRACT test-pi-nth.
+|}
+    probe
+
+(* TxInfo = Constr 0 [inputs; ref-inputs; outputs; f3..f15]: the probes
+   walk fields 0/2 as Data lists; the chain-shaped elements mirror
+   Sc_fixture's S1 encodings (TxInInfo = Constr 0 [TxOutRef, TxOut];
+   TxOut = Constr 0 [address; Map Value; NoOutputDatum; Nothing];
+   ADA-only Value = Map [("", Map [("", I lovelace)])]). *)
+let pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx =
+  let txout lov =
+    Mc_uplc.Constr
+      ( Z.zero,
+        [ Mc_uplc.B (Bytes.of_string "addr");
+          Mc_uplc.Map
+            [ ( Mc_uplc.B (Bytes.of_string ""),
+                Mc_uplc.Map [ (Mc_uplc.B (Bytes.of_string ""), Mc_uplc.I (Z.of_int lov)) ] );
+            ];
+          Mc_uplc.Constr (Z.zero, []);
+          Mc_uplc.Constr (Z.one, []) ] )
+  in
+  let txin lov =
+    Mc_uplc.Constr
+      ( Z.zero,
+        [ Mc_uplc.Constr
+            (Z.zero, [Mc_uplc.B (Bytes.of_string "txid"); Mc_uplc.I Z.zero]);
+          txout lov ] )
+  in
+  let txinfo =
+    Mc_uplc.Constr
+      ( Z.zero,
+        Mc_uplc.DataList (List.map txin in_lovelaces)
+        :: Mc_uplc.DataList []
+        :: Mc_uplc.DataList (List.map txout out_lovelaces)
+        :: List.init 13 (fun _ -> Mc_uplc.I Z.zero) )
+  in
+  Mc_uplc.Data
+    (Mc_uplc.Constr
+       ( Z.zero,
+         [ txinfo;
+           Mc_uplc.I Z.zero;
+           Mc_uplc.Constr
+             ( Z.of_int 1,
+               [ Mc_uplc.I Z.zero;
+                 Mc_uplc.Constr
+                   ( Z.zero,
+                     [ Mc_uplc.Constr
+                         (Z.zero, [Mc_uplc.I (Z.of_int idx); Mc_uplc.I Z.zero]) ] ) ] ) ] ))
+
+let pi_eval_nth ~probe ~out_lovelaces ~in_lovelaces ~idx =
+  let artifacts =
+    mc_compile_artifacts ~label:"test-pi-nth"
+      (pi_nth_program ~probe)
+  in
+  Mc_cek.run_applied artifacts.uplc_program
+    [ pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx ]
+
+let test_pi_nth_output_asset_concrete_value _ =
+  (* Two outputs; the datum-carried index selects exactly one. *)
+  let at_idx idx =
+    pi_eval_nth ~probe:"value-of-nth-output-asset"
+      ~out_lovelaces:[1_000_000; 4_200_000] ~in_lovelaces:[7_000_000] ~idx
+  in
+  (match at_idx 1 with
+   | Mc_cek.Success (Mc_cek.VConst (Mc_uplc.Integer v)) ->
+       assert_bool
+         (Printf.sprintf "nth-output read index 1: expected 4200000, got %s"
+            (Z.to_string v))
+         (Z.equal v (Z.of_int 4_200_000))
+   | other ->
+       assert_failure
+         (Printf.sprintf "nth-output read index 1: expected halt 4200000, got %s"
+            (Mc_cek.string_of_outcome other)));
+  (match at_idx 0 with
+   | Mc_cek.Success (Mc_cek.VConst (Mc_uplc.Integer v)) ->
+       assert_bool
+         (Printf.sprintf "nth-output read index 0: expected 1000000, got %s"
+            (Z.to_string v))
+         (Z.equal v (Z.of_int 1_000_000))
+   | other ->
+       assert_failure
+         (Printf.sprintf "nth-output read index 0: expected halt 1000000, got %s"
+            (Mc_cek.string_of_outcome other)))
+
+let test_pi_nth_output_asset_fail_closed _ =
+  (* Past-the-end and negative datum indexes error the script — the
+     probe never substitutes 0 for an absent position (CBL-32 DON'T). *)
+  let at_idx idx =
+    pi_eval_nth ~probe:"value-of-nth-output-asset"
+      ~out_lovelaces:[1_000_000; 4_200_000] ~in_lovelaces:[7_000_000] ~idx
+  in
+  (match at_idx 2 with
+   | Mc_cek.Failure _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "nth-output read index 2: expected fail-closed fault, got %s"
+            (Mc_cek.string_of_outcome other)));
+  (match at_idx (-1) with
+   | Mc_cek.Failure _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "nth-output read index -1: expected fail-closed fault, got %s"
+            (Mc_cek.string_of_outcome other)))
+
+let test_pi_nth_input_asset_concrete_value _ =
+  (* Inputs side: TxInInfo wrapper decode (resolved TxOut at field 1),
+     datum-carried index 0 reads the first input's lovelace. *)
+  match
+    pi_eval_nth ~probe:"value-of-nth-input-asset"
+      ~out_lovelaces:[1_000_000; 4_200_000] ~in_lovelaces:[7_000_000] ~idx:0
+  with
+  | Mc_cek.Success (Mc_cek.VConst (Mc_uplc.Integer v)) ->
+      assert_bool
+        (Printf.sprintf "nth-input read index 0: expected 7000000, got %s"
+           (Z.to_string v))
+        (Z.equal v (Z.of_int 7_000_000))
+  | other ->
+      assert_failure
+        (Printf.sprintf "nth-input read index 0: expected halt 7000000, got %s"
+           (Mc_cek.string_of_outcome other))
+
 (* Word MOD lowers through PMod (the shared FUNCTION MOD-INTEGER
    primop); the glyph operators lower through PDiv / PMul. Datum-driven
    operands keep the optimizer from constant-folding the probes. *)
@@ -13438,6 +13600,12 @@ let suite =
       test_vc_compile_value_of_nth_input_asset;
     "test_vc_compile_value_of_nth_output_asset" >::
       test_vc_compile_value_of_nth_output_asset;
+    "test_pi_nth_output_asset_concrete_value" >::
+      test_pi_nth_output_asset_concrete_value;
+    "test_pi_nth_output_asset_fail_closed" >::
+      test_pi_nth_output_asset_fail_closed;
+    "test_pi_nth_input_asset_concrete_value" >::
+      test_pi_nth_input_asset_concrete_value;
     "test_tc_at_or_before_boundary_ticks" >::
       test_tc_at_or_before_boundary_ticks;
     "test_tc_strict_vs_inclusive_one_tick" >::
