@@ -292,3 +292,46 @@ pilot's "inner-map iteration is not expressible" note can cite the
 landed keyed substitute; the CU-137/CU-143 "map gap class" citations
 in unit records can cite CBL-42 for their keyed-read halves.
 Controller-owned files; not applied here.
+
+## 11. Re-base onto the explicit-purpose landing (2026-10-13)
+
+Per the steering law (no lane merge on old-base gates), this lane
+merged `a0cb5da33` (the landed explicit-purpose head: CABOL purpose
+paragraphs PURP001-6, TAG-word groups, the 154-corpus migration, the
+PasCard ep_* compiler with the state machine deleted, cardalog locked
+modules compiling, the new cabol fixture pin) into
+`family/r4mo-res01`. Merge commit `e69354ade`
+(parents `e59ebbb48` + `a0cb5da33`).
+
+**Conflicts: zero text conflicts.** Only two files overlapped between
+the lane diff (22 files) and the landing (524 files):
+`src/cps/transform.ml` and `test/test_call_cps.ml` — the hunks were
+spatially disjoint (lane: five probe functions inserted after
+`data_equals` + dispatch rows in `transform_call_stmt`; landing:
+MOVE raw-Data binding, `lowering_purpose` conversions, the
+EVALUATE-MATCHING arm context, and the generate_v3_preamble M4
+walker), so git auto-merged; both sides' content verified present in
+the merged files. No lane artifact used the old TAG-number /
+purpose-less forms (no `TAG <n>` and no SPENDING-INFO linkage in the
+lane's added tests — the lane's sources already carried
+`SCRIPT-PURPOSE. SPENDING.`), so no landing-rule migration was
+needed; the landing migrated the nine lane CU units' `.cabol` files
+while the lane had only touched their `LIMITATIONS.md` /
+`VERIFICATION.md` docs (disjoint, merged clean).
+
+**Gates re-run on the merged tree** (this worktree, serialized,
+DUNE_CACHE=enabled):
+
+| gate | command | result |
+|---|---|---|
+| build | `DUNE_CACHE=enabled direnv exec . dune build -j 1` | first run exit 1 with ONE error (`src/pascard/pascard_main.ml:124`: `Cabol_pascard.Product_compile` alias missing — transient, the rule ran while the private objs dir was mid-cache-restore after the ep_* module additions; lane touches no pascard file, sources byte-identical to the head); identical rerun **exit 0** |
+| full tests (forced) | `DUNE_CACHE=enabled direnv exec . dune test -j 1 --force` (log `/tmp/r4mo-rebase/fulltest.log`) | exit 1 with **13/18 base signatures reproduced**; five absent — `adabasic-installed-api:{0,1,8}` and `pascard-pc03-installed-api:0` were FIXED UPSTREAM by the landing (ep-adabasic re-pinned the `syntax_ast.mli` digest, `test/adabasic/test_adabasic_installed_api.ml:170`; ep-pascard re-pinned the PC-03 CMI digests, `835ea774f`), and `reg-c07-lexer-columns:15`'s absence is the recorded default-TMPDIR sensitivity (a pass, same as §7) |
+| driver flakes | run 1 held 34 non-record signatures, ALL in the family_driver substrate (`driver-d2` ×28, `driver-d3` ×6) while SIX census re-base workers ran full suites concurrently on this host (load 1 up to 91); `driver-d3` solo rerun **27/27 OK**; `driver-d2` solo rerun on a quiet host (load 1 = 6.55) **50/50 OK** (intermediate d2 reruns under load failed only on the suite's 1-second route timeouts / child.pid waits — the recorded contention sensitivity) | **0 NEW persistent signatures; the gate passes** |
+| cabol sweep | `python3 scripts/test/family/route_sweep.py --langs cabol --out …/sweep-r4mo-rebase-merge.jsonl` | `sweep: 154 rows HOLD 154 IMPROVE 0 REGRESS 0`, exit 0 — the landing's 154-file purpose migration moved no recorded parse state |
+| fixture pins | `shasum -a 256` on the five `test/family/locked_fc01/family_vesting_claim.*` | 5/5 match the record, incl. the NEW cabol pin `8d249a7e…` (the landed purpose-paragraph fixture text; §7's cabol `e04afa5e…` is the pre-landing pin, historical) |
+| fixture routes | `dune exec {cabol,pascard,adabasic} -- parse …` / `{karda,cardalog} -- check …` | exit 0 ×5; the cabol route runs against the landed fixture (SCRIPT-PURPOSE paragraph + TAG SPENDING) |
+| probe suite | `dune exec test/test_call_cps.exe --` | `Ran: 266 tests … OK` — the lane's 265 plus the landing's new "SP migrated samples pass the purpose validation" test |
+
+The lane's ship (the five probes) and its recorded verdicts are
+unchanged by the re-base: no flips, no new gaps, sweep state
+identical to §7.
