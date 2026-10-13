@@ -98,6 +98,7 @@ type relation_kind =
   | Mint_policy_id
   | Tx_mint_asset
   | Mint_asset_count
+  | Mint_policy_asset_count
   | Cert_kind
   | Cert_pubkey_credential
   | Cert_script_credential
@@ -341,6 +342,7 @@ type t = {
   mint_policy_id : typed_external_relation;
   mint_assets : typed_external_relation;
   mint_asset_count : typed_external_relation;
+  mint_policy_assets : typed_external_relation;
   (* XL (residual-closure R3 wave 2, 2026-10-08): the certifying, voting,
      and proposing purpose boundaries. Each purpose-head view carries at
      most one context-derived row; an absent fixture materializes zero
@@ -390,6 +392,7 @@ type reserved_registry = {
   mint_policy_id : reserved_declaration option;
   mint_asset : reserved_declaration option;
   mint_asset_count : reserved_declaration option;
+  mint_policy_asset_count : reserved_declaration option;
   cert_kind : reserved_declaration option;
   cert_pubkey_credential : reserved_declaration option;
   cert_script_credential : reserved_declaration option;
