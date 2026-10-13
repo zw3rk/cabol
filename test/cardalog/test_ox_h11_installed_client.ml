@@ -530,6 +530,11 @@ let approved_syntax_qr_point_span_addition =
    \   locked-surface reader's located refusals. *)\n\
    val point_span : string -> int -> int -> span\n"
 
+(* CardaLog's Midnight subset reuses the existing identifier grammar. Strip
+   this additive predicate from the legacy syntax interface digest. *)
+let approved_syntax_lower_identifier_addition =
+  "val is_lower_identifier : string -> bool\n"
+
 let baseline_public_cmis =
   [ "cabol_cardalog.cmi";
     "cabol_cardalog__Bounded_auth_cps.cmi";
@@ -575,6 +580,8 @@ let baseline_public_cmis =
        landing): the locked-surface reader ships as a public module. *)
     "cabol_cardalog__Locked_surface.cmi";
     "cabol_cardalog__Locked_typed.cmi";
+    "cabol_cardalog__Midnight_check.cmi";
+    "cabol_cardalog__Midnight_syntax.cmi";
     "cabol_cardalog__Nongoal.cmi";
     "cabol_cardalog__Planner.cmi";
     "cabol_cardalog__Planner_aggregate.cmi";
@@ -828,7 +835,8 @@ let test_exact_public_api_delta _ =
     |> List.filter (fun filename -> Filename.check_suffix filename ".mli")
     |> List.sort String.compare
   and expected_interfaces =
-    "family_ports.mli" :: List.map fst baseline_interfaces
+    "family_ports.mli" :: "midnight_check.mli" :: "midnight_syntax.mli"
+    :: List.map fst baseline_interfaces
     |> List.sort String.compare
   in
   assert_equal ~msg:"complete installed CardaLog interface inventory"
@@ -873,6 +881,11 @@ let test_exact_public_api_delta _ =
                  "installed syntax interface lost the approved Q-R point_span \
                   addition"
                ~needle:approved_syntax_qr_point_span_addition
+          |> remove_once
+               ~lost_message:
+                 "installed syntax interface lost the approved CardaLog identifier \
+                  predicate"
+               ~needle:approved_syntax_lower_identifier_addition
         else if String.equal filename "cardalog.mli" then
           remove_once
             ~lost_message:

@@ -212,7 +212,8 @@ let test_malformed_syntax_keeps_filename_and_location _ =
   let diagnostic = refused_code ":- target(\n" in
   assert_equal "CARDALOG-MIDNIGHT-SYNTAX" diagnostic.Input.code;
   assert_equal "bad.clog" diagnostic.span.filename;
-  assert_equal 1 diagnostic.span.line_start
+  assert_equal 2 diagnostic.span.line_start;
+  assert_equal 0 diagnostic.span.col_start
 
 let test_source_claim_is_token_and_directive_based _ =
   assert_bool "explicit target declaration should select the Midnight frontend"

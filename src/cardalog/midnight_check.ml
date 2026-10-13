@@ -71,18 +71,22 @@ let expect_arity span name arguments count =
 
 let check_source ~filename ~source =
   match Syntax.parse ~filename source with
-  | Error error ->
+  | Error (error : Syntax.parse_error) ->
       Error
         [ diagnostic error.span "CARDALOG-MIDNIGHT-SYNTAX"
             error.message ]
   | Ok program ->
       let default_span =
         match program with
-        | statement :: _ -> statement.span
+        | (statement : Syntax.statement Syntax.located) :: _ -> statement.span
         | [] -> fallback_span filename
       in
       let run () =
-        let statements = List.map (fun located -> located.node) program in
+        let statements =
+          List.map
+            (fun (located : Syntax.statement Syntax.located) -> located.node)
+            program
+        in
         let directives, clauses =
           List.fold_left
             (fun (directives, clauses) -> function
@@ -100,7 +104,7 @@ let check_source ~filename ~source =
             "public_input"; "write_after_success"; "entry" ]
         in
         List.iter
-          (fun directive ->
+          (fun (directive : Syntax.directive) ->
             if not (List.mem directive.name.node allowed) then
               refuse directive.span "CARDALOG-MIDNIGHT-DIRECTIVE"
                 ("Unsupported Midnight relation directive "
@@ -108,16 +112,17 @@ let check_source ~filename ~source =
           directives;
         let by_name name =
           List.filter
-            (fun directive -> String.equal directive.name.node name)
+            (fun (directive : Syntax.directive) ->
+              String.equal directive.name.node name)
             directives
         in
         let one name =
           match by_name name with
-          | [ directive ] -> directive
+          | [ (directive : Syntax.directive) ] -> directive
           | [] ->
               refuse default_span "CARDALOG-MIDNIGHT-DIRECTIVE"
                 ("Missing required directive " ^ name)
-          | directive :: _ ->
+          | (directive : Syntax.directive) :: _ ->
               refuse directive.span "CARDALOG-MIDNIGHT-DUPLICATE"
                 ("Directive " ^ name ^ " must occur exactly once")
         in
@@ -154,7 +159,7 @@ let check_source ~filename ~source =
           refuse module_directive.span "CARDALOG-MIDNIGHT-ARGUMENT"
             "The relation declares exactly two typed input arguments";
         List.iter
-          (fun directive ->
+          (fun (directive : Syntax.directive) ->
             expect_arity directive.span "argument/4"
               directive.arguments 4;
             let relation = List.nth directive.arguments 0 in
@@ -171,7 +176,9 @@ let check_source ~filename ~source =
               "argument mode")
           argument_directives;
         let positions =
-          List.map (fun directive -> integer (List.nth directive.arguments 1))
+          List.map
+            (fun (directive : Syntax.directive) ->
+              integer (List.nth directive.arguments 1))
             argument_directives
         in
         if not (List.mem Z.one positions)
@@ -208,7 +215,7 @@ let check_source ~filename ~source =
         expect_atom (List.nth write 1) ledger_name
           "write_after_success/4 cell";
         (match node (List.nth write 2) with
-         | Syntax.Call (name, [ position ])
+         | Syntax.Call ((name : string Syntax.located), [ position ])
            when String.equal name.node "argument"
                 && Z.equal (integer position) (Z.of_int 2) -> ()
          | _ ->
@@ -222,12 +229,12 @@ let check_source ~filename ~source =
         expect_atom (List.nth entry 1) "unit" "entry/2 result";
         let relation_facts =
           List.map
-            (fun clause ->
+            (fun (clause : Syntax.clause) ->
               if clause.body <> [] then
                 refuse clause.span "CARDALOG-MIDNIGHT-RULE-BODY"
                   "The admitted Boolean relation contains ground facts only";
               match node clause.head with
-              | Syntax.Call (name, [ left; right ])
+              | Syntax.Call ((name : string Syntax.located), [ left; right ])
                 when String.equal name.node entry_name ->
                   boolean left, boolean right, clause.span
               | _ ->
