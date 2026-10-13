@@ -83,6 +83,65 @@ class PlutusV3ShapeTest(unittest.TestCase):
             "(con data (Constr 0 [I 1, B #ab, List [], Map []]))",
         )
 
+    def test_purpose_seeds_match_v3_payloads_field_by_field(self) -> None:
+        def script_of(purpose: str) -> contexts.Constr:
+            return contexts.purpose_context(purpose).fields[2]
+
+        def tx_id_of(purpose: str) -> bytes:
+            return contexts.purpose_context(purpose).fields[0].fields[11].value
+
+        for purpose in contexts.PURPOSES:
+            self.assertEqual(len(tx_id_of(purpose)), 32, purpose)
+
+        mint = script_of("minting")
+        self.assertEqual(mint.tag, contexts.MINTING_TAG)
+        self.assertEqual(mint.fields[0].value, b"p" * 28)
+
+        spend = script_of("spending")
+        ref = spend.fields[0]
+        self.assertEqual(ref.tag, 0)
+        self.assertEqual(len(ref.fields[0].value), 32)
+        self.assertIsInstance(ref.fields[1], contexts.Integer)
+        self.assertEqual(spend.fields[1].tag, contexts.NOTHING_TAG)
+        self.assertEqual(len(spend.fields[1].fields), 0)
+        self.assertEqual(
+            contexts.spending_script_info().fields[0].fields[0].value,
+            b"c01tx",
+        )
+        vesting = contexts.vesting_context()
+        self.assertEqual(vesting.fields[2].fields[0].fields[0].value, b"c01tx")
+
+        reward = script_of("rewarding").fields[0]
+        self.assertEqual(reward.tag, 0)
+        self.assertEqual(reward.fields[0].value, b"r" * 28)
+
+        cert = script_of("certifying")
+        self.assertIsInstance(cert.fields[0], contexts.Integer)
+        certificate = cert.fields[1]
+        self.assertEqual(certificate.tag, contexts.REG_STAKING_TAG)
+        self.assertEqual(len(certificate.fields), 2)
+        self.assertEqual(certificate.fields[0].tag, 0)
+        self.assertEqual(certificate.fields[0].fields[0].value, b"c" * 28)
+        self.assertEqual(certificate.fields[1].tag, contexts.NOTHING_TAG)
+        self.assertEqual(len(certificate.fields[1].fields), 0)
+
+        voter = script_of("voting").fields[0]
+        self.assertEqual(voter.tag, contexts.COMMITTEE_VOTER_TAG)
+        self.assertEqual(len(voter.fields), 1)
+        self.assertEqual(voter.fields[0].tag, 0)
+        self.assertEqual(voter.fields[0].fields[0].value, b"v" * 28)
+
+        prop = script_of("proposing")
+        self.assertIsInstance(prop.fields[0], contexts.Integer)
+        procedure = prop.fields[1]
+        self.assertEqual(procedure.tag, contexts.PROPOSAL_PROCEDURE_TAG)
+        self.assertEqual(len(procedure.fields), 3)
+        self.assertIsInstance(procedure.fields[0], contexts.Integer)
+        self.assertEqual(procedure.fields[1].tag, 0)
+        self.assertEqual(procedure.fields[1].fields[0].value, b"g" * 28)
+        self.assertEqual(procedure.fields[2].tag, contexts.INFO_ACTION_TAG)
+        self.assertEqual(len(procedure.fields[2].fields), 0)
+
     def test_thirteen_malformed_shapes_are_named_and_local(self) -> None:
         base = contexts.vesting_context()
         shapes = contexts.malformed_vesting(base)

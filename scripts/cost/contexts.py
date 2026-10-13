@@ -62,6 +62,23 @@ PURPOSE_FIELD_COUNTS = {
     "voting": (VOTING_TAG, 1),
     "proposing": (PROPOSING_TAG, 2),
 }
+
+# Nested Conway payloads. Outer ScriptInfo tags live in plutus_v3.ml.
+# TxCertRegStaking and ProposalProcedure are the shapes in
+# test/adabasic/test_xa_governance.ml; the ep_test_context dummies omit
+# Maybe Lovelace and the GovernanceAction.
+REG_STAKING_TAG = 0
+COMMITTEE_VOTER_TAG = 0
+PROPOSAL_PROCEDURE_TAG = 0
+INFO_ACTION_TAG = 6
+LEDGER_TX_ID_LEN = 32
+LEDGER_HASH_LEN = 28
+PURPOSE_TX_ID = b"t" * LEDGER_TX_ID_LEN
+PURPOSE_MINT_CURRENCY = b"p" * LEDGER_HASH_LEN
+PURPOSE_REWARD_HASH = b"r" * LEDGER_HASH_LEN
+PURPOSE_CERT_HASH = b"c" * LEDGER_HASH_LEN
+PURPOSE_VOTER_HASH = b"v" * LEDGER_HASH_LEN
+PURPOSE_PROPOSAL_HASH = b"g" * LEDGER_HASH_LEN
 PURPOSES = (
     "minting",
     "spending",
@@ -326,7 +343,11 @@ def spending_script_info(
     index: int = 0,
     datum: Optional[Data] = None,
 ) -> Constr:
-    """Spending = Constr 1 [TxOutRef, Maybe Datum]."""
+    """Spending = Constr 1 [TxOutRef, Maybe Datum].
+
+    The default reference is the legacy five-byte id kept for the locked
+    vesting measurements. A well-formed purpose seed passes a 32-byte TxId.
+    """
     maybe = nothing() if datum is None else just(datum)
     return Constr(SPENDING_TAG, (tx_out_ref(tx_id, index), maybe))
 
@@ -336,30 +357,47 @@ def minting_script_info(currency: bytes) -> Constr:
     return Constr(MINTING_TAG, (b(currency),))
 
 
-def rewarding_script_info(pkh: bytes = b"reward-cred") -> Constr:
-    """Rewarding = Constr 2 [Credential]. Mirrors ep_test_context."""
+def rewarding_script_info(pkh: bytes = PURPOSE_REWARD_HASH) -> Constr:
+    """Rewarding = Constr 2 [PubKeyCredential]. The hash is 28 bytes."""
     return Constr(REWARDING_TAG, (pubkey_credential(pkh),))
+
+
+def tx_cert_reg_staking(pkh: bytes = PURPOSE_CERT_HASH) -> Constr:
+    """TxCertRegStaking = Constr 0 [Credential, Maybe Lovelace]."""
+    return Constr(REG_STAKING_TAG, (pubkey_credential(pkh), nothing()))
 
 
 def certifying_script_info(
     index: int = 0,
     certificate: Optional[Data] = None,
 ) -> Constr:
-    """Certifying = Constr 3 [Integer, TxCert].
-
-    The dummy certificate is Constr 0 [PubKeyCredential], the shape in
-    test/pascard/ep_test_context.ml.
-    """
+    """Certifying = Constr 3 [Integer, TxCert]."""
     if certificate is None:
-        certificate = Constr(0, (pubkey_credential(b"cert-cred"),))
+        certificate = tx_cert_reg_staking()
     return Constr(CERTIFYING_TAG, (i(index), certificate))
 
 
 def voting_script_info(voter: Optional[Data] = None) -> Constr:
-    """Voting = Constr 4 [Voter]. Voter dummy is Constr 0 [Credential]."""
+    """Voting = Constr 4 [CommitteeVoter]. CommitteeVoter = Constr 0 [Credential]."""
     if voter is None:
-        voter = Constr(0, (pubkey_credential(b"voter-pkh"),))
+        voter = Constr(COMMITTEE_VOTER_TAG, (pubkey_credential(PURPOSE_VOTER_HASH),))
     return Constr(VOTING_TAG, (voter,))
+
+
+def info_action() -> Constr:
+    """GovernanceAction InfoAction = Constr 6 []."""
+    return Constr(INFO_ACTION_TAG, ())
+
+
+def proposal_procedure(
+    deposit: int = 0,
+    pkh: bytes = PURPOSE_PROPOSAL_HASH,
+    action: Optional[Data] = None,
+) -> Constr:
+    """ProposalProcedure = Constr 0 [deposit, Credential, GovernanceAction]."""
+    if action is None:
+        action = info_action()
+    return Constr(PROPOSAL_PROCEDURE_TAG, (i(deposit), pubkey_credential(pkh), action))
 
 
 def proposing_script_info(
@@ -368,7 +406,7 @@ def proposing_script_info(
 ) -> Constr:
     """Proposing = Constr 5 [Integer, ProposalProcedure]."""
     if procedure is None:
-        procedure = Constr(0, (i(0), pubkey_credential(b"proposal-cred")))
+        procedure = proposal_procedure()
     return Constr(PROPOSING_TAG, (i(index), procedure))
 
 
@@ -399,7 +437,9 @@ def purpose_context(
     if redeemer is None:
         redeemer = i(0)
     if purpose == "minting" and "currency" not in script_kwargs:
-        script_kwargs["currency"] = b"p" * 28
+        script_kwargs["currency"] = PURPOSE_MINT_CURRENCY
+    if purpose == "spending" and "tx_id" not in script_kwargs:
+        script_kwargs["tx_id"] = PURPOSE_TX_ID
     return script_context(info, redeemer, script_info_for(purpose, **script_kwargs))
 
 
@@ -409,6 +449,8 @@ VESTING_OTHER = b"x" * 28
 VESTING_DEADLINE = 1000
 VESTING_LOWER = 2000
 VESTING_TX_ID = b"t" * 32
+# Historical five-byte out-ref from the locked vesting measurement.
+# A ledger TxId is 32 bytes. This value stays so those rows stay reproducible.
 VESTING_OUT_REF = b"c01tx"
 
 
