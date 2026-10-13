@@ -573,6 +573,49 @@ let rec emit_expr ~(path : string) ~(env : lenv)
           H.bind_primop C.PUnConstrData [ C.TVar d ] pair
             (H.bind_primop C.PSndPair [ C.TVar pair ] flds
                (H.access_field_at flds idx v (k v))))
+  | LByteLen operand ->
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb -> prim_k C.PLengthOfByteString [ C.TVar xb ] ~k)
+  | LByteAt (operand, index) ->
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          emit_as_int ~path ~env ~txinfo ~own_policy index
+            ~k:(fun ib ->
+              prim_k C.PIndexByteString [ C.TVar xb; C.TVar ib ] ~k))
+  | LByteSlice (operand, from_, to_) ->
+      (* The Aiken-corpus reading [from,to): SliceByteString spells
+         (start, LENGTH, bytes), so the length is the runtime difference
+         to−from.  Out-of-range corners are the builtin's own law
+         (clamped slicing in the reference evaluator; the CEK's
+         step-failure on a negative-length spelling is the same
+         fail-closed verdict the corpus's short-slice faults record). *)
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          emit_as_int ~path ~env ~txinfo ~own_policy from_
+            ~k:(fun fb ->
+              emit_as_int ~path ~env ~txinfo ~own_policy to_
+                ~k:(fun tb ->
+                  prim_k C.PSub [ C.TVar tb; C.TVar fb ] ~k:(fun len ->
+                    prim_k
+                      C.PSliceByteString
+                      [ C.TVar fb; C.TVar len; C.TVar xb ]
+                      ~k))))
+  | LByteConcat (left, right) ->
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy left
+        ~k:(fun lb ->
+          emit_as_rawbytes ~path ~env ~txinfo ~own_policy right
+            ~k:(fun rb ->
+              prim_k C.PAppendByteString [ C.TVar lb; C.TVar rb ] ~k))
+  | LByteInt operand ->
+      (* Big-endian unsigned decode: ByteStringToInteger(bigEndian, bytes)
+         with the flag pinned TRUE — the corpus's decode legs
+         (to_int_big_endian, the 16:32 expiry decode) are big-endian. *)
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          prim_k
+            C.PByteStringToInteger
+            [ C.TValue (C.VBool true); C.TVar xb ]
+            ~k)
 
 (** Integer-width comparison emission.  A direct validity fence keeps the
     T-K corner laws: an infinite UPPER bound makes every fence FALSE (the
@@ -614,7 +657,10 @@ and emit_as_int ~(path : string) ~(env : lenv)
     ~(k : C.var -> C.term) : C.term =
   match e with
   | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
-  | LValidityTo | LConstrTag _ | LCount _ ->
+  | LValidityTo | LConstrTag _ | LCount _ | LByteLen _ | LByteAt _
+  | LByteInt _ ->
+      (* the byte views' integer results materialize as RAW integers
+         (R4BS re-base) *)
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
@@ -626,11 +672,48 @@ and emit_as_int ~(path : string) ~(env : lenv)
           prim_k C.PUnIData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_int on a non-integer operand"
 
-(** Data normalization: byte values, Data-typed names, and datum fields. *)
+(** Raw-bytestring normalization (R4BS re-base): the byte views' byte
+    operands.  A quoted-string byte operand emits its raw bytes; a name
+    bound over a byte view's byte result already carries the raw
+    bytestring (RBytes); anything Data-carrying (a declared nominal
+    field, a Data-typed name) untags through UnBData — a non-bytes field
+    fails the CEK, fail-closed (the decode-at-the-use law). *)
+and emit_as_rawbytes ~(path : string) ~(env : lenv)
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
+  match e with
+  | LBytes bytes ->
+      (* the RAW literal — emit_expr's LBytes wraps BData for Data
+         contexts, which a byte view's builtin argument must not take *)
+      let v = H.fresh_var "lk_bytes_raw" in
+      C.TLet (v, C.TValue (C.VByteString bytes), k v)
+  | LByteSlice _ | LByteConcat _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k
+  | LName name ->
+      if env_repr env name = RBytes then k (env_var env name)
+      else
+        let raw = env_var env name in
+        prim_k C.PUnBData [ C.TVar raw ] ~k
+  | LNominalField _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
+          prim_k C.PUnBData [ C.TVar raw ] ~k)
+  | _ -> invalid_arg "locked_surface: emit_as_rawbytes on a non-bytes operand"
+
+(** Data normalization: byte values, Data-typed names, and datum fields.
+    A byte view's raw bytestring result (and a name bound over one, repr
+    RBytes) wraps once through BData here — PEqualsData compares Data, and
+    the membership needle rides the same normalization (R4BS re-base). *)
 and emit_as_data ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
+  | LByteSlice _ | LByteConcat _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
+          let v = H.fresh_var "lk_bytes_data" in
+          H.bind_primop C.PBData [ C.TVar raw ] v (k v))
+  | LName name when env_repr env name = RBytes ->
+      let v = H.fresh_var "lk_bytes_data" in
+      H.bind_primop C.PBData [ C.TVar (env_var env name) ] v (k v)
   | LBytes _ | LName _ | LFirst _ | LCast _ | LNominalField _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"

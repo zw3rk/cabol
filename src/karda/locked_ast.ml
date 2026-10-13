@@ -35,6 +35,9 @@ let code_reduce = "KARD-E2828"
 let code_combinator = "KARD-E2830"
 let code_export = "KARD-E2831"
 let code_module_form = "KARD-E2832"
+(* R4BS re-base: the byte views' checker code (the parser shapes refuse
+   through KARD-E2801, as every grammar law does). *)
+let code_byte_view = "KARD-E2833"
 
 (* M1 (EP-KARDA): the R1/R2 code block. *)
 let code_r1_arity = "KARD-E2900"
@@ -120,6 +123,16 @@ type expr =
   | EOr of expr * expr * S.span
   | EAdd of expr * expr * S.span
   | EReduce of red_op * expr * S.span
+  | EByteView of string * expr list * S.span
+      (* R4BS re-base: bytes[`key(args)] — the checked byte views:
+         `` `len `` (1 arg), `` `at `` (2), `` `slice `` (3),
+         `` `concat `` (2), and `` `int `` (1) over byte values.  The
+         `bytes` domain word is reserved at the parser: [name`key]
+         symbol-key lookup keeps reading every other base (KRD-06), and
+         the byte views are the locked surface's first computations over
+         byte-valued operands — declared bytes-shaped datum fields,
+         quoted-string byte operands (the sanctioned bytewise-equality
+         operand class), and nested byte views. *)
   | ECall of string * expr list * S.span
       (* f[a1;…] or prefix `f x` — inlined where applied (M2) *)
   | EProj of string * expr list * S.span
@@ -292,6 +305,19 @@ type lexpr =
       (* M4: cast[T;x] — the checked cell (tag + exact arity, then the cell) *)
   | LNominalField of lexpr * int
       (* M4: a nominal field read — index into the subject cell's fields *)
+  (* R4BS re-base: the byte views — computations over byte-valued
+     operands.  The int-shaped results materialize as RAW integers
+     (repr RInt); the byte-shaped results materialize as RAW bytestrings
+     (repr RBytes) — the Data wrap is a use-site concern (emit_as_data),
+     mirroring the datum field's raw-Data law. *)
+  | LByteLen of lexpr                   (* bytes → Int: LengthOfByteString *)
+  | LByteAt of lexpr * lexpr            (* bytes × Int → Int: IndexByteString *)
+  | LByteSlice of lexpr * lexpr * lexpr (* bytes × Int × Int → bytes:
+                                           SliceByteString(from, to−from) *)
+  | LByteConcat of lexpr * lexpr        (* bytes × bytes → bytes:
+                                           AppendByteString *)
+  | LByteInt of lexpr                   (* bytes → Int, big-endian unsigned:
+                                           ByteStringToInteger(true, x) *)
 
 (** Field type mapping: Family_datums.plutus_type → the checker's lattice.
     Boolean and Value datum fields type as unchecked (no sanctioned wire
@@ -325,8 +351,12 @@ let nominal_of_ctor (ctor : FD.constructor) (spelling : string) : nominal =
 (** The value representation a lexpr naturally materializes as.  RList
     marks a value that is ALREADY the untagged list: the tx`signatories
     view decodes TxInfo field 8 itself (signatories_list), so a binding
-    over it must not be untagged a second time by a list consumer. *)
-type repr = RBool | RInt | RData | RList
+    over it must not be untagged a second time by a list consumer.  RBytes
+    (R4BS re-base) marks a value that is ALREADY the raw bytestring: a
+    byte view's byte-shaped result (slice/concat) is emitted unwrapped, so
+    Data consumers wrap it once at the use (emit_as_data) and byte
+    consumers (nested byte views) consume it directly. *)
+type repr = RBool | RInt | RData | RList | RBytes
 
 (** A datum field ALWAYS materializes as the raw Data cell (access_field_at
     reads the datum's field list): the integer decode is a use-site concern
@@ -345,6 +375,8 @@ let preferred_repr (e : lexpr) : repr =
   | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo
   | LConstrTag _ | LCount _ ->
       RInt
+  | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
+  | LByteSlice _ | LByteConcat _ -> RBytes
   | LTxSignatories | LConstrFields _ -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _
   | LFirst _ | LCast _ | LNominalField _ ->
@@ -421,6 +453,7 @@ let span_of_expr = function
   | EMintAsset (_, _, sp) -> sp
   | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp) -> sp
   | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
+  | EByteView (_, _, sp) -> sp
   | ECall (_, _, sp) | EProj (_, _, sp) -> sp
   | ETypeRef ((_, sp), _) -> sp
 
@@ -451,6 +484,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e
+    | EByteView (_, args, _) -> List.iter names_of args
     | ECall (_, args, _) | EProj (_, args, _) -> List.iter names_of args
     | ETypeRef _ -> ()
   in
@@ -485,6 +519,11 @@ let rec expr_mentions_mint (e : lexpr) : bool =
       expr_mentions_mint a
   | LCast { csubject = a; _ } -> expr_mentions_mint a
   | LNominalField (a, _) -> expr_mentions_mint a
+  | LByteLen a | LByteInt a -> expr_mentions_mint a
+  | LByteAt (a, b) -> expr_mentions_mint a || expr_mentions_mint b
+  | LByteSlice (a, b, c) ->
+      expr_mentions_mint a || expr_mentions_mint b || expr_mentions_mint c
+  | LByteConcat (a, b) -> expr_mentions_mint a || expr_mentions_mint b
 
 let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =
