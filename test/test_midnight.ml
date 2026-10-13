@@ -73775,19 +73775,18 @@ let test_midnight_zkir_binary_serializer_fails_closed _ =
 
 
 (* ------------------------------------------------------------------ *)
-(* Lane M3 (2026-10-05): transcript_repr — field_repr encoding of the  *)
-(* transcript-VM op programs (ANALYSIS §2.1/§2.2, op-tables.json, the  *)
-(* C1 read/insert ZKIR load_imm multisets, the s1/s2/s3 gathered      *)
-(* transcripts). Every constant is derived in                          *)
-(* SCRATCH/midnight-membership-re-2026-10-04/lanes/M3/encoder/REPORT.md. *)
+(* Lane M3: transcript_repr — field_repr encoding of transcript-VM ops. *)
+(* Independent aligned-value vectors from the pinned ledger revision    *)
+(* are preserved at lode/critical-review/midnight-membership-reverse-    *)
+(* eng-2026-10-04/captured/upstream-aligned-2026-10-13.                  *)
 (* ------------------------------------------------------------------ *)
 
 module Tr = Cabol_midnight.Transcript_repr
 
-let tr_z_be bytes =
-  List.fold_left
-    (fun a b -> Z.add (Z.mul a (Z.of_int 256)) (Z.of_int b))
-    Z.zero bytes
+let tr_z_le bytes =
+  List.fold_right
+    (fun b a -> Z.add (Z.mul a (Z.of_int 256)) (Z.of_int b))
+    bytes Z.zero
 
 let tr_zi n = Z.of_int n
 
@@ -73813,7 +73812,7 @@ let tr_submultiset subset whole =
     subset
 
 let tr_key32 : Tr.aligned_value =
-  { leaves = [ List.init 32 (fun _ -> 171) ]; atoms = [ Tr.Bytes 32 ] }
+  { leaves = [ List.init 32 Fun.id ]; atoms = [ Tr.Bytes 32 ] }
 
 let tr_claimed42 : Tr.aligned_value =
   { leaves = [ [ 42 ] ]; atoms = [ Tr.Bytes 8 ] }
@@ -73829,16 +73828,16 @@ let test_midnight_transcript_repr_map_read_program _ =
     Tr.map_read_program ~cell:0 ~key:tr_key32 ~claimed:tr_claimed42
   in
   let fields = Tr.encode program in
-  (* key magnitude chunking: 32 bytes = 1-byte high chunk + 31-byte
-     chunk (the IR's 8-bit var0 + 248-bit var1 pair, in that order) *)
-  let key_hi = tr_zi 171
-  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  (* The pinned oracle vector uses ascending bytes 00..1f. Its little-endian
+     magnitude splits into high byte 1f, then the lower 31-byte field. *)
+  let key_hi = tr_zi 31
+  and key_lo = tr_z_le (List.init 31 Fun.id) in
   tr_assert_fields
     ~msg:"C1 map read field_repr"
     [
-      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00; (* Dup; Idx field *)
-      tr_zi 0x50; tr_zi 0x20; key_hi; key_lo; (* Idx key (Bytes<32> width tag) *)
-      tr_zi 0x0c; tr_zi 0x08; tr_zi 42; (* Popeq + Bytes<8> width + claim *)
+      tr_zi 0x30; tr_zi 0x50; tr_zi 1; tr_zi 1; tr_zi 0; (* Dup; Idx; count, tag, payload *)
+      tr_zi 0x50; tr_zi 1; tr_zi 32; key_hi; key_lo; (* Idx key; count, tag, LE payload *)
+      tr_zi 0x0c; tr_zi 1; tr_zi 8; tr_zi 42; (* Popeq; count, tag, claim *)
     ]
     fields;
   (* BOTH Idx opcodes present — the defining map property *)
@@ -73854,7 +73853,7 @@ let test_midnight_transcript_repr_map_read_program _ =
          ~claimed:{ leaves = [ [ 7 ] ]; atoms = [ Tr.Bytes 8 ] })
   in
   tr_assert_fields ~msg:"C0 scalar read field_repr"
-    [ tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00; tr_zi 0x0c; tr_zi 0x08; tr_zi 7 ]
+    [ tr_zi 0x30; tr_zi 0x50; tr_zi 1; tr_zi 1; tr_zi 0; tr_zi 0x0c; tr_zi 1; tr_zi 8; tr_zi 7 ]
     scalar;
   assert_equal ~msg:"scalar read emits exactly one Idx opcode" 1
     (tr_count_field (tr_zi 0x50) scalar);
@@ -73870,18 +73869,18 @@ let test_midnight_transcript_repr_map_read_program _ =
   assert_bool "read opcode bytes 30/50/0C occur in the encoder output"
     (tr_submultiset (List.map tr_zi [ 0x30; 0x50; 0x0c ]) fields)
 
-let test_midnight_transcript_repr_insert_and_init _ =
+let test_midnight_transcript_repr_insert_and_unsupported_init _ =
   let insert =
     Tr.encode (Tr.map_insert_program ~cell:0 ~key:tr_key32 ~value:tr_claimed42)
   in
-  let key_hi = tr_zi 171
-  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  let key_hi = tr_zi 31
+  and key_lo = tr_z_le (List.init 31 Fun.id) in
   tr_assert_fields
     ~msg:"C1 map insert field_repr"
     [
-      tr_zi 0x70; tr_zi 0x01; tr_zi 0x00; (* Idx pushPath + field entry *)
-      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo; (* Push key *)
-      tr_zi 0x11; tr_zi 0x08; tr_zi 42; (* Push value (storage) *)
+      tr_zi 0x70; tr_zi 1; tr_zi 1; tr_zi 0; (* Idx pushPath; cell count, tag, payload *)
+      tr_zi 0x10; tr_zi 1; tr_zi 1; tr_zi 32; key_hi; key_lo; (* Push Cell; one atom and LE key *)
+      tr_zi 0x11; tr_zi 1; tr_zi 1; tr_zi 8; tr_zi 42; (* Push storage Cell; value *)
       tr_zi 0x91; (* Ins cached=false n=1 *)
       tr_zi 0xa1; (* Ins cached=true n=1 *)
     ]
@@ -73891,15 +73890,19 @@ let test_midnight_transcript_repr_insert_and_init _ =
     (tr_submultiset
        (List.map tr_zi [ 0x01; 0x70; 0x00; 0x10; 0x20; 0x11; 0x08; 0x91; 0xa1 ])
        insert);
-  (* constructor map init: push fieldIdx / push empty map / ins; the
-     empty map has no atoms so its push emits the opcode alone *)
-  tr_assert_fields ~msg:"C1 initialState map-init field_repr"
-    [ tr_zi 0x10; tr_zi 0x01; tr_zi 0x00; tr_zi 0x11; tr_zi 0x91 ]
-    (Tr.encode (Tr.map_init_program ~cell:0))
+  (* A StateMap initializer is not a flat Cell aligned value. The generic
+     transcript builder must reject this unsupported representation. *)
+  (try
+     ignore (Tr.map_init_program ~cell:0);
+     assert_failure "map initialization must reject emptyCell for emptyMap"
+   with Invalid_argument message ->
+     assert_bool ("map initialization rejection: " ^ message)
+       (let re = Str.regexp_string "map initialization requires a StateValue map" in
+        try ignore (Str.search_forward re message 0); true with Not_found -> false))
 
 let test_midnight_transcript_repr_member_program _ =
-  let key_hi = tr_zi 171
-  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  let key_hi = tr_zi 31
+  and key_lo = tr_z_le (List.init 31 Fun.id) in
   (* member guard claims its boolean through a CACHED popeq (0x0d);
      the s3 capture claims false ([[]] leaf) *)
   let member claimed =
@@ -73908,18 +73911,18 @@ let test_midnight_transcript_repr_member_program _ =
   tr_assert_fields
     ~msg:"C2 member (claim true) field_repr"
     [
-      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00;
-      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo; (* key pushed as a cell *)
+      tr_zi 0x30; tr_zi 0x50; tr_zi 1; tr_zi 1; tr_zi 0;
+      tr_zi 0x10; tr_zi 1; tr_zi 1; tr_zi 32; key_hi; key_lo; (* Cell-tagged key *)
       tr_zi 0x18; (* Member *)
-      tr_zi 0x0d; tr_zi 0x01; tr_zi 1; (* cached Popeq + Bytes<1> claim *)
+      tr_zi 0x0d; tr_zi 1; tr_zi 1; tr_zi 1; (* cached Popeq; count, tag, claim *)
     ]
     (member true);
   tr_assert_fields
     ~msg:"C2 member (claim false, the s3 capture) field_repr"
     [
-      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00;
-      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo;
-      tr_zi 0x18; tr_zi 0x0d; tr_zi 0x01; tr_zi 0;
+      tr_zi 0x30; tr_zi 0x50; tr_zi 1; tr_zi 1; tr_zi 0;
+      tr_zi 0x10; tr_zi 1; tr_zi 1; tr_zi 32; key_hi; key_lo;
+      tr_zi 0x18; tr_zi 0x0d; tr_zi 1; tr_zi 1; tr_zi 0;
     ]
     (member false);
   assert_bool "member booleans ride a cached popeq (0x0d present)"
@@ -73944,9 +73947,14 @@ let test_midnight_transcript_repr_edge_cases _ =
     [ tr_zi 0x80 ]
     (Tr.encode_op
        (Tr.Idx { cached = true; push_path = true; path = [ Tr.Stack ] }));
-  (* Stack path entries contribute nothing extra (ANALYSIS §2.2) *)
+  (* Stack encodes key=-1 in the selected scalar field. *)
+  let stack_key = Z.pred (Z.of_string Cabol_midnight.Field_policy.modulus) in
+  tr_assert_fields ~msg:"Idx Stack path carries the field encoding of -1"
+    [ tr_zi 0x50; stack_key ]
+    (Tr.encode_op
+       (Tr.Idx { cached = false; push_path = false; path = [ Tr.Stack ] }));
   tr_assert_fields ~msg:"16 Stack entries reach the (len-1)=0xf cap"
-    [ tr_zi 0x5f ]
+    (tr_zi 0x5f :: List.init 16 (fun _ -> stack_key))
     (Tr.encode_op
        (Tr.Idx
           {
@@ -73956,6 +73964,16 @@ let test_midnight_transcript_repr_edge_cases _ =
           }));
   tr_assert_fields ~msg:"Size op" [ tr_zi 0x04 ] (Tr.encode_op Tr.Size);
   tr_assert_fields ~msg:"Eq op" [ tr_zi 0x02 ] (Tr.encode_op Tr.Eq);
+  tr_assert_fields ~msg:"aligned value emits atom count, all tags, then LE payloads"
+    [
+      tr_zi 2; tr_zi 1; tr_zi 32; tr_zi 1; tr_zi 31;
+      tr_z_le (List.init 31 Fun.id);
+    ]
+    (Tr.value_fields
+       {
+         Tr.leaves = [ [ 1 ]; List.init 32 Fun.id ];
+         atoms = [ Tr.Bytes 1; Tr.Bytes 32 ];
+       });
   let expect_invalid ~contains f =
     try
       ignore (f ());
@@ -73993,7 +74011,7 @@ let test_midnight_transcript_repr_edge_cases _ =
    and the s3 C2 guarded_insert capture (member guard + insert tail) *)
 let test_midnight_transcript_repr_of_json _ =
   let key_bytes_json =
-    "[" ^ String.concat "," (List.init 32 (fun _ -> "171")) ^ "]"
+    "[" ^ String.concat "," (List.init 32 string_of_int) ^ "]"
   in
   let c1_read_json =
     Printf.sprintf
@@ -74351,7 +74369,7 @@ let test_midnight_map_read_transcript_wide_values _ =
        mismatched.Cabol_midnight.Backend.replay_input_failures);
   let multi_byte =
     map_read_transcript_validate ~dir ~midnight_abi
-      (write "multibyte" (rewrite "171205" [ 2; 156; 197 ]))
+      (write "multibyte" (rewrite "171205" [ 197; 156; 2 ]))
   in
   assert_bool "multi-byte (>= 256) claimed value validates when consistent"
     multi_byte.Cabol_midnight.Backend.replay_input_valid
@@ -74410,8 +74428,8 @@ let midnight_transcript_repr_tests =
   [
     "M3 transcript map read pins two idx ops (Lane M3)"
     >:: test_midnight_transcript_repr_map_read_program;
-    "M3 transcript insert and init programs (Lane M3)"
-    >:: test_midnight_transcript_repr_insert_and_init;
+    "M3 transcript insert and unsupported init (Lane M3)"
+    >:: test_midnight_transcript_repr_insert_and_unsupported_init;
     "M3 transcript member program cached popeq (Lane M3)"
     >:: test_midnight_transcript_repr_member_program;
     "M3 transcript edge cases and bounds (Lane M3)"
