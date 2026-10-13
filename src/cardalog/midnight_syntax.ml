@@ -158,7 +158,7 @@ let parse_clause parser start =
   located (Clause { head; body; span = merge_span start dot.span })
     (merge_span start dot.span)
 
-let parse_query parser opening =
+let parse_query parser (opening : Syntax.token) =
   let rec goals acc =
     let goal = parse_term parser in
     match (current parser).Syntax.kind with

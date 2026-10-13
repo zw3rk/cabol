@@ -3,6 +3,7 @@
     and directive positions without borrowing the Cardano lowering AST. *)
 
 type span = Syntax.span
+type position = Syntax.position
 type 'a located = 'a Syntax.located
 
 type term =

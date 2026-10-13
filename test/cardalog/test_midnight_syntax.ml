@@ -144,12 +144,22 @@ let test_write_policy_and_relation_are_exactly_bounded _ =
   in
   assert_equal "CARDALOG-MIDNIGHT-RULE-BODY"
     (refused_code rule_body).Input.code;
-  let wrong_pair =
+  let same_value =
     Str.global_replace (Str.regexp_string "transition(true, false).")
       "transition(true, true)." approved_source
   in
-  assert_equal "CARDALOG-MIDNIGHT-FINITE-RELATION"
-    (refused_code wrong_pair).Input.code
+  ignore (checked same_value)
+
+let test_boolean_initializer_and_same_value_fact_are_preserved _ =
+  let source =
+    Str.global_replace (Str.regexp_string "new_ledger(accepting, boolean, false)")
+      "new_ledger(accepting, boolean, true)" approved_source
+    |> Str.global_replace (Str.regexp_string "transition(false, true).")
+         "transition(true, true)."
+    |> Str.global_replace (Str.regexp_string "transition(true, false).\n") ""
+  in
+  let contract = Input.contract (checked source) in
+  assert_equal (Some true) (List.hd contract.declarations).initial_value
 
 let test_finite_partial_relation_is_not_a_fixed_two_fact_template _ =
   let single_case =
@@ -200,6 +210,7 @@ let suite =
          "target mismatch" >:: test_wrong_target_is_refused;
          "determinism and argument modes" >:: test_non_semidet_mode_is_refused;
          "write and finite relation bounds" >:: test_write_policy_and_relation_are_exactly_bounded;
+         "Boolean initializer and same-value fact" >:: test_boolean_initializer_and_same_value_fact_are_preserved;
          "finite partial relation" >:: test_finite_partial_relation_is_not_a_fixed_two_fact_template;
          "duplicates and unsupported directive" >:: test_duplicate_clause_and_unsupported_directive_are_refused;
          "located syntax refusal" >:: test_malformed_syntax_keeps_filename_and_location;

@@ -5,7 +5,7 @@ exception Refusal of Input.diagnostic
 
 let input_span (span : Syntax.span) =
   {
-    Input.filename = span.Syntax.start_pos.filename;
+    Input.filename = span.start_pos.filename;
     line_start = span.start_pos.line;
     col_start = max 0 (span.start_pos.column - 1);
     line_end = span.end_pos.line;
@@ -183,9 +183,7 @@ let check_source ~filename ~source =
         let ledger = require_single_call "new_ledger" 3 in
         let ledger_name = atom (List.nth ledger 0) in
         expect_atom (List.nth ledger 1) "boolean" "new_ledger/3 type";
-        if boolean (List.nth ledger 2) then
-          refuse (List.nth ledger 2).span "CARDALOG-MIDNIGHT-INITIALIZER"
-            "The admitted Boolean ledger initializer is false";
+        let ledger_initial_value = boolean (List.nth ledger 2) in
         let ledger_argument = require_single_call "ledger_argument" 3 in
         expect_indicator (List.nth ledger_argument 0) entry_name entry_arity;
         if not (Z.equal (integer (List.nth ledger_argument 1)) Z.one) then
@@ -242,10 +240,6 @@ let check_source ~filename ~source =
           refuse (let _, _, span = List.hd relation_facts in span)
             "CARDALOG-MIDNIGHT-FINITE-RELATION"
             "Duplicate relation facts make the semidet relation nondeterministic";
-        if List.exists (fun (left, right) -> Bool.equal left right) pairs then
-          refuse (let _, _, span = List.hd relation_facts in span)
-            "CARDALOG-MIDNIGHT-FINITE-RELATION"
-            "The admitted transition relation must change the ledger value";
         let to_input_span = input_span in
         let id ordinal : Input.declaration_id =
           { frontend = "cardalog"; ordinal }
@@ -296,7 +290,7 @@ let check_source ~filename ~source =
                   name = ledger_name;
                   value_type = Input.Boolean;
                   storage = Input.Public_ledger;
-                  initial_value = Some false;
+                  initial_value = Some ledger_initial_value;
                   span = ledger_span;
                 };
                 {
