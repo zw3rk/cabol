@@ -57,3 +57,7 @@
 ## R4-P2 R4P2P provenance
 
 - LIMITATIONS.md pascard section only: external_user_chain_pubkey bullet sharpened — named residual (33-byte secp256k1 key outside the PAS-26 evidenced set; consumer is the gapped signature verb; FAM-2 unchanged). Identity-literal-blocked row: excluded from the lane's re-expression list per WO, sharpened for honesty. Artifact bytes NOT touched.
+
+## R4BS provenance
+
+- 2026-10-13 (lane R4BS fix round 1, residual-closure R4 census-class wave, branch family/r4bs-res01): karda LIMITATIONS bullet(s) sharpened — appended the R4BS note naming the landed karda byte views (bytes[`len/at/slice/concat/int], KRD-30 proposal) and the remaining blockers of each bullet (ordering stays refused KARD-E2823; the redeemer stays unreachable; hash/signature/encode classes stand); artifact bytes untouched (accepted rows byte-frozen, recorded-gap rows stay refused, goal §0.7); LIMITATIONS.md and VERIFICATION.md are the only files changed in this unit.

@@ -53,7 +53,7 @@ operands at checking (`KARD-E2833`, the lane's new code).
 **The records.** No row flips: every recorded-gap row in the class keeps
 a non-byte primary blocker (verified per row — the minting/library/
 tri-purpose hosts, the traversal and crypto classes, the KRD-12/FAM-2
-literal decisions). 17 class-row bullets sharpened in-repo (commit
+literal decisions). 17 [18 — corrected in Fix round 1, §9] class-row bullets sharpened in-repo (commit
 `58bd09612`, plus `169bb5d67`): the karda rows name the landed byte views
 and keep their remaining blockers; three cabol citations were STALE and
 are corrected — CU-063 ("no bytestring slice intrinsic (CBL-25)") and
@@ -100,6 +100,8 @@ the rows' existing ledger states, not new flips):
 | pascard | 12 | — | recorded posture (PAS-15(10)/(11); byte equality on datum-carried names already landed via the PAS-15(12) family) |
 | adabasic | 14 | — | recorded posture (ABA-16/ABA-20; the FAM-2 literal decision is controller-owned) |
 | cardalog | 10 | — | recorded posture (CLG-15; bytewise joins on decoded payloads already landed) |
+
+[Fix round 1 (2026-10-13), §9: the 64-row census was not closed under its own net; it is extended to 101 rows over 31 units. The counts above stay as the round-1 record.]
 
 Mesh edges (the classes the byte-op rows share their blockers with):
 crypto-beyond-sha-ed25519 (blake2b_224/256, sha3_256, sha256d behind the
@@ -256,7 +258,10 @@ table): `cabol parse` 0→**0**, `pascard parse` 0→**0**, `adabasic parse`
    binding a helper named `bytes` keep working (bare-name resolution is
    unchanged, pinned), but `bytes[`…]` now always parses as a byte view
    — a shape that previously refused at parse or check. Sweeps prove no
-   corpus row is affected.
+   corpus row is affected. [Scoped in Fix round 1, §9 item 4: "previously
+   refused" holds for the canonical spellings only; a lambda parameter named
+   `bytes` could previously parse through the generic bracket arm and now
+   diverts to the byte-view parse (`KARD-E2801`). Zero corpus incidence.]
 
 ## 7. REGISTER PROPOSAL
 
@@ -348,6 +353,23 @@ intrinsic (neither exists — record per CBL-26).
 
 > | Byte operations on datum-carried bytes (`bytearray.concat`, `bytearray.slice`/take/drop, byte length/index, big-endian decode; any byte construction form) | Unattested on the locked surface; the shared CPS substrate carries the primops (the R4BS census record) | Gap (ABA-20) — record the leg; unblocking is a register decision spelling the surface (the FAM-2 byte-literal decision stays separately open) |
 
+DO (record the byte leg as a gap and keep the rest of the validator; the
+locked fixture plus a gap comment checks green: `adabasic check aba_do.abas`
+prints `ok: aba_do.abas`, exit 0):
+
+```
+    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
+
+    ' GAP (ABA-37): the beneficiary key-length check is not spelled; byte length has no locked form.
+    ACCEPT
+```
+
+DON'T: invent a byte spelling. `REQUIRE LENGTH(ClaimDatum.Beneficiary) = 28`
+refuses: `adabasic check aba_dont.abas` prints `aba_dont.abas:13:13: error:
+[ABAS-E2226] aba_dont.abas:13:13: [ABAS-E2226] unknown function "LENGTH"`,
+exit 1. Do not cite the FAM-2 literal decision as if it unblocked byte
+operations.
+
 ### PAS-27 (pascard) — amendment to PAS-15(11) (the byte-op class, named).
 
 **PAS-15(11) amendment (one capability-gap item, made explicit):** the
@@ -360,6 +382,22 @@ from this class (FAM-2 governs literals separately). The R4BS census
 record names the unblocking condition per row: a register decision
 amending PAS-15(11) with a sanctioned byte-construction form.
 
+DO (record the byte leg as a gap; the locked fixture plus a gap comment
+checks green: `pascard check pas_do.pascard` prints `ok: pas_do.pascard`,
+exit 0):
+
+```
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  { GAP (PAS-27): the beneficiary key-length check is not spelled; byte length has no locked form. }
+  accept
+```
+
+DON'T: invent a byte-length verb. `require(Length(ClaimDatum.beneficiary) =
+28);` refuses: `pascard check pas_dont.pascard` prints `fail:
+pas_dont.pascard` and `pas_dont.pascard:19:11: error: [PASC-EP-E008]
+expected a value operand here`, exit 1. Do not read byte EQUALITY over
+datum-carried names (landed) as a licence for length, slice or concatenation.
+
 ### CLG-29 (cardalog) — amendment to CLG-15 (the byte-op class, named).
 
 **CLG-15 amendment (gap census entry):** the byte-operation class —
@@ -368,6 +406,23 @@ decode, byte ordering as a builtin relation — is recorded under CLG-15's
 record-never-invent law; byte equality rides the bytewise decoded-payload
 joins (landed). The R4BS census record names the unblocking condition per
 row: a register decision adding byte builtins to the relation surface.
+
+DO (record the byte leg as a gap; the locked fixture plus a gap comment
+checks green: `cardalog check clg_do.clog` prints the locked manifest JSON,
+exit 0):
+
+```
+) :-
+    % GAP (CLG-29): the beneficiary key-length check is not spelled; byte length has no locked relation.
+    tx_signer(TxInfo, Beneficiary),
+```
+
+DON'T: invent a byte relation. `bytes_length(Beneficiary, 28),` as a body
+goal refuses: `cardalog check clg_dont.clog` prints `cardalog check:
+CLOG-E3008: clg_dont.clog:19:5-19:34: unknown relation `bytes_length/2`: not
+an imported `cardano_plutus_v3` relation, not declared with `:- predicate/1`,
+not a declared deployment fact (`:- param/1`), and not defined by a clause in
+this module`, exit 1.
 
 ## 8. RE-BASE 2026-10-13 — the explicit-purpose landing a0cb5da33 merged in
 
@@ -456,6 +511,155 @@ arities, same KARD-E2833 diagnostics and located spans, same UPLC prim
 spelling. The re-base adds the new-base inertness evidence: the port's
 only behavioral coupling to the landing is through the M4 nominal-field
 reads the corpus already exercises (sweep row class unchanged, 770 HOLD).
+
+## 9. Fix round 1 (2026-10-13)
+
+Review verdict REVISE (`lode/critical-review/residual-closure-r4/r4bs/
+REVIEW.md`, head `8be6edfc6`): ship, re-base and gates sound; the census
+deliverable was incomplete and left stale notes. This round changes
+documentation and census only (no compiler source, test, register or ledger
+file; no corpus artifact byte). Every claim below was checked against the
+artifact bullet and, where it concerns what a compiler accepts, against the
+built binaries of this worktree. Session mode: BUILD.
+
+**Corrected counts** (script-counted from `R4BS-dispositions.json`; the
+round-1 numbers in sections 1 and 2 stay as history):
+
+| | cabol | karda | pascard | adabasic | cardalog | rows | accepted | recorded-gap | units |
+|---|---|---|---|---|---|---|---|---|---|
+| round 1 | 13 | 15 | 12 | 14 | 10 | 64 | 55 | 9 | 21 |
+| added | 6 | 7 | 7 | 5 | 12 | 37 | 33 | 4 | 10 new |
+| fix round 1 | 19 | 22 | 19 | 19 | 22 | 101 | 88 | 13 | 31 |
+
+Row states are the artifacts' existing ledger states (`coverage.jsonl`);
+no row flips. The added recorded-gap rows are the karda artifacts of CU-043,
+CU-053, CU-057 and CU-060, each with a non-byte primary blocker that stays.
+
+**1. HIGH, census incomplete (CU-053, CU-008, CU-043, CU-057 karda, CU-106).**
+Confirmed, with one correction to the dossier (below). Same net as round 1
+(byte-operation claims in the LIMITATIONS bullets: length, slice, take/drop,
+concat, index, ordering, int-to-bytes/decode, message framing; not
+byte-as-type, hash-only or equality-with-empty-literal bullets). Rows added to
+`R4BS-dispositions.json`, adjudicated from the actual bullet:
+- CU-053, all five languages (cabol exact: LENGTH-BYTES line 309, LT-BYTES
+  lines 326/331/362/432; pascard, adabasic, cardalog posture; karda
+  recorded-gap, see item 2).
+- CU-008 karda (landed form, accepted artifact stays frozen) plus adabasic,
+  pascard, cardalog (emptiness/length claims; posture).
+- CU-043 karda (ordering stays a gap, concat/drop spellable, hash/inputs/encode
+  stay), plus cabol (capability attested in the artifact), pascard, cardalog.
+- CU-057 karda (partly spellable; encode direction, hash, ECDSA stay).
+- CU-106 cabol, pascard, cardalog (decimal `str(amount)+str(nonce)` message
+  construction; named residual is the decimal rendering, no byte form).
+Posture and provenance records: every added row carries a `provenance` field
+(`no artifact change` posture, or note refresh with the sharpened bullet and
+VERIFICATION provenance). Seven karda rows whose bullets the landed form
+changes were sharpened in-repo (item 2); the other rows are posture records
+like the 55 accepted rows of round 1.
+
+Own pass, same net (the reviewer found five units; this pass finds six more
+units — CU-023, CU-024, CU-060, CU-082, CU-128, CU-132 — and 26 more rows in
+total: 20 in the list below, plus the other languages of the reviewer's CU-008
+and CU-043 listed above): CU-001 cardalog; CU-014 pascard; CU-016 cardalog;
+CU-023 cabol (CALL "bytestring-to-integer"); CU-024 cabol (LENGTH-BYTES);
+CU-037 cardalog; CU-060 adabasic, karda, cardalog; CU-063 cardalog; CU-082
+karda, cardalog; CU-088 adabasic; CU-103 pascard, cardalog; CU-114 cabol
+(INTEGER-TO-BYTESTRING), adabasic; CU-128 karda, pascard; CU-132 cardalog.
+Considered and left out (borderline, byte-as-type or equality-only; listed so
+the cut is visible): CU-106 karda line 62 (signature plus string formatting),
+CU-060 pascard line 27, CU-227 pascard line 22, CU-203 karda line 48 (mint
+class), CU-114 cardalog line 95 (list surgery), CU-228 cabol line 12 (uses
+LENGTH-BYTES, claims no gap), the empty-sentinel equality bullets (CU-005,
+CU-007, CU-023 adabasic/karda), and the many `no variable-length byte-array`
+type bullets (PIC X, ByteArray field type).
+
+**2. MEDIUM, stale Karda notes, sharpened in-repo.** Model: the CU-063 /
+CU-108 / CU-153 cabol edits (`— R4BS sharpening (...)` suffix, lane-keyed
+`## R4BS provenance` heading in VERIFICATION.md). Bullets changed:
+- `CU-053-.../LIMITATIONS.md:66` (28-byte key length): names `bytes[`len(x)]`;
+  states why the check stays unspellable here (operand is the redeemer key;
+  the redeemer is unreachable). `:65` (bytearray_lt) states that ordering is
+  not added by the views (KARD-E2823).
+- `CU-008-.../LIMITATIONS.md:70`: names `bytes[`len(datum`player2)] = 0`.
+- Same treatment, found by this pass: `CU-043-.../LIMITATIONS.md:78` (ordering
+  stands), `:79` (concat/drop spellable); `CU-057-.../LIMITATIONS.md:61`;
+  `CU-060-.../LIMITATIONS.md:55`; `CU-082-.../LIMITATIONS.md:79`;
+  `CU-128-.../LIMITATIONS.md:77`.
+In total 9 bullets in 7 units (so 27 R4BS sharpening edits in 23 files,
+counting round 1's 18 in 16 files). Seven `## R4BS provenance` sections added
+to the VERIFICATION.md files of CU-008, CU-043, CU-053, CU-057, CU-060,
+CU-082, CU-128.
+
+**3. MEDIUM, stale blocker in the CU-095 / CU-108 karda dispositions.** The
+"no combinator (KRD-15(2)/KRD-03)" lead is removed in both notes; the true
+blockers lead (CU-095: tx-mint/input/inline-datum/redeemer-dispatch views and
+per-input out_ref access, plus the encode direction; CU-108: per-input
+out_ref, purpose/own-policy discrimination, redeemer access). Each note dates
+the correction and cites `sections/karda.md:1113-1123` (verified at those
+lines: "the K2 recorded-gap rows' hosting gap is closed"). The dossier says
+the module form is named later in the same notes; it is not in either note,
+so it is not added (the module/shape requirement stays in section 6.2 as the
+cross-lane finding). The in-repo LIMITATIONS bullets of CU-095/CU-108 do not
+carry the stale phrase (checked).
+
+**4. LOW, section 6.6 scope.** Bracketed correction added in section 6.6.
+Evidence: the pre-ship parser (`git show 6e733691a:src/karda/locked_parse.ml`,
+the generic `[` arm of `parse_postfix`) accepts `<expr>[`key;`key]` for any
+base expression, including a lambda parameter named `bytes` (read from the
+source; no old binary was run). Post-ship probe: see the probes below
+(`KARD-E2801`). DO/DON'T examples added to the ABA-37, PAS-27 and CLG-29
+drafts in section 7; every example was run (probes below).
+
+**5. LOW, bullet count.** Section 1 now reads "17 [18 ...]". Count checked:
+18 `R4BS sharpening` edits in 16 files at the round-1 head.
+
+**Dossier claim that did not hold.** Finding 1 places the CU-106 `str(amount)
++str(nonce)` bullets (`LIMITATIONS.md:24` and `:42`) in the pascard section.
+Line 24 is in the cabol section and line 42 in the cardalog section; the
+pascard bullet is line 76 (the only one of the three that names byte
+concatenation). All three are added. Everything else in the dossier checked
+out (line numbers and quotes of CU-053, CU-008, CU-043, CU-057).
+
+**Probes** (binaries of this worktree; files in the session scratchpad
+`takeover/r4bs/`; diagnostics as printed):
+- `karda check k1.karda` with `require["len"; bytes[`len(datum`seller)] = 28]`
+  on AuctionDatumV1 (seller is a pub_key_hash field): `ok: k1.karda`, exit 0.
+- `k2`, `bytes[`len(datum`highest_bidder)] = 0`: `ok: k2.karda`, exit 0.
+- `k6`, `bytes[`concat(datum`asset_policy; datum`asset_name)] = datum`asset_policy`:
+  `ok`, exit 0. `k7`, `bytes[`int(datum`asset_name)] = 5`: `ok`, exit 0.
+- `k3`, `datum`asset_policy < datum`asset_name`: `KARD-E2823 line 3, column
+  37-line 3, column 38: ordering comparisons hold between integer widths
+  (PosixTime and integer); byte arrays have no locked ordering comparison
+  — only bytewise equality is attested`, exit 1.
+- `k5`, ordering of two `bytes[`slice(...)]` results: same `KARD-E2823`
+  (line 3, column 59-line 3, column 60), exit 1.
+- `k4`, `bytes[`len(redeemer`key)] = 28`: `KARD-E2821 line 3, column
+  29-line 3, column 37: unknown name `redeemer`: the locked surface resolves
+  names only through the lambda's parameters and bindings; there is no
+  fallback to a global name (KRD-06)`, exit 1.
+- `k8`, bare `bytes` as a name: `KARD-E2821 ... unknown name `bytes``, exit 1.
+- `kb1`, lambda `{[bytes;datum] ... bytes[`validity;`from] >= datum`expiration ...}`:
+  `KARD-E2801 line 3, column 25-line 3, column 34: unknown byte view
+  bytes[`validity…]: the byte domain spells bytes[`len(x)], bytes[`at(x;i)],
+  bytes[`slice(x;from;to)], bytes[`concat(x;y)], and bytes[`int(x)]`, exit 1.
+  Control `kb2` (parameter `tx`): `ok: kb2.karda`, exit 0.
+- DO/DON'T of section 7: `adabasic check aba_do.abas` exit 0 (`ok:`),
+  `aba_dont.abas` exit 1 (`[ABAS-E2226] ... unknown function "LENGTH"`);
+  `pascard check pas_do.pascard` exit 0 (`ok:`), `pas_dont.pascard` exit 1
+  (`[PASC-EP-E008] expected a value operand here`, 19:11); `cardalog check
+  clg_do.clog` exit 0 (manifest), `clg_dont.clog` exit 1 (`CLOG-E3008 ...
+  unknown relation `bytes_length/2``). Note: `adabasic contract check` needs
+  `--beneficiary-hex` and is the wrong route for these probes.
+- `cabol parse` exit 0 on the CU-053, CU-043, CU-114 and CU-024 cabol artifacts
+  (the attested FUNCTION catalogue spellings the new cabol rows cite).
+
+**Left open.** (a) Cross-lane: other karda notes outside this class still
+lead with "no combinator" (report 6.2); not touched. (b) CU-008 karda and
+CU-082 karda have a spellable fragment but the accepted artifacts stay
+byte-frozen; a re-expression is a controller decision. (c) The borderline
+bullets listed in item 1 are not censused. (d) No sweep or build was re-run:
+no compiler source or artifact byte changed. (e) Register amendments remain
+drafts; the controller owns the final numbers.
 
 ---
 
