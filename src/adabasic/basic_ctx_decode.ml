@@ -29,12 +29,49 @@ module Pure = Basic_pure_cps
 let v sp x = Builder.var sp x
 let zint sp n = Builder.integer sp (Z.of_int n)
 
-let with_unconstr supply span data_var body =
+(* The decode of context Data is total: every unwrap of a Data value from
+   the script context first tests the Data kind (ChooseData: 0 constr,
+   1 map, 2 list, 3 integer, 4 bytes), and a value of another kind ends in
+   the script's explicit reject, never in a builtin fault. This is the law
+   PasCard's [Ep_decode.expect_data_tag] applies before every unwrap. *)
+let malformed_value = "AdaBasic script context value is malformed"
+
+(* [body] runs when [data_var] has Data kind [want]; else reject. *)
+let when_data_kind supply span data_var want body =
   let sp = Runtime.builder_span span in
-  let k = Pure.fresh supply "uc_k" span in
-  let pair = Pure.fresh supply "pair" span in
-  Builder.letcont sp k [ pair ] (body pair)
-    (Builder.prim sp Cps.PUnConstrData [ v sp data_var ] k)
+  let k = Pure.fresh supply "kind_k" span in
+  let ok = Pure.fresh supply "kind_ok" span in
+  let branch i = Builder.bool sp (i = want) in
+  Builder.letcont sp k [ ok ]
+    (Builder.if_ sp (v sp ok) body (Builder.error sp malformed_value))
+    (Builder.prim sp Cps.PChooseData
+       [ v sp data_var; branch 0; branch 1; branch 2; branch 3; branch 4;
+         branch 5 ]
+       k)
+
+let with_unwrapped supply span data_var ~kind ~prim ~label body =
+  when_data_kind supply span data_var kind
+    (let sp = Runtime.builder_span span in
+     let k = Pure.fresh supply (label ^ "_k") span in
+     let out = Pure.fresh supply label span in
+     Builder.letcont sp k [ out ] (body out)
+       (Builder.prim sp prim [ v sp data_var ] k))
+
+let with_unconstr supply span data_var body =
+  with_unwrapped supply span data_var ~kind:0 ~prim:Cps.PUnConstrData
+    ~label:"pair" body
+
+let with_un_int supply span data_var body =
+  with_unwrapped supply span data_var ~kind:3 ~prim:Cps.PUnIData ~label:"int"
+    body
+
+let with_un_bytes supply span data_var body =
+  with_unwrapped supply span data_var ~kind:4 ~prim:Cps.PUnBData
+    ~label:"bytes" body
+
+let with_un_list supply span data_var body =
+  with_unwrapped supply span data_var ~kind:2 ~prim:Cps.PUnListData
+    ~label:"list" body
 
 let with_fst supply span pair_var body =
   let sp = Runtime.builder_span span in
@@ -70,6 +107,21 @@ let rec nth supply span list_var n body =
   if n = 0 then with_head supply span list_var body
   else with_tail supply span list_var (fun tail -> nth supply span tail (n - 1) body)
 
+(* A declared PaymentKeyHash is 28 bytes: the length of an unwrapped byte
+   string is tested at the boundary, as PasCard's [expect_bytes28] does. *)
+let when_length_28 supply span bytes_var body =
+  let sp = Runtime.builder_span span in
+  let lk = Pure.fresh supply "len_k" span in
+  let len = Pure.fresh supply "len" span in
+  let ek = Pure.fresh supply "len_eq_k" span in
+  let ok = Pure.fresh supply "len_ok" span in
+  Builder.letcont sp lk [ len ]
+    (Builder.letcont sp ek [ ok ]
+       (Builder.if_ sp (v sp ok) body
+          (Builder.error sp "AdaBasic key hash is not 28 bytes"))
+       (Builder.prim sp Cps.PEq [ v sp len; zint sp 28 ] ek))
+    (Builder.prim sp Cps.PLengthOfByteString [ v sp bytes_var ] lk)
+
 (* The list holds exactly [n] elements, else [reject]. *)
 let rec exact supply span list_var n reject body =
   let sp = Runtime.builder_span span in
@@ -80,8 +132,14 @@ let rec exact supply span list_var n reject body =
       (Builder.if_ sp (v sp is_null) body (Builder.error sp reject))
       (Builder.prim sp Cps.PNullList [ v sp list_var ] k)
   else
-    with_tail supply span list_var (fun tail ->
-        exact supply span tail (n - 1) reject body)
+    (* Test for the end of the list before every tail step. *)
+    let k = Pure.fresh supply "null_k" span in
+    let is_null = Pure.fresh supply "is_null" span in
+    Builder.letcont sp k [ is_null ]
+      (Builder.if_ sp (v sp is_null) (Builder.error sp reject)
+         (with_tail supply span list_var (fun tail ->
+              exact supply span tail (n - 1) reject body)))
+      (Builder.prim sp Cps.PNullList [ v sp list_var ] k)
 
 let check_tag supply span tag_var expected reject body =
   let sp = Runtime.builder_span span in
@@ -105,6 +163,11 @@ type context = {
   txinfo : Cps.var;
   redeemer : Cps.var;
   scriptinfo : Cps.var;
+  txinfo_fields : Cps.var;
+      (* the 16 TxInfo fields, unwrapped once by [check_txinfo_shape] *)
+  si_fields : Cps.var option;
+      (* the ScriptInfo fields, unwrapped once by the purpose check; [None]
+         for a context decoded with no purpose *)
 }
 
 (* Review A-2: every general-lowered script pins the TxInfo envelope —
@@ -118,7 +181,8 @@ let check_txinfo_shape supply span txinfo_var body =
             (with_snd supply span pair (fun fields ->
                  exact supply span fields
                    (Pv3.TxInfo.treasury_donation + 1)
-                   "AdaBasic TxInfo field list is malformed" body))))
+                   "AdaBasic TxInfo field list is malformed"
+                   (body fields)))))
 
 (* The spending boundary: a Spending ScriptInfo carries a TxOutRef as its
    first field. Validate it explicitly (Basic_spent_ref) before any body
@@ -144,10 +208,12 @@ let with_context supply span ~purpose ~ctx_var ~body =
                    "AdaBasic ScriptContext field list is malformed"
                    (nth supply span fields 0 (fun txinfo ->
                         check_txinfo_shape supply span txinfo
-                          (nth supply span fields 1 (fun redeemer ->
+                          (fun txinfo_fields ->
+                          nth supply span fields 1 (fun redeemer ->
                                nth supply span fields 2 (fun scriptinfo ->
                                    let decoded =
-                                     { txinfo; redeemer; scriptinfo }
+                                     { txinfo; redeemer; scriptinfo;
+                                       txinfo_fields; si_fields = None }
                                    in
                                    match purpose with
                                    | None | Some Core.Any -> body decoded
@@ -173,7 +239,11 @@ let with_context supply span ~purpose ~ctx_var ~body =
                                                         (with_spent_ref
                                                            supply span named
                                                            si_fields
-                                                           (body decoded)))))))))))))))
+                                                           (body
+                                                              { decoded with
+                                                                si_fields =
+                                                                  Some
+                                                                    si_fields })))))))))))))))
 
 (* LD-A3: validate the whole signatories list. The TxInfo field is
    Data, and the list builtins need a list value (never Data), so
@@ -181,13 +251,9 @@ let with_context supply span ~purpose ~ctx_var ~body =
    element traps fail-closed) and the count stays within the approved
    MAX 8. The body receives the LIST value, which the membership
    walk consumes directly. *)
-let with_signers supply span ~txinfo ~body =
+let with_signers supply span ~txinfo_fields ~body =
   let sp = Runtime.builder_span span in
-  with_unconstr supply span txinfo (fun pair ->
-      with_fst supply span pair (fun tag ->
-          check_tag supply span tag Pv3.TxInfo.constr_tag
-            "AdaBasic TxInfo constructor tag mismatch"
-            (with_snd supply span pair (fun fields ->
+  (fun fields ->
                  nth supply span fields Pv3.TxInfo.signatories
                    (fun signatories ->
                      let unlist_k = Pure.fresh supply "sig_unl_k" span in
@@ -216,6 +282,7 @@ let with_signers supply span ~txinfo ~body =
                                [ Builder.unit sp ])
                             (Builder.letcont sp head_k [ head ]
                                (Builder.letcont sp bytes_k [ bytes ]
+                                  (when_length_28 supply span bytes
                                   (Builder.letcont sp tail_k [ tail ]
                                      (Builder.letcont sp bump_k [ bumped ]
                                         (Builder.letcont sp over_k [ over ]
@@ -232,9 +299,10 @@ let with_signers supply span ~txinfo ~body =
                                         (Builder.prim sp Cps.PAdd
                                            [ v sp count; zint sp 1 ] bump_k))
                                      (Builder.prim sp Cps.PTailList
-                                        [ v sp xs ] tail_k))
-                                  (Builder.prim sp Cps.PUnBData
-                                     [ v sp head ] bytes_k))
+                                        [ v sp xs ] tail_k)))
+                                  (when_data_kind supply span head 4
+                                     (Builder.prim sp Cps.PUnBData
+                                        [ v sp head ] bytes_k)))
                                (Builder.prim sp Cps.PHeadList [ v sp xs ]
                                   head_k)))
                          (Builder.prim sp Cps.PNullList [ v sp xs ] null_k)
@@ -259,8 +327,9 @@ let with_signers supply span ~txinfo ~body =
                           (Builder.app sp (v sp loop)
                              [ v sp xs_list; zint sp 0;
                                lambda done_ (body xs_list) ]))
-                       (Builder.prim sp Cps.PUnListData [ v sp signatories ]
-                          unlist_k))))))
+                       (when_data_kind supply span signatories 2
+                          (Builder.prim sp Cps.PUnListData [ v sp signatories ]
+                             unlist_k)))) txinfo_fields
 
 (* Decode one interval Bound to (extended-tag, extended-fields,
    closure-tag): Constr 0 [Extended, Closure] with exact arity. *)
@@ -276,7 +345,11 @@ let with_bound_parts supply span bound_var reject body =
                               (fun closure_pair ->
                                 with_fst supply span closure_pair
                                   (fun closure_tag ->
-                                    body extended closure_tag)))))))))
+                                    with_snd supply span closure_pair
+                                      (fun closure_fields ->
+                                        exact supply span closure_fields 0
+                                          reject
+                                          (body extended closure_tag)))))))))))
 
 (* Decode Finite [t] to its integer; anything else rejects. *)
 let with_finite supply span extended_var reject body =
@@ -287,20 +360,14 @@ let with_finite supply span extended_var reject body =
                  exact supply span fields 1 reject
                    (nth supply span fields 0 (fun t_data ->
                         let sp = Runtime.builder_span span in
-                        let k = Pure.fresh supply "t_k" span in
-                        let t = Pure.fresh supply "t" span in
-                        Builder.letcont sp k [ t ] (body t)
-                          (Builder.prim sp Cps.PUnIData [ v sp t_data ] k)))))))
+                        ignore sp;
+                        with_un_int supply span t_data body))))))
 
 (* The effective validity lower bound: closed t reads t, open t reads
    t + 1; an infinite or malformed lower bound rejects. *)
-let with_validity_lower supply span ~txinfo ~body =
+let with_validity_lower supply span ~txinfo_fields ~body =
   let sp = Runtime.builder_span span in
-  with_unconstr supply span txinfo (fun pair ->
-      with_fst supply span pair (fun tag ->
-          check_tag supply span tag Pv3.TxInfo.constr_tag
-            "AdaBasic TxInfo constructor tag mismatch"
-            (with_snd supply span pair (fun fields ->
+  (fun fields ->
                  nth supply span fields Pv3.TxInfo.valid_range (fun range ->
                      with_unconstr supply span range (fun range_pair ->
                          with_fst supply span range_pair (fun range_tag ->
@@ -396,12 +463,12 @@ let with_validity_lower supply span ~txinfo ~body =
                                                      (Builder.prim sp Cps.PEq
                                                         [ v sp closure_tag;
                                                           zint sp 1 ]
-                                                        closed_k))))))))))))))
+                                                        closed_k))))))))))) txinfo_fields
 
 (* The effective validity upper bound as (value, infinite): closed t
    reads (t, false), open t reads (t - 1, false); an infinite upper
    bound reads (0, true) so every fence is FALSE; malformed rejects. *)
-let with_validity_upper supply span ~txinfo ~body =
+let with_validity_upper supply span ~txinfo_fields ~body =
   let sp = Runtime.builder_span span in
   (* Pre-bound (value, infinite-flag) pairs: finite cases pass their
      decoded value with [f] (false); the infinite corner passes the
@@ -412,11 +479,7 @@ let with_validity_upper supply span ~txinfo ~body =
   Builder.let_ sp z (Builder.integer sp Z.zero)
     (Builder.let_ sp f (Builder.bool sp false)
        (Builder.let_ sp t (Builder.bool sp true)
-          (with_unconstr supply span txinfo (fun pair ->
-      with_fst supply span pair (fun tag ->
-          check_tag supply span tag Pv3.TxInfo.constr_tag
-            "AdaBasic TxInfo constructor tag mismatch"
-            (with_snd supply span pair (fun fields ->
+          ((fun fields ->
                  nth supply span fields Pv3.TxInfo.valid_range (fun range ->
                      with_unconstr supply span range (fun range_pair ->
                          with_fst supply span range_pair (fun range_tag ->
@@ -623,7 +686,7 @@ let with_validity_upper supply span ~txinfo ~body =
                                                                 Pv3.Interval.Extended
                                                                 .finite_tag
                                                             ]
-                                                            fin_k))))))))))))))))))
+                                                            fin_k)))))))))))) txinfo_fields)))
 
 (* The spending datum fields, positionally: Maybe Datum must be Just,
    the datum Constr 0 with exactly the record arity; each field
@@ -631,10 +694,9 @@ let with_validity_upper supply span ~txinfo ~body =
    rejects. A field type outside the int/bytes surface is not a
    decoder failure — the general route declines the validator
    (Not_applicable) so the owning route (or its refusal) stands. *)
-let rec with_datum_fields supply span ~scriptinfo
+let rec with_datum_fields supply span ~si_fields
     ~(record : Core.record_declaration) ~body =
-  with_unconstr supply span scriptinfo (fun si_pair ->
-      with_snd supply span si_pair (fun si_fields ->
+  (fun si_fields ->
           nth supply span si_fields 1 (fun maybe ->
               with_unconstr supply span maybe (fun maybe_pair ->
                   with_fst supply span maybe_pair (fun maybe_tag ->
@@ -699,7 +761,7 @@ let rec with_datum_fields supply span ~scriptinfo
                         (Builder.prim sp Cps.PEq
                            [ v sp maybe_tag;
                              zint sp Pv3.Maybe.nothing_tag ]
-                           nothing_k))))))
+                           nothing_k))))) si_fields
 
 and bind_datum_fields supply span datum_fields
     (fields : Core.record_field list) body =
@@ -708,9 +770,9 @@ and bind_datum_fields supply span datum_fields
     | (field : Core.record_field) :: rest -> (
         let element =
           match field.Core.typ with
-          | Core.Integer | Core.PosixTime | Core.Lovelace -> Some Cps.PUnIData
-          | Core.ByteString | Core.PaymentKeyHash | Core.TxId ->
-              Some Cps.PUnBData
+          | Core.Integer | Core.PosixTime | Core.Lovelace -> Some `Int
+          | Core.PaymentKeyHash -> Some `Key28
+          | Core.ByteString | Core.TxId -> Some `Bytes
           | _ -> None
         in
         match element with
@@ -720,14 +782,16 @@ and bind_datum_fields supply span datum_fields
                  field.Core.field_name)
         | Some decode ->
             nth supply span datum_fields index (fun field_data ->
-                let sp = Runtime.builder_span span in
-                let k = Pure.fresh supply "df_k" span in
-                let var = Pure.fresh supply "df" span in
-                Builder.letcont sp k [ var ]
-                  (walk (index + 1)
-                     ((field.Core.field_name, var) :: binders)
-                     rest)
-                  (Builder.prim sp decode [ v sp field_data ] k)))
+                let continue var =
+                  walk (index + 1) ((field.Core.field_name, var) :: binders)
+                    rest
+                in
+                match decode with
+                | `Int -> with_un_int supply span field_data continue
+                | `Bytes -> with_un_bytes supply span field_data continue
+                | `Key28 ->
+                    with_un_bytes supply span field_data (fun var ->
+                        when_length_28 supply span var (continue var))))
   in
   walk 0 [] fields
 
