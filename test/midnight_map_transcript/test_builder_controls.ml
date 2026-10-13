@@ -181,3 +181,5 @@ let tests =
     "asymmetric Compact transcript capture" >:: test_asymmetric_upstream_capture;
     "builder-generated Uint64 positive and negative controls" >:: test_generated_wide_controls;
   ]
+
+let () = run_test_tt_main ("midnight map transcript builder controls" >::: tests)
