@@ -32,6 +32,12 @@ type resolved_view =
   | View_mint_asset of identity_source * Bytes.t
       (** (cs, tn) minted quantity (negative when burned). *)
   | View_count_at of view_side * view_party
+  | View_mint_count_at of identity_source
+      (** R4MV: distinct token names minted under the policy argument in
+          the mint map (the per-policy mint census; [`script] = own
+          policy). *)
+  | View_mint_count
+      (** R4MV: distinct (policy, token) assets in the whole mint map. *)
   | View_datum_tag of view_party
       (** WO D-K: the Constr tag of the unique datum-carrying output's datum
           at a party credential (script credentials first by spelling; pubkey
@@ -468,10 +474,24 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
            | Error e, _ | _, Error e -> Error e
            | Ok cs, Ok tn -> scalar Integer (View_mint_asset (cs, tn)))
         else arity_error 2
+    (* R4MV: the per-policy mint census — `count_at` over the mint domain
+       counts the distinct token names minted under the policy argument
+       ([`script] = own policy), uniform with the party grammar of the
+       outputs/inputs `count_at` and the KRD-27 own-policy mint view. *)
+    | None, "count_at" when domain = "mint" ->
+        if List.length args = 1 then
+          (match expect_cs (arg 0) with
+           | Error _ as e -> e
+           | Ok policy -> scalar Integer (View_mint_count_at policy))
+        else arity_error 1
+    (* R4MV: the whole-mint census — the number of distinct (policy,
+       token) assets the whole mint map carries. *)
+    | None, "count" when domain = "mint" ->
+        if args = [] then scalar Integer View_mint_count else arity_error 0
     | None, _ when domain = "mint" ->
         refuse "KARD-E2700" view.view_key.Syntax.span
           (Printf.sprintf
-             "unknown checked-view key `%s` for `mint`; the sanctioned key is `asset` — unknown keys fail checking, there is no fallback (KRD-06)"
+             "unknown checked-view key `%s` for `mint`; the sanctioned keys are `asset`, `count_at`, `count` — unknown keys fail checking, there is no fallback (KRD-06)"
              key)
     (* Gap-closure T-K: the validity endpoints as checked views. `` from ``
        is the documented KRD-06/KRD-09 view (closed t→t, open t→t+1,

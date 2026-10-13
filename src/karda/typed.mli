@@ -137,6 +137,12 @@ type resolved_view =
   | View_asset_anywhere of identity_source * Bytes.t
   | View_mint_asset of identity_source * Bytes.t
   | View_count_at of view_side * view_party
+  | View_mint_count_at of identity_source
+      (** R4MV: distinct token names minted under the policy argument in
+          the mint map (the per-policy mint census; [`script] = own
+          policy). *)
+  | View_mint_count
+      (** R4MV: distinct (policy, token) assets in the whole mint map. *)
   | View_datum_tag of view_party
       (** WO D-K: the Constr tag of the unique datum-carrying output's datum
           at a party credential. *)

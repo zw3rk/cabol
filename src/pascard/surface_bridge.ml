@@ -646,7 +646,8 @@ let v2_context_requirement ~filename context cursor start_token =
      Operand order is fixed: OutputPaysAssetAtLeast(party, symbol, token,
      quantity); AssetPaidToAtLeast(party, symbol, token, bound);
      OutputPaysLovelaceAtLeast(party, lovelace); MintsAssetAtLeast(symbol,
-     token, bound); SpendsAssetAtLeast(symbol, token, bound). Wrong arity
+     token, bound); SpendsAssetAtLeast(symbol, token, bound);
+     MintsAssetExactly(symbol, token, quantity) (R4MV). Wrong arity
      falls through to the expected-<token> diagnostics below, which name
      the exact position. *)
   | "tx", "outputpaysassetatleast" ->
@@ -705,6 +706,21 @@ let v2_context_requirement ~filename context cursor start_token =
       Ok
         (S.V2_mints_asset_at_least
            { context; tx = second; symbol; token; bound;
+             span = v2_span start_token close },
+         cursor)
+  (* R4MV: the exact-quantity mint read — the equality twin of
+     MintsAssetAtLeast; the quantity is an Integer slot (any sign: a
+     negative quantity is a burn). *)
+  | "tx", "mintsassetexactly" ->
+      let* symbol, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* token, cursor = v2_atom ~filename cursor in
+      let* _, cursor = v2_take ~filename ~what:"','" (fun t -> t.token = Parser.COMMA) cursor in
+      let* quantity, cursor = v2_int_expr ~filename cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      Ok
+        (S.V2_mints_asset_exactly
+           { context; tx = second; symbol; token; quantity;
              span = v2_span start_token close },
          cursor)
   | "tx", "spendsassetatleast" ->

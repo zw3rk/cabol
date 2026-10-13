@@ -735,6 +735,79 @@ let test_additive_fc05_still_compiles _ =
       in
       assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
 
+(* ------------------------------------------------------------------ *)
+(* R4MV: MintsAssetExactly — the exact-quantity equality twin of        *)
+(* MintsAssetAtLeast on the spending surface.  A negative quantity is   *)
+(* a burn; the absent asset reads 0 (so EXACTLY 0 is the no-mint leg).  *)
+
+let test_r4mv_mints_asset_exactly _ =
+  let src =
+    shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA, 4);\n"
+  in
+  let arts = compile_ok ~msg:"mints-exactly" src in
+  let ctx_with_mint mint =
+    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+  in
+  assert_unit ~msg:"mint 4 = 4"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 4) ])));
+  assert_failure_outcome ~msg:"mint 3 <> 4"
+    (eval arts (ctx_with_mint (asset_3)));
+  assert_failure_outcome ~msg:"mint 5 <> 4"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 5) ])));
+  (* Foreign policy and token opposites. *)
+  assert_failure_outcome ~msg:"foreign policy"
+    (eval arts (ctx_with_mint (mint_value "policyB" [ ("tokenA", 4) ])));
+  assert_failure_outcome ~msg:"foreign token"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenB", 4) ])));
+  (* Absent asset reads 0: EXACTLY 0 over an empty mint accepts. *)
+  let src0 =
+    shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA, 0);\n"
+  in
+  let arts0 = compile_ok ~msg:"mints-exactly bound 0" src0 in
+  assert_unit ~msg:"absent asset = 0 = 0"
+    (eval arts0 (Fix.to_script_context_data (Fix.c01_accept_fixture ())))
+
+let test_r4mv_mints_asset_exactly_burn _ =
+  (* The exact -1 burn census (a negative literal quantity — the form
+     the at-least family's non-negative bound law cannot state). *)
+  let src =
+    shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA, -1);\n"
+  in
+  let arts = compile_ok ~msg:"mints-exactly burn" src in
+  let ctx_with_mint mint =
+    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+  in
+  assert_unit ~msg:"burn -1 = -1"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", -1) ])));
+  assert_failure_outcome ~msg:"mint +1 is not the -1 burn"
+    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 1) ])));
+  assert_failure_outcome ~msg:"empty mint reads 0, not -1"
+    (eval arts (Fix.to_script_context_data (Fix.c01_accept_fixture ())))
+
+let test_r4mv_mints_asset_exactly_diagnostics _ =
+  (* Wrong arity falls through to the expected-<token> diagnostics, the
+     family's shared shape. *)
+  let src_bad =
+    shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA);\n"
+  in
+  (match CV2.compile_source ~filename src_bad with
+   | outcome when outcome.Cabol_backend.Compile.artifacts = None
+                  || Diag.has_error outcome.Cabol_backend.Compile.diagnostics
+     -> ()
+   | _ -> assert_failure "mints-exactly arity: expected refusal");
+  (* A string-literal policy operand keeps the family's operand law
+     (no literal policy spelling for hex-identifiers — quoted hex only
+     when it decodes; 'policyA' as a bare identifier is fine, a quoted
+     non-hex string refuses at resolve). *)
+  let src_lit =
+    shell1 "  require Context.Tx.MintsAssetExactly(\"xyz\", tokenA, 1);\n"
+  in
+  (match CV2.compile_source ~filename src_lit with
+   | outcome when outcome.Cabol_backend.Compile.artifacts = None
+                  || Diag.has_error outcome.Cabol_backend.Compile.diagnostics
+     -> ()
+   | _ -> assert_failure "mints-exactly bad literal: expected refusal")
+
 let suite =
   "VP value and token predicates"
   >::: [
@@ -745,6 +818,12 @@ let suite =
          >:: test_asset_paid_to_at_least;
          "OutputPaysLovelaceAtLeast" >:: test_output_pays_lovelace;
          "MintsAssetAtLeast mint-field view" >:: test_mints_asset;
+         "R4MV MintsAssetExactly exact-quantity view" >::
+         test_r4mv_mints_asset_exactly;
+         "R4MV MintsAssetExactly burn census (negative quantity)" >::
+         test_r4mv_mints_asset_exactly_burn;
+         "R4MV MintsAssetExactly located diagnostics" >::
+         test_r4mv_mints_asset_exactly_diagnostics;
          "duplicate Value entries reject at both map levels"
          >:: test_duplicate_entries;
          "existence legs negative datum bound"

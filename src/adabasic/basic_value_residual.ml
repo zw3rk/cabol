@@ -9,6 +9,8 @@
     - OUTPUTS_PAY_ASSET_AT_LEAST(beneficiary, policy, name, bound)
     - INPUTS_PAY_ASSET_AT_LEAST(policy, name, bound)
     - MINTS_ASSET_AT_LEAST(policy, name, bound)
+   - MINTS_ASSET_EXACTLY(policy, name, quantity)   (R4MV: the exact-
+     quantity spending-side mint read; a negative quantity is a burn)
     - OUTPUT_PAID_ANY_ASSET(beneficiary, policy, name)
 
     It does not inspect source paths, source bytes, contract names, or
@@ -859,6 +861,24 @@ let mint_leg supply span ~txinfo_fields_var ~policy_term ~name_term
           threshold supply span ~lhs_term:bound_term ~rhs_var:q ~reject
             ~success))
 
+(* Quantity of (policy, name) in the transaction mint == quantity (any
+   sign; a negative quantity is a burn).  R4MV: the exact-quantity
+   spending-side mint read — the equality twin of the at-least leg. *)
+let mint_exact_leg supply span ~txinfo_fields_var ~policy_term ~name_term
+    ~quantity_term ~reject ~success =
+  let sp = sp_of span in
+  let mint_data = fresh supply "mint_data" span in
+  list_field supply span ~label:"mint" ~from_var:txinfo_fields_var
+    ~index:Layout.TxInfo.mint ~field_var:mint_data
+    (value_lookup supply span ~policy_term ~name_term ~value_data:mint_data
+       ~bound:max_policies ~reject:mint_overflow
+       ~found:(fun q ->
+          let eq_k = fresh supply "mint_exact_k" span in
+          let eq = fresh supply "mint_exact" span in
+          Builder.letcont sp eq_k [ eq ]
+            (Builder.if_ sp (v sp eq) success (Builder.error sp reject))
+            (Builder.prim sp C.PEq [ quantity_term; v sp q ] eq_k)))
+
 (* Presence: at least one output to the beneficiary pubkey carrying any
    nonzero quantity of (policy, name). *)
 let presence_leg supply span ~txinfo_fields_var ~beneficiary_term
@@ -1074,6 +1094,7 @@ type resolved_leg =
   | ROutputs of byte_operand * byte_operand * byte_operand * int_operand
   | RInputs of byte_operand * byte_operand * int_operand
   | RMints of byte_operand * byte_operand * int_operand
+  | RMints_exact of byte_operand * byte_operand * int_operand
   | RPresence of byte_operand * byte_operand * byte_operand
   | ROwn_credential_eq of cred_operand
   | ROutputs_own of byte_operand * byte_operand * int_operand
@@ -1173,6 +1194,31 @@ let resolve_bound ~what ~binders (source : Core.expr) =
         (Printf.sprintf
            "%s bound must be a non-negative integer literal or an Integer \
             datum field read" what)
+
+(* The exact-quantity operand (R4MV): like a bound, but ANY sign — an
+   exact -1 is the burn census; only the at-least `>=` makes a negative
+   literal trivially true. *)
+let resolve_quantity ~what ~binders (source : Core.expr) =
+  let source = strip source in
+  match source.Core.node with
+  | Core.Int value when Z.fits_int value ->
+      Ok (Int_const (Z.to_int value))
+  | Core.Name binding -> (
+      match find_binder binders binding with
+      | Some var when binding.Core.typ = Core.Integer ->
+          Ok (Int_var var)
+      | Some _ ->
+          error_at source.Core.span malformed_core
+            (Printf.sprintf "%s quantity must name an Integer datum field" what)
+      | None ->
+          error_at source.Core.span malformed_core
+            (Printf.sprintf
+               "%s quantity does not name an exact live datum field binding"
+               what))
+  | _ ->
+      error_at source.Core.span malformed_core
+        (Printf.sprintf
+           "%s quantity must be an integer literal (any sign) or an             Integer datum field read" what)
 
 let byte_term sp = function
   | Bytes_const bytes -> Builder.value sp (C.VByteString bytes)
@@ -1279,6 +1325,7 @@ let resolve_leg _supply _span ~binders (expression : Core.expr) =
     | Core.Outputs_pay_asset_at_least _ -> "OUTPUTS_PAY_ASSET_AT_LEAST"
     | Core.Inputs_pay_asset_at_least _ -> "INPUTS_PAY_ASSET_AT_LEAST"
     | Core.Mints_asset_at_least _ -> "MINTS_ASSET_AT_LEAST"
+    | Core.Mints_asset_exactly _ -> "MINTS_ASSET_EXACTLY"
     | Core.Output_paid_any_asset _ -> "OUTPUT_PAID_ANY_ASSET"
     | Core.Own_script_credential_eq _ -> "OWN_SCRIPT_CREDENTIAL_EQ"
     | Core.Outputs_pay_asset_at_least_own_script _ ->
@@ -1304,6 +1351,11 @@ let resolve_leg _supply _span ~binders (expression : Core.expr) =
       let* name = resolve_bytestring ~what ~role:"name" ~binders name in
       let* bound = resolve_bound ~what ~binders bound in
       Ok (RMints (policy, name, bound)))
+  | Core.Mints_asset_exactly { policy; name; quantity } -> (
+      let* policy = resolve_bytestring ~what ~role:"policy" ~binders policy in
+      let* name = resolve_bytestring ~what ~role:"name" ~binders name in
+      let* quantity = resolve_quantity ~what ~binders quantity in
+      Ok (RMints_exact (policy, name, quantity)))
   | Core.Output_paid_any_asset { beneficiary; policy; name } -> (
       let* beneficiary = resolve_beneficiary ~what ~binders beneficiary in
       let* policy = resolve_bytestring ~what ~role:"policy" ~binders policy in
@@ -1365,6 +1417,13 @@ let build_leg supply span ~txinfo_fields_var ~script_info_var
            ~policy_term:(byte_term sp policy)
            ~name_term:(byte_term sp name)
            ~bound_term:(int_term sp bound) ~reject ~success)
+  | RMints_exact (policy, name, quantity) ->
+      (* No non-negative guard: an exact quantity of -1 is the burn
+         census the at-least family cannot state (R4MV). *)
+      mint_exact_leg supply span ~txinfo_fields_var
+        ~policy_term:(byte_term sp policy)
+        ~name_term:(byte_term sp name)
+        ~quantity_term:(int_term sp quantity) ~reject ~success
   | RPresence (beneficiary, policy, name) ->
       presence_leg supply span ~txinfo_fields_var
         ~beneficiary_term:(byte_term sp beneficiary)
@@ -1526,7 +1585,8 @@ let lower ~output_file ~filename ~source (contract : Core.contract)
 let is_value_expression (expression : Core.expr) =
   match (strip expression).Core.node with
   | Core.Outputs_pay_asset_at_least _ | Core.Inputs_pay_asset_at_least _
-  | Core.Mints_asset_at_least _ | Core.Output_paid_any_asset _ -> true
+  | Core.Mints_asset_at_least _ | Core.Mints_asset_exactly _
+  | Core.Output_paid_any_asset _ -> true
   | _ -> is_identity_expression expression
 
 (* [Require leg]* then ACCEPT; anything else in the body declines. *)

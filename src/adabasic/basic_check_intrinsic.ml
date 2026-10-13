@@ -55,6 +55,20 @@ let mints_asset_at_least_arity = "ABAS-E2259"
 let mints_asset_at_least_policy_type = "ABAS-E2255"
 let mints_asset_at_least_name_type = "ABAS-E2256"
 let mints_asset_at_least_bound_type = "ABAS-E2257"
+
+(* Residual-closure 2026-10-05 stage R4 lane R4MV: the spending-side
+   exact-quantity mint read.  ABAS-E2404 is the next free code in the
+   register (checked against src/adabasic before assignment; the highest
+   prior row is the parameter wave's ABAS-E2403).  Operand-type codes
+   reuse the register rows whose laws they mirror: the policy/name
+   operands follow the lane V-A rows ABAS-E2255/E2256, the quantity
+   operand the bound row ABAS-E2257 — WITHOUT the negative-literal
+   rejection: an exact quantity of -1 is the burn census the at-least
+   family cannot state. *)
+let mints_asset_exactly_arity = "ABAS-E2404"
+let mints_asset_exactly_policy_type = mints_asset_at_least_policy_type
+let mints_asset_exactly_name_type = mints_asset_at_least_name_type
+let mints_asset_exactly_quantity_type = mints_asset_at_least_bound_type
 let output_paid_any_asset_arity = "ABAS-E2260"
 let output_paid_any_asset_beneficiary_type = "ABAS-E2254"
 let output_paid_any_asset_policy_type = "ABAS-E2255"
@@ -182,6 +196,11 @@ let is_inputs_pay_asset_at_least =
 let is_mints_asset_at_least =
   is_primitive Plutus_v3.Mints_asset_at_least
 
+(* Residual-closure 2026-10-05 stage R4 lane R4MV: the spending-side
+   exact-quantity mint read, dispatched through the shipped PlutusV3
+   module like every EP-ADABASIC M4 primitive. *)
+let is_mints_asset_exactly = is_primitive Plutus_v3.Mints_asset_exactly
+
 let is_output_paid_any_asset =
   is_primitive Plutus_v3.Output_paid_any_asset
 
@@ -267,6 +286,7 @@ let is_intrinsic callee =
   || is_outputs_pay_asset_at_least callee
   || is_inputs_pay_asset_at_least callee
   || is_mints_asset_at_least callee
+  || is_mints_asset_exactly callee
   || is_output_paid_any_asset callee
   || is_continuation_datum_int_at_least callee
   || is_continuation_datum_bytes_equal callee
@@ -362,6 +382,11 @@ let reserved_function_collision (name : identifier) =
     Some
       (output_paid_to_function_collision,
        Printf.sprintf "FUNCTION name %S is reserved for MINTS_ASSET_AT_LEAST"
+         name.spelling)
+  else if is_mints_asset_exactly name then
+    Some
+      (output_paid_to_function_collision,
+       Printf.sprintf "FUNCTION name %S is reserved for MINTS_ASSET_EXACTLY"
          name.spelling)
   else if is_output_paid_any_asset name then
     Some
@@ -756,6 +781,49 @@ let check_inputs_pay_asset_at_least (check : check_expr)
       error_at source.span inputs_pay_asset_at_least_arity
         (Printf.sprintf
            "%s expects exactly 3 arguments (policy, name, bound), got %d"
+           intrinsic (List.length arguments))
+
+(* The exact-quantity operand: an integer literal or an Integer datum
+   field, ANY sign — an exact -1 is the burn census (R4MV); the
+   at-least family's negative-bound rejection (trivially-true guard)
+   does not apply to an equality target. *)
+let check_integer_quantity_operand check ~intrinsic ~(type_code : string)
+    (source : Syntax_ast.expr) =
+  match source.node with
+  | Integer _ -> check source
+  | _ -> (
+      match check source with
+      | Error error -> Error error
+      | Ok checked when checked.Core.typ <> Core.Integer ->
+          error_at source.span type_code
+            (Printf.sprintf "%s quantity must be Integer" intrinsic)
+      | Ok checked -> Ok checked)
+
+let check_mints_asset_exactly (check : check_expr) (source : Syntax_ast.expr)
+    (arguments : Syntax_ast.expr list) =
+  let intrinsic = "MINTS_ASSET_EXACTLY" in
+  match arguments with
+  | [ policy_source; name_source; quantity_source ] ->
+      let* policy =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:mints_asset_exactly_policy_type policy_source
+      in
+      let* name =
+        check_bytestring_operand check ~intrinsic
+          ~type_code:mints_asset_exactly_name_type name_source
+      in
+      let* quantity =
+        check_integer_quantity_operand check ~intrinsic
+          ~type_code:mints_asset_exactly_quantity_type quantity_source
+      in
+      Ok
+        ({ Core.node = Core.Mints_asset_exactly { policy; name; quantity };
+           typ = Core.Boolean; span = source.span }
+        : Core.expr)
+  | _ ->
+      error_at source.span mints_asset_exactly_arity
+        (Printf.sprintf
+           "%s expects exactly 3 arguments (policy, name, quantity), got %d"
            intrinsic (List.length arguments))
 
 let check_mints_asset_at_least (check : check_expr) (source : Syntax_ast.expr)
@@ -1624,6 +1692,8 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
     check_inputs_pay_asset_at_least check source arguments
   else if is_mints_asset_at_least callee then
     check_mints_asset_at_least check source arguments
+  else if is_mints_asset_exactly callee then
+    check_mints_asset_exactly check source arguments
   else if is_output_paid_any_asset callee then
     check_output_paid_any_asset check source arguments
   else if is_continuation_datum_int_at_least callee then

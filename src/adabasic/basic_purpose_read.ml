@@ -167,6 +167,7 @@ let of_core_node (node : Core.expr_node) : requirement option =
   | Transaction_validity_starts_after _ | Output_paid_to _
   | Value_paid_to_at_least _ | Outputs_pay_asset_at_least _
   | Inputs_pay_asset_at_least _ | Mints_asset_at_least _
+  | Mints_asset_exactly _
   | Output_paid_any_asset _ | Continuation_datum_int_at_least _
   | Continuation_datum_bytes_equal _ | Context_validity_end
   | Context_signers | Context_validity_start | Validity_ends_at_or_before _
@@ -249,6 +250,9 @@ let direct_reads (body : Core.expr) : reads * string list =
     | Core.Inputs_pay_asset_at_least { policy; name; bound }
     | Core.Mints_asset_at_least { policy; name; bound } ->
         List.iter walk_expr [ policy; name; bound ]
+    (* R4MV: the exact-quantity mint read walks the same three operands. *)
+    | Core.Mints_asset_exactly { policy; name; quantity } ->
+        List.iter walk_expr [ policy; name; quantity ]
     | Core.Output_paid_any_asset { beneficiary; policy; name } ->
         List.iter walk_expr [ beneficiary; policy; name ]
     | Core.Continuation_datum_int_at_least { party; bound; _ } ->
@@ -385,6 +389,9 @@ let refuse_bare_validity_end (body : Core.statement list) : error option =
     | Core.Inputs_pay_asset_at_least { policy; name; bound }
     | Core.Mints_asset_at_least { policy; name; bound } ->
         List.iter walk_expr [ policy; name; bound ]
+    (* R4MV: the exact-quantity mint read walks the same three operands. *)
+    | Core.Mints_asset_exactly { policy; name; quantity } ->
+        List.iter walk_expr [ policy; name; quantity ]
     | Core.Output_paid_any_asset { beneficiary; policy; name } ->
         List.iter walk_expr [ beneficiary; policy; name ]
     | Core.Continuation_datum_int_at_least { party; bound; _ } ->
@@ -531,6 +538,9 @@ let check_calls ~validator_purpose ~reads (body : Core.statement list) :
     | Core.Inputs_pay_asset_at_least { policy; name; bound }
     | Core.Mints_asset_at_least { policy; name; bound } ->
         List.iter walk_expr [ policy; name; bound ]
+    (* R4MV: the exact-quantity mint read walks the same three operands. *)
+    | Core.Mints_asset_exactly { policy; name; quantity } ->
+        List.iter walk_expr [ policy; name; quantity ]
     | Core.Output_paid_any_asset { beneficiary; policy; name } ->
         List.iter walk_expr [ beneficiary; policy; name ]
     | Core.Continuation_datum_int_at_least { party; bound; _ } ->

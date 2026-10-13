@@ -261,6 +261,62 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 "the mint view's token name is even-length hex up to 32 \
                  bytes, possibly empty (KRD-20's value-view identity law); \
                  `%s` is not" tn)))
+  | EMintCountAt (slot, span) -> (
+      (* The per-policy mint census (R4MV): a transaction read like the
+         mint view, so the same in-scope and availability laws, then the
+         FAM-2 identity law on the policy slot. *)
+      let tx_in_scope =
+        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+      in
+      if not tx_in_scope then
+        refuse code_ctx_path span
+          "the mint census reads the transaction, but this policy takes no \
+           context (an R1 validator policy takes no parameters)";
+      let census_declared =
+        List.exists
+          (fun (v : Locked_lib.view_decl) ->
+            Locked_prim.view_prim_of_name v.Locked_lib.vprim
+            = Some Locked_prim.V_mint_count_at)
+          scope.lib.Locked_lib.lviews
+      in
+      if not census_declared then
+        refuse code_lib span
+          "the PlutusV3 library declares no mint census: the \
+           tx[`mint;`count_at(`script)] census is unavailable";
+      (* Identity from context ONLY (FAM-2), exactly the mint view's law. *)
+      match slot with
+      | SlotScript _ -> (LMintCountAt, TInt)
+      | SlotSym (spelling, sspan) | SlotBytes (spelling, sspan) ->
+          refuse code_tx_view sspan
+            (Printf.sprintf
+               "the mint census's policy slot is the symbolic `script — \
+                the census reads under the transaction context's own \
+                policy id (FAM-2: identity from context only); KRD-12 \
+                leaves identity literals unspelled on the locked surface, \
+                and `%s` in the policy slot would fabricate one" spelling))
+  | EMintCount span ->
+      (* The whole-mint census (R4MV): a transaction read like the mint
+         view, so the same in-scope and availability laws; it reads the
+         whole mint map and takes no policy slot. *)
+      let tx_in_scope =
+        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+      in
+      if not tx_in_scope then
+        refuse code_ctx_path span
+          "the mint census reads the transaction, but this policy takes no \
+           context (an R1 validator policy takes no parameters)";
+      let census_declared =
+        List.exists
+          (fun (v : Locked_lib.view_decl) ->
+            Locked_prim.view_prim_of_name v.Locked_lib.vprim
+            = Some Locked_prim.V_mint_count)
+          scope.lib.Locked_lib.lviews
+      in
+      if not census_declared then
+        refuse code_lib span
+          "the PlutusV3 library declares no mint census: the \
+           tx[`mint;`count] census is unavailable";
+      (LMintCount, TInt)
   | EIn (left, right, span) ->
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
       (match rty with

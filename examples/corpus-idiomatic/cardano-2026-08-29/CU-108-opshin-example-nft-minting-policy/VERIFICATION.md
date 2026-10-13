@@ -58,4 +58,8 @@
   surface carries the function-typed form, the closest sanctioned spelling per
   language with register citations, the future-campaign unblocking condition).
   No artifact, test, ledger, or register byte was touched by this lane.
-  
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): adabasic LIMITATIONS bullet sharpened — the amount==1 equality leg is expressible via MINTS_ASSET_EXACTLY (ABA-37); the per-policy census leg is the named residual; artifact bytes untouched; route re-run `dune exec adabasic -- parse` exit 0 (accepted row, byte-frozen).
+- 2026-10-13 (lane R4MV): cardalog LIMITATIONS bullet sharpened — mint_policy_asset_count (CLG-29) landed the per-policy census at the checked/referenced level; A6 pending-route status unchanged; route re-run `dune exec cardalog -- check` exit 0 (accepted row, byte-frozen).
