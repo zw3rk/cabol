@@ -3128,6 +3128,136 @@ and data_equals ctx call =
       Error.raise (InvalidCallUsage
         "data-equals requires (left, right) and a RETURNING variable")
 
+(* R4-MO census class (map operations, 2026-10-13): keyed datum-map
+   operations over Plutus Map Data, riding the landed MAP-OF type
+   discipline (the same [map_fields] table the PERFORM VARYING K,V
+   iteration resolves) and the shared [bind_pair_lookup] walk the
+   value probes own. Read-only: Data maps are immutable values, so
+   the family ships lookup / membership / size and strict raw-Data
+   unwraps — map construction, update, and keys-list projection
+   stay recorded residuals (iteration is the keys carrier).
+
+   Malformed use refuses with a typed Located diagnostic carrying
+   the CALL statement's exact file:line:col (the V-C convention).
+   A non-map Data or a strict miss fails the transaction at runtime
+   (fail-closed), matching the KeyError strictness the corpus
+   records for dict subscripts (CU-104/CU-115). *)
+
+(** Resolve a USING map operand's MAP-OF declaration, if the
+    operand names a declared map item (plain or qualified). *)
+and resolve_map_decl ctx op =
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> List.assoc_opt id ctx.map_fields
+  | Cabol_common.Ast.OpQualified (field, _) ->
+      List.assoc_opt field ctx.map_fields
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
+      List.assoc_opt field ctx.map_fields
+  | _ -> None
+
+(** [map-value-of-key map key] — read the FIRST entry whose key
+    Data equals [key] (PEqualsData; ledger-canonical serializers
+    emit unique keys, so first == only — the Map.lookup law).
+    The value unwraps at the declared MAP-OF value type
+    (INTEGER -> raw int via UnIData, BYTESTRING -> raw bytestring
+    via UnBData, DATA -> raw Data registered data-bound); an
+    undeclared map operand yields raw Data. A missing key or a
+    non-map operand fails the transaction (strict KeyError
+    reading; use map-contains-key for the checked probe). *)
+and map_value_of_key ctx call =
+  match call.using_params, call.returning with
+  | [map_op; key_op], Some result ->
+      let map_decl = resolve_map_decl ctx map_op in
+      let map_term = Transform_expr.lift_operand_to_data ctx map_op in
+      let key_term = Transform_expr.lift_operand_to_data ctx key_op in
+      let entries = fresh_var "mov_entries" in
+      let raw_value = fresh_var "mov_raw" in
+      (* The walker's VALUE is the unwrapped entry value: the found
+         body binds [result] and returns it as the term's value (the
+         enclosing TLet then re-binds the same RETURNING variable). *)
+      let found_body =
+        match map_decl with
+        | Some { value_type = MapInteger; _ } ->
+            bind_primop PUnIData [TVar raw_value] result (TVar result)
+        | Some { value_type = MapBytestring; _ } ->
+            bind_primop PUnBData [TVar raw_value] result (TVar result)
+        | _ ->
+            Utils.mark_data_bound result;
+            TVar raw_value
+      in
+      TLet (result,
+        bind_primop PUnMapData [map_term] entries
+          (Transform_v3_helpers.bind_pair_lookup
+            entries key_term raw_value found_body
+            (TError "map-value-of-key: key not found in map")),
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "map-value-of-key requires (map, key) and a RETURNING variable"
+
+(** [map-contains-key map key] — total membership predicate:
+    1 when some entry's key Data equals [key], 0 otherwise. The
+    checked form of the family (absence is an answer, not a
+    failure). *)
+and map_contains_key ctx call =
+  match call.using_params, call.returning with
+  | [map_op; key_op], Some result ->
+      let map_term = Transform_expr.lift_operand_to_data ctx map_op in
+      let key_term = Transform_expr.lift_operand_to_data ctx key_op in
+      let entries = fresh_var "mck_entries" in
+      let raw_value = fresh_var "mck_value" in
+      TLet (result,
+        bind_primop PUnMapData [map_term] entries
+          (Transform_v3_helpers.bind_pair_lookup
+            entries key_term raw_value
+            (mk_value (VInt 1))
+            (mk_value (VInt 0))),
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "map-contains-key requires (map, key) and a RETURNING variable"
+
+(** [map-entry-count map] — the number of entries of a Plutus Map
+    (0 on an empty map). The size probe: len(mint[policy]) is
+    spelled as map-value-of-key into the inner map followed by
+    map-entry-count. A non-map operand fails the transaction
+    (fail-closed). *)
+and map_entry_count ctx call =
+  match call.using_params, call.returning with
+  | [map_op], Some result ->
+      let map_term = Transform_expr.lift_operand_to_data ctx map_op in
+      let entries = fresh_var "mec_entries" in
+      bind_primop PUnMapData [map_term] entries
+        (bind_primop PListLength [TVar entries] result (mk_value VUnit))
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "map-entry-count requires (map) and a RETURNING variable"
+
+(** [data-as-integer data] — strict UnIData of a raw Data operand:
+    the integer payload of a Data I value. A non-integer operand
+    fails the transaction (fail-closed); pairs with
+    map-value-of-key on undeclared maps whose values are
+    integers. *)
+and data_as_integer ctx call =
+  match call.using_params, call.returning with
+  | [data_op], Some result ->
+      let data_term = Transform_expr.lift_operand_to_data ctx data_op in
+      bind_primop PUnIData [data_term] result (mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "data-as-integer requires (data) and a RETURNING variable"
+
+(** [data-as-bytestring data] — strict UnBData of a raw Data
+    operand: the bytestring payload of a Data B value. A
+    non-bytestring operand fails the transaction (fail-closed). *)
+and data_as_bytestring ctx call =
+  match call.using_params, call.returning with
+  | [data_op], Some result ->
+      let data_term = Transform_expr.lift_operand_to_data ctx data_op in
+      bind_primop PUnBData [data_term] result (mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "data-as-bytestring requires (data) and a RETURNING variable"
+
 (** [count-signatures-in present-0 signer-0 ...] — count
     transaction signatories among a fixed list of candidate signers.
 
@@ -4291,6 +4421,13 @@ and transform_call_stmt ctx call =
     ("data-constr-field-bytes",  data_constr_field_bytes);
     ("data-constr-field-data",   data_constr_field_data);
     ("data-equals",              data_equals);
+    (* R4-MO census class (map operations): keyed datum-map
+       reads / membership / size and strict raw-Data unwraps. *)
+    ("map-value-of-key",         map_value_of_key);
+    ("map-contains-key",         map_contains_key);
+    ("map-entry-count",          map_entry_count);
+    ("data-as-integer",          data_as_integer);
+    ("data-as-bytestring",       data_as_bytestring);
     (* Special: time-of-tx pseudo-builtin sourced from LINKAGE field. *)
     ("get-current-time",  get_current_time);
     (* H5 exposure of the seven UPLC builtins that had no CABOL route.

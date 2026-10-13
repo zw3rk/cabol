@@ -177,3 +177,17 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- Banner composition "MAP-OF DATA key typing" is now EXERCISED surface: the
+  R4-MO keyed probes compare RAW Data keys (PEqualsData) and unwrap values
+  at the declared MAP-OF value type, so integer-keyed, bytestring-keyed,
+  and Data-keyed maps are all keyed-read surface. The probe suite
+  value-tests the integer- and bytestring-key shapes on concrete maps
+  (`test/test_call_cps.ml`, R4-MO block); a DATA key rides the same
+  equalsData comparison with no re-lift.
+- The banner's other two compositions ("redeemer-derived loop bounds",
+  "integer EVALUATE MATCHING binds") stay flagged for review — they are not
+  map-operations class forms.
+- No artifact byte change — correct posture.

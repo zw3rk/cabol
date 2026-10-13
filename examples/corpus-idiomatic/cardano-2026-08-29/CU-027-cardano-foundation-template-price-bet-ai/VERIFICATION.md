@@ -44,3 +44,16 @@
 ## R4-P2 R4P2C provenance
 
 - 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("Own-script probes (count-tx-inputs/outputs-at-script, sum-*-value-at-s...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+
+## R4 R4MO provenance
+
+Lane R4MO (map operations census class, 2026-10-13) appended a
+`## R4-MO map-operations posture` section to this unit's LIMITATIONS.md
+(no artifact bytes changed — accepted rows stay byte-frozen): the
+per-bullet sharpening of the map-operations class posture against the
+landed cabol keyed datum-map probes (`map-value-of-key`,
+`map-contains-key`, `map-entry-count`, `data-as-integer`,
+`data-as-bytestring`, src/cps/transform.ml) and the standing residuals
+named per bullet (loop-bound map iteration; votes view). Value-level
+evidence: the R4-MO block in test/test_call_cps.ml (13 tests, concrete V3
+fixtures through the reference evaluator).

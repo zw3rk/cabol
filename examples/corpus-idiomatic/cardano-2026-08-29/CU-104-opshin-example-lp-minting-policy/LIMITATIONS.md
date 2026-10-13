@@ -83,3 +83,16 @@ Lane uncertainties for the reviewer: The opshin arity convention (2-arg minting 
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused (comment-only KRD-17 gap recording; karda vector: empty at route selection). Blocking form (unchanged): minting purpose with no combinator (KRD-15(2)); the three legs need the mint view keyed by the own policy, token-name enumeration over it, input traversal with resolved-output value access, and a parameter-keyed two-level lookup — none sanctioned. Unblocks at R3 purposes; the traversal legs then await the R4 census classes. R4-P2 parameterization finding: the census parameter pool_nft_cs (Anything -> PolicyId, source line 21) is identity-valued — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the opshin 2-arg 'parameter + context' shape is the (a) class KRD-29 serves, but no integer-valued parameter exists here and every consuming leg is one of the unsanctioned views above.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 ('karda vector: empty' (comment-only artifact; fail-closed at route selection); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The "no map-name intrinsic (CBL-25)" bullet sharpens: keyed reads over
+  the loop-bound raw-Data inner token map LANDED (R4-MO ship) —
+  `map-value-of-key` takes any raw Data map operand, so the inner
+  per-policy token map (reachable as a loop-bound raw Data value) is
+  keyed-read surface (`test_mo_mint_shape_accepts_single_token_policy`).
+- The minted-name ENUMERATION (source lines 29-30) stays the residual:
+  enumerating the inner map's keys needs the loop-bound map iteration
+  statement (PERFORM VARYING over a map-valued expression — the CU-084
+  named form), not a lookup.
+- No artifact byte change — correct posture (accepted row byte-frozen).
