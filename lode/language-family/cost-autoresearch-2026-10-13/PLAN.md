@@ -243,8 +243,9 @@ Consequences for the sections above:
 
 ## Rulings of 2026-10-14
 
-The user ruled in session (asked by the controller with four questions,
-after the first equalization round was measured):
+The user ruled in session (asked by the controller in two batches of four
+questions: rulings 5 to 8 after the first equalization round was measured,
+rulings 9 to 12 after the first identical-matrix review):
 
 5. **Strictness: identical matrices.** "Equal" means more than the 13 named
    shapes: on the guard's contexts of the locked vesting fixture (118 rows:
@@ -280,6 +281,34 @@ after the first equalization round was measured):
 8. **Worktrees: remove the merged, clean ones.** A worktree goes when its
    branch is fully merged into the integration branch and it has no
    uncommitted tracked change. Branches stay.
+
+9. **Beyond the fixture: each language keeps its own law.** Asked after the
+   first identical-matrix review (AdaBasic) listed differences on other
+   programs: PasCard checks a datum field only when the policy reads it and
+   AdaBasic checks every declared field; PasCard accepts unknown closure
+   tags; AdaBasic checks the spent reference at every spending boundary and
+   PasCard only when a datum is opened; PasCard checks a minting policy id
+   and AdaBasic does not. Ruling: ruling 5 is met when the five fixture
+   matrices are one. Beyond the fixture each language keeps its own law,
+   stated in its register, with every known difference to PasCard recorded.
+   A common boundary law can be its own package later, written as one
+   document first.
+10. **AdaBasic: no limit of eight signatories.** AdaBasic's general lowering
+   rejected a signatory list longer than eight (the approved "MAX 8" of
+   decision LD-A3); PasCard's locked route has no limit, so the two vesting
+   fixtures differed on well-formed transactions with nine or more signers.
+   Ruling: remove the limit; AdaBasic walks a list of any length. Found
+   while applying it and NOT covered by the ruling: the same limit exists in
+   AdaBasic's older routes, in PasCard's older route
+   (`src/pascard/script_record.ml`) and in CardaLog's older surface
+   (`src/cardalog/residual_sc_narrowing.ml`). The controller limited the
+   change to AdaBasic's general lowering (the fixture's route), so that the
+   family contracts of the three languages do not get a new difference; the
+   older routes wait for a ruling.
+11. **GLM lane tests: retired with the tooling** (`lode/DEBT.md`,
+   DEBT-RC-GLM-LANE-TESTS).
+12. **Register numbers: renumber the five colliding ones by script**
+   (`lode/DEBT.md`, DEBT-RC-REGISTER-COLLISIONS).
 
 Consequences:
 - "Guard": the baseline matrix of the loop is taken after ruling 5 is met.

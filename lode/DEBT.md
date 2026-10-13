@@ -918,6 +918,12 @@ Decide which meaning is intended and make the two agree.
 
 ### DEBT-RC-REGISTER-COLLISIONS: five register numbers are each used by several rules
 
+**Ruled 2026-10-14: renumber by script** (fresh numbers for the colliding
+entries; the 382 citations rewritten with the tool used for PAS-23 and
+CLG-20; undecidable citations reported, not guessed). Open until that lane
+lands; it runs when the strictness batch is in, because it touches
+citations in compiler comments and tests.
+
 `PAS-23` and `CLG-20` were renumbered on 2026-10-13 (goal item 0.6). Five
 more numbers collide in the same way and are only recorded by a controller
 note in their register file: `CBL-31` (six entries), `ABA-25` (four),
@@ -969,6 +975,12 @@ authority, or a checker adapter for the old authority shape. Found
 2026-10-13 during the family census re-baseline (which is green again).
 
 ### DEBT-RC-GLM-LANE-TESTS: mock tests of the retired GLM lane dispatch fail
+
+**CLOSED 2026-10-14 by user ruling: tests and tooling are retired.** The
+GLM lane tests left `make test-family-contract-coverage-self-test` (and with
+it `make test`); their targets are marked RETIRED in `make help`; the
+scripts and the `.grok/skills/glm-lane` tooling stay for the record. The
+finding as recorded:
 
 `make test-family-contract-coverage-self-test` stops at
 `test_glm_lane_dispatch.sh` (`sync done lane=pascard exit=2`);

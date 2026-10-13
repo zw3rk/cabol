@@ -317,49 +317,48 @@ test-family-contract-coverage-self-test: ## Run C32 semantic and structural self
 	@timeout 300 python3 -m unittest -q scripts/test/family/test_family_contract_coverage.py
 	@timeout 120 python3 scripts/test/family/test_qualification_join.py
 	@timeout 120 python3 scripts/test/family/test_qualification_preview.py
-	@$(MAKE) --no-print-directory test-glm-dispatch-docs
-	@timeout 300 bash scripts/test/family/test_glm_lane_dispatch.sh
-	@$(MAKE) --no-print-directory test-glm-four-launchers
-	@$(MAKE) --no-print-directory test-glm-installer
-	@timeout 60 bash scripts/test/family/test_glm_canary_env.sh
+	# The ZCode/GLM lane dispatch tooling is retired (user ruling of
+	# 2026-10-14; lode/DEBT.md, DEBT-RC-GLM-LANE-TESTS). Its tests left this
+	# chain: test-glm-dispatch-docs, test_glm_lane_dispatch.sh,
+	# test-glm-four-launchers, test-glm-installer, test_glm_canary_env.sh and
+	# test-fe-worktree-isolation. The targets and scripts stay for the record.
 	@timeout 120 bash scripts/test/family/test_family_diagnostic_protocol.sh
-	@$(MAKE) --no-print-directory test-fe-worktree-isolation
 
-test-glm-dispatch-docs: ## Check every tracked live Markdown GLM dispatch example
+test-glm-dispatch-docs: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Check every tracked live Markdown GLM dispatch example
 	@timeout 30 python3 -m unittest -q scripts/test/family/test_glm_dispatch_docs.py
 	@timeout 30 python3 scripts/test/family/check_glm_dispatch_docs.py --repo .
 
 .PHONY: test-glm-test-diagnostics
-test-glm-test-diagnostics: ## Verify paired lifecycle failure diagnostics with Bash 3 and 5
+test-glm-test-diagnostics: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Verify paired lifecycle failure diagnostics with Bash 3 and 5
 	@timeout 30 bash scripts/test/family/test_glm_test_diagnostics.sh
 	@timeout 30 /bin/bash scripts/test/family/test_glm_test_diagnostics.sh
 
 GLM_TEST_BASH ?= bash
 .PHONY: test-glm-post-mock-cleanup test-glm-test-cleanup-registration
-test-glm-post-mock-cleanup: ## Prove completed release and timeout during post-mock lock retirement
+test-glm-post-mock-cleanup: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Prove completed release and timeout during post-mock lock retirement
 	@timeout --kill-after=15s 270 $(GLM_TEST_BASH) scripts/test/family/test_glm_post_mock_cleanup.sh
 
-test-glm-test-cleanup-registration: ## Prove exited-process registration and live identity controls
+test-glm-test-cleanup-registration: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Prove exited-process registration and live identity controls
 	@timeout --kill-after=2s 40 $(GLM_TEST_BASH) scripts/test/family/test_glm_test_cleanup_registration.sh
 
-test-glm-cleanup-observation: ## Check process observation failures and retained cleanup evidence
+test-glm-cleanup-observation: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Check process observation failures and retained cleanup evidence
 	@timeout --kill-after=5s 30 $(GLM_TEST_BASH) scripts/test/family/test_glm_cleanup_observation.sh
 
 .PHONY: test-glm-cleanup-observation
 
-test-glm-four-launchers: test-glm-test-diagnostics test-glm-test-cleanup-registration test-glm-post-mock-cleanup test-glm-cleanup-observation ## Prove all concurrent GLM launchers bound and reap every lane
+test-glm-four-launchers: test-glm-test-diagnostics test-glm-test-cleanup-registration test-glm-post-mock-cleanup test-glm-cleanup-observation ## RETIRED 2026-10-14 (GLM lane tooling, historical): Prove all concurrent GLM launchers bound and reap every lane
 	@timeout --kill-after=15s 600 $(GLM_TEST_BASH) scripts/test/family/test_glm_four_launchers.sh
 
-test-glm-installer: ## Prove glm-lane installation is serialized and interruption-safe
+test-glm-installer: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Prove glm-lane installation is serialized and interruption-safe
 	@timeout 60 bash scripts/test/family/test_glm_lane_installer.sh
 
-test-glm-installed-client: ## Verify and mock-dispatch through the installed glm-lane client
+test-glm-installed-client: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Verify and mock-dispatch through the installed glm-lane client
 	@timeout 30 bash scripts/test/family/test_glm_lane_installed_client.sh
 
-install-glm-lane-skill: ## Refresh the installed glm-lane client from the reviewed repo skill
+install-glm-lane-skill: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Refresh the installed glm-lane client from the reviewed repo skill
 	@bash .grok/skills/glm-lane/scripts/install-reviewed-skill.sh
 
-test-fe-worktree-isolation: ## Verify exact task worktrees and one live FE writer per worktree
+test-fe-worktree-isolation: ## RETIRED 2026-10-14 (GLM lane tooling, historical): Verify exact task worktrees and one live FE writer per worktree
 	@timeout 180 bash scripts/test/family/test_fe_worktree_isolation.sh
 	@if test -x /bin/bash \
 	  && /bin/bash -c 'test "$${BASH_VERSINFO[0]}" -eq 3'; then \
