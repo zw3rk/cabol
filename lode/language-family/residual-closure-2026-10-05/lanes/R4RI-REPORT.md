@@ -454,3 +454,75 @@ script party (typed credential equality, KRD-20's law).
 `/tmp/r4ri-d2-rerun.log` (flake discrimination),
 `/tmp/r4ri-sweep-{cabol,karda,pascard,adabasic,cardalog}.jsonl`. All
 committed evidence is on this branch at HEAD.*
+
+---
+
+## 8. Re-base onto the explicit-purpose landing (2026-10-13)
+
+Per the steering law (no lane merge on old-base gates), the lane branch
+`family/r4ri-res01` (head `7ce6963e5`, base `e582c2e00`) merged the
+landed head `a0cb5da33` (the explicit-purpose landing: CABOL purpose
+paragraph PURP001-6 + TAG-word groups + the 154-corpus parameter-sample
+migration; the PasCard ep_* compiler with the state machine deleted;
+cardalog locked modules split out and compiling; the new cabol locked
+fixture pin) and re-ran every gate on the merged tree.
+
+**Conflicts: none textual.** Git auto-merged the four overlap files
+(`src/cps/transform.ml`, `src/cps/transform_v3_helpers.ml`,
+`src/karda/value_view.ml`, `test/test_call_cps.ml`); each was audited
+against BOTH parents (merge result differs from each parent exactly by
+the other side's content — both sides present):
+
+- `src/karda/value_view.ml` — the landing's one semantic change here is
+  the `ledger_context` migration (value_view.ml:126): since the
+  explicit-purpose change `Ctx.empty_context` carries no purpose and
+  every ledger read through it is refused, the two substrate lookups
+  (`value_paid_to_pubkey_lookup`, `mint_asset_value_lookup`) now get
+  `{ empty_context with script_purpose = Any_purpose }`. The lane's
+  reference-input walkers are unaffected: they pass the transaction
+  term explicitly (`H.value_of_asset_lookup` at
+  src/cps/transform_v3_helpers.ml:598 takes `outer_pairs_term`; the
+  lane's `txout_flds_of_head` at src/karda/value_view.ml:498 unfolds
+  the row it is handed) — no transform-context read to migrate.
+- `test/test_call_cps.ml` — the lane's probes were authored on
+  `e582c2e00`, which already carried the cabol purpose grammar
+  (`src/cabol` has a NET-ZERO diff across the whole merge range; the
+  ep-cabol fix-ups arrived through the integration branch history).
+  The lane's programs already state `SCRIPT-PURPOSE. SPENDING.`
+  (`R4RI-REF-COUNT` at test/test_call_cps.ml:13293,
+  `test-r4ri-malformed` at :13462); no TAG-number or purpose-less form
+  needed migrating. The full suite ran both the landing's migrated
+  CBL-41 samples and the lane's probes clean (no `Error:` signature
+  from the call_cps tests).
+- The lane touched NO corpus `.cabol` file (its `examples/` edits are
+  LIMITATIONS.md/VERIFICATION.md records only), so the landing's
+  154-file corpus purpose migration applies with nothing to re-apply;
+  and the lane touched no PasCard machinery, so the state-machine
+  deletion ports nothing.
+
+**Gates re-run on the merged tree** (all this worktree; evidence paths
+below):
+
+| gate | command | result |
+|---|---|---|
+| build | `DUNE_CACHE=enabled direnv exec . dune build -j 1` | first run exit 1 (dune `cache store error` at the `test_l4_public_route_runner` link — the shared-cache/contended class under four sibling lanes building); **rerun exit 0** |
+| failure-set | `DUNE_CACHE=enabled direnv exec . dune test -j 1 --force` (`/tmp/r4ri-rebase-fulltest-run1.log`, 6,012 lines) | **all 18-record signatures accounted for, 0 NEW deterministic** — 14 still fail (`a4g-fc05-residual:12`, `constant provenance:{6,7}`, `CPS producer seams:{0,1,10,11,12,13}`, `flagship-envelope:5`, `lsp_compile_helper:5`, `reg-c07-lexer-columns:15`, `test_blaster_theorem_keywords:2`, `threshold-v2:15`); **4 no longer fail** (`adabasic-installed-api:{0,1,8}`, `pascard-pc03-installed-api:0` — the landing's ep lanes re-pinned those digests; improvements, not regressions) |
+| driver flake discrimination | first capture carried `driver-d2:*` ×30 + `driver-d3:*` ×14; rerun at load 1-min ≈ 50 (four sibling re-base workers gating concurrently) still carried 16 d2 identities → **inconclusive per the contended-timing law**, so classified then re-run in a quiet window: all 18 rerun failures are timing aborts (`route exceeded 1.000 seconds`, driver_d2_core.ml:1304, or a child.pid wait timeout — zero semantic assertion failures), driver sources byte-identical across lane/landing/merge (`git diff` over `test/family_driver/ src/family_driver/` empty), and the quiet-window rerun (`load 1-min = 11.5`): **`dune runtest -j 1 --force test/family_driver/` exit 0** — 58 + 50 + 27 tests OK, 0 errors (`/tmp/r4ri-rebase-driver-rerun2.log`). Per the gate law (one rerun discriminates flakes) the class is not lane-introduced |
+| sweeps | `python3 scripts/test/family/route_sweep.py --langs <lang> --out /tmp/r4ri-rebase-sweep-<lang>.jsonl` ×5 | `sweep: 154 rows HOLD 154 IMPROVE 0 REGRESS 0` — **0 REGRESS all five languages**, exit 0 ×5 |
+| fixture pins | `shasum -a 256 test/family/locked_fc01/family_vesting_claim.{cabol,pascard,abas,karda,clog}` | cabol = the NEW landed pin `8d249a7e6ba3…` (matches the merged `lane-merge.sh` and the landing's `manifest.json`); pascard/abas/karda/clog byte-identical to the §6c pins; the four non-cabol pins unchanged across the merge |
+| five route exits | recorded shape `dune exec <bin> -- <verb> test/family/locked_fc01/family_vesting_claim.<ext>` | **exit 0 ×5** (cabol parse — proving the landed fixture, which now REQUIRES its purpose paragraph, parses clean under the purpose-requiring parser — pascard parse, adabasic parse, karda check, cardalog check) |
+
+Process note (honesty, second instance of the §6 invocation trap): two
+discarded exit-capture attempts before the recorded shape —
+`dune exec ./cabol/cabol.exe -- …` (Program not found) and a zsh loop
+whose `set -- $spec` does not word-split (dune received the whole spec
+as the program name; both exit 1 on all five). The recorded public-name
+shape exits 0 ×5. No fixture or route verdict was ever in question;
+only the invocation capture was.
+
+Evidence files this re-base: `/tmp/r4ri-rebase-build.log`,
+`/tmp/r4ri-rebase-build2.log`, `/tmp/r4ri-rebase-fulltest-run1.log`,
+`/tmp/r4ri-rebase-driver-rerun.log` (contended, inconclusive),
+`/tmp/r4ri-rebase-driver-rerun2.log` (quiet-window discriminator),
+`/tmp/r4ri-rebase-sweep-{cabol,karda,pascard,adabasic,cardalog}.jsonl`,
+`/tmp/r4ri-rebase-exit3-{cabol,pascard,adabasic,karda,cardalog}.log`.
