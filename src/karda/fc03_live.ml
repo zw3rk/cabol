@@ -16,7 +16,10 @@ let source = Fc03_live_core.source
 let path = Fc03_live_core.path
 let guard_id = Fc03_live_core.guard_id
 let maximum = Fc03_live_core.maximum
-let compile plan = Fc03_live_core.compile plan
+let compile_with ?requested_optimization plan = Fc03_live_core.compile_with ?requested_optimization plan
+let compile __p1 =
+  compile_with __p1
+
 let plan = Fc03_live_core.plan
 let cps_program = Fc03_live_core.cps_program
 let input = Fc03_live_core.input

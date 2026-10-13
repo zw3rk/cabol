@@ -989,7 +989,7 @@ let parse_vector_sc (src : string) : (vector_sc, string) result =
 (** Compile vector residual SC directives via [Residual_sc_pred] compile-only
     API (artifacts stamped [Residual] / CLI [RESIDUAL-SC]). Multi-leg uses
     W9 residual compose (single UPLC). *)
-let compile_vector_sc ?(name = "Karda-vector-sc")
+let compile_vector_sc_with ?requested_optimization ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual) (v : vector_sc) :
     Compile.compile_outcome =
   let _ = name in
@@ -1006,7 +1006,7 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
         | Ok decoded -> decoded
         | Error error -> refuse error
       in
-      Residual_sc_pred.compile_signer_member ~residual_mode ~pkh ()
+      Residual_sc_pred.compile_signer_member_with ?requested_optimization ~residual_mode ~pkh ()
   | Vec_paid (addr, need) ->
       let addr =
         match
@@ -1019,13 +1019,16 @@ let compile_vector_sc ?(name = "Karda-vector-sc")
         | Ok decoded -> decoded
         | Error error -> refuse error
       in
-      Residual_sc_pred.compile_value_paid_to_ge ~residual_mode ~addr ~need ()
+      Residual_sc_pred.compile_value_paid_to_ge_with ?requested_optimization ~residual_mode ~addr ~need ()
   | Vec_valid deadline ->
-      Residual_sc_pred.compile_validity_lower_ok ~residual_mode ~deadline ()
+      Residual_sc_pred.compile_validity_lower_ok_with ?requested_optimization ~residual_mode ~deadline ()
   | Vec_signer_count { threshold; authorized } ->
       let authorized = decode_family_authorized_keys authorized in
-      Residual_sc_pred.compile_signer_count_ge ~residual_mode ~authorized
+      Residual_sc_pred.compile_signer_count_ge_with ?requested_optimization ~residual_mode ~authorized
         ~threshold ()
+
+let compile_vector_sc ?name ?residual_mode __p1 =
+  compile_vector_sc_with ?name ?residual_mode __p1
 
 module Fragment = Cabol_backend.Residual_sc_fragment
 module Enrolled = Cabol_backend.Enrolled_sc_fragment
@@ -1044,7 +1047,7 @@ let span_from_legs ?(builder_span = None) (legs : vector_sc_legs) :
           | None -> Structured_refuse.eof_span))
 
 (** Compile a fragment with an owning Source Map v3 stamped to [output_file]. *)
-let compile_owned_fragment ~path ~output_file ~program_name ~purpose
+let compile_owned_fragment ?requested_optimization ~path ~output_file ~program_name ~purpose
     ~residual_mode ~get fragment =
   let locs = get (Fragment.to_source_map_locs ~output_file fragment) in
   let program =
@@ -1061,7 +1064,7 @@ let compile_owned_fragment ~path ~output_file ~program_name ~purpose
       field_strategy = No_fields; language_id = "karda";
       language_version = "0.0.0"; purpose; source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** Compile the FC04 minting legs into one residual.
 
@@ -1069,7 +1072,7 @@ let compile_owned_fragment ~path ~output_file ~program_name ~purpose
     [AUTHORITY] wraps [MINT-ONE] and a program with both proves both. The
     purpose gate comes from the fragment API, so a Spending context cannot
     satisfy either leg. *)
-let compile_minting_legs_impl ~path ~output_file ~residual_mode
+let compile_minting_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
     ?(builder_span = None) (legs : vector_sc_legs) : Compile.compile_outcome =
   let fail message =
     let legacy = "karda vector minting: " ^ message in
@@ -1114,13 +1117,13 @@ let compile_minting_legs_impl ~path ~output_file ~residual_mode
              ~success:inner)
   in
   let fragment = with_authority (with_mint success) in
-  compile_owned_fragment ~path ~output_file ~program_name:"karda-fc04-mint"
+  compile_owned_fragment ?requested_optimization ~path ~output_file ~program_name:"karda-fc04-mint"
     ~purpose:(Some Cabol_kernel.Script_context.Minting) ~residual_mode ~get
     fragment
 
 (** Compile the FC02 legs: exact redeemer message, conjoined with the signer
     legs. Spending purpose, so the ScriptInfo gate proves Constr 1. *)
-let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
+let compile_redeemer_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
     ?(builder_span = None) (legs : vector_sc_legs) : Compile.compile_outcome =
   let fail message =
     let legacy = "karda vector redeemer: " ^ message in
@@ -1194,7 +1197,7 @@ let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
              ~reject:"karda: preimage does not open the hashlock" ~success:inner)
     | None, None -> inner
   in
-  compile_owned_fragment ~path ~output_file
+  compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-fc02-redeemer"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
@@ -1206,7 +1209,7 @@ let compile_redeemer_legs_impl ~path ~output_file ~residual_mode
     outermost ([with_datum_field]); [redeemer_hash_is] wraps
     [validity_starts_at_or_after_bound] so both enrolled legs stay
     load-bearing. No FC06 catalog names. *)
-let compile_sha256_with_datum_validity_impl ~path ~output_file ~residual_mode
+let compile_sha256_with_datum_validity_impl ?requested_optimization ~path ~output_file ~residual_mode
     ~digest_hex ?(signers = []) (legs : Family_policy.legs) :
     Compile.compile_outcome =
   let fail message =
@@ -1299,14 +1302,14 @@ let compile_sha256_with_datum_validity_impl ~path ~output_file ~residual_mode
              ~reject:"karda: preimage does not match the digest"
              ~success:(with_signers after_validity)))
   in
-  compile_owned_fragment ~path ~output_file
+  compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-sha256-datum-validity"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
 
 (** Compile the FC01 datum-projected deadline leg, conjoined with the signer
     legs. The deadline comes from the Spending datum, not from this source. *)
-let compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
+let compile_datum_deadline_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
     ?(builder_span = None) (legs : vector_sc_legs) : Compile.compile_outcome =
   let fail message =
     let legacy = "karda vector datum deadline: " ^ message in
@@ -1352,13 +1355,13 @@ let compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
          ~reject:"karda: validity lower bound is before the datum deadline"
          ~success:(with_signers success))
   in
-  compile_owned_fragment ~path ~output_file
+  compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-fc01-datum-deadline"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
 
 (** Compile signer ∧ optional validity ∧ optional paid with an owning map. *)
-let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
+let compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~residual_mode ~signers
     ?deadline ?paid () : Compile.compile_outcome =
   let fail message =
     let legacy = "karda family sc legs: " ^ message in
@@ -1431,7 +1434,7 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
     |> fst
   in
   let fragment = with_signers (with_valid (with_paid success)) in
-  compile_owned_fragment ~path ~output_file
+  compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-family-sc-legs"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
@@ -1441,7 +1444,7 @@ let compile_family_sc_legs_impl ~path ~output_file ~residual_mode ~signers
     [compile_signer_count_ge] alone would drop the bound. Compose
     [Enrolled.bounded_authorized_signer_count_at_least] with
     [Fragment.validity_starts_at_or_after] so both legs stay load-bearing. *)
-let compile_threshold_with_validity_impl ~path ~output_file ~residual_mode
+let compile_threshold_with_validity_impl ?requested_optimization ~path ~output_file ~residual_mode
     ~signers ~threshold ~deadline () : Compile.compile_outcome =
   let fail message =
     let legacy = "karda family threshold validity: " ^ message in
@@ -1485,7 +1488,7 @@ let compile_threshold_with_validity_impl ~path ~output_file ~residual_mode
          ~overflow_reject:"tx.signatories length exceeds the enrolled bound"
          ~success:with_valid)
   in
-  compile_owned_fragment ~path ~output_file
+  compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-family-threshold-validity"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
@@ -1505,7 +1508,7 @@ let guard_of_purpose = function
     purposes wrap unit success in [declare_purpose] — matching ScriptInfo
     accepts, every other purpose rejects. [emit_source_map=true] plus
     fragment locs own the map for the public compile profile. *)
-let compile_family_always_accept_impl
+let compile_family_always_accept_impl ?requested_optimization
     ?(residual_mode = Backend_artifacts.Residual) ~path ~output_file
     ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(purpose_span : Syntax.span) ~(accept_span : Syntax.span) () :
@@ -1575,12 +1578,12 @@ let compile_family_always_accept_impl
       purpose = Some purpose;
       source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
-let compile_family_always_accept ?residual_mode ~path ~output_file ~purpose
+let compile_family_always_accept ?requested_optimization ?residual_mode ~path ~output_file ~purpose
     ~purpose_span ~accept_span () =
   try
-    compile_family_always_accept_impl ?residual_mode ~path ~output_file
+    compile_family_always_accept_impl ?requested_optimization ?residual_mode ~path ~output_file
       ~purpose ~purpose_span ~accept_span ()
   with Structured_refuse.Controlled error ->
     Structured_refuse.raise_invalid_argument error
@@ -1596,7 +1599,7 @@ let compile_family_always_accept ?residual_mode ~path ~output_file ~purpose
     bindings outermost in index order, legs innermost (validity, then the
     signer membership). The route carries the S-02 spending purpose gate, so
     a Minting context fails closed. *)
-let compile_family_datum_bound_impl
+let compile_family_datum_bound_impl ?requested_optimization
     ?(residual_mode = Backend_artifacts.Residual)
     ~path ~output_file (legs : Family_policy.legs) :
     Compile.compile_outcome =
@@ -1721,35 +1724,44 @@ let compile_family_datum_bound_impl
                  ~reject:"karda: the datum field did not sign" ~success))
     | _ -> get (nest [] needed)
   in
-  compile_owned_fragment ~path ~output_file
+  compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-datum-vesting"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
 
-let compile_minting_legs ~path ~residual_mode legs =
+let compile_minting_legs_with ?requested_optimization ~path ~residual_mode legs =
   try
-    compile_minting_legs_impl ~path ~output_file:(path ^ ".uplc") ~residual_mode
+    compile_minting_legs_impl ?requested_optimization ~path ~output_file:(path ^ ".uplc") ~residual_mode
       legs
   with Structured_refuse.Controlled error ->
     Structured_refuse.raise_invalid_argument error
 
-let compile_redeemer_legs ~path ~residual_mode legs =
+let compile_minting_legs ~path ~residual_mode __p1 =
+  compile_minting_legs_with ~path ~residual_mode __p1
+
+let compile_redeemer_legs_with ?requested_optimization ~path ~residual_mode legs =
   try
-    compile_redeemer_legs_impl ~path ~output_file:(path ^ ".uplc") ~residual_mode
+    compile_redeemer_legs_impl ?requested_optimization ~path ~output_file:(path ^ ".uplc") ~residual_mode
       legs
   with Structured_refuse.Controlled error ->
     Structured_refuse.raise_invalid_argument error
 
-let compile_datum_deadline_legs ~path ~residual_mode legs =
+let compile_redeemer_legs ~path ~residual_mode __p1 =
+  compile_redeemer_legs_with ~path ~residual_mode __p1
+
+let compile_datum_deadline_legs_with ?requested_optimization ~path ~residual_mode legs =
   try
-    compile_datum_deadline_legs_impl ~path ~output_file:(path ^ ".uplc")
+    compile_datum_deadline_legs_impl ?requested_optimization ~path ~output_file:(path ^ ".uplc")
       ~residual_mode legs
   with Structured_refuse.Controlled error ->
     Structured_refuse.raise_invalid_argument error
 
-let compile_family_datum_bound ?residual_mode ~path legs =
+let compile_datum_deadline_legs ~path ~residual_mode __p1 =
+  compile_datum_deadline_legs_with ~path ~residual_mode __p1
+
+let compile_family_datum_bound_with ?requested_optimization ?residual_mode ~path legs =
   try
-    compile_family_datum_bound_impl ?residual_mode ~path
+    compile_family_datum_bound_impl ?requested_optimization ?residual_mode ~path
       ~output_file:(path ^ ".uplc") legs
   with Structured_refuse.Controlled error ->
     Structured_refuse.raise_invalid_argument error
@@ -1769,7 +1781,10 @@ let compile_family_datum_bound ?residual_mode ~path legs =
     fold wraps the signer legs, validity runs innermost, and the two finished
     branches hand off to [dispatch_redeemer_int_in_context] under the shared
     S-02 Spending gate. *)
-let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
+let compile_family_datum_bound ?residual_mode ~path __p1 =
+  compile_family_datum_bound_with ?residual_mode ~path __p1
+
+let compile_family_fc05_dispatch ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~path ~output_file ~message ?claim_tag_literal_span ?cancel_tag_literal_span
     (claim : Family_policy.action_branch) (cancel : Family_policy.action_branch)
     : Compile.compile_outcome =
@@ -1919,7 +1934,7 @@ let compile_family_fc05_dispatch ?(residual_mode = Backend_artifacts.Residual)
              ~second_branch:cancel_branch ~dispatch_site:dispatch_site
              ~reject:message))
   in
-  compile_owned_fragment ~path ~output_file
+  compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-fc05-dispatch"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
     fragment
@@ -1936,20 +1951,20 @@ let family_require_message (program : Syntax.program) =
   in
   loop program
 
-let compile_vector_sc_legs_impl ?(name = "Karda-vector-sc")
+let compile_vector_sc_legs_impl ?requested_optimization ?(name = "Karda-vector-sc")
     ?(residual_mode = Backend_artifacts.Residual)
     ?(path = "karda-surface.karda") ?(builder_span = None)
     (legs : vector_sc_legs) : Compile.compile_outcome =
   let _ = name in
   let output_file = path ^ ".uplc" in
   if legs.mint_one <> None || legs.authority <> None then
-    compile_minting_legs_impl ~path ~output_file ~residual_mode ~builder_span
+    compile_minting_legs_impl ?requested_optimization ~path ~output_file ~residual_mode ~builder_span
       legs
   else if legs.redeemer_message <> None || legs.redeemer_sha256 <> None then
-    compile_redeemer_legs_impl ~path ~output_file ~residual_mode ~builder_span
+    compile_redeemer_legs_impl ?requested_optimization ~path ~output_file ~residual_mode ~builder_span
       legs
   else if legs.valid_from_datum then
-    compile_datum_deadline_legs_impl ~path ~output_file ~residual_mode
+    compile_datum_deadline_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
       ~builder_span legs
   else
   if legs.vacuous then
@@ -1962,7 +1977,7 @@ let compile_vector_sc_legs_impl ?(name = "Karda-vector-sc")
       in
       raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
         ~message:legacy ~origin:Diagnostic.Lowering ~legacy
-    else Residual_sc_pred.compile_accept_all ~residual_mode ()
+    else Residual_sc_pred.compile_accept_all_with ?requested_optimization ~residual_mode ()
   else
   match legs.signer_count with
   | Some (threshold, authorized) ->
@@ -1974,10 +1989,10 @@ let compile_vector_sc_legs_impl ?(name = "Karda-vector-sc")
         raise_legacy ~code:"KARD-E2400" ~span:Structured_refuse.eof_span
           ~message:legacy ~origin:Diagnostic.Lowering ~legacy
       else
-        Residual_sc_pred.compile_signer_count_ge ~residual_mode
+        Residual_sc_pred.compile_signer_count_ge_with ?requested_optimization ~residual_mode
           ~authorized:(decode_vector_authorized_keys authorized) ~threshold ()
   | None ->
-      Residual_sc_pred.compile_residual_sc_legs ~residual_mode
+      Residual_sc_pred.compile_residual_sc_legs_with ?requested_optimization ~residual_mode
         ~signers:(decode_vector_authorized_keys legs.signers)
         ?deadline:legs.valid
         ?paid:
@@ -1986,10 +2001,13 @@ let compile_vector_sc_legs_impl ?(name = "Karda-vector-sc")
              legs.paid)
         ()
 
-let compile_vector_sc_legs ?name ?residual_mode ?path legs =
-  try compile_vector_sc_legs_impl ?name ?residual_mode ?path legs with
+let compile_vector_sc_legs_with ?requested_optimization ?name ?residual_mode ?path legs =
+  try compile_vector_sc_legs_impl ?requested_optimization ?name ?residual_mode ?path legs with
   | Structured_refuse.Controlled error ->
       Structured_refuse.raise_invalid_argument error
+
+let compile_vector_sc_legs ?name ?residual_mode ?path __p1 =
+  compile_vector_sc_legs_with ?name ?residual_mode ?path __p1
 
 let public_fc03_guard_id = "karda-public-fc03"
 let public_fc03_default_path = "karda-surface.karda"
@@ -2311,7 +2329,7 @@ let resolve_vector_mode ~refuse ?residual_mode
           span = mode_conflict_span line;
           message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
 
-let compile_without_header_impl ?(name = "Karda-surface-residual")
+let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto)
     ?(located_diagnostics = false) ?output_file
@@ -2364,7 +2382,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
     with
     | Error error -> refuse error
     | Ok plan ->
-        (match Fc01_live_core.compile ~output_file plan with
+        (match Fc01_live_core.compile_with ?requested_optimization ~output_file plan with
          | Error error -> refuse error
          | Ok compiled ->
              ({ artifacts = Some (Fc01_live_core.artifact compiled);
@@ -2380,7 +2398,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
     with
     | Error error -> refuse error
     | Ok plan ->
-        (match Fc05_live_core.compile ~output_file plan with
+        (match Fc05_live_core.compile_with ?requested_optimization ~output_file plan with
          | Error error -> refuse error
          | Ok compiled ->
              ({ artifacts = Some (Fc05_live_core.artifact compiled);
@@ -2393,7 +2411,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
     with
     | Error error -> refuse error
     | Ok plan ->
-        (match Fc03_live_core.compile ~output_file plan with
+        (match Fc03_live_core.compile_with ?requested_optimization ~output_file plan with
          | Error error -> refuse error
          | Ok compiled ->
              ({ artifacts = Some (Fc03_live_core.artifact compiled);
@@ -2562,7 +2580,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              | Some (claim, cancel) ->
                  refuse_declared_purpose_mismatch
                    ~inferred:Cabol_kernel.Script_context.Spending program;
-                 compile_family_fc05_dispatch ~path ~output_file
+                 compile_family_fc05_dispatch ?requested_optimization ~path ~output_file
                    ~residual_mode:
                      (Option.value ~default:Backend_artifacts.Residual residual_mode)
                    ~message:(family_require_message program)
@@ -2605,7 +2623,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                | Some (p, span) -> (p, span)
                | None -> (Cabol_kernel.Script_context.Spending, accept_span)
              in
-             compile_family_always_accept ~path ~output_file
+             compile_family_always_accept ?requested_optimization ~path ~output_file
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
                ~purpose ~purpose_span ~accept_span ()
@@ -2617,7 +2635,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                 the shape alone. *)
              refuse_declared_purpose_mismatch
                ~inferred:Cabol_kernel.Script_context.Spending program;
-             compile_family_datum_bound_impl
+             compile_family_datum_bound_impl ?requested_optimization
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
                ~path ~output_file legs
@@ -2656,7 +2674,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                | Some (tx_id, index) ->
                    Some (1, "authority", tx_id, index)
              in
-             compile_minting_legs_impl ~path ~output_file ~residual_mode
+             compile_minting_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
                {
                  signers = [];
                  valid = None;
@@ -2721,7 +2739,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              if legs.Family_policy.validity_datum_field <> None then
                (match digest_hex with
                 | Some hex when legs.Family_policy.threshold = authorized_len ->
-                    compile_sha256_with_datum_validity_impl ~path ~output_file
+                    compile_sha256_with_datum_validity_impl ?requested_optimization ~path ~output_file
                       ~residual_mode ~digest_hex:hex
                       ~signers:
                         (decode_family_authorized_keys ?authorized_spans
@@ -2762,7 +2780,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  ~span:(selected_leg_span signer_threshold_span) ~message:legacy
                  ~origin:Diagnostic.Lowering ~legacy
              else
-               compile_redeemer_legs_impl ~path ~output_file ~residual_mode
+               compile_redeemer_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
                  {
                    signers =
                      decode_family_authorized_keys ?authorized_spans
@@ -2782,7 +2800,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
            when legs.Family_policy.validity_datum_field <> None ->
              refuse_declared_purpose_mismatch
                ~inferred:Cabol_kernel.Script_context.Spending program;
-             compile_datum_deadline_legs_impl ~path ~output_file
+             compile_datum_deadline_legs_impl ?requested_optimization ~path ~output_file
                ~residual_mode:
                  (Option.value ~default:Backend_artifacts.Residual residual_mode)
                {
@@ -2817,7 +2835,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                   validity / paid, including paid-only) lowers through the
                   owning Fragment map path so public-profile Source Map v3
                   names the emitted --out. *)
-               compile_family_sc_legs_impl ~path ~output_file ~residual_mode
+               compile_family_sc_legs_impl ?requested_optimization ~path ~output_file ~residual_mode
                  ~signers ?deadline ?paid ()
              else (
                refuse_family_signer_count_args
@@ -2828,11 +2846,11 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                    (* Genuine N-of-M plus a literal validity bound: compose
                       both enrolled legs. Do not call compile_signer_count_ge
                       alone — that drops the bound. *)
-                   compile_threshold_with_validity_impl ~path ~output_file
+                   compile_threshold_with_validity_impl ?requested_optimization ~path ~output_file
                      ~residual_mode ~signers
                      ~threshold:legs.Family_policy.threshold ~deadline ()
                | None ->
-                   Cabol_backend.Residual_sc_pred.compile_signer_count_ge
+                   Cabol_backend.Residual_sc_pred.compile_signer_count_ge_with ?requested_optimization
                      ~authorized:signers
                      ~threshold:legs.Family_policy.threshold ())
          | None ->
@@ -2900,7 +2918,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
             program;
           (match staged with
            | Ok plan -> (
-               match Array_live_impl.compile ~output_file plan with
+               match Array_live_impl.compile_with ?requested_optimization ~output_file plan with
                | Error error -> raise_typed ~origin:Diagnostic.Lowering error
                | Ok compiled ->
                    { artifacts = Some (Array_live_impl.artifact compiled);
@@ -2923,7 +2941,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                  src
              with
            | Ok plan -> (
-               match Array_live_impl.compile ~output_file plan with
+               match Array_live_impl.compile_with ?requested_optimization ~output_file plan with
                | Error error -> refuse error
                | Ok compiled ->
                    { artifacts = Some (Array_live_impl.artifact compiled);
@@ -2935,7 +2953,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
              declared-purpose leg to mismatch here. KRD-29: the parameter
              block (when present) becomes the program's leading entry
              binders, valued from the deployment sidecar per SUB-PARAM-1. *)
-          (match Value_view.compile ?params_sidecar ~path ~source:src program with
+          (match Value_view.compile_with ?requested_optimization ?params_sidecar ~path ~source:src program with
            | Error error ->
                if located_diagnostics then
                  raise_typed ~origin:Diagnostic.Lowering error
@@ -3017,7 +3035,7 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
                 let residual_mode =
                   resolve_vector_mode ~refuse ?residual_mode legs.mode
                 in
-                compile_vector_sc_legs ~name ~residual_mode ~path legs
+                compile_vector_sc_legs_with ?requested_optimization ~name ~residual_mode ~path legs
             | Error vec_err ->
                 (* Keep the first canonical parse error; do not reparse. *)
                 if vec_err = vector_shape_error then refuse_parse parse_error
@@ -3038,17 +3056,17 @@ let compile_without_header_impl ?(name = "Karda-surface-residual")
           let residual_mode =
             resolve_vector_mode ~refuse ?residual_mode legs.mode
           in
-          compile_vector_sc_legs ~name ~residual_mode ~path legs
+          compile_vector_sc_legs_with ?requested_optimization ~name ~residual_mode ~path legs
       | Error vec_err -> raise (Invalid_argument vec_err)))
 
 
 (** Public headerless compile — unchanged signature. *)
-let compile_without_header ?(name = "Karda-surface-residual")
+let compile_without_header_with ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode
     ?(params_sidecar : (string * string) option) (src : string) :
     Compile.compile_outcome =
-  compile_without_header_impl ~name ~path ?fc01_specialization
+  compile_without_header_impl ?requested_optimization ~name ~path ?fc01_specialization
     ?fc05_specialization ?residual_mode ?params_sidecar ~route_control:Auto src
 
 (** Shared compilation body. Owned parse/check/lowering failures raise
@@ -3061,7 +3079,10 @@ let compile_without_header ?(name = "Karda-surface-residual")
     Narrowing / Script_argument public [compile] calls are wrapped in
     {!Typed_refusal_boundary.with_structured} so Surface keeps {!Typed.Refuse}
     while installed clients still see [Invalid_argument]. *)
-let compile_body ?(name = "Karda-surface-residual")
+let compile_without_header ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1 =
+  compile_without_header_with ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1
+
+let compile_body ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto) ?output_file
     ?params_sidecar (src : string) : Compile.compile_outcome =
@@ -3071,7 +3092,7 @@ let compile_body ?(name = "Karda-surface-residual")
      and comment-aware, so every program that parsed before keeps its exact
      route; Expected (flagship) control is never rerouted. *)
   if (not expected) && Locked_surface.owns src then
-    Locked_surface.compile ?output_file ~path src
+    Locked_surface.compile_with ?requested_optimization ?output_file ~path src
   else
   match Narrowing.split src with
   | Error error -> refuse error
@@ -3085,11 +3106,11 @@ let compile_body ?(name = "Karda-surface-residual")
   | Ok (Some split) when Constr_case.owns split -> (
       match output_file with
       | Some output_file ->
-          Constr_case_impl.compile_for_output ~path ~output_file split
-      | None -> Constr_case.compile ~path split)
+          Constr_case_impl.compile_for_output_with ?requested_optimization ~path ~output_file split
+      | None -> Constr_case.compile_with ?requested_optimization ~path split)
   | Ok (Some split) ->
       Typed_refusal_boundary.with_structured (fun () ->
-          Narrowing.compile ~path split)
+          Narrowing.compile_with ?requested_optimization ~path split)
   | Ok None -> (
       match Script_argument.split src with
       | Error error -> refuse error
@@ -3102,13 +3123,13 @@ let compile_body ?(name = "Karda-surface-residual")
               message = "checked program is not the canonical flagship plan" }
       | Ok (Some split) ->
           Typed_refusal_boundary.with_structured (fun () ->
-              Script_argument.compile ~path split)
+              Script_argument.compile_with ?requested_optimization ~path split)
       | Ok None ->
-          compile_without_header_impl ~name ~path ?fc01_specialization
+          compile_without_header_impl ?requested_optimization ~name ~path ?fc01_specialization
             ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
             ~route_control src)
 
-let compile_auto ?(name = "Karda-surface-residual")
+let compile_auto_with ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode
     ?(params_sidecar : (string * string) option) (src : string) :
@@ -3117,7 +3138,7 @@ let compile_auto ?(name = "Karda-surface-residual")
   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
   | None -> (
       try
-        compile_body ~name ~path ?fc01_specialization ?fc05_specialization
+        compile_body ?requested_optimization ~name ~path ?fc01_specialization ?fc05_specialization
           ?residual_mode ?params_sidecar ~route_control:Auto src
       with
       | Typed.Refuse error ->
@@ -3135,6 +3156,9 @@ let compile_auto ?(name = "Karda-surface-residual")
     for the CLI verbs that cannot value parameters ([eval] / [cost] / the
     public compile profile): a parse failure is [false] — the source's own
     error surfaces on its normal route. *)
+let compile_auto ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1 =
+  compile_auto_with ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1
+
 let source_declares_params (src : string) : bool =
   match Syntax.parse src with
   | Ok program -> Syntax.declared_params program <> None
@@ -3192,13 +3216,13 @@ let located_typed_outcome ~path ?(origin = Diagnostic.Typing)
 
 (** Structured headerless fallback over the source-truth route. Vector errors
     stay native; canonical refusals retain their structural Typed error. *)
-let compile_without_header_located ?(name = "Karda-surface-residual")
+let compile_without_header_located ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode ?output_file ?(params_sidecar : (string * string) option)
     (src : string) : Compile.compile_outcome =
   let canonical program =
     try
-      compile_without_header_impl ~name ~path ?fc01_specialization
+      compile_without_header_impl ?requested_optimization ~name ~path ?fc01_specialization
         ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
         ~route_control:Auto ~located_diagnostics:true ~program src
     with
@@ -3236,7 +3260,7 @@ let compile_without_header_located ?(name = "Karda-surface-residual")
                   { Typed.code = "KARD-E2470"; span = legacy_span; message }
           in
           (try
-             compile_vector_sc_legs_impl ~name ~residual_mode ~path
+             compile_vector_sc_legs_impl ?requested_optimization ~name ~residual_mode ~path
                ~builder_span legs
            with Structured_refuse.Controlled error ->
              Structured_refuse.outcome ~path error)
@@ -3281,7 +3305,7 @@ let empty_assert_hit (src : string) (hit : Migration.hit) : bool =
 
 (** Additive structured entry. It uses the private facades so no controlled
     error is projected through the legacy Invalid_argument API. *)
-let compile_located_common ?(name = "Karda-surface-residual")
+let compile_located_common ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode ?output_file ?(params_sidecar : (string * string) option)
     (src : string) : Compile.compile_outcome =
@@ -3296,7 +3320,7 @@ let compile_located_common ?(name = "Karda-surface-residual")
      | None -> ());
     (* WO-QR-karda route landing: the locked q-surface route (per-form
        ownership, see [compile_body]). *)
-    if Locked_surface.owns src then Locked_surface.compile ?output_file ~path src
+    if Locked_surface.owns src then Locked_surface.compile_with ?requested_optimization ?output_file ~path src
     else
     match Narrowing_impl.split_structured src with
     | Some located_split ->
@@ -3305,56 +3329,65 @@ let compile_located_common ?(name = "Karda-surface-residual")
           match output_file with
           | Some output_file ->
               if Constr_case.owns public_split then
-                Constr_case_impl.compile_for_output ~path ~output_file
+                Constr_case_impl.compile_for_output_with ?requested_optimization ~path ~output_file
                   public_split
               else
-                Narrowing_impl.compile_from_located ~path ~output_file
+                Narrowing_impl.compile_from_located_with ?requested_optimization ~path ~output_file
                   located_split
           | None ->
               if Constr_case.owns public_split then
-                Constr_case.compile ~path public_split
-              else Narrowing_impl.compile_from_located ~path located_split
+                Constr_case.compile_with ?requested_optimization ~path public_split
+              else Narrowing_impl.compile_from_located_with ?requested_optimization ~path located_split
         in
         Narrowing_impl.enrich_be_e011 ~path
           ~plutus_span:located_split.plutus_span outcome
     | None -> (
         match Script_argument_impl.split_structured src with
         | Some structured ->
-            Script_argument_impl.compile_from_structured ~path structured
+            Script_argument_impl.compile_from_structured_with ?requested_optimization ~path structured
         | None ->
-            compile_without_header_located ~name ~path ?fc01_specialization
+            compile_without_header_located ?requested_optimization ~name ~path ?fc01_specialization
               ?fc05_specialization ?residual_mode ?output_file ?params_sidecar
               src)
   with Structured_refuse.Controlled error ->
     Structured_refuse.outcome ~path error
 
-let compile_located ?(name = "Karda-surface-residual")
+let compile_located_with ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode (src : string) : Compile.compile_outcome =
-  compile_located_common ~name ~path ?fc01_specialization ?fc05_specialization
+  compile_located_common ?requested_optimization ~name ~path ?fc01_specialization ?fc05_specialization
     ?residual_mode src
 
 (** Narrow additive public-profile entry: same structured diagnostics as
     {!compile_located}, with owning Source Map [file] stamped to [output_file].
     M42: both entries are one shared body; only [output_file] differs. *)
-let compile_located_for_output ?(name = "Karda-surface-residual")
+let compile_located ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode __p1 =
+  compile_located_with ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode __p1
+
+let compile_located_for_output_with ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization ?fc05_specialization
     ?residual_mode ~output_file (src : string) : Compile.compile_outcome =
-  compile_located_common ~name ~path ?fc01_specialization ?fc05_specialization
+  compile_located_common ?requested_optimization ~name ~path ?fc01_specialization ?fc05_specialization
     ?residual_mode ~output_file src
 
 (** Thin additive flagship entry: threads [Expected expected_route] through
     {!compile_body} / {!compile_without_header_impl}. Raises [Invalid_argument]
     like {!compile_auto}. Does not take [name] or [residual_mode]: Expected
     ownership never reaches the vector residual that consumes them. *)
-let compile_expected_route ~expected_route
+let compile_located_for_output ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ~output_file __p1 =
+  compile_located_for_output_with ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ~output_file __p1
+
+let compile_expected_route_with ?requested_optimization ~expected_route
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization (src : string) : Compile.compile_outcome =
   match Migration.detect src with
   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
   | None -> (
       try
-        compile_body ~path ?fc01_specialization ?fc05_specialization
+        compile_body ?requested_optimization ~path ?fc01_specialization ?fc05_specialization
           ~route_control:(Expected expected_route) src
       with Typed.Refuse error ->
         raise (Invalid_argument (Typed.string_of_error error)))
+let compile_expected_route ~expected_route ?path ?fc01_specialization ?fc05_specialization __p1 =
+  compile_expected_route_with ~expected_route ?path ?fc01_specialization ?fc05_specialization __p1
+

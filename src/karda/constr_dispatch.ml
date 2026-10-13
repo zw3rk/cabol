@@ -299,7 +299,7 @@ let outcome_of_fragment_error ~(site : site) (error : F.error) :
           ~primary ~language_id:"karda"
           ~origin:Cabol_backend.Diagnostic.Lowering () ] }
 
-let compile_plan ~path ~name (plan : plan) :
+let compile_plan_with ?requested_optimization ~path ~name (plan : plan) :
     Cabol_backend.Compile.compile_outcome =
   match build_fragment plan with
   | Error error ->
@@ -331,4 +331,7 @@ let compile_plan ~path ~name (plan : plan) :
               purpose = Some Cabol_kernel.Script_context.Spending;
               source_map_locs = Some { locs with use_locs = []; use_site_names = [] } }
           in
-          Cabol_backend.Compile.compile_from_cps config input)
+          Cabol_backend.Compile.compile_from_cps ?requested_optimization config input)
+let compile_plan ~path ~name __p1 =
+  compile_plan_with ~path ~name __p1
+

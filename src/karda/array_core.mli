@@ -103,6 +103,16 @@ val compile_decision :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_decision] with an explicit optimization request for this call. *)
+val compile_decision_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  accept:bool ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** C05-shaped conservation proof. [full = true] checks full multi-asset
     value conservation; default is lovelace-only. *)
 val compile_conservation_decision :
@@ -115,8 +125,31 @@ val compile_conservation_decision :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_conservation_decision] with an explicit optimization request for this call. *)
+val compile_conservation_decision_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?full:bool ->
+  name:string ->
+  inputs:t ->
+  outputs:t ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** C02-shaped obligation proof: [bag] must cover [required]. *)
 val compile_obligation_decision :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  bag:Value.t ->
+  required:Value.t ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_obligation_decision] with an explicit optimization request for this call. *)
+val compile_obligation_decision_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   bag:Value.t ->
@@ -159,6 +192,19 @@ val compile_mint_payout_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_mint_payout_residual] with an explicit optimization request for this call. *)
+val compile_mint_payout_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  name:string ->
+  key:string ->
+  due_tbl:t ->
+  paid_amounts:int list ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 Non-host bulk residual — multi-step integer reduction (KARD-2)}
 
     Host may prepare [amounts] (N ≤ [max_bulk_residual_n]); residual CPS
@@ -177,6 +223,17 @@ val bulk_sum_residual_program :
   Cabol_cps.Cps_ast.program
 
 val compile_bulk_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_bulk_sum_residual] with an explicit optimization request for this call. *)
+val compile_bulk_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->
@@ -209,6 +266,17 @@ val compile_bulk_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_bulk_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_bulk_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 W7 — residual filter-then-sum list walk (map/filter rung)}
 
     Stronger than the W6 list-walk bulk sum: instead of summing every walked
@@ -227,6 +295,18 @@ val bulk_filter_sum_list_walk_residual_program :
   Cabol_cps.Cps_ast.program
 
 val compile_bulk_filter_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  min_keep:int ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_bulk_filter_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_bulk_filter_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->
@@ -270,6 +350,18 @@ val compile_tagged_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_tagged_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_tagged_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  pairs:(int * int) list ->
+  want_tag:int ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 W9 — residual map-then-sum list walk (transform rung)}
 
     Distinct from the W6 list-walk bulk sum, the W7 filter-then-sum, and the
@@ -304,6 +396,18 @@ val compile_bulk_map_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_bulk_map_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_bulk_map_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  mode:map_mode ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 W10 — residual filter+map fusion list walk (fusion rung)}
 
     Fuses the W7 filter and the W9 map into a single unrolled list walk: each
@@ -324,6 +428,19 @@ val bulk_filter_map_sum_list_walk_residual_program :
   Cabol_cps.Cps_ast.program
 
 val compile_bulk_filter_map_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  min_keep:int ->
+  mode:map_mode ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_bulk_filter_map_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_bulk_filter_map_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->
@@ -386,6 +503,17 @@ val compile_table_sum_list_walk_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_table_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_table_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  table:t ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 W14 — residual scan-then-threshold list walk (scan rung, KARD-5)}
 
     Distinct from the W6 list-walk bulk sum (which checks only the {b final}
@@ -428,6 +556,17 @@ val bulk_scan_sum_list_walk_residual_program :
     [mkCons]/[headList]/[tailList]/[unIData]) plus a per-step [addInteger]
     (running prefix) and a per-step [lessThanEqualsInteger] (prefix check). *)
 val compile_bulk_scan_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_bulk_scan_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_bulk_scan_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->
@@ -482,6 +621,17 @@ val compile_bulk_table_row_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_bulk_table_row_sum_residual] with an explicit optimization request for this call. *)
+val compile_bulk_table_row_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 T12 K2 — multi-column row Constr (≥2 fields)}
 
     A K2 row is [Constr 0 [IData key_id; IData lovelace]] — a genuine ≥2-field
@@ -509,6 +659,17 @@ val bulk_table_row_multicol_sum_residual_program :
     [addInteger] fold and [PLte] check. Accept (sum≥thr → unit) and reject
     (sum<thr → Failure) are both observable under BE-009. *)
 val compile_bulk_table_row_multicol_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  rows:(int * int) list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_bulk_table_row_multicol_sum_residual] with an explicit optimization request for this call. *)
+val compile_bulk_table_row_multicol_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   rows:(int * int) list ->
@@ -545,6 +706,17 @@ val bulk_table_row_biloc_sum_residual_program :
     residual [addInteger] fold and [PLte] check. Observational under BE-009
     (unit / Failure). *)
 val compile_bulk_table_row_biloc_sum_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  rows:(string * int) list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_bulk_table_row_biloc_sum_residual] with an explicit optimization request for this call. *)
+val compile_bulk_table_row_biloc_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   rows:(string * int) list ->
@@ -622,6 +794,19 @@ val compile_ncol_column_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_ncol_column_sum_residual] with an explicit optimization request for this call. *)
+val compile_ncol_column_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  ncols:int ->
+  amount_col:int ->
+  rows:int list list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** {1 T12 K1 — recursive table bulk N>8 via X6 substrate}
 
     A recursive table-sum residual that is {e not} subject to the N≤
@@ -643,9 +828,30 @@ val compile_table_sum_recursive_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_table_sum_recursive_residual] with an explicit optimization request for this call. *)
+val compile_table_sum_recursive_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  ?name:string ->
+  ?reject_message:string ->
+  amounts:int list ->
+  threshold:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Compile + BE-009 evaluate the K1 recursive table-sum residual (Unit arg;
     the list is closed in the program). [amounts] may exceed N≤8. *)
 val eval_table_sum_recursive_residual :
+  ?name:string ->
+  ?reject_message:string ->
+  amounts:int list ->
+  threshold:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** [eval_table_sum_recursive_residual] with an explicit optimization request for this call. *)
+val eval_table_sum_recursive_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?name:string ->
   ?reject_message:string ->
   amounts:int list ->
@@ -694,10 +900,31 @@ val compile_constr_row_recursive_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_constr_row_recursive_sum_residual] with an explicit optimization request for this call. *)
+val compile_constr_row_recursive_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Compile + BE-009 evaluate the DEF-004 product-hard Constr-row recursive
     bulk residual (Unit arg; the row list is closed in the program). Accept
     iff sum(amounts) ≥ threshold. [amounts] may exceed N≤8. *)
 val eval_constr_row_recursive_sum_residual :
+  ?name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** [eval_constr_row_recursive_sum_residual] with an explicit optimization request for this call. *)
+val eval_constr_row_recursive_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?name:string ->
   amounts:int list ->
   threshold:int ->
@@ -733,6 +960,18 @@ val compile_group_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_group_sum_residual] with an explicit optimization request for this call. *)
+val compile_group_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  key:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** W6 list-walk group variant: pool amounts feed the list-walk residual
     builder instead of the int-chain builder. Named [name:group=<key>:list]. *)
 val group_sum_list_walk_residual_program :
@@ -744,6 +983,18 @@ val group_sum_list_walk_residual_program :
   Cabol_cps.Cps_ast.program
 
 val compile_group_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  key:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_group_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_group_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   key:string ->
@@ -779,6 +1030,18 @@ val treasury_residual_program :
     pool's lovelace is host-summed; the per-pool totals are residual-folded and
     accepted iff their sum ≥ [obligation]. *)
 val compile_treasury_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  ?purpose:Cabol_kernel.Script_context.purpose option ->
+  name:string ->
+  tbl:t ->
+  obligation:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_treasury_residual] with an explicit optimization request for this call. *)
+val compile_treasury_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   name:string ->
@@ -847,6 +1110,17 @@ val compile_join_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_join_sum_residual] with an explicit optimization request for this call. *)
+val compile_join_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** W6 list-walk join variant: joined amounts feed the list-walk residual
     builder instead of the int-chain builder. Named [name:join:list]. *)
 val join_sum_list_walk_residual_program :
@@ -857,6 +1131,17 @@ val join_sum_list_walk_residual_program :
   Cabol_cps.Cps_ast.program
 
 val compile_join_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_join_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_join_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->
@@ -907,6 +1192,17 @@ val compile_matrix_row_sum_residual :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_matrix_row_sum_residual] with an explicit optimization request for this call. *)
+val compile_matrix_row_sum_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** W6 list-walk matrix variant: row-sums/cells feed the list-walk residual
     builder instead of the int-chain builder. Named [name:matrix:list]. *)
 val matrix_row_sum_list_walk_residual_program :
@@ -917,6 +1213,17 @@ val matrix_row_sum_list_walk_residual_program :
   Cabol_cps.Cps_ast.program
 
 val compile_matrix_row_sum_list_walk_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_matrix_row_sum_list_walk_residual] with an explicit optimization request for this call. *)
+val compile_matrix_row_sum_list_walk_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->
@@ -1009,6 +1316,17 @@ val pluc_cost_of_residual :
   unit ->
   (pluc_cost, string) result
 
+(** [pluc_cost_of_residual] with an explicit optimization request for this call. *)
+val pluc_cost_of_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
 (** {2 W15 table-row cost report (pluc)}
 
     The measured ledger cost of the W15 table-row residual via
@@ -1023,6 +1341,17 @@ val pluc_cost_of_residual :
     when pluc is missing or the residual rejects. Use an accepting
     [threshold]. *)
 val pluc_cost_of_table_row_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
+(** [pluc_cost_of_table_row_residual] with an explicit optimization request for this call. *)
+val pluc_cost_of_table_row_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->
@@ -1051,6 +1380,18 @@ val pluc_cost_of_group_residual :
   unit ->
   (pluc_cost, string) result
 
+(** [pluc_cost_of_group_residual] with an explicit optimization request for this call. *)
+val pluc_cost_of_group_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  key:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
 (** KARD-4: pluc cost of filter+map fusion residual (accepting thr). *)
 val pluc_cost_of_fusion_residual :
   ?config:Cabol_backend.Backend_config.t ->
@@ -1063,8 +1404,32 @@ val pluc_cost_of_fusion_residual :
   unit ->
   (pluc_cost, string) result
 
+(** [pluc_cost_of_fusion_residual] with an explicit optimization request for this call. *)
+val pluc_cost_of_fusion_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  min_keep:int ->
+  mode:map_mode ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
 (** KARD-5: pluc cost of scan residual (accepting thr). *)
 val pluc_cost_of_scan_residual :
+  ?config:Cabol_backend.Backend_config.t ->
+  name:string ->
+  amounts:int list ->
+  threshold:int ->
+  reject_message:string ->
+  unit ->
+  (pluc_cost, string) result
+
+(** [pluc_cost_of_scan_residual] with an explicit optimization request for this call. *)
+val pluc_cost_of_scan_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   name:string ->
   amounts:int list ->

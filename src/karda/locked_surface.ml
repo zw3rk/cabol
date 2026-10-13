@@ -186,7 +186,7 @@ let inspect ?(dir = ".") (src : string) : (string * kind * string option) option
 (** The locked-surface route: lex, parse, check, lower.  Refusals raise the
     structured controlled error with the code, the located span, and the
     legacy rendering — the same diagnostic shape as every karda route. *)
-let compile ?(output_file : string option) ~(path : string) (src : string) :
+let compile_with ?requested_optimization ?(output_file : string option) ~(path : string) (src : string) :
     Compile.compile_outcome =
   ignore output_file;
   match Locked_lex.lex src with
@@ -202,7 +202,7 @@ let compile ?(output_file : string option) ~(path : string) (src : string) :
           let checked =
             Locked_program.check_program ~dir:(Filename.dirname path) prog
           in
-          let outcome = Locked_decode.build_policy ~path ~source:src checked in
+          let outcome = Locked_decode.build_policy_with ?requested_optimization ~path ~source:src checked in
           match outcome.Compile.artifacts with
           | None ->
               let backend_message =
@@ -216,3 +216,6 @@ let compile ?(output_file : string option) ~(path : string) (src : string) :
                    "the locked-surface backend produced no artifact"
                  else backend_message)
           | Some _ -> outcome
+let compile ?output_file ~path __p1 =
+  compile_with ?output_file ~path __p1
+

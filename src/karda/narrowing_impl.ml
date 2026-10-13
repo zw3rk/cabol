@@ -2242,7 +2242,7 @@ let split_structured (src : string) : located_split option =
 let _header_span (sp : split) : Structured_refuse.span =
   Structured_refuse.span_of_line ~line:sp.first_line ~text:""
 
-let compile_unwrapped ~path ?script_constr_span ?output_file
+let compile_unwrapped_with ?requested_optimization ~path ?script_constr_span ?output_file
     ~(line_indent : int -> int) ~(program : S.program) (sp : split) :
     Compile.compile_outcome =
   let fail_at (span : S.span) e =
@@ -2644,9 +2644,12 @@ let compile_unwrapped ~path ?script_constr_span ?output_file
       source_map_locs
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
-let compile_structured ~path ?script_constr_span ?output_file
+let compile_unwrapped ~path ?script_constr_span ?output_file ~line_indent ~program __p1 =
+  compile_unwrapped_with ~path ?script_constr_span ?output_file ~line_indent ~program __p1
+
+let compile_structured_with ?requested_optimization ~path ?script_constr_span ?output_file
     ~(line_indent : int -> int) (sp : split) :
     (Compile.compile_outcome, Structured_refuse.t) result =
   match S.parse sp.body with
@@ -2661,12 +2664,15 @@ let compile_structured ~path ?script_constr_span ?output_file
   | Ok program -> (
       try
         Ok
-          (compile_unwrapped ~path ?script_constr_span ?output_file
+          (compile_unwrapped_with ?requested_optimization ~path ?script_constr_span ?output_file
              ~line_indent ~program sp)
       with
       | Structured_refuse.Controlled e -> Error e)
 
 (** Located-only: attach Backend primary on BE-E011 using the raw plutus token. *)
+let compile_structured ~path ?script_constr_span ?output_file ~line_indent __p1 =
+  compile_structured_with ~path ?script_constr_span ?output_file ~line_indent __p1
+
 let enrich_be_e011 ~path ~(plutus_span : S.span option)
     (outcome : Compile.compile_outcome) : Compile.compile_outcome =
   match (outcome.artifacts, outcome.diagnostics, plutus_span) with
@@ -2695,15 +2701,18 @@ let enrich_be_e011 ~path ~(plutus_span : S.span option)
       }
   | _ -> outcome
 
-let compile ~path (sp : split) : Compile.compile_outcome =
-  match compile_structured ~path ~line_indent:(fun _ -> 0) sp with
+let compile_with ?requested_optimization ~path (sp : split) : Compile.compile_outcome =
+  match compile_structured_with ?requested_optimization ~path ~line_indent:(fun _ -> 0) sp with
   | Ok outcome -> outcome
   | Error e -> raise (Structured_refuse.Controlled e)
 
-let compile_from_located ~path ?output_file (ls : located_split) :
+let compile ~path __p1 =
+  compile_with ~path __p1
+
+let compile_from_located_with ?requested_optimization ~path ?output_file (ls : located_split) :
     Compile.compile_outcome =
   match
-    compile_structured ~path ?script_constr_span:ls.script_constr_span
+    compile_structured_with ?requested_optimization ~path ?script_constr_span:ls.script_constr_span
       ?output_file ~line_indent:ls.line_indent ls.split
   with
   | Ok outcome -> outcome
@@ -2712,6 +2721,9 @@ let compile_from_located ~path ?output_file (ls : located_split) :
 (** Path/type-check a program body in the environment of [sp], optionally
     extending the root environment with Constr field names so arm-local
     redeemer binders resolve. Returns a structural {!Typed.error} on refusal. *)
+let compile_from_located ~path ?output_file __p1 =
+  compile_from_located_with ~path ?output_file __p1
+
 let typecheck_program ?(redeemer_fields = []) (sp : split)
     (program : S.program) : (unit, Typed.error) result =
   try

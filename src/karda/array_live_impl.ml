@@ -805,7 +805,7 @@ let compile_fused ~path ~maximum ~require_message ~require_span fused :
                     "array-live fusion: expected at most one authority-once \
                      and one mint-exactly-one idiom in the require predicate")))
 
-let compile ?(output_file : string option) (plan : plan) =
+let compile_with ?requested_optimization ?(output_file : string option) (plan : plan) =
   let output_file =
     Option.value output_file ~default:(plan.path ^ ".uplc")
   in
@@ -852,7 +852,7 @@ let compile ?(output_file : string option) (plan : plan) =
                    emit_source_map = true;
                  }
                in
-               let outcome = Compile.compile_from_cps config input in
+               let outcome = Compile.compile_from_cps ?requested_optimization config input in
                (match outcome.artifacts with
                 | None ->
                     let message =
@@ -868,6 +868,9 @@ let compile ?(output_file : string option) (plan : plan) =
   | _ ->
       make_error "KARD-E2621" (I.span (I.root plan.array_plan))
         "array-live fusion requires a Require root"
+
+let compile ?output_file __p1 =
+  compile_with ?output_file __p1
 
 let array_plan (plan : plan) = plan.array_plan
 let checked_program (plan : plan) = plan.source_checked

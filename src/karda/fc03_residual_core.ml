@@ -485,7 +485,7 @@ let full_source_loc ~path span =
     col_start = span.S.start_pos.column - 1;
     col_end = span.S.end_pos.column - 1 }
 
-let compile_extracted ?config ~path ~guard_id:_ ?maximum ~signers ~source extracted =
+let compile_extracted_with ?requested_optimization ?config ~path ~guard_id:_ ?maximum ~signers ~source extracted =
   if
     match maximum with
     | Some maximum -> not (Z.fits_int maximum)
@@ -552,20 +552,26 @@ let compile_extracted ?config ~path ~guard_id:_ ?maximum ~signers ~source extrac
                   use_site_names = [];
                   output_file = path ^ ".uplc" } }
         in
-        Ok (Cabol_backend.Compile.compile_from_cps
+        Ok (Cabol_backend.Compile.compile_from_cps ?requested_optimization
               (residual_config config) input)
 
-let compile_source ?config ~path ~guard_id ?maximum ~signers source =
+let compile_extracted ?config ~path ~guard_id:__p1 ?maximum ~signers ~source __p2 =
+  compile_extracted_with ?config ~path ~guard_id:__p1 ?maximum ~signers ~source __p2
+
+let compile_source_with ?requested_optimization ?config ~path ~guard_id ?maximum ~signers source =
   match lower_source ~guard_id ?maximum source with
   | Error _ as e -> e
   | Ok extracted ->
-      compile_extracted ?config ~path ~guard_id ?maximum ~signers ~source extracted
+      compile_extracted_with ?requested_optimization ?config ~path ~guard_id ?maximum ~signers ~source extracted
 
-let compile_artifact ?config ~path ~guard_id ?maximum ~signers source =
+let compile_source ?config ~path ~guard_id ?maximum ~signers __p1 =
+  compile_source_with ?config ~path ~guard_id ?maximum ~signers __p1
+
+let compile_artifact_with ?requested_optimization ?config ~path ~guard_id ?maximum ~signers source =
   match lower_source ~guard_id ?maximum source with
   | Error _ as error -> error
   | Ok extracted ->
-      (match compile_extracted ?config ~path ~guard_id ?maximum ~signers ~source
+      (match compile_extracted_with ?requested_optimization ?config ~path ~guard_id ?maximum ~signers ~source
                extracted with
        | Error _ as error -> error
        | Ok outcome ->
@@ -574,3 +580,6 @@ let compile_artifact ?config ~path ~guard_id ?maximum ~signers source =
            | None ->
                error "KARD-E2417" (source_span extracted)
                  "FC03 residual compiler produced no compiler artifacts")
+let compile_artifact ?config ~path ~guard_id ?maximum ~signers __p1 =
+  compile_artifact_with ?config ~path ~guard_id ?maximum ~signers __p1
+

@@ -1813,7 +1813,7 @@ let build_program ~(path : string) ~(require_message : string)
     - no sidecar — the declared-unvalued AUDIT posture: the full curried
       form plus the backend's [BE-PARAM-AUDIT] warning that it is not
       deployable. Never a silent plain compile. *)
-let compile ?(params_sidecar : (string * string) option)
+let compile_with ?requested_optimization ?(params_sidecar : (string * string) option)
     ~(path : string) ~(source : string) (program : S.program) :
     (Compile.compile_outcome, T.error) result =
   let declared_params =
@@ -1855,7 +1855,7 @@ let compile ?(params_sidecar : (string * string) option)
         emit_source_map = true;
         script_params }
     in
-    let outcome = Compile.compile_from_cps config input in
+    let outcome = Compile.compile_from_cps ?requested_optimization config input in
     match outcome.artifacts with
     | None ->
         let backend_message =
@@ -1931,4 +1931,7 @@ let compile ?(params_sidecar : (string * string) option)
                         declared_params
                     in
                     finish ~script_params pred message require_span))
+
+let compile ?params_sidecar ~path ~source __p1 =
+  compile_with ?params_sidecar ~path ~source __p1
 

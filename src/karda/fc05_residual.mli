@@ -61,5 +61,14 @@ val compile :
   fixture ->
   (artifact, error) result
 
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  path:string ->
+  checked:checked_plan ->
+  fixture ->
+  (artifact, error) result
+
 val eval_residual : artifact ->
   (Cabol_backend.Eval_reference.t, error) result

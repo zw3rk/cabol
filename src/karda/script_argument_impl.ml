@@ -1100,12 +1100,12 @@ let loc_of_span path (span : S.span) : Cabol_common.Ast.loc =
     col_end = span.S.end_pos.S.column;
   }
 
-let rec compile_structured ~path ~(line_indent : int -> int) (sp : split) :
+let rec compile_structured_with ?requested_optimization ~path ~(line_indent : int -> int) (sp : split) :
     (Compile.compile_outcome, Structured_refuse.t) result =
-  try Ok (compile_body ~path ~line_indent sp) with
+  try Ok (compile_body_with ?requested_optimization ~path ~line_indent sp) with
   | Structured_refuse.Controlled e -> Error e
 
-and compile_body ~path ~line_indent (sp : split) : Compile.compile_outcome =
+and compile_body_with ?requested_optimization ~path ~line_indent (sp : split) : Compile.compile_outcome =
   let h = sp.header in
   let field_public_span (f : field) =
     token_span ~line:f.line ~column:f.column f.name
@@ -1148,10 +1148,10 @@ and compile_body ~path ~line_indent (sp : split) : Compile.compile_outcome =
   (match Typed.check_program ~schema program with
    | Error e -> refuse e
    | Ok _ -> ());
-  compile_after_checks ~path ~get ~field_public_span ~field_native_span sp
+  compile_after_checks_with ?requested_optimization ~path ~get ~field_public_span ~field_native_span sp
     program
 
-and compile_after_checks ~path ~get:_ ~field_public_span ~field_native_span
+and compile_after_checks_with ?requested_optimization ~path ~get:_ ~field_public_span ~field_native_span
     (sp : split) program =
   let h = sp.header in
   let fail_at (span : S.span) e =
@@ -1352,14 +1352,26 @@ and compile_after_checks ~path ~get:_ ~field_public_span ~field_native_span
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
-let compile ~path (sp : split) : Compile.compile_outcome =
-  match compile_structured ~path ~line_indent:(fun _ -> 0) sp with
+let compile_after_checks ~path ~get:__p1 ~field_public_span ~field_native_span __p2 __p3 =
+  compile_after_checks_with ~path ~get:__p1 ~field_public_span ~field_native_span __p2 __p3
+
+let compile_body ~path ~line_indent __p1 =
+  compile_body_with ~path ~line_indent __p1
+
+let compile_structured ~path ~line_indent __p1 =
+  compile_structured_with ~path ~line_indent __p1
+
+let compile_with ?requested_optimization ~path (sp : split) : Compile.compile_outcome =
+  match compile_structured_with ?requested_optimization ~path ~line_indent:(fun _ -> 0) sp with
   | Ok outcome -> outcome
   | Error e -> raise (Structured_refuse.Controlled e)
 
 (** Located-only: attach Backend primary on BE-E011 using the raw plutus token. *)
+let compile ~path __p1 =
+  compile_with ~path __p1
+
 let enrich_be_e011 ~path ~(plutus_span : S.span option)
     (outcome : Compile.compile_outcome) : Compile.compile_outcome =
   match (outcome.artifacts, outcome.diagnostics, plutus_span) with
@@ -1389,8 +1401,11 @@ let enrich_be_e011 ~path ~(plutus_span : S.span option)
   | _ -> outcome
 
 (** Located compile entry: uses same-scan indent map from [structured_split]. *)
-let compile_from_structured ~path (ss : structured_split) :
+let compile_from_structured_with ?requested_optimization ~path (ss : structured_split) :
     Compile.compile_outcome =
-  match compile_structured ~path ~line_indent:ss.line_indent ss.split with
+  match compile_structured_with ?requested_optimization ~path ~line_indent:ss.line_indent ss.split with
   | Ok outcome -> enrich_be_e011 ~path ~plutus_span:ss.plutus_span outcome
   | Error e -> raise (Structured_refuse.Controlled e)
+let compile_from_structured ~path __p1 =
+  compile_from_structured_with ~path __p1
+

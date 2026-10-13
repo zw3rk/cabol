@@ -83,3 +83,11 @@ val compile_plan :
   name:string ->
   plan ->
   Cabol_backend.Compile.compile_outcome
+
+(** [compile_plan] with an explicit optimization request for this call. *)
+val compile_plan_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  path:string ->
+  name:string ->
+  plan ->
+  Cabol_backend.Compile.compile_outcome

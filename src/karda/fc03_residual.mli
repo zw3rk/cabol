@@ -26,6 +26,17 @@ val compile_artifact :
   string ->
   (compiled_artifact, error) result
 
+(** [compile_artifact] with an explicit optimization request for this call. *)
+val compile_artifact_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  path:string ->
+  guard_id:string ->
+  ?maximum:Z.t ->
+  signers:string list ->
+  string ->
+  (compiled_artifact, error) result
+
 val backend_artifact : compiled_artifact -> Cabol_backend.Backend_artifacts.t
 val compiled_plan : compiled_artifact -> extracted
 
@@ -60,6 +71,17 @@ val lower_source :
     compilation policy, but this route always retains the Karda identity,
     fixture-residual stamp, and source-map emission. *)
 val compile_source :
+  ?config:Cabol_backend.Backend_config.t ->
+  path:string ->
+  guard_id:string ->
+  ?maximum:Z.t ->
+  signers:string list ->
+  string ->
+  (Cabol_backend.Compile.compile_outcome, error) result
+
+(** [compile_source] with an explicit optimization request for this call. *)
+val compile_source_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?config:Cabol_backend.Backend_config.t ->
   path:string ->
   guard_id:string ->

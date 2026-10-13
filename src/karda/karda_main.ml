@@ -593,7 +593,7 @@ let parse_public_compile_args (args : string list) :
 
 (** Exact installed family profile: compile, validate five artifacts, then
     publish them as one transaction. Failures exit 2 with empty stdout. *)
-let cmd_compile_public_profile (profile : public_compile_profile) =
+let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
@@ -613,7 +613,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
       else
       let outcome =
         without_compiler_chatter (fun () ->
-            Surface.compile_located_for_output ~path:profile.source
+            Surface.compile_located_for_output_with ?requested_optimization ~path:profile.source
               ~output_file:profile.pretty source)
       in
       if Diagnostic.has_error outcome.diagnostics then (
@@ -626,6 +626,8 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
               "karda: public compile produced no artifacts without Error diagnostics";
             2
         | Some artifacts -> (
+            Backend_config.warn_if_not_applied ~tool:"karda compile"
+              ~requested:requested_optimization outcome.artifacts;
             match
               ( artifacts.uplc_compact_text,
                 artifacts.source_map_v3 )
@@ -705,7 +707,7 @@ let parse_and_compile ~(path : string)
     [-o]). The residual's accept/reject outcome is decided on-chain by the
     fold; the host only reads row lovelace amounts. A parse error prints a
     located message and exits non-zero. *)
-let cmd_compile ?(requested_flagship : string option)
+let cmd_compile ?requested_optimization ?(requested_flagship : string option)
     ?(params_sidecar : (string * string) option)
     (path : string) (out_opt : string option)
     (map_output : string option)
@@ -735,8 +737,8 @@ let cmd_compile ?(requested_flagship : string option)
      other general source. Library [compile_auto ~fc05_specialization]
      stays probe-only on FC01/FC03. *)
   let compile_for_cli () =
-    Surface.compile_auto ~path ?fc01_specialization ?fc05_specialization
-      ?residual_mode ?params_sidecar src
+    Surface.compile_auto_with ?requested_optimization ~path ?fc01_specialization
+      ?fc05_specialization ?residual_mode ?params_sidecar src
   in
   (* RT-K2: a requested flagship that the source does not own is never
      silent. compile proceeds (GEN-8 contract: the overlay is probe-only),
@@ -775,6 +777,8 @@ let cmd_compile ?(requested_flagship : string option)
           print_diagnostics out.diagnostics;
           1
       | Some a ->
+          Backend_config.warn_if_not_applied ~tool:"karda compile"
+            ~requested:requested_optimization out.artifacts;
           let uplc_path =
             match out_opt with Some p -> Some p | None -> None
           in
@@ -1340,17 +1344,23 @@ let main () =
       0
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
-  | _ :: "compile" :: rest ->
-      Backend_config.run_with_optimization_flags ~tool:"karda compile"
-        ~error_exit:(if List.mem "--source" rest then 2 else 1)
-        rest
-      (fun rest ->
+  | _ :: "compile" :: rest -> (
+      match
+        Backend_config.parse_optimization_flags ~tool:"karda compile"
+          ~legacy_values:
+            [ "-o"; "--map-output"; "--mode"; "--params"; "--beneficiary";
+              "--custodian"; "--minimum"; "--deadline"; "--flagship" ]
+          rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
       if List.mem "--source" rest then (
         match parse_public_compile_args rest with
         | Error message ->
             prerr_endline message;
             2
-        | Ok profile -> cmd_compile_public_profile profile)
+        | Ok profile ->
+            cmd_compile_public_profile ?requested_optimization profile)
       else (
         let family_diagnostic = List.mem "--family-diagnostic" rest in
         let rest =
@@ -1378,9 +1388,9 @@ let main () =
             in
             (match params_sidecar with
              | None ->
-                 cmd_compile ?requested_flagship path out_opt map_output
-                   fc01_specialization fc05_specialization residual_mode
-                   ~family_diagnostic
+                 cmd_compile ?requested_optimization ?requested_flagship path
+                   out_opt map_output fc01_specialization fc05_specialization
+                   residual_mode ~family_diagnostic
              | Some sidecar_path ->
                  (match read_file sidecar_path with
                   | Error message ->
@@ -1389,8 +1399,9 @@ let main () =
                            sidecar_path message);
                       1
                   | Ok sidecar_text ->
-                      cmd_compile ?requested_flagship path out_opt map_output
-                        fc01_specialization fc05_specialization residual_mode
+                      cmd_compile ?requested_optimization ?requested_flagship
+                        path out_opt map_output fc01_specialization
+                        fc05_specialization residual_mode
                         ~params_sidecar:(sidecar_path, sidecar_text)
                         ~family_diagnostic))))
   | _ :: "check" :: "--family-diagnostic" :: path :: [] ->

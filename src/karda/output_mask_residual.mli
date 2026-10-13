@@ -74,6 +74,18 @@ val compile :
   reject_message:string ->
   (artifact, error) result
 
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  path:string ->
+  checked:checked_plan ->
+  target:Cabol_kernel.Types.Pub_key_hash.t ->
+  threshold:Z.t ->
+  fixture ->
+  reject_message:string ->
+  (artifact, error) result
+
 (** Evaluate the compiled fixture residual with the uncosted BE-009 evaluator. *)
 val eval_residual :
   artifact ->
