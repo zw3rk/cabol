@@ -31,10 +31,24 @@ let client_source =
    imported-interface CRCs again; public signatures and unit inventory stay
    unchanged, and consumers must rebuild against the new dependencies.
    Surface_bridge moves only with the
-   approved [of_string] removal — it must not export [parse_fc05_recovery]. *)
-let lower_cmi_digest = "512994b6c8e82bd3497c80cf4490b54a"
-let pascard_cmi_digest = "6848a6857ca7b90f65ff3ad0589a2a3a"
-let surface_bridge_cmi_digest = "ae1ec3645a5684a995b3b1b307c95872"
+   approved [of_string] removal — it must not export [parse_fc05_recovery].
+   EP-PASCARD M1 re-pin: eight new private Ep_* units join the wrapped
+   inventory and the decode helpers move from Value_predicates to
+   Ep_decode, so the wrapper CRC moves and Lower/Pascard/Surface_bridge
+   follow; public signatures and the installed unit inventory stay
+   unchanged.
+   EP-PASCARD M3 re-pin: one more private unit (Ep_routine) joins the
+   wrapped inventory; same story, no signature or inventory change.
+   EP-PASCARD M4 re-pin: two more private units (Ep_prim, Ep_schema)
+   join the wrapped inventory and the Ep_* CMIs change shape; same
+   story, no signature or inventory change. M4 s4-b2 extraction moves
+   the pin again (Ep_types joins; Ep_check shrinks below budget).
+   EP-PASCARD fix-up re-pin: Ep_units_text (generated unit text) joins the
+   wrapped inventory and Product_compile gains Parsed_locked; no public
+   signature or installed inventory change. *)
+let lower_cmi_digest = "909d0aa1b0f6eeecd7720c52918f5ecd"
+let pascard_cmi_digest = "64bd4e34bccd4286607d28cea592d625"
+let surface_bridge_cmi_digest = "1ee86a405ae89aa0aed19bd6d743b019"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
 let surface_bridge_unit = "Cabol_pascard__Surface_bridge"

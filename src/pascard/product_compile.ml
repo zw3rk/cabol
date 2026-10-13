@@ -185,6 +185,24 @@ let effective_purpose ?purpose (prog : Ast.program) :
          stay distinguishable from an omitted override). *)
       | Some override -> override)
 
+(* EP-PASCARD M2: the one old-route fix. A written purpose is enforced
+   on a ledger-targeted program: the gate prefix proves the stated
+   ScriptInfo shape, so the artifact checks it instead of ignoring its
+   argument. The [plutus …] line is part of the WO's state; teaching
+   scalars without it (and undeclared programs) keep prior behavior. *)
+let gate_written_purpose prog cps =
+  match (prog.Ast.purpose, prog.Ast.target) with
+  | Some declared, Some _ ->
+      Purpose_gate.gate_program
+        ~reject:
+          (Printf.sprintf
+             "pascard: the ScriptContext purpose does not match the \
+              declared %s gate"
+             (Cabol_kernel.Script_context.purpose_to_string declared))
+        ~purpose:(Purpose_gate.of_kernel_purpose declared)
+        cps
+  | Some _, None | None, _ -> cps
+
 let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
     ?(declared_params : string list = [])
     (plan : Lower.cardano_plan) : Compile.compile_outcome =
@@ -382,6 +400,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
       }
   | Ok (Lower.Cps cps) ->
       let purpose = effective_purpose ?purpose prog in
+      let cps = gate_written_purpose prog cps in
       let input = make_input ~purpose cps in
       let config =
         match prog.target with
@@ -477,6 +496,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
       }
   | Ok (Lower.Cps cps) ->
       let purpose = effective_purpose ?purpose prog in
+      let cps = gate_written_purpose prog cps in
       let input = make_input ~purpose cps in
       let config =
         match prog.target with
@@ -777,6 +797,34 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
      recovery-vault, or Menhir-after-canonical fallback. RT-P1: retired
      legacy-surface sources are refused up front with the named retirement
      diagnostic instead of a generic [PASC-P5-E010] from the v2 parser. *)
+  (* A route whose surface declares no script parameters: a sidecar
+     carrying any entry is an arity mismatch, refused before compiling;
+     an explicitly empty sidecar changes nothing. *)
+  let with_no_declared_params ~surface (compile : unit -> Compile.compile_outcome)
+      : Compile.compile_outcome =
+    match params_sidecar with
+    | None -> compile ()
+    | Some (path, text) -> (
+        match Apply_params.parse_sidecar ~path ~text with
+        | Error diags -> { artifacts = None; diagnostics = diags }
+        | Ok sidecar ->
+            if sidecar.Apply_params.sc_entries <> [] then
+              {
+                artifacts = None;
+                diagnostics =
+                  [
+                    Diagnostic.error ~code:"BE-PARAM-ARITY"
+                      ~message:
+                        (Printf.sprintf
+                           "the sidecar supplies %d script parameter(s), \
+                            but this program declares none (%s)"
+                           (List.length sidecar.Apply_params.sc_entries)
+                           surface)
+                      ~origin:Diagnostic.Backend ~language_id ();
+                  ];
+              }
+            else compile ())
+  in
   if looks_like_legacy_surface src then
     {
       artifacts = None;
@@ -786,45 +834,34 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
     match select_current_route ~filename src with
   | Error hit -> nongoal_outcome hit
   | Ok Route_script_record -> (
-      match Parse_checked.menhir_of_string_detailed ~filename src with
-      | Ok d ->
-          compile_parsed_source ?config ?purpose ~filename ?output_file
-            ?params_sidecar ~detailed:d src
-            (Parse_checked.program_of_detailed d)
-      | Error err ->
-          {
-            artifacts = None;
-            diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
-          })
-  | Ok Route_canonical_current -> (
-      (* The canonical v2 route declares no script parameters (no params
-         line on that surface): a sidecar carrying any entry is an arity
-         mismatch, refused before compiling; an explicitly empty sidecar
-         changes nothing. *)
-      match params_sidecar with
-      | None -> Canonical_v2.compile_source ?config ?purpose ~filename ?output_file src
-      | Some (path, text) -> (
-          match Apply_params.parse_sidecar ~path ~text with
-          | Error diags -> { artifacts = None; diagnostics = diags }
-          | Ok sidecar ->
-              if sidecar.Apply_params.sc_entries <> [] then
-                {
-                  artifacts = None;
-                  diagnostics =
-                    [
-                      Diagnostic.error ~code:"BE-PARAM-ARITY"
-                        ~message:
-                          (Printf.sprintf
-                             "the sidecar supplies %d script parameter(s), \
-                              but this program declares none (the canonical \
-                              v2 surface has no params line)"
-                             (List.length sidecar.Apply_params.sc_entries))
-                        ~origin:Diagnostic.Backend ~language_id ();
-                    ];
-                }
-              else
-                Canonical_v2.compile_source ?config ?purpose ~filename
-                  ?output_file src))
+      (* EP-PASCARD M1: the locked surface (uses + typed params + entry
+         casts) compiles with the new Ep compiler; every other
+         script-record source keeps the Menhir owner. The Ep compiler
+         binds no script parameters yet, so it takes the no-parameter
+         sidecar law. *)
+      if Ep_compile.is_locked_surface src then
+        with_no_declared_params
+          ~surface:"the locked-surface compiler binds no script parameters yet"
+          (fun () ->
+            Ep_compile.compile_source ?config ?purpose ~filename ?output_file
+              src)
+      else
+        match Parse_checked.menhir_of_string_detailed ~filename src with
+        | Ok d ->
+            compile_parsed_source ?config ?purpose ~filename ?output_file
+              ?params_sidecar ~detailed:d src
+              (Parse_checked.program_of_detailed d)
+        | Error err ->
+            {
+              artifacts = None;
+              diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
+            })
+  | Ok Route_canonical_current ->
+      with_no_declared_params
+        ~surface:"the canonical v2 surface has no params line"
+        (fun () ->
+          Canonical_v2.compile_source ?config ?purpose ~filename ?output_file
+            src)
 
 let compile_source ?config ?purpose ?params_sidecar (src : string) =
   compile_source_v2 ?config ?purpose ?params_sidecar src
@@ -903,9 +940,13 @@ let script_argument_lowering_check ~filename (src : string) (prog : Ast.program)
 
 (** Script-record owner's check: Menhir [Parse_diag] + Typing + lowering.
     Reached only on the [Route_script_record] leg of [select_current_route],
-    so no second token-fold selection here. *)
+    so no second token-fold selection here. EP-PASCARD M1: the locked
+    surface checks with the new Ep compiler instead. *)
 let menhir_check_source ~filename src =
-  match Parse_checked.menhir_of_string_detailed ~filename src with
+  if Ep_compile.is_locked_surface src then
+    Ep_compile.check_source ~filename src
+  else
+    match Parse_checked.menhir_of_string_detailed ~filename src with
   | Error err -> [ Parse_checked.diagnostic_of_parse_error err ]
   | Ok d -> (
       let typing = Parse_checked.validate_detailed ~filename d in
@@ -934,6 +975,8 @@ type parsed_current =
         (** Menhir script-argument program (no typing/lowering ran). *)
   | Parsed_canonical_current of Canonical_v2.parsed
         (** Canonical current v2 program (surface + typed). *)
+  | Parsed_locked of Ep_syntax.program
+        (** Locked-surface program ([Ep_parse], syntax only). *)
 
 (** Parse [src] syntax-only under the same [select_current_route] owner as
     [check_source] / [compile_source_v2]. The selected owner's parse result
@@ -946,6 +989,12 @@ let parse_source ?(filename = "<input>") (src : string) :
   else
     match select_current_route ~filename src with
     | Error hit -> Error (nongoal_outcome hit).diagnostics
+    | Ok Route_script_record when Ep_compile.is_locked_surface src ->
+        (* Same dispatch as check/compile: locked sources parse with
+           [Ep_parse], not the Menhir state machine. *)
+        Result.map
+          (fun p -> Parsed_locked p)
+          (Ep_compile.parse_source ~filename src)
     | Ok Route_script_record -> (
         match Parse_checked.menhir_of_string_detailed ~filename src with
         | Ok d ->

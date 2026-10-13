@@ -19,8 +19,8 @@
    concrete script contexts — datum beneficiary signer present and validity
    at/after the datum deadline accepts; a wrong signer and an early
    validity lower bound reject fail-closed. The exact fixture (record
-   imported through [uses], no in-file layout) parses but stays fail-closed
-   at compile: the refusal names the missing positional index.
+   imported through [uses]) compiles on the EP locked compiler with
+   checked casts (M1); its verdicts are covered in test_ep_locked_m1.
 
    Located diagnostics (exact line:col): a non-uses IDENT-led header, a
    locked params line whose type is not a ScriptContext, a require whose
@@ -35,11 +35,6 @@ module Diag = Cabol_backend.Diagnostic
 module Fx = Cabol_kernel.Sc_fixture
 module Eval = Cabol_backend.Eval_reference
 module U = Cabol_uplc.Uplc_ast
-
-let contains ~sub text =
-  let n = String.length sub and m = String.length text in
-  let rec go i = i + n > m || (String.sub text i n = sub || go (i + 1)) in
-  n = 0 || go 0
 
 (* ------------------------------------------------------------------ *)
 (* Harness                                                             *)
@@ -317,6 +312,75 @@ let test_locked_fixture_parses _test_ctxt =
      in
      String.equal expected stdout)
 
+(* P-2: [parse] agrees with [check] on the locked surface. *)
+let p2_timelock = {|program TimeLock;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1790000000));
+  accept
+end.
+|}
+
+let p2_procedure = {|program FamilyVestingClaim;
+uses PlutusV3, VestingDatumV1;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatumV1.VestingDatum;
+
+procedure Policy;
+begin
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+end;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatumV1.VestingDatum;
+
+  Policy;
+  accept
+end.
+|}
+
+let p2_gate = {|program Gate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  S: PlutusV3.MintingScript;
+begin
+  S :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  if StartsAtOrAfter(ctx.TxInfo.Validity, 1790000000) then accept else reject
+end.
+|}
+
+let test_parse_agrees_with_check _test_ctxt =
+  ignore (assert_parses_exit_0 ~label:"P-2 timelock" p2_timelock);
+  ignore (assert_parses_exit_0 ~label:"P-2 procedure" p2_procedure);
+  ignore (assert_parses_exit_0 ~label:"P-2 gate" p2_gate)
+
+let test_parse_locked_syntax_error_located _test_ctxt =
+  with_temp_source ~prefix:"qr_locked_bad"
+    "program T;\nuses PlutusV3;\nplutus v3\nparams ctx: PlutusV3.ScriptContext;\nbegin\n  accept\nend.\n"
+    (fun path ->
+      let status, _stdout, stderr = cli_parse path in
+      assert_equal ~msg:"locked syntax error: exit" 1 status;
+      assert_bool
+        ("PASC-EP-E002 expected: " ^ String.escaped stderr)
+        (let sub = "PASC-EP-E002" in
+         let n = String.length sub and m = String.length stderr in
+         let rec go i = i + n <= m && (String.sub stderr i n = sub || go (i + 1)) in
+         go 0))
+
 let test_locked_header_shell _test_ctxt =
   ignore (assert_parses_exit_0 ~label:"locked header shell" locked_header_shell)
 
@@ -359,25 +423,22 @@ let test_locked_program_value_semantics _test_ctxt =
   in
   eval_reject artifact "locked reject (validity before deadline)" early_ctx
 
-let test_exact_fixture_is_fail_closed_at_compile _test_ctxt =
+(* EP-PASCARD M1: the exact fixture now compiles on the new locked
+   compiler — [uses VestingDatumV1] resolves to the embedded unit and
+   the casts are checked. (WO-EP-PASCARD M1 changes the refusal pinned
+   here on purpose.) Verdicts are covered in test_ep_locked_m1. *)
+let test_exact_fixture_compiles _test_ctxt =
   assert_bool "locked fixture exists" (Sys.file_exists locked_fixture_path);
   let src = read_text locked_fixture_path in
   let out = Cabol_pascard.Pascard.compile_source src in
-  match out.Cabol_backend.Compile.artifacts with
-  | Some _ ->
+  (match out.Cabol_backend.Compile.artifacts with
+  | Some _ -> ()
+  | None ->
       assert_failure
-        "the exact locked fixture must not compile: its datum record is \
-         module-imported (no positional index)"
-  | None -> (
-      match errors_of out with
-      | d :: _ ->
-          assert_equal ~msg:"fixture refusal: code" "PC-LOWER" d.Diag.code;
-          assert_bool
-            ("fixture refusal: message should name the fail-closed read: "
-            ^ d.Diag.message)
-            (contains ~sub:"fail-closed" d.Diag.message
-            && contains ~sub:"VestingDatum.beneficiary" d.Diag.message)
-      | [] -> assert_failure "fixture refusal: expected a PC-LOWER error")
+        ("the exact locked fixture must compile: "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics)));
+  assert_equal ~msg:"fixture compile: no errors" [] (errors_of out)
 
 let test_spot_unknown_header _test_ctxt =
   (* 'frobnicate' starts line 2 at column 1. *)
@@ -397,8 +458,10 @@ let test_spot_bad_context_operand _test_ctxt =
 
 let test_spot_as_type_mismatch _test_ctxt =
   (* the assignment target starts line 8 at column 3 ('  SpendScript'). *)
+  (* P-4: a single cast naming no purpose now routes to the locked
+     compiler; same location, code PASC-EP-E006 (was PASC-E2321). *)
   assert_located_error ~label:"as-type mismatch" ~line:8 ~col:3
-    ~code:"PASC-E2321" spot_as_type_mismatch
+    ~code:"PASC-EP-E006" spot_as_type_mismatch
 
 let test_route_register_regression _test_ctxt =
   List.iter
@@ -434,13 +497,16 @@ let () =
   run_test_tt_main
     ("qr-locked-route" >::: [
          "locked fixture parses exit 0" >:: test_locked_fixture_parses;
+         "P-2: parse agrees with check on locked sources"
+         >:: test_parse_agrees_with_check;
+         "P-2: locked syntax error is a located PASC-EP-E002"
+         >:: test_parse_locked_syntax_error_located;
          "locked header trio parses" >:: test_locked_header_shell;
          "typed var section + downcast assignments parse"
          >:: test_locked_vars_and_assignments;
          "locked program value semantics (compile + evaluate)"
          >:: test_locked_program_value_semantics;
-         "exact fixture is fail-closed at compile" >::
-         test_exact_fixture_is_fail_closed_at_compile;
+         "exact fixture compiles" >:: test_exact_fixture_compiles;
          "spot: unknown IDENT header located" >:: test_spot_unknown_header;
          "spot: params type not ScriptContext located"
          >:: test_spot_params_not_scriptcontext;
