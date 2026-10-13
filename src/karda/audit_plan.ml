@@ -80,6 +80,7 @@ let string_of_z = Z.to_string
 let string_of_side = function
   | T.View_outputs -> "outputs"
   | T.View_inputs -> "inputs"
+  | T.View_reference_inputs -> "reference_inputs"
 
 let string_of_datum_field_type = function
   | T.Datum_field_int -> "int"
@@ -220,6 +221,9 @@ let rec operation_text operation =
              (identity_text cs) (Bytes.to_string tn)
        | T.View_asset_anywhere (cs, tn) ->
            Printf.sprintf "view:asset:%s:%s" (identity_text cs)
+             (Bytes.to_string tn)
+       | T.View_reference_asset (cs, tn) ->
+           Printf.sprintf "view:reference_asset:%s:%s" (identity_text cs)
              (Bytes.to_string tn)
        | T.View_mint_asset (cs, tn) ->
            Printf.sprintf "view:mint_asset:%s:%s" (identity_text cs)

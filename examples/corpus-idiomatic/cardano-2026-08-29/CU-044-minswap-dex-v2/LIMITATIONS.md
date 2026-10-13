@@ -86,3 +86,61 @@ Lane uncertainties for the reviewer: License GPL-3.0-only recorded exactly as th
 - Locked forms are not verifiable on today's check route: accepted-pending-route per A6; this lane ran no builds, parsers, or compilers per the work order (controller owns the route check); the only check executed was shasum -a 256 of the source, which matched the pinned hash
 
 Lane uncertainties for the reviewer: License is a W7 user-ruling promotion: corpus row CC-0044 has no license column; pinned LICENSE.md is GPL v3 (29 June 2007) while aiken.toml:3 declares Apache-2.0 — token recorded exactly as the work order pins it (GPL-3.0-only), inconsistency disclosed. Corpus row records repo-level purpose 'Spending + minting'; the header records the pinned file's own purposes (spending+withdrawal). The purpose-constructor sweep (143 artifacts; 199 code-position spending_script; zero code-position non-spending) was run this session; its 199 equals CU-043's earlier count coincidentally. Checks not run: any parser/compiler route (forbidden by the work order — the controller verifies A6 accepted-pending-route); senior review pending (reviewer: queued; no self-acceptance).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #2: - settings NFT gate (pool_validation.ak:48-52) dropped - no reference-input value probe; forged settings UTxO at the authen address authenticates (fail-open)
+- pascard #3: - UpdatePoolParameters leg (:39-93): all conjuncts inexpressible — GlobalSetting reference-input read and per-action authorizer derivation (PAS-15(6)/(8); runtime-derived authorizer unbindable by SignedBy, PAS-08), authorize_pool_license three-way disjunction (PAS-15(3)), has_only_pool_and_author input scan (PAS-15(6)), zero-mint check (PAS-11/PAS-15(12)), validate_update_pool_parameters output/datum re-validation (PAS-15(6)/(3)) — bare accept, fail-open
+- adabasic #3: - UpdatePoolParameters leg: GlobalSetting reference-input read, action->authorizer selection, authorize_pool_license, has_only_pool_and_author, zero-mint, and validate_update_pool_parameters datum/value pins all inexpressible - fail-closed REJECT
+- adabasic #6: - signer arm of authorize_pool_license also fail-closed: every authorizer identity comes from a GlobalSetting reference input, never the datum, so Ctx.Signers has no expressible operand (ABA-15)
+- karda #4: - Update/Withdraw legs need unsanctioned input/reference-input/output traversal, find-input-by-ref, payment-credential projections, output-datum compares, and the mint view (pool_validator.ak:49-56, 84, 128; KRD-15(5)-(6)).
+- cardalog #4: - transaction.find_input by output reference (source :49, :104): positional/reference input lookup has no Horn spelling (CU-083 gap-5)
+- cardalog #5: - Global-setting resolution (pool_validation.ak:19-56): reference inputs, input-credential inspection, quantity_of value read and inline-datum decode are all unattested (CU-165 gap-1/2; value algebra; output-datum gap)
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

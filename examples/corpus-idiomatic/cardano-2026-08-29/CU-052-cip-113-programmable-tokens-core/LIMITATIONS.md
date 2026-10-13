@@ -100,3 +100,58 @@ Lane uncertainties for the reviewer: Aiken constructor tag order for MintingRegi
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture; KRD-22 DON'T). Blocking form (unchanged): the whole-body MINTING endpoint (the source's only live arm, redeemer MintingRegistryProof): the purpose-combinator family is spending XOR rewarding (KRD-23; KRD-15(2) keeps minting recorded), and a spendingValidator registration would swap the source's declared purpose and fabricate a required-Just datum the source does not carry (KRD-03). Unblocks at R3 purposes (a minting combinator). R4-P2 parameterization finding: the four source validator parameters are identity-valued — registry_node_cs (CurrencySymbol), minting_logic_cred (credential), params_policy (PolicyId) — identity literals are unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged), so the KRD-29 channel cannot carry them; the expressible transferScopeCovers kernel takes them as lambda binders (recorded deviation), not declared script parameters.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- pascard #4: - RefInput proof leg dropped: reference_inputs lookup and the delegate-or-local-custody or-structure (PAS-15(8)/(11)) unspellable.
+- adabasic #5: - RefInput arm (:107-125) gapped: reference-input access plus the delegate-covers-OR-custody disjunction.
+- karda #7: - delegate_covers_own_registry_node with find_transfer_redeemer/find_tp_redeemer/third_party_covers_own_registry_node (lines 222-329) not expressed — needs the reference-inputs view, ScriptPurpose construction/matching, redeemer-map lookup, and raw constructor-field access.
+- cardalog #8: - Delegate cover (source lines 222-265): reference-input scan for the params NFT 'ProtocolParams' coordination UTxO (params.ak:9), unconstr_fields datum decode of fields 2/3, tx.redeemers lookup by Withdraw credential (find_transfer_redeemer/find_tp_redeemer, source lines 288-329), transfer_scope_covers TokenExists{node_idx == index} (source lines 343-350), third_party registry_node_idx == index (source lines 273-283) — no attested relations — capability gap.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

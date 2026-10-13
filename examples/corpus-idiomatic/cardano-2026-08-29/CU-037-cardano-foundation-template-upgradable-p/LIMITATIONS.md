@@ -81,3 +81,58 @@ Lane uncertainties for the reviewer: Posture judgment: I render UPDATE's owner-s
 
 Lane uncertainties for the reviewer: 1) Header `purpose: spending/minting` states the source's dual purpose (the ask's own example format; CU-005 cabol precedent); W1 pascard siblings CU-001/CU-025 used the single rendered value `spending` — controller may normalize. 2) SPEND fail-closed via the 56-zero `SignedBy` const: CU-019 used the identical spelling as an instantiation placeholder, and no accepted artifact has used it as a deliberate branch closure; reviewer may prefer a documented fail-open bare accept (CU-005 WITHDRAW precedent, pre-PAS-19) — PAS-19(b) applied as written. 3) Shell-2 assembly combining const + record + enum + case has each part individually accepted (CU-019/CU-029/CU-005) but no single accepted artifact combines all four; parse unverified per lane law L-4 (controller verifies). 4) Field spellings `script_pointer`/`script_owner` keep source snake_case per accepted CU-005 precedent (`highest_bidder`) against PAS-14's single-word examples.
 
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- adabasic #4: - SPEND leg fails closed: the non-state-UTxO token check, the reference-input datum read, and the withdrawal-from-pointed-script delegation have no locked construct (ABA-20).
+- adabasic #7: - The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact accepts nothing.
+- cardalog #8: - SPEND leg fail-closed (CLG-17(b)): every guard inexpressible (non-state test proxy.ak:186-187; reference-input pointer decode proxy.ak:242-263; withdrawals membership proxy.ak:265-273) - spend_tag(0) kept, no clause selects it; source conditionally accepts; net relation per CLG-17 stated in the artifact header: neither weaker nor stronger overall (wider on UPDATE, narrower on SPEND and both mint legs).
+- pascard #13: - Withdrawal-based delegation — the contract's core mechanism — is wholly unmapped: the locked surface has no withdrawals or reference-input context member (capability gap beyond PAS-15(8)); recorded, never silenced.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

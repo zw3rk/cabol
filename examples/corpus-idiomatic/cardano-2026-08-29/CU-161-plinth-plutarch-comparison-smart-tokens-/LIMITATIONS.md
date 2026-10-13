@@ -164,3 +164,61 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #2: - findReferenceInputByCS params locator (650-667) unrendered — first-non-Ada-CS read from a Value map has no construct; params datum fields directoryNodeCS/progLogicCred unavailable; VALUE SPACES relocation rejected as a trust-model change (disclosed)
+- pascard #4: - TransferAct legs unrenderable: rewarding-ScriptInfo check (:1125; gap 13/PAS-05); withdrawal scans and cached-transfer-script equality-or-invocation (:1090, :720-735; no withdrawals accessor; gaps 6/7/11); reference-input params resolution and decode (:650-667, :1082-1085; gaps 6/8); non-Ada input aggregation with pubkey-signature/script-invoked staking witnesses (:487-532, :513-523; gaps 10/11/12); mint-proof exact-key/covering discipline with missing/extra-proof errors (:750-811); per-asset output containment (:562-644; gap 12).
+- adabasic #3: - All policy legs inexpressible: withdrawals, mint, inputs, outputs, reference inputs, redeemers-map, and script-info projections are unexposed (ABA-08); only Ctx.Signers/Ctx.ValidityStart exist.
+- adabasic #8: - In-file type declarations and raw-Data unpacking gaps (ABA-07, ABA-20): PDirectorySetNode and ProgrammableLogicGlobalParams decodes from reference-input inline datums unspellable.
+- karda #2: - CONTEXT-VIEWS: withdrawals, mint, referenceInputs, outputs and the redeemers map have no sanctioned TxInfo view (KRD-15(5),(6)); every leg consuming them is recorded, not rendered.
+- cardalog #4: - reference-input relation unattested — protocol-params and directory-node reads (findReferenceInputByCS :650-667; :1080, :1135) unrendered
+- cardalog #5: - positional drop/head indexing over inputs/outputs/reference inputs (dropFast :88-97; :691-692, :771, :1134-1135) has no Horn spelling
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

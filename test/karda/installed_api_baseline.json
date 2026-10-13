@@ -63,7 +63,7 @@
     "semantic_specialization.mli": "99dc30d9b1370033a9227c81e6c4ee9b",
     "surface.mli": "25e95bf90774eb975accefd6db9cd97c",
     "syntax.mli": "5be1d7a92aea0a0bbbf95890d77a3f7b",
-    "typed.mli": "a4ac1cdd17c75935d85a6d176b7c226f",
+    "typed.mli": "e4789d12f8807742dd42759396dbe118",
     "value_view.mli": "160a9fd41de8786347a88cce8d57cd77"
   },
   "surface": {

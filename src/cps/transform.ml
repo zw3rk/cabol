@@ -2916,6 +2916,48 @@ and count_tx_inputs_at_script ctx call =
         "count-tx-inputs-at-script requires (script-hash) and a \
          RETURNING variable")
 
+(** [count-tx-reference-inputs] — R4RI (2026-10-13): folds over
+    [txInfo.reference_inputs] (field 1) counting EVERY entry —
+    reference inputs are read, not spent, so no credential filter
+    applies. RETURNING var binds the integer count; a declared
+    [FIELD-INDEX REFERENCE-INPUTS OCCURS n] LINKAGE bound makes the
+    scan bounded (the count cannot exceed the declared bound); without
+    a declaration the walk is the complete fix-point traversal (no
+    numeric cap). Pairs with [count-tx-reference-inputs-at-script] for
+    the presence-before-amount convention and with
+    [sum-reference-input-value-of-asset] (the fold half of the class)
+    and [read-reference-input-datum-field-*] (the read half). *)
+and count_tx_reference_inputs ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result,
+        Transform_v3_helpers.count_reference_inputs_lookup ctx,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-reference-inputs takes no USING params and requires \
+         a RETURNING variable"
+
+(** [count-tx-reference-inputs-at-script script-hash] — R4RI
+    (2026-10-13): counts the reference inputs whose resolved output's
+    payment credential is a [ScriptCredential] (Constr 1) whose hash
+    equals [script-hash]. Pubkey-credentialed reference inputs never
+    match (typed credential equality). Same walker template and
+    declared-bound discipline as [count-tx-inputs-at-script], over
+    field 1. *)
+and count_tx_reference_inputs_at_script ctx call =
+  match call.using_params, call.returning with
+  | [hash_op], Some result ->
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.count_reference_inputs_at_script_lookup ctx
+          ~hash_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-reference-inputs-at-script requires (script-hash) \
+         and a RETURNING variable"
+
 (** [read-input-datum-field-int script-hash field-index] —
     finds the first spending input at [script-hash], asserts
     its resolved.datum is an inline OutputDatum, and returns
@@ -4375,6 +4417,15 @@ and transform_call_stmt ctx call =
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
+    (* R4RI reference-input census (2026-10-13): the presence/count
+       half of the reference-input class (goal SS0.4). Reference
+       inputs are read, never spent; the at-script probe filters by
+       the resolved output's Script credential. Both honor a declared
+       FIELD-INDEX REFERENCE-INPUTS OCCURS bound (bounded scan), else
+       walk the complete list. *)
+    ("count-tx-reference-inputs",   count_tx_reference_inputs);
+    ("count-tx-reference-inputs-at-script",
+     count_tx_reference_inputs_at_script);
     (* I-C gap-closure own-script identity (WO-I-C): the running
        validator's own credential/hash from the transaction context,
        credential equality, and own-script-keyed output probes. *)
