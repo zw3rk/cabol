@@ -1551,3 +1551,78 @@ DON'T counter-example:
                                     % clauseless (CLG-19.3) instead.
 ```
 
+---
+
+residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; CLG-29 as drafted (final id equals the draft id).
+
+### CLG-29 — The per-policy mint census: `mint_policy_asset_count/2`.
+
+The CLG-26 minting family gains the per-policy census at the checked
+level: `pred mint_policy_asset_count(currency_symbol::in, integer::out)
+is semidet.` — for a GROUND policy key, the number of distinct token
+names the transaction's mint map carries under it (a burn entry counts;
+a policy absent from the mint map has NO row — the clause fails closed,
+never a default 0 row; an absent mint fixture materializes zero rows).
+The In-keyed policy column follows the `tx_mint_asset` law (CLG-26:
+call only with a bound key — `CLOG-E2301` otherwise); the count is
+computed from the shared mint fixture (the same rows `tx_mint/3`
+enumerates), deduplicated on the canonicalized decoded atoms — a
+repeated hex spelling is one asset, never an inflated count. Reserved
+definition (defining it in source is `CLOG-E2980..E2984`/`-E2985`);
+status: checked and reference-executed, accepted-pending-route (A6),
+the family's standing status.
+
+```prolog
+pred mint_policy_asset_count(currency_symbol::in, integer::out) is semidet.
+pred one_name() is semidet.
+one_name :- mint_policy_asset_count("3c3c…(56 hex)", 1).
+```
+
+DON'T: call with an unbound In key (CLOG-E2301), or expect a 0 row for
+an absent policy (the absence IS the failure).
+
+---
+
+residual-closure R4 census lane R4PI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CLG-29 (as drafted) → CLG-30. Posture entry: it records the positional-I/O posture and sanctions nothing new.
+
+### CLG-30 — Positional I/O posture: no positional Horn spelling.
+
+DO:
+state positional source logic as fail-closed clause absence (CLG-17)
+naming the positional form in the recorded gap; the locked relation
+families expose no `nth0/3`, no `safe_list_at`, no indexed context
+access (CLG-15). DON'T: introduce a positional relation
+(`transaction_input_at/3` is unattested) or decode a redeemer-carried
+index against a list — tag facts record the constructor, never the
+position.
+
+---
+
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered CLG-29 (as drafted) → CLG-31. Amends CLG-15 (the old entry is not edited).
+
+### CLG-31 — amendment to CLG-15 (the byte-op class, named).
+
+**CLG-15 amendment (gap census entry):** the byte-operation class —
+bytearray.concat, byte slicing/take/drop, byte length/index, big-endian
+decode, byte ordering as a builtin relation — is recorded under CLG-15's
+record-never-invent law; byte equality rides the bytewise decoded-payload
+joins (landed). The R4BS census record
+(lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json) names the unblocking condition per
+row: a register decision adding byte builtins to the relation surface.
+
+DO (record the byte leg as a gap; the locked fixture plus a gap comment
+checks green: `cardalog check clg_do.clog` prints the locked manifest JSON,
+exit 0):
+
+```
+) :-
+    % GAP (CLG-31): the beneficiary key-length check is not spelled; byte length has no locked relation.
+    tx_signer(TxInfo, Beneficiary),
+```
+
+DON'T: invent a byte relation. `bytes_length(Beneficiary, 28),` as a body
+goal refuses: `cardalog check clg_dont.clog` prints `cardalog check:
+CLOG-E3008: clg_dont.clog:19:5-19:34: unknown relation `bytes_length/2`: not
+an imported `cardano_plutus_v3` relation, not declared with `:- predicate/1`,
+not a declared deployment fact (`:- param/1`), and not defined by a clause in
+this module`, exit 1.
