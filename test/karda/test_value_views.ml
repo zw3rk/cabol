@@ -273,6 +273,13 @@ let ref_asset_source bound =
     "purpose: spending\nreflocked: tx[`reference_inputs;`asset_at(\"%s\";\"%s\";\"%s\")]\nrequire[\"referenced token missing\"] reflocked >= %d\n"
     pkh_a cs tn bound
 
+(* R4RI: the party-less fold — the token's referenced quantity wherever
+   it rides among the reference inputs (the royalty-token census idiom). *)
+let ref_asset_anywhere_source bound =
+  Printf.sprintf
+    "purpose: spending\nreferenced: tx[`reference_inputs;`asset(\"%s\";\"%s\")]\nrequire[\"token not referenced\"] referenced >= %d\n"
+    cs tn bound
+
 let composed_source bound_lov bound_mint =
   Printf.sprintf
     "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nminted: tx[`mint;`asset(\"%s\";\"%s\")]\nrequire[\"both legs\"] (paid >= %d) & (minted >= %d)\n"
@@ -486,6 +493,26 @@ let test_reference_inputs_views _ctx =
          teaching_txin ~index:0 ~address:pkh_a
            ~value:(value_map ~tokens:[ (cs, tn, 40) ] 10)
            ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  (* the party-less fold: the token counts wherever it rides among the
+     reference inputs (royalty-token census idiom), party-independent *)
+  let any_arts =
+    artifacts_of ~label:"-any-src"
+      (compile_auto ~path:"vk_refany.karda" (ref_asset_anywhere_source 2))
+  in
+  assert_accept ~label:(label ^ "-any-at-other-party") any_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~address:pkh_b ~lovelace:10 ~tokens:[ (cs, tn, 2) ]
+           ~index:0 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  assert_reject ~label:(label ^ "-any-short") any_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~address:pkh_b ~lovelace:10 ~tokens:[ (cs, tn, 1) ]
+           ~index:0 ();
        ]
        ~outputs:[ txout pkh_b (value_map 5) ] ())
 

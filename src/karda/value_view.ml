@@ -607,25 +607,31 @@ let count_at_party_step ~is_input ~(party : party_match) ~(head : C.var)
     C.TLetCont (k_add, [ new_acc ], recurse,
       C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar delta ], k_add)))
 
-(** Sum one asset across every output, no address filter. *)
-let anywhere_asset_step ~(policy_ref : C.term) ~(name_ref : C.term)
-    ~(head : C.var) ~(acc : C.var) ~(self : C.var) ~(lst : C.var) : C.term =
-  let out_flds = H.fresh_var "vv_any_oflds" in
+(** Sum one asset across every output, no address filter. [~is_input]
+    (R4RI) unwraps TxInInfo rows first — the reference-inputs side
+    carries TxInInfo rows whose field 1 is the resolved TxOut, while
+    the outputs side carries TxOut rows directly. *)
+let anywhere_asset_step ~(is_input : bool) ~(policy_ref : C.term)
+    ~(name_ref : C.term) ~(head : C.var) ~(acc : C.var) ~(self : C.var)
+    ~(lst : C.var) : C.term =
   let value_d = H.fresh_var "vv_any_value" in
   let outer_pairs = H.fresh_var "vv_any_outer" in
   let amt = H.fresh_var "vv_any_amt" in
   let new_acc = H.fresh_var "vv_any_acc1" in
   let k_add = H.fresh_cont "vv_any_k_add" in
   let recurse = walk_tail ~self ~lst ~new_acc in
-  H.unpack_constr_fields head out_flds
-    (H.access_field_at out_flds P.TxOut.value value_d
-       (H.bind_primop C.PUnMapData [ C.TVar value_d ] outer_pairs
-          (C.TLet
-             ( amt,
-               H.value_of_asset_lookup ~policy_data_term:policy_ref
-                 ~name_data_term:name_ref (C.TVar outer_pairs),
-               C.TLetCont (k_add, [ new_acc ], recurse,
-                 C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar amt ], k_add)) ))))
+  let read_value out_flds =
+    H.access_field_at out_flds P.TxOut.value value_d
+      (H.bind_primop C.PUnMapData [ C.TVar value_d ] outer_pairs
+         (C.TLet
+            ( amt,
+              H.value_of_asset_lookup ~policy_data_term:policy_ref
+                ~name_data_term:name_ref (C.TVar outer_pairs),
+              C.TLetCont (k_add, [ new_acc ], recurse,
+                C.TPrimApp (C.PAdd, [ C.TVar acc; C.TVar amt ], k_add)) )))
+  in
+  txout_flds_of_head ~prefix:"vv_any" ~is_input ~head
+    ~continue:read_value
 
 (** Fold TxInfo list field [field_idx] with a fix walker from accumulator
     zero — a complete traversal, no numeric cap (KRD-10's law).  The
@@ -1135,7 +1141,9 @@ let view_mentions_own (view : T.resolved_view) =
       party_is_own party
   | T.View_asset_at (_, party, cs, _) ->
       party_is_own party || cs = T.Own_script
-  | T.View_asset_anywhere (cs, _) | T.View_mint_asset (cs, _) ->
+  | T.View_asset_anywhere (cs, _)
+  | T.View_reference_asset (cs, _)
+  | T.View_mint_asset (cs, _) ->
       cs = T.Own_script
   | T.View_datum_tag party | T.View_datum_field (party, _, _, _) ->
       party_is_own party
@@ -1434,7 +1442,18 @@ let view_amount ~(own : C.var option) (view : T.resolved_view)
         policy_ref_of cs (fun policy_ref ->
           amount
             (fold_list ~prefix:"vv_any" ~field_idx:P.TxInfo.outputs
-               ~step:(anywhere_asset_step ~policy_ref ~name_ref:(C.TVar name)))))
+               ~step:(anywhere_asset_step ~is_input:false ~policy_ref
+                        ~name_ref:(C.TVar name)))))
+  | T.View_reference_asset (cs, tn) ->
+      (* R4RI: the same party-less fold over the reference inputs —
+         read, never spent; TxInInfo rows, so the step unwraps the
+         resolved TxOut at field 1. *)
+      with_data tn (fun name ->
+        policy_ref_of cs (fun policy_ref ->
+          amount
+            (fold_list ~prefix:"vv_riany" ~field_idx:P.TxInfo.reference_inputs
+               ~step:(anywhere_asset_step ~is_input:true ~policy_ref
+                        ~name_ref:(C.TVar name)))))
   | T.View_mint_asset (cs, tn) ->
       with_data tn (fun name ->
         policy_ref_of cs (fun policy_ref ->

@@ -140,6 +140,10 @@ type resolved_view =
   | View_lovelace_at of view_side * view_party
   | View_asset_at of view_side * view_party * identity_source * Bytes.t
   | View_asset_anywhere of identity_source * Bytes.t
+  | View_reference_asset of identity_source * Bytes.t
+      (** R4RI (2026-10-13): `` tx[`reference_inputs;`asset(cs;tn)] `` — the
+          party-less asset sum over the reference inputs (read, never
+          spent); the fold half of the reference-input census class. *)
   | View_mint_asset of identity_source * Bytes.t
   | View_count_at of view_side * view_party
   | View_datum_tag of view_party

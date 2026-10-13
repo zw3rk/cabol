@@ -30,6 +30,9 @@ type resolved_view =
       (** Outputs/inputs (cs, tn) sum at a party credential. *)
   | View_asset_anywhere of identity_source * Bytes.t
       (** Outputs (cs, tn) sum across every output, no address filter. *)
+  | View_reference_asset of identity_source * Bytes.t
+      (** R4RI (2026-10-13): the party-less (cs, tn) sum over the reference
+          inputs — the fold half of the reference-input census class. *)
   | View_mint_asset of identity_source * Bytes.t
       (** (cs, tn) minted quantity (negative when burned). *)
   | View_count_at of view_side * view_party
@@ -467,6 +470,15 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
            | Error e, _ | _, Error e -> Error e
            | Ok cs, Ok tn -> scalar Integer (View_asset_anywhere (cs, tn)))
         else arity_error 2
+    (* R4RI (2026-10-13): the reference-side fold — the party-less asset
+       sum over the reference inputs (the mirror of the outputs `asset`
+       key; reference inputs are read, never spent). *)
+    | Some View_reference_inputs, "asset" ->
+        if List.length args = 2 then
+          (match expect_cs (arg 0), expect_tn (arg 1) with
+           | Error e, _ | _, Error e -> Error e
+           | Ok cs, Ok tn -> scalar Integer (View_reference_asset (cs, tn)))
+        else arity_error 2
     | None, "asset" when domain = "mint" ->
         if List.length args = 2 then
           (match expect_cs (arg 0), expect_tn (arg 1) with
@@ -499,7 +511,9 @@ let check_value_view ~names (expression : Syntax.expr Syntax.located)
           (Printf.sprintf
              "unknown checked-view key `%s` for `%s`; sanctioned keys are `lovelace_at`, `asset_at`, `count_at`%s%s — unknown keys fail checking, there is no fallback (KRD-06)"
              key domain
-             (if domain = "outputs" then ", `asset`" else "")
+             (if domain = "outputs" || domain = "reference_inputs" then
+                ", `asset`"
+              else "")
              (if domain = "outputs" then
                 ", `datum_tag_at`, `datum_field_at`"
               else ""))

@@ -222,6 +222,9 @@ let rec operation_text operation =
        | T.View_asset_anywhere (cs, tn) ->
            Printf.sprintf "view:asset:%s:%s" (identity_text cs)
              (Bytes.to_string tn)
+       | T.View_reference_asset (cs, tn) ->
+           Printf.sprintf "view:reference_asset:%s:%s" (identity_text cs)
+             (Bytes.to_string tn)
        | T.View_mint_asset (cs, tn) ->
            Printf.sprintf "view:mint_asset:%s:%s" (identity_text cs)
              (Bytes.to_string tn)
