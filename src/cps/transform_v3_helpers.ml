@@ -5921,6 +5921,61 @@ let sum_withdrawal_lovelace_lookup ctx =
       let amount = fresh_var "xrw_sum_amt" in
       bind_primop PUnIData [TVar val_var] amount (TVar amount))
 
+(** [txinfo_list_count_lookup ctx ~prefix ~txinfo_field] — the total
+    element count of a TxInfo list field (inputs/outputs), the
+    list-length walk proper: [UnListData] of the field, then a
+    [fix] fold adding one per element.  Elements are never inspected
+    (a count is a length, not a validation — unlike the at-script /
+    filtered probes, which unpack each element's fields); a non-list
+    field faults [UnListData] at the untag — fail-closed.  R4CL
+    (residual-closure 2026-10-05): closes the total-count half of the
+    list-traversal class (CBL-25's "no list length" for the context
+    lists; the at-script and address-keyed variants already key
+    entries — this counts the side). *)
+let txinfo_list_count_lookup ctx ~prefix ~txinfo_field =
+  let txinfo_var = find_txinfo_var ctx in
+  let side_d    = fresh_var (prefix ^ "d") in
+  let side_l    = fresh_var (prefix ^ "l") in
+  let walker_fn = fresh_var (prefix ^ "walker") in
+  let self_var  = fresh_var (prefix ^ "self") in
+  let lst_var   = fresh_var (prefix ^ "lst") in
+  let acc_var   = fresh_var (prefix ^ "acc") in
+  let zero_v    = fresh_var (prefix ^ "zero") in
+  let one_v     = fresh_var (prefix ^ "one") in
+  let new_acc   = fresh_var (prefix ^ "acc1") in
+  let tail_lst  = fresh_var (prefix ^ "tail") in
+  let is_empty  = fresh_var (prefix ^ "empty") in
+  let k_empty   = fresh_cont (prefix ^ "empk") in
+  let k_add     = fresh_cont (prefix ^ "addk") in
+  (* The increment binds INSIDE the walker body: a let from outside the
+     fix lambda would be a free variable after CPS optimization (the
+     value test caught exactly that shape). *)
+  let walker_body =
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar acc_var,
+        bind_primop PTailList [TVar lst_var] tail_lst
+          (TLet (one_v, mk_value (VInt 1),
+            TLetCont (k_add, [new_acc],
+              TApp (TVar self_var, [TVar tail_lst; TVar new_acc]),
+              TPrimApp (PAdd, [TVar acc_var; TVar one_v], k_add))))),
+      TPrimApp (PNullList, [TVar lst_var], k_empty))
+  in
+  let fix_term =
+    TApp (TValue (VBuiltin "fix"), [
+      TApp (TValue (VBuiltin "lambda"), [
+        TVar self_var;
+        TApp (TValue (VBuiltin "lambda"), [
+          TVar lst_var;
+          TApp (TValue (VBuiltin "lambda"), [
+            TVar acc_var;
+            walker_body])])])])
+  in
+  extract_txinfo_field_cached ctx txinfo_var txinfo_field side_d
+    (bind_primop PUnListData [TVar side_d] side_l
+      (TLet (walker_fn, fix_term,
+        TLet (zero_v, mk_value (VInt 0),
+          TApp (TVar walker_fn, [TVar side_l; TVar zero_v])))))
+
 (** [count_withdrawals_at_credential_lookup ctx ~cred_data_term] —
     [count-tx-withdrawals-at-credential]: entries whose key
     credential equals [cred_data_term].  Key equality is

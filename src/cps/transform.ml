@@ -3323,6 +3323,45 @@ and count_tx_withdrawals ctx call =
         "count-tx-withdrawals takes no USING params and requires a \
          RETURNING variable"
 
+(** [count-tx-inputs] — RETURNING var binds the total number of
+    transaction inputs: the list-length walk proper over
+    [txInfo.inputs].  R4CL (residual-closure 2026-10-05): the
+    total-count probe the at-script/address-keyed count family
+    (CBL-31) lacked — those key entries, this counts the side.
+    Elements are never inspected; a non-list field faults
+    [UnListData] — fail-closed.  Guard a datum/redeemer-supplied
+    index against this count before any [value-of-nth-*] read
+    (CBL-32). *)
+and count_tx_inputs ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result,
+        Transform_v3_helpers.txinfo_list_count_lookup ctx
+          ~prefix:"r4cl_cti_"
+          ~txinfo_field:Cabol_common.Plutus_v3.TxInfo.inputs,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-inputs takes no USING params and requires a \
+         RETURNING variable"
+
+(** [count-tx-outputs] — RETURNING var binds the total number of
+    transaction outputs: [count-tx-inputs]' mirror over
+    [txInfo.outputs] (the "exactly-one-total-output" leg — CU-214's
+    named missing probe). *)
+and count_tx_outputs ctx call =
+  match call.using_params, call.returning with
+  | [], Some result ->
+      TLet (result,
+        Transform_v3_helpers.txinfo_list_count_lookup ctx
+          ~prefix:"r4cl_cto_"
+          ~txinfo_field:Cabol_common.Plutus_v3.TxInfo.outputs,
+        mk_value VUnit)
+  | _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "count-tx-outputs takes no USING params and requires a \
+         RETURNING variable"
+
 (** [count-tx-withdrawals-at-credential credential] — RETURNING var
     binds the number of withdrawal entries whose key credential
     equals [credential] (typically [reward-credential] under
@@ -4164,6 +4203,11 @@ and transform_call_stmt ctx call =
     ("count-tx-inputs-at-script",   count_tx_inputs_at_script);
     ("sum-input-value-at-script",   sum_input_value_at_script);
     ("count-tx-outputs-at-script",  count_tx_outputs_at_script);
+    (* R4CL (residual-closure 2026-10-05): the total-count probes —
+       the list-length walk proper over txInfo.inputs/outputs (no
+       key filter; the at-script variants above key entries). *)
+    ("count-tx-inputs",             count_tx_inputs);
+    ("count-tx-outputs",            count_tx_outputs);
     (* I-C gap-closure own-script identity (WO-I-C): the running
        validator's own credential/hash from the transaction context,
        credential equality, and own-script-keyed output probes. *)

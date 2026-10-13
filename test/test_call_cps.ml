@@ -11197,6 +11197,276 @@ END CONTRACT test-xr-malformed.
     (malformed_call
        "        CALL \"withdrawal-lovelace-at-credential\" USING WS-A.")
 
+(* R4CL lane (residual-closure 2026-10-05 list-traversal class): the
+   total-count probes count-tx-inputs / count-tx-outputs — the
+   list-length walk proper over txInfo.inputs / txInfo.outputs.  Value
+   matrix on concrete V3 fixtures (0/1/3 entries), the
+   exactly-one-total-output REJECT leg (CU-214's named missing probe),
+   the fail-closed non-list field, the no-element-inspection codegen
+   law, and the located misuse diagnostics. *)
+
+(* TxInfo = the canonical 16-field V3 shape with fields 0 (inputs) and
+   2 (outputs) parameterized; elements are plausible minimal TxOut /
+   TxInInfo shapes (the count never inspects them — that is the law
+   under test, so the elements carry no data the count could need). *)
+let r4cl_txinfo ~(inputs : Cabol_uplc.Uplc_ast.data list)
+    ~(outputs : Cabol_uplc.Uplc_ast.data list) =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ Cabol_uplc.Uplc_ast.DataList inputs;    (*  0 inputs *)
+       Cabol_uplc.Uplc_ast.DataList [];        (*  1 referenceInputs *)
+       Cabol_uplc.Uplc_ast.DataList outputs;   (*  2 outputs *)
+       xr_lovelace 0;                            (*  3 fee *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  4 mint *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  5 certificates *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  6 wdrl *)
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.one, [ xr_lovelace 0 ]); tc_closed_cl ]);
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero, [ tc_pos_inf_ext; tc_closed_cl ]) ]); (* 7 valid_range *)
+       Cabol_uplc.Uplc_ast.DataList [];          (*  8 signatories *)
+       Cabol_uplc.Uplc_ast.Map [];               (*  9 redeemers *)
+       Cabol_uplc.Uplc_ast.Map [];               (* 10 datums *)
+       Cabol_uplc.Uplc_ast.B Bytes.empty;        (* 11 txId *)
+       Cabol_uplc.Uplc_ast.Map [];               (* 12 votes *)
+       Cabol_uplc.Uplc_ast.DataList [];          (* 13 proposalProcedures *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []);   (* 14 treasury (Nothing) *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) (* 15 donation (Nothing) *)
+
+let r4cl_spending_ctx ~inputs ~outputs =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero,
+     [ r4cl_txinfo ~inputs ~outputs;
+       xr_lovelace 0;
+       Cabol_uplc.Uplc_ast.Constr
+         (Z.one,
+          [ xr_lovelace 0;
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ])
+
+let r4cl_counts_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4CL-COUNTS.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-TOTAL PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 T.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs" RETURNING WS-INS.
+        CALL "count-tx-outputs" RETURNING WS-OUTS.
+        COMPUTE WS-TOTAL = WS-INS + WS-OUTS.
+        GOBACK RETURNING WS-TOTAL.
+
+END CONTRACT R4CL-COUNTS.
+|}
+
+let r4cl_eval_total ~inputs ~outputs =
+  let artifacts =
+    mc_compile_artifacts ~label:"r4cl-counts" r4cl_counts_source in
+  match
+    Tc_eval.run_applied artifacts.uplc_program
+      [ Cabol_uplc.Uplc_ast.Data (r4cl_spending_ctx ~inputs ~outputs) ]
+  with
+  | Tc_eval.Success (Tc_eval.VConst (Cabol_uplc.Uplc_ast.Integer z)) ->
+      Z.to_int z
+  | other ->
+      assert_failure
+        (Printf.sprintf "r4cl-counts: expected integer, got %s"
+           (Tc_eval.string_of_outcome other))
+
+let test_r4cl_total_counts_value_matrix _ =
+  (* 0 + 0, 1 + 2, 3 + 1 — the exact side counts, empty side reads 0. *)
+  assert_equal ~printer:string_of_int ~msg:"empty tx counts 0" 0
+    (r4cl_eval_total ~inputs:[] ~outputs:[]);
+  assert_equal ~printer:string_of_int ~msg:"1 input + 2 outputs counts 3" 3
+    (r4cl_eval_total ~inputs:[ xr_lovelace 0 ] ~outputs:[ xr_lovelace 0;
+                                                        xr_lovelace 0 ]);
+  assert_equal ~printer:string_of_int ~msg:"3 inputs + 1 output counts 4" 4
+    (r4cl_eval_total ~inputs:[ xr_lovelace 0; xr_lovelace 0; xr_lovelace 0 ]
+       ~outputs:[ xr_lovelace 0 ])
+
+let test_r4cl_exactly_one_total_output_reject_leg _ =
+  (* The CU-214 shape: "exactly-one-total-output" keyed on the TOTAL
+     count, not an at-script variant. *)
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. R4CL-ONE-OUT.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 T.
+   10 FILLER PIC X(1).
+05 R.
+   10 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs" RETURNING WS-OUTS.
+        IF WS-OUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "expected exactly one total output"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT R4CL-ONE-OUT.
+|}
+  in
+  let outs n = List.init n (fun _ -> xr_lovelace 0) in
+  xr_expect_accept ~label:"r4cl one-output accepts at 1" source
+    (r4cl_spending_ctx ~inputs:[] ~outputs:(outs 1));
+  xr_expect_reject ~label:"r4cl one-output rejects at 0" source
+    (r4cl_spending_ctx ~inputs:[] ~outputs:[]);
+  xr_expect_reject ~label:"r4cl one-output rejects at 2" source
+    (r4cl_spending_ctx ~inputs:[] ~outputs:(outs 2))
+
+let test_r4cl_count_non_list_field_fails_closed _ =
+  (* A txInfo whose inputs field is an Integer, not a list: the probe
+     faults at the UnListData untag — never a zero count. *)
+  let artifacts =
+    mc_compile_artifacts ~label:"r4cl-counts" r4cl_counts_source in
+  let ctx =
+    Cabol_uplc.Uplc_ast.Data
+      (Cabol_uplc.Uplc_ast.Constr
+         (Z.zero,
+          [ Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ xr_lovelace 7;                       (* 0 inputs — NOT a list *)
+                 Cabol_uplc.Uplc_ast.DataList [];     (* 1 referenceInputs *)
+                 Cabol_uplc.Uplc_ast.DataList [];
+                 xr_lovelace 0;
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.DataList [];
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.Constr (Z.one, []);
+                 Cabol_uplc.Uplc_ast.DataList [];
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.B Bytes.empty;
+                 Cabol_uplc.Uplc_ast.Map [];
+                 Cabol_uplc.Uplc_ast.DataList [];
+                 Cabol_uplc.Uplc_ast.Constr (Z.one, []);
+                 Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]);
+            xr_lovelace 0;
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.one,
+               [ xr_lovelace 0;
+                 Cabol_uplc.Uplc_ast.Constr
+                   (Z.zero,
+                    [ Cabol_uplc.Uplc_ast.Constr
+                        (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ]))
+  in
+  (match Tc_eval.run_applied artifacts.uplc_program [ ctx ] with
+   | Tc_eval.Failure _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf
+            "r4cl-counts: non-list inputs field must fail the CEK, got %s"
+            (Tc_eval.string_of_outcome other)))
+
+let test_r4cl_total_count_codegen_elements_uninspected _ =
+  (* Codegen identity: each total-count probe adds exactly one fix
+     walker, one UnListData, and one NullList check — and NO HeadList:
+     elements are never inspected (a count is a length, not a
+     validation). *)
+  let count_in code counter =
+    match
+      Parse.parse_string ~filename:"r4cl_codegen.cabol" code with
+    | Ok prog -> counter (Transform.transform_program prog).body
+    | Error err ->
+        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+  in
+  let without_calls =
+    List.fold_left
+      (fun acc needle ->
+         Str.global_replace (Str.regexp_string needle) "" acc)
+      r4cl_counts_source
+      [ "        CALL \"count-tx-inputs\" RETURNING WS-INS.\n";
+        "        CALL \"count-tx-outputs\" RETURNING WS-OUTS.\n" ]
+  in
+  let delta counter ~msg ~expected =
+    assert_equal ~printer:string_of_int ~msg expected
+      (count_in r4cl_counts_source counter
+       - count_in without_calls counter)
+  in
+  delta (count_primop Cps_ast.PUnListData)
+    ~msg:"each total-count probe untags its side once" ~expected:2;
+  delta (count_primop Cps_ast.PNullList)
+    ~msg:"each fold terminates on the empty list" ~expected:2;
+  assert_equal ~printer:string_of_int
+    ~msg:"each probe keeps its own unbounded fix walker" 2
+    (count_in r4cl_counts_source (count_builtin "fix")
+     - count_in without_calls (count_builtin "fix"))
+  (* The "elements are never inspected" law is pinned at the VALUE
+     level by test_r4cl_total_counts_value_matrix: its elements are
+     plain integers (I 0), not TxOut shapes — a walker that unpacked
+     elements the way the at-script counts do would fault UnConstrData
+     on every one of them, yet the counts return exactly N. *)
+
+let test_r4cl_total_count_misuse_located _ =
+  let malformed_call call_sentence = Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-r4cl-malformed.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+%s
+        ACCEPT.
+
+END CONTRACT test-r4cl-malformed.
+|} call_sentence in
+  vc_expect_located_error
+    "count-tx-inputs takes no USING params and requires a RETURNING \
+     variable"
+    17 8
+    (malformed_call
+       "        CALL \"count-tx-inputs\" USING WS-A RETURNING WS-B.");
+  vc_expect_located_error
+    "count-tx-outputs takes no USING params and requires a RETURNING \
+     variable"
+    17 8
+    (malformed_call
+       "        CALL \"count-tx-outputs\" USING WS-A RETURNING WS-B.")
+
 (* MC lane (R3 minting wave): the MINTING purpose boundary on concrete
    V3 fixtures — value-level accept/reject through the full pipeline
    and the reference CEK, the fail-closed wrong-purpose law on both
@@ -13534,6 +13804,16 @@ let suite =
       test_xr_preamble_s02a_terror_strings;
     "test_xr_withdrawals_probe_misuse_located" >::
       test_xr_withdrawals_probe_misuse_located;
+    "test_r4cl_total_counts_value_matrix" >::
+      test_r4cl_total_counts_value_matrix;
+    "test_r4cl_exactly_one_total_output_reject_leg" >::
+      test_r4cl_exactly_one_total_output_reject_leg;
+    "test_r4cl_count_non_list_field_fails_closed" >::
+      test_r4cl_count_non_list_field_fails_closed;
+    "test_r4cl_total_count_codegen_elements_uninspected" >::
+      test_r4cl_total_count_codegen_elements_uninspected;
+    "test_r4cl_total_count_misuse_located" >::
+      test_r4cl_total_count_misuse_located;
     "test_co_omitted_nested_window_presence_semantics" >::
       test_co_omitted_nested_window_presence_semantics;
     "test_co_omitted_nested_window_inverted_semantics" >::
