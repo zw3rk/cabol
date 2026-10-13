@@ -37,8 +37,8 @@ let usage () =
     \  cardalog eval FILE [--tx-signer KEY ...]\n\
     \  cardalog cost FILE [--tx-signer KEY ...]\n\
     \  cardalog map FILE\n\
-    \  cardalog compile FILE [-o OUT.uplc] [--source-map] [--params SIDECAR.json]\n\
-    \  cardalog compile --family-diagnostic --source FILE.clog --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT\n\
+    \  cardalog compile FILE [-o OUT.uplc] [--source-map] [--params SIDECAR.json] [-O LEVEL | --no-optimize]\n\
+    \  cardalog compile --family-diagnostic --source FILE.clog --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]\n\
     \  cardalog version\n\
     \  cardalog help\n\
     \n\
@@ -920,6 +920,10 @@ let main () =
   | _ :: "map" :: rest ->
       cmd_bounded_auth "map" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: "compile" :: rest ->
+      Cabol_backend.Backend_config.run_with_optimization_flags ~tool:"cardalog compile"
+        ~error_exit:(if List.mem "--source" rest then 2 else 1)
+        rest
+      (fun rest ->
       if List.mem "--source" rest then
         (match parse_public_compile_args rest with
         | Error message ->
@@ -971,7 +975,7 @@ let main () =
         | Ok { flagship = Some _; native = Some _; _ } ->
             prerr_endline
               "cardalog compile: cannot combine --flagship with --native";
-            1)
+            1))
   | _ :: "plan" :: rest
     when List.exists (fun token -> token = "--flagship") rest ->
       Cabol_cardalog.Cardalog_tooling.run_plan rest
