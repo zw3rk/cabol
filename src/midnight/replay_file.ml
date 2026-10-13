@@ -1051,7 +1051,7 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
                        replay_value_for_abi_boundary label
                          ~bytes_hex:
                            (String.concat "" (List.init 32 (fun _ -> "41")))
-                         ~integer:"10" value_boundary)
+                         ~integer value_boundary)
                     (fun selected_value ->
                       bind
                         (replay_value_for_abi_boundary label
@@ -1191,16 +1191,16 @@ let transcript_hex_bytes hex =
     in
     if length = 0 then Some [] else loop (length - 1) []
 
-(* Minimal big-endian magnitude leaf (leading zero bytes stripped, the
+(* Minimal little-endian magnitude leaf (trailing zero bytes stripped, the
    gathered-transcript form: [[]] for zero). *)
 let transcript_minimal_leaf bytes =
   let rec strip = function
     | 0 :: rest -> strip rest
     | leaf -> leaf
   in
-  strip bytes
+  List.rev (strip (List.rev bytes))
 
-(* Minimal big-endian byte leaf of a non-negative magnitude — the Z-based
+(* Minimal little-endian byte leaf of a non-negative magnitude — the Z-based
    twin of Backend.replay_transcript_minimal_leaf (M3 review F2: the old
    [ value ] single-byte path was wrong for integers >= 256; the two twins
    must stay byte-identical and the round-trip test pins it). *)
@@ -1210,7 +1210,7 @@ let transcript_minimal_leaf_of_z (magnitude : Z.t) =
     let rec loop rest acc =
       let q, r = Z.div_rem rest (Z.of_int 256) in
       let acc' = Z.to_int r :: acc in
-      if Z.sign q > 0 then loop q acc' else acc'
+      if Z.sign q > 0 then loop q acc' else List.rev acc'
     in
     loop magnitude []
 
@@ -1359,8 +1359,18 @@ let transcript_op_json (op : Transcript_repr.op) =
 
 let map_lookup_transcript_replay_input_for
     ?(selected_key_hex = map_lookup_selected_key_hex) ?(claimed_integer = "10")
-    ?(cell = 0) ~contract_name ~circuit_name ~map_name abi =
+    ?cell ~contract_name ~circuit_name ~map_name abi =
   let label = "map lookup transcript replay input " ^ circuit_name in
+  let cell = match cell with
+    | Some index when index >= 0 && index <= 255 -> Ok index
+    | Some _ -> Error [ label ^ " ledger cell index is outside 0..255" ]
+    | None -> (match Backend.replay_ledger_map_cell_index ~midnight_abi:abi ~map_name with
+        | Some index -> Ok index
+        | None -> Error [ label ^ " ABI ledger map cell binding is missing or ambiguous" ])
+  in
+  match cell with
+  | Error errors -> Error errors
+  | Ok cell ->
   match replay_find_circuit_row label abi circuit_name with
   | Error errors -> Error errors
   | Ok circuit -> (

@@ -10052,6 +10052,46 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
 
 let transcript_ops_section = "transcriptOps"
 
+(* The execution and native emitters enumerate all ledger declarations in
+   source order. A circuit's selected snapshots are only a subset of that
+   layout, and replay order is caller-controlled. Resolve the cell from the
+   live ABI's full declaration list, not either of those partial lists. *)
+let replay_ledger_map_cell_index ~midnight_abi ~map_name =
+  match assoc "declarationAbi" midnight_abi with
+  | Some declaration_abi -> (
+      match assoc "storage" declaration_abi with
+      | Some (`List declarations)
+        when List.for_all
+               (fun declaration ->
+                 match assoc_string "storage" declaration with
+                 | Some ("working" | "ledger" | "witness" | "linkage") -> true
+                 | _ -> false)
+               declarations ->
+          let ledger =
+            List.filter
+              (fun declaration -> assoc_string "storage" declaration = Some "ledger")
+              declarations
+          in
+          let matches =
+            List.mapi (fun index declaration -> (index, declaration)) ledger
+            |> List.filter (fun (_, declaration) ->
+                   match assoc_string "compactName" declaration with
+                   | Some name ->
+                       String.equal (normalized_replay_name name)
+                         (normalized_replay_name map_name)
+                   | None -> false)
+          in
+          (match matches with
+          | [ (index, declaration) ]
+            when index >= 0 && index <= 255
+                 && assoc_string "boundaryKind" declaration = Some "map"
+                 && (match assoc_string "compactType" declaration with
+                    | Some typ -> String.starts_with ~prefix:"Map<" typ
+                    | None -> false) -> Some index
+          | _ -> None)
+      | _ -> None)
+  | None -> None
+
 let replay_transcript_hex_bytes hex =
   let length = String.length hex in
   if length mod 2 <> 0 then None
@@ -10075,15 +10115,15 @@ let replay_transcript_hex_bytes hex =
     in
     if length = 0 then Some [] else loop (length - 1) []
 
-(* Minimal big-endian byte leaf of a magnitude (the gathered-transcript
-   form: leading zero bytes stripped, [[]] for zero). *)
+(* Minimal little-endian byte leaf of a magnitude (the gathered-transcript
+   form: trailing zero bytes stripped, [[]] for zero). *)
 let replay_transcript_minimal_leaf (magnitude : Z.t) =
   if Z.sign magnitude <= 0 then []
   else
     let rec loop rest acc =
       let q, r = Z.div_rem rest (Z.of_int 256) in
       let acc' = Z.to_int r :: acc in
-      if Z.sign q > 0 then loop q acc' else acc'
+      if Z.sign q > 0 then loop q acc' else List.rev acc'
     in
     loop magnitude []
 
@@ -10289,6 +10329,7 @@ let replay_transcript_value_fields_equal left right =
    returned flags record which semantic checks actually ran. *)
 let replay_transcript_program_failures ~(fail : string -> string -> string)
     ~map_name (program : (Transcript_repr.op list, string) result)
+    ~expected_cell:(expected_cell : Transcript_repr.aligned_value option)
     ~expected_key:(expected_key : Transcript_repr.aligned_value option)
     ~expected_claimed :
     (Transcript_repr.aligned_value option * bool * bool) * string list =
@@ -10313,7 +10354,18 @@ let replay_transcript_program_failures ~(fail : string -> string -> string)
             ] )
       | Some _encoded -> (
           match replay_transcript_program_shape ops with
-          | Transcript_map_read { cell = _; key; claimed } -> (
+          | Transcript_map_read { cell; key; claimed } -> (
+              let cell_failures =
+                match expected_cell with
+                | None ->
+                    [ fail map_name
+                        "official-proof-runner-replay-transcript-ops-cell-binding-missing" ]
+                | Some expected
+                  when not (replay_transcript_value_fields_equal cell expected) ->
+                    [ fail map_name
+                        "official-proof-runner-replay-transcript-ops-cell-mismatch" ]
+                | Some _ -> []
+              in
               let key_checked = Option.is_some expected_key in
               let key_failures =
                 match expected_key with
@@ -10338,7 +10390,7 @@ let replay_transcript_program_failures ~(fail : string -> string -> string)
                 | _ -> []
               in
               ( (Some claimed, key_checked, claim_checked),
-                key_failures @ claimed_failures ))
+                cell_failures @ key_failures @ claimed_failures ))
           | _ ->
               (* A member/insert/init/scalar program in a ledger-map-lookup
                  evidence row is outside this circuit's op vocabulary. *)
@@ -10348,7 +10400,7 @@ let replay_transcript_program_failures ~(fail : string -> string -> string)
                     "official-proof-runner-replay-transcript-ops-vocabulary-mismatch";
                 ] )))
 
-let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
+let replay_map_lookup_evidence_validation ?midnight_abi ~proof_semantic_spoofed
     (adapter_row : Yojson.Safe.t) (replay_json : Yojson.Safe.t) =
   let section = "mapLookupEvidence" in
   let fail name code = replay_failure ~section ~name code in
@@ -10707,7 +10759,13 @@ let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
            | None -> ([], "absent")
            | Some program -> (
                let (_claimed, key_checked, claim_checked), failures =
+                 let expected_cell =
+                   Option.bind midnight_abi (fun abi ->
+                       Option.map Transcript_repr.field_index_value
+                         (replay_ledger_map_cell_index ~midnight_abi:abi ~map_name))
+                 in
                  replay_transcript_program_failures ~fail ~map_name program
+                   ~expected_cell
                    ~expected_key:expected_transcript_key
                    ~expected_claimed:expected_transcript_claimed
                in
@@ -11209,7 +11267,7 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                         replay_rows_for_section "ledgerSnapshots" )
                     with
                     | ([], _), ([], _) ->
-                        replay_map_lookup_evidence_validation
+                        replay_map_lookup_evidence_validation ~midnight_abi
                           ~proof_semantic_spoofed:
                             (proof_semantic_spoof_failures <> [])
                           row replay_json

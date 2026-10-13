@@ -1,36 +1,7 @@
-(* transcript_repr.ml — Midnight transcript-VM op programs and their
-   field_repr encoding. Lane M3, 2026-10-05.
-
-   Encoding derivation (every constant accounted for; full evidence in
-   SCRATCH/midnight-membership-re-2026-10-04/lanes/M3/encoder/REPORT.md):
-
-   - Opcode table (upstream onchain-vm/src/ops.rs FieldRepr, quoted
-     verbatim in ANALYSIS.md §2.2): Popeq 0x0c / 0x0d cached, then the
-     result's AlignedValue fields; Push 0x10 / 0x11 storage, then the
-     value's fields; Member 0x18; Dup n = 0x30|n; Idx = (0x50 |
-     0x60 cached | 0x70 pushPath | 0x80 both) | (len-1), then each path
-     entry (Value -> its fields, Stack -> nothing); Ins = 0x90|n /
-     0xa0|n cached. Size 0x04 / Eq 0x02 per the M3 work-order brief
-     (not in the ANALYSIS §2.2 quote; upstream emits them as bare
-     "size"/"eq" string ops per op-tables.json). Ckpt = 0xff exists
-     upstream but is not modeled: of_json rejects it by name.
-
-   - AlignedValue -> fields: one width-tag field per atom (the atom's
-     byte width), then the atom's magnitude. The width tag IS the IR
-     constant: C1 read.zkir load_imm multiset {01,30,50,00,20,08,0C} is
-     exactly our encoder output minus the CSE'd second 0x50 —
-     01 = Bytes<1> width of the field-index entry, 00 = its zero
-     magnitude, 20 = Bytes<32> key width (32), 08 = Bytes<8> result
-     width (8). C1 insert.zkir multiset {01,70,00,10,20,11,08,91,A1}
-     matches the same way. Values are minimal big-endian byte magnitudes
-     (the gathered transcripts carry [[]] for zero), padded to the atom
-     width, chunked most-significant-first into at most 31-byte (248-bit)
-     fields: a Bytes<32> leaf is the circuit's 8-bit + 248-bit
-     public-input pair in that order (read.zkir constrain_bits var0 8 /
-     var1 248). Corroboration: in the serialized check-body preimages the
-     claimed popeq values ride as magnitude<<2 bit patterns (claim 42 ->
-     0xa8, lie 43 -> 0xac, claim 7 -> 0x1c, member true -> 0x04),
-     i.e. plain magnitudes with no width padding inside the field. *)
+(* Transcript-VM FieldRepr for flat byte-aligned values.
+   The authority is midnight-ledger b355195: transient-crypto/src/fab.rs,
+   onchain-vm/src/ops.rs and onchain-state/src/state.rs. Independent Rust
+   vectors and asymmetric Compact gathers pin ordering and framing. *)
 
 type field = Z.t
 
@@ -60,13 +31,13 @@ let invalid fmt = Printf.ksprintf (fun s -> raise (Invalid_argument s)) fmt
    var1 248; a 32-byte key therefore decomposes as 1 + 31 bytes). *)
 let chunk_bytes = 31
 
-let z_be (bytes : int list) : Z.t =
-  List.fold_left
-    (fun acc b ->
+let z_le (bytes : int list) : Z.t =
+  List.fold_right
+    (fun b acc ->
        if b < 0 || b > 255 then
          invalid "transcript: leaf byte %d out of byte range" b
        else Z.add (Z.mul acc (Z.of_int 256)) (Z.of_int b))
-    Z.zero bytes
+    bytes Z.zero
 
 (* Most-significant-first chunk sizes for a width-byte magnitude:
     width 32 -> [1; 31], width 8 -> [8], width 1 -> [1], width 0 -> []. *)
@@ -77,47 +48,43 @@ let chunk_sizes width =
     if rem = 0 then List.init full (fun _ -> chunk_bytes)
     else rem :: List.init full (fun _ -> chunk_bytes)
 
-(* The magnitude fields of one leaf: pad to the atom width (the width is
-   the wire shape, not the leaf length — the gathered form is minimal),
-   then one field per chunk, most-significant chunk first. *)
+(* Leaves are little-endian. Split from byte zero into 31-byte chunks,
+   then reverse the field list; the atom width retains missing high zeros. *)
 let magnitude_fields (leaf : int list) (width : int) : field list =
   if width < 0 then invalid "transcript: negative atom width %d" width;
-  let mag = z_be leaf in
+  let mag = z_le leaf in
   if Z.geq mag (Z.pow (Z.of_int 256) width) then
     invalid
       "transcript: leaf magnitude does not fit its %d-byte alignment atom" width;
-  (* extract width bytes into big-endian order *)
-  let padded_be =
+  (* Recover width bytes in little-endian order. *)
+  let padded_le =
     let rec go mag left acc =
       if left = 0 then acc
       else
         let q, r = Z.div_rem mag (Z.of_int 256) in
         go q (left - 1) (Z.to_int r :: acc)
     in
-    go mag width [] |> Array.of_list
+    go mag width [] |> List.rev |> Array.of_list
   in
-  (* walk chunks from the most significant end; the sizes in
-     chunk_sizes sum to width, so the front chunk consumes the high
-     bytes (the 32-byte key's 1 + 31 split, IR order var0 8 / var1 248) *)
-  let pos = ref 0 in
+  let pos = ref width in
   chunk_sizes width
   |> List.map (fun size ->
          let chunk =
-           List.init size (fun i -> padded_be.(!pos + i))
+           pos := !pos - size;
+           List.init size (fun i -> padded_le.(!pos + i))
          in
-         pos := !pos + size;
-         z_be chunk)
+         z_le chunk)
 
 let value_fields (v : aligned_value) : field list =
   let n = List.length v.leaves and m = List.length v.atoms in
   if n <> m then
     invalid "transcript: aligned value has %d leaves but %d atoms" n m
   else
-    List.concat_map
-      (fun (leaf, atom) ->
-         match atom with
-         | Bytes width -> Z.of_int width :: magnitude_fields leaf width)
-      (List.combine v.leaves v.atoms)
+    let tags = List.map (fun (Bytes width) -> Z.of_int width) v.atoms in
+    let payload = List.concat_map
+      (fun (leaf, Bytes width) -> magnitude_fields leaf width)
+      (List.combine v.leaves v.atoms) in
+    Z.of_int m :: tags @ payload
 
 (* ------------------------------------------------------------------ *)
 (* The field_repr opcode table                                         *)
@@ -127,9 +94,9 @@ let check_range what low high v =
   if v < low || v > high then
     invalid "transcript: %s %d out of range [%d, %d]" what v low high
 
-(* Key::Stack contributes nothing extra (ANALYSIS §2.2). *)
+(* Key::Stack is -1 in the selected scalar field (upstream ops.rs). *)
 let path_entry_fields = function
-  | Stack -> []
+  | Stack -> [ Z.pred (Z.of_string Field_policy.modulus) ]
   | Value v -> value_fields v
 
 let encode_op = function
@@ -146,7 +113,7 @@ let encode_op = function
       in
       Z.of_int (base + (len - 1)) :: List.concat_map path_entry_fields path
   | Push { storage; value } ->
-      Z.of_int (if storage then 0x11 else 0x10) :: value_fields value
+      Z.of_int (if storage then 0x11 else 0x10) :: Z.one :: value_fields value
   | Popeq { cached; result } ->
       Z.of_int (if cached then 0x0d else 0x0c) :: value_fields result
   | Member -> [ Z.of_int 0x18 ]
@@ -221,14 +188,8 @@ let map_insert_program ~cell ~key ~value =
   ]
 
 let map_init_program ~cell =
-  [
-    (* push{storage:false, Cell(fieldIdx)}; push{storage:true,
-       newMap(new StateMap())}; ins{cached:false, n:1} — the empty map
-       has no atoms, so its push emits the opcode alone. *)
-    Push { storage = false; value = field_index_value cell };
-    Push { storage = true; value = { leaves = []; atoms = [] } };
-    Ins { cached = false; n = 1 };
-  ]
+  ignore (field_index_value cell);
+  invalid "transcript: map initialization requires a StateValue map; flat Cell values cannot represent it"
 
 let member_program ~cell ~key ~claimed =
   [
@@ -330,9 +291,8 @@ let json_path_entry json =
       | _ -> Error "path entry tag is not value/stack")
   | _ -> Error "path entry is not an object"
 
-(* Push values: {tag: cell, content: aligned}. The captured pushes are
-   all cells; the init push of an empty StateMap is constructed by
-   map_init_program, not parsed. *)
+(* Push values: {tag: cell, content: aligned}. Empty Map is a distinct
+   StateValue and unsupported by this flat Cell vocabulary. *)
 let json_push_value json =
   match json with
   | `Assoc fields -> (

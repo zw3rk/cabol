@@ -2234,7 +2234,14 @@ val redacted_map_lookup_evidence_row_json :
   map_snapshot_commitment:(string * string * int) option ->
   selected_entry_commitment_material:(string * string) option ->
   [> `Assoc of (string * Yojson.Safe.t) list ]
+val replay_ledger_map_cell_index :
+  midnight_abi:Yojson.Safe.t -> map_name:string -> int option
+
+(** Resolve a unique ledger map cell from the live ABI's full ordered
+    declaration layout. Selected snapshots and replay order are not layouts.
+    Missing, ambiguous or invalid bindings return [None]. *)
 val replay_map_lookup_evidence_validation :
+  ?midnight_abi:Yojson.Safe.t ->
   proof_semantic_spoofed:bool ->
   Yojson.Safe.t ->
   Yojson.Safe.t ->

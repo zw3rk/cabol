@@ -43,6 +43,15 @@ val value_path :
 val string_list_path :
   ([> `Assoc of ('b * 'a) list | `List of [> `String of 'c ] list ] as 'a) ->
   'b list -> 'c list option
+val map_lookup_transcript_replay_input_for :
+  ?selected_key_hex:string -> ?claimed_integer:string -> ?cell:int ->
+  contract_name:string -> circuit_name:string -> map_name:string ->
+  Yojson.Safe.t -> (string, string list) Stdlib.result
+
+(** Build map-read transcript replay input from live ABI-shaped wire values.
+    The default cell is resolved from the full ledger layout. An explicit cell
+    supports existing replay controls; replay validation still checks it
+    against that layout. Values must satisfy the selected ABI boundaries. *)
 val add_error : 'a list -> 'a -> 'a list
 val require_string :
   ([> `Assoc of (string * 'a) list | `String of String.t ] as 'a) ->
