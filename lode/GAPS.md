@@ -1,4 +1,15 @@
-## 2026-10-03 Midnight MAP-OF front-end/back-end type pincer — every integer-valued map write rejected via CLI; shipped `map_insert_abi` golden itself fails — PARTIALLY RESOLVED 2026-10-03 (pincer + OCCURS items FIXED; wire-dedup + DATA-map lowering OPEN, held for codex)
+## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
+
+- **RESOLVED in M2b (2026-10-06):** repeated unrolled map inserts now use
+  distinct per-generation output wires; DATA map-value field widening is
+  implemented and pinned. The M2b captured report and review record the
+  exact scope and tests.
+- **OPEN:** DATA identity/transcript lowering remains unsupported. The
+  `map_data_insert` path still reports `data-boundary-semantics-not-lowered`
+  and related raw-data wire blockers. Keep this separate from the fixed
+  field-width encoding. No general DATA map support is claimed.
+- The original type-pincer and OCCURS findings below are historical context;
+  their resolved dispositions remain as recorded.
 
 - **RESOLVED 2026-10-03 (FIX1, dossier
   `lode/critical-review/midnight-mapof-type-pincer-fix-2026-10-03/`,
@@ -25,13 +36,10 @@
   (`CURRENT-LIMITATIONS.md` §9(a) stays open) and any integer-valued map
   contract via CLI.
 - Companion findings in the same dossier, current status:
-  - **OPEN (held for codex):** repeated unrolled
-    `wire.map-insert`s share one output wire
-    (`official-duplicate-output-wire`; needs per-generation output
-    wires, followup1-D1 analog — that file is codex-controller glue
-    during the product-workflow programme).
-  - **OPEN (held for codex):** DATA-map values never lower at IrSource
-    (`official-irsource-map-insert-value-type-unsupported`).
+  - **RESOLVED M2b:** repeated unrolled `wire.map-insert`s use separate
+    output wires (`official-duplicate-output-wire` removed).
+  - **RESOLVED M2b:** DATA map-value field widening is handled. DATA identity
+    and transcript semantics remain open as stated above.
   - **RESOLVED 2026-10-03 (FIX2 Track A, dossier
     `lode/critical-review/midnight-occurs-honesty-fix-2026-10-03/`):**
     OCCURS working tables are no longer silently dropped in compact
@@ -43,12 +51,9 @@
     FIX3, `lode/critical-review/midnight-parse-loc-double-map-2026-10-03/`,
     which repaired the M8 double-mapping that had mislocated ALL
     grammar-action diagnostics on the CLI path since `76ceb999c`).
-- **Unblock condition for the two OPEN items:** the ordered compiler-change
-  proposals in the DEMO dossier's REPORT.md (items 2+3), executed as a
-  future controller WO after codex's
-  `MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md` programme settles (item 2 touches
-  codex-controller glue). Items 1+4+5 of the proposal shipped as
-  FIX1/FIX2 (dossiers `4ac46d15b`).
+- The unblock proposal below is historical. The duplicate-wire and DATA
+  field-width issues it described were resolved by M2b; the remaining DATA
+  identity/transcript work follows the MRE work order linked above.
 
 ## 2026-10-02 property harness — midnight-proof-runner-replay-schema fails at iteration 72 despite full mock delegation — RESOLVED (2026-10-03, Lane B amendment; dossier `lode/critical-review/property-replay-schema-iter72-2026-10-02/`)
 
@@ -493,6 +498,12 @@ review, and publication. See
 
 ## 2026-08-26 Midnight/ZKIR open work mirrored from the design-doc checklist — SUPERSEDED 2026-09-29 (see status note)
 
+> **2026-10-13 correction:** the October MRE disproved the named upstream
+> membership-binding premise summarized in the historical MZK-K row below.
+> Current map-emission status and remaining DATA identity work are recorded at
+> the top of this file and in `lode/MIDNIGHT_NEXT.md`. The mirror below remains
+> verbatim as historical 2026-09 evidence.
+>
 > **2026-09-29 status (controller):** all codable rows below are
 > RESOLVED through the R1–R11 rounds (execution record:
 > `lode/MIDNIGHT_NEXT.md` slices S1–S6, all GREEN; gate 708/708).

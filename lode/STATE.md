@@ -56,11 +56,12 @@
   separately and never overwrite the canonical Valid receipt. Evidence accepts
   only the exact current-flake Nix proof-tools output. Nix vendor path locks are
   sealed as final source trees bound to the manifest-declared pins.
-- **Midnight/ZKIR:** second compiler target; S7 release-readiness inventory
-  all-Green as of 2026-09-30 (R12/R13; condensed status + readiness record
-  below).
+- **Midnight/ZKIR:** second compiler target. The 2026-09-30 R12/R13 S7
+  readiness inventory is a historical snapshot; current deployment, product
+  qualification and map-emission continuation are recorded below and in
+  `lode/MIDNIGHT_NEXT.md`.
 
-## Midnight product integration (2026-10-04)
+## Midnight product integration and qualification record (2026-10-04)
 
 The core product workflow is implemented and integrated into
 `integration/corpus-idiomatic-translation-20260917`.
@@ -127,6 +128,25 @@ original `72038faa` and all 14 outstanding path updates with exact protected inp
 Tracked files and the index are clean; all four unknown untracked files remain.
 No required core implementation work remains. Preprod/mainnet/visual qualification
 remains conditional. Nothing was pushed.
+
+The direct native route also has earlier deployed-source records: G4 completed
+a compactc-free local-devnet cycle on 2026-10-01, and G5 completed a
+compactc-free public-preprod cycle on 2026-10-02 (blocks 2796106, 2796110 and
+2796114). The installed-product candidate `0658ea07d` passed its recorded
+local-devnet workflow; its later installed-product preprod wallet sync/funding
+gate remains incomplete. These scopes are distinct. G4/G5 evidence and the
+exact deployed G5 source are preserved in their dossiers.
+
+Map status reflects the October MRE: the claimed upstream named membership
+binding fields were not present; reads use public transcript operations and
+on-chain replay. M1/M2a/M2b and the testable M3 scope landed. Duplicate output
+wires and DATA field widening are resolved; DATA identity/transcript work, the
+Rust adapter extension, cell-binding investigation, asymmetric-key capture,
+wide-value builder check, M4 and M5 remain. Public scratch captures now have a
+tracked copy at
+`lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/`;
+`SCRATCH/` is still disposable working data and is not the sole evidence source.
+See `lode/MIDNIGHT_NEXT.md` for the ordered continuation.
 
 ## Blaster dual-path vocabulary and registry
 
@@ -218,7 +238,7 @@ baseline `44348396`); all S1–S8 findings fixed:
 - 2026-08-06: ambitious four-language MVP closed; 2026-08-06 regression
   (in-controller PasCard DIY) recorded and fenced in `Agents.md`.
 
-## Midnight/ZKIR implementation status (condensed 2026-08-22)
+## Midnight/ZKIR implementation status (condensed 2026-08-22; historical snapshot)
 
 In-progress second compiler target, unchanged in shape since the 2026-06/07
 work (per-commit MZK-* history in git log):
@@ -245,7 +265,7 @@ work (per-commit MZK-* history in git log):
 - Working-storage and witness `MAP-OF` declarations remain diagnostics until
   local/default map values and private map ABI semantics are specified.
 
-## Midnight/ZKIR S7 readiness record (transcribed 2026-09-29)
+## Midnight/ZKIR S7 readiness record (transcribed 2026-09-29; historical snapshot)
 
 User-facing residual summary with exact blockers + unblock conditions:
 `lode/CURRENT-LIMITATIONS.md`.
@@ -502,9 +522,9 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
   `vector_boundary`. R7 loop-temp families (2026-09-29):
   `r7_dyn_if_defer` (named deferral witness), `r7_dyn_until`,
   `r7_dyn_varying`, `r7_inspect_replacing`, `r7_inspect_tally`.
-  Blocked: map-lookup-selected-value membership (MZK-K
-  ABSENT), map read-modify output promotion
-  (`blocked-map-output-semantics-not-lowered`). Deferred: S5-undeclared
+  Map transcript implementation remains incomplete; the named upstream
+  membership-binding premise was disproved by the October MRE. DATA identity
+  and map read-modify output promotion remain gated. Deferred: S5-undeclared
   `LENGTH OF` (DEFER-NAMED); S2 `__dynamic_*_condition_*` subshape
   (parenthesized-atom + IrSource retry-loop convergence — needs
   topological lowering, controller-owned follow-up).
@@ -554,8 +574,10 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
   `_build_midnight/default/src/cabol.exe replay
   test/golden/midnight/mzk_p_replay/<family>.json`;
   `make test-midnight-unlowered-guard`; `make test-midnight-cli-tokens`.
-- **Known gaps:** MZK-K ABSENT (no official map membership schema upstream;
-  blocked-state pinned, upstream-watch filed with decision-flip condition);
+- **Known gaps (historical MZK matrix):** map transcript implementation and
+  DATA identity remain incomplete. The earlier named membership-binding
+  premise was disproved by the October MRE; do not treat it as an upstream
+  blocker. See the current continuation above.
   S6 target-evolution buffer deferred (needs IR v3 / ledger evolution;
   MZK-Q CLI/LSP fully closed R8 + `aa838abc9`); the Compact/direct
   comparison gate stays advisory — the required-flip is controller-owned;

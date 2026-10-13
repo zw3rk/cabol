@@ -90,7 +90,7 @@
   ],
   "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
   "currentPerformanceInvestigation": "Matched local C-provider SHA/summary accepted55fede531; final source/native/byte/link/digest installed checks PASS. All33artifactbytes equal. Compile reduction remains unattributed; no extra diagnostic gate required.",
-  "finalComposition": "Qualified execution065; controller actualunion3ffb48abb preserves both ancestries and exact production inputs. Final evidence/docsreview and safeoriginal update pending.",
+  "finalComposition": "Candidate 0658ea07d qualification and controller integration are complete at their recorded scopes. The installed-product local-devnet workflow passed; installed-product preprod wallet sync/funding remains incomplete. This product-workflow record does not subsume the earlier native G5 public-preprod deployment. Current CABOL map-emission work is tracked in lode/MIDNIGHT_NEXT.md.",
   "currentProviderQualification": {
     "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
     "evidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
@@ -512,5 +512,12 @@
     "protectedInputsUnchanged": true,
     "push": false,
     "scope": "Actual reviewed original-checkout fast-forward. Follow-up closure metadata does not change tested production inputs."
+  },
+  "currentNativeContinuation": {
+    "handoff": "lode/MIDNIGHT_NEXT.md",
+    "nativeG4": "lode/critical-review/midnight-direct-fullcycle-2026-10-01/EVIDENCE.md",
+    "nativeG5": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/EVIDENCE.md",
+    "mreWorkOrder": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md",
+    "status": "M1/M2a/M2b and testable M3 landed; Rust preimage transcript extension, cell-binding investigation, asymmetric-key capture, wide-value builder check, M4 and M5 remain; DATA identity/transcript remains open."
   }
 }
