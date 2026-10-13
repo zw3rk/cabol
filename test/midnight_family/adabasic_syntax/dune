@@ -1,4 +1,4 @@
 (test
  (name test_adabasic_midnight_syntax)
- (libraries cabol.adabasic ounit2 zarith)
+ (libraries cabol.adabasic cabol.midnight ounit2 zarith)
  (modules test_adabasic_midnight_syntax))
