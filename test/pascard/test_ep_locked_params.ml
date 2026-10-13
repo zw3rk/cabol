@@ -378,10 +378,26 @@ let refusals =
      header ^ "params fee: PaymentKeyHash;" ^ tail);
     ("bare item before the context parameter", "PASC-EP-E002", 4, 13,
      header ^ "params extra; ctx: PlutusV3.ScriptContext;" ^ tail);
-    ("params before plutus (the retired state-machine header order)",
-     "PASC-EP-E002", 3, 1,
+    (* Ruling of 2026-10-13: params may stand before plutus. The
+       refusals that remain are a missing plutus line and a second one. *)
+    (* No plutus line at all is not locked-route work (no script-argument
+       token): the canonical-v2 owner refuses at the uses line, in either
+       order, as it did before the ruling. *)
+    ("params first, plutus line missing", "PASC-P5-E010", 2, 1,
      "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext; \
-      fee: PaymentKeyHash;\nplutus v3;" ^ tail);
+      fee: PaymentKeyHash;" ^ tail);
+    ("params first, duplicate plutus line", "PASC-EP-E002", 5, 1,
+     "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext; \
+      fee: PaymentKeyHash;\nplutus v3;\nplutus v3;" ^ tail);
+    ("plutus first, duplicate params line", "PASC-EP-E002", 5, 1,
+     "program Order;\nuses PlutusV3;\nplutus v3;\nparams ctx: \
+      PlutusV3.ScriptContext;\nparams ctx: PlutusV3.ScriptContext;" ^ tail);
+    ("plutus between two params lines", "PASC-EP-E002", 5, 1,
+     "program Order;\nuses PlutusV3;\nparams ctx: PlutusV3.ScriptContext;\n\
+      plutus v3;\nparams ctx: PlutusV3.ScriptContext;" ^ tail);
+    ("plutus before uses", "PASC-EP-E002", 3, 1,
+     "program Order;\nplutus v3;\nuses PlutusV3;\nparams ctx: \
+      PlutusV3.ScriptContext;" ^ tail);
     ("no uses clause for PlutusV3.ScriptContext", "PASC-EP-E003", 3, 13,
      "program NoUses;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext; \
       fee: PaymentKeyHash;" ^ tail);
@@ -452,6 +468,53 @@ let test_cli_parse_check_compile _ =
          in
          go 0))
 
+(* --- Header order (ruling of 2026-10-13): after [uses], the [plutus]
+   line and the [params] line stand in either order, with the same
+   meaning. --- *)
+
+let workspace_root =
+  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
+  | Some r when r <> "" -> r
+  | _ -> Sys.getcwd ()
+
+let locked_fixture_src () =
+  read_text
+    (Filename.concat workspace_root
+       "test/family/locked_fc01/family_vesting_claim.pascard")
+
+(* Swap the [plutus v3;] line and the one-line [params] line. *)
+let params_first src =
+  let lines = String.split_on_char '\n' src in
+  let rec go = function
+    | "plutus v3;" :: p :: rest
+      when String.length p >= 6 && String.sub p 0 6 = "params" ->
+        p :: "plutus v3;" :: rest
+    | l :: rest -> l :: go rest
+    | [] -> []
+  in
+  String.concat "\n" (go lines)
+
+let same_bytes ~label ?params_sidecar src =
+  let swapped = params_first src in
+  assert_bool (label ^ ": the swap must change the text") (swapped <> src);
+  let a = artifact_or_fail ~label (compile_with ?params_sidecar src) in
+  let b = artifact_or_fail ~label (compile_with ?params_sidecar swapped) in
+  assert_equal ~msg:(label ^ ": UPLC text")
+    a.Cabol_backend.Backend_artifacts.uplc_text b.Cabol_backend.Backend_artifacts.uplc_text
+    ~printer:(fun s -> string_of_int (String.length s))
+
+let test_header_order_same_bytes _ =
+  same_bytes ~label:"locked fixture" (locked_fixture_src ());
+  let entries =
+    [ ("fee", cbor_pkh ben28); ("deadline", cbor_int 1000) ]
+  in
+  same_bytes ~label:"parameters, no cast" ~params_sidecar:(sidecar entries)
+    escrow_src;
+  same_bytes ~label:"parameters, with a cast" ~params_sidecar:(sidecar entries)
+    escrow_spending_src;
+  (* The audit form (no sidecar) takes both orders too. *)
+  same_bytes ~label:"parameters, audit form" escrow_spending_src
+
 let () =
   let tests =
     [
@@ -463,6 +526,8 @@ let () =
       "malformed sidecar values fail closed"
       >:: test_malformed_values_fail_closed;
       "CLI parse, check, compile" >:: test_cli_parse_check_compile;
+      "params-first header compiles to the same bytes"
+      >:: test_header_order_same_bytes;
     ]
     @ List.map
         (fun (label, code, line, col, src) ->

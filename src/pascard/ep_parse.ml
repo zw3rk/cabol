@@ -4,9 +4,13 @@
    [parse] call (an explicit cursor); there is no global state.
 
    Main program grammar (M1):
-     program := 'program' IDENT ';' uses? plutus params? var?
+     program := 'program' IDENT ';' uses? header var?
                 'begin' stmt* 'end' '.' EOF
      uses    := 'uses' dotted (',' dotted)* ';'
+     header  := plutus params? | params plutus
+                (* ruling of 2026-10-13: after 'uses' the 'plutus' line
+                   and the 'params' line stand in either order; the
+                   'plutus' line is required and each line stands once *)
      plutus  := 'plutus' IDENT ';'            (* vN *)
      params  := 'params' IDENT ':' dotted ';' (IDENT ':' dotted ';')*
                 (* the context parameter, then PAS-26 script parameters *)
@@ -1006,11 +1010,18 @@ let parse_program_tokens ~file:_ (tokens : token list) :
     ignore
       (expect c "';'" (function K_semi -> true | _ -> false) : token);
     let uses = parse_uses c in
-    let plutus_major, plutus_span = parse_plutus c in
-    let params, script_params =
-      match parse_params c with
-      | Some (p, sps) -> (Some p, sps)
-      | None -> (None, [])
+    let (plutus_major, plutus_span), params, script_params =
+      match (peek c).kind with
+      | K_params -> (
+          (* params first, then the required plutus line *)
+          match parse_params c with
+          | Some (p, sps) -> (parse_plutus c, Some p, sps)
+          | None -> fail (peek c) "expected 'plutus vN;'")
+      | _ ->
+          let pl = parse_plutus c in
+          (match parse_params c with
+          | Some (p, sps) -> (pl, Some p, sps)
+          | None -> (pl, None, []))
     in
     let consts, types, vars = parse_program_sections c in
     let routines = parse_routines c in
