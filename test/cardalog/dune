@@ -29,6 +29,13 @@
        (modules test_checked)
        (package cabol))
 
+; Approved public Boolean finite-relation admission for Midnight ZKIR.
+(test
+ (name test_midnight_syntax)
+ (modules test_midnight_syntax)
+ (libraries cabol.cardalog cabol.midnight ounit2 str zarith)
+ (package cabol))
+
 (test
        (name test_aggregate_foundation)
        (libraries cabol.cardalog ounit2 str)
