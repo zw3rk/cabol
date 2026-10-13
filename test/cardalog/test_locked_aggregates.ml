@@ -26,6 +26,7 @@
 open OUnit2
 
 module LS = Cabol_cardalog.Locked_surface
+module LC = Cabol_cardalog.Locked_core
 module S = Cabol_cardalog.Syntax
 module C = Cabol_cardalog.Checked
 module P = Cabol_cardalog.Planner
@@ -116,20 +117,20 @@ let expect_refusal ?(filename = "l2a-agg.clog") code line column source =
   | Ok _summary ->
       assert_failure (Printf.sprintf "expected %s refusal, got acceptance" code)
   | Error error ->
-      assert_equal ~msg:"refusal code" code error.LS.code;
-      assert_equal ~msg:"refusal line" line error.LS.span.S.start_pos.S.line;
-      assert_equal ~msg:"refusal column" column error.LS.span.S.start_pos.S.column;
-      assert_equal ~msg:"refusal filename" filename error.LS.span.S.start_pos.S.filename;
+      assert_equal ~msg:"refusal code" code error.LC.code;
+      assert_equal ~msg:"refusal line" line error.LC.span.S.start_pos.S.line;
+      assert_equal ~msg:"refusal column" column error.LC.span.S.start_pos.S.column;
+      assert_equal ~msg:"refusal filename" filename error.LC.span.S.start_pos.S.filename;
       error
 
 let expect_parse_refusal ?(filename = "l2a-agg.clog") line column source =
   match LS.check_program ~filename source with
   | Ok _summary -> assert_failure "expected a parse-shape refusal, got acceptance"
   | Error error ->
-      assert_equal ~msg:"parse refusal code" "CLOG-LC2-E-PARSE" error.LS.code;
-      assert_equal ~msg:"parse refusal kind" `Parse error.LS.kind;
-      assert_equal ~msg:"parse refusal line" line error.LS.span.S.start_pos.S.line;
-      assert_equal ~msg:"parse refusal column" column error.LS.span.S.start_pos.S.column;
+      assert_equal ~msg:"parse refusal code" "CLOG-LC2-E-PARSE" error.LC.code;
+      assert_equal ~msg:"parse refusal kind" `Parse error.LC.kind;
+      assert_equal ~msg:"parse refusal line" line error.LC.span.S.start_pos.S.line;
+      assert_equal ~msg:"parse refusal column" column error.LC.span.S.start_pos.S.column;
       ()
 
 
@@ -296,7 +297,7 @@ let test_count_result_may_not_be_anonymous _ =
   let error =
     expect_refusal "CLOG-E3019" body (column_of_last source body "_)") source
   in
-  assert_contains "names the aggregate result law" "named variable" error.LS.message
+  assert_contains "names the aggregate result law" "named variable" error.LC.message
 
 let test_count_result_may_not_be_bound_before _ =
   let source =
@@ -305,7 +306,7 @@ let test_count_result_may_not_be_bound_before _ =
   in
   let body = entry_body_line source + 1 in
   let error = expect_refusal "CLOG-E3019" body (column_of source body "Count") source in
-  assert_contains "names the freshness law" "already bound" error.LS.message
+  assert_contains "names the freshness law" "already bound" error.LC.message
 
 let test_count_over_aggregate_defined_relation_refused _ =
   let tally_decls =
@@ -322,7 +323,7 @@ let test_count_over_aggregate_defined_relation_refused _ =
   in
   let body = entry_body_line source in
   let error = expect_refusal "CLOG-E3021" body (column_of source body "tally") source in
-  assert_contains "names the double-aggregate target" "tally/1" error.LS.message
+  assert_contains "names the double-aggregate target" "tally/1" error.LC.message
 
 let test_aggregate_over_aggregate_builtin_refused_at_parse _ =
   let source =
@@ -346,7 +347,7 @@ let test_sum_value_must_occur_in_the_counted_goal _ =
   let source = module_with "sum(owner(_), Value, Total)" in
   let body = entry_body_line source in
   let error = expect_refusal "CLOG-E3020" body (column_of source body "Value") source in
-  assert_contains "names the absent value" "does not occur" error.LS.message
+  assert_contains "names the absent value" "does not occur" error.LC.message
 
 let test_sum_value_must_sit_at_an_integer_out_column _ =
   let source = module_with "sum(tx_signer(TxInfo, Key), Key, Total)" in
@@ -354,7 +355,7 @@ let test_sum_value_must_sit_at_an_integer_out_column _ =
   (* The value selector is the SECOND Key on the line (the sum's argument);
      the first sits inside tx_signer. *)
   let error = expect_refusal "CLOG-E3020" body (column_of_last source body "Key") source in
-  assert_contains "names the non-integer column" "payment_key_hash" error.LS.message
+  assert_contains "names the non-integer column" "payment_key_hash" error.LC.message
 
 let test_sum_value_may_not_be_bound_before _ =
   let source =
@@ -363,13 +364,13 @@ let test_sum_value_may_not_be_bound_before _ =
   in
   let body = entry_body_line source + 1 in
   let error = expect_refusal "CLOG-E3020" body (column_of_last source body "Value") source in
-  assert_contains "names the freshness law" "already bound" error.LS.message
+  assert_contains "names the freshness law" "already bound" error.LC.message
 
 let test_sum_total_must_differ_from_its_value _ =
   let source = module_with "sum(tx_output(Who, Paid), Paid, Paid)" in
   let body = entry_body_line source in
   let error = expect_refusal "CLOG-E3019" body (column_of_last source body "Paid") source in
-  assert_contains "names the distinct-total law" "distinct" error.LS.message
+  assert_contains "names the distinct-total law" "distinct" error.LC.message
 
 let test_sum_total_may_not_be_bound_before _ =
   let source =
@@ -378,7 +379,7 @@ let test_sum_total_may_not_be_bound_before _ =
   in
   let body = entry_body_line source + 1 in
   let error = expect_refusal "CLOG-E3019" body (column_of_last source body "Total") source in
-  assert_contains "names the freshness law" "already bound" error.LS.message
+  assert_contains "names the freshness law" "already bound" error.LC.message
 
 let test_aggregate_local_variables_do_not_leak _ =
   (* The sum's per-row value is aggregate-local: only the total binds
@@ -388,7 +389,7 @@ let test_aggregate_local_variables_do_not_leak _ =
   in
   let body = entry_body_line source + 1 in
   let error = expect_refusal "CLOG-E3009" body (column_of source body "Paid") source in
-  assert_contains "names the leaked variable" "Paid" error.LS.message
+  assert_contains "names the leaked variable" "Paid" error.LC.message
 
 let test_reserved_names_are_not_user_definable _ =
   let source =
@@ -399,7 +400,7 @@ let test_reserved_names_are_not_user_definable _ =
   (* The fact clause under the reserved builtin name refuses at its head. *)
   let reserved_line = entry_body_line source - 2 in
   let error = expect_refusal "CLOG-E3006" reserved_line 1 source in
-  assert_contains "names the reserved builtin" "reserved" error.LS.message
+  assert_contains "names the reserved builtin" "reserved" error.LC.message
 
 (* {1 Malformed aggregate shapes refuse at parse, located} *)
 

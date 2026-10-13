@@ -1,0 +1,306 @@
+(* EP-F1 M2 — fixture verdicts: the locked fixture compiles to CPS and
+   accepts exactly the spending-just-datum policy; every verdict is
+   compared with the older-surface port's artifact on the same context.
+
+   Contexts are hand-written real-chain-shaped V3 script contexts. *)
+
+open OUnit2
+
+module U = Cabol_uplc.Uplc_ast
+module F = Cabol_kernel.Sc_fixture
+module Eval = Cabol_backend.Eval_reference
+module Arts = Cabol_backend.Backend_artifacts
+
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root" else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let locked_fixture_path =
+  Filename.concat project_root "test/family/locked_fc01/family_vesting_claim.clog"
+
+let older_port_path =
+  Filename.concat project_root "examples/family/contracts/FC01-vesting/cardalog/claim.clog"
+
+let read_file path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+      really_input_string channel (in_channel_length channel))
+
+(* {1 Context builders} *)
+
+let beneficiary = Bytes.of_string "0123456789012345678901234567"
+
+let deadline = 1000
+
+let i n = U.I (Z.of_int n)
+let b bytes = U.B bytes
+let constr tag fields = U.Constr (Z.of_int tag, fields)
+let list items = U.DataList items
+
+let closed_finite t = constr 0 [ constr 1 [ i t ]; constr 1 [] ]
+let validity_range ~lower ~upper =
+  constr 0 [ closed_finite lower; closed_finite upper ]
+
+let txoutref = constr 0 [ b (Bytes.of_string "txid-0123456789abcdef"); i 0 ]
+
+let vesting_datum ?(tag = 0) beneficiary deadline =
+  constr tag [ b beneficiary; i deadline ]
+
+let spending_info datum_option = constr 1 [ txoutref; datum_option ]
+let just datum = constr 0 [ datum ]
+let nothing = constr 1 []
+
+let txinfo ~signatories ~lower ~upper =
+  let out =
+    constr 0
+      [ b (Bytes.of_string "0123456789012345678901234567");
+        U.Map [ (b (Bytes.of_string ""), U.Map [ (b (Bytes.of_string ""), i 1000) ]) ];
+        constr 1 [];
+        constr 1 [];
+      ]
+  in
+  let txin =
+    constr 0
+      [ constr 0 [ b (Bytes.of_string "in-tx-0123456789abcdef"); i 0 ]; out ]
+  in
+  constr 0
+    [ list [ txin ];
+      list [];
+      list [ out ];
+      i 200;
+      U.Map [];
+      list [];
+      U.Map [];
+      validity_range ~lower ~upper;
+      list (List.map b signatories);
+      U.Map [];
+      U.Map [];
+      b (Bytes.of_string "synthetic-current-tx");
+      U.Map [];
+      list [];
+      constr 1 [];
+      constr 1 [];
+    ]
+
+let context ~signatories ~lower ~upper script_info =
+  constr 0 [ txinfo ~signatories ~lower ~upper; i 0; script_info ]
+
+let spending_context ~signatories ~lower ~upper datum_option =
+  context ~signatories ~lower ~upper (spending_info datum_option)
+
+let accept_context =
+  spending_context ~signatories:[ beneficiary ] ~lower:1000 ~upper:2000000
+    (just (vesting_datum beneficiary deadline))
+
+(* {1 Artifacts} *)
+
+let locked_artifacts =
+  lazy
+    (let source = read_file locked_fixture_path in
+     match
+       Cabol_cardalog.Locked_lower.compile ~filename:locked_fixture_path source
+     with
+     | Error error ->
+         assert_failure
+           (Printf.sprintf "fixture must lower: %s: %s" error.Cabol_cardalog.Locked_lower.code
+              error.Cabol_cardalog.Locked_lower.message)
+     | Ok compiled -> (
+         match compiled.Cabol_cardalog.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+         | Some arts -> arts
+         | None -> assert_failure "fixture compile returned no artifacts"))
+
+let older_artifacts =
+  lazy
+    (let source = read_file older_port_path in
+     let outcome = Cabol_cardalog.Surface.compile ~name:"FC01-claim" source in
+     match outcome.Cabol_backend.Compile.artifacts with
+     | Some arts -> arts
+     | None ->
+         let codes =
+           String.concat ";"
+             (List.map
+                (fun (diagnostic : Cabol_backend.Diagnostic.t) -> diagnostic.code)
+                outcome.Cabol_backend.Compile.diagnostics)
+         in
+         assert_failure ("older port must compile: " ^ codes))
+
+type verdict = Accept | Reject
+
+let verdict_of_eval = function
+  | Eval.Success (Eval.VConst U.Unit) -> Accept
+  | Eval.Success _ -> Reject
+  | Eval.Failure _ -> Reject
+  | Eval.Unsupported _ -> Reject
+
+let verdict arts ctx = verdict_of_eval (Eval.evaluate_validator_with_data arts ctx)
+
+let string_of_verdict = function Accept -> "accept" | Reject -> "reject"
+
+(* Every verdict is compared with the older port's artifact on the same
+   context; a divergence fails with both verdicts shown. *)
+let check_case label ctx expected =
+  let mine = verdict (Lazy.force locked_artifacts) ctx in
+  let older = verdict (Lazy.force older_artifacts) ctx in
+  assert_equal ~msg:(label ^ ": locked verdict") expected mine
+    ~printer:string_of_verdict;
+  assert_equal ~msg:(label ^ ": older-port agreement") older mine
+    ~printer:string_of_verdict
+
+(* {1 Cases} *)
+
+let test_accept_signed_at_deadline _ =
+  check_case "signed at deadline" accept_context Accept
+
+let test_accept_signed_after_deadline _ =
+  let ctx =
+    spending_context ~signatories:[ beneficiary ] ~lower:1500 ~upper:2000000
+      (just (vesting_datum beneficiary deadline))
+  in
+  check_case "signed after deadline" ctx Accept
+
+let test_reject_unsigned _ =
+  let ctx =
+    spending_context ~signatories:[] ~lower:1000 ~upper:2000000
+      (just (vesting_datum beneficiary deadline))
+  in
+  check_case "unsigned" ctx Reject
+
+let test_reject_wrong_signer _ =
+  let ctx =
+    spending_context
+      ~signatories:[ Bytes.of_string "zzzzzzzzzzzzzzzzzzzzzzzzzzzz" ]
+      ~lower:1000 ~upper:2000000
+      (just (vesting_datum beneficiary deadline))
+  in
+  check_case "wrong signer" ctx Reject
+
+let test_reject_too_early _ =
+  let ctx =
+    spending_context ~signatories:[ beneficiary ] ~lower:500 ~upper:2000000
+      (just (vesting_datum beneficiary deadline))
+  in
+  check_case "too early" ctx Reject
+
+let test_reject_datum_absent _ =
+  let ctx = spending_context ~signatories:[ beneficiary ] ~lower:1000 ~upper:2000000 nothing in
+  check_case "datum absent" ctx Reject
+
+let test_reject_datum_other_index _ =
+  let ctx =
+    spending_context ~signatories:[ beneficiary ] ~lower:1000 ~upper:2000000
+      (just (vesting_datum ~tag:1 beneficiary deadline))
+  in
+  check_case "datum other index" ctx Reject
+
+let test_reject_malformed_script_info _ =
+  check_case "script info bad tag"
+    (context ~signatories:[ beneficiary ] ~lower:1000 ~upper:2000000 (constr 99 []))
+    Reject;
+  check_case "script info non-constr"
+    (context ~signatories:[ beneficiary ] ~lower:1000 ~upper:2000000 (i 5))
+    Reject
+
+let other_purposes =
+  [ ("minting", constr 0 [ b (Bytes.of_string "policy0123456789012345678901") ]);
+    ("rewarding", constr 2 [ constr 0 [ b beneficiary ] ]);
+    ("certifying", constr 3 [ i 0; constr 0 [] ]);
+    ("voting", constr 4 [ constr 0 [ constr 0 [ b beneficiary ] ] ]);
+    ("proposing", constr 5 [ i 0; constr 0 [] ]);
+  ]
+
+let test_reject_other_purposes _ =
+  List.iter
+    (fun (label, script_info) ->
+      check_case label
+        (context ~signatories:[ beneficiary ] ~lower:1000 ~upper:2000000 script_info)
+        Reject)
+    other_purposes
+
+(* {1 Wider contexts}
+
+   Contexts with a well-formed address in the TxOut, so only the varied
+   part (signers, bounds, datum, arities) decides the verdict. *)
+
+let ben_s = Bytes.to_string beneficiary
+let other_s = "zzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+let by s = Bytes.of_string s
+let fin ?(closed = true) t = constr 0 [ constr 1 [ i t ]; constr (if closed then 1 else 0) [] ]
+let neg_inf = constr 0 [ constr 0 []; constr 1 [] ]
+let pos_inf = constr 0 [ constr 2 []; constr 1 [] ]
+
+let wide_txinfo ?(extra = []) ~signers ~lower ~upper () =
+  let out =
+    constr 0
+      [ constr 0 [ constr 0 [ b beneficiary ]; constr 1 [] ];
+        U.Map [ (b (by ""), U.Map [ (b (by ""), i 1000) ]) ]; constr 0 []; constr 1 [] ]
+  in
+  constr 0
+    ([ list [ constr 0 [ txoutref; out ] ]; list []; list [ out ]; i 200; U.Map []; list [];
+       U.Map []; constr 0 [ lower; upper ]; list (List.map (fun s -> b (by s)) signers);
+       U.Map []; U.Map []; b (by "synthetic-current-tx"); U.Map []; list []; constr 1 []; constr 1 [] ]
+     @ extra)
+
+let default_datum = vesting_datum beneficiary deadline
+
+let wide ?(tx_extra = []) ?(ctx_extra = []) ?(signers = [ ben_s ]) ?(lower = fin 1000)
+    ?(upper = fin 2000000) ?(info = spending_info (just default_datum)) () =
+  constr 0 ([ wide_txinfo ~extra:tx_extra ~signers ~lower ~upper (); i 0; info ] @ ctx_extra)
+
+let datum_info fields = spending_info (just (constr 0 fields))
+
+let b27 = "012345678901234567890123456"
+
+let wide_cases =
+  [ ("signed at the deadline", wide (), Accept);
+    ("two signers, beneficiary first", wide ~signers:[ ben_s; other_s ] (), Accept);
+    ("two signers, beneficiary second", wide ~signers:[ other_s; ben_s ] (), Accept);
+    ("three signers, beneficiary last",
+     wide ~signers:[ other_s; "yyyyyyyyyyyyyyyyyyyyyyyyyyyy"; ben_s ] (), Accept);
+    ("open lower bound at deadline - 1", wide ~lower:(fin ~closed:false 999) (), Accept);
+    ("upper bound +inf", wide ~upper:pos_inf (), Accept);
+    ("beneficiary of 27 bytes, signed by it",
+     wide ~signers:[ b27 ] ~info:(datum_info [ b (by b27); i deadline ]) (), Accept);
+    ("open lower bound at deadline - 2", wide ~lower:(fin ~closed:false 998) (), Reject);
+    ("closed lower bound at deadline - 1", wide ~lower:(fin 999) (), Reject);
+    ("lower bound -inf", wide ~lower:neg_inf (), Reject);
+    ("lower bound +inf", wide ~lower:pos_inf (), Reject);
+    ("datum with a third field", wide ~info:(datum_info [ b beneficiary; i deadline; i 0 ]) (), Reject);
+    ("datum with one field", wide ~info:(datum_info [ b beneficiary ]) (), Reject);
+    ("deadline is bytes", wide ~info:(datum_info [ b beneficiary; b (by "x") ]) (), Reject);
+    ("Just with two fields",
+     wide ~info:(spending_info (constr 0 [ default_datum; i 0 ])) (), Reject);
+    ("spending info with three fields",
+     wide ~info:(constr 1 [ txoutref; just default_datum; i 0 ]) (), Reject);
+    ("TxInfo with 17 fields", wide ~tx_extra:[ i 0 ] (), Reject);
+    ("context with four fields", wide ~ctx_extra:[ i 0 ] (), Reject) ]
+
+let test_wide_contexts _ =
+  List.iter (fun (label, ctx, expected) -> check_case label ctx expected) wide_cases
+
+(* {1 Route} *)
+
+let test_fixture_compiles _ =
+  ignore (Lazy.force locked_artifacts);
+  ignore (Lazy.force older_artifacts)
+
+let suite =
+  "epf1-fixture" >::: [
+      "fixture compiles" >:: test_fixture_compiles;
+      "accept signed at deadline" >:: test_accept_signed_at_deadline;
+      "accept signed after deadline" >:: test_accept_signed_after_deadline;
+      "reject unsigned" >:: test_reject_unsigned;
+      "reject wrong signer" >:: test_reject_wrong_signer;
+      "reject too early" >:: test_reject_too_early;
+      "reject datum absent" >:: test_reject_datum_absent;
+      "reject datum other index" >:: test_reject_datum_other_index;
+      "reject malformed script info" >:: test_reject_malformed_script_info;
+      "reject other purposes" >:: test_reject_other_purposes;
+      "wider contexts (18)" >:: test_wide_contexts;
+    ]
+
+let () = run_test_tt_main suite
