@@ -52,7 +52,7 @@ let replace_at index value fields =
 
 (* The accepting vesting context: beneficiary signs, validity starts at the
    deadline, the datum is Just (Constr 0 [beneficiary; deadline]). *)
-let beneficiary = "ben"
+let beneficiary = String.make 28 'b'
 
 let deadline = 1_000
 
@@ -85,18 +85,22 @@ let tx_id = String.make 32 'a'
 let good_ref = constr 0 [ bytes tx_id; int 0 ]
 
 (* The three shapes the harness names, plus the other malformed shapes the
-   same rule covers. *)
-let malformed_refs =
-  [ ("reference_tag_1", constr 1 [ bytes tx_id; int 0 ]);
-    ("reference_extra_field", constr 0 [ bytes tx_id; int 0; int 0 ]);
+   same rule covers, built around a given well-formed id. *)
+let malformed_refs_for id =
+  [ ("reference_tag_1", constr 1 [ bytes id; int 0 ]);
+    ("reference_extra_field", constr 0 [ bytes id; int 0; int 0 ]);
     ("reference_integer", int 0);
-    ("reference_missing_field", constr 0 [ bytes tx_id ]);
+    ("reference_missing_field", constr 0 [ bytes id ]);
     ("reference_no_fields", constr 0 []);
     ("reference_id_not_bytes", constr 0 [ int 7; int 0 ]);
-    ("reference_index_not_integer", constr 0 [ bytes tx_id; bytes "x" ]);
-    ("reference_swapped_fields", constr 0 [ int 0; bytes tx_id ]);
-    ("reference_bytes", bytes tx_id);
-    ("reference_list", U.DataList [ bytes tx_id; int 0 ]) ]
+    ("reference_index_not_integer", constr 0 [ bytes id; bytes "x" ]);
+    ("reference_swapped_fields", constr 0 [ int 0; bytes id ]);
+    ("reference_bytes", bytes id);
+    ("reference_list", U.DataList [ bytes id; int 0 ]);
+    ("reference_map", U.Map [ (bytes id, int 0) ]);
+    ("reference_large_tag", constr 1_000_000 [ bytes id; int 0 ]) ]
+
+let malformed_refs = malformed_refs_for tx_id
 
 (* Accept only the unit result; an explicit reject is the failure
    "error term" (a builtin fault carries the builtin's own message). *)
@@ -165,11 +169,93 @@ let test_second_program_is_general _ =
           (Ctx.context_of_purpose purpose))
     Ctx.known_purposes
 
+(* ------------------------------------------------------------------ *)
+(* The two other public surfaces with a declared spending context:      *)
+(* the narrowing surface (PLUTUS V3 WITH ... AS SPENDING) and the record *)
+(* surface (PURPOSE SPENDING). Both check the reference before any body, *)
+(* also when the program never reads it.                                 *)
+
+let narrow_unread_source =
+  String.concat "\n"
+    [ "PLUTUS V3"; "CONTEXT CTX AS SCRIPTCONTEXT";
+      "WITH CTX.SCRIPT AS SPENDING";
+      "  REQUIRE CTX.TX.VALIDITY.FROM >= 1000"; "  ACCEPT"; "END WITH"; "" ]
+
+let narrow_ref_id_source =
+  String.concat "\n"
+    [ "PLUTUS V3"; "CONTEXT CTX AS SCRIPTCONTEXT";
+      "WITH CTX.SCRIPT AS SPENDING";
+      "  REQUIRE REF.ID IN CTX.TX.SIGNATORIES"; "  ACCEPT"; "END WITH"; "" ]
+
+let record_source =
+  String.concat "\n"
+    [ "PLUTUS V3"; "PURPOSE SPENDING";
+      "DATUM TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME";
+      "CONTEXT AS SCRIPTCONTEXT OF VestingDatum"; "REDEEMER IGNORED";
+      "REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary";
+      "REQUIRE TX_LOWER_BOUND >= CONTEXT.DATUM.deadline"; "ACCEPT"; "" ]
+
+(* [accepting] are well-formed references the program's policy accepts. *)
+let check_surface ?(base = vesting_context) label source ~accepting =
+  let arts = Ctx.compile_ok label ~filename:(label ^ ".abas") source in
+  assert_accepts arts (label ^ " accepts the context") base;
+  List.iter
+    (fun (name, outref) ->
+      assert_accepts arts (label ^ " accepts " ^ name)
+        (with_outref outref base))
+    accepting;
+  List.iter
+    (fun (name, outref) ->
+      assert_explicit_reject arts (label ^ " rejects " ^ name)
+        (with_outref outref base))
+    (malformed_refs_for beneficiary);
+  (* Other purposes keep rejecting: the new prefix does not replace the
+     purpose gate. *)
+  List.iter
+    (fun purpose ->
+      if purpose <> Purpose.Spending then
+        Ctx.reject arts
+          (label ^ " rejects " ^ Ctx.purpose_name purpose)
+          (Ctx.context_of_purpose purpose))
+    Ctx.known_purposes
+
+let test_narrowing_unread _ =
+  check_surface "narrowing unread reference" narrow_unread_source
+    ~accepting:
+      [ ("a well-formed reference", constr 0 [ bytes beneficiary; int 0 ]);
+        ("empty bytes", constr 0 [ bytes ""; int 0 ]);
+        ("a negative index", constr 0 [ bytes tx_id; int (-1) ]) ]
+
+let test_narrowing_ref_id _ =
+  check_surface
+    ~base:(with_outref (constr 0 [ bytes beneficiary; int 0 ]) vesting_context)
+    "narrowing REF.ID" narrow_ref_id_source
+    ~accepting:
+      [ ("a well-formed reference", constr 0 [ bytes beneficiary; int 0 ]);
+        ("a negative index", constr 0 [ bytes beneficiary; int (-1) ]) ];
+  (* The policy still bites: a well-formed reference whose id is no signer. *)
+  let arts =
+    Ctx.compile_ok "narrowing REF.ID" ~filename:"ref-id.abas"
+      narrow_ref_id_source
+  in
+  Ctx.reject arts "REF.ID not among the signatories"
+    (with_outref good_ref vesting_context)
+
+let test_record_surface _ =
+  check_surface "record surface" record_source
+    ~accepting:
+      [ ("a well-formed reference", constr 0 [ bytes tx_id; int 0 ]);
+        ("empty bytes", constr 0 [ bytes ""; int 0 ]);
+        ("a negative index", constr 0 [ bytes tx_id; int (-1) ]) ]
+
 let suite =
   "EQ spent output reference"
   >::: [ "fixture accepts well-formed" >:: test_fixture_accepts_well_formed;
          "fixture rejects malformed references"
          >:: test_fixture_rejects_malformed_references;
-         "second program is general" >:: test_second_program_is_general ]
+         "second program is general" >:: test_second_program_is_general;
+         "narrowing surface, reference unread" >:: test_narrowing_unread;
+         "narrowing surface, REF.ID bound" >:: test_narrowing_ref_id;
+         "record surface" >:: test_record_surface ]
 
 let () = run_test_tt_main suite
