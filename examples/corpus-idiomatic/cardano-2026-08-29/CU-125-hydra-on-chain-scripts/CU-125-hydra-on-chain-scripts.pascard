@@ -1,0 +1,41 @@
+(* Hydra deposit spending validator (deposit.ak). The record
+   surface has no list field, so the three-field datum is not
+   declared and neither deadline fence is read. Each redeemer arm
+   requires a signature of the all-zero payment key, which no
+   transaction carries, and then accept: this surface has no
+   reject statement, and a case arm must end in accept. The zero
+   key is not a source signer. Recover's integer is not read,
+   because the only reads are predicate operands and using the
+   integer as a time or a payment bound would state a check the
+   source does not make.
+
+    unit-id: CU-125-hydra-on-chain-scripts
+    corpus-row: CC-0125
+    source-repo: cardano-scaling/hydra
+    source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+    source-path: hydra-plutus/validators/deposit.ak
+    source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-10-13
+    lane: rc-cc0125-pascard
+    reviewer: queued *)
+
+program HydraOnChainScripts;
+params Context
+purpose spending
+const closed: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
+type DepositRedeemer = (Claim, Recover);
+begin
+  case Context.Redeemer of
+  Claim: begin
+    require Context.Tx.SignedBy(closed);
+    accept
+  end;
+  Recover: begin
+    require Context.Tx.SignedBy(closed);
+    accept
+  end
+  end
+end.

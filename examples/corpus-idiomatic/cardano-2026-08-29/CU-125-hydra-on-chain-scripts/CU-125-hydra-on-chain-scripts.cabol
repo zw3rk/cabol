@@ -1,0 +1,214 @@
+      * unit-id: CU-125-hydra-on-chain-scripts
+      * corpus-row: CC-0125
+      * source-repo: cardano-scaling/hydra
+      * source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+      * source-path: hydra-plutus/validators/deposit.ak
+      * source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-10-13
+      * lane: rc-cc0125-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-125-HYDRA-ON-CHAIN-SCRIPTS.
+       AUTHOR. "RC-CC0125-CABOL".
+       DATE-WRITTEN. "2026-10-13".
+      *
+      * Hydra deposit spending validator (deposit.ak). Claim
+      * requires a finite validity upper bound at or before the
+      * datum deadline and the first head input whose Increment
+      * redeemer names this output. The Increment wrapper's field
+      * count is not checked. Recover requires a finite validity
+      * lower bound strictly after the deadline and exactly one
+      * input at this script, then rejects: SORT is not a
+      * statement and CONS-LIST does not code-generate, so the
+      * sorted commit hash is not evaluated. Other purposes
+      * reject at the spending boundary. D06 through D10 are
+      * reason literals. The other reject texts name this
+      * translation's closed corners.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-IDX            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STEP           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HEAD-IDX       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-HASH       PIC X(28) USAGE BYTE-STRING.
+          05 WS-HEAD-NAME      PIC X(11) USAGE BYTE-STRING
+             VALUE x"4879647261486561645632".
+          05 WS-KEY            USAGE DATA.
+          05 WS-VAL            USAGE DATA.
+          05 WS-REST           USAGE DATA.
+          05 WS-IN             USAGE DATA.
+          05 WS-REF            USAGE DATA.
+          05 WS-HEAD-RD        USAGE DATA.
+          05 WS-INNER          USAGE DATA.
+          05 WS-CLAIMED        USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 TX-INPUTS      USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 TX-OUTPUTS     USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA.
+             03 TX-REDEEMERS   USAGE DATA MAP-OF DATA TO DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+             03 FILLER         USAGE DATA.
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Datum = Constr 0 [head_id, deadline, commits]
+             03 DEPOSIT-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 HEAD-ID     PIC X(28) USAGE POLICY-ID.
+                04 DEADLINE    USAGE POSIX-TIME.
+                04 COMMITS     USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-DEPOSIT.
+           IF DEPOSIT-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       PERFORM VALIDATE-CLAIM
+                   WHEN CONSTR 1 (WS-N)
+                       PERFORM VALIDATE-RECOVER
+                   WHEN OTHER
+                       REJECT BECAUSE "REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-CLAIM.
+      *    before_deadline: finite upper bound <= deadline.
+           VALIDATE TIME-RANGE IS AT OR BEFORE
+               DEADLINE OF DEPOSIT-DATUM
+      *    First input whose (head_id, HydraHeadV2) quantity is 1.
+           MOVE 0 TO WS-FOUND
+           MOVE 0 TO WS-HEAD-IDX
+           CALL "count-tx-inputs" RETURNING WS-COUNT
+           PERFORM VARYING WS-IDX FROM 0 BY 1
+                   UNTIL WS-IDX IS NOT LESS THAN WS-COUNT
+              CALL "value-of-nth-input-asset"
+                 USING WS-IDX
+                       HEAD-ID OF DEPOSIT-DATUM
+                       WS-HEAD-NAME
+                 RETURNING WS-QTY
+              IF WS-QTY IS EQUAL TO 1
+                 IF WS-FOUND IS EQUAL TO 0
+                    MOVE 1 TO WS-FOUND
+                    MOVE WS-IDX TO WS-HEAD-IDX
+                 END-IF
+              END-IF
+           END-PERFORM
+           IF WS-FOUND IS EQUAL TO 0
+              REJECT BECAUSE "D06"
+           END-IF
+      *    That input's output reference is TxInInfo field 0.
+           MOVE TX-INPUTS TO WS-REST
+           PERFORM VARYING WS-STEP FROM 0 BY 1
+                   UNTIL WS-STEP IS NOT LESS THAN WS-HEAD-IDX
+              MOVE FUNCTION TAIL-LIST(WS-REST) TO WS-REST
+           END-PERFORM
+           MOVE FUNCTION HEAD-LIST(WS-REST) TO WS-IN
+           CALL "data-constr-field-data" USING WS-IN 0
+              RETURNING WS-REF
+      *    Spend purpose (Constr 1) whose field 0 is that reference.
+           MOVE 0 TO WS-FOUND
+           PERFORM VARYING WS-KEY, WS-VAL IN TX-REDEEMERS
+              CALL "data-constr-tag" USING WS-KEY
+                 RETURNING WS-TAG
+              IF WS-TAG IS EQUAL TO 1
+                 CALL "data-constr-field-data" USING WS-KEY 0
+                    RETURNING WS-INNER
+                 CALL "data-equals" USING WS-INNER WS-REF
+                    RETURNING WS-EQ
+                 IF WS-EQ IS EQUAL TO 1
+                    IF WS-FOUND IS EQUAL TO 0
+                       MOVE 1 TO WS-FOUND
+                       MOVE WS-VAL TO WS-HEAD-RD
+                    END-IF
+                 END-IF
+              END-IF
+           END-PERFORM
+           IF WS-FOUND IS EQUAL TO 0
+              REJECT BECAUSE "D07"
+           END-IF
+      *    Increment is Constr 0. Its single field is not counted.
+           CALL "data-constr-tag" USING WS-HEAD-RD
+              RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "D08"
+           END-IF
+           CALL "data-constr-field-data" USING WS-HEAD-RD 0
+              RETURNING WS-INNER
+           CALL "data-constr-field-data" USING WS-INNER 2
+              RETURNING WS-CLAIMED
+           CALL "data-equals" USING WS-CLAIMED SPENDING-REF
+              RETURNING WS-EQ
+           IF WS-EQ IS EQUAL TO 1
+              ACCEPT
+           ELSE
+              REJECT BECAUSE "D09"
+           END-IF.
+      *
+       VALIDATE-RECOVER.
+      *    after_deadline: finite lower bound > deadline.
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER DEADLINE OF DEPOSIT-DATUM
+      *    One input whose payment credential is this script.
+           CALL "own-script-hash" RETURNING WS-OWN-HASH
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-COUNT
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "D10"
+           END-IF
+      *    The spent output reference must be one of the inputs.
+           MOVE 0 TO WS-FOUND
+           CALL "count-tx-inputs" RETURNING WS-COUNT
+           MOVE TX-INPUTS TO WS-REST
+           PERFORM VARYING WS-STEP FROM 0 BY 1
+                   UNTIL WS-STEP IS NOT LESS THAN WS-COUNT
+              MOVE FUNCTION HEAD-LIST(WS-REST) TO WS-IN
+              CALL "data-constr-field-data" USING WS-IN 0
+                 RETURNING WS-REF
+              CALL "data-equals" USING WS-REF SPENDING-REF
+                 RETURNING WS-EQ
+              IF WS-EQ IS EQUAL TO 1
+                 MOVE 1 TO WS-FOUND
+              END-IF
+              MOVE FUNCTION TAIL-LIST(WS-REST) TO WS-REST
+           END-PERFORM
+           IF WS-FOUND IS EQUAL TO 0
+              REJECT BECAUSE "OWN INPUT NOT FOUND"
+           END-IF
+      *    The sorted commit hash is not expressible, so this arm
+      *    does not accept even when the fences above hold.
+           REJECT BECAUSE "SORTED COMMIT HASH IS NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-125-HYDRA-ON-CHAIN-SCRIPTS.

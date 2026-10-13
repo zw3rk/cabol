@@ -1,0 +1,41 @@
+% unit-id: CU-125-hydra-on-chain-scripts
+% corpus-row: CC-0125
+% source-repo: cardano-scaling/hydra
+% source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+% source-path: hydra-plutus/validators/deposit.ak
+% source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-10-13
+% lane: rc-cc0125-cardalog
+% reviewer: queued
+%
+% Hydra deposit (deposit.ak). A program module cannot declare a
+% datum constructor, so head_id, deadline, and commits are not
+% read and the validity predicates are not applied. The head
+% requires a spending script and a present datum. Each redeemer
+% tag then calls a relation that has no clause, so neither leg
+% has a solution.
+
+:- module(cu125_hydra_on_chain_scripts, [deposit/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(deposit/1).
+
+:- predicate(claim_increment/1).
+:- argument(claim_increment/1, 1, tx_info, in).
+:- determinism(claim_increment/1, semidet).
+
+:- predicate(recover_outputs/1).
+:- argument(recover_outputs/1, 1, tx_info, in).
+:- determinism(recover_outputs/1, semidet).
+
+deposit(script_context(Tx, _, spending_script(_, just(_)))) :-
+    tx_redeemer_constr(0),
+    claim_increment(Tx).
+
+deposit(script_context(Tx, _, spending_script(_, just(_)))) :-
+    tx_redeemer_constr(1),
+    recover_outputs(Tx).

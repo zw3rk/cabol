@@ -1,0 +1,30 @@
+/ unit-id: CU-125-hydra-on-chain-scripts
+/ corpus-row: CC-0125
+/ source-repo: cardano-scaling/hydra
+/ source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+/ source-path: hydra-plutus/validators/deposit.ak
+/ source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-10-13
+/ lane: rc-cc0125-karda
+/ reviewer: queued
+/
+/ Hydra deposit (deposit.ak). No installed datum module has
+/ head_id, deadline, and commits. anyValidator can see the
+/ redeemer tag. There is no branch, so the two redeemer policies
+/ cannot be selected apart and neither deadline is read. The tag
+/ disjunction rejects a redeemer that is neither Claim nor
+/ Recover. The result is 0b, so neither leg accepts.
+
+imports:`PlutusV3;
+
+depositLogic:{[ctx]
+  require["redeemer";0=constrTag[ctx`redeemer] | 1=constrTag[ctx`redeemer]];
+  0b
+ };
+
+compiledValidator:PlutusV3.anyValidator[depositLogic];
+
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
