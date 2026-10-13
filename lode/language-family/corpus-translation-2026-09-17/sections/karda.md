@@ -709,6 +709,13 @@ KRD-15: the validity endpoints are no longer "views beyond the documented
 set" (KRD-15(5)/(6) validity row closed for karda).
 ```
 
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries three entries numbered KRD-20: Checked TxInfo value views
+(lane VK, line 382); Continuation datum reads are checked
+`tx[...]` views (lane D-K, line 612); Validity upper-bound view
+and fences (lane T-K, line 683). Cite them by title or lane, not
+by number alone.
+
 ---
 
 Applied verbatim from lane M-K's REGISTER PROPOSAL (review-ACCEPTed;
@@ -766,6 +773,12 @@ require comparisons; the expressibility-gap rows KRD-15(5)/(6) as amended
 by KRD-20 are unchanged, and subtraction/addition remain unsanctioned on
 this surface (the class is "arithmetic beyond +/-" because neither ever
 existed here — a translation needing them still records the gap).
+
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries two entries numbered KRD-21: Own-script identity views
+(lane I-K, line 554); Integer arithmetic `*` `/` `/` `/` `mod`
+(lane M-K, line 733). Cite them by title or lane, not by number
+alone.
 
 ---
 

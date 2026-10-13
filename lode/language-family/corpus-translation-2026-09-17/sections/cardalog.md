@@ -586,10 +586,12 @@ head form into typed-route artifacts.
 
 Applied verbatim from lane I-L's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/IL-REPORT.md`).
+Renumbered CLG-20 (as drafted) → CLG-32 (controller, 2026-10-13: the
+drafted number collided with RL's CLG-20, which keeps it).
 
 Amendment to the **CLG-15** gap table in
 `lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
-plus a new sanctioned rule **CLG-20** (numbering continues CLG-19;
+plus a new sanctioned rule **CLG-32** (numbering continues CLG-19;
 controller applies — this lane does not edit register files):
 
 > **CLG-15 amendment (I-L, 2026-10-03) — own-script identity row closed.**
@@ -599,7 +601,7 @@ controller applies — this lane does not edit register files):
 > checked and reference-executed; **not yet lowered by a public CLI route**
 > — artifacts using them are `accepted-pending-route` (A6).
 
-> **CLG-20 — Own-script identity and credential equality (checked
+> **CLG-32 — Own-script identity and credential equality (checked
 > relations, pending-route).** The running validator's own Plutus V3
 > script credential is a typed value, never a literal and never a label
 > hash: `pred own_script_hash(script_hash::out) is semidet.` binds it from
@@ -753,6 +755,8 @@ pays_to(A, B) :- tx_output_datum_bytes(A, 0, 0, O),
 
 Applied verbatim from lane T-L's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TL-REPORT.md`).
+Renumbered CLG-20 (as drafted) → CLG-33 (controller, 2026-10-13: the
+drafted number collided with RL's CLG-20, which keeps it).
 
 Verbatim-ready amendment for
 `lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md`
@@ -763,9 +767,9 @@ continues CLG-01..CLG-19 as a v1.2 addition.
 
 ### v1.2 additions (2026-10-04, gap-closure W2)
 
-Numbering continues CLG-01..CLG-19; cite the new rule as CLG-20.
+Numbering continues CLG-01..CLG-19; cite the new rule as CLG-33.
 
-**CLG-20 — Validity upper bound: the readable finite end and the
+**CLG-33 — Validity upper bound: the readable finite end and the
 strict/inclusive fences.** The interval's UPPER half is read through the
 imported checked views after grounding, mirroring CLG-07; the closed bound
 `t` means "valid through t" (bounds are POSIX ms; reject-on-malformed, no
@@ -963,10 +967,13 @@ register row should pin argument constants (integers, strings,
 
 Applied verbatim from lane XR-cardalog's REGISTER PROPOSAL (review-ACCEPTed;
 evidence in `lode/language-family/gap-closure-2026-10-03/lanes/XRcardalog-REPORT.md`). Numbering as drafted: CLG-22
-(continues the Q-R row's CLG-21 above). Controller note (recorded
-collision, unchanged by this stage): the register carries two rows
-numbered CLG-20 — W1/IL's redeemer-payload binding and W2/I-L's
-own-script identity — cite them by title or lane.
+(continues the Q-R row's CLG-21 above). Controller note
+(collision resolved, 2026-10-13): the register carried three entries
+numbered CLG-20. Lane RL's redeemer-payload binding keeps CLG-20; lane
+I-L's own-script identity is renumbered CLG-32 (renumbered CLG-20 (as
+drafted) → CLG-32) and lane T-L's validity upper bound is renumbered
+CLG-33 (renumbered CLG-20 (as drafted) → CLG-33). Cite each by its
+current number.
 
 
 Verbatim-ready for

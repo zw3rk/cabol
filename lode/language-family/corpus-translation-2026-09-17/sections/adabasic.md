@@ -758,6 +758,14 @@ arithmetic" posture):
 |---|---|---|
 | Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-25; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
 
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries four entries numbered ABA-25: Typed value predicates in
+REQUIRE position (lane VA, line 450); Continuation output-datum
+reads (lane D-A, line 603); Validity-upper-bound fences read
+`Ctx.ValidityEnd` (lane T-A, line 667); Integer arithmetic is a
+typed `COMPUTE` statement (lane M-A, line 717). Cite them by
+title or lane, not by number alone.
+
 ---
 
 Report authored 2026-10-04 by the M-A implementation lane (GLM-5.3-Flash
