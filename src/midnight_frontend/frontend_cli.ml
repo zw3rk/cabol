@@ -119,6 +119,25 @@ let read_source path =
   Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
     really_input_string channel (in_channel_length channel))
 
+let selected ~claims_source = function
+  | ("check" | "compile") :: rest ->
+      let rec scan source = function
+        | "--target" :: _ -> true
+        | "--source" :: path :: rest -> scan (Some path) rest
+        | ("-o" | "--out" | "--compact-out" | "--map" | "--fingerprint"
+          | "--params" | "--mode" | "--profile" | "--network" | "--timeout")
+          :: _ :: rest -> scan source rest
+        | flag :: rest when String.starts_with ~prefix:"-" flag -> scan source rest
+        | path :: rest -> scan (match source with None -> Some path | _ -> source) rest
+        | [] -> (match source with
+            | None -> false
+            | Some filename ->
+                try claims_source ~filename ~source:(read_source filename)
+                with Sys_error _ | Unix.Unix_error _ -> false)
+      in
+      scan None rest
+  | _ -> false
+
 let admit_source
     ~(check_source :
        filename:string -> source:string ->

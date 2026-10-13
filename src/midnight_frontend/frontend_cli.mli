@@ -20,6 +20,12 @@ type checked_snapshot = {
 
 val parse : string list -> parse_result
 
+(** Select the source target before a frontend's Cardano elaboration. An explicit
+    target option always enters this driver, which rejects mismatches. Source
+    detection is lexical and belongs to the frontend. *)
+val selected :
+  claims_source:(filename:string -> source:string -> bool) -> string list -> bool
+
 val admit_source :
   check_source:(filename:string -> source:string ->
     (Cabol_midnight.Checked_input.checked,
