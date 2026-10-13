@@ -3860,7 +3860,8 @@
         16777231,
         362095985
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.3099022
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-abi-20261003/_build",
@@ -3869,7 +3870,8 @@
         16777231,
         351112958
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.342431
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-driver-20261003/scripts/test/__pycache__",
@@ -3878,7 +3880,8 @@
         16777231,
         352213825
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.3466518
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-driver-20261003/test/midnight_product/acceptance/__pycache__",
@@ -3887,7 +3890,8 @@
         16777231,
         352161709
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.349261
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004/_build",
@@ -3896,7 +3900,8 @@
         16777231,
         362495132
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.4965382
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004/_build_midnight",
@@ -3905,7 +3910,8 @@
         16777231,
         362550565
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.602113
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004/scripts/test/__pycache__",
@@ -3914,7 +3920,8 @@
         16777231,
         362538090
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.606688
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-gate-signals-20261003/scripts/test/__pycache__",
@@ -3923,7 +3930,8 @@
         16777231,
         353369050
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.6093209
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pid-publication-20261003/scripts/test/__pycache__",
@@ -3932,7 +3940,8 @@
         16777231,
         354076011
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.6118212
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build",
@@ -3941,7 +3950,8 @@
         16777231,
         356101066
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.814997
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build_midnight",
@@ -3950,7 +3960,8 @@
         16777231,
         359929592
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.891891
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/scripts/test/__pycache__",
@@ -3959,7 +3970,8 @@
         16777231,
         355053179
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.894615
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-final-20261003/scripts/test/__pycache__",
@@ -3968,7 +3980,8 @@
         16777231,
         353502508
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.896787
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-second-20261003/scripts/test/__pycache__",
@@ -3977,7 +3990,8 @@
         16777231,
         353784515
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.899168
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pid-20261003/scripts/test/__pycache__",
@@ -3986,7 +4000,8 @@
         16777231,
         354126114
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.901647
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/scripts/test/__pycache__",
@@ -3995,7 +4010,8 @@
         16777231,
         353984406
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.904207
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-toolchain-20261003/_build",
@@ -4004,7 +4020,8 @@
         16777231,
         351074583
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.909075
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004/_build",
@@ -4013,7 +4030,8 @@
         16777231,
         360389312
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.9226828
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004/scripts/test/__pycache__",
@@ -4022,7 +4040,8 @@
         16777231,
         360389242
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.924782
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-review-20261004/_build",
@@ -4031,7 +4050,8 @@
         16777231,
         360498334
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886508.936288
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build",
@@ -4040,7 +4060,8 @@
         16777231,
         360929267
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.040118
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-publication-20261003/scripts/test/__pycache__",
@@ -4049,7 +4070,8 @@
         16777231,
         353914831
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.0423858
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-signals-20261003/scripts/test/__pycache__",
@@ -4058,7 +4080,8 @@
         16777231,
         353608903
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.044686
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-compatibility-20261003/scripts/test/__pycache__",
@@ -4067,7 +4090,8 @@
         16777231,
         353243968
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.047074
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-compatibility-20261003/test/midnight_product/acceptance/__pycache__",
@@ -4076,7 +4100,8 @@
         16777231,
         353239062
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.0494158
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build",
@@ -4085,7 +4110,8 @@
         16777231,
         351105305
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.20136
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/scripts/test/__pycache__",
@@ -4094,7 +4120,8 @@
         16777231,
         353812508
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.203844
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/test/midnight_product/acceptance/__pycache__",
@@ -4103,7 +4130,8 @@
         16777231,
         352323627
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.206746
     },
     {
       "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-lifecycle-20261003/_build",
@@ -4112,7 +4140,8 @@
         16777231,
         351192880
       ],
-      "status": "preserved"
+      "status": "disposed",
+      "disposed_at": 1791886509.241729
     }
   ],
   "source_unlink_intents": [
@@ -4699,7 +4728,7 @@
     "remaining_exceptions": 0,
     "opaque_cache_directories_preserved": 29,
     "opaque_archive_root": "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013",
-    "cache_disk_space_reclaimed": false,
+    "cache_disk_space_reclaimed": true,
     "active_checkout": {
       "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-cleanup-unification-20261013",
       "branch": "midnight/native-zkir-next",
@@ -4713,7 +4742,10 @@
       "python3 -B lode/critical-review/midnight-worktree-reconciliation-2026-10-13/workflow.py retire",
       "python3 -B lode/critical-review/midnight-worktree-reconciliation-2026-10-13/workflow.py finish"
     ],
-    "qualification": "Byte/hash/JSON/link/ref/registry checks only; no new compiler or network qualification"
+    "qualification": "Byte/hash/JSON/link/ref/registry checks only; no new compiler or network qualification",
+    "opaque_cache_directories_remaining": 0,
+    "cache_archive_disposed": true,
+    "cache_archive_allocated_kib_removed": 1857420
   },
   "concurrent_activity": {
     "other_existing_refs_changed": [
@@ -4727,5 +4759,48 @@
     "registry_changes_outside_cleanup_net": 2,
     "registry_note": "Total registry count reflects concurrent unrelated worktree creation as well as the exact98 cleanup removals"
   },
-  "final_controller_verified_at": 1791883778.475946
+  "final_controller_verified_at": 1791883778.475946,
+  "cache_disposal": {
+    "status": "complete",
+    "user_instruction": "clear them out.",
+    "started_at": 1791886508.2129998,
+    "scope": "29 cache directories preserved by the completed Midnight cleanup",
+    "allocated_kib_before": 1857420,
+    "completed_paths": [
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-backend-sha256-library-20261004/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-abi-20261003/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-acceptance-driver-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-acceptance-driver-20261003/test/midnight_product/acceptance/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-final-composition-20261004/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-final-composition-20261004/_build_midnight",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-final-composition-20261004/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-gate-signals-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-pid-publication-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-qualified-integration-20261003/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-qualified-integration-20261003/_build_midnight",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-qualified-integration-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-review-gates-final-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-review-gates-second-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-review-pid-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-review-publication-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-toolchain-20261003/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-legacy-phase-timers-20261004/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-legacy-phase-timers-20261004/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-legacy-phase-timers-review-20261004/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-legacy-summary-digest-timers-20261004/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-acceptance-publication-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-acceptance-signals-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-compatibility-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-compatibility-20261003/test/midnight_product/acceptance/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-controller-20261003/_build",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-controller-20261003/scripts/test/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-controller-20261003/test/midnight_product/acceptance/__pycache__",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-archive-20261013/ignored/cabol-midnight-product-lifecycle-20261003/_build"
+    ],
+    "committed_public_artifacts_verified": 139,
+    "historical_preservation_plan_superseded_for_these_caches": true,
+    "finished_at": 1791886509.248868,
+    "archive_root_absent": true,
+    "historical_workflow_note": "Original snapshot-through-finish receipts remain historical. The user explicitly requested disposal afterwards; the recorded opaque cache restore mappings are no longer usable."
+  }
 }
