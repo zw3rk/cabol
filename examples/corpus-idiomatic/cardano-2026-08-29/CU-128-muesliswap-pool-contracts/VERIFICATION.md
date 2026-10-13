@@ -69,3 +69,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## RC N-3 provenance
+
+- 2026-10-13: corrected the PasCard and CardaLog bullets of LIMITATIONS.md for the license-deadline fence. They read `after` the expired way ("strict after would spell StartsAfter", "strict-after ... validity legs"); the source `after` holds when the deadline is strictly later than the end of the validity window, so the window ends strictly before the deadline (w7-r1 REVIEW F1 and O-2; w7-r2 O-2 residual; Plutus `Interval.after h (Interval _ t) = upperBound h > t`). The PasCard bullet now names `Context.Validity.EndsBefore` (PAS-10, PAS-16; probe: `pascard parse` and `compile` accept it); the CardaLog bullet names CLG-33 `tx_validity_strict_before/1` and records that the locked-surface check refuses it (CLOG-E3008) and bare `<` (CLOG-LC2-E-PARSE). The CABOL and Karda bullets were already right; no artifact, ledger row or other bullet changed.
