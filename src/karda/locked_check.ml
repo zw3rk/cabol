@@ -33,7 +33,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | None -> (
           (* M2: a lambda name in value position is a static lambda value
              (it can be passed and applied, never computed with). *)
-          match resolve_static ~lambdas ~statetbl name with
+          match resolve_in_scope ~stack ~lambdas ~statetbl name with
           | SNone ->
               if Locked_prim.is_expression_prim name then
                 refuse code_name span
@@ -543,7 +543,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               projections and types apply" name)
       else
         let callee =
-          match resolve_static ~lambdas ~statetbl name with
+          match resolve_in_scope ~stack ~lambdas ~statetbl name with
           | SLambda lam -> `Inline (lam, [])
           | SProj (lam, fixed) -> `Inline (lam, fixed)
           | SType (_, spelling) ->
@@ -551,8 +551,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (Printf.sprintf "`%s` is the type %s, not a function" name
                    spelling)
           | SNone ->
-              (* M4: no lambda of that name — a primitive table entry
-                 applies (program lambdas shadow prims, KRD-06). *)
+              (* No lambda of that name is in this scope, so a primitive
+                 applies. Program code still shadows a primitive with its
+                 own lambda (KRD-06): that lambda is visible here only
+                 outside a library body. A library body has already
+                 dropped program lambdas in [resolve_in_scope]. *)
               if Locked_prim.is_expression_prim name then `Prim
               else
                 refuse code_call_misuse span
@@ -587,7 +590,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               projections project" name)
       else
         let (lam, prev) =
-          match resolve_static ~lambdas ~statetbl name with
+          match resolve_in_scope ~stack ~lambdas ~statetbl name with
           | SLambda lam -> (lam, [])
           | SProj (lam, prev) -> (lam, prev)
           | SType (_, spelling) ->
@@ -826,7 +829,7 @@ and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
   | TStatic -> (
       match lx with
       | LName m -> (
-          match resolve_static ~lambdas ~statetbl m with
+          match resolve_in_scope ~stack ~lambdas ~statetbl m with
           | SNone ->
               invalid_arg "locked_surface: a static argument without a value"
           | s -> AStatic s)
@@ -961,7 +964,7 @@ and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let fst =
         if fty = TStatic then
           match flx with
-          | LName m -> resolve_static ~lambdas ~statetbl m
+          | LName m -> resolve_in_scope ~stack ~lambdas ~statetbl m
           | _ -> SNone
         else SNone
       in
@@ -1013,7 +1016,7 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
             | TStatic -> (
                 let st =
                   match ve with
-                  | LName m -> resolve_static ~lambdas ~statetbl m
+                  | LName m -> resolve_in_scope ~stack ~lambdas ~statetbl m
                   | _ -> SNone
                 in
                 statetbl := (name, st) :: List.remove_assoc name !statetbl;
