@@ -1,0 +1,14 @@
+== s6-c3-read-absent-other-seeded: C3 seed(kOther=0x0d*32, 1); read_absent(k3=0x33*32) ==
+initial state: Array(1) [Map {}]
+after seed(kOther): Array(1) [Map {<[0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d]: b32>: <[01]: b8>}] (seed circuit completed: value=1)
+calling read_absent(k3) on the non-empty map — the ask expects "still default"; observing what actually happens:
+GATHER ABORTED VERBATIM:
+CompactError: Error: expected a cell, received null
+    at Module.queryLedgerState (file:///Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/@midnight-ntwrk/compact-runtime/dist/circuit-context.js:145:19)
+    at Contract._read_absent_0 (file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.js:205:53)
+    at Object.read_absent (file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.js:124:31)
+    at file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s6-c3-read-absent-other-seeded/driver.mjs:25:32
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+s6 RESULT: seed OK; read_absent aborts on absent key even in a non-empty map; c3read2 bodies NOT buildable by the prototype path.

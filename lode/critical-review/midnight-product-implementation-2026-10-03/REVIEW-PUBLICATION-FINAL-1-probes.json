@@ -1,0 +1,2068 @@
+{
+  "cases": [
+    {
+      "variant": "before",
+      "fault": "normal",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned w_tcr8as",
+        "before",
+        "normal",
+        "run"
+      ],
+      "elapsedSeconds": 1.0771301658824086,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16134,
+      "result": {
+        "code": 0,
+        "returnedEqualsSaved": true,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "codeZero": true,
+        "admissible": true,
+        "private": true,
+        "returnSavedEqual": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "preexisting",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned nv9z0ir2",
+        "before",
+        "preexisting",
+        "run"
+      ],
+      "elapsedSeconds": 0.4682765416800976,
+      "fixtureExit": 0,
+      "stdout": "",
+      "stderr": "",
+      "ownedGroup": null,
+      "result": {
+        "exception": "GateError",
+        "errno": null,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [],
+        "outputExists": true,
+        "passAdmitted": false,
+        "mode": "0o644",
+        "earlierBytesPreserved": true
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "preserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "collision",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 43err8vy",
+        "before",
+        "collision",
+        "run"
+      ],
+      "elapsedSeconds": 0.9324205843731761,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16194,
+      "result": {
+        "exception": "FileExistsError",
+        "errno": 17,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": false,
+        "mode": "0o644",
+        "earlierBytesPreserved": true
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "preserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "newline",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 9c306n72",
+        "before",
+        "newline",
+        "run"
+      ],
+      "elapsedSeconds": 0.5827544573694468,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16241,
+      "result": {
+        "exception": "OSError",
+        "errno": 28,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "newline",
+      "entry": "run",
+      "signal": "SIGTERM",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned r586hq0p",
+        "before",
+        "newline",
+        "run"
+      ],
+      "elapsedSeconds": 0.36117858439683914,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16271,
+      "result": {
+        "exception": "OSError",
+        "errno": 28,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "newline",
+      "entry": "run",
+      "signal": "SIGINT",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned es215c98",
+        "before",
+        "newline",
+        "run"
+      ],
+      "elapsedSeconds": 0.7249180423095822,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16304,
+      "result": {
+        "exception": "OSError",
+        "errno": 28,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "close",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned r6_rfrc7",
+        "before",
+        "close",
+        "run"
+      ],
+      "elapsedSeconds": 0.7195229167118669,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16344,
+      "result": {
+        "exception": "OSError",
+        "errno": 5,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "close",
+      "entry": "run",
+      "signal": "SIGTERM",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 6fftqygw",
+        "before",
+        "close",
+        "run"
+      ],
+      "elapsedSeconds": 0.36651033256202936,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16375,
+      "result": {
+        "exception": "OSError",
+        "errno": 5,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "close",
+      "entry": "run",
+      "signal": "SIGINT",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned s6_vfktl",
+        "before",
+        "close",
+        "run"
+      ],
+      "elapsedSeconds": 0.31674620788544416,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16400,
+      "result": {
+        "exception": "OSError",
+        "errno": 5,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "normal",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 56hm2vxz",
+        "before",
+        "normal",
+        "main"
+      ],
+      "elapsedSeconds": 0.2814832916483283,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: pass\n",
+      "stderr": "",
+      "ownedGroup": 16467,
+      "result": {
+        "code": 0,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "codeZero": true,
+        "admissible": true,
+        "private": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "preexisting",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 4a7j2h1i",
+        "before",
+        "preexisting",
+        "main"
+      ],
+      "elapsedSeconds": 0.20315883308649063,
+      "fixtureExit": 0,
+      "stdout": "",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": null,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [],
+        "outputExists": true,
+        "passAdmitted": false,
+        "mode": "0o644",
+        "earlierBytesPreserved": true
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "preserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "collision",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 5ehai78g",
+        "before",
+        "collision",
+        "main"
+      ],
+      "elapsedSeconds": 0.2623687507584691,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 16509,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": false,
+        "mode": "0o644",
+        "earlierBytesPreserved": true
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "preserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "newline",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned mnqpedz0",
+        "before",
+        "newline",
+        "main"
+      ],
+      "elapsedSeconds": 0.32834666687995195,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 16538,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "newline",
+      "entry": "main",
+      "signal": "SIGTERM",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned rziwfclw",
+        "before",
+        "newline",
+        "main"
+      ],
+      "elapsedSeconds": 0.2830787906423211,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 16566,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "newline",
+      "entry": "main",
+      "signal": "SIGINT",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned vsv1iljo",
+        "before",
+        "newline",
+        "main"
+      ],
+      "elapsedSeconds": 0.31160141713917255,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 16596,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "close",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned j2uf_e7l",
+        "before",
+        "close",
+        "main"
+      ],
+      "elapsedSeconds": 0.3125467086210847,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 16623,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "close",
+      "entry": "main",
+      "signal": "SIGTERM",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 40o032bj",
+        "before",
+        "close",
+        "main"
+      ],
+      "elapsedSeconds": 0.3208839176222682,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 16651,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "before",
+      "fault": "close",
+      "entry": "main",
+      "signal": "SIGINT",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned s_ybbwik",
+        "before",
+        "close",
+        "main"
+      ],
+      "elapsedSeconds": 0.37238508369773626,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 16696,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "normal",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned t1q8fc3m",
+        "after",
+        "normal",
+        "run"
+      ],
+      "elapsedSeconds": 0.3290250822901726,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16722,
+      "result": {
+        "code": 0,
+        "returnedEqualsSaved": true,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "codeZero": true,
+        "admissible": true,
+        "private": true,
+        "returnSavedEqual": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "preexisting",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned p53xum7n",
+        "after",
+        "preexisting",
+        "run"
+      ],
+      "elapsedSeconds": 0.3073623748496175,
+      "fixtureExit": 0,
+      "stdout": "",
+      "stderr": "",
+      "ownedGroup": null,
+      "result": {
+        "exception": "GateError",
+        "errno": null,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [],
+        "outputExists": true,
+        "passAdmitted": false,
+        "mode": "0o644",
+        "earlierBytesPreserved": true
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "preserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "collision",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned zx9amb6o",
+        "after",
+        "collision",
+        "run"
+      ],
+      "elapsedSeconds": 0.3104036245495081,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16775,
+      "result": {
+        "exception": "FileExistsError",
+        "errno": 17,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": false,
+        "mode": "0o644",
+        "earlierBytesPreserved": true
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "preserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "newline",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned _olcq4ei",
+        "after",
+        "newline",
+        "run"
+      ],
+      "elapsedSeconds": 0.25377508345991373,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16793,
+      "result": {
+        "exception": "OSError",
+        "errno": 28,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "newline",
+      "entry": "run",
+      "signal": "SIGTERM",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned m3ntnv42",
+        "after",
+        "newline",
+        "run"
+      ],
+      "elapsedSeconds": 0.27739220950752497,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16818,
+      "result": {
+        "exception": "OSError",
+        "errno": 28,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "newline",
+      "entry": "run",
+      "signal": "SIGINT",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned vzyz5wjl",
+        "after",
+        "newline",
+        "run"
+      ],
+      "elapsedSeconds": 0.23416212480515242,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16845,
+      "result": {
+        "exception": "OSError",
+        "errno": 28,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "close",
+      "entry": "run",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned sxirzl93",
+        "after",
+        "close",
+        "run"
+      ],
+      "elapsedSeconds": 0.24129983317106962,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16873,
+      "result": {
+        "exception": "OSError",
+        "errno": 5,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "close",
+      "entry": "run",
+      "signal": "SIGTERM",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned gdrcnszr",
+        "after",
+        "close",
+        "run"
+      ],
+      "elapsedSeconds": 0.2365365419536829,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16910,
+      "result": {
+        "exception": "OSError",
+        "errno": 5,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "close",
+      "entry": "run",
+      "signal": "SIGINT",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 69m4a9uo",
+        "after",
+        "close",
+        "run"
+      ],
+      "elapsedSeconds": 0.23312416672706604,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "",
+      "ownedGroup": 16933,
+      "result": {
+        "exception": "OSError",
+        "errno": 5,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "normal",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned u5y3k6h0",
+        "after",
+        "normal",
+        "main"
+      ],
+      "elapsedSeconds": 0.21320433355867863,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\nacceptance: pass\n",
+      "stderr": "",
+      "ownedGroup": 16957,
+      "result": {
+        "code": 0,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": true,
+        "mode": "0o600",
+        "earlierBytesPreserved": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "codeZero": true,
+        "admissible": true,
+        "private": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "preexisting",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 29tfn1pp",
+        "after",
+        "preexisting",
+        "main"
+      ],
+      "elapsedSeconds": 0.2146673332899809,
+      "fixtureExit": 0,
+      "stdout": "",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": null,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [],
+        "outputExists": true,
+        "passAdmitted": false,
+        "mode": "0o644",
+        "earlierBytesPreserved": true
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "preserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "collision",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 0y6ucvd_",
+        "after",
+        "collision",
+        "main"
+      ],
+      "elapsedSeconds": 0.21912737470120192,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 17011,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": true,
+        "passAdmitted": false,
+        "mode": "0o644",
+        "earlierBytesPreserved": true
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "preserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "newline",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned z6k0jopj",
+        "after",
+        "newline",
+        "main"
+      ],
+      "elapsedSeconds": 0.38239129073917866,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 17091,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "newline",
+      "entry": "main",
+      "signal": "SIGTERM",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned h5tdbooc",
+        "after",
+        "newline",
+        "main"
+      ],
+      "elapsedSeconds": 0.23132545873522758,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 17118,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "newline",
+      "entry": "main",
+      "signal": "SIGINT",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 2jzo0vv2",
+        "after",
+        "newline",
+        "main"
+      ],
+      "elapsedSeconds": 0.2401867499575019,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 17144,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "close",
+      "entry": "main",
+      "signal": null,
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 4hn0_at5",
+        "after",
+        "close",
+        "main"
+      ],
+      "elapsedSeconds": 0.23135679215192795,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 17165,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "pass"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "close",
+      "entry": "main",
+      "signal": "SIGTERM",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned 6t834a1y",
+        "after",
+        "close",
+        "main"
+      ],
+      "elapsedSeconds": 0.25773470755666494,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 17193,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    },
+    {
+      "variant": "after",
+      "fault": "close",
+      "entry": "main",
+      "signal": "SIGINT",
+      "argv": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "-B",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+        "--fixture",
+        "/private/tmp/review publication owned g6ds9uvo",
+        "after",
+        "close",
+        "main"
+      ],
+      "elapsedSeconds": 0.2323716664686799,
+      "fixtureExit": 0,
+      "stdout": "acceptance: board-source-check started\nacceptance: board-source-check passed\n",
+      "stderr": "acceptance: cannot initialize or publish evidence\n",
+      "ownedGroup": 17218,
+      "result": {
+        "code": 1,
+        "restored": true,
+        "contextReset": true,
+        "reportStatuses": [
+          "fail"
+        ],
+        "operationIds": [
+          "11111111-1111-4111-8111-111111111111",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "outputExists": false,
+        "passAdmitted": false
+      },
+      "checks": {
+        "fixtureExitZero": true,
+        "restored": true,
+        "contextReset": true,
+        "ownedGroupAbsent": true,
+        "failurePropagated": true,
+        "expectedRegressionOrFix": true,
+        "outputAbsent": true,
+        "signalObserved": true,
+        "executionOwnership": true
+      },
+      "allChecksPass": true
+    }
+  ],
+  "elapsedSeconds": 12.903101874515414,
+  "knownGroupAudit": {
+    "16134": true,
+    "16194": true,
+    "16241": true,
+    "16271": true,
+    "16304": true,
+    "16344": true,
+    "16375": true,
+    "16400": true,
+    "16467": true,
+    "16509": true,
+    "16538": true,
+    "16566": true,
+    "16596": true,
+    "16623": true,
+    "16651": true,
+    "16696": true,
+    "16722": true,
+    "16775": true,
+    "16793": true,
+    "16818": true,
+    "16845": true,
+    "16873": true,
+    "16910": true,
+    "16933": true,
+    "16957": true,
+    "17011": true,
+    "17091": true,
+    "17118": true,
+    "17144": true,
+    "17165": true,
+    "17193": true,
+    "17218": true
+  },
+  "allChecksPass": true
+}

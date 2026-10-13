@@ -1,0 +1,350 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-replay-observation-revise",
+  "status": "source-corrections-committed-fixture-approval-and-independent-review-pending",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-revise-20261004",
+  "branch": "midnight/wallet-replay-observation-revise-20261004",
+  "taskBaseCommit": "cbfdbbe79a8d487057f5f4d17f0db90622a5c512",
+  "implementationCommit": "156e8935314e96168e21e08e7ddd3fe54feb5572",
+  "workOrder": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-replay-observation-revise.json",
+    "sha256": "7e8dcb98b1d9e9d343594a7314013ad24fde5aa8638945473d16f566f80c5b07"
+  },
+  "addressedReview": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-1.json",
+    "sha256": "9364da98834a4a95d8572455f2553a741fb1a1cbac4d093f036077f17a93449a",
+    "verdict": "REVISE",
+    "findings": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ]
+  },
+  "provider": {
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "high",
+    "agent": "/root/fix_wallet_replay_observation",
+    "provenanceLimit": "Controller-requested model recorded; no independently observable backend attestation in this tool context.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "changes": [
+    "R1: Exact nonnegative safe integer counters; applyCalls=applySucceeded+applyFailed; applySucceeded=emptyBatches+progressOnlyBatches+replayBatches; replayBatches=helperCalls=helperSucceeded=replayCalls=replaySucceeded. All five failure counters must be zero. Counts remain monotone at every adjacent matched snapshot; valid empty/progress-only notifications are accepted.",
+    "R2: Every adjacent matched interval must retain monotone counters and nonnegative nested replay<=helper<=pipeline elapsed deltas. Cumulative and first-to-last bounds remain. The 0.8 marginal replay/helper verdict is computed only after all intervals validate; valid incomplete-wallet windows remain eligible.",
+    "R3: ExitStack owns the read_stream descriptor before fdopen; closefd=False separates file context from descriptor lifetime. Descriptor closes on transfer, context-entry, fstat, mode, read, parse, context-exit faults and successful parsing.",
+    "R4: Fixed public measurement/ownedPid/ownedPgid event flushes immediately after successful Popen and before wait/checkpoint. start_new_session guarantees PID=PGID. The same identities bind the final observation and final public scalar output; no-spawn failure identities are null. Publication faults remain inside production owned cleanup.",
+    "NEW paired guards use an independent coherent numeric fixture. Existing fixture and all existing assertions remain unchanged. A precise unified one-field correction is proposed only."
+  ],
+  "verification": {
+    "red": [
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_wallet_replay_corrections.py' -v",
+        "exit": 1,
+        "tests": 19,
+        "failedAssertionsIncludingSubtests": 50,
+        "errors": 0,
+        "note": "Initial new-test draft. Corrected its no-spawn publication branch before the meaningful red run; production source still unchanged."
+      },
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B - <<'PY'\nimport io,json,unittest\nsuite=unittest.defaultTestLoader.discover('test/midnight_product/metrics',pattern='test_wallet_replay_corrections.py')\nresult=unittest.TextTestRunner(stream=io.StringIO()).run(suite)\nprint(json.dumps({'tests':result.testsRun,'failures':len(result.failures),'errors':len(result.errors),'failedCases':[str(t) for t,_ in result.failures],'erroredCases':[str(t) for t,_ in result.errors]},indent=2))\nraise SystemExit(not result.wasSuccessful())\nPY",
+        "exit": 1,
+        "tests": 19,
+        "failedAssertionsIncludingSubtests": 49,
+        "errors": 1,
+        "note": "Before production edits: classifier/count and interval counterexamples, leaked fdopen/context-entry descriptors, missing immediate ownership events and missing null final identity. The error is missing ownedPid on the no-spawn final record."
+      }
+    ],
+    "green": [
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_wallet_replay_corrections.py' -v",
+        "exit": 0,
+        "tests": 19,
+        "passed": 19,
+        "durationSeconds": 0.834
+      },
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+        "exit": 0,
+        "tests": 13,
+        "passed": 13,
+        "durationSeconds": 14.538
+      },
+      {
+        "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_make_wallet_apply.py' -v",
+        "exit": 0,
+        "tests": 3,
+        "passed": 3,
+        "durationSeconds": 4.032
+      },
+      {
+        "command": "git diff --check",
+        "exit": 0
+      },
+      {
+        "command": "git apply --check lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+        "exit": 0,
+        "note": "Applicability check only; patch not applied."
+      }
+    ],
+    "unchangedOldTests": {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 make --no-print-directory test-midnight-wallet-replay-observation",
+      "exit": 2,
+      "tests": 53,
+      "passed": 51,
+      "failures": 2,
+      "durationSeconds": 6.216,
+      "composition": "Unchanged Make wildcard discovers old34 plus NEW19. Old34 executed once:32 pass,2 fail. NEW19 also pass in this combined run. No Make or existing-test change.",
+      "failedMethods": [
+        "test_wallet_replay_observation.SchemaGuards.test_hypothesis_marginal_window_above_and_below_threshold",
+        "test_wallet_replay_observation.ExecutorGuards.test_incomplete_sync_can_have_an_undisturbed_measured_window"
+      ],
+      "actual": "inconclusive",
+      "expected": "supported",
+      "cause": "Shared existing fixture sets applyCalls=applySucceeded=helperCalls=helperSucceeded=replayCalls=replaySucceeded=count but replayBatches=emptyBatches=progressOnlyBatches=0. The repaired count gate rejects this impossible successful classification. Independent coherent positive/incomplete fixtures pass.",
+      "fullGateGreen": false
+    },
+    "preservation": {
+      "base": "cbfdbbe79a8d487057f5f4d17f0db90622a5c512",
+      "scopes": [
+        "test/midnight_product/acceptance",
+        "test/midnight_product/metrics",
+        "test/midnight_product/runtime",
+        "scripts/test/midnight_wallet_sync_metrics.mjs",
+        "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+        "scripts/test/midnight_wallet_apply_metrics.mjs",
+        "scripts/test/midnight_wallet_replay_metrics.mjs",
+        "Makefile",
+        "scripts/test/midnight_product_acceptance.py"
+      ],
+      "existingFiles": 42,
+      "manifestSha256": "e518821658727210149723e8fbe2b5606fe5bd9bc6c3d465fb1a1cb05258544e",
+      "manifestDefinition": "git ls-tree -r --name-only BASE -- scopes; returned path order; list of path/sha256 dictionaries; JSON sort_keys=True,separators=(comma,colon).",
+      "existingAcceptanceMethods": 81,
+      "acceptedNodeMethods": 83,
+      "nodeTestsRerun": false,
+      "nodeReason": "Accepted helper and Node test bytes unchanged; no new SDK or instrumentation behavior.",
+      "priorPublicWrapperPath": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py",
+      "priorPublicWrapperSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+      "priorValidatorsAstIdentical": [
+        "require",
+        "numbers",
+        "terminal",
+        "validate",
+        "numeric",
+        "validate_apply"
+      ],
+      "trackedDiffAclExact": [
+        "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+        "scripts/test/midnight_wallet_replay_observation.py",
+        "test/midnight_product/metrics/test_wallet_replay_corrections.py"
+      ],
+      "helperSha256": {
+        "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03",
+        "scripts/test/midnight_wallet_pipeline_metrics.mjs": "222d1adbd19ccc4d75f5be7b97594387d8d3e0b7ce7c258fa7167c52c0bee194",
+        "scripts/test/midnight_wallet_replay_metrics.mjs": "6c92ad02e5c92facc34fa0452fa8c373adcf9d24ba10f74b03bcd1e8e5720e82",
+        "scripts/test/midnight_wallet_sync_metrics.mjs": "46b15692d8818aeade0f4692d9931d99f979810f65a4aaa1a3c8d50c3a8ac0b4"
+      },
+      "allExistingFixtureAssertionsPreserved": true
+    },
+    "notRun": "No actual SDK, network, wallet, profile, seed, actual native stderr, external capture, environment dump, service, Dune/Nix/heavy job, nested agent, provider fallback, push or other-worktree write. Historical measurements immutable. Only synthetic fixtures/owned children in task-worktree test temporary directories. Full81 Python/83Node suites not rerun because unchanged; targeted bounded gates suffice for this author scope."
+  },
+  "fixtureProposal": {
+    "path": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+    "status": "PROPOSED ONLY; NOT APPLIED; explicit user approval pending",
+    "target": "test/midnight_product/metrics/test_wallet_replay_observation.py",
+    "change": "Append replayBatches=count to shared fixture pipeline value.update; all assertions and all other fields unchanged.",
+    "approvalAuthority": "Controller requested user approval after concrete source/new guards/proposal were ready; no approval relayed to author as of result creation."
+  },
+  "sourceSha256": {
+    "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
+    "scripts/test/midnight_wallet_replay_observation.py": "a11360f1543844f5b649aab5594b3b89706f37d6a546b52f6b9cbfc4054cfae8",
+    "test/midnight_product/metrics/test_wallet_replay_corrections.py": "110de5b74da415a2c1e8df0780709901ee3c350e660b484b5238d1455df64e40"
+  },
+  "preservedFiles": [
+    {
+      "path": "Makefile",
+      "sha256": "ea6213b42c521eebefa2a3310d76d073b599433ef1f8ca12383c99570b5b08f6"
+    },
+    {
+      "path": "scripts/test/midnight_product_acceptance.py",
+      "sha256": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201"
+    },
+    {
+      "path": "scripts/test/midnight_wallet_apply_metrics.mjs",
+      "sha256": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03"
+    },
+    {
+      "path": "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+      "sha256": "222d1adbd19ccc4d75f5be7b97594387d8d3e0b7ce7c258fa7167c52c0bee194"
+    },
+    {
+      "path": "scripts/test/midnight_wallet_replay_metrics.mjs",
+      "sha256": "6c92ad02e5c92facc34fa0452fa8c373adcf9d24ba10f74b03bcd1e8e5720e82"
+    },
+    {
+      "path": "scripts/test/midnight_wallet_sync_metrics.mjs",
+      "sha256": "46b15692d8818aeade0f4692d9931d99f979810f65a4aaa1a3c8d50c3a8ac0b4"
+    },
+    {
+      "path": "test/midnight_product/acceptance/mock_cli.py",
+      "sha256": "8131fe7f4a347e9396101653ca55f6fd2033c72e2ccaaabeaed4694d2db2c444"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_compatibility_gate.py",
+      "sha256": "193d18ffa6e8277a744b22f26377820f8fb04e56cd06c72b9ea94fc149b25c42"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_driver.py",
+      "sha256": "71e45ca36f86e24bc22b5072286cc229822ebb07e825e50ae6a015336610a81a"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_driver_publication.py",
+      "sha256": "7e075cd85a3a2a32374afad19641b34971c9a6ef60f2557eb5bcbbd7ea25f166"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_driver_signals.py",
+      "sha256": "0f84325f73016bf7911d84460c7f3cd5b3a03fab866b25c01e0480cd487b6a8c"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_targets.py",
+      "sha256": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+      "sha256": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+      "sha256": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_pid_publication.py",
+      "sha256": "856cfe53635fc69b66da310b6a2b2efa8860d27ef8d4c6575ad4dcf6ea311363"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_sdk_gate.py",
+      "sha256": "01ee05a15c97b1fd7ea9d19439a60bceba5874504db7140519651b10e36b082d"
+    },
+    {
+      "path": "test/midnight_product/metrics/test_make_wallet_apply.py",
+      "sha256": "dbc62070805f748ebec1b5f101dddb3b863204949f4e64ee46319c97adc5e308"
+    },
+    {
+      "path": "test/midnight_product/metrics/test_make_wallet_replay.py",
+      "sha256": "4b4dff0f663983958924bab67399fbe8a75b2cc16a691e91adfb382d5cc48378"
+    },
+    {
+      "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
+      "sha256": "017b9328dcea4150884a237cf9779102941c644fca9cf7d566614c894fabc255"
+    },
+    {
+      "path": "test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+      "sha256": "99c14739f6361ce24b5adc738adc040bf27a2c7e0e1188eafe949a18e4772736"
+    },
+    {
+      "path": "test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs",
+      "sha256": "04ce5e27b1ba1a7fd031b8b222ad7bd33db97f4ced7cf168ee131817e86d89a6"
+    },
+    {
+      "path": "test/midnight_product/metrics/wallet-replay-metrics.test.mjs",
+      "sha256": "a815d34085faf06a80dea9fa7b989897974480ea1f9790761406931d77ab6e3c"
+    },
+    {
+      "path": "test/midnight_product/runtime/bootstrap-worker.mjs",
+      "sha256": "56386be88a68033d7b356407e954e9919f8ff5cba05d0a6ea53de35d5bff0978"
+    },
+    {
+      "path": "test/midnight_product/runtime/bootstrap.test.mjs",
+      "sha256": "d0f5a5b5ed5edb8c9305e9661f26dc4e7ef762fb5249ff62b1f986019eb115b5"
+    },
+    {
+      "path": "test/midnight_product/runtime/crash-worker.mjs",
+      "sha256": "36e739f58537ce6ef5649edcba3f97312a21d801df7b2c4bb9ba39c1475c5565"
+    },
+    {
+      "path": "test/midnight_product/runtime/crash.test.mjs",
+      "sha256": "d8933944a5501401c0508df266997c7f8822232d20495172ffb1a130ba0701f9"
+    },
+    {
+      "path": "test/midnight_product/runtime/local-outcome.test.mjs",
+      "sha256": "60ca1cf23c1b69ff7654ef09e618cefa9cb9c26774bdcd4dbb88025efc430772"
+    },
+    {
+      "path": "test/midnight_product/runtime/lock.test.mjs",
+      "sha256": "7b58628e479f2c917429e0bc643bb65f8e24a9778e5d4f4278f80a3360904d44"
+    },
+    {
+      "path": "test/midnight_product/runtime/network.test.mjs",
+      "sha256": "b64825e76785a6f34b4ed1adb2a4564942ab628e70a2edb68ba21f9598778eb1"
+    },
+    {
+      "path": "test/midnight_product/runtime/providers.test.mjs",
+      "sha256": "5e0cb362af5c5f729c1526c39e56b7533ade7dae2a0d003860ec7674dc1c9625"
+    },
+    {
+      "path": "test/midnight_product/runtime/review-regressions.test.mjs",
+      "sha256": "a3e74a415ae5f2400d07408cac704edc1a190e21b05b2aa94aefc02632def5f4"
+    },
+    {
+      "path": "test/midnight_product/runtime/runtime.test.mjs",
+      "sha256": "b564af3280db30886eef59b22487418e5b56a4ee63129171a316f7c423d05dc6"
+    },
+    {
+      "path": "test/midnight_product/runtime/sdk-identifiers.test.mjs",
+      "sha256": "f23bef80cf6a8ad7abf3e39a88ebab6081f799dd5f57fa8162c4d1fa43388c67"
+    },
+    {
+      "path": "test/midnight_product/runtime/sdk-local-outcome.test.mjs",
+      "sha256": "57307a88f20eba24b769ed316e999871fb68d275d6accf9312802ca49e95119b"
+    },
+    {
+      "path": "test/midnight_product/runtime/sdk-private.test.mjs",
+      "sha256": "6c8c3df49f9b9b7de4c587917ceb3c657243d0afbe486dde684c631884fc4758"
+    },
+    {
+      "path": "test/midnight_product/runtime/sdk-wallet.test.mjs",
+      "sha256": "24dc0dd1d7a90a0dba8ea33ffa5738e7027e87031e9d48ba70bf17e6ca857dfd"
+    },
+    {
+      "path": "test/midnight_product/runtime/test-lock-loader.mjs",
+      "sha256": "1d1b50d6af514887c33489d9af231b98902e54485c253ff2b9fabc80f2cf64b6"
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs",
+      "sha256": "30699495174ef94bdd55f7698179cd88665df49dc88327ea8000d19c1a9a2924"
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+      "sha256": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a"
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+      "sha256": "0122790a77a31df555ae68698032b0e81565b57c3ad008a353f4b040c375ffe8"
+    },
+    {
+      "path": "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "sha256": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d"
+    },
+    {
+      "path": "test/midnight_product/runtime/witnesses.test.mjs",
+      "sha256": "78b233b7439ad3c636b6cf626680e9d1057feca69b266c9194082d80458e6b07"
+    }
+  ],
+  "boundsPreserved": {
+    "operationSeconds": 180,
+    "outerSeconds": 210,
+    "outerKillAfterSeconds": 10,
+    "controllerSeconds": 225,
+    "externalSeconds": 240,
+    "stdoutBytes": 4096,
+    "paths": 6,
+    "exclusiveMode": "0600",
+    "startNewSession": true,
+    "cleanup": "Unchanged production termination_guard/stop_owned_process"
+  },
+  "claims": "Offline diagnostic correction only. Whole-wallet CLI completion authority unchanged. No actual measurement, CPU/allocation attribution, root-cause, readiness, optimization or improvement claim.",
+  "next": "Fresh author-independent Astra xhigh review before integration/measurement. Apply only the precise fixture patch after explicit user approval, then run affected old/new guards. Controller owns integration and any later live execution."
+}

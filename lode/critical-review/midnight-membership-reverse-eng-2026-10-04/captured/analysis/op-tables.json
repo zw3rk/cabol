@@ -1,0 +1,1385 @@
+{
+ "meta": {
+  "extracted_from": "SCRATCH/midnight-membership-re-2026-10-04/contracts/{C0-scalar-control,C1-map-rw,C2-member-guard,C3-absent-read}/out/contract/index.js",
+  "compiler": "compactc 0.31.1, language-version 0.23.0, runtime-version 0.16.0 (per out/compiler/contract-info.json of each contract)",
+  "method": "Read all four index.js in full; every __compactRuntime.queryLedgerState call site enumerated by grep -n 'queryLedgerState' (C0: lines 154,172,185,214; C1: 173,192,212,251,273,299,328; C2: 135,154,171,210,232,258,287; C3: 165,185,205,244,266,292,321) and every op object by grep -n '{ dup:|{ idx:|{ popeq:|{ push:|{ ins:' plus fixed-string grep for 'size'/'member'/'eq'. The 'src' fields are the exact emitted expressions with whitespace/newline normalization only; all parameter values (cached, pushPath, path tag/value, n, storage, literal) are verbatim.",
+  "coverage": "7 circuits across 4 contracts; every circuit's every queryLedgerState block captured, plus initialState blocks and the auto-generated ledger() accessors (isEmpty/size/member/lookup/iterator)."
+ },
+ "descriptor_legend": {
+  "C0-scalar-control": {
+   "_descriptor_0": "new __compactRuntime.CompactTypeUnsignedInteger(18446744073709551615n, 8)  // Uint<64>",
+   "_descriptor_6": "new __compactRuntime.CompactTypeUnsignedInteger(255n, 1)  // Uint<8> \u2014 used for the ledger field index literal 0n"
+  },
+  "C1-map-rw, C2-member-guard, C3-absent-read": {
+   "_descriptor_0": "new __compactRuntime.CompactTypeBytes(32)  // Bytes<32>",
+   "_descriptor_1": "new __compactRuntime.CompactTypeUnsignedInteger(18446744073709551615n, 8)  // Uint<64>",
+   "_descriptor_6": "new __compactRuntime.CompactTypeUnsignedInteger(255n, 1)  // Uint<8> \u2014 used for the ledger field index literal 0n"
+  }
+ },
+ "shape_classification": {
+  "map read": {
+   "definition": "dup; idx{path:[field index]}; idx{path:[key value]}; popeq{cached:false}",
+   "instances": [
+    "C1-map-rw read (index.js:215-229)",
+    "C3-absent-read read_absent (index.js:208-222)",
+    "C1 lookup accessor (index.js:331-345)",
+    "C2 lookup accessor (index.js:290-304)",
+    "C3 lookup accessor (index.js:324-338)"
+   ],
+   "matches": true
+  },
+  "member check": {
+   "definition": "dup; idx{path:[field]}; push{storage:false, key cell}; 'member'; popeq{cached:true}",
+   "instances": [
+    "C2-member-guard guarded_insert guard block (index.js:157-169, result negated in JS by assert(!_descriptor_2.fromValue(...).value, 'key exists'))",
+    "C1 member accessor (index.js:302-314)",
+    "C2 member accessor (index.js:261-273)",
+    "C3 member accessor (index.js:295-307)"
+   ],
+   "matches": true
+  },
+  "insert": {
+   "definition": "idx{pushPath:true,path:[field]}; push key; push value; ins{cached:false}; ins{cached:true}",
+   "instances": [
+    "C1-map-rw insert (index.js:195-208)",
+    "C2-member-guard guarded_insert insert block (index.js:174-187)",
+    "C3-absent-read seed (index.js:188-201)"
+   ],
+   "matches": true
+  },
+  "scalar read": {
+   "definition": "dup; idx{path:[field]}; popeq{cached:false}",
+   "instances": [
+    "C0-scalar-control read (index.js:188-196)",
+    "C0 ledger().value getter (index.js:217-225)"
+   ],
+   "matches": true
+  },
+  "scalar write (NOT in controller shape list)": {
+   "definition": "push{storage:false, key cell}; push{storage:true, value cell}; ins{cached:false, n:1} \u2014 no idx{pushPath:true} prefix, no trailing ins{cached:true}",
+   "instances": [
+    "C0-scalar-control write (index.js:175-181)"
+   ],
+   "matches": false
+  },
+  "initial-state scalar cell (NOT in controller shape list)": {
+   "definition": "push{storage:false, key cell Uint<8> 0n}; push{storage:true, value cell Uint<64> 0n}; ins{cached:false, n:1}",
+   "instances": [
+    "C0-scalar-control initialState (index.js:157-163)"
+   ],
+   "matches": false
+  },
+  "initial-state map field (NOT in controller shape list)": {
+   "definition": "push{storage:false, key cell Uint<8> 0n}; push{storage:true, __compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode()}; ins{cached:false, n:1}",
+   "instances": [
+    "C1-map-rw initialState (index.js:176-183)",
+    "C2-member-guard initialState (index.js:138-145)",
+    "C3-absent-read initialState (index.js:168-175)"
+   ],
+   "matches": false
+  },
+  "accessor size (NOT in controller shape list)": {
+   "definition": "dup; idx{path:[field]}; 'size'; popeq{cached:true}",
+   "instances": [
+    "C1 size accessor (index.js:276-285)",
+    "C2 size accessor (index.js:235-244)",
+    "C3 size accessor (index.js:269-278)"
+   ],
+   "matches": false
+  },
+  "accessor isEmpty (NOT in controller shape list)": {
+   "definition": "dup; idx{path:[field]}; 'size'; push{storage:false, cell Uint<64> 0n}; 'eq'; popeq{cached:true}",
+   "instances": [
+    "C1 isEmpty accessor (index.js:254-267)",
+    "C2 isEmpty accessor (index.js:213-226)",
+    "C3 isEmpty accessor (index.js:247-260)"
+   ],
+   "matches": false
+  }
+ },
+ "contracts": [
+  {
+   "contract": "C0-scalar-control",
+   "index_js": "SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/contract/index.js",
+   "ledger_fields": [
+    {
+     "name": "value",
+     "index": 0,
+     "storage": "Cell",
+     "type": "Uint<64>"
+    }
+   ],
+   "blocks": [
+    {
+     "contract": "C0-scalar-control",
+     "circuit": "initialState",
+     "kind": "initial-state",
+     "accessor": false,
+     "block": "index.js:154-163",
+     "state_seeded": "stateValue_0 = StateValue.newArray().arrayPush(StateValue.newNull()) (index.js:142-143)",
+     "ops": [
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "value_type": "Uint<8> cell, literal 0n",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } },",
+       "lines": "index.js:157-159"
+      },
+      {
+       "op": "push",
+       "storage": true,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(0n), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Uint<64> cell, literal 0n",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(0n), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:160-162"
+      },
+      {
+       "op": "ins",
+       "cached": false,
+       "n": 1,
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "lines": "index.js:163"
+      }
+     ],
+     "shape": "initial-state scalar cell (new shape; not in controller prototype list)"
+    },
+    {
+     "contract": "C0-scalar-control",
+     "circuit": "write",
+     "kind": "circuit",
+     "accessor": false,
+     "block": "index.js:172-181 (_write_0)",
+     "ops": [
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "value_type": "Uint<8> cell, literal 0n (key = ledger field index 0)",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } },",
+       "lines": "index.js:175-177"
+      },
+      {
+       "op": "push",
+       "storage": true,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(v_0), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Uint<64> cell, circuit argument v_0",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(v_0), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:178-180"
+      },
+      {
+       "op": "ins",
+       "cached": false,
+       "n": 1,
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "lines": "index.js:181"
+      }
+     ],
+     "shape": "scalar write (ANOMALY: matches no controller prototype shape \u2014 push/push/ins with no idx{pushPath:true} and no ins{cached:true})"
+    },
+    {
+     "contract": "C0-scalar-control",
+     "circuit": "read",
+     "kind": "circuit",
+     "accessor": false,
+     "block": "index.js:185-196 (_read_0; result decoded via _descriptor_0.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:188"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:189-194"
+      },
+      {
+       "op": "popeq",
+       "cached": false,
+       "result": "undefined",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "lines": "index.js:195-196"
+      }
+     ],
+     "shape": "scalar read (matches controller shape)"
+    },
+    {
+     "contract": "C0-scalar-control",
+     "circuit": "ledger().value",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:214-225 (export function ledger(), get value(); result decoded via _descriptor_0.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:217"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:218-223"
+      },
+      {
+       "op": "popeq",
+       "cached": false,
+       "result": "undefined",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "lines": "index.js:224-225"
+      }
+     ],
+     "shape": "scalar read (matches controller shape); identical op sequence to circuit read"
+    }
+   ]
+  },
+  {
+   "contract": "C1-map-rw",
+   "index_js": "SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/contract/index.js",
+   "ledger_fields": [
+    {
+     "name": "m",
+     "index": 0,
+     "storage": "Map",
+     "key": "Bytes<32>",
+     "value": "Uint<64>"
+    }
+   ],
+   "blocks": [
+    {
+     "contract": "C1-map-rw",
+     "circuit": "initialState",
+     "kind": "initial-state",
+     "accessor": false,
+     "block": "index.js:173-183",
+     "state_seeded": "stateValue_0 = StateValue.newArray().arrayPush(StateValue.newNull()) (index.js:161-162)",
+     "ops": [
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "value_type": "Uint<8> cell, literal 0n",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } },",
+       "lines": "index.js:176-178"
+      },
+      {
+       "op": "push",
+       "storage": true,
+       "value_expr": "__compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode()",
+       "value_type": "empty StateMap",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode() } },",
+       "lines": "index.js:179-182"
+      },
+      {
+       "op": "ins",
+       "cached": false,
+       "n": 1,
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "lines": "index.js:183"
+      }
+     ],
+     "shape": "initial-state map field (new shape; not in controller prototype list)"
+    },
+    {
+     "contract": "C1-map-rw",
+     "circuit": "insert",
+     "kind": "circuit",
+     "accessor": false,
+     "block": "index.js:192-208 (_insert_0)",
+     "ops": [
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": true,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:195-200"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Bytes<32> cell, circuit argument k_0 (map key)",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:201-203"
+      },
+      {
+       "op": "push",
+       "storage": true,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(v_0), alignment: _descriptor_1.alignment() }).encode()",
+       "value_type": "Uint<64> cell, circuit argument v_0 (map value)",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(v_0), alignment: _descriptor_1.alignment() }).encode() } },",
+       "lines": "index.js:204-206"
+      },
+      {
+       "op": "ins",
+       "cached": false,
+       "n": 1,
+       "src": "{ ins: { cached: false, n: 1 } },",
+       "lines": "index.js:207"
+      },
+      {
+       "op": "ins",
+       "cached": true,
+       "n": 1,
+       "src": "{ ins: { cached: true, n: 1 } }",
+       "lines": "index.js:208"
+      }
+     ],
+     "shape": "insert (matches controller shape)"
+    },
+    {
+     "contract": "C1-map-rw",
+     "circuit": "read",
+     "kind": "circuit",
+     "accessor": false,
+     "block": "index.js:212-229 (_read_0; result decoded via _descriptor_1.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:215"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:216-221"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }",
+         "value_type": "Bytes<32>",
+         "meaning": "map key argument k_0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() } } ] } },",
+       "lines": "index.js:222-227"
+      },
+      {
+       "op": "popeq",
+       "cached": false,
+       "result": "undefined",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "lines": "index.js:228-229"
+      }
+     ],
+     "shape": "map read (matches controller shape)"
+    },
+    {
+     "contract": "C1-map-rw",
+     "circuit": "ledger().m.isEmpty",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:251-267 (auto-generated map accessor isEmpty)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:254"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:255-260"
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size',",
+       "lines": "index.js:261"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode()",
+       "value_type": "Uint<64> cell, literal 0n",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode() } },",
+       "lines": "index.js:262-264"
+      },
+      {
+       "op": "string",
+       "value": "eq",
+       "src": "'eq',",
+       "lines": "index.js:265"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:266-267"
+      }
+     ],
+     "shape": "accessor isEmpty (ANOMALY: bare-string ops 'size' and 'eq' beyond the controller shape list)"
+    },
+    {
+     "contract": "C1-map-rw",
+     "circuit": "ledger().m.size",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:273-285 (auto-generated map accessor size; result decoded via _descriptor_1.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:276"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:277-282"
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size',",
+       "lines": "index.js:283"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:284-285"
+      }
+     ],
+     "shape": "accessor size (ANOMALY: bare-string op 'size' beyond the controller shape list)"
+    },
+    {
+     "contract": "C1-map-rw",
+     "circuit": "ledger().m.member",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:299-314 (auto-generated map accessor member; result decoded via _descriptor_2.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:302"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:303-308"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Bytes<32> cell, accessor argument key_0 (map key)",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:309-311"
+      },
+      {
+       "op": "string",
+       "value": "member",
+       "src": "'member',",
+       "lines": "index.js:312"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:313-314"
+      }
+     ],
+     "shape": "member check (matches controller shape)"
+    },
+    {
+     "contract": "C1-map-rw",
+     "circuit": "ledger().m.lookup",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:328-345 (auto-generated map accessor lookup; result decoded via _descriptor_1.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:331"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:332-337"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }",
+         "value_type": "Bytes<32>",
+         "meaning": "map key argument key_0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } } ] } },",
+       "lines": "index.js:338-343"
+      },
+      {
+       "op": "popeq",
+       "cached": false,
+       "result": "undefined",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "lines": "index.js:344-345"
+      }
+     ],
+     "shape": "map read (matches controller shape); identical op sequence to circuit read"
+    },
+    {
+     "contract": "C1-map-rw",
+     "circuit": "ledger().m[Symbol.iterator]",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:347-353 (auto-generated map accessor iter)",
+     "ops": [],
+     "shape": "ANOMALY: emits no transcript ops \u2014 bypasses queryLedgerState entirely, reads state.asArray()[0].asMap() directly (index.js:351-352)"
+    }
+   ]
+  },
+  {
+   "contract": "C2-member-guard",
+   "index_js": "SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/contract/index.js",
+   "ledger_fields": [
+    {
+     "name": "m",
+     "index": 0,
+     "storage": "Map",
+     "key": "Bytes<32>",
+     "value": "Uint<64>"
+    }
+   ],
+   "blocks": [
+    {
+     "contract": "C2-member-guard",
+     "circuit": "initialState",
+     "kind": "initial-state",
+     "accessor": false,
+     "block": "index.js:135-145",
+     "state_seeded": "stateValue_0 = StateValue.newArray().arrayPush(StateValue.newNull()) (index.js:124-125)",
+     "ops": [
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "value_type": "Uint<8> cell, literal 0n",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } },",
+       "lines": "index.js:138-140"
+      },
+      {
+       "op": "push",
+       "storage": true,
+       "value_expr": "__compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode()",
+       "value_type": "empty StateMap",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode() } },",
+       "lines": "index.js:141-144"
+      },
+      {
+       "op": "ins",
+       "cached": false,
+       "n": 1,
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "lines": "index.js:145"
+      }
+     ],
+     "shape": "initial-state map field (new shape; not in controller prototype list)"
+    },
+    {
+     "contract": "C2-member-guard",
+     "circuit": "guarded_insert [block 1/2: member guard]",
+     "kind": "circuit",
+     "accessor": false,
+     "block": "index.js:154-170 (_guarded_insert_0 first queryLedgerState; whole result wrapped in __compactRuntime.assert(!_descriptor_2.fromValue(...).value, 'key exists') \u2014 negation happens in JS, not in the op sequence)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:157"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:158-163"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Bytes<32> cell, circuit argument k_0 (map key)",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:164-166"
+      },
+      {
+       "op": "string",
+       "value": "member",
+       "src": "'member',",
+       "lines": "index.js:167"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:168-169"
+      }
+     ],
+     "shape": "member check (matches controller shape)"
+    },
+    {
+     "contract": "C2-member-guard",
+     "circuit": "guarded_insert [block 2/2: insert]",
+     "kind": "circuit",
+     "accessor": false,
+     "block": "index.js:171-187 (_guarded_insert_0 second queryLedgerState)",
+     "ops": [
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": true,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:174-179"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Bytes<32> cell, circuit argument k_0 (map key)",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:180-182"
+      },
+      {
+       "op": "push",
+       "storage": true,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(v_0), alignment: _descriptor_1.alignment() }).encode()",
+       "value_type": "Uint<64> cell, circuit argument v_0 (map value)",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(v_0), alignment: _descriptor_1.alignment() }).encode() } },",
+       "lines": "index.js:183-185"
+      },
+      {
+       "op": "ins",
+       "cached": false,
+       "n": 1,
+       "src": "{ ins: { cached: false, n: 1 } },",
+       "lines": "index.js:186"
+      },
+      {
+       "op": "ins",
+       "cached": true,
+       "n": 1,
+       "src": "{ ins: { cached: true, n: 1 } }",
+       "lines": "index.js:187"
+      }
+     ],
+     "shape": "insert (matches controller shape)"
+    },
+    {
+     "contract": "C2-member-guard",
+     "circuit": "ledger().m.isEmpty",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:210-226 (auto-generated map accessor isEmpty)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:213"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:214-219"
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size',",
+       "lines": "index.js:220"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode()",
+       "value_type": "Uint<64> cell, literal 0n",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode() } },",
+       "lines": "index.js:221-223"
+      },
+      {
+       "op": "string",
+       "value": "eq",
+       "src": "'eq',",
+       "lines": "index.js:224"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:225-226"
+      }
+     ],
+     "shape": "accessor isEmpty (ANOMALY: bare-string ops 'size' and 'eq' beyond the controller shape list)"
+    },
+    {
+     "contract": "C2-member-guard",
+     "circuit": "ledger().m.size",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:232-244 (auto-generated map accessor size; result decoded via _descriptor_1.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:235"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:236-241"
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size',",
+       "lines": "index.js:242"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:243-244"
+      }
+     ],
+     "shape": "accessor size (ANOMALY: bare-string op 'size' beyond the controller shape list)"
+    },
+    {
+     "contract": "C2-member-guard",
+     "circuit": "ledger().m.member",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:258-273 (auto-generated map accessor member; result decoded via _descriptor_2.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:261"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:262-267"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Bytes<32> cell, accessor argument key_0 (map key)",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:268-270"
+      },
+      {
+       "op": "string",
+       "value": "member",
+       "src": "'member',",
+       "lines": "index.js:271"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:272-273"
+      }
+     ],
+     "shape": "member check (matches controller shape)"
+    },
+    {
+     "contract": "C2-member-guard",
+     "circuit": "ledger().m.lookup",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:287-304 (auto-generated map accessor lookup; result decoded via _descriptor_1.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:290"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:291-296"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }",
+         "value_type": "Bytes<32>",
+         "meaning": "map key argument key_0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } } ] } },",
+       "lines": "index.js:297-302"
+      },
+      {
+       "op": "popeq",
+       "cached": false,
+       "result": "undefined",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "lines": "index.js:303-304"
+      }
+     ],
+     "shape": "map read (matches controller shape)"
+    },
+    {
+     "contract": "C2-member-guard",
+     "circuit": "ledger().m[Symbol.iterator]",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:306-312 (auto-generated map accessor iter)",
+     "ops": [],
+     "shape": "ANOMALY: emits no transcript ops \u2014 bypasses queryLedgerState entirely, reads state.asArray()[0].asMap() directly (index.js:310-311)"
+    }
+   ]
+  },
+  {
+   "contract": "C3-absent-read",
+   "index_js": "SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.js",
+   "ledger_fields": [
+    {
+     "name": "m",
+     "index": 0,
+     "storage": "Map",
+     "key": "Bytes<32>",
+     "value": "Uint<64>"
+    }
+   ],
+   "blocks": [
+    {
+     "contract": "C3-absent-read",
+     "circuit": "initialState",
+     "kind": "initial-state",
+     "accessor": false,
+     "block": "index.js:165-175",
+     "state_seeded": "stateValue_0 = StateValue.newArray().arrayPush(StateValue.newNull()) (index.js:153-154)",
+     "ops": [
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode()",
+       "value_type": "Uint<8> cell, literal 0n",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }).encode() } },",
+       "lines": "index.js:168-170"
+      },
+      {
+       "op": "push",
+       "storage": true,
+       "value_expr": "__compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode()",
+       "value_type": "empty StateMap",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode() } },",
+       "lines": "index.js:171-174"
+      },
+      {
+       "op": "ins",
+       "cached": false,
+       "n": 1,
+       "src": "{ ins: { cached: false, n: 1 } }",
+       "lines": "index.js:175"
+      }
+     ],
+     "shape": "initial-state map field (new shape; not in controller prototype list)"
+    },
+    {
+     "contract": "C3-absent-read",
+     "circuit": "seed",
+     "kind": "circuit",
+     "accessor": false,
+     "block": "index.js:185-201 (_seed_0; inserts constant tmp_0 = 1n, index.js:184)",
+     "ops": [
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": true,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:188-193"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Bytes<32> cell, circuit argument k_0 (map key)",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:194-196"
+      },
+      {
+       "op": "push",
+       "storage": true,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(tmp_0), alignment: _descriptor_1.alignment() }).encode()",
+       "value_type": "Uint<64> cell, constant tmp_0 = 1n (map value)",
+       "src": "{ push: { storage: true, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(tmp_0), alignment: _descriptor_1.alignment() }).encode() } },",
+       "lines": "index.js:197-199"
+      },
+      {
+       "op": "ins",
+       "cached": false,
+       "n": 1,
+       "src": "{ ins: { cached: false, n: 1 } },",
+       "lines": "index.js:200"
+      },
+      {
+       "op": "ins",
+       "cached": true,
+       "n": 1,
+       "src": "{ ins: { cached: true, n: 1 } }",
+       "lines": "index.js:201"
+      }
+     ],
+     "shape": "insert (matches controller shape)"
+    },
+    {
+     "contract": "C3-absent-read",
+     "circuit": "read_absent",
+     "kind": "circuit",
+     "accessor": false,
+     "block": "index.js:205-222 (_read_absent_0; result decoded via _descriptor_1.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:208"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:209-214"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() }",
+         "value_type": "Bytes<32>",
+         "meaning": "map key argument k_0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() } } ] } },",
+       "lines": "index.js:215-220"
+      },
+      {
+       "op": "popeq",
+       "cached": false,
+       "result": "undefined",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "lines": "index.js:221-222"
+      }
+     ],
+     "shape": "map read (matches controller shape)"
+    },
+    {
+     "contract": "C3-absent-read",
+     "circuit": "ledger().m.isEmpty",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:244-260 (auto-generated map accessor isEmpty)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:247"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:248-253"
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size',",
+       "lines": "index.js:254"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode()",
+       "value_type": "Uint<64> cell, literal 0n",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_1.toValue(0n), alignment: _descriptor_1.alignment() }).encode() } },",
+       "lines": "index.js:255-257"
+      },
+      {
+       "op": "string",
+       "value": "eq",
+       "src": "'eq',",
+       "lines": "index.js:258"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:259-260"
+      }
+     ],
+     "shape": "accessor isEmpty (ANOMALY: bare-string ops 'size' and 'eq' beyond the controller shape list)"
+    },
+    {
+     "contract": "C3-absent-read",
+     "circuit": "ledger().m.size",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:266-278 (auto-generated map accessor size; result decoded via _descriptor_1.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:269"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:270-275"
+      },
+      {
+       "op": "string",
+       "value": "size",
+       "src": "'size',",
+       "lines": "index.js:276"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:277-278"
+      }
+     ],
+     "shape": "accessor size (ANOMALY: bare-string op 'size' beyond the controller shape list)"
+    },
+    {
+     "contract": "C3-absent-read",
+     "circuit": "ledger().m.member",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:292-307 (auto-generated map accessor member; result decoded via _descriptor_2.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:295"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:296-301"
+      },
+      {
+       "op": "push",
+       "storage": false,
+       "value_expr": "__compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode()",
+       "value_type": "Bytes<32> cell, accessor argument key_0 (map key)",
+       "src": "{ push: { storage: false, value: __compactRuntime.StateValue.newCell({ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }).encode() } },",
+       "lines": "index.js:302-304"
+      },
+      {
+       "op": "string",
+       "value": "member",
+       "src": "'member',",
+       "lines": "index.js:305"
+      },
+      {
+       "op": "popeq",
+       "cached": true,
+       "result": "undefined",
+       "src": "{ popeq: { cached: true, result: undefined } }",
+       "lines": "index.js:306-307"
+      }
+     ],
+     "shape": "member check (matches controller shape)"
+    },
+    {
+     "contract": "C3-absent-read",
+     "circuit": "ledger().m.lookup",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:321-338 (auto-generated map accessor lookup; result decoded via _descriptor_1.fromValue(...).value)",
+     "ops": [
+      {
+       "op": "dup",
+       "n": 0,
+       "src": "{ dup: { n: 0 } },",
+       "lines": "index.js:324"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() }",
+         "value_type": "Uint<8>",
+         "meaning": "ledger field index 0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+       "lines": "index.js:325-330"
+      },
+      {
+       "op": "idx",
+       "cached": false,
+       "pushPath": false,
+       "path": [
+        {
+         "tag": "value",
+         "value_obj_expr": "{ value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() }",
+         "value_type": "Bytes<32>",
+         "meaning": "map key argument key_0"
+        }
+       ],
+       "src": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } } ] } },",
+       "lines": "index.js:331-336"
+      },
+      {
+       "op": "popeq",
+       "cached": false,
+       "result": "undefined",
+       "src": "{ popeq: { cached: false, result: undefined } }",
+       "lines": "index.js:337-338"
+      }
+     ],
+     "shape": "map read (matches controller shape)"
+    },
+    {
+     "contract": "C3-absent-read",
+     "circuit": "ledger().m[Symbol.iterator]",
+     "kind": "accessor",
+     "accessor": true,
+     "block": "index.js:340-346 (auto-generated map accessor iter)",
+     "ops": [],
+     "shape": "ANOMALY: emits no transcript ops \u2014 bypasses queryLedgerState entirely, reads state.asArray()[0].asMap() directly (index.js:344-345)"
+    }
+   ]
+  }
+ ],
+ "anomalies": [
+  "C0-scalar-control circuit write (index.js:172-181): scalar-cell write emits push{storage:false, key cell 0n}; push{storage:true, value cell v_0}; ins{cached:false, n:1} \u2014 matches NO controller prototype shape (no idx{pushPath:true} prefix, no trailing ins{cached:true}). New shape 'scalar write', distinct from the map 'insert' shape.",
+  "Auto-generated map accessors use bare-string transcript ops beyond the known 'member': 'size' (in size and isEmpty) and 'eq' (in isEmpty), always terminating in popeq{cached:true}. Shapes 'size' = dup; idx; 'size'; popeq{cached:true} and 'isEmpty' = dup; idx; 'size'; push{storage:false, cell Uint<64> 0n}; 'eq'; popeq{cached:true} are not in the controller shape list (e.g. C1 index.js:276-285 and 254-267).",
+  "The auto-generated map accessor [Symbol.iterator] (compactc names it 'iter') emits NO transcript ops at all: it reads state.asArray()[0].asMap() directly instead of calling queryLedgerState (C1 index.js:347-353; C2 index.js:306-312; C3 index.js:340-346).",
+  "initialState sequences match no listed controller shape (expected \u2014 this report documents them as the initial-state shapes): scalar cell init = push{storage:false, key cell Uint<8> 0n}; push{storage:true, value cell Uint<64> 0n}; ins{cached:false, n:1} (C0 index.js:157-163); map field init = push{storage:false, key cell Uint<8> 0n}; push{storage:true, StateValue.newMap(new StateMap()).encode()}; ins{cached:false, n:1} (C1 index.js:176-183, C2 index.js:138-145, C3 index.js:168-175).",
+  "C2-member-guard guarded_insert's assert(!m.member(k), 'key exists') negation is done in JS wrapper code (__compactRuntime.assert(!_descriptor_2.fromValue(...).value, 'key exists'), index.js:154-170) \u2014 the transcript op sequence is the unmodified member-check shape; no 'assert' or 'not' op is emitted.",
+  "All four contracts use ledger field index 0 only; the field-index path element is always { tag: 'value', value: _descriptor_6.toValue(0n) } (Uint<8>-encoded 0n). idx is always cached:false everywhere; dup is always n:0; every ins has n:1."
+ ]
+}

@@ -1,0 +1,3 @@
+replay-vs-correct-state(k=42) : replay OK
+replay-vs-wrong-value-state(k=43) : replay THREW: Error: mismatch between expected (<[2a]: b8>) and actual (<[2b]: b8>) read
+replay-vs-absent-key-state(empty map) : replay THREW: Error: expected a cell, received null

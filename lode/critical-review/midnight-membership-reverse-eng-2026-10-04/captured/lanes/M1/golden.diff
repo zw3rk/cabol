@@ -1,0 +1,183 @@
+--- /tmp/m1_golden_old.json	2026-10-04 21:25:20
++++ test/golden/midnight/map_insert_abi/contract.midnight-exec.json.golden	2026-10-04 21:27:10
+@@ -4,24 +4,159 @@
+   "target": "MIDNIGHT-ZKIR-V1",
+   "contract": "MAP-INSERT-ABI",
+   "compactContract": "map_insert_abi",
+-  "status": "partial",
+-  "descriptors": [],
+-  "cells": [],
++  "status": "ready",
++  "descriptors": [
++    { "compactType": "Bytes<32>", "kind": "bytes", "id": "d0", "length": 32 },
++    {
++      "compactType": "Uint<64>",
++      "kind": "uint",
++      "id": "d1",
++      "bits": 64,
++      "max": "18446744073709551615"
++    },
++    {
++      "compactType": "Map<Bytes<32>, Uint<64>>",
++      "kind": "map",
++      "id": "d2",
++      "key": { "descriptor": "d0", "compactType": "Bytes<32>" },
++      "value": { "descriptor": "d1", "compactType": "Uint<64>" }
++    },
++    {
++      "compactType": "Uint<8>",
++      "kind": "uint",
++      "id": "dcell",
++      "bits": 8,
++      "max": "255",
++      "note": "cell-index encoding (compactc _descriptor_9)",
++      "synthetic": true
++    }
++  ],
++  "cells": [
++    {
++      "index": 0,
++      "name": "BALANCES",
++      "compactName": "balances",
++      "descriptor": "d2",
++      "initial": { "kind": "map-initial" }
++    }
++  ],
+   "circuits": [
+     {
+       "sourceName": "UPDATE-BALANCE",
+       "compactName": "update_balance",
+       "returnType": "[]",
+       "returnDescriptor": null,
+-      "publicInputs": [],
+-      "wires": [],
+-      "body": [],
+-      "transcriptOrder": [],
+-      "status": "unavailable",
+-      "unavailable": {
+-        "reason": "exec-ir-cells-unavailable",
+-        "detail": "unknown-compact-type: Map<Bytes<32>, Uint<64>>"
+-      }
++      "publicInputs": [
++        {
++          "name": "ACCOUNT-KEY",
++          "compactName": "account_key",
++          "descriptor": "d0",
++          "wire": "wire-0001",
++          "order": 0
++        },
++        {
++          "name": "NEW-BALANCE",
++          "compactName": "new_balance",
++          "descriptor": "d1",
++          "wire": "wire-0002",
++          "order": 1
++        }
++      ],
++      "wires": [
++        {
++          "id": "wire-0001",
++          "type": "Bytes<32>",
++          "role": "public-input",
++          "storage": "linkage",
++          "constant": null,
++          "name": "account_key",
++          "descriptor": "d0"
++        },
++        {
++          "id": "wire-0002",
++          "type": "Uint<64>",
++          "role": "public-input",
++          "storage": "linkage",
++          "constant": null,
++          "name": "new_balance",
++          "descriptor": "d1"
++        },
++        {
++          "id": "wire-0003",
++          "type": "Map<Bytes<32>, Uint<64>>",
++          "role": "ledger",
++          "storage": "ledger",
++          "constant": null,
++          "name": "balances",
++          "descriptor": "d2"
++        },
++        {
++          "id": "wire-0004",
++          "type": "Bytes<32>",
++          "role": null,
++          "storage": null,
++          "constant": null,
++          "descriptor": "d0"
++        },
++        {
++          "id": "wire-0005",
++          "type": "Uint<64>",
++          "role": null,
++          "storage": null,
++          "constant": null,
++          "descriptor": "d1"
++        }
++      ],
++      "body": [
++        {
++          "step": "eval",
++          "into": "wire-0004",
++          "expr": { "kind": "reference", "wire": "wire-0001" }
++        },
++        {
++          "step": "eval",
++          "into": "wire-0005",
++          "expr": { "kind": "reference", "wire": "wire-0002" }
++        },
++        {
++          "step": "query-map-insert",
++          "cell": 0,
++          "descriptor": "d2",
++          "keyWire": "wire-0004",
++          "valueWire": "wire-0005",
++          "mapWrite": {
++            "operation": "insert",
++            "sourceOperation": "assign",
++            "operationSemantics": "insert",
++            "readModifyWrite": false
++          },
++          "disclosure": true
++        },
++        { "step": "return", "wire": null }
++      ],
++      "transcriptOrder": [
++        {
++          "seq": 0,
++          "kind": "input",
++          "wire": "wire-0001",
++          "descriptor": "d0"
++        },
++        {
++          "seq": 1,
++          "kind": "input",
++          "wire": "wire-0002",
++          "descriptor": "d1"
++        },
++        {
++          "seq": 2,
++          "kind": "query-map-insert",
++          "cell": 0,
++          "stepIndex": "body[2]"
++        },
++        { "seq": 3, "kind": "return", "stepIndex": "body[3]" }
++      ],
++      "status": "ready",
++      "unavailable": null
+     }
+   ],
+   "costModel": {
+@@ -30,7 +165,5 @@
+     "accrual": "queryLedgerState-only",
+     "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+   },
+-  "notes": [
+-    { "code": "unknown-compact-type", "detail": "Map<Bytes<32>, Uint<64>>" }
+-  ]
++  "notes": []
+ }
