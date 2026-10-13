@@ -1295,3 +1295,198 @@ expect a ByteArray/TxOutRef/Value parameter to work — the channel reads
 integer bounds, and a parameter-consuming form for non-integer Data is
 the recorded unblocking stage (CU-113/CU-166 notes name their rows'
 stages).
+
+---
+
+residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; KRD-30 as drafted (final id equals the draft id).
+
+**KRD-30 — The mint census views (`count_at`, `count` over `` `mint ``).**
+The checked value-view grammar (KRD-20) and the locked module surface
+(KRD-27) gain the census half of the mint view: `tx[`mint;`count_at(p)]`
+— the number of DISTINCT token names minted under the policy `p`
+(`` `script `` = the context-derived own policy id, FAM-2; a 56-hex
+literal is the checked route's keyed spelling) — and `tx[`mint;`count]`
+— the number of distinct (policy, token) assets of the WHOLE mint map.
+Burn entries count; an absent policy reads 0; the walks are the
+complete no-cap fix traversals (KRD-10). Consumption follows the value
+views: require comparisons against integer literals (KRD-20's law),
+`=` included — an exact census is a read, not a fold. The locked
+surface refuses a literal census policy slot with the mint view's own
+wording (KARD-E2827, FAM-2/KRD-12). The whole-map composition states
+"nothing else minted": `(tx[`mint;`count_at(`script)] = 1) &
+(tx[`mint;`count] = 1)` — the R3-MK-deferred whole-Value singleton
+leg.
+
+```q
+purpose: spending
+under: tx[`mint;`count_at(`script)]
+whole: tx[`mint;`count]
+require["nothing else minted"] (under = 1) & (whole = 1)
+```
+
+DON'T: key the locked-surface census with a literal policy slot (the
+E2827 FAM-2 refusal), or treat an absent policy's 0 as a whole-map
+reading (`count` is the whole map; `count_at` is per-policy).
+
+---
+
+residual-closure R4 census lane R4RI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered KRD-30 (as drafted) → KRD-31. Amends KRD-15(5)/(6) (the old entry is not edited). Application-time presentation correction: the proposal's two heading lines are joined into one bold register title.
+
+**KRD-31 — The `reference_inputs` checked views: the read side of the ledger, never spent.**
+
+**DO** — read the reference inputs as checked views in the locked
+index-at-depth idiom (KRD-20's law, over TxInfo field 1; reference
+inputs are TxInInfo rows — read, never spent):
+
+```
+purpose: spending
+refs: tx[`reference_inputs;`count_at("<56-hex>")]
+refpaid: tx[`reference_inputs;`lovelace_at("<56-hex>")]
+reflocked: tx[`reference_inputs;`asset_at("<56-hex>";"<56-hex cs>";"<hex tn>")]
+referenced: tx[`reference_inputs;`asset("<56-hex cs>";"<hex tn>")]
+require["settings referenced"] referenced >= 1
+```
+
+Keys: `count_at` / `lovelace_at` / `asset_at` at a party (the
+inputs-domain set) plus the party-less `asset` fold (the outputs-key
+mirror). Parties are KRD-20 parties (quoted 56-hex, or `` `script ``);
+consumption is the KRD-20 law (require comparisons over views and
+integer bounds, `&`/`|`, strict `>` per KRD-16). Absent parties and
+absent assets read 0; malformed ledger structure fails the
+transaction at the CEK; walks are complete (no numeric cap, KRD-10).
+This amends KRD-15(5)/(6): the reference-input VALUE and PRESENCE
+views are sanctioned; the reference-input DATUM read stays recorded
+(the datum views are outputs-only).
+
+DON'T: treat a reference input as spendable state (`` `inputs `` and
+ `` `reference_inputs `` are distinct domains — a token SPENT in
+ `inputs` never satisfies a `reference_inputs` read, pinned by test);
+consume a view outside a require comparison; key a view at a token
+name; or expect a pubkey-credentialed reference input to match a
+script party (typed credential equality, KRD-20's law).
+
+---
+
+residual-closure R4 census lane R4PI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered KRD-30 (as drafted) → KRD-32. Posture entry: it records the positional-I/O posture and sanctions nothing new.
+
+**KRD-32 — Positional I/O posture: index-at-depth is a TxInfo checked
+view only.** DO: read ledger facts through the sanctioned checked views
+(KRD-06/KRD-20) and count idioms (KRD-08); a positional read
+(`list.at`, `!!`, `inputs[i]`, redeemers-by-index) has no locked
+spelling — keep the source's fetch protocol as contract prose (KRD-17)
+naming the position. DON'T: extend the view vocabulary with positional
+keys (`tx[`inputs; 0]` refuses — unknown-key law, KRD-06) or guess a
+redeemers view (KRD-15(6)).
+
+---
+
+residual-closure R4 census lane R4CL (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-3 review after fix rounds 1 and 2), merged; renumbered KRD-30 (as drafted) → KRD-33. Application-time correction: the lane text said that `+/` or `&/` over an unchecked datum list does not compile (KARD-E2801 [BE-CPS-WF], lk_red_head). Two compiler fixes have landed since (f633e1d24: the reduction walker binds the list head, so `+/` sums the elements and `&/` is true when every element is non-zero, a non-integer element or a non-list operand failing closed at run time; 2336d13d6: `&/` over a membership vector is the all-hold fold, the empty vector holds, while `+/` over a membership vector counts). The sentences now state that behaviour (probed with karda check and compile; tests test/karda/test_karda_reduce_unchecked.ml and test_karda_reduce_membership.ml), and the report-internal pointer "see Fix round 2" is removed. The point that `count[...]` reads no element stands.
+
+**KRD-33 — The list-length operator `count[...]` counts a data list;
+bare `count` stays a name.** DO: read the number of elements of a
+data-list value — a datum's list-typed field
+(`n:count[datum`signers];` over a `T_list T_pub_key_hash` field), a
+Constr field list, the signatory view
+(`ns:count[tx`signatories];`), or an unchecked datum field — and
+consume it in the usual integer comparisons/compositions. The length
+walk inspects no elements: `count` is a length, not a sum or a
+validation — the `+/` and `&/` reductions read every element (the KRD-08
+division of labor). Over a Boolean membership vector
+(`signed:(datum`signers) in tx`signatories;`) `+/signed` counts the
+needles present and `&/signed` is true when every needle is in the list
+(the empty vector holds). Over an unchecked datum list (`s:+/datum`data;`,
+`a:&/datum`data;`, or through a bound name `xs:datum`data; s:+/xs;`) `+/`
+sums the elements and `&/` is true when every element is non-zero; a
+non-integer element or a non-list operand fails closed at run time.
+`count[...]` reads nothing per element. An empty list counts 0; a non-list operand
+faults the CEK at the untag — fail-closed, never a zero count.
+Scalars, Booleans, membership vectors, and `tx[...]` views refuse
+located (`KARD-E2905`: "`count` counts a data list (a signatory
+list, Constr fields, or an unchecked list field)" — a view is a read,
+never a traversal). Operand law (landed): `TBytesList | TDataList |
+TUnknown`. The bracket application `count[...]` is the documented
+spelling (the landed M4 prim also accepts juxtaposition, as in
+`count constrFields ctx`redeemer`); `count` NOT applied is never the
+operator — it stays an ordinary name, so the canonical threshold idiom
+`count:+/signed; enough:count>=datum`minNumSignatures` keeps its exact
+reading, and a bare `count` read with no binding refuses (`KARD-E2821`).
+DO (the declared-quorum guard, CU-061's
+`signers_nr >= threshold` shape):
+
+```
+n:count[datum`signers];
+require["no signers declared";n>0];
+require["quorum of declared signers";n>=datum`threshold];
+```
+
+DON'T: read `count` unapplied expecting the operator (`n:count;`
+refuses `KARD-E2821`, "primitive `count` is not a value: call it, as
+in count[...]"); count a vector or a view (`count[signed]`,
+`count[tx[`validity;`from]]` refuse — reduce the vector, read the
+view); call the prim after binding the name — under KRD-06's ordering
+law a program VALUE binding named `count` shadows the prim, so a
+`count[...]` call after `count:+/signed;` refuses located
+(`KARD-E2905` — "bound to data, not a function"); when both appear,
+call the prim first (`c2:count[datum`signers]; count:+/signed; …`
+checks green); or substitute the membership sum for the length:
+signers `[a; a; dud]` count 3 while `+/((datum`signers) in tx`signatories)`
+counts 2 — a `>=3` quorum is TRUE under one and FALSE under the other
+on the same context (the value-pinned discriminator).
+
+---
+
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered KRD-30 (as drafted) → KRD-34. Application-time example correction: the named guard uses > 4 rather than >= 4 so that a four-byte label with an empty body rejects, as the caption requires.
+
+**KRD-34 — The locked route's byte views: computations over byte values,
+spelled `bytes[`key(args)]`.** The reserved domain word `bytes` admits
+exactly five views with fixed arities: `bytes[`len(x)]` (the byte length
+of x, Integer), `bytes[`at(x;i)]` (the byte at Integer index i, Integer),
+`bytes[`slice(x;from;to)]` (x[from,to), bytes — the Aiken reading, lower
+inclusive / upper exclusive), `bytes[`concat(x;y)]` (x ++ y, bytes), and
+`bytes[`int(x)]` (the big-endian unsigned integer decode of x, Integer).
+Operands are BYTE VALUES: a declared bytes-shaped datum field (bytes /
+pub_key_hash / script_hash), a quoted-string byte operand (the sanctioned
+bytewise-equality operand class), or another byte view's byte result.
+Index/length arguments are Integer widths (an unchecked field is
+admissible and decodes at the use); PosixTime and Boolean refuse
+`KARD-E2833` located (a byte index is a width, not a unit — KRD-09).
+Byte results consume ONLY as byte values: bytewise `=`/`<>` and `in
+tx`signatories``; integer results consume as Integer widths (`>`/`>=`/
+`<`/`<=`/`=`/`<>`/`+`). Lowering is the UPLC byte builtins
+(lengthOfByteString/indexByteString/sliceByteString(start, to−from)/
+appendByteString/byteStringToInteger big-endian). Fail-closed: an
+out-of-range `at` index faults the CEK on every context; an inverted
+slice yields the empty byte string (the builtin's clamp law — a value,
+pinned); a non-bytes field faults the UnBData decode at the use. NO new
+byte literal is sanctioned (KRD-12/FAM-2 stand); NO encode direction
+exists (no int-to-bytes, no consByteString — record the gap). Unknown
+byte-view keys and malformed arities refuse `KARD-E2801` located at the
+parse; bare `bytes` (no bracket) remains an ordinary name.
+
+DO (the CIP-68 token-name census leg, end-to-end on declared bytes:
+the 4-byte CIP-68 label must match the policy's own label field and the
+body must be non-empty):
+
+```
+imports:`PlutusV3`AuctionDatumV1;
+labelCheck:{[tx;datum]
+  require["label"; bytes[`slice(datum`asset_name; 0; 4)]
+                      = bytes[`slice(datum`asset_policy; 0; 4)]];
+  require["named"; bytes[`len(datum`asset_name)] > 4];
+  1b
+ };
+c:PlutusV3.spendingValidator[
+  AuctionDatumV1.AuctionDatum;
+  labelCheck
+ ];
+PlutusV3.exportValidator[`c;c];
+```
+
+DON'T: spell a byte index as a time (`bytes[`at(x; datum`expiration)]`
+refuses `KARD-E2833` — PosixTime is a unit, KRD-09); order computed bytes
+(`bytes[`slice(…)] < bytes[`slice(…)]` refuses `KARD-E2823` — byte
+arrays have only bytewise equality); expect a byte literal or an
+int-to-bytes form (KRD-12/FAM-2 open; the encode direction is recorded,
+not shipped); consume a byte result as an integer (`bytes[`concat(…)]
+>= 1` refuses); key the domain with anything but the five views
+(`bytes[`nosuch(x)]` refuses `KARD-E2801`).

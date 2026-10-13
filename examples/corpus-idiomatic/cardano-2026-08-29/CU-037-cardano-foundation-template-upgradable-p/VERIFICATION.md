@@ -61,3 +61,7 @@ artifacts this wave).
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-037-cardano-foundation-template-upgradable-p.cabol: purpose `minting+spending` -> `minting/spending`, lane `w1-cu-0037-cabol` -> `w1-cu-037-cabol`; CU-037-cardano-foundation-template-upgradable-p.clog: purpose `minting+spending` -> `minting/spending`; CU-037-cardano-foundation-template-upgradable-p.karda: lane `w1-cu-0037-karda` -> `w1-cu-037-karda`; CU-037-cardano-foundation-template-upgradable-p.pascard: lane `w1-cu-0037-pascard` -> `w1-cu-037-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## R4 register numbering provenance
+
+- 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): CBL-42 → CBL-44, KRD-30 → KRD-31.

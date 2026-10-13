@@ -90,3 +90,7 @@ fixtures through the reference evaluator).
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-115-teddyswap-uada.cabol: purpose `minting+spending+rewarding` -> `minting/spending/rewarding`; CU-115-teddyswap-uada.clog: purpose `minting+spending+rewarding` -> `minting/spending/rewarding`; CU-115-teddyswap-uada.karda: purpose `minting+spending+rewarding (one tri-purpose script; no locked combinator for minting or rewarding -- no entry registered)` -> `minting/spending/rewarding (one tri-purpose script; no locked combinator for minting or rewarding -- no entry registered)`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## R4 register numbering provenance
+
+- 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): CBL-42 → CBL-44, KRD-30 → KRD-31.

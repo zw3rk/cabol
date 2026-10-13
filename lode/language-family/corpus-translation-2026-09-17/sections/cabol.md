@@ -1686,3 +1686,228 @@ meta-programming (typedValidator/wrap, CU-148 — the channel carries
 Data, not combinators).
 
 ---
+
+residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; CBL-42 as drafted (final id equals the draft id).
+
+**CBL-42 — The per-policy mint census: `count-mint-assets-under-policy`.**
+The mint-field view family gains the per-policy census as a documented
+CALL probe (LD-C4; CBL-25/CBL-31): `CALL "count-mint-assets-under-policy"
+USING policy RETURNING n` — the number of DISTINCT token names
+`txInfo.mint` carries under `policy` (a burn entry counts; an absent
+policy reads 0). Combined with `count-mint-assets` (the whole-mint
+census, CBL-31) it states "nothing else minted under any other policy"
+(whole = under-policy), and with `value-of-mint-asset` (per-name
+quantity, CBL-39) the exact [(name, quantity)] shape. The policy operand
+is external configuration (a datum/parameter-carried policy id) — never
+a literal (FAM-2/CBL-30). DO (spending-side burn census, FC-shaped):
+
+```cobol
+       PROCEDURE DIVISION.
+           MAIN.
+               CALL "count-mint-assets-under-policy"
+                    USING POLICY-ID OF GAME-DATUM
+                    RETURNING WS-UNDER.
+               IF WS-UNDER IS NOT EQUAL TO 1
+                  REJECT BECAUSE "exactly one asset burns under the policy"
+               END-IF.
+               CALL "count-mint-assets" RETURNING WS-WHOLE.
+               IF WS-WHOLE IS NOT EQUAL TO WS-UNDER
+                  REJECT BECAUSE "nothing else minted under another policy"
+               END-IF.
+               CALL "value-of-mint-asset"
+                    USING POLICY-ID OF GAME-DATUM TOKEN-NAME
+                    RETURNING WS-MINT.
+               IF WS-MINT IS NOT EQUAL TO -1
+                  REJECT BECAUSE "the burn quantity deviates"
+               END-IF.
+               ACCEPT.
+```
+
+DON'T: treat 0 from `count-mint-assets-under-policy` as "the map is
+empty" (it reads 0 for an ABSENT policy — pair it with
+`count-mint-assets` for the whole-map claim), or a runtime-indexed or
+datum-supplied policy without the same guard discipline as CBL-32.
+
+---
+
+residual-closure R4 census lane R4MO (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CBL-42 (as drafted) → CBL-43.
+
+**CBL-43 — Keyed datum-map operations (CALL probes).**
+
+DO: read datum-carried Plutus maps through the keyed probe family —
+`CALL "map-value-of-key" USING <map>, <key> RETURNING <v>.` (strict
+first-match keyed read; the value unwraps at the declared `MAPOF KEY
+TO VALUE` type — INTEGER, BYTESTRING, or raw Data; an absent key fails
+the transaction), `CALL "map-contains-key" USING <map>, <key>
+RETURNING <n>.` (1/0 membership — the checked form),
+`CALL "map-entry-count" USING <map> RETURNING <n>.` (entry census; 0
+on empty), and unwrap raw Data values with `CALL "data-as-integer"` /
+`CALL "data-as-bytestring"`. The map operand is a declared `MAP-OF`
+item or any raw `USAGE DATA` value holding a Map; keys compare as raw
+Data (PEqualsData). len(mint[policy]) == 1 is spelled as
+map-value-of-key into the inner map plus map-entry-count == 1.
+
+```cobol
+       05 PRICE-REDEEMER USAGE DATA MAP-OF INTEGER TO INTEGER.
+      *    ...
+           CALL "map-value-of-key" USING PRICE-REDEEMER 0
+                RETURNING WS-PRICE.
+           IF WS-PRICE IS LESS THAN 50
+              REJECT BECAUSE "PRICE BELOW FLOOR"
+           END-IF.
+```
+
+DON'T: read an optional key with `map-value-of-key` (it is strict —
+absent keys fail the transaction; use `map-contains-key` for the
+checked probe); enumerate keys or iterate a loop-bound map value with
+the probes (lookups need known keys — enumeration over a loop-bound
+map stays the recorded residual, the PERFORM VARYING requires a
+declared MAP-OF item law); expect the probes to reach the CONTEXT
+fields (mint/withdrawals/votes/redeemers views stay their own probe
+designs — no raw TxInfo field walks); construct or rewrite map entries
+(Data maps are immutable values — no insert/update spelling exists or
+is sanctioned); or rely on duplicate keys (the probe reads the FIRST
+match — the Map.lookup law; ledger-canonical serializers emit unique
+keys).
+
+Minimal DO/DON'T evidence: the DO block is `test_mo_price_map_*`
+(value-tested accept/reject); the DON'T laws are
+`test_mo_strict_lookup_fails_closed_on_missing_key` (strict miss),
+`test_mo_map_probe_misuse_located` (located malformed use), and the
+CU-084/CU-104 posture records (loop-bound iteration residual).
+
+---
+
+residual-closure R4 census lane R4RI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CBL-42 (as drafted) → CBL-44. Application-time presentation correction: the proposal's two heading lines are joined into one bold register title.
+
+**CBL-44 — Reference-input census probes: count the read side, never guess presence from amounts.**
+
+**DO** — state reference-input presence/count as CALL probes (the
+CBL-31 CALL-catalogue law; reference inputs are READ, never spent):
+`count-tx-reference-inputs` (no USING — the transaction-level census)
+and `count-tx-reference-inputs-at-script` (script-hash USING — the
+count at that script's credential). Separate absence from zero by the
+count-before-read convention (CBL-32's guard law): spell the count,
+compare it to the policy bound, and only then read values.
+
+```cobol
+       PROCEDURE DIVISION.
+           MAIN.
+               CALL "count-tx-reference-inputs-at-script"
+                    USING CONFIG-SCRIPT
+                    RETURNING WS-CONFIG-REFS.
+               IF WS-CONFIG-REFS IS NOT EQUAL TO 1
+                  REJECT BECAUSE "config reference input not present exactly once"
+               END-IF.
+               CALL "sum-reference-input-value-of-asset"
+                    USING CONFIG-POLICY CONFIG-NAME
+                    RETURNING WS-CONFIG-AMOUNT.
+               IF WS-CONFIG-AMOUNT IS LESS THAN 1
+                  REJECT BECAUSE "config token not referenced"
+               END-IF.
+               ACCEPT.
+```
+
+DON'T: infer presence from a value sum (a sum of 0 is also a missing
+ UTxO — count first, CBL-32's law on the read side); expect a
+ pubkey-credentialed reference input to match the at-script probe
+ (credential equality is typed — tag 1 Script only); spell
+ `count-tx-reference-inputs USING …` (it takes none — located
+ refusal); or count an unbounded runtime list when the LINKAGE
+ declares `FIELD-INDEX REFERENCE-INPUTS OCCURS n` (the declared bound
+ caps the scan; declare the bound or accept the complete walk).
+
+---
+
+residual-closure R4 census lane R4PI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered CBL-42 (as drafted) → CBL-45. Posture entry: it records the positional-I/O posture and sanctions nothing new.
+
+**CBL-45 — Positional I/O: runtime-indexed value reads are carried;
+everything else positional is recorded.** DO: read the i-th side
+element's asset quantity at any runtime index with
+`CALL "value-of-nth-input-asset" USING <idx-operand> <policy> <name>
+RETURNING WS-N.` (outputs-side mirror `value-of-nth-output-asset`),
+guarding a datum-supplied index with a count probe first (CBL-32);
+empty-string policy AND name literals read the element's lovelace.
+These carry the class's expressible kernel: an exact-index element read
+with fail-closed range behavior. DON'T: read a non-value TxOut field
+(address, datum) at a runtime index, index the tx-level redeemers
+list, or walk a Data list by position — no probe family exists
+(CBL-25); record the gap instead of inventing a CALL name.
+
+```cobol
+       PROCEDURE DIVISION.
+           MAIN.
+               CALL "count-tx-inputs-at-script"
+                    USING POOL-SCRIPT
+                    RETURNING WS-COUNT.
+               IF WS-COUNT IS LESS THAN WS-REQUESTED-INDEX
+                  REJECT BECAUSE "requested input index out of range"
+               END-IF.
+               CALL "value-of-nth-input-asset"
+                    USING WS-REQUESTED-INDEX POOL-POLICY POOL-NAME
+                    RETURNING WS-AMOUNT.
+               IF WS-AMOUNT IS LESS THAN 1
+                  REJECT BECAUSE "pool input lacks the pool token"
+               END-IF.
+               ACCEPT.
+```
+
+DON'T counter-example: `CALL "address-of-nth-output" USING WS-I
+RETURNING WS-ADDR.` — the name does not exist; the address read at a
+runtime index is the recorded residual.
+
+---
+
+residual-closure R4 census lane R4CL (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-3 review after fix rounds 1 and 2), merged; renumbered CBL-42 (as drafted) → CBL-46.
+
+**CBL-46 — The total-count probes: `count-tx-inputs` /
+`count-tx-outputs` are the context-list length reads.** The CBL-31
+probe family extends with the two no-param spellings `CALL
+"count-tx-inputs" RETURNING WS-N.` and `CALL "count-tx-outputs"
+RETURNING WS-N.` — the exact element count of `txInfo.inputs` /
+`txInfo.outputs` (the list-length walk proper; elements are never
+inspected — a count is a length, not a validation). An empty side
+reads 0; a non-list field faults the script (fail-closed — never a
+zero count); the probes compose with CBL-32's guard law: compare a
+datum/redeemer-supplied index against the count BEFORE any
+`value-of-nth-*` read. DO (the exactly-one-total-output leg):
+
+```cobol
+               CALL "count-tx-outputs" RETURNING WS-OUTS.
+               IF WS-OUTS IS NOT EQUAL TO 1
+                  REJECT BECAUSE "expected exactly one total output"
+               END-IF.
+```
+
+DON'T: key the total counts (the at-script/address-keyed probes of
+CBL-31 own entry selection — the total counts own the SIDE); treat a
+count as a presence test for a specific entry (use the keyed counts);
+or read `value-of-nth-*` with a datum index unguarded against
+`count-tx-inputs`/`count-tx-outputs` (CBL-32).
+
+---
+
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered CBL-42 (as drafted) → CBL-47. Application-time correction: the lane text gave the INTEGER-TO-BYTES arguments as (value, width, endianness flag); the right order is (big-endian flag, width, value) with a Boolean first argument (src/cps/transform_expr.ml, checked by a compile: the emitted UPLC applies integerToByteString to True, 8, then the value). Two more corrections found by the same check against that source: the DO example now reads SLICE-BYTES(1, 4, WS-NAME) (the lane wrote the arguments as (WS-NAME, 1, 4); the order is start, length, bytes, as the emitted sliceByteString shows), and "Bool-first" is narrowed to the bitwise members that take a Boolean (AND/OR/XOR first; COMPLEMENT is unary; SHIFT/ROTATE/TEST-BIT take bytes then count or index; WRITE-BIT takes bytes, index, Boolean).
+
+**CBL-47 — The byte FUNCTION catalogue (CBL-25's GRAMMAR §6 pointer,
+completed).** The sanctioned byte spellings are the IMPLEMENTED catalogue
+of the FUNCTION surface (`src/cps/transform_expr.ml`, landed 2026-06-15
+`cd0eadb06`, attested in accepted CU-043/CU-057/CU-213): APPEND-BYTES,
+SLICE-BYTES, LENGTH-BYTES, EQ-BYTES/EQUALS-BYTES, LT-BYTES/
+LESS-THAN-BYTES, LE-BYTES (and each spelling's BYTESTRING/BYTES
+variants), CONS-BYTES, INDEX-BYTES, REPLICATE-BYTE, the bitwise family
+(AND/OR/XOR/COMPLEMENT/SHIFT/ROTATE/TEST-BIT/WRITE-BIT-BYTES; AND/OR/XOR
+take the Boolean padding flag first, COMPLEMENT is unary, SHIFT/ROTATE/
+TEST-BIT take (bytes, count-or-index) and WRITE-BIT takes (bytes, index,
+Boolean))
+with the fail-closed BYTESTRING-AND/OR/XOR policy spellings, and the
+conversions INTEGER-TO-BYTES (big-endian flag, width, value) /
+BYTES-TO-INTEGER (endianness flag, bytes). The v1.0 GRAMMAR §6 document
+catalogue (APPEND-BYTES | LENGTH-BYTES | SLICE-BYTES | EQUALS-BYTES) is
+the subset in the doc, not the surface's boundary: a corpus note citing
+CBL-25 for a "missing" slice/append/index/ordering intrinsic is stale on
+its face. DO: `COMPUTE WS-TAG = FUNCTION SLICE-BYTES(1, 4, WS-NAME)` /
+`IF FUNCTION LT-BYTES(WS-A, WS-B) …`. DON'T: cite CBL-25 for a byte
+builtin the catalogue carries (record the real gap instead — CBL-26);
+expect a variable-length byte PIC or a substring-search (contains)
+intrinsic (neither exists — record per CBL-26).

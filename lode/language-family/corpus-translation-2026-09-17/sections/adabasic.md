@@ -1398,3 +1398,65 @@ configuration, never own identity.**
 > (identity comes from the context); spell a policy id as a source
 > literal; or widen the type set beyond external-configuration scalars
 > without the same evidence discipline.
+
+---
+
+residual-closure R4 census lane R4MV (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; ABA-37 as drafted (final id equals the draft id).
+
+**ABA-37 — `MINTS_ASSET_EXACTLY(Policy, TokenName, Quantity)`: the exact-quantity mint read.**
+The ABA-25 value-predicate family gains the equality twin: one
+`REQUIRE MINTS_ASSET_EXACTLY(Policy, TokenName, Quantity)` states the
+transaction mint carries exactly `Quantity` of (Policy, TokenName).
+Policy/TokenName are `ByteString` datum fields (ABA-16/FAM-2: no
+literal spellings); `Quantity` is an `Integer` datum field or an
+integer literal of ANY sign — an exact `-1` is the burn census; the
+at-least family's negative-bound rejection (ABAS-E2261) does not apply
+to an equality target. Absent asset reads 0 (`EXACTLY …, 0` = the
+asset is neither minted nor burned). Wrong arity refuses ABAS-E2404;
+wrong operand types refuse at the operand (E2255/E2256/E2257).
+
+```basic
+    ' The reference NFT must burn exactly -1 under the policy.
+    REQUIRE MINTS_ASSET_EXACTLY(Policy, RefTokenName, -1)
+```
+
+DON'T: a negative literal at an AT_LEAST bound (still ABAS-E2261 — the
+trivially-true `>=` law), or folding the predicate into an `IF`
+(ABA-25's placement law).
+
+---
+
+residual-closure R4 census lane R4PI (2026-10-13), reviewed ACCEPT by GLM-5.3, merged; renumbered ABA-37 (as drafted) → ABA-38. Posture entry: it records the positional-I/O posture and sanctions nothing new.
+
+**ABA-38 — Positional I/O posture: no indexed context access.** DO:
+bind the actually-spent UTxO through `SPENDING CONTEXT` and state
+membership/count policies through the sanctioned projections
+(`Ctx.Signers`, `Ctx.ValidityStart`); per-output/per-input legs are
+recorded gaps (ABA-13/ABA-20/ABA-08). DON'T: subscript a context
+collection or read `output[N]` — no such form exists on the locked
+surface; the CASE-ELSE fail-closed shape is the honest rendering.
+
+---
+
+residual-closure R4 census lane R4BS (2026-10-13), reviewed ACCEPT by gpt-6.1-sol (round-4 review after fix rounds 1 to 3), merged; renumbered ABA-37 (as drafted) → ABA-39. Amends ABA-20, byte operations row (the old entry is not edited). Application-time editorial corrections: the proposal title is rendered as a bold register title without the report's language label, and the report-local R4BS census-record pointer is expanded to lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json.
+
+**ABA-39 — amendment to the ABA-20 gap table (byte operations row).**
+
+> | Byte operations on datum-carried bytes (`bytearray.concat`, `bytearray.slice`/take/drop, byte length/index, big-endian decode; any byte construction form) | Unattested on the locked surface; the shared CPS substrate carries the primops (the R4BS census record (lode/language-family/residual-closure-2026-10-05/lanes/R4BS-dispositions.json)) | Gap (ABA-20) — record the leg; unblocking is a register decision spelling the surface (the FAM-2 byte-literal decision stays separately open) |
+
+DO (record the byte leg as a gap and keep the rest of the validator; the
+locked fixture plus a gap comment checks green: `adabasic check aba_do.abas`
+prints `ok: aba_do.abas`, exit 0):
+
+```
+    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
+
+    ' GAP (ABA-39): the beneficiary key-length check is not spelled; byte length has no locked form.
+    ACCEPT
+```
+
+DON'T: invent a byte spelling. `REQUIRE LENGTH(ClaimDatum.Beneficiary) = 28`
+refuses: `adabasic check aba_dont.abas` prints `aba_dont.abas:13:13: error:
+[ABAS-E2226] aba_dont.abas:13:13: [ABAS-E2226] unknown function "LENGTH"`,
+exit 1. Do not cite the FAM-2 literal decision as if it unblocked byte
+operations.

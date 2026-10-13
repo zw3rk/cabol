@@ -52,7 +52,7 @@ Lane uncertainties for the reviewer: Parser intentionally NOT run (ask forbids i
 
 - No entry registered: source endpoints are certifying (publish) and rewarding (withdraw); no locked combinator exists for either (KRD-15(2)) and none may be fabricated as spending (CU-084/CU-104 disposition).
 - Publish RegisterCredential check, state.find reference-input fetch (strict NFT value check, script credential, inline datum), and Script-credential discrimination kept as contracts — no certificates/reference-input/value/datum views, no expect (KRD-15(4)-(6)).
-- Every-update message parse+verify universal kept as contract — no byte-level parsing or signature primitives on the surface; no weaker surrogate (e.g. non-empty check) fabricated; the units.jsonl-flagged VAA byte-parsing budget is unrendered. — R4BS sharpening (2026-10-13, lane R4BS, fix round 1): byte-level slicing and big-endian decode are spellable now over admissible byte operands (bytes[`slice/at/int]; KRD-30 proposal); signature verification has no function (probe: refuses KARD-E2905 unknown function) and the module needs a certifying and a rewarding endpoint while exactly one purpose combinator is allowed per artifact (probe: both in one artifact refuse KARD-E2831; the certifying combinator itself exists, certifyingValidator[BankDatumV1.BankDatum; p] checks and compiles, exit 0), so the leg stays kept as contract. The recorded decision stands as history (goal §0.7); no artifact byte changes.
+- Every-update message parse+verify universal kept as contract — no byte-level parsing or signature primitives on the surface; no weaker surrogate (e.g. non-empty check) fabricated; the units.jsonl-flagged VAA byte-parsing budget is unrendered. — R4BS sharpening (2026-10-13, lane R4BS, fix round 1): byte-level slicing and big-endian decode are spellable now over admissible byte operands (bytes[`slice/at/int]; KRD-34 proposal); signature verification has no function (probe: refuses KARD-E2905 unknown function) and the module needs a certifying and a rewarding endpoint while exactly one purpose combinator is allowed per artifact (probe: both in one artifact refuse KARD-E2831; the certifying combinator itself exists, certifyingValidator[BankDatumV1.BankDatum; p] checks and compiles, exit 0), so the leg stays kept as contract. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Primary-OR-any-deprecated disjunction and list.any over Pair records unspellable — no attested scalar | (census over all 119 accepted .karda artifacts: zero code-line hits, re-verified excluding only comment lines), no Pair constrType; only the two arm kernels render.
 - interval.includes bound resolution (open/closed flags, infinities) gapped; kernels take resolved inclusive integers; infinite window bounds unrepresentable.
 - pyth_id (StateId = PolicyId) remains a named contract parameter — no datum module to relocate into on a non-spending path, no placeholder literal (KRD-12, KRD-19(3)).
@@ -118,13 +118,13 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   join the existing fold (`sum-reference-input-value-of-asset`), reads
   (`read-reference-input-datum-field-{int,bytes,data}`) and the
   token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
-  selection (CBL-42 proposal; value-level tests in
+  selection (CBL-44 proposal; value-level tests in
   test/test_call_cps.ml). This artifact keeps its recorded posture and
   its bytes; the reference-input census legs of the bullets above are
   surface-expressible as of this landing, and every other named
   co-blocker stands as recorded.
 - karda — census form LANDED this wave: the `reference_inputs`
-  checked-view domain (KRD-30 proposal) —
+  checked-view domain (KRD-31 proposal) —
   ``tx[`reference_inputs;`count_at(party)]``,
   ``tx[`reference_inputs;`lovelace_at(party)]``,
   ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less

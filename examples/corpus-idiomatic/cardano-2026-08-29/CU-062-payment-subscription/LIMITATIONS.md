@@ -67,7 +67,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the W7 ruling g
 - Inputs/reference_inputs/outputs views, positional list.at under expect, and quantity_of value inspection unexpressible (KRD-15(5)) — all token-count and value-fold legs kept as contract.
 - Another utxo's inline datum (service reference input, continuation outputs) unexpressible (KRD-15(3)/(5)).
 - Script(own_policy) credential construction/equality unexpressible (KRD-15(5)) — spent-input and payment-output address legs kept as contract.
-- 'subscription' byte-array literal and CIP-68 prefix concat/drop byte forms (common/utils.ak:4-18) have no locked spelling (KRD-12, KRD-15(1)) — token-name constant documentation-only. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-30 proposal); the concat/drop fragments landed (bytes[`concat]/[`slice]); the 'subscription' literal stays the KRD-12/FAM-2 open decision. The recorded decision stands as history (goal §0.7); no artifact byte changes.
+- 'subscription' byte-array literal and CIP-68 prefix concat/drop byte forms (common/utils.ak:4-18) have no locked spelling (KRD-12, KRD-15(1)) — token-name constant documentation-only. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-34 proposal); the concat/drop fragments landed (bytes[`concat]/[`slice]); the 'subscription' literal stays the KRD-12/FAM-2 open decision. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Spend redeemer dispatch (four-constructor SpendPayment, types.ak:65-90) has no carrier — the locked policy receives no redeemer (KRD-15(4)/(6)).
 - Datum constructor dispatch (Payment/Penalty, types.ak:51-54) unexpressible (KRD-15(4)) — the module owns the two-way distinction; the declared datum is a single-tag record, a recorded deviation from the two-constructor sum (CU-142 wording).
 - Datum field spellings: byte-array token names, bare-integer amounts, list-of-Installment records unattested — module record owns them (CU-094 convention); only the POSIXTime time fields use an attested spelling.
@@ -118,13 +118,13 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   join the existing fold (`sum-reference-input-value-of-asset`), reads
   (`read-reference-input-datum-field-{int,bytes,data}`) and the
   token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
-  selection (CBL-42 proposal; value-level tests in
+  selection (CBL-44 proposal; value-level tests in
   test/test_call_cps.ml). This artifact keeps its recorded posture and
   its bytes; the reference-input census legs of the bullets above are
   surface-expressible as of this landing, and every other named
   co-blocker stands as recorded.
 - karda — census form LANDED this wave: the `reference_inputs`
-  checked-view domain (KRD-30 proposal) —
+  checked-view domain (KRD-31 proposal) —
   ``tx[`reference_inputs;`count_at(party)]``,
   ``tx[`reference_inputs;`lovelace_at(party)]``,
   ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
