@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cost.contexts import (  # noqa: E402
     MUTATION_DEPTH,
+    context_digest,
     malformed_vesting,
     mutate,
     named_context,
@@ -41,7 +42,7 @@ from cost.evaluate import (  # noqa: E402
     script_sizes,
 )
 from cost.fee import default_parameters_path, load_parameters  # noqa: E402
-from cost.manifest import Case, cases as manifest_cases, declared_gap, repo_root  # noqa: E402
+from cost.manifest import Case, declared_gap, repo_root, select_cases  # noqa: E402
 
 
 def dumps(value: object) -> str:
@@ -119,6 +120,19 @@ def compile_one(
     return output, "", argv, compiler
 
 
+MUTATION_GENERATOR = "bounded-preorder"
+REJECT_KINDS = frozenset({"check", "evaluator", "non_unit"})
+
+
+def _source_sha256(case: Case, source_root: Path | None) -> str | None:
+    path = Path(case.source)
+    if not path.is_absolute():
+        path = (source_root or repo_root()) / path
+    if not path.is_file():
+        return None
+    return file_sha256(path)
+
+
 def build_matrix(
     case: Case,
     uplc: Path | None,
@@ -130,11 +144,13 @@ def build_matrix(
     compile_error: str,
     parameters_sha: str,
     max_depth: int,
+    source_root: Path | None = None,
 ) -> dict:
     matrix = {
         "case_id": case.id,
         "language": case.language,
         "source": case.source,
+        "source_sha256": _source_sha256(case, source_root),
         "compiler": case.compiler,
         "compiler_path": str(compiler),
         "compiler_sha256": file_sha256(compiler) if compiler.is_file() else None,
@@ -142,6 +158,7 @@ def build_matrix(
         "pluc_version": version,
         "parameters_sha256": parameters_sha,
         "mutation_depth": max_depth,
+        "mutation_generator": MUTATION_GENERATOR,
         "status": "measured",
         "note": case.note,
         "uplc_sha256": None,
@@ -164,11 +181,13 @@ def build_matrix(
 
     def one(item: tuple[str, object]) -> dict:
         name, ctx = item
-        outcome = evaluate_arg(uplc, render_arg(ctx), pluc=pluc)
+        argument = render_arg(ctx)
+        outcome = evaluate_arg(uplc, argument, pluc=pluc)
         row = {
             "name": name,
             "verdict": outcome["verdict"],
             "reject_kind": outcome["reject_kind"],
+            "context_sha256": context_digest(ctx),
         }
         if outcome["verdict"] == "error":
             row["error"] = outcome["error"]
@@ -203,54 +222,197 @@ def load_document(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _invalid_matrix(document: dict, label: str) -> str | None:
-    """An experiment error is not coverage and cannot compare equal to a rejection."""
-    cases = document.get("cases")
-    if not isinstance(cases, list):
-        return f"{label}: not a matrix document"
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(message)
+
+
+def _hex64(value: object) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(
+        character in "0123456789abcdef" for character in value
+    )
+
+
+def _validate_document(document: dict, label: str) -> dict[str, dict]:
+    """Refuse an invalid matrix before any verdict is compared.
+
+    An experiment error is not coverage. Empty coverage, duplicate ids,
+    duplicate context names, and a verdict that is not accept or reject
+    all fail closed.
+    """
+    cases = document.get("cases") if isinstance(document, dict) else None
+    _require(isinstance(cases, list), f"{label}: not a matrix document")
+    _require(bool(cases), f"{label}: coverage: empty matrix")
+    indexed: dict[str, dict] = {}
+    assert isinstance(cases, list)
     for case in cases:
+        _require(isinstance(case, dict), f"{label}: a case is not an object")
+        case_id = case.get("case_id")
+        _require(isinstance(case_id, str) and bool(case_id), f"{label}: missing case id")
+        _require(case_id not in indexed, f"{label}: duplicate case id {case_id}")
         if case.get("status") == "error" or case.get("error"):
             detail = case.get("diagnostic") or case.get("error")
-            return f"{label}: experiment error in {case.get('case_id')}: {detail}"
-        for row in case.get("rows") or []:
-            verdict = row.get("verdict")
+            raise SystemExit(f"{label}: experiment error in {case_id}: {detail}")
+        rows = case.get("rows")
+        _require(isinstance(rows, list), f"{label}: {case_id} rows are missing")
+        assert isinstance(rows, list)
+        for row in rows:
+            verdict = row.get("verdict") if isinstance(row, dict) else None
             if verdict not in ("accept", "reject"):
-                return (
-                    f"{label}: {case.get('case_id')} {row.get('name')} "
-                    f"is not a script verdict ({verdict})"
+                name = row.get("name") if isinstance(row, dict) else None
+                raise SystemExit(
+                    f"{label}: {case_id} {name} is not a script verdict ({verdict})"
                 )
-    return None
+        status = case.get("status")
+        _require(
+            status in ("measured", "excluded"),
+            f"{label}: {case_id} invalid status {status}",
+        )
+        _require(bool(case.get("pluc_version")), f"{label}: {case_id} missing evaluator version")
+        _require(
+            bool(case.get("parameters_sha256")),
+            f"{label}: {case_id} missing parameter digest",
+        )
+        _require(
+            case.get("mutation_generator") == MUTATION_GENERATOR,
+            f"{label}: {case_id} missing mutation configuration",
+        )
+        _require(isinstance(case.get("mutation_depth"), int), f"{label}: {case_id} missing mutation depth")
+        _require(_hex64(case.get("source_sha256")), f"{label}: {case_id} missing source digest")
+        names = []
+        for row in rows:
+            name = row.get("name")
+            _require(isinstance(name, str) and bool(name), f"{label}: {case_id} missing context name")
+            _require(name not in names, f"{label}: {case_id} duplicate context name {name}")
+            names.append(name)
+            if status == "excluded":
+                continue
+            _require(
+                _hex64(row.get("context_sha256")),
+                f"{label}: {case_id} {name} missing context digest",
+            )
+            kind = row.get("reject_kind")
+            if row["verdict"] == "accept":
+                _require(kind is None, f"{label}: {case_id} {name} accept carries a rejection kind")
+            else:
+                _require(kind in REJECT_KINDS, f"{label}: {case_id} {name} invalid rejection kind {kind}")
+        if status == "excluded":
+            _require(rows == [], f"{label}: {case_id} excluded coverage still has rows")
+        else:
+            _require(bool(rows), f"{label}: {case_id} measured coverage is empty")
+        doc_version = document.get("pluc_version")
+        if doc_version is not None:
+            _require(
+                doc_version == case.get("pluc_version"),
+                f"{label}: document evaluator does not match {case_id}",
+            )
+        doc_parameters = document.get("parameters_sha256")
+        if doc_parameters is not None:
+            _require(
+                doc_parameters == case.get("parameters_sha256"),
+                f"{label}: document parameters do not match {case_id}",
+            )
+        indexed[case_id] = case
+    return indexed
 
 
-def compare_matrices(baseline: dict, changed: dict) -> list[dict]:
-    """Verdict flips between two matrix documents.
-
-    Same case ids are paired. A single case on each side is paired even
-    when the ids differ, which is how the deleted PasCard route is
-    compared with the locked fixture.
-    """
-    for label, document in (("baseline", baseline), ("changed", changed)):
-        reason = _invalid_matrix(document, label)
-        if reason:
-            raise SystemExit(reason)
-    left = {item["case_id"]: item for item in baseline["cases"]}
-    right = {item["case_id"]: item for item in changed["cases"]}
-    pairs: list[tuple[dict, dict]]
-    if set(left) == set(right):
-        pairs = [(left[key], right[key]) for key in sorted(left)]
-    elif len(left) == 1 and len(right) == 1:
-        pairs = [(next(iter(left.values())), next(iter(right.values())))]
-    else:
+def _pair_cases(
+    left: dict[str, dict],
+    right: dict[str, dict],
+    pairs: list[tuple[str, str]] | None,
+) -> list[tuple[dict, dict]]:
+    if pairs:
+        seen_left = []
+        seen_right = []
+        paired: list[tuple[dict, dict]] = []
+        for left_id, right_id in pairs:
+            _require(left_id in left, f"pair names a missing baseline case {left_id}")
+            _require(right_id in right, f"pair names a missing changed case {right_id}")
+            _require(left_id not in seen_left and right_id not in seen_right, "duplicate pair")
+            seen_left.append(left_id)
+            seen_right.append(right_id)
+            paired.append((left[left_id], right[right_id]))
+        _require(
+            set(seen_left) == set(left) and set(seen_right) == set(right),
+            "the pair list does not cover the case set",
+        )
+        return paired
+    if set(left) != set(right):
         raise SystemExit("the two matrices do not name the same cases")
+    return [(left[key], right[key]) for key in sorted(left)]
+
+
+def _same_coverage(before: dict, after: dict) -> None:
+    """Fail when the two sides did not run the same inputs.
+
+    Compiler and UPLC digests are allowed to differ: an experiment is a
+    new binary. Source text, contexts, mutation setup, the evaluator and
+    the protocol parameters are not.
+    """
+    case_id = before["case_id"]
+    _require(
+        before.get("status") == after.get("status"),
+        f"coverage: status differs for {case_id}",
+    )
+    _require(
+        before.get("source_sha256") == after.get("source_sha256"),
+        f"coverage: source digest differs for {case_id}",
+    )
+    _require(
+        before.get("mutation_depth") == after.get("mutation_depth")
+        and before.get("mutation_generator") == after.get("mutation_generator"),
+        f"coverage: mutation configuration differs for {case_id}",
+    )
+    _require(
+        before.get("pluc_version") == after.get("pluc_version"),
+        f"coverage: evaluator version differs for {case_id}",
+    )
+    _require(
+        before.get("parameters_sha256") == after.get("parameters_sha256"),
+        f"coverage: parameter digest differs for {case_id}",
+    )
+    if before.get("status") == "excluded":
+        return
+    left_names = [row["name"] for row in before["rows"]]
+    right_names = [row["name"] for row in after["rows"]]
+    if left_names != right_names and set(left_names) != set(right_names):
+        raise SystemExit(f"coverage: context names differ for {case_id}")
+    if set(left_names) != set(right_names):
+        raise SystemExit(f"coverage: context names differ for {case_id}")
+    brow = {row["name"]: row for row in before["rows"]}
+    arow = {row["name"]: row for row in after["rows"]}
+    for name in left_names:
+        if brow[name].get("context_sha256") != arow[name].get("context_sha256"):
+            raise SystemExit(f"coverage: context content differs for {case_id} {name}")
+
+
+def compare_matrices(
+    baseline: dict,
+    changed: dict,
+    *,
+    pairs: list[tuple[str, str]] | None = None,
+) -> list[dict]:
+    """Verdict and rejection-kind changes between two matrices.
+
+    The case sets must match, unless ``pairs`` names an explicit mapping
+    (the deleted-compiler control). A single case is not paired just
+    because each document has one. Context names that appear on only one
+    side are a coverage error, not a semantic flip.
+    """
+    left = _validate_document(baseline, "baseline")
+    right = _validate_document(changed, "changed")
     flips = []
-    for before, after in pairs:
+    for before, after in _pair_cases(left, right, pairs):
+        _same_coverage(before, after)
+        if before.get("status") == "excluded":
+            continue
         brow = {row["name"]: row for row in before["rows"]}
         arow = {row["name"]: row for row in after["rows"]}
-        for name in sorted(set(brow) | set(arow)):
-            bver = brow[name]["verdict"] if name in brow else None
-            aver = arow[name]["verdict"] if name in arow else None
-            bkind = brow[name].get("reject_kind") if name in brow else None
-            akind = arow[name].get("reject_kind") if name in arow else None
+        for name in [row["name"] for row in before["rows"]]:
+            bver = brow[name]["verdict"]
+            aver = arow[name]["verdict"]
+            bkind = brow[name].get("reject_kind")
+            akind = arow[name].get("reject_kind")
             if bver == aver and bkind == akind:
                 continue
             flips.append(
@@ -284,10 +446,10 @@ def cmd_matrix(args: argparse.Namespace) -> int:
     version = pluc_version(args.pluc)
     work = args.work or args.out.with_suffix(args.out.suffix + ".work")
     work.mkdir(parents=True, exist_ok=True)
-    selected = manifest_cases()
-    if args.case:
-        wanted = set(args.case)
-        selected = [case for case in selected if case.id in wanted]
+    if args.source:
+        selected = []
+    else:
+        selected = select_cases(args.case)
     if args.source:
         selected = [
             Case(
@@ -355,6 +517,7 @@ def cmd_matrix(args: argparse.Namespace) -> int:
                 compile_error=err,
                 parameters_sha=str(parameters["sha256"]),
                 max_depth=args.depth,
+                source_root=source_root,
             )
         )
     matrices.sort(key=lambda item: item["case_id"])
@@ -378,8 +541,26 @@ def cmd_matrix(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def _parse_pairs(raw: list[str] | None) -> list[tuple[str, str]] | None:
+    if not raw:
+        return None
+    pairs = []
+    for item in raw:
+        if item.count("=") != 1:
+            raise SystemExit(f"pair must be LEFT=RIGHT: {item}")
+        left, right = item.split("=", 1)
+        if not left or not right:
+            raise SystemExit(f"pair must be LEFT=RIGHT: {item}")
+        pairs.append((left, right))
+    return pairs
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
-    flips = compare_matrices(load_document(args.baseline), load_document(args.changed))
+    flips = compare_matrices(
+        load_document(args.baseline),
+        load_document(args.changed),
+        pairs=_parse_pairs(args.pair),
+    )
     text = dumps(flips)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -418,6 +599,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     compare.add_argument("baseline", type=Path)
     compare.add_argument("changed", type=Path)
     compare.add_argument("--out", type=Path, default=None)
+    compare.add_argument(
+        "--pair",
+        action="append",
+        default=None,
+        metavar="LEFT=RIGHT",
+        help="Pair case ids explicitly. Required when the ids differ. "
+        "Does not waive source, context, evaluator, or parameter identity.",
+    )
     compare.set_defaults(func=cmd_compare)
     return parser.parse_args(argv)
 

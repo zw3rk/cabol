@@ -76,6 +76,10 @@ def select(only: list[str] | None) -> list[Case]:
     found = manifest_cases()
     if not only:
         return found
+    known = {case.id for case in found}
+    missing = [name for name in only if name not in known]
+    if missing:
+        raise SystemExit("unknown case: " + ", ".join(missing))
     wanted = set(only)
     return [case for case in found if case.id in wanted]
 

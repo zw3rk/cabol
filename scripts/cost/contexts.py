@@ -159,6 +159,11 @@ def render_arg(data: Data) -> str:
     return f"(con data ({render(data)}))"
 
 
+def context_digest(data: Data) -> str:
+    """Digest of the argument pluc actually receives."""
+    return hashlib.sha256(render_arg(data).encode("utf-8")).hexdigest()
+
+
 def i(value: int) -> Integer:
     return Integer(value)
 

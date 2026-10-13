@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import stat
 import sys
 import tempfile
 import unittest
@@ -10,19 +11,45 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from cost.guard import compare_matrices, main
+from cost.contexts import context_digest, vesting_context
+from cost.guard import MUTATION_GENERATOR, build_matrix, compare_matrices, main
+from cost.manifest import cases
+from cost import measure
 
 
-def document(case_id: str, rows: list[dict]) -> dict:
+SOURCE = "a" * 64
+OTHER_SOURCE = "c" * 64
+CONTEXT = "b" * 64
+
+
+def document(case_id: str, rows: list[dict], **overrides: object) -> dict:
+    case = {
+        "case_id": case_id,
+        "status": "measured",
+        "source_sha256": SOURCE,
+        "pluc_version": "test",
+        "parameters_sha256": "abc",
+        "mutation_depth": 8,
+        "mutation_generator": MUTATION_GENERATOR,
+        "rows": rows,
+        "compiler_sha256": "d" * 64,
+        "uplc_sha256": "e" * 64,
+    }
+    case.update(overrides)
     return {
-        "cases": [{"case_id": case_id, "rows": rows}],
+        "cases": [case],
         "pluc_version": "test",
         "parameters_sha256": "abc",
     }
 
 
-def row(name: str, verdict: str, kind: str | None = None) -> dict:
-    return {"name": name, "verdict": verdict, "reject_kind": kind}
+def row(name: str, verdict: str, kind: str | None = None, *, digest: str = CONTEXT) -> dict:
+    return {
+        "name": name,
+        "verdict": verdict,
+        "reject_kind": kind,
+        "context_sha256": digest,
+    }
 
 
 class CompareTest(unittest.TestCase):
@@ -78,6 +105,162 @@ class CompareTest(unittest.TestCase):
             )
             flips = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(flips[0]["name"], "x")
+
+
+class CoverageTest(unittest.TestCase):
+    def test_empty_matrices_are_refused(self) -> None:
+        empty = {"cases": [], "pluc_version": "test", "parameters_sha256": "abc"}
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(empty, empty)
+        self.assertIn("empty matrix", str(caught.exception))
+
+    def test_unknown_selector_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            out = Path(raw) / "matrix.json"
+            with self.assertRaises(SystemExit) as caught:
+                main(["matrix", "--case", "NOT-A-CASE", "--out", str(out)])
+        self.assertIn("unknown case: NOT-A-CASE", str(caught.exception))
+        self.assertFalse(out.exists())
+
+    def test_unknown_measure_selector_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            out = Path(raw) / "costs.json"
+            with self.assertRaises(SystemExit) as caught:
+                measure.main(["--case", "NOT-A-CASE", "--out", str(out)])
+        self.assertIn("unknown case: NOT-A-CASE", str(caught.exception))
+
+    def test_different_single_case_ids_are_not_paired(self) -> None:
+        left = document("deleted-pascard", [row("x", "accept")])
+        right = document("locked-fc01-pascard", [row("x", "accept")])
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(left, right)
+        self.assertIn("do not name the same cases", str(caught.exception))
+
+    def test_explicit_pair_compares_and_still_checks_the_source(self) -> None:
+        left = document("deleted-pascard", [row("x", "reject", "check")])
+        right = document("locked-fc01-pascard", [row("x", "accept")])
+        flips = compare_matrices(left, right, pairs=[("deleted-pascard", "locked-fc01-pascard")])
+        self.assertEqual(flips[0]["change"], "verdict")
+        right["cases"][0]["source_sha256"] = OTHER_SOURCE
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(left, right, pairs=[("deleted-pascard", "locked-fc01-pascard")])
+        self.assertIn("source digest differs", str(caught.exception))
+
+    def test_removed_context_is_a_coverage_error(self) -> None:
+        before = document("a", [row("yes", "accept"), row("no", "reject", "check")])
+        after = document("a", [row("yes", "accept")])
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(before, after)
+        self.assertIn("context names differ", str(caught.exception))
+
+    def test_removed_case_is_refused(self) -> None:
+        before = document("a", [row("x", "accept")])
+        after = document("b", [row("x", "accept")])
+        # A second case on the baseline, absent from the changed side.
+        before["cases"].append(document("b", [row("x", "accept")])["cases"][0])
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(before, after)
+        self.assertIn("do not name the same cases", str(caught.exception))
+
+    def test_duplicate_context_name_hides_nothing(self) -> None:
+        rows = [row("no", "reject", "check"), row("no", "accept")]
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(document("a", rows), document("a", rows))
+        self.assertIn("duplicate context name", str(caught.exception))
+
+    def test_duplicate_case_id_is_refused(self) -> None:
+        doc = document("a", [row("x", "accept")])
+        doc["cases"].append(document("a", [row("x", "reject", "check")])["cases"][0])
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(doc, document("a", [row("x", "accept")]))
+        self.assertIn("duplicate case id", str(caught.exception))
+
+    def test_changed_context_bytes_fail_before_verdicts(self) -> None:
+        low = context_digest(vesting_context(lower=2000))
+        high = context_digest(vesting_context(lower=3000))
+        self.assertNotEqual(low, high)
+        before = document("locked-fc01-pascard", [row("accept.vesting_claim", "accept", digest=low)])
+        after = document("locked-fc01-pascard", [row("accept.vesting_claim", "accept", digest=high)])
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(before, after)
+        self.assertIn("context content differs", str(caught.exception))
+
+    def test_parameter_and_evaluator_changes_are_refused(self) -> None:
+        before = document("a", [row("x", "accept")])
+        changed_parameters = document("a", [row("x", "accept")], parameters_sha256="changed")
+        changed_parameters["parameters_sha256"] = "changed"
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(before, changed_parameters)
+        self.assertIn("parameter digest differs", str(caught.exception))
+        changed_evaluator = document("a", [row("x", "accept")], pluc_version="other")
+        changed_evaluator["pluc_version"] = "other"
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(before, changed_evaluator)
+        self.assertIn("evaluator version differs", str(caught.exception))
+
+    def test_mutation_configuration_must_match(self) -> None:
+        before = document("a", [row("x", "accept")])
+        after = document("a", [row("x", "accept")], mutation_depth=1)
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(before, after)
+        self.assertIn("mutation configuration differs", str(caught.exception))
+
+    def test_compiler_and_uplc_digests_may_differ(self) -> None:
+        before = document("a", [row("x", "accept")])
+        after = document(
+            "a",
+            [row("x", "accept")],
+            compiler_sha256="1" * 64,
+            uplc_sha256="2" * 64,
+        )
+        self.assertEqual(compare_matrices(before, after), [])
+
+    def test_matrix_records_a_changed_context(self) -> None:
+        case = next(item for item in cases() if item.id == "locked-fc01-pascard")
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            pluc = root / "pluc"
+            pluc.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "args = sys.argv[1:]\n"
+                "if '--version' in args:\n"
+                "    sys.stdout.write('pluc version test\\n')\n"
+                "    raise SystemExit(0)\n"
+                "if '--echo' in args:\n"
+                "    sys.stdout.buffer.write(b'FLATDATA')\n"
+                "    raise SystemExit(0)\n"
+                "sys.stdout.write('(program 1.1.0 (con unit ()))\\n({cpu: 10 | mem: 20})\\n')\n"
+                "raise SystemExit(0)\n",
+                encoding="utf-8",
+            )
+            pluc.chmod(pluc.stat().st_mode | stat.S_IEXEC)
+            uplc = root / "script.uplc"
+            uplc.write_text("(program 1.1.0 (lam ctx (con unit ())))\n", encoding="utf-8")
+            kwargs = dict(
+                pluc=str(pluc),
+                version="pluc version test",
+                compiler=pluc,
+                argv=["compile"],
+                compile_error="",
+                parameters_sha="abc",
+                max_depth=0,
+            )
+            from cost import contexts
+
+            saved = contexts.NAMED_CONTEXTS["vesting_claim"]
+            try:
+                first = build_matrix(case, uplc, **kwargs)
+                contexts.NAMED_CONTEXTS["vesting_claim"] = lambda: contexts.vesting_context(lower=3000)
+                second = build_matrix(case, uplc, **kwargs)
+            finally:
+                contexts.NAMED_CONTEXTS["vesting_claim"] = saved
+        self.assertNotEqual(first, second)
+        left = {"cases": [first], "pluc_version": "pluc version test", "parameters_sha256": "abc"}
+        right = {"cases": [second], "pluc_version": "pluc version test", "parameters_sha256": "abc"}
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(left, right)
+        self.assertIn("context content differs", str(caught.exception))
 
 
 if __name__ == "__main__":

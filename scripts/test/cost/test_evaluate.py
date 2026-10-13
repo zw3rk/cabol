@@ -208,21 +208,41 @@ class RealPlucResultTest(unittest.TestCase):
 
 class ExperimentCompareTest(unittest.TestCase):
     def test_error_on_a_rejecting_row_is_not_equivalent(self) -> None:
+        identity = {
+            "case_id": "a",
+            "status": "measured",
+            "source_sha256": "a" * 64,
+            "pluc_version": "test",
+            "parameters_sha256": "abc",
+            "mutation_depth": 8,
+            "mutation_generator": "bounded-preorder",
+        }
         before = {
             "cases": [
                 {
-                    "case_id": "a",
-                    "rows": [{"name": "no", "verdict": "reject", "reject_kind": "check"}],
+                    **identity,
+                    "rows": [
+                        {
+                            "name": "no",
+                            "verdict": "reject",
+                            "reject_kind": "check",
+                            "context_sha256": "b" * 64,
+                        }
+                    ],
                 }
-            ]
+            ],
+            "pluc_version": "test",
+            "parameters_sha256": "abc",
         }
         after = {
             "cases": [
                 {
-                    "case_id": "a",
+                    **identity,
                     "rows": [{"name": "no", "verdict": "error", "reject_kind": None}],
                 }
-            ]
+            ],
+            "pluc_version": "test",
+            "parameters_sha256": "abc",
         }
         with self.assertRaises(SystemExit) as caught:
             compare_matrices(before, after)
