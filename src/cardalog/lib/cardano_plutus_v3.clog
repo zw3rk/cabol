@@ -30,6 +30,14 @@
 :- constructor(script_info, 4, voting_script(voter)).
 :- constructor(script_info, 5, proposing_script(integer, proposal)).
 
+% TxOutRef = Constr 0 [TxId, index] (src/common/ledger_v3.ml). TxId is
+% bytes of any length; the index is any integer. Decoding a spending
+% script info validates this record on the spent output reference,
+% including when the clause does not read the fields. The check is the
+% record itself: constructor tag, field count, and the two field kinds.
+:- scalar(tx_out_id, bytes).
+:- constructor(tx_out_ref, 0, tx_out_ref(tx_out_id, integer)).
+
 % Maybe = Just (Constr 0 [a]) | Nothing (Constr 1 []).
 :- constructor(maybe(T), 0, just(T)).
 :- constructor(maybe(T), 1, nothing).

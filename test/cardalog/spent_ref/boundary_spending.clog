@@ -1,0 +1,1 @@
+:- constructor(script_info, 1, spending_script(tx_out_ref, maybe(datum))).
