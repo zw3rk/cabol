@@ -7,6 +7,16 @@ contract call/read/describe, and transaction status/resume are implemented.
 Ordinary compilation and runtime proof verification remain separate. The legacy
 proof trust gate is unchanged.
 
+**Native deployment record:** G4 completed the compactc-free local-devnet
+full cycle on 2026-10-01; G5 completed the compactc-free public-preprod full
+cycle on 2026-10-02 (blocks 2796106, 2796110, 2796114). The exact G5 source
+and public logs/proof artifacts are preserved in
+`lode/critical-review/midnight-g5-preprod-direct-2026-10-02/captured/`.
+These historical native deployment results do not complete the separate
+installed-product preprod wallet-readiness gate: its later sync/funding
+qualification remains incomplete. See `lode/MIDNIGHT_NEXT.md` and the current
+product status records for the distinction.
+
 Current qualification binds composed source
 `0658ea07d09765223710ef8566ba1141732f1408`, production source tree
 `dddb6be00e45ccb201c99f15bad6c17c835eb429`, and native compiler
@@ -122,41 +132,33 @@ per address per day). Mainnet remains untested. The direct-ZKIR route
 full devnet cycle — deploy + POST + negative + CLEAR with real
 proof-server 8.0.3 proofs verified on-chain against direct-produced
 VKs — per `lode/MIDNIGHT-DIRECT-DEPLOY-PLAN.md` (lanes K/D/R/E/P/S/X/V,
-gates G0–G5). Remaining on this line: Lane V parity record and G5
-Preprod full cycle for the direct route.
+gates G0–G5). The direct route’s G5 public-preprod full cycle later completed on
+2026-10-02 (blocks 2796106, 2796110, 2796114); see
+`lode/critical-review/midnight-g5-preprod-direct-2026-10-02/EVIDENCE.md`.
+The later installed-product preprod wallet-readiness/funding gate is a separate,
+incomplete qualification, not a reversal of that deployed-source result.
 
 ---
 
-## 1. Map membership proofs (MZK-K) — blocked UPSTREAM
+## 1. Map reads and transcript binding — CABOL implementation remains in progress
 
-**Limitation:** `LEDGER-MAP-LOOKUP` compiles and runs in non-official
-modes, but official proof promotion of map lookups is fail-closed. The
-zero-knowledge proof that "this key/value pair is in the ledger map"
-cannot be produced: the proof-witness fields (`membershipProof`,
-`selectedValueMembershipBinding`) exist in the schema but are hardcoded
-unbound.
+The earlier claim that upstream requires named `membershipProof` or
+`selectedValueMembershipBinding` fields was a phantom premise. The pinned
+ledger-v8 schema has no such fields. Public map transcript operations carry
+read/member/insert claims, and verify-mode on-chain replay checks the claimed
+reads against ledger state, like scalar reads. The MRE captures also showed
+that asserted member lies fail at `/check` and `/prove`; they did not identify a
+soundness failure. See the [final determination](critical-review/midnight-membership-reverse-eng-2026-10-04/DETERMINATION.md)
+and [M2 evidence](critical-review/midnight-membership-reverse-eng-2026-10-04/EVIDENCE-M2.md).
 
-**Exact blocker:** the pinned upstream ZKIR tree has no in-circuit
-membership operation. Audited 2026-09-28 (`midnightntwrk/midnight-ledger`
-@ `b3551952593f44e82308ca4802bfb849453ea199`, 1178 files; evidence bundle
-`implementer/midnight-r4/upstream/`): the 26-variant `Instruction` enum
-(`zkir/src/ir.rs:204-444`) has no map/Merkle/membership/non-membership/
-proof-path/root-binding operation; zero vocabulary hits in `zkir/`,
-`zkir-v3/`, `zkir-precompiles/`, `zkir-wasm/`. Merkle machinery exists
-only outside circuits (offchain transient-crypto; onchain-VM `Member`
-state op) and none of it is an in-circuit IrSource binding.
-
-**Why not hand-roll one:** standing rule
-(`MIDNIGHT_ZKIR_TARGET_DESIGN.md:1472-1479`): CABOL must not invent a
-private map proof contract and call it official.
-
-**Unblock condition:** an `Instruction` variant or proof-witness schema
-binding (map-root, key, value) / non-membership lands in a pinned
-upstream tree. Watch filed in `lode/MIDNIGHT_NEXT.md` S5 §3; rerun
-procedure `implementer/midnight-r4/AUDIT.md` §Rerun. All CABOL-side
-staging (boundary metadata, replay, fail-closed rejection, 15 verified
-map surfaces, 5 pinned tests) is already done — the flip round is pure
-lowering + promotion.
+M1, M2a, M2b and the testable M3 scope have landed. Per-generation insert wires
+and DATA field widening are fixed. Remaining work is the Rust proof-adapter
+transcript extension, the actual cell-binding issue, asymmetric-key capture,
+a wide-value builder check, then M4 replay/goldens and M5 opt-in completion
+gates. DATA identity/transcript lowering remains open. Map support is not
+fully qualified; do not describe the removed phantom fields as an upstream
+blocker or infer M4/M5 completion. See
+`lode/critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md`.
 
 ## 2. Direct-backend IR 2.1 vs deployed proof-server line — RESOLVED (Lane K, flag `CABOL_MIDNIGHT_IR_MINOR=0`)
 
@@ -493,22 +495,12 @@ instead of `/check` time.
 
 ---
 
-**Summary:** everything implementable against the pinned, stable,
-existing Midnight toolchain is implemented and gated. The only true
-feature hole is map membership proofs, and that hole is upstream's — the
-instruction does not exist in any pinned ZKIR tree. A second
-platform-class constraint is now proven (§9): stateless circuits are
-unprovable by design on both routes (compactc agrees), and CABOL's
-backend refuses them at compile time instead of emitting
-unprovable proving artifacts (resolved 2026-10-02, Lane A —
-`lode/GAPS.md`, dossier
-`lode/critical-review/midnight-pure-circuit-fail-closed-2026-10-02/`).
-All R7 follow-up
-defects are now resolved (§8: value wires SSA-versioned; Uint arithmetic
-typed with checked casts; guard-trap promoted to genuine IrSource
-asserts with the Uint-add range policy pinned exact-or-abort — the R7
-loop families reach IrSource Ready on the direct path); the single
-remaining R7-shaped item is the upstream compactc depth wall, which
-blocks ZKIR-side comparison evidence on BOTH routes symmetrically and
-affects nothing exec-side (§6). The rest is release-policy decisions,
-not code.
+**Historical summary — as of 2026-10-02; superseded for map status by the
+October MRE in §1:** this spike record concluded that the remaining map
+membership limitation was an upstream instruction gap. The MRE later showed
+that this named membership-binding premise was false: public transcript
+operations and on-chain replay provide the map-read convention. CABOL's map
+emission work remains incomplete for the concrete tasks in §1. The separate
+stateless-circuit restriction and R7 compactc depth comparison limit above
+remain scoped to their recorded evidence. This paragraph is retained to mark
+the earlier conclusion, not as the current map blocker.

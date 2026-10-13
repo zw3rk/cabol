@@ -63,7 +63,7 @@ Lane uncertainties for the reviewer: purpose: records 'spending' — the rendere
 - SpendAction dispatch (:45-49, :270) unreachable: locked policy ABI is [tx;datum] only, no redeemer view (KRD-15(4)); TransferOwnership/RevokeDelegate/RevokeAttribute arms cannot be selected.
 - TransferOwnership new-owner countersignature (:285-289) inexpressible: newOwnerPkh is redeemer payload.
 - TransferOwnership token-return legs (:292-307) inexpressible: output-at-index, value quantityOf and output inline-datum decode are unsanctioned views (KRD-15(5)/(6)).
-- findTokenWithPrefix 'i'/'d'/'a' token-name recovery (:353-367) inexpressible: no Value-to-token-map traversal view.
+- findTokenWithPrefix 'i'/'d'/'a' token-name recovery (:353-367) inexpressible: no Value-to-token-map traversal view. — R4BS fix round 2 (2026-10-13): the byte-prefix part is spellable now (bytes[`slice(datum`asset_name; 0; 1)] = "i" checks green, KRD-30 proposal); the Value-to-token-map traversal gap stands (tx`mint and tx`outputs refuse KARD-E2827). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - findIdentityOwner reference-input owner lookup (:370-384) inexpressible: no referenceInputs view (KRD-15(6)).
 - Exact -1 burn checks (:322-326, :340-344) and Burn's all-quantities-negative rule (:246-251) inexpressible: no tx.mint view.
 - Delegation validity window (:204-211) rides the unmapped mint endpoint; the finite-upper-bound fence has no sanctioned TxInfo view even as spelling; the >= lower fence would keep >= under KRD-16 were it reachable.
@@ -97,3 +97,63 @@ Lane uncertainties for the reviewer: 1. Datum-module stand-in: imports:`PlutusV3
 
 Lane uncertainties for the reviewer: 1. purpose token divergence: the pascard/abas siblings of this unit wrote "purpose: spending" with the minting half unmapped; I kept "minting+spending" per the four cardalog dual-purpose precedents — the controller may want to reconcile the unit's purpose tokens across languages. 2. Posture: I ruled fail-closed for the mint legs rather than CU-201's _ScriptInfo widening, because the overlapping tag spaces would let _ScriptInfo heads accept spending contexts under guard-free mint policies; the reasoning is in the header for the reviewer to confirm or overturn. 3. The three-datum-module import extrapolates the attested single-schema-module import pattern (fixture vesting_datum_v1; CU-112/CU-117 vesting_params_v1); a triple import is unattested. 4. The locked-surface check route was NOT run (lanes may not build/parse; controller verifies) — artifact is accepted-pending-route per A6; my checks were grep-level only.
 
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #6: - RevokeDelegate fail-closed (CBL-28b): owner authority via findIdentityOwner reference-input scan (source 315, 370-384) and burn -1 (source 323-326) inexpressible; arm rejects all — stronger than source.
+- cabol #7: - RevokeAttribute fail-closed (CBL-28b): same reference-input authority and burn -1 (source 333-344) inexpressible; arm rejects all — stronger than source.
+- pascard #7: - RevokeDelegate/RevokeAttribute branches are bare accept, documented fail-open: identity-owner signature located via reference inputs (findIdentityOwner) and the exact -1 burn are both inexpressible; a revoke spend need not burn, so the delegation/attribute token survives and the UTXO moves freely
+- adabasic #6: - RevokeDelegate legs — token lookup (:311), reference-input owner scan (:315, :370-384), owner signature (:317-320), exact -1 burn (:323-326) — all inexpressible; REJECT fail-closed.
+- adabasic #11: - Net acceptance relation: the artifact accepts no spends; the source accepts well-formed owner+new-owner-signed transfers and owner-signed revocations with reference inputs and exact burns — the artifact is strictly stronger (fail-closed).
+- karda #7: - findIdentityOwner reference-input owner lookup (:370-384) inexpressible: no referenceInputs view (KRD-15(6)).
+- cardalog #4: - AddDelegate owner signature (source 126-129) reads a reference-input datum — no reference-input relation; leg fail-closed.
+- cardalog #6: - PublishAttribute delegate signature and delegation-token-holding check (source 175-202) — reference-input/value gapped; leg fail-closed.
+- cardalog #9: - RevokeDelegate/RevokeAttribute fail-closed: findIdentityOwner reference-input lookup (source 370-384), input prefix scan (311/330), burn===-1 (322-326/340-344) all gapped; a shape+tag clause would accept unsigned revocations.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

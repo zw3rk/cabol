@@ -5,7 +5,7 @@
       * source-path: onchain/validators/bitcoin/peg-in.ak
       * source-sha256: 68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6
       * license: unknown
-      * purpose: minting+withdrawal+spending
+      * purpose: minting/withdrawal/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-30
       * lane: w7-cu-0226-cabol

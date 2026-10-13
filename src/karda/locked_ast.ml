@@ -35,6 +35,9 @@ let code_reduce = "KARD-E2828"
 let code_combinator = "KARD-E2830"
 let code_export = "KARD-E2831"
 let code_module_form = "KARD-E2832"
+(* R4BS re-base: the byte views' checker code (the parser shapes refuse
+   through KARD-E2801, as every grammar law does). *)
+let code_byte_view = "KARD-E2833"
 
 (* M1 (EP-KARDA): the R1/R2 code block. *)
 let code_r1_arity = "KARD-E2900"
@@ -114,12 +117,28 @@ type expr =
   | EMintAsset of mint_slot * string * S.span
       (* tx[`mint;`asset(`script;"<hex tn>")] — the minted quantity of one
          token under the context-derived own policy id (R3-MK) *)
+  | EMintCountAt of mint_slot * S.span
+      (* tx[`mint;`count_at(`script)] — the distinct token names minted
+         under the context-derived own policy id (R4MV census). *)
+  | EMintCount of S.span
+      (* tx[`mint;`count] — the distinct (policy, token) assets of the
+         whole mint map (R4MV census). *)
   | EIn of expr * expr * S.span
   | ECmp of cmp_op * expr * expr * S.span
   | EAnd of expr * expr * S.span
   | EOr of expr * expr * S.span
   | EAdd of expr * expr * S.span
   | EReduce of red_op * expr * S.span
+  | EByteView of string * expr list * S.span
+      (* R4BS re-base: bytes[`key(args)] — the checked byte views:
+         `` `len `` (1 arg), `` `at `` (2), `` `slice `` (3),
+         `` `concat `` (2), and `` `int `` (1) over byte values.  The
+         `bytes` domain word is reserved at the parser: [name`key]
+         symbol-key lookup keeps reading every other base (KRD-06), and
+         the byte views are the locked surface's first computations over
+         byte-valued operands — declared bytes-shaped datum fields,
+         quoted-string byte operands (the sanctioned bytewise-equality
+         operand class), and nested byte views. *)
   | ECall of string * expr list * S.span
       (* f[a1;…] or prefix `f x` — inlined where applied (M2) *)
   | EProj of string * expr list * S.span
@@ -270,6 +289,10 @@ type lexpr =
   | LMintAsset of Bytes.t  (* tx[`mint;`asset(`script;"<hex tn>")] — the minted
                               quantity of one token under the context-derived
                               own policy id (the R3-MK policy leg) *)
+  | LMintCountAt           (* tx[`mint;`count_at(`script)] — the distinct token
+                              names minted under the own policy id (R4MV) *)
+  | LMintCount             (* tx[`mint;`count] — the distinct (policy, token)
+                              assets of the whole mint map (R4MV) *)
   | LIn of lexpr * lexpr                (* scalar membership *)
   | LInVec of lexpr * lexpr             (* list-left membership: a vector *)
   | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
@@ -292,6 +315,19 @@ type lexpr =
       (* M4: cast[T;x] — the checked cell (tag + exact arity, then the cell) *)
   | LNominalField of lexpr * int
       (* M4: a nominal field read — index into the subject cell's fields *)
+  (* R4BS re-base: the byte views — computations over byte-valued
+     operands.  The int-shaped results materialize as RAW integers
+     (repr RInt); the byte-shaped results materialize as RAW bytestrings
+     (repr RBytes) — the Data wrap is a use-site concern (emit_as_data),
+     mirroring the datum field's raw-Data law. *)
+  | LByteLen of lexpr                   (* bytes → Int: LengthOfByteString *)
+  | LByteAt of lexpr * lexpr            (* bytes × Int → Int: IndexByteString *)
+  | LByteSlice of lexpr * lexpr * lexpr (* bytes × Int × Int → bytes:
+                                           SliceByteString(from, to−from) *)
+  | LByteConcat of lexpr * lexpr        (* bytes × bytes → bytes:
+                                           AppendByteString *)
+  | LByteInt of lexpr                   (* bytes → Int, big-endian unsigned:
+                                           ByteStringToInteger(true, x) *)
 
 (** Field type mapping: Family_datums.plutus_type → the checker's lattice.
     Boolean and Value datum fields type as unchecked (no sanctioned wire
@@ -325,8 +361,12 @@ let nominal_of_ctor (ctor : FD.constructor) (spelling : string) : nominal =
 (** The value representation a lexpr naturally materializes as.  RList
     marks a value that is ALREADY the untagged list: the tx`signatories
     view decodes TxInfo field 8 itself (signatories_list), so a binding
-    over it must not be untagged a second time by a list consumer. *)
-type repr = RBool | RInt | RData | RList
+    over it must not be untagged a second time by a list consumer.  RBytes
+    (R4BS re-base) marks a value that is ALREADY the raw bytestring: a
+    byte view's byte-shaped result (slice/concat) is emitted unwrapped, so
+    Data consumers wrap it once at the use (emit_as_data) and byte
+    consumers (nested byte views) consume it directly. *)
+type repr = RBool | RInt | RData | RList | RBytes
 
 (** A datum field ALWAYS materializes as the raw Data cell (access_field_at
     reads the datum's field list): the integer decode is a use-site concern
@@ -342,9 +382,11 @@ let preferred_repr (e : lexpr) : repr =
   match e with
   | LBool _ | LEqBool _ | LNeBool _ | LNot _ | LAnd _ | LOr _ | LAllVec _ ->
       RBool
-  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LValidityFrom | LValidityTo
-  | LConstrTag _ | LCount _ ->
+  | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LMintCountAt | LMintCount
+  | LValidityFrom | LValidityTo | LConstrTag _ | LCount _ ->
       RInt
+  | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
+  | LByteSlice _ | LByteConcat _ -> RBytes
   | LTxSignatories | LConstrFields _ -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _
   | LFirst _ | LCast _ | LNominalField _ ->
@@ -419,8 +461,10 @@ let span_of_expr = function
   | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
   | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp) -> sp
   | EMintAsset (_, _, sp) -> sp
+  | EMintCountAt (_, sp) | EMintCount sp -> sp
   | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp) -> sp
   | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
+  | EByteView (_, _, sp) -> sp
   | ECall (_, _, sp) | EProj (_, _, sp) -> sp
   | ETypeRef ((_, sp), _) -> sp
 
@@ -445,12 +489,13 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
                 through the lambda's parameters and bindings; there is no \
                 fallback to a global name (KRD-06)" n)
     | EKey (s, _, _) | EIndex (s, _, _) -> names_of s
-    | EMintAsset _ -> ()
+    | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
     | EAdd (l, r, _) ->
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e
+    | EByteView (_, args, _) -> List.iter names_of args
     | ECall (_, args, _) | EProj (_, args, _) -> List.iter names_of args
     | ETypeRef _ -> ()
   in
@@ -472,9 +517,9 @@ let eof_span : S.span = point_span ~line:1 ~col:1
     only when a mint view consumes it). *)
 let rec expr_mentions_mint (e : lexpr) : bool =
   match e with
-  | LMintAsset _ -> true
+  | LMintAsset _ | LMintCountAt -> true
   | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories
-  | LValidityFrom | LValidityTo ->
+  | LValidityFrom | LValidityTo | LMintCount ->
       false
   | LIn (a, b) | LInVec (a, b) | LCmpInt (_, a, b) | LEqBytes (a, b)
   | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
@@ -485,6 +530,11 @@ let rec expr_mentions_mint (e : lexpr) : bool =
       expr_mentions_mint a
   | LCast { csubject = a; _ } -> expr_mentions_mint a
   | LNominalField (a, _) -> expr_mentions_mint a
+  | LByteLen a | LByteInt a -> expr_mentions_mint a
+  | LByteAt (a, b) -> expr_mentions_mint a || expr_mentions_mint b
+  | LByteSlice (a, b, c) ->
+      expr_mentions_mint a || expr_mentions_mint b || expr_mentions_mint c
+  | LByteConcat (a, b) -> expr_mentions_mint a || expr_mentions_mint b
 
 let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =

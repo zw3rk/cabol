@@ -5,7 +5,7 @@
       * source-path: validators/pool_validator.ak
       * source-sha256: f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4
       * license: GPL-3.0-only
-      * purpose: spending+rewarding
+      * purpose: spending/rewarding
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-30
       * lane: w7-cu-0044-cabol

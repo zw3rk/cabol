@@ -8,40 +8,40 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w5-r1-revise 2026-09-30)
-- diagnostic: error: [CABOL-SYNTAX-ERROR] examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.cabol:135:36
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.cabol | Contract: CU-167-VOTING | Author: W5-CU-0167-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PlinthPlutarchComparisonVotingHotCo
+- diagnostic: name: PlinthPlutarchComparisonVotingHotCo | params: [Context] | body: [require; accept]
 - controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose value onto one line; normalized the lane id to zero-padded form; pins unchanged (verified from the fixed header); purpose continuation joined (pascard plain-indent variant)
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.abas:81:1: [ABAS-E2101] TARGET requires a dotted target nam
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyHotCommitteeVoting | target: PlutusV3 | validators: 1 | validator 1: Voting (purpose: SPENDING, body items: 1)
 - controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose value onto one line; normalized the lane id to zero-padded form; pins unchanged (verified from the fixed header)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w5-r1-revise 2026-09-30)
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.clog:149:11-149:11: inval
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: hot_committee_vote/1 | clauses: 0
 - controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose value onto one line; normalized the lane id to zero-padded form; pins unchanged (verified from the fixed header)
 
 ## R1 K1 provenance
@@ -59,3 +59,7 @@
 ## R4-P2 R4P2K provenance
 
 - 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): karda route re-run on this unit's artifact — exit 1 (KARD-E2832 at the module span (this artifact applies none)); refusal confirmed as the row's terminal state (recorded-gap; artifact bytes unchanged). LIMITATIONS.md gained the 'karda — R4-P2 R4P2K residual disposition' section (note refreshed with the R4-P2 parameterization finding: why the landed KRD-29 params channel does not flip this row). No artifact, ledger, or sibling-language file was touched.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

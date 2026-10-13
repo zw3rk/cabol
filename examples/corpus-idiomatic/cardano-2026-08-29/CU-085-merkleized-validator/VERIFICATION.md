@@ -8,38 +8,38 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.cabol:154:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkl
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.cabol | Contract: CU-085-MERKLEIZED-VALIDATOR | Author: W4-CU-0085-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: MerkleizedValidator
+- diagnostic: name: MerkleizedValidator | params: [Context] | body: [accept]
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.abas:72:1: [ABAS-E2101] TARGET requires a dotted target name
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyMerkelizedValidator | target: PlutusV3 | validators: 1 | validator 1: DelegatedValidation (purpose: SPENDING, body items: 1)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.clog:126:39-126:39: invalid character '['
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: delegated_validation/1 | clauses: 1
 
 ## R1 C2 provenance
 
@@ -67,3 +67,11 @@
   language with register citations, the future-campaign unblocking condition).
   No artifact, test, ledger, or register byte was touched by this lane.
   This unit is one of the three karda recorded-gap rows in the class (with CU-083/CU-088): R4P3-dispositions.json carries the refreshed ledger note naming the callback blocker (controller applies the ledger flip).
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-085-merkleized-validator.clog: purpose `spending+withdrawal` -> `spending/withdrawal`); coverage.jsonl artifact_sha256 updated for the touched artifact; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

@@ -9,16 +9,16 @@
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.abas:67:1: [ABAS-E2101] TARGET requires a dotted target name
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyVault | target: PlutusV3 | validators: 1 | validator 1: Vault (purpose: SPENDING, body items: 2)
 
 ## cabol
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol:182:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol:182:36: Syntax error |  182 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |           
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol | Contract: CU-040-VAULT | Author: W1-CU-0040-CABOL
 
 ## cardalog
 
@@ -30,9 +30,9 @@
 ## karda
 
 - command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.karda
 
 ## pascard
 
@@ -50,3 +50,11 @@
 ## R4-P2 R4P2C provenance
 
 - 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("Own-script-hash placeholder (WS-OWN-HASH, CBL-30(3) TO_BE_FILLED_BY_CO...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape / dead-consumer / machinery); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-040-cardano-foundation-template-vault-scalus.abas: lane `w1-cu-0040-adabasic` -> `w1-cu-040-adabasic`; CU-040-cardano-foundation-template-vault-scalus.cabol: lane `w1-cu-0040-cabol` -> `w1-cu-040-cabol`; CU-040-cardano-foundation-template-vault-scalus.clog: lane `w1-cu-0040-cardalog` -> `w1-cu-040-cardalog`; CU-040-cardano-foundation-template-vault-scalus.karda: lane `w1-cu-0040-karda` -> `w1-cu-040-karda`; CU-040-cardano-foundation-template-vault-scalus.pascard: lane `w1-cu-0040-pascard` -> `w1-cu-040-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

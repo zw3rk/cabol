@@ -53,6 +53,9 @@ type intrinsic =
   | Outputs_pay_asset_at_least
   | Inputs_pay_asset_at_least
   | Mints_asset_at_least
+  (* Residual-closure 2026-10-05 stage R4 lane R4MV: the spending-side
+     exact-quantity mint read (the equality twin of Mints_asset_at_least). *)
+  | Mints_asset_exactly
   | Output_paid_any_asset
   | Continuation_datum_int_at_least
   | Continuation_datum_bytes_equal
@@ -277,6 +280,7 @@ let primitive_of_text text =
   | "outputs_pay_asset_at_least" -> intrinsic Outputs_pay_asset_at_least
   | "inputs_pay_asset_at_least" -> intrinsic Inputs_pay_asset_at_least
   | "mints_asset_at_least" -> intrinsic Mints_asset_at_least
+  | "mints_asset_exactly" -> intrinsic Mints_asset_exactly
   | "output_paid_any_asset" -> intrinsic Output_paid_any_asset
   | "continuation_datum_int_at_least" ->
       intrinsic Continuation_datum_int_at_least

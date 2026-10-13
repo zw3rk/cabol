@@ -133,3 +133,20 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The inner-map iteration residual STANDS: `PERFORM VARYING K,V IN
+  <map-name>` requires a declared MAP-OF item, not a loop-bound value —
+  transform_perform.ml:558-560 (the exact refusing path), unchanged by
+  this lane.
+- The keyed-read substitute LANDED (R4-MO ship): for known keys,
+  `map-value-of-key` reads a loop-bound inner map as a raw Data operand
+  and `map-entry-count` censuses it — the inner-map census corner of the
+  `dict.is_empty` law is now keyed-read surface
+  (`test_mo_mint_shape_accepts_single_token_policy` reads exactly an inner
+  token map reached as a raw Data value).
+- Enumeration over a loop-bound map stays the named residual: the
+  unblocking form is a loop-bound map iteration statement (PERFORM VARYING
+  over a map-valued expression) — a future statement-form campaign's work.
+- No artifact byte change — correct posture (accepted row byte-frozen).

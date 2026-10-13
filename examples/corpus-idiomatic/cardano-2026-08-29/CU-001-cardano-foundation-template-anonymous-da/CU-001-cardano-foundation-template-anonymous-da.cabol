@@ -5,10 +5,10 @@
       * source-path: anonymous-data/onchain/aiken/validators/anonymous-data.ak
       * source-sha256: 289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09
       * license: MIT
-      * purpose: minting+spending
+      * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-22
-      * lane: w1-cu-0001-cabol
+      * lane: w1-cu-001-cabol
       * reviewer: queued
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-001-ANONYMOUS-DATA.

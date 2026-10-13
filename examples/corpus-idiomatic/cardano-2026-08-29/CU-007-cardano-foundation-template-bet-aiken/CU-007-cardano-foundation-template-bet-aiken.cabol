@@ -5,7 +5,7 @@
       * source-path: bet/onchain/aiken/validators/bet.ak
       * source-sha256: fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998
       * license: MIT
-      * purpose: minting+spending
+      * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
       * lane: w2-cu-007-cabol

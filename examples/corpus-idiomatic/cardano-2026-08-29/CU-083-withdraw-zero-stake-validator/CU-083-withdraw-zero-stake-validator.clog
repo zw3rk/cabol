@@ -5,7 +5,7 @@
 % source-path: lib/aiken-design-patterns/stake-validator.ak
 % source-sha256: 964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a
 % license: MIT
-% purpose: spending+withdrawal
+% purpose: spending/withdrawal
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-30
 % lane: w7-cu-0083-cardalog

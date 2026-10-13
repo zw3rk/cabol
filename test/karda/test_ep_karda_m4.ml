@@ -281,7 +281,9 @@ let test_lib_parse_counts _ =
   assert_equal ~msg:"16 library lambdas" 16
     (List.length lib.Locked_lib.llambdas);
   assert_equal ~msg:"9 library types" 9 (List.length lib.Locked_lib.ltypes);
-  assert_equal ~msg:"5 library views" 5 (List.length lib.Locked_lib.lviews);
+  (* R4MV re-base: the shipped library also declares the two mint
+   census views (TxInfo + ScriptContext alias each). *)
+  assert_equal ~msg:"9 library views" 9 (List.length lib.Locked_lib.lviews);
   assert_equal ~msg:"8 combinator decls" 8
     (List.length lib.Locked_lib.lcombinators);
   let params name =
@@ -454,7 +456,7 @@ let test_sibling_shadows_embedded_plutus _ =
               (fun (v : Locked_lib.view_decl) ->
                 v.vtype = "TxInfo" && v.vpath = [ "signatories" ])
               lib.Locked_lib.lviews));
-      assert_equal ~msg:"sibling keeps 4 views" 4
+      assert_equal ~msg:"sibling keeps 8 views" 8
         (List.length lib.Locked_lib.lviews))
 
 (* ------------------------------------------------------------------ *)

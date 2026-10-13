@@ -65,7 +65,7 @@ Lane uncertainties for the reviewer: StandaloneEvacuationCommitmentOnchain field
 - Whole-Value algebra (onlyNonAdaAsset :174, containsCurrencySymbol, getLovelace, value sums/equality :512-526) unsanctioned (KRD-15(5)).
 - ed25519 verification over serialiseData - head multisig :270-289 and sparse position-aligned coil quorum :301-333 - has no locked spelling (no crypto primitive).
 - Validity upper bound (Vote :261-265) is not a documented view; Tally's inclusive lower fence (:498-505) is unreachable - its deadline lives in the treasury reference datum.
-- CIP-67 beacon/regime prefixes (01349900/012be4e0, RuleBasedTreasuryScript.scala:135/:138) and token-name take(4) tests (:221/:239/:475/:567) need byte literals and take - none attested (KRD-12).
+- CIP-67 beacon/regime prefixes (01349900/012be4e0, RuleBasedTreasuryScript.scala:135/:138) and token-name take(4) tests (:221/:239/:475/:567) need byte literals and take - none attested (KRD-12). — R4BS fix round 2 (2026-10-13): take is spellable now (bytes[`slice(datum`asset_name; 0; 4)] = "abcd" checks green, KRD-30 proposal); the hex prefix bytes still have no literal (0x6e66 refuses KARD-E2801; only quoted-string text operands exist). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Constructor dispatch on VoteStatus (phase ladder :188-206, maxVote :633-650) and RuleBasedTreasuryDatum (Unresolved checks :246-252/:485-490/:575-579) is pre-lock route only (KRD-15(4)); branching unsanctioned (KRD-07), so maxVote stays header contract.
 - Integer arithmetic (residualAda = max(0, removed ADA - tx.fee), :512-515) unattested on the locked set.
 - AwaitingVote signer membership (:191/:610) expressible in form but the peer key is a VoteStatus constructor payload with no module carrier and the leg is arm-specific - unsound redeemer-blind (CU-145 reasoning), deliberately not spelled.
@@ -94,3 +94,60 @@ Lane uncertainties for the reviewer: Hash verified: shasum -a 256 on the pinned 
 - Validator takes no deployment parameters and none were relocated (CLG-19.3): identity arrives via regime/treasury reference datums at runtime; beacon prefixes consumed only in gapped scans, so no constant fabricated.
 
 Lane uncertainties for the reviewer: Constructor indices (Vote=0..Abstain=3; AwaitingVote=0/Voted=1/Abstain=2; Continuing=0/Removed=1) follow scalus derived ToData declaration order - the convention CU-008 recorded for scalus sources; not executed in-lane (work order forbids compiler runs). Source is a scalus PlutusV3 validator, so derived order is the natural encoding, but the controller/route owns confirmation. The Abstain output check uses find (first match) vs Vote's filter+uniqueness; both ride carriers, disclosed in the header. findRegimeReference/RuleBasedTreasuryScript.scala was read only to ground beacon prefixes (hex"01349900", hex"012be4e0") and helper semantics - that file is another row's target. Check-route behavior of the locked surface untested in-lane (controller verifies per A6).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #8: - Treasury/regime located by first reference input at a pinned script hash carrying an inline datum, not token-keyed find; a foreign inline-datum UTxO parked ahead at those addresses would be misread (both directions disclosed).
+- pascard #7: - No reference-input accessor: treasury beacon identity, take(4) == hex"01349900" CIP-67 test, Unresolved treasury datum headMp match, and regime disputeId match all unrenderable (PAS-15(6)/(12))
+- adabasic #1: - All four redeemer legs fail closed: every leg needs reference inputs, input/output/value inspection, iteration, ed25519 crypto, byte-string prefix tests, value arithmetic, or datum-in-context access — none spellable on the locked surface (ABA-13/ABA-20); net relation: artifact accepts nothing, strictly stronger than source.
+- adabasic #4: - Vote validity upper bound (deadlineVoting in the treasury reference datum) and Tally lower bound inexpressible: full validity interval named-but-unspelled (ABA-20, CU-089 precedent) and the deadline lives in an unreachable reference input; Ctx.ValidityStart deliberately unused rather than inventing a restated policy.
+- karda #4: - Input/reference-input/output traversal (ownRef identification :170, co-spend filters :178-186/:448-456, uniqueness counts :343-347/:517-526, address matches) unsanctioned (KRD-15(5)/(6)).
+- cardalog #4: - Reference-input reads (treasury CIP-67-4937 beacon 214-243/468-492, regime HRWT datum 256-257/493-496) have no attested relation - carried.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

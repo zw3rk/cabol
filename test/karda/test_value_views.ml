@@ -76,14 +76,15 @@ let teaching_txin ?(tx_id = "in_tx") ~(index : int) ~(address : string)
   constr 0 [ constr 0 [ b tx_id; i index ]; txout address value ]
 
 (** The 16-field TxInfo stub (field layout per Sc_fixture.data_txinfo_stub)
-    with caller-built inputs/outputs/mint. *)
-let txinfo ~(inputs : U.data) ~(outputs : U.data) ?(mint : U.data option) ()
-    =
+    with caller-built inputs/outputs/mint (and, R4RI, reference inputs). *)
+let txinfo ~(inputs : U.data) ~(outputs : U.data) ?(mint : U.data option)
+    ?(reference_inputs : U.data option) () =
   let empty_list = dlist [] in
   let empty_map = U.Map [] in
   constr P.TxInfo.constr_tag
     [ inputs; (* 0 inputs *)
-      empty_list; (* 1 ref inputs *)
+      (match reference_inputs with Some r -> r | None -> empty_list);
+      (* 1 ref inputs *)
       outputs; (* 2 outputs *)
       i 0; (* 3 fee *)
       (match mint with Some m -> m | None -> empty_map); (* 4 mint *)
@@ -107,15 +108,21 @@ let script_context txinfo_data =
   constr P.ScriptContext.constr_tag [ txinfo_data; i 0; spending_info ]
 
 (** A spending context: one default input, caller-built outputs, optional
-    mint Value map (raw, so a malformed mint field can be injected). *)
-let spending_ctx ?(mint = None) ?(inputs = []) ~(outputs : U.data list) () =
+    mint Value map (raw, so a malformed mint field can be injected), and
+    optional reference inputs (R4RI: the census view's side). *)
+let spending_ctx ?(mint = None) ?(inputs = []) ?(reference_inputs = [])
+    ~(outputs : U.data list) () =
   let input_rows =
     match inputs with
     | [] -> [ teaching_txin ~index:0 ~address:pkh_a ~value:(value_map 10) () ]
     | rows -> rows
   in
+  let reference_rows =
+    match reference_inputs with [] -> None | rows -> Some (dlist rows)
+  in
   script_context
-    (txinfo ~inputs:(dlist input_rows) ~outputs:(dlist outputs) ?mint ())
+    (txinfo ~inputs:(dlist input_rows) ~outputs:(dlist outputs) ?mint
+       ?reference_inputs:reference_rows ())
 
 (** data_mint_value spells map keys as raw bytes; hex spellings decode. *)
 let decoded_entries entries =
@@ -247,6 +254,32 @@ let count_source bound =
     "purpose: spending\nmine: tx[`outputs;`count_at(\"%s\")]\nrequire[\"no outputs\"] mine >= %d\n"
     pkh_a bound
 
+(* R4RI (2026-10-13): the reference-input census domain. Reference
+   inputs are read never spent; lovelace_at / asset_at / count_at walk
+   the resolved outputs' credentials and values exactly as over
+   `inputs. *)
+let ref_count_source bound =
+  Printf.sprintf
+    "purpose: spending\nrefs: tx[`reference_inputs;`count_at(\"%s\")]\nrequire[\"no reference inputs at party\"] refs >= %d\n"
+    pkh_a bound
+
+let ref_lovelace_source bound =
+  Printf.sprintf
+    "purpose: spending\nrefpaid: tx[`reference_inputs;`lovelace_at(\"%s\")]\nrequire[\"reference funding short\"] refpaid >= %d\n"
+    pkh_a bound
+
+let ref_asset_source bound =
+  Printf.sprintf
+    "purpose: spending\nreflocked: tx[`reference_inputs;`asset_at(\"%s\";\"%s\";\"%s\")]\nrequire[\"referenced token missing\"] reflocked >= %d\n"
+    pkh_a cs tn bound
+
+(* R4RI: the party-less fold — the token's referenced quantity wherever
+   it rides among the reference inputs (the royalty-token census idiom). *)
+let ref_asset_anywhere_source bound =
+  Printf.sprintf
+    "purpose: spending\nreferenced: tx[`reference_inputs;`asset(\"%s\";\"%s\")]\nrequire[\"token not referenced\"] referenced >= %d\n"
+    cs tn bound
+
 let composed_source bound_lov bound_mint =
   Printf.sprintf
     "purpose: spending\npaid: tx[`outputs;`lovelace_at(\"%s\")]\nminted: tx[`mint;`asset(\"%s\";\"%s\")]\nrequire[\"both legs\"] (paid >= %d) & (minted >= %d)\n"
@@ -372,6 +405,123 @@ let test_inputs_lovelace_and_asset _ctx =
            ();
        ]
        ~outputs:[ txout pkh_b (value_map 5) ] ())
+
+(* R4RI (2026-10-13): the reference-input census views. Reference
+   inputs are TxInInfo rows like `inputs` — the walks read the resolved
+   outputs' credentials and values; nothing is spent. *)
+let test_reference_inputs_views _ctx =
+  let label = "reference-inputs" in
+  let ref_txin ?(address = pkh_a) ?(tokens = []) ~lovelace ~index () =
+    teaching_txin ~index ~address ~value:(value_map ~tokens lovelace) ()
+  in
+  (* count_at *)
+  let count_arts =
+    artifacts_of ~label (compile_auto ~path:"vk_ref.karda" (ref_count_source 1))
+  in
+  assert_accept ~label:(label ^ "-count-exact") count_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~lovelace:100 ~index:0 ();
+         ref_txin ~address:pkh_b ~lovelace:50 ~index:1 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  (* two at the party when the bound demands >= 2 *)
+  let count2_arts =
+    artifacts_of ~label:"-src2"
+      (compile_auto ~path:"vk_ref2.karda" (ref_count_source 2))
+  in
+  assert_accept ~label:(label ^ "-count-two") count2_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~lovelace:100 ~index:0 ();
+         ref_txin ~lovelace:50 ~index:1 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  assert_reject ~label:(label ^ "-count-short") count2_arts
+    (spending_ctx
+       ~reference_inputs:[ ref_txin ~lovelace:100 ~index:0 () ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  (* a pubkey reference input at another party never counts *)
+  assert_reject ~label:(label ^ "-count-foreign") count_arts
+    (spending_ctx
+       ~reference_inputs:[ ref_txin ~address:pkh_b ~lovelace:9000 ~index:0 () ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  (* an empty reference-input side reads 0 *)
+  assert_reject ~label:(label ^ "-count-empty") count_arts
+    (spending_ctx ~outputs:[ txout pkh_b (value_map 5) ] ());
+  (* lovelace_at sums the referenced values at the party *)
+  let lov_arts =
+    artifacts_of ~label:"-lov-src"
+      (compile_auto ~path:"vk_reflov.karda" (ref_lovelace_source 150))
+  in
+  assert_accept ~label:(label ^ "-lov-split") lov_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~lovelace:100 ~index:0 ();
+         ref_txin ~lovelace:50 ~index:1 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  assert_reject ~label:(label ^ "-lov-short") lov_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~lovelace:100 ~index:0 ();
+         ref_txin ~lovelace:49 ~index:1 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  (* asset_at walks the referenced Values' token maps *)
+  let asset_arts =
+    artifacts_of ~label:"-asset-src"
+      (compile_auto ~path:"vk_refasset.karda" (ref_asset_source 4))
+  in
+  assert_accept ~label:(label ^ "-asset-exact") asset_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~lovelace:10 ~tokens:[ (cs, tn, 4) ] ~index:0 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  assert_reject ~label:(label ^ "-asset-short") asset_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~lovelace:10 ~tokens:[ (cs, tn, 3) ] ~index:0 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  (* the same token spent in `inputs does NOT satisfy the reference
+     read — the census is over the reference side only *)
+  assert_reject ~label:(label ^ "-asset-not-from-spent") asset_arts
+    (spending_ctx
+       ~inputs:[
+         teaching_txin ~index:0 ~address:pkh_a
+           ~value:(value_map ~tokens:[ (cs, tn, 40) ] 10)
+           ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  (* the party-less fold: the token counts wherever it rides among the
+     reference inputs (royalty-token census idiom), party-independent *)
+  let any_arts =
+    artifacts_of ~label:"-any-src"
+      (compile_auto ~path:"vk_refany.karda" (ref_asset_anywhere_source 2))
+  in
+  assert_accept ~label:(label ^ "-any-at-other-party") any_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~address:pkh_b ~lovelace:10 ~tokens:[ (cs, tn, 2) ]
+           ~index:0 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ());
+  assert_reject ~label:(label ^ "-any-short") any_arts
+    (spending_ctx
+       ~reference_inputs:[
+         ref_txin ~address:pkh_b ~lovelace:10 ~tokens:[ (cs, tn, 1) ]
+           ~index:0 ();
+       ]
+       ~outputs:[ txout pkh_b (value_map 5) ] ())
+
+let test_reference_inputs_unknown_key_refused _ctx =
+  (* The domain accepts only the value keys: an outputs-only key refuses
+     located, naming the domain (KRD-06: no fallback). *)
+  assert_refusal ~label:"ref-inputs-datum-tag" ~code:"KARD-E2700"
+    ~contains:"for `reference_inputs`"
+    "purpose: spending\ntag: tx[`reference_inputs;`datum_tag_at(\"1111111111111111111111111111111111111111111111111111111111111\")]\nrequire[\"x\"] tag >= 0\n"
 
 let test_mint_quantity _ctx =
   let label = "mint" in
@@ -530,13 +680,16 @@ let test_located_diagnostics _ctx =
        "purpose: spending\npaid: tx[`fees;`lovelace_at(\"%s\")]\nrequire[\"x\"] paid >= 1\n"
        pkh_a);
   (* the mint domain has its own unknown-key branch (typed.ml), distinct
-     from the outputs/inputs message; exact span pinned *)
+     from the outputs/inputs message; exact span pinned.  (R4MV: the
+     spelling below was `count_at` — sanctioned by the mint-census wave
+     — so the pin moved to a still-unknown key; the assertion strength
+     is unchanged.) *)
   assert_refusal ~label:"vk-mint-unknown-key" ~code:"KARD-E2700"
     ~contains:
       "line 2, column 18-line 2, column 26: unknown checked-view key \
-       `count_at` for `mint`"
+       `nonsense` for `mint`"
     (Printf.sprintf
-       "purpose: minting\ncount: tx[`mint;`count_at(\"%s\")]\nrequire[\"x\"] count >= 1\n"
+       "purpose: minting\ncount: tx[`mint;`nonsense(\"%s\")]\nrequire[\"x\"] count >= 1\n"
        pkh_a);
   (* uppercase (non-lowercase) domain is a parse refusal at its own span *)
   assert_refusal ~label:"vk-uppercase-domain" ~code:"karda syntax"
@@ -632,13 +785,133 @@ let test_located_diagnostics _ctx =
        | _ -> assert_failure "vk-gt-non-view: not a binding")
    | Ok _ -> assert_failure "vk-gt-non-view: unexpected statement count")
 
+(* R4MV — the mint census views on the checked route: the per-policy
+   census tx[`mint;`count_at("<56-hex policy>")] (distinct token names
+   under the policy; burn entries count; absent policy reads 0) and the
+   whole-mint census tx[`mint;`count] (distinct (policy, token) assets
+   of the whole mint map). Value-level accept/reject through the
+   compiled residual on concrete spending ScriptContexts; the
+   "whole = under-policy" composition is the "nothing else minted"
+   spelling. *)
+let mint_census_ctx entries =
+  spending_ctx ~outputs:[]
+    ~mint:(Some (Fixture.data_mint_value (decoded_entries entries)))
+    ()
+
+let mint_count_at_source bound =
+  Printf.sprintf
+    "purpose: spending\ncensus: tx[`mint;`count_at(\"%s\")]\nrequire[\"census\"] census = %d\n"
+    cs bound
+
+let mint_count_source bound =
+  Printf.sprintf
+    "purpose: spending\nwhole: tx[`mint;`count]\nrequire[\"whole census\"] whole = %d\n"
+    bound
+
+let mint_nothing_else_source =
+  Printf.sprintf
+    "purpose: spending\nunder: tx[`mint;`count_at(\"%s\")]\nwhole: tx[`mint;`count]\nrequire[\"nothing else\"] (under = 1) & (whole = 1)\n"
+    cs
+
+let test_mint_census_count_at _ctx =
+  let label = "mint-census-count-at" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"r4mv.karda" (mint_count_at_source 2))
+  in
+  (* two distinct names under the queried policy (a mint and a burn
+     entry): accept *)
+  assert_accept ~label:(label ^ "-two-names") arts
+    (mint_census_ctx [ (cs, [ (tn, 1); ("beef", -1) ]) ]);
+  (* one name: reject *)
+  assert_reject ~label:(label ^ "-one-name") arts
+    (mint_census_ctx [ (cs, [ (tn, 5) ]) ]);
+  (* the census is keyed: the same shape under another policy reads 0 *)
+  assert_reject ~label:(label ^ "-other-policy") arts
+    (mint_census_ctx [ (pkh_b, [ (tn, 5) ]) ]);
+  (* an absent policy reads 0: the zero census accepts *)
+  let arts_0 =
+    artifacts_of ~label:"-0-src"
+      (compile_auto ~path:"r4mv0.karda" (mint_count_at_source 0))
+  in
+  assert_accept ~label:(label ^ "-absent-zero") arts_0 (mint_census_ctx []);
+  (* burn entries count as mint-map entries: one burn-only name accepts
+     the =1 census (the CU-016/CU-092 burn-posture shape) *)
+  let arts_1 =
+    artifacts_of ~label:"-1-src"
+      (compile_auto ~path:"r4mv1.karda" (mint_count_at_source 1))
+  in
+  assert_accept ~label:(label ^ "-burn-counts") arts_1
+    (mint_census_ctx [ (cs, [ (tn, -1) ]) ])
+
+let test_mint_census_whole _ctx =
+  let label = "mint-census-whole" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:"r4mv.karda" (mint_count_source 3))
+  in
+  (* three distinct (policy, token) assets across two policies: accept *)
+  assert_accept ~label:(label ^ "-three") arts
+    (mint_census_ctx [ (cs, [ (tn, 1); ("beef", 2) ]); (pkh_b, [ ("abcd", 1) ]) ]);
+  (* the nothing-else leg: whole = 1 over a single-asset mint *)
+  let arts_1 =
+    artifacts_of ~label:"-1-src"
+      (compile_auto ~path:"r4mv1.karda" (mint_count_source 1))
+  in
+  assert_accept ~label:(label ^ "-singleton") arts_1
+    (mint_census_ctx [ (cs, [ (tn, 1) ]) ]);
+  (* a foreign-policy asset breaks the nothing-else leg *)
+  assert_reject ~label:(label ^ "-foreign") arts_1
+    (mint_census_ctx [ (cs, [ (tn, 1) ]); (pkh_b, [ ("abcd", 1) ]) ]);
+  (* an empty mint reads 0 *)
+  let arts_0 =
+    artifacts_of ~label:"-0-src"
+      (compile_auto ~path:"r4mv0.karda" (mint_count_source 0))
+  in
+  assert_accept ~label:(label ^ "-empty") arts_0 (mint_census_ctx [])
+
+let test_mint_census_nothing_else _ctx =
+  (* CU-051's cond0 leg: exactly one name under the policy AND nothing
+     minted under any other policy, as the whole-count composition *)
+  let label = "mint-census-nothing-else" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:"r4mv.karda" mint_nothing_else_source)
+  in
+  assert_accept ~label:(label ^ "-singleton") arts
+    (mint_census_ctx [ (cs, [ (tn, 1) ]) ]);
+  assert_reject ~label:(label ^ "-foreign-policy") arts
+    (mint_census_ctx [ (cs, [ (tn, 1) ]); (pkh_b, [ ("abcd", 1) ]) ]);
+  assert_reject ~label:(label ^ "-second-name") arts
+    (mint_census_ctx [ (cs, [ (tn, 1); ("beef", 1) ]) ])
+
+let test_mint_census_diagnostics _ctx =
+  (* the census keys are checked at access: a wrong arity and an unknown
+     key refuse located (KARD-E2701 / KARD-E2700) *)
+  assert_refusal ~label:"census-arity" ~code:"KARD-E2701"
+    ~contains:"checked view `mint;count_at takes 1 argument, got 0"
+    "purpose: spending\ncensus: tx[`mint;`count_at]\nrequire[\"x\"] census = 1\n";
+  assert_refusal ~label:"census-count-arity" ~code:"KARD-E2701"
+    ~contains:"checked view `mint;count takes 0 arguments, got 1"
+    (Printf.sprintf
+       "purpose: spending\nwhole: tx[`mint;`count(\"%s\")]\nrequire[\"x\"] whole = 1\n"
+       cs);
+  assert_refusal ~label:"census-unknown-key" ~code:"KARD-E2700"
+    ~contains:"the sanctioned keys are `asset`, `count_at`, `count`"
+    "purpose: spending\nx: tx[`mint;`nonsense]\nrequire[\"x\"] x = 1\n"
+
 let suite =
   "karda checked value views (WO-VK)" >::: [
     "outputs lovelace sum at a party" >:: test_outputs_lovelace_sum;
     "outputs asset-at-party sum" >:: test_outputs_asset_at;
     "outputs asset-anywhere sum" >:: test_outputs_asset_anywhere;
     "inputs lovelace and asset sums" >:: test_inputs_lovelace_and_asset;
+    "reference-inputs census views (R4RI)" >:: test_reference_inputs_views;
+    "reference-inputs domain refuses non-value keys located" >::
+    test_reference_inputs_unknown_key_refused;
     "mint quantity view" >:: test_mint_quantity;
+    "R4MV per-policy mint census (count_at)" >:: test_mint_census_count_at;
+    "R4MV whole-mint census (count)" >:: test_mint_census_whole;
+    "R4MV nothing-else composition" >:: test_mint_census_nothing_else;
+    "R4MV census located diagnostics" >:: test_mint_census_diagnostics;
     "count-at view" >:: test_count_at;
     "strict-after comparison (KRD-16)" >:: test_strict_after;
     "conjunction and disjunction composition" >:: test_composition;

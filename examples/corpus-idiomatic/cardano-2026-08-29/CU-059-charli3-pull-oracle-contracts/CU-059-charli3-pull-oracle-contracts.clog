@@ -5,7 +5,7 @@
 % source-path: validators/oracle.ak
 % source-sha256: 4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470
 % license: AGPL-3.0-only
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-30
 % lane: w7-cu-0059-cardalog

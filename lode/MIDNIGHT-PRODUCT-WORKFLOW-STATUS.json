@@ -103,7 +103,7 @@
     "mainnet": "rejected-by-supported-profiles-and-unqualified"
   },
   "next": [
-    "No required core implementation work remains. Preprod smoke needs separately authorized scope, all-three wallet readiness/spendable funding and matching prerequisites. Mainnet and visual qualification need their own conditions; no claim is inferred. Wallet allocation profiling is optional."
+    "The installed-product qualification remains scoped to candidate 0658ea07d and its recorded source/tool pins. Its local-devnet workflow passed; installed-product preprod wallet sync/funding remains incomplete. Native G5 public-preprod deployment is a separate historical result. See lode/MIDNIGHT_NEXT.md for the current MRE map-emission continuation."
   ],
   "invariants": [
     "no completion claim until every plan requirement has current evidence",
@@ -2597,7 +2597,7 @@
     "rawReportSha256": "891ba3cb782068d35607f51dfa01a23884e3b20a8eed2a58a7efaf1b98fb031c",
     "actualReview": "16b62dc7ddcae5013084380d2396ff69b484cb16"
   },
-  "updatedAt": "2026-10-04",
+  "updatedAt": "2026-10-13",
   "historicalRecordPolicy": "Earlier named capture, candidate, observation, failed-attempt and prepared-plan records retain their original scopes. Current summaries and final* execution records control current qualification; no historical receipt is relabeled.",
   "historicalQualificationCandidate": {
     "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
@@ -2661,5 +2661,12 @@
     "protectedInputsUnchanged": true,
     "push": false,
     "scope": "Actual reviewed original-checkout fast-forward. Follow-up closure metadata does not change tested production inputs."
+  },
+  "currentNativeContinuation": {
+    "handoff": "lode/MIDNIGHT_NEXT.md",
+    "nativeG4": "lode/critical-review/midnight-direct-fullcycle-2026-10-01/EVIDENCE.md",
+    "nativeG5": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/EVIDENCE.md",
+    "mre": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md",
+    "scope": "G4/G5 deployed-source cycles are historical. Candidate 0658ea07d installed-product qualification passed its recorded local-devnet workflow; later installed-product preprod wallet sync/funding is incomplete. MRE M1/M2a/M2b/testable M3 landed; Rust transcript extension, cell-binding investigation, asymmetric-key capture, wide-value builder check, M4 and M5 remain. DATA identity/transcript remains open."
   }
 }

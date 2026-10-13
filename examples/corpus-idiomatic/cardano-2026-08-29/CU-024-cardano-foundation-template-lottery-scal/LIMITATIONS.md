@@ -60,7 +60,7 @@ Lane uncertainties for the reviewer: Scalus enum Constr numbering (Action 0-3, L
 - Datum-state dispatch inexpressible: the LotteryState sum field has no constrType spelling and no constructor dispatch exists in artifact code (KRD-15(4); CU-040 Status precedent) - module owns the field's spelling.
 - sha2_256 preimage proofs (:88, :132, :192, :206, :224, :247, :262, :279) inexpressible: no hash view on the locked surface.
 - Continuation-output traversal and inline output-datum reads (:91-103, :136-147) inexpressible (KRD-15(5)).
-- Preimage-length and mod-2 parity winner rule (:108, :152, :200-201, :256-257) inexpressible: redeemer payload invisible and no modulo idiom attested.
+- Preimage-length and mod-2 parity winner rule (:108, :152, :200-201, :256-257) inexpressible: redeemer payload invisible and no modulo idiom attested. — R4BS fix round 2 (2026-10-13): the length part is spellable now over an admissible byte operand (bytes[`len(datum`asset_name)] checks green, KRD-30 proposal); the preimage stays invisible (`redeemer` refuses KARD-E2821 in the [tx;datum] channel) and the parity stays unspellable (`%` refuses KARD-E2800, mod[...] refuses KARD-E2801). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Indexed payout outputs with credential narrowing and lovelace reads (:210-219, :265-274) and the paysAtLeast sweep (:299-305) inexpressible (KRD-15(5)).
 - isEntirelyBefore reveal fences (:196-199, :252-255) inexpressible: no finite validity upper-bound view (CU-040 gap).
 - isEntirelyAfter Timeout fences (:227-230, :283-286) spellable as strict > over tx[`validity;`from] (KRD-16, CU-008/CU-012 precedent) but not enforced: unconfined to their datum states they admit source-rejected unsigned after-deadline drains.

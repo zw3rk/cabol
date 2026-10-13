@@ -128,7 +128,11 @@ let baseline_interfaces =
        Voter_is_committee, Voter_is_drep, Voter_is_stake_pool,
        Voter_credential_is, Proposal_deposit_at_least, Proposal_action_is)
        plus the governance_action_kind type extend Basic_core.expr; digest
-       re-pinned. Additive only. *)
+       re-pinned. Additive only.
+       Residual-closure 2026-10-05 stage R4 lane R4MV: the
+       Mints_asset_exactly constructor (the spending-side exact-quantity
+       mint read) extends Basic_core.expr; digest re-pinned. Additive
+       only. *)
     (* EP-ADABASIC M1: the purpose is optional (R1) and ANY (R2) joins
        the purpose type; validator.purpose is a purpose option.
        Digest re-pinned on purpose. *)
@@ -138,7 +142,7 @@ let baseline_interfaces =
     (* EP-ADABASIC M3: Redeemer_constr_tag joins expr_node (bindless
        SELECT CASE dispatch over the synthesized tag). Additive only;
        digest re-pinned on purpose. *)
-    ("basic_core.mli", "1cc09f4564463b9eb9bd17b6e586e4a9");
+    ("basic_core.mli", "4b71957abb67c49dbc67c538bb66e775");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
     (* DEF-I-04 regression: configured_parameters and the policy type are

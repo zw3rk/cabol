@@ -9,23 +9,23 @@
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.abas:15:1: [ABAS-E2101] TARGET requires a dotted target name
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyNftMint | target: PlutusV3 | validators: 1 | validator 1: MintNft (purpose: SPENDING, body items: 1)
 
 ## cabol
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.cabol:63:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.cabol:63:36: Syntax error |   63 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^ | Error: Unknown keyword '0' | Did you mean 'IF'? |   63 |        01 SCRIPT-CONTEXT       USAGE DATA TA
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.cabol | Contract: CU-201-NFT-MINT | Author: PILOT-CU-0201-CABOL
 
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.clog:52:27-52:27: invalid character '['
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: nft_mint/1 | clauses: 1
 
 ## karda
 
@@ -39,7 +39,7 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard:36:39: error: [PASC-E2001] syntax error near unexpected token or incomplete construct; check if/case/function closers, require-*/when patterns, and subrange bounds
+- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard:37:37: error: [PASC-P5-E010] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes)
 
 ## R1 C1 provenance
 
@@ -49,3 +49,15 @@
 
 - LIMITATIONS.md pascard section only: TxId-literal bullet refreshed with the R4-P2 parameter-channel check (identity anchor, FAM-2; PAS-26 unreachable on the minting purpose — PASC-E2303 probe-measured; Canonical_v2 route admits no parameters; no AuthoritySpent parameter leg). Artifact CU-201-nft-mint.pascard NOT touched (recorded-gap rows are rewritten only on a flip; none here).
 - R4-P2 revise round (2026-10-13, review F1, wording only): the refreshed bullet's blocker history corrected — ONE R1 blocker stands (the 64-hex TxId decoder, PASC-P5-E010 at 37:37); the other R1 blocker (the mint-view parse refusal, PASC-E2001 at 36:39) was retired at R3 per the ledger's own R3-exit update, and the measured first error has moved past it. The round-1 refresh's "two R1 blockers" tail was wrong; artifact still untouched.
+
+## R4 R4MV provenance
+
+- 2026-10-13 (lane R4MV): karda LIMITATIONS bullet sharpened — the whole-mint singleton census landed (KRD-30); the artifact's comment-only posture and standing refusal are unchanged (route re-run `dune exec karda -- check` exit 1, 'karda vector: empty').
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, pascard blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-201-nft-mint.abas: lane `pilot-cu-0201-adabasic` -> `pilot-cu-201-adabasic`; CU-201-nft-mint.cabol: lane `pilot-cu-0201-cabol` -> `pilot-cu-201-cabol`; CU-201-nft-mint.clog: lane `pilot-cu-0201-cardalog` -> `pilot-cu-201-cardalog`; CU-201-nft-mint.karda: lane `pilot-cu-0201-karda` -> `pilot-cu-201-karda`; CU-201-nft-mint.pascard: lane `pilot-cu-0201-pascard` -> `pilot-cu-201-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

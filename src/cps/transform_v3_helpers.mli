@@ -197,7 +197,7 @@ val value_paid_to_pubkey_lookup :
   policy_data_term:Cps_ast.term ->
   name_data_term:Cps_ast.term -> Cps_ast.term
 val bounded_count_inputs_at_script_lookup :
-  Transform_context.context ->
+  ?side:int -> Transform_context.context ->
   hash_data_term:Cps_ast.term -> int -> Cps_ast.term
 val bounded_inputs_at_script_count_is_limit_lookup :
   Transform_context.context ->
@@ -225,6 +225,11 @@ val bounded_two_inputs_at_script_count_one_value_status_lookup :
   name_data_term:Cps_ast.term ->
   expected:int -> Cps_ast.term
 val count_inputs_at_script_lookup :
+  ?side:int -> Transform_context.context ->
+  hash_data_term:Cps_ast.term -> Cps_ast.term
+val count_reference_inputs_lookup :
+  Transform_context.context -> Cps_ast.term
+val count_reference_inputs_at_script_lookup :
   Transform_context.context ->
   hash_data_term:Cps_ast.term -> Cps_ast.term
 val sum_input_value_at_script_lookup :
@@ -446,6 +451,14 @@ val vc_count_value_assets_bounded_aware :
 val count_output_assets_lookup : Transform_context.context -> int -> Cps_ast.term
 val count_input_assets_lookup : Transform_context.context -> int -> Cps_ast.term
 val count_mint_assets_lookup : Transform_context.context -> Cps_ast.term
+val count_mint_assets_under_policy_lookup :
+  Transform_context.context ->
+  policy_data_term:Cps_ast.term -> Cps_ast.term
+val count_mint_assets_pairs :
+  prefix:string -> Cps_ast.term -> Cps_ast.term
+val count_mint_assets_under_policy_pairs :
+  prefix:string ->
+  Cps_ast.term -> policy_data_term:Cps_ast.term -> Cps_ast.term
 val vc_nth_side_asset_lookup :
   Transform_context.context ->
   prefix:string ->
@@ -522,3 +535,16 @@ val count_withdrawals_at_credential_lookup :
 val withdrawal_lovelace_at_credential_lookup :
   Transform_context.context ->
   cred_data_term:Cps_ast.term -> Cps_ast.term
+
+(** {2 R4CL list-traversal class (residual-closure 2026-10-05)}
+
+    The total-count probes: the list-length walk proper over a TxInfo
+    list field.  Elements are never inspected (a count is a length,
+    not a validation); a non-list field faults [UnListData] —
+    fail-closed.  The context stays the apply seam: the at-script /
+    address-keyed count family keys entries, these count the side. *)
+
+val txinfo_list_count_lookup :
+  Transform_context.context ->
+  prefix:string ->
+  txinfo_field:int -> Cps_ast.term

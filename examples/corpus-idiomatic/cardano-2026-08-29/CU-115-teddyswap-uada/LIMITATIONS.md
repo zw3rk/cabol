@@ -114,3 +114,75 @@ Lane uncertainties for the reviewer: license: unknown is recorded verbatim as th
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): ONE tri-purpose script (Minting + Spending + Rewarding served from one compiled body): KRD-05 fixes exactly one purpose combinator (spending XOR rewarding, KRD-23) and minting has no combinator (KRD-15(2)); the spending arm alone was rejected as unfaithful — its withdrawal leg needs the tx withdrawals-map view and StakingHash(ScriptCredential(...)) construction. Unblocks at R3 purposes plus the withdrawals view. R4-P2 parameterization finding: the census parameter parameter_auth_nft_policy_id (32-byte PolicyId) is identity-valued — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the expressible kernels take relocated values as lambda binders, not declared script parameters.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #4: - Auth-NFT gate (uada.py:187-189 token_present_in_output) unrenderable — no reference-input asset probe; parameter_auth_nft_policy_id has no remaining consumer and is not relocated at all (CU-060 pyth_id convention; no fabricated policy-id literal).
+- cabol #5: - Fee-params addressing changed: read from the FIRST reference input at the auth script's hash (WS-AUTH-SCRIPT-HASH, VALUE SPACES placeholder, CBL-30(3)) instead of the redeemer-indexed input; parameter_auth_nft_ref_utxo_index is bound but its positional use is dropped. — R4-P2 (2026-10-13): the compile-time parameter channel now exists (CBL-41 SCRIPT-PARAMETERS SECTION, R4-P1; values from the `cabol compile --params` deployment sidecar, SUB-PARAM-1) and is the sanctioned spelling for this deployment-configuration placeholder — a sidecar value configures what the policy checks, never what the script IS — AUTH-SCRIPT-HASH as a declared leading Data binder with the auth script's hash applied from the sidecar (another script's hash is configuration); the redeemer-indexed addressing change and the dropped positional index use stand as recorded deviations; the accepted artifact keeps its placeholder posture as history (goal §0.7; accepted-row artifacts are byte-frozen this wave — no re-expression).
+- pascard #9: - Rewarding-leg policy dropped wholesale: lovelace locked/unlocked sums (:37-67), mint-exactly-diff on b"uADA" under own script hash (:169-181, util.py:106-116), auth-NFT reference-input check (:184-189), UAdaFeeParams read (:190-193), Fraction-ceiling fee arithmetic (:83-96), 1_000_000 threshold (:110), treasury payout checks (:99-116) - PAS-15(5)-(8),(11),(12) gaps
+- adabasic #3: - Fee leg unrendered: auth-NFT reference-input check, UAdaFeeParams decode, fee = max(min, ceil(percent*volume)) with Nothing->min, 1_000_000-lovelace threshold, treasury payout with exact datum (uada.py:99-116, :184-213).
+- karda #10: - Fee-parameter fetch (uada.py:184-193): reference-inputs view, auth-NFT token presence, resolve_datum_unsafe, and UAdaFeeParams (CONSTR_ID 5, uada.py:18-31, Fraction unions/Address/OutputDatum) have no sanctioned view or constrType spelling -- kept as contract.
+- cardalog #5: - Rewarding-leg constructs all gapped: all_lovelace_unlocked/locked sums (:37-67), check_mint_exactly_n_with_name (:179-181; mint field unexposed), reference-input read (:184-189), resolve_datum_unsafe (:190-193).
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The two recorded map legs' missing forms LANDED as compositions (R4-MO
+  ship): len(mint[policy])==1 = `map-value-of-key(mint, policy)` into the
+  inner map + `map-entry-count == 1`
+  (`test_mo_mint_shape_accepts_single_token_policy` /
+  `_rejects_second_token` value-test exactly this shape); the
+  key-existence reading (dict subscript asserts presence) =
+  `map-contains-key`, with strict `map-value-of-key` as the KeyError
+  alternative (`test_mo_strict_lookup_fails_closed_on_missing_key`).
+- The accepted artifact stays byte-frozen; a future re-render may narrow
+  the recorded fail-open corners (mint cardinality, zero-diff missing
+  mint entry) with the landed compositions.
+- No artifact byte change — correct posture.

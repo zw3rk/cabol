@@ -5,7 +5,7 @@
 % source-path: lib/aiken-design-patterns/linked-list.ak
 % source-sha256: 987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095
 % license: MIT
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-28
 % lane: w4-cu-0088-cardalog

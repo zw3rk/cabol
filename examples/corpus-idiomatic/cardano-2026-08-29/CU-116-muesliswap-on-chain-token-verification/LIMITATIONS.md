@@ -77,3 +77,16 @@ Lane uncertainties for the reviewer: No syntax route was run: the ask forbids ru
 - Reviewer field left 'queued' per CLG-19.1; senior review pending, never self-accepted.
 
 Lane uncertainties for the reviewer: util.py helpers (own_address, resolve_spent_utxo, policy_id_from_address) sit outside the pinned source path; I did not read them and recorded them at face value from their use sites, per the CU-051 helper-module disclosure convention. The head's just(...) presence form follows the locked fixture convention; whether the source's spending datum may arrive by hash at the opshin boundary is a schema-product decode question (A6), not expressible here. registration_datum_v1 is a locked-surface import whose field types (Token pair, opaque Union) are my disclosed design, unverifiable until schema products resolve. Posture judgment: rung (a) kept-leg (CU-017 precedent) vs whole-policy reject-all (CU-113 posture) was a close call because the kept signer conjunct alone is weaker on the spending endpoint; the reviewer may prefer the stronger reject-all. Today's check route rejects all locked forms, so only text-level checks ran.
+
+## R4-MO map-operations posture (2026-10-13, lane R4MO)
+
+- The membership half of the signer-authorization OR
+  (out_datum.signer in tx.mint.keys()) is LANDED (R4-MO ship) as
+  `map-contains-key` over the mint map — the keyed form of the
+  keys-membership test on a declared/raw map operand.
+- The KEYS-LIST projection (enumerating mint.keys()) stays the residual:
+  the carrier is the loop-bound map iteration statement (the CU-084 named
+  form), not a lookup.
+- The dyadic-or half of the leg stays the locked-surface gap (PAS-class,
+  not a map form).
+- No artifact byte change — correct posture (accepted row byte-frozen).

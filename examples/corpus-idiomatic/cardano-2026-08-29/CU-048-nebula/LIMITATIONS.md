@@ -86,3 +86,61 @@ Lane uncertainties for the reviewer: TradeDatumV1 is referenced, not defined, in
 - Aiken test blocks (utils.ak:68-87, validation.ak:104-166/260-330/343-391), fixture.ak, and sibling oneshot.ak are off-scope; source has no validity-interval constraint and none was added.
 
 Lane uncertainties for the reviewer: Sell posture diverges from the pascard sibling (which documented fail-open): this lane took CLG-17(b) fail-closed because ordinary clause failure is the rejection path on the locked surface and Sell authorizes real payment transitions; the controller reconciles per unit. tx_signer/2 is assumed to read the signatory/extra-signatories collection (the CU-041/CU-047 pinned reading); schema modules are unresolvable products at the base commit, so nothing executable was run here. Datum module name and constructors are lane-declared (A6 pending-route); no authority pins constructor naming - CU-149's type-prefixed variant convention was followed. Tag numbers assume Aiken declaration order = Constr index (CU-047 precedent); types.ak:76-80 declares no explicit constructor numbering, so tags were read, not compiler-verified.
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #1: - Sell and Buy fail closed (CBL-28b): paid_fee, paid_protocol, paid_buyer, paid_seller and get_own_input need reference-input/output scans, multi-asset value introspection (lovelace_of, quantity_of, without_lovelace, flatten), datum-hash lookup, whole-address equality and dynamic list traversal - no locked construct (CBL-25); every source-accepted Sell/Buy rejects here.
+- pascard #2: - Royalty fee trail dropped (validation.ak:18-55,76-102): reference-input scan for exactly-one royalty token, RoyaltyInfo decode via datum-hash dict lookup, recipient-list recursion, fee formula accepted_lovelace * 10 / fee with min/max clamping - PAS-15(6)/(8)/(9)/(11).
+- pascard #3: - paid_buyer dropped (validation.ak:168-258): exact value-without-lovelace equality and CIP-68 policy/label/type/trait matching against a metadata reference input - Value ops, lists, dict, Option, ByteArray ops - PAS-15(9)/(11)/(12).
+- adabasic #1: - Sell arm fails closed (REJECT "sell cannot be verified"): the Bid-datum requirement, royalty-fee schedule (CIP-0067 reference input, accepted*10/fee with min/max clamps), protocol-key payment, and buyer-payment checks need output/reference-input/value/inline-datum inspection and datum-variant discrimination unavailable on the locked surface - strictly stronger than the source (rejects all sells).
+- karda #7: - Sell arm wholly dropped (nebula.ak:21-31): own-input lovelace price view (nebula.ak:23), paid_fee, paid_protocol, paid_buyer - output/reference-input/value traversals (KRD-15(5)).
+- karda #10: - Royalty machinery unrenderable: reference-input scan for the royalty token, RoyaltyInfo decode, per-recipient recursion at price*10/fee with min/max clamps (validation.ak:18-55,76-102); CIP-0067 label checks (constants.ak:1-8).
+- cardalog #3: - paid_fee wholly untranslated: reference-input royalty-token scan, RoyaltyInfo decode, per-recipient recursion, fee = accepted*10/fee with min/max clamping (multiplication/division, recursion, dict/Option decode unattested, CLG-15).
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

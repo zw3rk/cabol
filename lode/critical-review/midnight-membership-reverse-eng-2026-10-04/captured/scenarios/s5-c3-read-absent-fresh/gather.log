@@ -1,0 +1,13 @@
+== s5-c3-read-absent-fresh: C3 read_absent(k3=0x33*32) on empty map ==
+initial state: Array(1) [Map {}]
+calling read_absent(k3) — the ask anticipates a null-vs-cell popeq result; observing what actually happens:
+GATHER ABORTED VERBATIM:
+CompactError: Error: expected a cell, received null
+    at Module.queryLedgerState (file:///Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/@midnight-ntwrk/compact-runtime/dist/circuit-context.js:145:19)
+    at Contract._read_absent_0 (file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.js:205:53)
+    at Object.read_absent (file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/contract/index.js:124:31)
+    at file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s5-c3-read-absent-fresh/driver.mjs:22:32
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+s5 RESULT: gather aborts; no transcript, no proofData, c3read bodies NOT buildable by the prototype path.

@@ -5,10 +5,10 @@
 % source-path: lib/aiken-design-patterns/tx-level-minter.ak
 % source-sha256: b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2
 % license: MIT
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: pilot-cu-0084-cardalog
+% lane: pilot-cu-084-cardalog
 % reviewer: queued
 %
 % Transaction-level minting (source tx-level-minter.ak): a design-pattern

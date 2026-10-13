@@ -5,7 +5,7 @@
 % source-path: lib/aiken-design-patterns/merkelized-validator.ak
 % source-sha256: 249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4
 % license: MIT
-% purpose: spending+withdrawal
+% purpose: spending/withdrawal
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-28
 % lane: w4-cu-0085-cardalog

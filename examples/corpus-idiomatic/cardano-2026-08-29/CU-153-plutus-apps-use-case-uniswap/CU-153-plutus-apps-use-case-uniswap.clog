@@ -5,7 +5,7 @@
 % source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
 % source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
 % license: Apache-2.0
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-28
 % lane: w4-cu-0153-cardalog

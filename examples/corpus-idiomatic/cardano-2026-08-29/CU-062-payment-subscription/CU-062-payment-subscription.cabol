@@ -5,7 +5,7 @@
       * source-path: validators/payment-multi-validator.ak
       * source-sha256: af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15
       * license: Apache-2.0
-      * purpose: minting+spending
+      * purpose: minting/spending
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-30
       * lane: w7-cu-0062-cabol

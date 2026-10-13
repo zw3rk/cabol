@@ -5,7 +5,7 @@
       * source-path: constant-product-amm/fullstack/scalus/AmmValidator.scala
       * source-sha256: 9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d
       * license: MIT
-      * purpose: spending+minting
+      * purpose: spending/minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-28
       * lane: w4-cu-0010-cabol

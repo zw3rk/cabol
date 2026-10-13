@@ -5,7 +5,7 @@
 % source-path: upgradable-proxy/onchain/aiken/validators/proxy.ak
 % source-sha256: 5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a
 % license: MIT
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
 % lane: w1-cu-037-cardalog

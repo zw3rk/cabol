@@ -5,7 +5,7 @@
 % source-path: cardano/validators/hololocker.ak
 % source-sha256: b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813
 % license: MIT
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-27
 % lane: w3-cu-0050-cardalog

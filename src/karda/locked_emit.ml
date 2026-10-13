@@ -449,6 +449,38 @@ let rec emit_expr ~(path : string) ~(env : lenv)
                      (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
                         (C.TVar mint_pairs))),
                 k amt))))
+  | LMintCountAt -> (
+      (* The per-policy mint census (R4MV): the distinct token names the
+         mint map carries under the context-derived own policy id
+         (FAM-2); an absent policy reads 0.  Complete two-level walk —
+         the same walker the checked route and the cabol probes use. *)
+      match own_policy with
+      | None ->
+          invalid_arg
+            "locked_surface: mint census without the derived own policy id"
+      | Some own -> (
+          let mint_d = H.fresh_var "lk_mcnt_d" in
+          let mint_pairs = H.fresh_var "lk_mcnt_pairs" in
+          let cnt = H.fresh_var "lk_mcnt" in
+          C.TLet (cnt,
+              H.count_mint_assets_under_policy_pairs ~prefix:"lk_mcnt"
+                (H.extract_txinfo_field txinfo Schema.TxInfo.mint mint_d
+                   (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
+                      (C.TVar mint_pairs)))
+                ~policy_data_term:(C.TVar own),
+              k cnt)))
+  | LMintCount ->
+      (* The whole-mint census (R4MV): the number of distinct (policy,
+         token) assets the whole mint map carries; an absent mint reads 0. *)
+      let mint_d = H.fresh_var "lk_mall_d" in
+      let mint_pairs = H.fresh_var "lk_mall_pairs" in
+      let cnt = H.fresh_var "lk_mall" in
+      C.TLet (cnt,
+          H.count_mint_assets_pairs ~prefix:"lk_mall"
+            (H.extract_txinfo_field txinfo Schema.TxInfo.mint mint_d
+               (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
+                  (C.TVar mint_pairs))),
+          k cnt)
   | LIn (needle, list_side) ->
       emit_as_data ~path ~env ~txinfo ~own_policy needle
         ~k:(fun nd ->
@@ -457,20 +489,10 @@ let rec emit_expr ~(path : string) ~(env : lenv)
               scalar_membership ~needle:(C.TVar nd) ~lst
                 ~k_found:(fun found -> k found)))
   | LInVec (needles, list_side) ->
-      (* The needle consults the SAME repr law as the list side (round-2
-         ITEM11): a name bound over the tx`signatories view carries RList
-         — its variable already holds the untagged list — and a datum list
-         field carries RData and untags once here.  emit_as_list is the
-         proven NF1 helper for exactly this decode-at-the-use decision;
-         routing the repr-blind emit_as_data here made the fold re-untag
-         an already-untagged list (the third unListData, a CEK error on
-         every context while check reports ok). *)
-      emit_as_list ~path ~env ~txinfo ~own_policy needles
-        ~k:(fun nd ->
-          emit_as_list ~path ~env ~txinfo ~own_policy list_side
-            ~k:(fun lst ->
-              vector_membership_fold ~sum:true ~needle_list:nd
-                ~signatories:lst ~k_out:k))
+      (* A bare membership vector is not a reduction: it keeps the count
+         fold.  [&/] and [+/] pass their own [sum] from [emit_reduce]. *)
+      emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum:true
+        needles list_side ~k
   | LSumVec operand ->
       emit_reduce ~path ~env ~txinfo ~own_policy ~sum:true operand ~k
   | LAllVec operand ->
@@ -573,6 +595,49 @@ let rec emit_expr ~(path : string) ~(env : lenv)
           H.bind_primop C.PUnConstrData [ C.TVar d ] pair
             (H.bind_primop C.PSndPair [ C.TVar pair ] flds
                (H.access_field_at flds idx v (k v))))
+  | LByteLen operand ->
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb -> prim_k C.PLengthOfByteString [ C.TVar xb ] ~k)
+  | LByteAt (operand, index) ->
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          emit_as_int ~path ~env ~txinfo ~own_policy index
+            ~k:(fun ib ->
+              prim_k C.PIndexByteString [ C.TVar xb; C.TVar ib ] ~k))
+  | LByteSlice (operand, from_, to_) ->
+      (* The Aiken-corpus reading [from,to): SliceByteString spells
+         (start, LENGTH, bytes), so the length is the runtime difference
+         to−from.  Out-of-range corners are the builtin's own law
+         (clamped slicing in the reference evaluator; the CEK's
+         step-failure on a negative-length spelling is the same
+         fail-closed verdict the corpus's short-slice faults record). *)
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          emit_as_int ~path ~env ~txinfo ~own_policy from_
+            ~k:(fun fb ->
+              emit_as_int ~path ~env ~txinfo ~own_policy to_
+                ~k:(fun tb ->
+                  prim_k C.PSub [ C.TVar tb; C.TVar fb ] ~k:(fun len ->
+                    prim_k
+                      C.PSliceByteString
+                      [ C.TVar fb; C.TVar len; C.TVar xb ]
+                      ~k))))
+  | LByteConcat (left, right) ->
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy left
+        ~k:(fun lb ->
+          emit_as_rawbytes ~path ~env ~txinfo ~own_policy right
+            ~k:(fun rb ->
+              prim_k C.PAppendByteString [ C.TVar lb; C.TVar rb ] ~k))
+  | LByteInt operand ->
+      (* Big-endian unsigned decode: ByteStringToInteger(bigEndian, bytes)
+         with the flag pinned TRUE — the corpus's decode legs
+         (to_int_big_endian, the 16:32 expiry decode) are big-endian. *)
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb ->
+          prim_k
+            C.PByteStringToInteger
+            [ C.TValue (C.VBool true); C.TVar xb ]
+            ~k)
 
 (** Integer-width comparison emission.  A direct validity fence keeps the
     T-K corner laws: an infinite UPPER bound makes every fence FALSE (the
@@ -613,8 +678,11 @@ and emit_as_int ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LValidityFrom
-  | LValidityTo | LConstrTag _ | LCount _ ->
+  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
+  | LMintCount | LValidityFrom | LValidityTo | LConstrTag _ | LCount _
+  | LByteLen _ | LByteAt _ | LByteInt _ ->
+      (* the byte views' integer results materialize as RAW integers
+         (R4BS re-base) *)
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RData then
@@ -626,11 +694,48 @@ and emit_as_int ~(path : string) ~(env : lenv)
           prim_k C.PUnIData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_int on a non-integer operand"
 
-(** Data normalization: byte values, Data-typed names, and datum fields. *)
+(** Raw-bytestring normalization (R4BS re-base): the byte views' byte
+    operands.  A quoted-string byte operand emits its raw bytes; a name
+    bound over a byte view's byte result already carries the raw
+    bytestring (RBytes); anything Data-carrying (a declared nominal
+    field, a Data-typed name) untags through UnBData — a non-bytes field
+    fails the CEK, fail-closed (the decode-at-the-use law). *)
+and emit_as_rawbytes ~(path : string) ~(env : lenv)
+    ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
+    ~(k : C.var -> C.term) : C.term =
+  match e with
+  | LBytes bytes ->
+      (* the RAW literal — emit_expr's LBytes wraps BData for Data
+         contexts, which a byte view's builtin argument must not take *)
+      let v = H.fresh_var "lk_bytes_raw" in
+      C.TLet (v, C.TValue (C.VByteString bytes), k v)
+  | LByteSlice _ | LByteConcat _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k
+  | LName name ->
+      if env_repr env name = RBytes then k (env_var env name)
+      else
+        let raw = env_var env name in
+        prim_k C.PUnBData [ C.TVar raw ] ~k
+  | LNominalField _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
+          prim_k C.PUnBData [ C.TVar raw ] ~k)
+  | _ -> invalid_arg "locked_surface: emit_as_rawbytes on a non-bytes operand"
+
+(** Data normalization: byte values, Data-typed names, and datum fields.
+    A byte view's raw bytestring result (and a name bound over one, repr
+    RBytes) wraps once through BData here — PEqualsData compares Data, and
+    the membership needle rides the same normalization (R4BS re-base). *)
 and emit_as_data ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
+  | LByteSlice _ | LByteConcat _ ->
+      emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
+          let v = H.fresh_var "lk_bytes_data" in
+          H.bind_primop C.PBData [ C.TVar raw ] v (k v))
+  | LName name when env_repr env name = RBytes ->
+      let v = H.fresh_var "lk_bytes_data" in
+      H.bind_primop C.PBData [ C.TVar (env_var env name) ] v (k v)
   | LBytes _ | LName _ | LFirst _ | LCast _ | LNominalField _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | _ -> invalid_arg "locked_surface: emit_as_data on a non-Data operand"
@@ -657,15 +762,38 @@ and emit_as_list ~(path : string) ~(env : lenv)
           prim_k C.PUnListData [ C.TVar raw ] ~k)
   | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"
 
+(** List-left membership, fused.  [sum:true] is the [+/] count, and it is
+    also what a bare, unreduced vector lowers to.  [sum:false] is the [&/]
+    all-hold (the empty vector vacuously holds).  The needle consults the
+    SAME repr law as the list side (round-2 ITEM11): a name bound over the
+    tx`signatories view carries RList — its variable already holds the
+    untagged list — and a datum list field carries RData and untags once
+    here.  emit_as_list is the proven NF1 helper for exactly this
+    decode-at-the-use decision; routing the repr-blind emit_as_data here
+    made the fold re-untag an already-untagged list (the third unListData,
+    a CEK error on every context while check reports ok). *)
+and emit_membership_vector ~(path : string) ~(env : lenv)
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
+    (needles : lexpr) (list_side : lexpr) ~(k : C.var -> C.term) : C.term =
+  emit_as_list ~path ~env ~txinfo ~own_policy needles
+    ~k:(fun nd ->
+      emit_as_list ~path ~env ~txinfo ~own_policy list_side
+        ~k:(fun lst ->
+          vector_membership_fold ~sum ~needle_list:nd
+            ~signatories:lst ~k_out:k))
+
 (** The reduce lowering: over a membership vector it is the fused count /
-    all-match fold; over an unknown-width list operand it is the integer
-    walk ([+/] sums, [&/] tests all-nonzero) — the null check lives inside
-    the walker body (the fold_list discipline). *)
+    all-match fold (the reduction's own [sum], not the bare vector's
+    count); over an unknown-width list operand it is the integer walk
+    ([+/] sums, [&/] tests all-nonzero) — the null check lives inside the
+    walker body (the fold_list discipline). *)
 and emit_reduce ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
     (operand : lexpr) ~(k : C.var -> C.term) : C.term =
   match operand with
-  | LInVec _ -> emit_expr ~path ~env ~txinfo ~own_policy operand ~k
+  | LInVec (needles, list_side) ->
+      emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum
+        needles list_side ~k
   | (LName _ | LNominalField _) ->
       emit_as_list ~path ~env ~txinfo ~own_policy operand
         ~k:(fun lst ->
@@ -684,26 +812,29 @@ and emit_reduce ~(path : string) ~(env : lenv)
           let r_new = H.fresh_var "lk_red_acc1" in
           let k_r_add = H.fresh_cont "lk_red_k_add" in
           let start = if sum then C.TValue (C.VInt 0) else C.TValue (C.VBool true) in
+          (* The head of [r_lst] is bound before either arm reads it.
+             [PUnIData] fails the CEK on a non-integer element. *)
           let step =
-            if sum then
-              H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
-                (C.TLetCont (k_r_add, [ r_new ],
-                    H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                      (C.TApp (C.TVar r_self,
-                         [ C.TVar r_tail; C.TVar r_new ])),
-                    C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
-            else
-              H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
-                (H.bind_primop
-                   C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
-                   (C.TIf (C.TVar r_zero,
-                      H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                        (bool_const_term false ~k:(fun f ->
-                             C.TApp (C.TVar r_self,
-                               [ C.TVar r_tail; C.TVar f ]))),
-                      H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
-                        (C.TApp (C.TVar r_self,
-                           [ C.TVar r_tail; C.TVar r_acc ])))))
+            H.bind_primop C.PHeadList [ C.TVar r_lst ] r_head
+              (if sum then
+                 H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+                   (C.TLetCont (k_r_add, [ r_new ],
+                       H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                         (C.TApp (C.TVar r_self,
+                            [ C.TVar r_tail; C.TVar r_new ])),
+                       C.TPrimApp (C.PAdd, [ C.TVar r_acc; C.TVar r_n ], k_r_add)))
+               else
+                 H.bind_primop C.PUnIData [ C.TVar r_head ] r_n
+                   (H.bind_primop
+                      C.PEq [ C.TVar r_n; C.TValue (C.VInt 0) ] r_zero
+                      (C.TIf (C.TVar r_zero,
+                         H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                           (bool_const_term false ~k:(fun f ->
+                                C.TApp (C.TVar r_self,
+                                  [ C.TVar r_tail; C.TVar f ]))),
+                         H.bind_primop C.PTailList [ C.TVar r_lst ] r_tail
+                           (C.TApp (C.TVar r_self,
+                              [ C.TVar r_tail; C.TVar r_acc ]))))))
           in
           let walker_body =
             C.TLetCont (k_r_empty, [ r_empty ],

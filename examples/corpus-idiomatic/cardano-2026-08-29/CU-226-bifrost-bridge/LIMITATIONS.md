@@ -67,7 +67,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Spend arm also unregistered: its whole body needs the inputs view, credential unwrap, and withdrawals view (:505-518, KRD-15(5)/(6)); an empty policy body would be forbidden fail-open (KRD-17), and the combinator's required-Just datum fabricates a constraint the source's ignored Option<Data> does not state (KRD-15(3)).
 - Redeemer dispatch (PegInWithdrawRedeemer → Close/CompletePegIn; ClosePegInProof → NeverSwept/Duplicate) is in-policy constructor dispatch, pre-lock route only (KRD-15(4)) — kept as contract.
 - Reference-input fetch/auth/typed decode (read_bridge_state :50-77, oracle :118-125, Config :219-231) unstatable: no reference-inputs view, no expect/cast in artifact code (KRD-15(5)/(6), KRD-04).
-- Bitcoin/crypto machinery unstatable (CU-229 survey record): sha256d, tx merkle proof, deposit_binding_ok, BIP-322 keypath verification, binding digest, byte concat/hex — kept as contract, no weaker surrogate.
+- Bitcoin/crypto machinery unstatable (CU-229 survey record): sha256d, tx merkle proof, deposit_binding_ok, BIP-322 keypath verification, binding digest, byte concat/hex — kept as contract, no weaker surrogate. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-30 proposal); concat landed; the sha256d/BIP-322 crypto machinery still block (no hash function: sha256d-style calls refuse KARD-E2905 unknown function); the tri-purpose claim stays as the unit's own recorded section states it (one purpose combinator per artifact, KARD-E2831; not re-derived in this round). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Mint/value/output inspection unstatable (KRD-15(5)/(6)): asset-name==input-ref-hash (:139), output token/datum checks (:142-150), minted-positive/burn-only dispatch (:105-116), [CLR-11] no-fBTC-on-close (:328-329), CPI value/address preservation equalities (:465-469) — kept as contract.
 - Validity upper bound and integer addition unstatable (CU-089 record): createdPinnedToUpperBound takes the bound by parameter; closeTimeoutElapsed takes created+2_592_000_000 pre-summed.
 - closeTimeoutElapsed strictness pinned by the source's own boundary test (:1076-1087), not by vendored stdlib source.
@@ -124,3 +124,61 @@ Lane uncertainties for the reviewer: License recorded exactly as the ask gives (
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): ONE tri-purpose validator (Minting + Spending + a withdrawal-coupled spending leg): no minting combinator exists (KRD-15(2) keeps minting recorded) and KRD-05 fixes exactly one purpose combinator; the spending leg is itself a real withdrawal-coupling check needing the withdrawals view. Unblocks at R3 purposes plus the withdrawals view. R4-P2 parameterization finding: the census parameters oracle_policy_id and config_nft_policy_id are identity-valued (PolicyIds) — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the expressible kernels take relocated values as lambda binders, not declared script parameters.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #8: - Oracle reference input located by address-keyed stand-in WS-ORACLE-HASH, not the source's oracle-token find; no reference-input value probe exists for the token gate.
+- pascard #2: - mint handler dropped entirely (disclosed alternative): the burn-only arm ([] -> True, peg-in.ak:109-115) and the single-mint arm's twelve conjunctions (:198-208) are all inexpressible (oracle ref-input lookup PAS-15(8), ChainState decode PAS-15(3), script-output match PAS-12/PAS-15(10), amount>0/name-equality PAS-15(11), value quantities PAS-15(12), MPF block inclusion :152-159, tx merkle proof :160-169, deposit_binding_ok :179-186, created-pinned-to-finite-upper-bound :194-197 CLR-7).
+- pascard #7: - CompletePegIn fail-closed (PAS-19(b), CU-128 nobody mechanism): every leg inexpressible (CPI-8 single-NFT auth + burn :362-367, CPI-10 singleton ref input :50-77/:373-378, CPI-9 swept membership :384-389, CPI-3 BIP-322 taproot signature over the constructed digest :400-414 - a Bitcoin Schnorr check, not a Cardano signer, so SignedBy would fabricate, CPI-6 recipient binding + exact amount :417-423/:478-482, CPI-trie insert/exclusion/value-address constancy :432-475) - all completions reject; disclosed liveness loss.
+- adabasic #2: - Mint leg (:99-212) wholly inexpressible — oracle reference-input read, ChainState decode, MPF block inclusion, tx merkle proof, deposit_binding_ok, created pin, output datum/asset-name/quantity checks — REJECT fail-closed.
+- karda #4: - Reference-input fetch/auth/typed decode (read_bridge_state :50-77, oracle :118-125, Config :219-231) unstatable: no reference-inputs view, no expect/cast in artifact code (KRD-15(5)/(6), KRD-04).
+- cardalog #5: - Reference-input reads gapped: oracle (:118-125), bridge-state singleton (:269-274, :373-378), Config (:219-223), CPI trie (:294-297) — no attested relation.
+- cardalog #15: - Owner-authorization combinator authorize_action/create_auth (:243-252; authorizer.ak:16,42) spans inputs/ref-inputs/withdrawals/signatories/mint — no Horn spelling; tx_signer/2 alone not substituted.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

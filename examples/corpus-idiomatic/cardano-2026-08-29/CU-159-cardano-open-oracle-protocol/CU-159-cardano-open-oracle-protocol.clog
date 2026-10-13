@@ -5,7 +5,7 @@
 % source-path: coop-plutus/src/Coop/Plutus.hs
 % source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
 % license: Apache-2.0
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-29
 % lane: w5-cu-0159-cardalog

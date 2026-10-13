@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## cabol
 
 - Dropped subject: oracle_nfts minting policy (oracle.ak:51-207) — total-reject at the boundary decode; oracle instance creation/scaling/destruction unrenderable under this artifact alone
-- auth_by_nft platform-authority leg (nft_based_auth.ak:7-27) inexpressible (no per-input policy-existence probes, no address reads, no value-map decomposition) — ManageSettings/ScaleDown/DismissRewards/RemoveOracle fail closed at their authorizer
+- auth_by_nft platform-authority leg (nft_based_auth.ak:7-27) inexpressible — R4PI 2026-10-13 sharpen: per-input policy-existence IS now probe-readable at runtime indexes (CALL "value-of-nth-input-asset ix policy name" > 0, CBL-31/32; the count guard orders the index first); the leg still fails closed because its address reads and value-map decomposition have no carrier (credential/value classes own the remainder)
 - consensus.median (consensus.ak:10-27) uncomputable (sorting + rational quantile; no sort on the surface) — the median == price tie (oracle.ak:303) is not rendered
 - check_reward_distribution (checks.ak:475-542) unrendered — IQR/Tukey-fence statistics plus per-node reward dict accounting
 - Redeemers-map folds dropped (ScriptPurpose key shape unpinned by any in-repo authority, the CU-083 gap): spends_one_account_utxo_for_aggregation leg (b), spends_one_script_utxo_with_nft equality leg, spends_protocol_nft_inputs, count_dismissed_reward_accounts, check_reward_accounts_in_to_out_mapping
@@ -20,7 +20,7 @@ deviation — never a silent simplification.
 - Whole-value/whole-datum equality restated per-name/per-field — junk assets and decode-arity corners pass (fail-open)
 - check_settings_sanity / validate_settings_form / check_nodes_update (checks.ak:585-623, 752-786) recorded not rendered
 - does_not_produce_own_nft_outputs (checks.ak:334-347) unrenderable — no policy-keyed output scan
-- find_node_by_signature first-signatory read (checks.ak:634-641) unrenderable; arm 3's runtime output index list.at(outputs, ix) unrenderable (value-of-output-asset N is a compile-time literal)
+- find_node_by_signature first-signatory read (checks.ak:634-641) unrenderable (signatory read — credential class); arm 3's runtime output-index asset read (list.at(outputs, ix)) is expressible since the VC lane: CALL "value-of-nth-output-asset ix policy name" (CBL-31/32) walks outputs at any runtime index, fail-closed past the end, empty-policy/name literals reading the element's lovelace (value-pinned at every index by the concrete-CEK tests, R4PI 2026-10-13); the accepted artifact keeps its census restatement as history (accepted-row artifacts are byte-frozen this wave)
 - WS-MAX-FEEDS=32 and WS-MAX-PAIRS=16 walk bounds are artifact-introduced (source lists unbounded); exceeding rejects, never truncates
 - S9(18) COMP-5 arithmetic width vs Aiken unbounded Int (out-of-spec beyond 18 digits)
 - Locked forms expected rejected by today's pre-lock route (A6) — no parser/build run by this lane; the controller verifies
@@ -102,3 +102,59 @@ Lane uncertainties for the reviewer: License recorded exactly as given (AGPL-3.0
 - OracleRedeemer tag facts do not capture the three payload-bearing constructors — disclosed in header, never silent
 
 Lane uncertainties for the reviewer: License: pinned AGPL-3.0-only recorded verbatim per the W7 user-ruling caveat (promotion disclosed here); it matches the repo LICENSE (AGPL-3) but aiken.toml's metadata field declares Apache-2.0 — tension recorded, value never altered. Constructor ids 0-5/0-2 are grounded in declaration order (the CU-089-recorded Aiken rule; CU-159's PlutusTypeData grounding); the repo's plutus.json blueprint carries no datum/redeemer schemas to cross-check. No sibling-language CU-059 artifact existed to reconcile posture with — this lane is the unit's first artifact. Reviewer is 'queued' per A11/A12; senior review pending, never self-accepted. Checks run this session: shasum -a 256 (match), grep-level header/forbidden-form/directive/scope checks; the check route was NOT run (lane law: no builds/parsers/compilers; controller verifies).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #11: - Reference-input settings NFT gate and uniqueness (find_referenced_datum, checks.ak:193-210) weakened to first-at-hash probes — a forged settings UTxO at the own hash authenticates (fail-open, the CU-044 class)
+- pascard #9: - All input/output/reference-input scans inexpressible: auth_by_nft (nft_based_auth.ak:7-31), find_out_datum_and_value/find_referenced_datum (core/checks.ak:144/193), list.at by redeemer-carried index (oracle.ak:373), count_dismissed_reward_accounts, does_not_produce_own_nft_outputs (PAS-15(6)/(8), PAS-12)
+- adabasic #7: - Reference-input reads (core settings :267-268/:359-360, rate-NFT fee conversion, ScaleToken core read) inexpressible (ABA-08/ABA-20).
+- karda #3: - Every arm's core checks need unsanctioned TxInfo views (outputs/reference-inputs/inputs traversal, value conservation, pair-map arithmetic, midpoint time) — KRD-15(5)/(6); none enforced.
+- cardalog #6: - Reference-input datum reads (find_referenced_datum for core settings, oracle.ak:115-120,154-159,267-268,507-508) unexpressible
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

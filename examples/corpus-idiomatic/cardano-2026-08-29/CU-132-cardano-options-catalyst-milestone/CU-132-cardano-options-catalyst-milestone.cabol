@@ -5,7 +5,7 @@
       * source-path: aiken/options/validators/option.ak
       * source-sha256: fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b
       * license: Apache-2.0
-      * purpose: spending+minting
+      * purpose: spending/minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-28
       * lane: w4-cu-0132-cabol

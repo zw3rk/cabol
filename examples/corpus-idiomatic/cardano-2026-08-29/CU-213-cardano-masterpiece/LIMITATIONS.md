@@ -62,7 +62,7 @@ Lane uncertainties for the reviewer: Three judgment calls for the reviewer: (1) 
 ## karda
 
 - MINTING endpoint init (masterpiece.pebble:103-161) has no render: no minting combinator exists on the locked surface (KRD-15(2)); its exact-mint (:113-117), nursery/root output (:119-158), and genesis-CID (:146-152) checks additionally need unsanctioned mint/value/output/byte views — no minting entry registered (CU-084/CU-201 posture).
-- LeafNode.edit (:264-336) dropped: stewardship-holder signature checks need reference-input traversal (:301-305), pixel-gap enforcement needs std.bytes.slice byte equality (:328-334), CID integrity needs cidV1Raw (:289) — all unsanctioned; no render under the one-file interlock.
+- LeafNode.edit (:264-336) dropped: stewardship-holder signature checks need reference-input traversal (:301-305), pixel-gap enforcement needs std.bytes.slice byte equality (:328-334), CID integrity needs cidV1Raw (:289) — all unsanctioned; no render under the one-file interlock. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-30 proposal); the slice byte-equality fragment landed; the reference-input traversal and cidV1Raw crypto still block the leg. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Nursery.hatch (:345-391) dropped: marker-count and continuing-nursery checks need value/inline-datum output views (:356-386); the 12096-byte all-white chunk has no literal spelling (:69-72, KRD-15(1)).
 - Subject choice: RootNft.commit rendered as the artifact's spending policy (the CIP-68 anchor); edit/hatch/init are disclosed dropped paths — sibling languages should reconcile the subject (KRD-18 discipline).
 - Transposition: the source pins version==1 on the genesis (:154) and CONTINUING (:244) root datum; the artifact asserts it on the SPENT datum (implied by the source's chain of custody) — recorded deviation.
@@ -99,3 +99,62 @@ Lane uncertainties for the reviewer: Route check NOT run: the ask forbids runnin
 
 Lane uncertainties for the reviewer: Redeemer/datum numbering is pinned by the repo's own offchain ABI module (offchain/contracts.ts:176-229) and its website duplicates (website/app/lib/chain.ts:177-195, masterpieceRoot.ts:112-128), not by a pebble-compiler spec; all copies agree. The file-top comment (1024x1024, 128 leaves, 8KB chunks) contradicts the code constants (N_LEAFS=84, LINE_LENGTH=1008, CHUNK_SIZE=12096, source lines 43-46); I followed the constants, corroborated by MAINNET.md:18 and offchain/contracts.ts CHUNK_SIZE. License: no LICENSE file, package.json or README license line exists in the pinned tree — 'unknown' as the ask gave. No check/compile route was run by this lane (the ask forbids running parsers/compilers; the controller verifies), so accepted-pending-route status per A6 rests on the style guide's HARNESS.md baseline 2026-09-22 record, not a re-execution.
 
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #2: - State-token custody (source 186/191-193/274/278-282/356/365-368/373/383) IS enforced: sum-input-value-at-script / sum-output-value-at-script (registered at the campaign base commit; current tree src/cps/transform.ml 3617/3625; the CU-007/CU-131 idiom) fold the (policy, name) amount across all inputs/outputs at the script address — == 1 for the spent root (186) and leaf (274) markers and their continuing outputs (191-193, 278-282), == remaining for the nursery input (356), and == remaining on hatch outputs (373's ==1 + 383's ==remaining-1 restated only as the conservation sum 1 + (remaining-1), not per output). Remaining custody gap: the reference-input value probe (218) is genuinely absent from the registry, so the leaves commit REFERENCES are not custody-checked.
+- cabol #3: - commit's leaf-sync legs (source 204-235): redeemer-carried ref indices vs compile-time-literal probe indices, the missing reference-input value probe (218), and the strict-ascending position discipline are not restated; the redeemer payload is bound but feeds no probe (CU-024 convention).
+- cabol #4: - edit's stewardship legs (source 294-307): rectName canonical-decimal asset-name formatting (rect.pebble 51-90, CBL-25 encoder family), the reference-input NFT lookup, and the holder-signer requirement (305) are not restated; compensated by disclosed strengthening — isValidRect bounds and the sorted/disjoint cursor rule (327).
+- pascard #7: - commit's leaf sync (reference-input reads, ascending leaf-index cursor, strict-ascending/no-duplicate rule, per-position CID replacement, metadata carry-over equality) is inexpressible: no reference-input, list, or loop forms; the entry is permissionless so no signer evidence exists to render.
+- pascard #8: - edit's stewardship guard (each named rect's Stewardship NFT under parameter stewardshipContractHash in a reference input whose pub-key holder signed; script-held stewardship cannot edit) is inexpressible: no ref-input/credential/signer-membership forms; the parameter is unconsumed, nothing fabricated.
+- adabasic #5: - All context reads the policy needs — tx inputs/outputs/refInputs, mint value, output datums, resolved addresses/values, requiredSigners — are unexposed (ABA-08: only Ctx.Signers/Ctx.ValidityStart); the edit signer check derives the key from a reference-input address credential, also unexposed.
+- karda #2: - LeafNode.edit (:264-336) dropped: stewardship-holder signature checks need reference-input traversal (:301-305), pixel-gap enforcement needs std.bytes.slice byte equality (:328-334), CID integrity needs cidV1Raw (:289) — all unsanctioned; no render under the one-file interlock.
+- cardalog #9: - Stewardship chain: rectName asset-name formatting, reference-input token lookup, address PubKey decode, requiredSigners membership (source lines 294-307) — no ref-input/credential/signer-set relations; tx_signer/2 has no ground key call site.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

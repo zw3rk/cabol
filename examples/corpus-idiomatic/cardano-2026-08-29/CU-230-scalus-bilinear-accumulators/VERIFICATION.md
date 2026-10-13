@@ -8,38 +8,38 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: error: [CABOL-SYNTAX-ERROR] examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.cabol:217:36
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.cabol | Contract: CU-230-SCALUS-BILINEAR-ACCUMULATORS | Author: W5-CU-230-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (re-gated post w5-r1-revise 2026-09-30)
-- diagnostic: name: ScalusBilinearAccumulators
+- diagnostic: name: ScalusBilinearAccumulators | params: [Context] | body: [accept]
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.abas:31:1: [ABAS-E2101] TARGET requires a dott
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyG1Accumulator | target: PlutusV3 | validators: 1 | validator 1: VerifyAccumulator (purpose: SPENDING, body items: 1)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: karda vector: empty
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.clog:186:47-
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: verify_accumulator/1 | clauses: 0
 
 ## R1 C1 provenance
 
@@ -56,3 +56,19 @@
   named-reason adjudication of the unit's in/out mesh edges). No artifact,
   test, ledger, or register byte was touched by this lane.
   
+
+## R4CL provenance
+
+- 2026-10-13 (lane R4CL, census-class wave): karda LIMITATIONS "No
+  fold/recursion/list traversal…" bullet sharpened — the list-length slice of
+  traversal landed as the `count[...]` operator (list-traversal class; the
+  byte-list length walk over T_list datum fields and tx views, value-tested in
+  test/karda/test_karda_count_route.ml); the bullet now names the landed slice
+  and keeps the row's unsanctioned shapes (positional indexing, element-wise
+  folds, cons construction, recursion). Zero artifact bytes (the karda row
+  keeps its comment-only no-export posture); LIMITATIONS.md and this
+  provenance line are the only changes in this unit.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

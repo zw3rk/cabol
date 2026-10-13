@@ -8,31 +8,31 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: error: [CABOL-SYNTAX-ERROR] examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.cabol:193:36
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.cabol | Contract: CU-214-REWARD-VOTES | Author: WAVE-CU-214-REWARD-GOVERNANCE-VOTES-CABOL
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard, snapshot copy)
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: RewardGovernanceVotes
+- diagnostic: name: RewardGovernanceVotes | params: [Context] | body: [case]
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.abas:85:1: [ABAS-E2101] TARGET requires a dotted target name
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyRewardVotes | target: PlutusV3 | validators: 1 | validator 1: RewardVotes (purpose: SPENDING, body items: 2)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda, snapshot copy)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.karda
 
 ## cardalog
 
@@ -50,3 +50,24 @@
 ## R4-P2 R4P2C provenance
 
 - 2026-10-13 (lane R4P2C, R2 fix round): cabol LIMITATIONS bullet derived at the R2 fix round (the round-1 SS1 mesh missed this gated (a)-home bullet; review finding 2) — the "govActionId parameter is undeclared…" bullet now carries the appended R4-P2 terminal note: WS-EXPIRY/WS-OWNER-PKH named as the served external-configuration component (deployment deadline + the reward owner's payment key hash, live consumers at .cabol:267/:277; CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar, SUB-PARAM-1), govActionId named as the dead-consumer residual (undeclared; its only consumer is the gapped vote lookup — the recorded gaps, not the parameter channel). Zero artifact bytes (accepted row, goal §0.7); LIMITATIONS.md and this provenance line are the only changes in this unit.
+
+## R4CL provenance
+
+- 2026-10-13 (lane R4CL, census-class wave): cabol LIMITATIONS "Exactly-one-total-output…" bullet sharpened — the bullet's named missing probe (a total output-count) LANDED as the `count-tx-inputs` / `count-tx-outputs` CALL probes (list-traversal class; the list-length walk proper over txInfo.inputs/outputs, value-tested in test/test_call_cps.ml `test_r4cl_*`); the bullet now names the landed form and the row's remaining inexpressible forms (own-input-by-TxOutRef scan, Address construction from a bare pkh). Zero artifact bytes (accepted row, byte-frozen, goal §0.7); the artifact's fail-closed leg is unchanged. LIMITATIONS.md and this provenance line are the only changes in this unit.
+
+## R4 R4MO provenance
+
+Lane R4MO (map operations census class, 2026-10-13) appended a
+`## R4-MO map-operations posture` section to this unit's LIMITATIONS.md
+(no artifact bytes changed — accepted rows stay byte-frozen): the
+per-bullet sharpening of the map-operations class posture against the
+landed cabol keyed datum-map probes (`map-value-of-key`,
+`map-contains-key`, `map-entry-count`, `data-as-integer`,
+`data-as-bytestring`, src/cps/transform.ml) and the standing residuals
+named per bullet (loop-bound map iteration; votes view). Value-level
+evidence: the R4-MO block in test/test_call_cps.ml (13 tests, concrete V3
+fixtures through the reference evaluator).
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

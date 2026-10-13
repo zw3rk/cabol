@@ -5,10 +5,10 @@
 % source-path: lib/aiken-design-patterns/parameter-validation.ak
 % source-sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b
 % license: MIT
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: w1-cu-0086-cardalog
+% lane: w1-cu-086-cardalog
 % reviewer: queued
 %
 % Parameter validation (source parameter-validation.ak): a design-pattern

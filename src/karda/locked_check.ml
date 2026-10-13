@@ -261,6 +261,62 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 "the mint view's token name is even-length hex up to 32 \
                  bytes, possibly empty (KRD-20's value-view identity law); \
                  `%s` is not" tn)))
+  | EMintCountAt (slot, span) -> (
+      (* The per-policy mint census (R4MV): a transaction read like the
+         mint view, so the same in-scope and availability laws, then the
+         FAM-2 identity law on the policy slot. *)
+      let tx_in_scope =
+        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+      in
+      if not tx_in_scope then
+        refuse code_ctx_path span
+          "the mint census reads the transaction, but this policy takes no \
+           context (an R1 validator policy takes no parameters)";
+      let census_declared =
+        List.exists
+          (fun (v : Locked_lib.view_decl) ->
+            Locked_prim.view_prim_of_name v.Locked_lib.vprim
+            = Some Locked_prim.V_mint_count_at)
+          scope.lib.Locked_lib.lviews
+      in
+      if not census_declared then
+        refuse code_lib span
+          "the PlutusV3 library declares no mint census: the \
+           tx[`mint;`count_at(`script)] census is unavailable";
+      (* Identity from context ONLY (FAM-2), exactly the mint view's law. *)
+      match slot with
+      | SlotScript _ -> (LMintCountAt, TInt)
+      | SlotSym (spelling, sspan) | SlotBytes (spelling, sspan) ->
+          refuse code_tx_view sspan
+            (Printf.sprintf
+               "the mint census's policy slot is the symbolic `script — \
+                the census reads under the transaction context's own \
+                policy id (FAM-2: identity from context only); KRD-12 \
+                leaves identity literals unspelled on the locked surface, \
+                and `%s` in the policy slot would fabricate one" spelling))
+  | EMintCount span ->
+      (* The whole-mint census (R4MV): a transaction read like the mint
+         view, so the same in-scope and availability laws; it reads the
+         whole mint map and takes no policy slot. *)
+      let tx_in_scope =
+        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+      in
+      if not tx_in_scope then
+        refuse code_ctx_path span
+          "the mint census reads the transaction, but this policy takes no \
+           context (an R1 validator policy takes no parameters)";
+      let census_declared =
+        List.exists
+          (fun (v : Locked_lib.view_decl) ->
+            Locked_prim.view_prim_of_name v.Locked_lib.vprim
+            = Some Locked_prim.V_mint_count)
+          scope.lib.Locked_lib.lviews
+      in
+      if not census_declared then
+        refuse code_lib span
+          "the PlutusV3 library declares no mint census: the \
+           tx[`mint;`count] census is unavailable";
+      (LMintCount, TInt)
   | EIn (left, right, span) ->
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
       (match rty with
@@ -410,6 +466,72 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 this operand is %s (KRD-08)"
                (if rop = RSum then "+/" else "&/")
                (ty_name oty)))
+  | EByteView (key, args, span) ->
+      (* The byte views (R4BS re-base): computations over byte values.
+         Operands split by key — byte-shaped operands type as bytes (a
+         declared bytes-shaped datum field, a quoted-string byte operand,
+         or another byte view's byte result; an unchecked field stays
+         admissible and decodes fail-closed at the use, the same
+         decode-at-the-use law as the integer reads); Integer-shaped
+         arguments (the `at` index, the `slice` from/to) type as Integer
+         or unchecked — a PosixTime is a UNIT, not a width (KRD-09), and
+         refuses.  The byte-shaped results carry TBytes (bytewise
+         equality and nesting), the integer-shaped ones TInt. *)
+      let byte_args =
+        match key with
+        | "len" | "int" | "at" | "slice" -> [ 0 ]
+        | "concat" -> [ 0; 1 ]
+        | _ -> []
+      in
+      let int_args =
+        match key with "at" -> [ 1 ] | "slice" -> [ 1; 2 ] | _ -> []
+      in
+      let checked =
+        List.map
+          (fun a ->
+            check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
+              ~stack ~prefix ~statetbl a)
+          args
+      in
+      let tyname = function
+        | TUnknown -> "an unchecked value"
+        | other -> ty_name other in
+      List.iteri
+        (fun i (_, aty) ->
+          if List.mem i byte_args && aty <> TBytes && aty <> TUnknown then
+            refuse code_byte_view span
+              (Printf.sprintf
+                 "the byte views consume byte values — a declared \
+                  bytes-shaped datum field (bytes / pub_key_hash / \
+                  script_hash), a quoted-string byte operand, or another \
+                  byte view's byte result; argument %d of bytes[`%s(…)] is %s \
+                  (the byte domain is not an integer width, KRD-09)"
+                 (i + 1) key (tyname aty))
+          else if List.mem i int_args && aty <> TInt && aty <> TUnknown then
+            refuse code_byte_view span
+              (Printf.sprintf
+                 "a byte view's index/length argument is an Integer width; \
+                  argument %d of bytes[`%s(…)] is %s (a byte index is a \
+                  width, not a unit — PosixTime and Boolean refuse, KRD-09)"
+                 (i + 1) key (tyname aty))
+          else ())
+        checked;
+      (match (key, checked) with
+      | "len", [ (xe, _) ] -> (LByteLen xe, TInt)
+      | "int", [ (xe, _) ] -> (LByteInt xe, TInt)
+      | "at", [ (xe, _) ; (ie, _) ] -> (LByteAt (xe, ie), TInt)
+      | "concat", [ (xe, _) ; (ye, _) ] -> (LByteConcat (xe, ye), TBytes)
+      | "slice", [ (xe, _) ; (fe, _) ; (te, _) ] ->
+          (LByteSlice (xe, fe, te), TBytes)
+      | _ ->
+          (* unreachable: the parser fixes each view's arity *)
+          refuse code_byte_view span
+            (Printf.sprintf
+               "bytes[`%s(…)] takes %d argument(s)" key
+               (match key with
+                | "len" | "int" -> 1
+                | "at" | "concat" -> 2
+                | _ -> 3)))
   | ECall (name, args, span) ->
       (* M2: a value binding shadows every lambda of the same name. *)
       if List.exists (fun (n, _, _) -> n = name) env then

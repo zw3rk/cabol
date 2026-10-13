@@ -668,6 +668,91 @@ let test_residual_minting_purpose_gates_v3_context _ =
 
 (* ------------------------------------------------------------------ *)
 
+(* ------------------------------------------------------------------ *)
+(* R4MV: mint_policy_asset_count — the per-policy mint census. The In   *)
+(* currency_symbol key selects the policy; the Out integer is that      *)
+(* policy's distinct token-name count (burn entries count; a policy     *)
+(* absent from the mint map has no row — the join fails closed).        *)
+
+let mint_policy_asset_count_decl =
+  "pred mint_policy_asset_count(currency_symbol::in, integer::out) is semidet."
+
+let test_r4mv_per_policy_census_binds_counts _ =
+  let analysis =
+    analyze
+      ~mint:
+        [ (own_hex, "beef", Z.of_int 2);
+          (own_hex, "cafe", Z.of_int (-3));
+          (other_hex, "beef", Z.of_int 9);
+        ]
+      (module_source
+         [ mint_policy_asset_count_decl;
+           "pred census(integer::out) is semidet.";
+           "census(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal
+    ~msg:"per-policy census counts the queried policy's names"
+    [ [ F.Integer (Z.of_int 2) ] ]
+    (rows_of result "census")
+
+let test_r4mv_per_policy_census_absent_policy_fails _ =
+  (* The queried policy carries no mint entries: no row — the census
+     clause fails closed, never a default 0 row. *)
+  let analysis =
+    analyze
+      ~mint:[ (other_hex, "beef", Z.of_int 9) ]
+      (module_source
+         [ mint_policy_asset_count_decl;
+           "pred census(integer::out) is semidet.";
+           "census(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal
+    ~msg:"absent policy has no census row"
+    []
+    (rows_of result "census")
+
+let test_r4mv_per_policy_census_counts_burn_entries _ =
+  let analysis =
+    analyze
+      ~mint:
+        [ (own_hex, "dead", Z.of_int (-1));
+          (own_hex, "cafe", Z.of_int 1);
+        ]
+      (module_source
+         [ mint_policy_asset_count_decl;
+           "pred census(integer::out) is semidet.";
+           "census(N) :- mint_policy_asset_count(\"" ^ own_hex ^ "\", N)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal
+    ~msg:"burn entries count toward the census"
+    [ [ F.Integer (Z.of_int 2) ] ]
+    (rows_of result "census")
+
+let test_r4mv_per_policy_census_keys_by_literal _ =
+  (* The ground quoted literal keys the census exactly like the keyed
+     mint view (the uppercase twin is the same policy, bytewise). *)
+  let analysis =
+    analyze
+      ~mint:
+        [ (own_hex, "beef", Z.of_int 2);
+          (own_upper_hex, "BEEF", Z.of_int 4);
+          (other_hex, "cafe", Z.of_int 7);
+        ]
+      (module_source
+         [ mint_policy_asset_count_decl;
+           "pred census(integer::out) is semidet.";
+           "census(N) :- mint_policy_asset_count(\"" ^ own_upper_hex
+           ^ "\", N)." ])
+  in
+  let result = execute analysis in
+  assert_rows_equal
+    ~msg:"literal key counts the bytewise-decoded policy's names"
+    [ [ F.Integer (Z.of_int 2) ] ]
+    (rows_of result "census")
+
 let suite =
   "minting purpose boundary (ML)" >::: [
        "check-positive minimal modules" >:: test_check_positive_minimal_modules;
@@ -708,6 +793,14 @@ let suite =
        "unground mint key is located" >:: test_unground_mint_key_is_located;
        "residual purpose(minting) gates concrete V3 contexts" >::
        test_residual_minting_purpose_gates_v3_context;
+       "R4MV per-policy mint census binds counts" >::
+       test_r4mv_per_policy_census_binds_counts;
+       "R4MV per-policy census absent policy fails closed" >::
+       test_r4mv_per_policy_census_absent_policy_fails;
+       "R4MV per-policy census counts burn entries" >::
+       test_r4mv_per_policy_census_counts_burn_entries;
+       "R4MV per-policy census keys by literal bytewise" >::
+       test_r4mv_per_policy_census_keys_by_literal;
      ]
 
 let () = run_test_tt_main suite

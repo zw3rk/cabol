@@ -5,7 +5,7 @@
       * source-path: src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
       * source-sha256: 99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e
       * license: unknown
-      * purpose: spending+rewarding
+      * purpose: spending/rewarding
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-30
       * lane: w7-cu-0160-cabol

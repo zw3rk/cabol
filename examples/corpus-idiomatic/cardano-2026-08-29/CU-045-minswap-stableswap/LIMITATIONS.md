@@ -108,3 +108,55 @@ Lane uncertainties for the reviewer: License provenance: CU-045 is a W7 user-rul
 - License recorded exactly as the work order pins (GPL-3.0-only, W7 user-ruling promotion); pinned-tree sibling license facts conflict (LICENSE.md GPL-3 vs aiken.toml:3 Apache-2.0), recorded as found.
 
 Lane uncertainties for the reviewer: License: W7 user-ruling promotion — the ask pins GPL-3.0-only and it is recorded verbatim; the pinned tree's own facts conflict (LICENSE.md = GPL-3 'Version 3, 29 June 2007'; aiken.toml:3 = 'Apache-2.0'; .corpus-provenance.json license_files = [LICENSE.md]) — recorded as found, not reconciled by me. Purpose: header records the pinned file's own purpose (spending, pool_validator.ak:27); the repo's lp_minting_policy.ak carries minting but is outside source-path. Posture: whole-policy CLG-17(b) reject-all — net acceptance strictly STRONGER than the source (empty acceptance set); not deployable in the source's place. No CLG-16 time pin taken (deadline legs fully gapped). Locked-form accepted-pending-route (A6); per the work order no build/parser/compiler was run — the controller verifies the route. Reviewer left 'queued'; never self-accepted.
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cardalog #2: - Gap: transaction.find_input reference input lookup (pool_validator.ak:28) — no positional/reference input relation on the locked surface.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

@@ -9,30 +9,30 @@
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.abas:58:1: [ABAS-E2101] TARGET requires a dotted target name
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyHeliosVesting | target: PlutusV3 | validators: 1 | validator 1: Vesting (purpose: SPENDING, body items: 2)
 
 ## cabol
 
 - command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.cabol:74:36: examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.cabol:74:36: Syntax error |   74 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0. |      |                                    ^ | Error: Unknown keyword '0' | Did you mean 'IF'? |   74 |        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.cabol | Contract: CU-204-VESTING | Author: W1-CU-0204-CABOL
 
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.clog:67:26-67:26: invalid character '['
+- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.clog:114:10-114:10: invalid character `<`: expected the `<=` comparison operator
 
 ## karda
 
 - command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda syntax line 1, column 1-line 1, column 1: unexpected character
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.karda
 
 ## pascard
 
@@ -40,3 +40,11 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: Vesting | params: [Context] | body: [case]
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-204-vesting.abas: lane `w1-cu-0204-adabasic` -> `w1-cu-204-adabasic`; CU-204-vesting.cabol: lane `w1-cu-0204-cabol` -> `w1-cu-204-cabol`; CU-204-vesting.clog: lane `w1-cu-0204-cardalog` -> `w1-cu-204-cardalog`; CU-204-vesting.karda: lane `w1-cu-0204-karda` -> `w1-cu-204-karda`; CU-204-vesting.pascard: lane `w1-cu-0204-pascard` -> `w1-cu-204-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

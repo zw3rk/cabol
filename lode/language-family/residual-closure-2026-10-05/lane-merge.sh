@@ -53,11 +53,16 @@ case "$slug" in
   res-all) lang=all ;;
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
 esac
-dossier="lode/critical-review/residual-closure-${stage}/${slug}/REVIEW-R2.md"
-# fall back to the round-1 dossier when no round-2 ran (single-round lanes)
-if ! git cat-file -e "${branch}:${dossier}" 2>/dev/null; then
-  dossier="lode/critical-review/residual-closure-${stage}/${slug}/REVIEW.md"
-fi
+# The operative dossier is the one of the latest review round on the lane
+# branch: REVIEW-R<n>.md with the highest n, else the round-1 REVIEW.md.
+dossier="lode/critical-review/residual-closure-${stage}/${slug}/REVIEW.md"
+for round in 6 5 4 3 2; do
+  candidate="lode/critical-review/residual-closure-${stage}/${slug}/REVIEW-R${round}.md"
+  if git cat-file -e "${branch}:${candidate}" 2>/dev/null; then
+    dossier="$candidate"
+    break
+  fi
+done
 
 echo "== lane-merge $slug (lang=$lang, branch=$branch, stage=$stage) =="
 
@@ -128,11 +133,32 @@ retry_locked() {
   echo "GATE-FAIL: build-dir lock contention persisted through 12 retries" >&2
   return 1
 }
+# Like retry_locked, but the FULL output of the command goes to the log file
+# "$1". (retry_locked prints only the tail; until 2026-10-13 the test step
+# redirected that tail into the log, so the signature scan below saw at most
+# the last 20 lines of the test run and reported "0 failing signatures" for
+# almost every run.)
+retry_locked_log() {
+  local log="$1" tries=0; shift
+  while [ "$tries" -lt 12 ]; do
+    if "$@" > "$log" 2>&1; then
+      return 0
+    fi
+    if grep -q "locked the build directory" "$log"; then
+      tries=$((tries + 1)); echo "(build dir locked by a parallel session; retry $tries/12 in 60s)" >&2
+      sleep 60
+    else
+      return 1
+    fi
+  done
+  echo "GATE-FAIL: build-dir lock contention persisted through 12 retries" >&2
+  return 1
+}
 retry_locked env DUNE_CACHE="${DUNE_CACHE:-enabled}" direnv exec . dune build -j 1
 # Full-suite gate: the repo carries a recorded pre-existing failure set at
 # the campaign base (base-test-failures.txt); the gate demands NO NEW
 # failing signature (suite:case) versus that record.
-if retry_locked env DUNE_CACHE="${DUNE_CACHE:-enabled}" direnv exec . dune test -j 1 > "/tmp/merge-test-${slug}.log" 2>&1; then
+if retry_locked_log "/tmp/merge-test-${slug}.log" env DUNE_CACHE="${DUNE_CACHE:-enabled}" direnv exec . dune test -j 1; then
   echo "dune test: green"
 else
   python3 - "$root" "/tmp/merge-test-${slug}.log" <<'PY'

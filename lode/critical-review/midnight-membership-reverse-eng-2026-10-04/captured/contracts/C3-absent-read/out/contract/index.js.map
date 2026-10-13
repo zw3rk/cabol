@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "../../../../../../",
+  "sources": ["SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/src/c3_absent_read.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAMA;;;;;;;;;;MAGA,AAAA,IAEC;;;;;cAFmB,GAAY;;;;;;;;;;;;;;;;;;yCAAZ,GAAY;;;;;;;iEAAZ,GAAY;;;OAE/B;MAED,AAAA,WAEC;;;;;cAF0B,GAAY;;;;;;;;;;;;;;;;;;yCAAZ,GAAY;;;;;;;wEAAZ,GAAY;;;OAEtC;;;;;;;;;;GARA;EADD;;;;;;;;;;;;;;;;;;;;;;;;;;;IAFA;;;;;;;;;;yEAA0C;;;;;;;GAGzC;EAED,AAAA,OAEC,4BAFmB,GAAY;UAC9B,KAAC;IAAD;;;;;;;;;;2HAAkB,GAAC;;;2HAAnB,KAAC;;;wEAAA;;GACF;EAED,AAAA,cAEC,4BAF0B,GAAY;mCAC9B;;;;;;;;;;;;;;8HAAkB,GAAC;;;wGAAlB;GACT;;;;;;;;;;;;;;;;IAXD;;;;;uCAAA;;;;;;;;;;;;;;;;4GAA0C;;;;;;uCAA1C;;;;;;;;;;;;4GAA0C;;;;;;;;;;;;;;uCAA1C;;;;;;;;;;;;;;;4GAA0C;;;;;;;;;;;;;;uCAA1C;;;;;;;;;;;;;;;;;4GAA0C;;;;;;;;;KAAA;;;;;;;;;;"
+}

@@ -351,12 +351,13 @@ let check_lib_names ~(typenames : string list)
                 lambda's parameters and bindings, the primitive table, \
                 sibling lambdas and library types" n)
     | EKey (s, _, _) | EIndex (s, _, _) -> names_of s
-    | EMintAsset _ -> ()
+    | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
     | EAdd (l, r, _) ->
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e
+    | EByteView (_, args, _) -> List.iter names_of args
     | ECall (callee, args, span) ->
         if not (List.mem callee !env || List.mem callee siblings
                 || Locked_prim.is_expression_prim callee)

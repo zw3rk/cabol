@@ -119,6 +119,14 @@ and parse_postfix p =
         loop (EKey (e, key, tok_span t))
     | Some ({ tok = TLbrack; line; col; _ } as open_t) -> (
         ignore (ptake p);
+        match e with
+        | EName ("bytes", _) ->
+            (* The byte views (R4BS re-base): the `bytes` domain is
+               reserved at the parser — bytes[`key(args)] parses here and
+               the checker types it; any other shape in the domain refuses
+               located. *)
+            loop (parse_byte_view p ~open_t ~line ~col)
+        | _ -> (
         match ppeek p with
         | Some (TSym k1) ->
             let t1 = Option.get (pcurrent p) in
@@ -182,6 +190,55 @@ and parse_postfix p =
                        span_of ~line ~start_col:col ~end_col:close.end_col
                      in
                      loop (EMintAsset (slot, tn, sp)))
+                 | Some (TSym "count_at") when k1 = "mint" -> (
+                     (* The per-policy mint census (R4MV):
+                        tx[`mint;`count_at(`script)] — the distinct token
+                        names minted under the policy slot ([`script] = the
+                        context-derived own policy id).  The policy slot
+                        parses generically so the checker refuses
+                        non-`script` slots with the FAM-2/KRD-12 wording. *)
+                     ignore (ptake p);
+                     ignore
+                       (pexpect p TLParen
+                          "`(` (the mint census spells tx[`mint;`count_at(`script)])");
+                     let slot =
+                       match pcurrent p with
+                       | Some { tok = TSym "script"; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotScript (span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TSym name; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotSym (name, span_of ~line ~start_col:col ~end_col)
+                       | Some { tok = TStr text; line; col; end_col; _ } ->
+                           ignore (ptake p);
+                           SlotBytes (text, span_of ~line ~start_col:col ~end_col)
+                       | Some u ->
+                           pfail (tok_span u)
+                             "the mint census's policy slot is the symbolic `script, as in tx[`mint;`count_at(`script)]"
+                       | None ->
+                           pfail (tok_span open_t)
+                             "the mint census's policy slot is missing"
+                     in
+                     ignore
+                       (pexpect p TRParen
+                          "`)` closing the mint census's arguments");
+                     let close = pexpect p TRbrack "`]` closing the mint census" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     loop (EMintCountAt (slot, sp)))
+                 | Some (TSym "count") when k1 = "mint" ->
+                     (* The whole-mint census (R4MV): tx[`mint;`count] — the
+                        number of distinct (policy, token) assets the whole
+                        mint map carries. *)
+                     let t2 = Option.get (pcurrent p) in
+                     ignore (ptake p);
+                     let close = pexpect p TRbrack "`]` closing the mint census" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     ignore t2;
+                     loop (EMintCount sp)
                  | Some (TSym k2) ->
                      ignore (ptake p);
                      (* Further `;`symbol keys extend the depth path (M1: the
@@ -270,7 +327,7 @@ and parse_postfix p =
                    "expected a backtick symbol after `[`")
         | None ->
             pfail (point_span ~line:open_t.line ~col:open_t.col)
-              "expected `[`")
+              "expected `[`"))
     | Some { tok = TIdent _ | TInt _ | TStr _ | TBool _ | TLParen; _ } -> (
         (* M2 prefix application: `f x` applies the name to one argument.
            Anything else followed by an atom keeps its existing error
@@ -309,6 +366,74 @@ and parse_atom p =
        | None -> pfail (point_span ~line:1 ~col:1) "expected `)`")
   | Some t -> pfail (tok_span t) "expected an expression"
   | None -> pfail (point_span ~line:1 ~col:1) "expected an expression"
+
+(** The byte views (R4BS re-base): bytes[`key(args)] with the fixed
+    arities — [len(x)], [int(x)], [at(x;i)], [concat(x;y)],
+    [slice(x;from;to)].  Arguments parse at expression level; the checker
+    types the byte operands against the byte domain and the index/length
+    arguments against Integer (KRD-09).  Every other shape in the domain
+    refuses located. *)
+and parse_byte_view p ~open_t ~line ~col =
+  let expected_arity key =
+    match key with
+    | "len" | "int" -> Some 1
+    | "at" | "concat" -> Some 2
+    | "slice" -> Some 3
+    | _ -> None
+  in
+  match pcurrent p with
+  | Some ({ tok = TSym key; _ } as key_t) -> (
+      ignore (ptake p);
+      match expected_arity key with
+      | None ->
+          pfail (tok_span key_t)
+            (Printf.sprintf
+               "unknown byte view bytes[`%s…]: the byte domain spells \
+                bytes[`len(x)], bytes[`at(x;i)], bytes[`slice(x;from;to)], \
+                bytes[`concat(x;y)], and bytes[`int(x)]"
+               key)
+      | Some arity ->
+          ignore
+            (pexpect p TLParen "`(` (byte views spell bytes[`key(arg; …)])");
+          let rec args_loop need acc =
+            if need = 0 then List.rev acc
+            else
+              let arg = parse_expr p in
+              if need = 1 then
+                match ppeek p with
+                | Some TRParen ->
+                    ignore (ptake p);
+                    List.rev (arg :: acc)
+                | Some _ ->
+                    pfail (tok_span (Option.get (pcurrent p)))
+                      (Printf.sprintf "expected `)` closing bytes[`%s(" key)
+                | None -> pfail (tok_span open_t) "expected `)`"
+              else
+                match ppeek p with
+                | Some TSemi ->
+                    ignore (ptake p);
+                    args_loop (need - 1) (arg :: acc)
+                | Some _ ->
+                    pfail (tok_span (Option.get (pcurrent p)))
+                      (Printf.sprintf
+                         "expected `;` between the bytes[`%s(…)] arguments"
+                         key)
+                | None ->
+                    pfail (tok_span open_t)
+                      (Printf.sprintf
+                         "expected %d more argument(s) in bytes[`%s(…)]"
+                         (need - 1) key)
+          in
+          let args = args_loop arity [] in
+          let close = pexpect p TRbrack "`]` closing the byte view" in
+          EByteView
+            (key, args, span_of ~line ~start_col:col ~end_col:close.end_col))
+  | Some t ->
+      pfail (tok_span t)
+        "the byte views spell bytes[`key(args)] — expected a backtick view \
+         key (`len / `at / `slice / `concat / `int)"
+  | None ->
+      pfail (tok_span open_t) "expected a backtick byte-view key after `[`"
 and parse_arg p =
   (* M2: a call argument is an expression or a Module.Type reference (a
      static type argument). *)
@@ -407,9 +532,10 @@ let parse_lambda_body (p : parser_state) :
             match value with
             | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
-            | EMintAsset (_, _, sp)
+            | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+            | EByteView (_, _, sp)
             | ECall (_, _, sp) | EProj (_, _, sp) -> sp
             | ETypeRef ((_, sp), _) -> sp
           in
@@ -436,9 +562,10 @@ let parse_lambda_body (p : parser_state) :
           match value with
           | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
-          | EMintAsset (_, _, sp)
+          | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+          | EByteView (_, _, sp)
           | ECall (_, _, sp) | EProj (_, _, sp) -> sp
           | ETypeRef ((_, sp), _) -> sp
         in

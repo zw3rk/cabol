@@ -5,7 +5,7 @@
 % source-path: src/masterpiece.pebble
 % source-sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c
 % license: unknown
-% purpose: minting+spending
+% purpose: minting/spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-27
 % lane: w3-cu-0213-cardalog

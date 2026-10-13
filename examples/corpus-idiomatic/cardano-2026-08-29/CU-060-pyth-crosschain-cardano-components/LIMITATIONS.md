@@ -52,7 +52,7 @@ Lane uncertainties for the reviewer: Parser intentionally NOT run (ask forbids i
 
 - No entry registered: source endpoints are certifying (publish) and rewarding (withdraw); no locked combinator exists for either (KRD-15(2)) and none may be fabricated as spending (CU-084/CU-104 disposition).
 - Publish RegisterCredential check, state.find reference-input fetch (strict NFT value check, script credential, inline datum), and Script-credential discrimination kept as contracts — no certificates/reference-input/value/datum views, no expect (KRD-15(4)-(6)).
-- Every-update message parse+verify universal kept as contract — no byte-level parsing or signature primitives on the surface; no weaker surrogate (e.g. non-empty check) fabricated; the units.jsonl-flagged VAA byte-parsing budget is unrendered.
+- Every-update message parse+verify universal kept as contract — no byte-level parsing or signature primitives on the surface; no weaker surrogate (e.g. non-empty check) fabricated; the units.jsonl-flagged VAA byte-parsing budget is unrendered. — R4BS sharpening (2026-10-13, lane R4BS, fix round 1): byte-level slicing and big-endian decode are spellable now over admissible byte operands (bytes[`slice/at/int]; KRD-30 proposal); signature verification has no function (probe: refuses KARD-E2905 unknown function) and the module needs a certifying and a rewarding endpoint while exactly one purpose combinator is allowed per artifact (probe: both in one artifact refuse KARD-E2831; the certifying combinator itself exists, certifyingValidator[BankDatumV1.BankDatum; p] checks and compiles, exit 0), so the leg stays kept as contract. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Primary-OR-any-deprecated disjunction and list.any over Pair records unspellable — no attested scalar | (census over all 119 accepted .karda artifacts: zero code-line hits, re-verified excluding only comment lines), no Pair constrType; only the two arm kernels render.
 - interval.includes bound resolution (open/closed flags, infinities) gapped; kernels take resolved inclusive integers; infinite window bounds unrepresentable.
 - pyth_id (StateId = PolicyId) remains a named contract parameter — no datum module to relocate into on a non-spending path, no placeholder literal (KRD-12, KRD-19(3)).
@@ -96,3 +96,60 @@ Lane uncertainties for the reviewer: Posture reconciliation risk: pilot-era CU-2
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): a TWO-endpoint module (a certifying publish endpoint and a rewarding withdraw endpoint): certifying has no combinator (KRD-15(2) keeps it recorded) and KRD-05/KRD-23 fix exactly one purpose combinator per artifact, so neither endpoint can be stated alone; the withdraw leg's body additionally needs crypto-beyond-sha-ed25519 and ledger views. Unblocks at R3 purposes plus a sanctioned multi-entry form. R4-P2 parameterization finding: the census parameter pyth_id (StateId = PolicyId) is identity-valued — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged) — and the artifact's expressible lambdas take the relocated values as lambda binders, not declared script parameters, so the KRD-29 channel has no consuming entry here.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
+
+## R4RI reference-input census record (2026-10-13, lane R4RI)
+The unit's reference-input-access bullets (the goal SS0.4 class;
+census: 135 class bullets across 26 units this wave — seed patterns
+plus the 13 hand-verified loose-spelling INs, all adjudications in the
+lane report):
+
+- cabol #2: - state.find reference-input scan (pyth_price.ak:23-24; state.ak:17-33) unrenderable: no reference-input probe in the shipped registry (CU-213 recorded it genuinely absent); Pyth datum unreachable.
+- pascard #3: - Reference-input state lookup state.find (:23-24, lib/state.ak:17-33): no reference-input access, collection iteration (PAS-15(6)), or Option plumbing (PAS-15(8)).
+- pascard #8: - No datum record declared: the Pyth state is a reference-input inline datum, unreachable on this surface; PAS-18 has no redeemer constructor order to preserve.
+- adabasic #2: - Reference-input access and value/NFT predicates unexposed (ABA-08/ABA-20): the state.find lookup leg (pyth_price.ak:23-24, state.ak:17-33) cannot be stated.
+- karda #2: - Publish RegisterCredential check, state.find reference-input fetch (strict NFT value check, script credential, inline datum), and Script-credential discrimination kept as contracts — no certificates/reference-input/value/datum views, no expect (KRD-15(4)-(6)).
+- cardalog #2: - No reference-input read, no value/NFT predicate, no non-spent-output datum access: the state.find lookup leg (pyth_price.ak:23-24) is unrenderable.
+
+Per-language terminal state of the class in this unit (ship-or-record,
+WO-R4C-RI; the class = presence/count/fold over the reference-input set):
+
+- cabol — census form LANDED this wave: presence/count
+  `count-tx-reference-inputs` / `count-tx-reference-inputs-at-script`
+  join the existing fold (`sum-reference-input-value-of-asset`), reads
+  (`read-reference-input-datum-field-{int,bytes,data}`) and the
+  token-keyed `SELECT ... REFERENCE-INPUT ... CONTAINING ASSET`
+  selection (CBL-42 proposal; value-level tests in
+  test/test_call_cps.ml). This artifact keeps its recorded posture and
+  its bytes; the reference-input census legs of the bullets above are
+  surface-expressible as of this landing, and every other named
+  co-blocker stands as recorded.
+- karda — census form LANDED this wave: the `reference_inputs`
+  checked-view domain (KRD-30 proposal) —
+  ``tx[`reference_inputs;`count_at(party)]``,
+  ``tx[`reference_inputs;`lovelace_at(party)]``,
+  ``tx[`reference_inputs;`asset_at(party;cs;tn)]``, and the party-less
+  fold ``tx[`reference_inputs;`asset(cs;tn)]`` (read, never spent).
+  Reference-input DATUM reads stay recorded (the datum views are
+  outputs-only; unblocking: the datum-view extension over the
+  reference side). This artifact keeps its recorded posture and its
+  bytes; other named co-blockers stand as recorded.
+- pascard — RECORDED: the missing form is a `Context.Tx.`
+  reference-inputs guard on the PAS-24 value-predicate idiom (e.g.
+  `ReferencesScriptAtLeast(cred, n)`); the teaching fixture hard-codes
+  the reference-input side empty (field 1 of
+  `Sc_fixture.data_txinfo_stub`, src/kernel/sc_fixture.ml) and the
+  shared kernel builder is outside a lane's ACL, so the form cannot be
+  value-verified this wave. Unblocking: the fixture parameter
+  (substrate item) plus the predicate-family extension.
+- adabasic — RECORDED: ABA-08 pins context access to
+  `Ctx.Signers`/`Ctx.ValidityStart`; the missing form is an ABA-25-family
+  REQUIRE predicate over reference inputs (e.g.
+  `REFERENCE_INPUTS_AT_SCRIPT_AT_LEAST(cred, n)`); the same shared
+  Sc_fixture unblocking as pascard applies.
+- cardalog — RECORDED: the missing form is the reference-input relation
+  family on the XR/ML reserved-relation idiom
+  (`tx_reference_input(script_hash::out)` semidet +
+  `reference_input_count(integer::out)` det) with the
+  `?reference_inputs` analyze-fixture threading — a carrier design at
+  the ML/XL relation-lane scale. Unblocking: a future relation-family
+  lane.

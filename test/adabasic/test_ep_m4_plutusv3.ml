@@ -4,7 +4,7 @@
    one primitive table built from it, with the bespoke OCaml checkers
    behind the table. Proved through the public check surface:
 
-   - every declared intrinsic (36) dispatches to its bespoke checker:
+   - every declared intrinsic (37) dispatches to its bespoke checker:
      the () call gives that intrinsic's arity error (or checks, for the
      five nullary legs);
    - every declared intrinsic gates on its declared requirement (R1,
@@ -67,7 +67,7 @@ let expect_code label ~code source =
     error.Syntax.code
 
 (* ------------------------------------------------------------------ *)
-(* The 36 declared intrinsics                                           *)
+(* The 37 declared intrinsics                                           *)
 
 type class_ =
   | Noctx
@@ -90,6 +90,9 @@ let intrinsics =
     ("OUTPUTS_PAY_ASSET_AT_LEAST", Txn, 4);
     ("INPUTS_PAY_ASSET_AT_LEAST", Txn, 3);
     ("MINTS_ASSET_AT_LEAST", Txn, 3);
+    (* Residual-closure 2026-10-05 stage R4 lane R4MV: the exact-quantity
+       spending-side mint read (equality twin of MINTS_ASSET_AT_LEAST). *)
+    ("MINTS_ASSET_EXACTLY", Txn, 3);
     ("OUTPUT_PAID_ANY_ASSET", Txn, 3);
     ("CONTINUATION_DATUM_INT_AT_LEAST", Txn, 5);
     ("CONTINUATION_DATUM_BYTES_EQUAL", Txn, 5);
@@ -121,7 +124,7 @@ let other_token token =
   if String.equal token "SPENDING" then "MINTING" else "SPENDING"
 
 let test_intrinsic_dispatch _ =
-  assert_equal ~msg:"36 declared intrinsics" ~printer:string_of_int 36
+  assert_equal ~msg:"37 declared intrinsics" ~printer:string_of_int 37
     (List.length intrinsics);
   List.iter
     (fun (name, class_, arity) ->
