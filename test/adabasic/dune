@@ -994,10 +994,12 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (modules test_optflag_cli)
  (libraries ounit2 unix)
  (deps ../../src/adabasic/adabasic_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.abas
        ../../test/family/locked_fc01/family_vesting_claim.abas)
  (package cabol)
  (action
   (setenv ADABASIC_OPTFLAG_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv ADABASIC_OPTFLAG_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.abas}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+    (setenv ADABASIC_OPTFLAG_PUBLIC_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))

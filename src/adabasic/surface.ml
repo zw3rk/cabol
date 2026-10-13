@@ -2488,10 +2488,10 @@ let legacy_program_outcome ~line ~message =
       ];
   }
 
-let parse_and_compile (src : string) : Compile.compile_outcome =
+let parse_and_compile_with ?requested_optimization (src : string) : Compile.compile_outcome =
   match Adabasic_canonical_cli.route_source ~filename:"<input>" src with
   | Adabasic_canonical_cli.Canonical ->
-      Adabasic_canonical_cli.compile_source ~filename:"<input>" src
+      Adabasic_canonical_cli.compile_source_with ?requested_optimization ~filename:"<input>" src
   | Adabasic_canonical_cli.Narrowing -> (
       match Residual_sc_surface.try_compile src with
       | Some out -> out
@@ -2559,6 +2559,9 @@ let parse_and_compile (src : string) : Compile.compile_outcome =
     fails (nothing is signed, nothing is paid, time has not advanced). The
     CLI can override the signatories and validity lower bound so a policy
     can be driven to its accept side. *)
+let parse_and_compile __p1 =
+  parse_and_compile_with __p1
+
 type eval_context = {
   eval_signatories : string list;
   eval_validity_lower : int;
@@ -2596,9 +2599,9 @@ let eval_context_data (ctx : eval_context) : Cabol_uplc.Uplc_ast.data =
     accept/reject decision inside the observed walk. Because this shares
     [parse_and_compile] with [compile], eval and compile agree on what is a
     program by construction. *)
-let parse_and_eval ?(context = default_eval_context) (src : string) :
+let parse_and_eval_with ?requested_optimization ?(context = default_eval_context) (src : string) :
     Eval_reference.t =
-  let out = parse_and_compile src in
+  let out = parse_and_compile_with ?requested_optimization src in
   match out.artifacts with
   | None ->
       let diags =
@@ -2616,6 +2619,9 @@ let parse_and_eval ?(context = default_eval_context) (src : string) :
     Binds [redeemer_tag], [deadline_posix_ms], [lovelace_have], [lovelace_need]
     as DIMs, then REQUIREs redeemer_tag = 0 and lovelace_have >= lovelace_need
     (via concrete ints from the fixture). *)
+let parse_and_eval ?context __p1 =
+  parse_and_eval_with ?context __p1
+
 let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : program =
   let params = Cabol_kernel.Sc_fixture.flat_int_params fx in
   let get k =

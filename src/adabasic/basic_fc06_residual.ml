@@ -319,7 +319,7 @@ let backend_config () =
     deterministic_seed = "adabasic-fc06-family";
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
-let compile_plan plan =
+let compile_plan ?requested_optimization plan =
   let* program, fragment = lower plan in
   let* explicit =
     fragment_result plan.selected.Core.span
@@ -331,7 +331,7 @@ let compile_plan plan =
       ~explicit ~filename:plan.filename ~source:plan.source program
   in
   let outcome =
-    Compile.compile_from_cps (backend_config ()) (backend_input plan program locs)
+    Compile.compile_from_cps ?requested_optimization (backend_config ()) (backend_input plan program locs)
   in
   match outcome.artifacts with
   | Some artifacts -> Ok { plan; artifacts }
@@ -344,21 +344,27 @@ let compile_plan plan =
         (if detail = "" then "FC06 backend produced no artifact"
          else "FC06 backend produced no artifact: " ^ detail)
 
-let compile_claim_source ~filename ~source ~buyer ~digest =
+let compile_claim_source_with ~requested_optimization ~filename ~source ~buyer ~digest =
   safe { Syntax.start = { filename; line = 1; column = 0 };
          stop = { filename; line = 1; column = 0 } }
     (fun () ->
       let* contract = Basic_check.check_source ~filename source in
       let* plan = compile_claim_plan ~filename ~source contract buyer digest in
-      compile_plan plan)
+      compile_plan ?requested_optimization plan)
 
-let compile_refund_source ~filename ~source ~seller ~deadline =
+let compile_claim_source ~filename ~source ~buyer ~digest =
+  compile_claim_source_with ~requested_optimization:None ~filename ~source ~buyer ~digest
+
+let compile_refund_source_with ~requested_optimization ~filename ~source ~seller ~deadline =
   safe { Syntax.start = { filename; line = 1; column = 0 };
          stop = { filename; line = 1; column = 0 } }
     (fun () ->
       let* contract = Basic_check.check_source ~filename source in
       let* plan = compile_refund_plan ~filename ~source contract seller deadline in
-      compile_plan plan)
+      compile_plan ?requested_optimization plan)
+
+let compile_refund_source ~filename ~source ~seller ~deadline =
+  compile_refund_source_with ~requested_optimization:None ~filename ~source ~seller ~deadline
 
 let compile_outcome compiled =
   { Compile.artifacts = Some compiled.artifacts; diagnostics = [] }

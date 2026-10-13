@@ -69,7 +69,19 @@ val error_to_string : error -> string
 val compile_claim_source :
   filename:string -> source:string -> beneficiary:bytes -> deadline:Z.t ->
   minimum:Z.t -> (compiled, error) result
+
+(** [compile_claim_source] with an explicit optimization request for this call (None = as before). *)
+val compile_claim_source_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
+  filename:string -> source:string -> beneficiary:bytes -> deadline:Z.t ->
+  minimum:Z.t -> (compiled, error) result
 val compile_cancel_source :
+  filename:string -> source:string -> custodian:bytes ->
+  (compiled, error) result
+
+(** [compile_cancel_source] with an explicit optimization request for this call (None = as before). *)
+val compile_cancel_source_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
   filename:string -> source:string -> custodian:bytes ->
   (compiled, error) result
 val compile_outcome : compiled -> Cabol_backend.Compile.compile_outcome

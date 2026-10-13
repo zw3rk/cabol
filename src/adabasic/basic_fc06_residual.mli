@@ -17,10 +17,28 @@ val compile_claim_source :
   digest:bytes ->
   (compiled, error) result
 
+(** [compile_claim_source] with an explicit optimization request for this call (None = as before). *)
+val compile_claim_source_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
+  filename:string ->
+  source:string ->
+  buyer:bytes ->
+  digest:bytes ->
+  (compiled, error) result
+
 (** [compile_refund_source] compiles the [FamilyHashlockRefund] Refund
     validator: the validity lower bound must reach [deadline] and [seller]
     must have signed. *)
 val compile_refund_source :
+  filename:string ->
+  source:string ->
+  seller:bytes ->
+  deadline:Z.t ->
+  (compiled, error) result
+
+(** [compile_refund_source] with an explicit optimization request for this call (None = as before). *)
+val compile_refund_source_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
   filename:string ->
   source:string ->
   seller:bytes ->

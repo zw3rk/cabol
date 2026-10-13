@@ -1509,7 +1509,7 @@ let backend_config () =
     emit_source_map = true;
     residual_mode = Some Artifacts.Residual }
 
-let lower ~output_file ~filename ~source (contract : Core.contract)
+let lower_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) (record : Core.record_declaration) legs
     accept_span =
   let span = validator.Core.span in
@@ -1577,10 +1577,13 @@ let lower ~output_file ~filename ~source (contract : Core.contract)
       purpose = Some Cabol_kernel.Script_context.Spending;
       source_map_locs = Some locs }
   in
-  Ok (Compile.compile_from_cps (backend_config ()) input)
+  Ok (Compile.compile_from_cps ?requested_optimization (backend_config ()) input)
 
 (* ------------------------------------------------------------------ *)
 (* Recognition                                                         *)
+
+let lower ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
+  lower_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5
 
 let is_value_expression (expression : Core.expr) =
   match (strip expression).Core.node with
@@ -1626,7 +1629,7 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
       | _ -> None)
     contract.type_declarations
 
-let try_compile ~output_file ~filename ~source (contract : Core.contract)
+let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
   if validator.Core.purpose <> Some Core.Spending then Not_applicable
   else
@@ -1640,7 +1643,7 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
             match find_record contract reference with
             | Some record -> (
                 match
-                  lower ~output_file ~filename ~source contract validator
+                  lower_with ?requested_optimization ~output_file ~filename ~source contract validator
                     record legs accept_span
                 with
                 | Ok outcome -> Compiled outcome
@@ -1651,3 +1654,6 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
                      (Printf.sprintf "unknown datum record %S"
                         reference.Core.name)))
         | _ -> Not_applicable)
+let try_compile ~output_file ~filename ~source __p1 __p2 =
+  try_compile_with ~output_file ~filename ~source __p1 __p2
+

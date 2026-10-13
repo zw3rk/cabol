@@ -754,7 +754,7 @@ let parse_record_program (lines : (int * string) list) :
     [Backend_config.target] untouched, which is the whole seam: a V1/V2
     source compiles as far as the backend and is refused there with
     BE-E011. *)
-let compile_record_program ?(residual_mode = Arts.Residual)
+let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.Residual)
     (rp : record_program) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail message =
@@ -1013,5 +1013,8 @@ let compile_record_program ?(residual_mode = Arts.Residual)
       source_map_locs = None;
     }
   in
-  Cabol_backend.Compile.compile_from_cps config input
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
+
+let compile_record_program ?residual_mode __p1 =
+  compile_record_program_with ?residual_mode __p1
 

@@ -128,6 +128,9 @@ val compile_cardano_policy :
   Cabol_backend.Compile.compile_outcome option
 val legacy_program_outcome :
   line:int -> message:string -> Cabol_backend.Compile.compile_outcome
+val parse_and_compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  string -> Cabol_backend.Compile.compile_outcome
 val parse_and_compile : string -> Cabol_backend.Compile.compile_outcome
 type eval_context = {
   eval_signatories : string list;
@@ -135,6 +138,9 @@ type eval_context = {
 }
 val default_eval_context : eval_context
 val eval_context_data : eval_context -> Cabol_uplc.Uplc_ast.data
+val parse_and_eval_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?context:eval_context -> string -> Cabol_backend.Eval_reference.t
 val parse_and_eval :
   ?context:eval_context -> string -> Cabol_backend.Eval_reference.t
 val c01_from_sc_fixture : Cabol_kernel.Sc_fixture.t -> Basic_ir.program

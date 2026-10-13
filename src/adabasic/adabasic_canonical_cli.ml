@@ -443,7 +443,7 @@ let e2403_outcome ~span =
 let context_lowering_outcome (error : Syntax.error) =
   lowering_error_outcome ~span:error.span ~inner:error.code ~message:error.message
 
-let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
+let compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename ~source ~version
     ~residual_mode ~program_name ~purpose fragment =
   let span =
     { Syntax.start = { filename; line = 1; column = 1 };
@@ -471,7 +471,7 @@ let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
       source_map_locs = Some locs;
     }
   in
-  Ok (Compile.compile_from_cps (backend_config ~version ~residual_mode) input)
+  Ok (Compile.compile_from_cps ?requested_optimization (backend_config ~version ~residual_mode) input)
 
 (** A source-parameterized residual artifact keeps the declared parameters as
     leading UPLC lambdas, in declaration order, and takes [ctx] last.  The
@@ -480,7 +480,7 @@ let compile_from_fragment_with_purpose ~output_file ~filename ~source ~version
     program parameter as the context, which is true for ordinary validators
     but false for a parameterized validator before its policy arguments have
     been applied. *)
-let compile_parameterized_fragment ~output_file ~filename ~source ~version
+let compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source ~version
     ~program_name ~parameter_vars ~parameter_bindings ~operands fragment =
   let span =
     { Syntax.start = { filename; line = 1; column = 1 };
@@ -518,7 +518,7 @@ let compile_parameterized_fragment ~output_file ~filename ~source ~version
     }
   in
   Ok
-    (Compile.compile_from_cps
+    (Compile.compile_from_cps ?requested_optimization
        (backend_config ~version ~residual_mode:Artifacts.Residual)
        input)
 
@@ -662,7 +662,7 @@ let parameterized_structural_plan (validator : Core.validator) =
       | _ -> None)
   | _ -> None
 
-let compile_parameterized_structural ~output_file ~filename ~source
+let compile_parameterized_structural ?requested_optimization ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) plan =
   let operands = ref [] in
   let use role binding span =
@@ -701,7 +701,7 @@ let compile_parameterized_structural ~output_file ~filename ~source
                    ~reject:"AdaBasic parameterized Cancel signer REQUIRE failed"
                    ~success ()))
         in
-        compile_parameterized_fragment ~output_file ~filename ~source
+        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
           ~version:"adabasic-parameterized-cancel"
           ~program_name:(contract.name ^ "-parameterized-cancel")
           ~parameter_vars:[ custodian_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
@@ -745,7 +745,7 @@ let compile_parameterized_structural ~output_file ~filename ~source
                      "AdaBasic parameterized Refund validity REQUIRE failed"
                    ~success:signed))
         in
-        compile_parameterized_fragment ~output_file ~filename ~source
+        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
           ~version:"adabasic-parameterized-refund"
           ~program_name:(contract.name ^ "-parameterized-refund")
           ~parameter_vars:[ seller_var; deadline_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
@@ -810,7 +810,7 @@ let compile_parameterized_structural ~output_file ~filename ~source
                    ~reject:"AdaBasic parameterized Claim signer REQUIRE failed"
                    ~success:valid ()))
         in
-        compile_parameterized_fragment ~output_file ~filename ~source
+        compile_parameterized_fragment ?requested_optimization ~output_file ~filename ~source
           ~version:"adabasic-parameterized-claim"
           ~program_name:(contract.name ^ "-parameterized-claim")
           ~parameter_vars:[ beneficiary_var; deadline_var; minimum_var ]
@@ -1033,7 +1033,7 @@ let lower_arith_comparison ~fresh ~use env comparison left right ~success span
                   invalid_arg "lane M-A: comparison recognition changed")
                k_cmp)))
 
-let compile_parameterized_arithmetic ~output_file ~filename ~source
+let compile_parameterized_arithmetic ?requested_optimization ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator)
     (parameters : Core.binding list) : Compile.compile_outcome =
   let e2401 () = e2401_outcome ~span:validator.span in
@@ -1106,7 +1106,7 @@ let compile_parameterized_arithmetic ~output_file ~filename ~source
         purpose = None;
         source_map_locs = Some locs }
     in
-    Compile.compile_from_cps
+    Compile.compile_from_cps ?requested_optimization
       (backend_config ~version:"adabasic-parameterized-arithmetic"
          ~residual_mode:Artifacts.Residual)
       input
@@ -1120,7 +1120,7 @@ let compile_parameterized_arithmetic ~output_file ~filename ~source
     the sole [Z.to_int]). Supported route purpose remains Spending.
     Lane M-A adds the parameterized arithmetic plan ahead of the legacy
     structural shapes. *)
-let compile_structural_validator ~output_file ~filename source
+let compile_structural_validator ?requested_optimization ~output_file ~filename source
     (contract : Core.contract) (validator : Core.validator) =
   let unsupported_at (statements : Core.statement list) =
     match statements with
@@ -1137,12 +1137,12 @@ let compile_structural_validator ~output_file ~filename source
   | Some Core.Spending -> (
       match parameterized_structural_plan validator with
       | Some plan ->
-          compile_parameterized_structural ~output_file ~filename ~source
+          compile_parameterized_structural ?requested_optimization ~output_file ~filename ~source
             contract validator plan
       | None -> (
         match parameterized_arithmetic_plan validator with
         | Some parameters ->
-            compile_parameterized_arithmetic ~output_file ~filename ~source
+            compile_parameterized_arithmetic ?requested_optimization ~output_file ~filename ~source
               contract validator parameters
         | None -> (
       match validator.body with
@@ -1166,7 +1166,7 @@ let compile_structural_validator ~output_file ~filename source
                    ~reject:"AdaBasic accept: script purpose mismatch"
                    ~body:(fun _ -> Ok success))
             in
-            compile_from_fragment_with_purpose ~output_file ~filename ~source
+            compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename ~source
               ~version:"adabasic-structural-accept"
               ~residual_mode:Artifacts.Residual ~program_name:contract.name
               ~purpose:Cabol_kernel.Script_context.Spending fragment
@@ -1213,7 +1213,7 @@ let compile_structural_validator ~output_file ~filename source
                                  "AdaBasic shared signer REQUIRE failed"
                                ~success ()))
                     in
-                    compile_from_fragment_with_purpose ~output_file ~filename
+                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
                       ~source ~version:"adabasic-shared-signer"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1245,7 +1245,7 @@ let compile_structural_validator ~output_file ~filename source
                            ~reject:"AdaBasic shared signer REQUIRE failed"
                            ~success)
                     in
-                    compile_from_fragment_with_purpose ~output_file ~filename
+                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
                       ~source ~version:"adabasic-shared-signer"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1278,7 +1278,7 @@ let compile_structural_validator ~output_file ~filename source
                            ~reject:"AdaBasic shared valid-from REQUIRE failed"
                            ~success)
                     in
-                    compile_from_fragment_with_purpose ~output_file ~filename
+                    compile_from_fragment_with_purpose ?requested_optimization ~output_file ~filename
                       ~source ~version:"adabasic-shared-valid-from"
                       ~residual_mode:Artifacts.Residual
                       ~program_name:contract.name
@@ -1640,17 +1640,17 @@ let normalize_compile_constants (contract : Core.contract) =
    the general route lowers compiles; anything else keeps the original
    refusal ([refused]), so existing artifacts and diagnostics stay
    put. *)
-let general_fallback ~output_file ~filename ~source contract validator
+let general_fallback ?requested_optimization ~output_file ~filename ~source contract validator
     ~refused =
   match
-    Basic_general_cps.try_compile ~output_file ~filename ~source contract
+    Basic_general_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
       validator
   with
   | Basic_general_cps.Compiled outcome -> outcome
   | Basic_general_cps.Lowering_error _ | Basic_general_cps.Not_applicable ->
       refused ()
 
-let compile_checked_contract ~output_file ~filename source
+let compile_checked_contract ?requested_optimization ~output_file ~filename source
     ~(script_params_path : string option) (contract : Core.contract) =
   let contract = normalize_compile_constants contract in
   let contract = Basic_core_residual.inline_helpers contract in
@@ -1684,7 +1684,7 @@ let compile_checked_contract ~output_file ~filename source
        | Error outcome -> outcome
        | Ok script_params -> (
            match
-             Ctx.compile_source_for_output ~script_params ~output_file
+             Ctx.compile_source_for_output_with ?requested_optimization ~script_params ~output_file
                ~filename ~source contract
            with
            | Ok outcome -> outcome
@@ -1706,7 +1706,7 @@ let compile_checked_contract ~output_file ~filename source
       (* EP-ADABASIC M1: R1 validators (no purpose) lower through the
          pure route, which ignores the context argument. R2 (ANY) has
          no lowering yet (M2 wires it); it is honestly E2401. *)
-      match Basic_pure_cps.try_compile ~output_file ~filename ~source contract
+      match Basic_pure_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
               validator with
       | Basic_pure_cps.Compiled outcome -> outcome
       | Basic_pure_cps.Lowering_error error ->
@@ -1718,7 +1718,7 @@ let compile_checked_contract ~output_file ~filename source
          enrolled legs never see R1/R2. *)
       | Some Core.Any -> (
           match
-            Basic_general_cps.try_compile ~output_file ~filename ~source
+            Basic_general_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source
               contract validator
           with
           | Basic_general_cps.Compiled outcome -> outcome
@@ -1728,7 +1728,7 @@ let compile_checked_contract ~output_file ~filename source
               e2401_outcome ~span:validator.span)
       | _ -> (
       match
-        Basic_core_residual.try_compile ~output_file ~filename ~source contract
+        Basic_core_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
           validator
       with
       | Basic_core_residual.Compiled outcome -> outcome
@@ -1740,7 +1740,7 @@ let compile_checked_contract ~output_file ~filename source
          lane-V-A builtins; anything else falls through to the CONTEXT
          residual / structural routes below. *)
       match
-        Basic_value_residual.try_compile ~output_file ~filename ~source
+        Basic_value_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
       | Basic_value_residual.Compiled outcome -> outcome
@@ -1752,7 +1752,7 @@ let compile_checked_contract ~output_file ~filename source
          lane-D-A builtins; anything else falls through to the CONTEXT
          residual / structural routes below. *)
       match
-        Basic_datum_residual.try_compile ~output_file ~filename ~source
+        Basic_datum_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
       | Basic_datum_residual.Compiled outcome -> outcome
@@ -1766,7 +1766,7 @@ let compile_checked_contract ~output_file ~filename source
          anything else falls through to the CONTEXT residual / structural
          routes below. *)
       match
-        Basic_validity_end_residual.try_compile ~output_file ~filename ~source
+        Basic_validity_end_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
       | Basic_validity_end_residual.Compiled outcome -> outcome
@@ -1781,12 +1781,12 @@ let compile_checked_contract ~output_file ~filename source
          without the purpose line keep their exact previous routes (GEN-7
          purpose-gated empty ACCEPT; ABAS-E2402). *)
       match
-        Basic_rewarding_residual.try_compile ~output_file ~filename ~source
+        Basic_rewarding_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
       | Basic_rewarding_residual.Compiled outcome -> outcome
       | Basic_rewarding_residual.Lowering_error error ->
-          general_fallback ~output_file ~filename ~source contract validator
+          general_fallback ?requested_optimization ~output_file ~filename ~source contract validator
             ~refused:(fun () -> context_lowering_outcome error)
       | Basic_rewarding_residual.Not_applicable ->
       (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
@@ -1797,7 +1797,7 @@ let compile_checked_contract ~output_file ~filename source
          GEN-10 CONTEXT minting over the enrolled legs, the empty-ACCEPT
          E2402 law) — additive-only. *)
       match
-        Basic_minting_residual.try_compile ~output_file ~filename ~source
+        Basic_minting_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
       | Basic_minting_residual.Compiled outcome -> outcome
@@ -1816,12 +1816,12 @@ let compile_checked_contract ~output_file ~filename source
          three purposes or without a context keep their exact previous
          routes (GEN-7; ABAS-E2402). *)
       match
-        Basic_governance_residual.try_compile ~output_file ~filename ~source
+        Basic_governance_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
           contract validator
       with
       | Basic_governance_residual.Compiled outcome -> outcome
       | Basic_governance_residual.Lowering_error error ->
-          general_fallback ~output_file ~filename ~source contract validator
+          general_fallback ?requested_optimization ~output_file ~filename ~source contract validator
             ~refused:(fun () -> context_lowering_outcome error)
       | Basic_governance_residual.Not_applicable ->
       (* Purpose owns the route before CONTEXT-versus-structural selection.
@@ -1846,7 +1846,7 @@ let compile_checked_contract ~output_file ~filename source
           | None -> e2402_outcome ~span:validator.span
           | Some _ -> (
               match
-                Basic_general_cps.try_compile ~output_file ~filename ~source
+                Basic_general_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source
                   contract validator
               with
               | Basic_general_cps.Compiled outcome -> outcome
@@ -1862,7 +1862,7 @@ let compile_checked_contract ~output_file ~filename source
           match validator.context with
           | Some _ -> (
               match
-                Basic_general_cps.try_compile ~output_file ~filename ~source
+                Basic_general_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source
                   contract validator
               with
               | Basic_general_cps.Compiled outcome -> outcome
@@ -1870,13 +1870,13 @@ let compile_checked_contract ~output_file ~filename source
                   context_lowering_outcome error
               | Basic_general_cps.Not_applicable -> (
                   match
-                    Ctx.compile_source_for_output ~output_file ~filename
+                    Ctx.compile_source_for_output_with ?requested_optimization ~output_file ~filename
                       ~source contract
                   with
                   | Ok outcome -> outcome
                   | Error error -> context_lowering_outcome error))
           | None ->
-              compile_structural_validator ~output_file ~filename source
+              compile_structural_validator ?requested_optimization ~output_file ~filename source
                 contract validator))))
       in
       (* --params with no PARAMETER section to bind (every parameterized
@@ -1924,7 +1924,7 @@ let not_adabasic_outcome ~filename source =
       ];
   }
 
-let compile_source_for_output ?(script_params_path)
+let compile_source_for_output_with ?requested_optimization ?(script_params_path)
     ~output_file ~filename source =
   let script_params_path : string option = script_params_path in
   match route_source ~filename source with
@@ -1953,7 +1953,7 @@ let compile_source_for_output ?(script_params_path)
           | Error error ->
               exact_error_outcome ~origin:Cabol_backend.Diagnostic.Typing error
           | Ok contract ->
-              compile_checked_contract ~output_file ~filename
+              compile_checked_contract ?requested_optimization ~output_file ~filename
                 ~script_params_path source contract))
 
 (* MENV (runtime-verified A15): the old compatibility envelope rewrote
@@ -1961,11 +1961,17 @@ let compile_source_for_output ?(script_params_path)
    `contract compile`/`check` kept exact codes — the same source reported
    different codes depending on the route. The envelope is retired:
    precise codes win on EVERY route. *)
-let compile_source ?(script_params_path) ~filename
+let compile_source_for_output ?script_params_path ~output_file ~filename __p1 =
+  compile_source_for_output_with ?script_params_path ~output_file ~filename __p1
+
+let compile_source_with ?requested_optimization ?(script_params_path) ~filename
     source =
   let script_params_path : string option = script_params_path in
-  compile_source_for_output ?script_params_path:(script_params_path : string option)
+  compile_source_for_output_with ?requested_optimization ?script_params_path:(script_params_path : string option)
     ~output_file:(filename ^ ".uplc") ~filename source
+
+let compile_source ?script_params_path ~filename __p1 =
+  compile_source_with ?script_params_path ~filename __p1
 
 type eval_context = {
   eval_signatories : string list;
@@ -1988,7 +1994,7 @@ let eval_context_data (ctx : eval_context) =
   Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:ctx.eval_signatories
     ~validity_lower:ctx.eval_validity_lower ~output_addrs:[] spending
 
-let eval_source ?(script_params_path) ~filename source
+let eval_source_with ?requested_optimization ?(script_params_path) ~filename source
     (ctx : eval_context) =
   let script_params_path : string option = script_params_path in
   match route_source ~filename source with
@@ -1996,7 +2002,7 @@ let eval_source ?(script_params_path) ~filename source
   | Not_adabasic -> Error (not_adabasic_message ~command:"eval")
   | Narrowing | Canonical -> (
       match
-        compile_source ?script_params_path:(script_params_path : string option)
+        compile_source_with ?requested_optimization ?script_params_path:(script_params_path : string option)
           ~filename source
       with
       | { artifacts = Some arts; diagnostics } when not (Cabol_backend.Diagnostic.has_error diagnostics) ->
@@ -2010,13 +2016,16 @@ let eval_source ?(script_params_path) ~filename source
    exists so a failing source surfaces its real diagnostics instead of
    silence. Error messages here are unprefixed; the CLI adds one
    "adabasic cost: " prefix exactly once. *)
+let eval_source ?script_params_path ~filename __p1 __p2 =
+  eval_source_with ?script_params_path ~filename __p1 __p2
+
 type cost_result = {
   cost_outcome : Compile.compile_outcome;
   cost_cpu : int option;
   cost_mem : int option;
 }
 
-let cost_source ~filename source _ctx =
+let cost_source_with ?requested_optimization ~filename source _ctx =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"cost", None)
   | Not_adabasic -> Error (not_adabasic_message ~command:"cost", None)
@@ -2026,7 +2035,7 @@ let cost_source ~filename source _ctx =
           ( "pluc not found on PATH (enter nix develop shell)",
             None )
       else
-        let out = compile_source ~filename source in
+        let out = compile_source_with ?requested_optimization ~filename source in
         if
           Cabol_backend.Diagnostic.has_error out.diagnostics
           || out.artifacts = None
@@ -2036,3 +2045,6 @@ let cost_source ~filename source _ctx =
           | Error message -> Error (message, Some out)
           | Ok { cpu; mem } ->
               Ok { cost_outcome = out; cost_cpu = cpu; cost_mem = mem })
+let cost_source ~filename __p1 __p2 =
+  cost_source_with ~filename __p1 __p2
+

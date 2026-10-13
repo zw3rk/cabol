@@ -350,7 +350,7 @@ let backend_config () =
     deterministic_seed = "adabasic-a4g-fc03-s4";
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
-let compile_plan plan =
+let compile_plan ?requested_optimization plan =
   let* program, fragment = lower plan in
   let* explicit = fragment_result plan.validator.span
     (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment) in
@@ -360,7 +360,7 @@ let compile_plan plan =
         (Basic_signer_runtime.Cps_spans.loc_of_span plan.validator.span)
       ~explicit ~filename:plan.filename ~source:plan.source program
   in
-  let outcome = Compile.compile_from_cps (backend_config ())
+  let outcome = Compile.compile_from_cps ?requested_optimization (backend_config ())
     (backend_input plan program locs) in
   match outcome.artifacts with
   | Some artifacts ->
@@ -372,14 +372,17 @@ let compile_plan plan =
         (if detail = "" then "FC03 backend produced no artifact"
          else "FC03 backend produced no artifact: " ^ detail)
 
-let compile_source ~filename ~source ~signer_a ~signer_b ~signer_c =
+let compile_source_with ~requested_optimization ~filename ~source ~signer_a ~signer_b ~signer_c =
   let span = fallback_span filename in
   safe span (fun () ->
     let* contract = Basic_check.check_source ~filename source in
     let* plan = checked_plan ~filename ~source contract
       { signer_a = Bytes.copy signer_a; signer_b = Bytes.copy signer_b;
         signer_c = Bytes.copy signer_c } in
-    compile_plan plan)
+    compile_plan ?requested_optimization plan)
+
+let compile_source ~filename ~source ~signer_a ~signer_b ~signer_c =
+  compile_source_with ~requested_optimization:None ~filename ~source ~signer_a ~signer_b ~signer_c
 
 let availability_of_option f = function
   | Some value -> Available (f value)

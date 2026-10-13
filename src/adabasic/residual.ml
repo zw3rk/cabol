@@ -194,12 +194,12 @@ let input_for (program : Cps_ast.program) : Backend_input.t =
     and the UPLC text will contain the list builtins (headList / mkCons /
     mkNilData / iData) because the sum is not host-folded. [reject_message] is
     threaded into the CPS error term (defaults to [default_reject_message]). *)
-let compile_outcome ?(reject_message = default_reject_message) ~(threshold : int)
+let compile_outcome_with ?requested_optimization ?(reject_message = default_reject_message) ~(threshold : int)
     (c : t) : Compile.compile_outcome =
   let program =
     compile_bounded_sum_residual ~reject_message ~threshold c
   in
-  Compile.compile_from_cps (config_for c.name) (input_for program)
+  Compile.compile_from_cps ?requested_optimization (config_for c.name) (input_for program)
 
 (** BE-009 observational: compile then [Eval_reference.evaluate_validator].
 
@@ -208,14 +208,20 @@ let compile_outcome ?(reject_message = default_reject_message) ~(threshold : int
     [Basic_ir.evaluate_program]: the decision is made by the on-chain list
     walk, not a host fold. [reject_message] is threaded into the CPS error
     term so a [Residual_sum] IR node can carry its own message. *)
-let evaluate ?(reject_message = default_reject_message) ~(threshold : int)
+let compile_outcome ?reject_message ~threshold __p1 =
+  compile_outcome_with ?reject_message ~threshold __p1
+
+let evaluate_with ?requested_optimization ?(reject_message = default_reject_message) ~(threshold : int)
     (c : t) : Eval_reference.t =
-  let out = compile_outcome ~reject_message ~threshold c in
+  let out = compile_outcome_with ?requested_optimization ~reject_message ~threshold c in
   match out.artifacts with
   | None -> Eval_reference.Failure "AdaBasic residual compile failed before eval"
   | Some arts -> Eval_reference.evaluate_validator arts
 
 (** Convenience: a named single-element fixture, mainly for smoke. *)
+let evaluate ?reject_message ~threshold __p1 =
+  evaluate_with ?reject_message ~threshold __p1
+
 let singleton ~name ~x : t = { name; items = [ x ] }
 
 (* ========================================================================== *)
@@ -298,12 +304,12 @@ let default_for_rec_reject_message = "ABAS-RESIDUAL: FOR rec sum below threshold
     integer the summed range must reach to accept (sum ≥ threshold). This path
     is {e separate} from the W10 unrolled [compile_bounded_for_residual] and
     does not touch [max_n]. *)
-let compile_for_residual_rec
+let compile_for_residual_rec_with ?requested_optimization
     ?(reject_message = default_for_rec_reject_message)
     ?(name = "AdaBasic-residual-for-rec") ~(threshold : int) ~(from_i : int)
     ~(to_i : int) () : Compile.compile_outcome =
   let items = range from_i to_i in
-  Cabol_backend.Residual_list_rec.compile_sum ~name ~reject_message ~threshold
+  Cabol_backend.Residual_list_rec.compile_sum_with ?requested_optimization ~name ~reject_message ~threshold
     ~items ()
 
 (** BE-009 observational (X6 recursive FOR residual): compile + evaluate.
@@ -315,12 +321,15 @@ let compile_for_residual_rec
     [Failure]. N may exceed the W10 [max_n = 8] bound. Returns both the compile
     outcome and the CEK result. The walk body is substrate X6 (see the
     [compile_for_residual_rec] honesty note on [language_id]). *)
-let eval_for_residual_rec
+let compile_for_residual_rec ?reject_message ?name ~threshold ~from_i ~to_i __p1 =
+  compile_for_residual_rec_with ?reject_message ?name ~threshold ~from_i ~to_i __p1
+
+let eval_for_residual_rec_with ?requested_optimization
     ?(reject_message = default_for_rec_reject_message)
     ?(name = "AdaBasic-residual-for-rec") ~(threshold : int) ~(from_i : int)
     ~(to_i : int) () : Compile.compile_outcome * Eval_reference.t =
   let out =
-    compile_for_residual_rec ~reject_message ~name ~threshold ~from_i ~to_i ()
+    compile_for_residual_rec_with ?requested_optimization ~reject_message ~name ~threshold ~from_i ~to_i ()
   in
   let ev =
     match out.artifacts with
@@ -336,6 +345,9 @@ let eval_for_residual_rec
 (** Default reject message for the lovelace residual — stable [ABAS-RESIDUAL:]
     prefix so tests/explain can match the reject path, consistent with
     [default_reject_message] above. *)
+let eval_for_residual_rec ?reject_message ?name ~threshold ~from_i ~to_i __p1 =
+  eval_for_residual_rec_with ?reject_message ?name ~threshold ~from_i ~to_i __p1
+
 let default_lovelace_reject_message = "ABAS-RESIDUAL: lovelace_have below need"
 
 (** Build the residual lovelace-from-ScriptContext CPS program (W9).
@@ -461,13 +473,13 @@ let input_for_purpose ~(purpose : Cabol_kernel.Script_context.purpose)
     ([unConstrData]/[sndPair]/[headList]/[tailList]/[unIData]/
     [lessThanEqualsInteger]) because nothing is host-folded. [need] is the
     integer the projected [lovelace_have] must reach to accept. *)
-let compile_lovelace_outcome
+let compile_lovelace_outcome_with ?requested_optimization
     ?(reject_message = default_lovelace_reject_message) ~need
     ~(purpose : Cabol_kernel.Script_context.purpose) () : Compile.compile_outcome =
   let program =
     compile_lovelace_residual_cps ~reject_message ~need ()
   in
-  Compile.compile_from_cps (config_for "AdaBasic-residual-lovelace")
+  Compile.compile_from_cps ?requested_optimization (config_for "AdaBasic-residual-lovelace")
     (input_for_purpose ~purpose program)
 
 (** BE-009 observational (NR-SC-DATA-CEK): compile the lovelace residual then
@@ -477,10 +489,13 @@ let compile_lovelace_outcome
     [need] is the integer lovelace amount the residual requires; the fixture's
     [lovelace_have] is projected from the TxInfo fee field at UPLC runtime.
     Accept (need ≤ have) → unit success; reject (need > have) → [Failure]. *)
-let eval_lovelace ?(reject_message = default_lovelace_reject_message) ~need
+let compile_lovelace_outcome ?reject_message ~need ~purpose __p1 =
+  compile_lovelace_outcome_with ?reject_message ~need ~purpose __p1
+
+let eval_lovelace_with ?requested_optimization ?(reject_message = default_lovelace_reject_message) ~need
     (fx : Cabol_kernel.Sc_fixture.t) : Compile.compile_outcome * Eval_reference.t
   =
-  let out = compile_lovelace_outcome ~reject_message ~need
+  let out = compile_lovelace_outcome_with ?requested_optimization ~reject_message ~need
               ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) () in
   let ev =
     match out.artifacts with
@@ -497,6 +512,9 @@ let eval_lovelace ?(reject_message = default_lovelace_reject_message) ~need
 
 (** Default reject message for the C01 product residual — stable
     [ABAS-RESIDUAL:] prefix, consistent with the lovelace and sum defaults. *)
+let eval_lovelace ?reject_message ~need __p1 =
+  eval_lovelace_with ?reject_message ~need __p1
+
 let default_c01_reject_message = "ABAS-RESIDUAL: C01 product (redeemer/lovelace) failed"
 
 (** Build the residual C01 product CPS program (W11).
@@ -635,14 +653,14 @@ let compile_c01_residual_cps
     but for the two-axis C01 residual. On success [artifacts = Some _] and the
     UPLC text contains the projection builtins ([unConstrData]/[sndPair]/
     [headList]/[tailList]/[unIData]/[lessThanEqualsInteger]/[equalsInteger]). *)
-let compile_c01_outcome
+let compile_c01_outcome_with ?requested_optimization
     ?(reject_message = default_c01_reject_message) ?(redeemer_need = 0) ~need
     ~(purpose : Cabol_kernel.Script_context.purpose) () : Compile.compile_outcome
   =
   let program =
     compile_c01_residual_cps ~reject_message ~redeemer_need ~need ()
   in
-  Compile.compile_from_cps (config_for "AdaBasic-residual-c01")
+  Compile.compile_from_cps ?requested_optimization (config_for "AdaBasic-residual-c01")
     (input_for_purpose ~purpose program)
 
 (** BE-009 observational (C01 product residual): compile then evaluate against a
@@ -654,11 +672,14 @@ let compile_c01_outcome
     host-folded [Surface.c01_from_sc_fixture] (which injects concrete ints as
     DIMs), this residual reads both the redeemer and lovelace axes off the SC
     [Data] blob at UPLC runtime — the anti-theater upgrade for C01. *)
-let eval_c01_residual_sc ?(reject_message = default_c01_reject_message)
+let compile_c01_outcome ?reject_message ?redeemer_need ~need ~purpose __p1 =
+  compile_c01_outcome_with ?reject_message ?redeemer_need ~need ~purpose __p1
+
+let eval_c01_residual_sc_with ?requested_optimization ?(reject_message = default_c01_reject_message)
     ?(redeemer_need = 0) ~need (fx : Cabol_kernel.Sc_fixture.t) :
     Compile.compile_outcome * Eval_reference.t =
   let out =
-    compile_c01_outcome ~reject_message ~redeemer_need ~need
+    compile_c01_outcome_with ?requested_optimization ~reject_message ~redeemer_need ~need
       ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
   in
   let ev =
@@ -677,6 +698,9 @@ let eval_c01_residual_sc ?(reject_message = default_c01_reject_message)
 (** Default reject message for the Tx.Outputs residual — stable [ABAS-RESIDUAL:]
     prefix so tests/explain can match the reject path, consistent with the
     lovelace and C01 defaults. *)
+let eval_c01_residual_sc ?reject_message ?redeemer_need ~need __p1 =
+  eval_c01_residual_sc_with ?reject_message ?redeemer_need ~need __p1
+
 let default_tx_outputs_reject_message =
   "ABAS-RESIDUAL: Tx.Outputs lovelace below need"
 
@@ -1053,12 +1077,12 @@ let compile_tx_outputs_residual_cps
     but for the A1 outputs axis. On success [artifacts = Some _] and the UPLC
     text contains the projection builtins ([unConstrData]/[sndPair]/
     [headList]/[tailList]/[unIData]/[lessThanEqualsInteger]). *)
-let compile_tx_outputs_outcome
+let compile_tx_outputs_outcome_with ?requested_optimization
     ?(reject_message = default_tx_outputs_reject_message) ~need
     ~(purpose : Cabol_kernel.Script_context.purpose) () : Compile.compile_outcome
   =
   let program = compile_tx_outputs_residual_cps ~reject_message ~need () in
-  Compile.compile_from_cps (config_for "AdaBasic-residual-tx-outputs")
+  Compile.compile_from_cps ?requested_optimization (config_for "AdaBasic-residual-tx-outputs")
     (input_for_purpose ~purpose program)
 
 (** BE-009 observational (T12): compile the Tx.Outputs residual then evaluate it
@@ -1069,11 +1093,14 @@ let compile_tx_outputs_outcome
     head-output lovelace is projected from the TxInfo outputs field at UPLC
     runtime. Accept (need ≤ projected) → unit success; reject (need > projected)
     → [Failure]. Returns both the compile outcome and the CEK result. *)
-let eval_tx_outputs_residual ?(reject_message = default_tx_outputs_reject_message)
+let compile_tx_outputs_outcome ?reject_message ~need ~purpose __p1 =
+  compile_tx_outputs_outcome_with ?reject_message ~need ~purpose __p1
+
+let eval_tx_outputs_residual_with ?requested_optimization ?(reject_message = default_tx_outputs_reject_message)
     ~need (fx : Cabol_kernel.Sc_fixture.t) :
     Compile.compile_outcome * Eval_reference.t =
   let out =
-    compile_tx_outputs_outcome ~reject_message ~need
+    compile_tx_outputs_outcome_with ?requested_optimization ~reject_message ~need
       ~purpose:(Cabol_kernel.Sc_fixture.purpose fx) ()
   in
   let ev =
@@ -1099,6 +1126,9 @@ let eval_tx_outputs_residual ?(reject_message = default_tx_outputs_reject_messag
     backend fragment's [bounded_value_paid_to_at_least] (which filters by a
     beneficiary credential and Set-dedups identical outputs), this construct
     observes the total across ALL outputs. Accept iff sum ≥ [need]. *)
+let eval_tx_outputs_residual ?reject_message ~need __p1 =
+  eval_tx_outputs_residual_with ?reject_message ~need __p1
+
 let compile_tx_outputs_foreach_cps
     ?(name = "AdaBasic-residual-tx-outputs-foreach")
     ?(reject_message = default_tx_outputs_foreach_reject_message) ~need () :
@@ -1199,24 +1229,27 @@ let compile_tx_outputs_foreach_cps
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
-let compile_tx_outputs_foreach_outcome
+let compile_tx_outputs_foreach_outcome_with ?requested_optimization
     ?(reject_message = default_tx_outputs_foreach_reject_message) ~need
     ~(purpose : Cabol_kernel.Script_context.purpose) () : Compile.compile_outcome
   =
   let program =
     compile_tx_outputs_foreach_cps ~reject_message ~need ()
   in
-  Compile.compile_from_cps (config_for "AdaBasic-residual-tx-outputs-foreach")
+  Compile.compile_from_cps ?requested_optimization (config_for "AdaBasic-residual-tx-outputs-foreach")
     (input_for_purpose ~purpose program)
 
 (** A1 observational: FOR EACH sum over SC outputs via
     [evaluate_validator_with_data]. Multi-output fixtures → opposite CEK. *)
-let eval_tx_outputs_foreach_sum
+let compile_tx_outputs_foreach_outcome ?reject_message ~need ~purpose __p1 =
+  compile_tx_outputs_foreach_outcome_with ?reject_message ~need ~purpose __p1
+
+let eval_tx_outputs_foreach_sum_with ?requested_optimization
     ?(reject_message = default_tx_outputs_foreach_reject_message) ~need
     (ctx : Cabol_uplc.Uplc_ast.data) :
     Compile.compile_outcome * Eval_reference.t =
   let out =
-    compile_tx_outputs_foreach_outcome ~reject_message ~need
+    compile_tx_outputs_foreach_outcome_with ?requested_optimization ~reject_message ~need
       ~purpose:Cabol_kernel.Script_context.Spending ()
   in
   let ev =
@@ -1228,14 +1261,17 @@ let eval_tx_outputs_foreach_sum
   in
   (out, ev)
 
-let eval_tx_outputs_foreach_sum_fx
+let eval_tx_outputs_foreach_sum ?reject_message ~need __p1 =
+  eval_tx_outputs_foreach_sum_with ?reject_message ~need __p1
+
+let eval_tx_outputs_foreach_sum_fx_with ?requested_optimization
     ?(reject_message = default_tx_outputs_foreach_reject_message) ~need
     ?output_lovelaces (fx : Cabol_kernel.Sc_fixture.t) :
     Compile.compile_outcome * Eval_reference.t =
   let ctx =
     Cabol_kernel.Sc_fixture.to_script_context_data ?output_lovelaces fx
   in
-  eval_tx_outputs_foreach_sum ~reject_message ~need ctx
+  eval_tx_outputs_foreach_sum_with ?requested_optimization ~reject_message ~need ctx
 
 (* ========================================================================== *)
 (* W11 (optional) — pluc ledger-cost measurement on residual UPLC             *)
@@ -1247,6 +1283,9 @@ let eval_tx_outputs_foreach_sum_fx
     [--costs-stdout] — the metric CABOL performance is measured in (see the
     project README / [AGENTS.md] Performance Measurement). [None] fields when
     [pluc] is absent or the output could not be parsed. *)
+let eval_tx_outputs_foreach_sum_fx ?reject_message ~need ?output_lovelaces __p1 =
+  eval_tx_outputs_foreach_sum_fx_with ?reject_message ~need ?output_lovelaces __p1
+
 type pluc_cost = {
   cpu : int option;
   mem : int option;

@@ -78,6 +78,12 @@ val compile_source :
   filename:string -> source:string -> beneficiary:bytes -> deadline:Z.t ->
   (compiled, error) result
 
+(** [compile_source] with an explicit optimization request for this call (None = as before). *)
+val compile_source_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
+  filename:string -> source:string -> beneficiary:bytes -> deadline:Z.t ->
+  (compiled, error) result
+
 val compile_outcome : compiled -> Cabol_backend.Compile.compile_outcome
 
 val artifact_evidence : compiled -> evidence

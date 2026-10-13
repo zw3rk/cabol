@@ -611,7 +611,7 @@ let backend_config ~(script_params : Config.script_param list) () =
     emit_source_map = true; residual_mode = Some Artifacts.Residual;
     script_params }
 
-let compile_contract ~output_file ~filename ~source
+let compile_contract ?requested_optimization ~output_file ~filename ~source
     ~(script_params : Config.script_param list) (contract : Core.contract) =
   match contract.validators with
   | [ validator ] when Option.is_some validator.context ->
@@ -659,7 +659,7 @@ let compile_contract ~output_file ~filename ~source
           ~operands:!operands ~explicit ~filename ~source program
       in
       let outcome =
-        Compile.compile_from_cps (backend_config ~script_params ())
+        Compile.compile_from_cps ?requested_optimization (backend_config ~script_params ())
           (backend_input ~filename ~source
              ~parameterized:(parameters <> []) program locs)
       in
@@ -677,10 +677,10 @@ let compile_contract ~output_file ~filename ~source
       error_at contract.span malformed_core
         "CONTEXT compile expects exactly one CONTEXT validator"
 
-let compile_source_for_output ?(script_params : Config.script_param list = [])
+let compile_source_for_output_with ?requested_optimization ?(script_params : Config.script_param list = [])
     ~output_file ~filename ~source contract =
   try
-    compile_contract ~output_file ~filename ~source ~script_params contract
+    compile_contract ?requested_optimization ~output_file ~filename ~source ~script_params contract
   with
   | exn ->
       error_at
@@ -689,7 +689,13 @@ let compile_source_for_output ?(script_params : Config.script_param list = [])
         backend_failure
         (Printf.sprintf "CONTEXT backend exception: %s" (Printexc.to_string exn))
 
-let compile_source ?(script_params : Config.script_param list = []) ~filename
+let compile_source_for_output ?script_params ~output_file ~filename ~source __p1 =
+  compile_source_for_output_with ?script_params ~output_file ~filename ~source __p1
+
+let compile_source_with ?requested_optimization ?(script_params : Config.script_param list = []) ~filename
     ~source contract =
-  compile_source_for_output ?script_params:(Some script_params)
+  compile_source_for_output_with ?requested_optimization ?script_params:(Some script_params)
     ~output_file:(filename ^ ".uplc") ~filename ~source contract
+let compile_source ?script_params ~filename ~source __p1 =
+  compile_source_with ?script_params ~filename ~source __p1
+

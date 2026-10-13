@@ -1007,7 +1007,7 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
     lives in the shared line-DSL core; this wrapper keeps the AdaBasic
     combination rules and their spellings, and refuses with a located
     diagnostic where the old route raised [Invalid_argument] (S6). *)
-let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
+let compile_redeemer_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   if List.exists (function Valid _ | Paid _ -> true | _ -> false) legs then
     Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
       "REDEEMER_MESSAGE composes with HAS_SIGNER only; TX_LOWER_BOUND and \
@@ -1029,20 +1029,23 @@ let compile_redeemer ?(residual_mode = Arts.Residual) (legs : leg list) =
     | None, Some hex -> (
         match decode_hex hex with
         | Some digest ->
-            Dsl.compile_redeemer_route adabasic_fe ~residual_mode ~signers
+            Dsl.compile_redeemer_route_with ?requested_optimization adabasic_fe ~residual_mode ~signers
               ~digest ()
         | None ->
             Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
               "REDEEMER_SHA256 digest is not valid hex")
     | Some message, None ->
-        Dsl.compile_redeemer_route adabasic_fe ~residual_mode ~signers ~message ()
+        Dsl.compile_redeemer_route_with ?requested_optimization adabasic_fe ~residual_mode ~signers ~message ()
     | None, None ->
         Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
           "REDEEMER_MESSAGE composes with HAS_SIGNER only"
 
 (** W10-D008: deadline projected from the Spending datum, conjoined with the
     signer legs. The fragment plumbing lives in the shared line-DSL core. *)
-let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
+let compile_redeemer ?residual_mode __p1 =
+  compile_redeemer_with ?residual_mode __p1
+
+let compile_datum_deadline_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   if List.exists (function Paid _ -> true | _ -> false) legs then
     Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
       "TX_LOWER_BOUND >= DATUM_DEADLINE composes with HAS_SIGNER only; \
@@ -1051,7 +1054,7 @@ let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
     let signers =
       List.filter_map (function Signer p -> Some p | _ -> None) legs
     in
-    Dsl.compile_datum_deadline_route adabasic_fe ~filename:None ~residual_mode
+    Dsl.compile_datum_deadline_route_with ?requested_optimization adabasic_fe ~filename:None ~residual_mode
       ~signers ()
 
 (** WO 2026-08-19: script arguments read from the declared datum, so one
@@ -1061,7 +1064,10 @@ let compile_datum_deadline ?(residual_mode = Arts.Residual) (legs : leg list) =
     legs still compose alongside them. The datum walk carries the S-02
     spending purpose gate, so a Minting context fails closed before any field
     is read. *)
-let compile_datum_bound ?(residual_mode = Arts.Residual) (legs : leg list) =
+let compile_datum_deadline ?residual_mode __p1 =
+  compile_datum_deadline_with ?residual_mode __p1
+
+let compile_datum_bound_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail message =
     invalid_arg ("adabasic residual SC datum binding: " ^ message)
@@ -1229,9 +1235,12 @@ let compile_datum_bound ?(residual_mode = Arts.Residual) (legs : leg list) =
       purpose = Some Cabol_kernel.Script_context.Spending;
       source_map_locs = None }
   in
-  Cabol_backend.Compile.compile_from_cps config input
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
 
-let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
+let compile_datum_bound ?residual_mode __p1 =
+  compile_datum_bound_with ?residual_mode __p1
+
+let compile_legs_with ?requested_optimization ?(residual_mode = Arts.Residual) (legs : leg list) =
   if List.mem Always_accept legs then
     if List.exists (function Always_accept -> false | _ -> true) legs then
       (* S6: the old route raised Invalid_argument here and crashed callers
@@ -1243,14 +1252,14 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
     List.exists
       (function Signer_from_datum _ | Deadline_from_datum _ -> true | _ -> false)
       legs
-  then compile_datum_bound ~residual_mode legs
+  then compile_datum_bound_with ?requested_optimization ~residual_mode legs
   else if List.mem Valid_from_datum legs then
-    compile_datum_deadline ~residual_mode legs
+    compile_datum_deadline_with ?requested_optimization ~residual_mode legs
   else if
     List.exists
       (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
       legs
-  then compile_redeemer ~residual_mode legs
+  then compile_redeemer_with ?requested_optimization ~residual_mode legs
   else
   let signers =
     List.filter_map (function Signer p -> Some p | _ -> None) legs
@@ -1265,7 +1274,10 @@ let compile_legs ?(residual_mode = Arts.Residual) (legs : leg list) =
     at most once) with the SPEC signatory-list bound of eight. Teaching
     [Residual_sc_pred.compile_signer_count_ge] counts signatory occurrences
     and cannot qualify against the frozen unique-count vectors. *)
-let compile_count ?(residual_mode = Arts.Residual)
+let compile_legs ?residual_mode __p1 =
+  compile_legs_with ?residual_mode __p1
+
+let compile_count_with ?requested_optimization ?(residual_mode = Arts.Residual)
     ({ threshold; authorized } : count_clause) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail msg =
@@ -1330,20 +1342,29 @@ let compile_count ?(residual_mode = Arts.Residual)
           source_map_locs = None;
         }
       in
-      Cabol_backend.Compile.compile_from_cps config input
+      Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
 
 (** Public entry used by the structured Surface route so both paths share one
     unique-count lowering after keyhash normalization. *)
-let compile_signer_count_ge ?(residual_mode = Arts.Residual) ~authorized
+let compile_count ?residual_mode __p1 =
+  compile_count_with ?residual_mode __p1
+
+let compile_signer_count_ge_with ?requested_optimization ?(residual_mode = Arts.Residual) ~authorized
     ~threshold () =
-  compile_count ~residual_mode { threshold; authorized }
+  compile_count_with ?requested_optimization ~residual_mode { threshold; authorized }
 
 (** Compile the FC04 minting clauses into one residual. The clauses compose
     through the fragment success continuation (in the shared line-DSL core),
     and the purpose gate means a Spending ScriptContext satisfies neither.
     No author MAX: walk until null. The scanner refuses every minting mix at
     parse time, so nothing can be dropped on the way here. *)
-let compile_mint ?(residual_mode = Arts.Residual)
+let compile_signer_count_ge ?residual_mode ~authorized ~threshold __p1 =
+  compile_signer_count_ge_with ?residual_mode ~authorized ~threshold __p1
+
+let compile_mint_with ?requested_optimization ?(residual_mode = Arts.Residual)
     ({ mint_one; authority } : mint_clause) =
-  Dsl.compile_mint_route adabasic_fe ~residual_mode ~mint_one ~authority ()
+  Dsl.compile_mint_route_with ?requested_optimization adabasic_fe ~residual_mode ~mint_one ~authority ()
+
+let compile_mint ?residual_mode __p1 =
+  compile_mint_with ?residual_mode __p1
 
