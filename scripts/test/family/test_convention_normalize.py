@@ -71,10 +71,48 @@ class Units(unittest.TestCase):
 
     def test_ambiguous_or_broken_headers_are_reported_not_rewritten(self):  # R4
         dup = "/ unit-id: x\n/ lane: a\n/ lane: b\n"
-        self.assertEqual(cn.rewrite_header(dup, "karda", "c")[2:], ("ambiguous header: more than one 'lane:' field in the key block", []))
+        self.assertEqual(cn.rewrite_header(dup, "karda", "c")[2:], ("ambiguous header: differing 'lane:' fields in the key block / trailer stanza", []))
         self.assertIn("not terminated", cn.rewrite_header("(* unit-id: x\n lane: a\n", "pascard", "a")[2])
         self.assertIn("no 'unit-id:'", cn.rewrite_header("/ lane: a\n/ purpose: a+b\n", "karda", "a")[2])
         self.assertEqual(cn.rewrite_header("program P;\n", "pascard", "a")[1:3], ([], None))  # no header at all
+
+    # R4 round 2: real header shapes (CU-171 CardaLog, CU-176 AdaBasic, CU-162 PasCard)
+    CU171 = ("% unit-id: CU-171-x\n% corpus-row: CC-0171\n% source-sha256: d0df\n"
+             "%   (recomputed with shasum -a 256 this session; matches the work order)\n"
+             "% license: Apache-2.0\n% purpose: spending\n% base-commit: 2c27\n% date: 2026-09-30\n"
+             "% lane: w6-cu-0171-cardalog\n% reviewer: queued (pending)\n%\n"
+             "% Prose.\n% purpose: spending - an explanatory paragraph, not a field\n\n:- module(m, []).\n")
+    CU176 = ("' unit-id: CU-176-x\n' license: Apache-2.0\n' purpose: spending (the Marlowe input-application boundary;\n"
+             "' the test's Withdraw redemptions spend a second PlutusV2\n' both outside this stand-in, recorded gaps)\n"
+             "' base-commit: 2c27\n' date: 2026-09-30\n' lane: w6-cu-0176-adabasic\n' reviewer: queued\n\n"
+             "' lane: prose after the block\nCONTRACT X\n")
+    CU162 = ("(**\n   unit-id: CU-162-x\n   purpose: proposing (the source matches PProposingScript)\n"
+             "   date: 2026-09-29\n   lane: w5-cu-0162-pascard\n   reviewer: queued\n\n   Family prose.\n\n"
+             "   date: 2026-09-29\n   lane: w5-cu-0162-pascard\n   reviewer: queued (pending) *)\n\nprogram P;\n")
+
+    def test_fields_after_continuation_lines_are_found(self):
+        f, problem = cn.find_header(self.CU171.splitlines(), "cardalog")
+        self.assertIsNone(problem)
+        self.assertEqual([(k, i) for k, _, i, _ in f if k in ("purpose", "lane")], [("purpose", 5), ("lane", 8)])
+        f, _ = cn.find_header(self.CU176.splitlines(), "adabasic")
+        self.assertEqual([(k, i) for k, _, i, _ in f if k in ("purpose", "lane")], [("purpose", 2), ("lane", 7)])
+        # a padded lane after the continuation is rewritten; the explanatory paragraph is not
+        new, ch, problem, _ = cn.rewrite_header(self.CU171, "cardalog", "w6-cu-171-cardalog")
+        self.assertEqual(ch, [("lane", "w6-cu-0171-cardalog", "w6-cu-171-cardalog")])
+        self.assertIn("% purpose: spending - an explanatory paragraph, not a field\n", new)
+        new, ch, _, _ = cn.rewrite_header(self.CU176, "adabasic", "w6-cu-176-adabasic")
+        self.assertEqual([c[0] for c in ch], ["lane"])
+        self.assertIn("' lane: prose after the block\n", new)
+
+    def test_repeated_trailer_stanza_is_identified_and_kept_consistent(self):
+        f, problem = cn.find_header(self.CU162.splitlines(), "pascard")
+        self.assertIsNone(problem)
+        self.assertEqual([i for k, _, i, _ in f if k == "lane"], [4, 10])
+        new, ch, _, _ = cn.rewrite_header(self.CU162, "pascard", "w5-cu-162-pascard")
+        self.assertEqual(len(ch), 2)
+        self.assertEqual(new.count("lane: w5-cu-162-pascard"), 2)
+        differing = self.CU162.replace("   lane: w5-cu-0162-pascard\n   reviewer: queued (pending)", "   lane: other\n   reviewer: queued (pending)")
+        self.assertIn("differing 'lane:'", cn.rewrite_header(differing, "pascard", "x")[2])
 
     def test_purpose_prose_is_never_changed(self):  # R5
         prose = [

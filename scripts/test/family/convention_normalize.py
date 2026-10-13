@@ -79,12 +79,19 @@ PURPOSE_LIST_RE = re.compile(rf"{_PW}(?:[+/]{_PW})*(?=\s|$)")
 
 
 def _kv_lines(lines, lang):
-    """[(key, value, line_index0, span)] for every `key: value` line of the leading comment.
+    """One item per line of the leading comment: a `(key, value, line_index0, span)` tuple
+    for a `key: value` line, else "blank" (empty or a bare comment marker) or "text".
 
     The leading comment is PasCard's `(* ... *)` (through its closing delimiter, which
     may share the last line) or, for the other languages, the leading run of
     comment/blank lines. Returns (items, problem).
     """
+    def item(j, content):
+        m = KV_RE.match(content)
+        if m:
+            return (m.group(1), m.group(2), j, m.span(2))
+        return "blank" if re.fullmatch(r"\s*(?:\(\*+|[*'/%]+)?\s*", content) else "text"
+
     items = []
     if lang == "pascard":
         i = 0
@@ -95,51 +102,69 @@ def _kv_lines(lines, lang):
         for j in range(i, len(lines)):
             start = lines[j].index("(*") + 2 if j == i else 0
             k = lines[j].find("*)", start)
-            m = KV_RE.match(lines[j] if k < 0 else lines[j][:k])
-            items.append((m.group(1), m.group(2), j, m.span(2)) if m else None)
+            items.append(item(j, lines[j] if k < 0 else lines[j][:k]))
             if k >= 0:
                 return items, None
         return [], "leading (* comment is not terminated"
     prefix = LINE_COMMENT[lang]
     for j, line in enumerate(lines):
         if not line.strip():
-            items.append(None)
+            items.append("blank")
             continue
         if not line.lstrip().startswith(prefix):
             break
-        m = KV_RE.match(line)
-        items.append((m.group(1), m.group(2), j, m.span(2)) if m else None)
+        items.append(item(j, line))
     return items, None
 
 
 def find_header(lines, lang):
-    """Locate the provenance key block and return (fields, problem).
+    """Locate the provenance metadata fields and return (fields, problem).
 
     `lines` are line contents without line endings. fields is
     [(key, value, line_index0, (start, end))] for the keys in KEYS, (start, end) being
-    the span of the value inside its line. The key block is the run of consecutive
-    `key: value` lines that starts at the `unit-id:` line of the leading comment
-    (see _kv_lines); prose lines further down that merely look like fields are not
-    part of it. No line-count window is used and nothing after the leading comment
-    is looked at. problem is a string for a missing or ambiguous block (then fields
-    is []); a file without any leading comment has no header and no problem.
+    the span of the value inside its line. The metadata is
+      - the key block: from the `unit-id:` line of the leading comment through the
+        `reviewer:` line (or up to the first blank line when there is none). Lines
+        in between that are not `key: value` (a wrapped `source-sha256` or `purpose`
+        value) are continuations and do not end the block; a blank line does;
+      - optionally a repeated trailer stanza later in the same leading comment: a run
+        of consecutive `date:`/`lane:`/`reviewer:` lines ending in `reviewer:` (the
+        CU-162 shape). Its fields are returned too and must carry the same values as
+        the primary ones, so a rewrite treats them consistently; differing values are
+        an ambiguity problem. Explanatory paragraphs that merely contain `purpose:` or
+        `lane:` are neither.
+    No line-count window is used and nothing after the leading comment is looked at.
+    problem is a string for a missing or ambiguous block (then fields is []); a file
+    without any leading comment has no header and no problem.
     """
     items, problem = _kv_lines(lines, lang)
     if problem or not items:
         return [], problem
-    starts = [n for n, it in enumerate(items) if it and it[0] == "unit-id"]
+    starts = [n for n, it in enumerate(items) if isinstance(it, tuple) and it[0] == "unit-id"]
     if len(starts) != 1:
         return [], (f"{len(starts)} 'unit-id:' lines in the leading comment" if starts
                     else "no provenance key block (no 'unit-id:' line) in the leading comment")
-    block = []
-    for it in items[starts[0]:]:
-        if it is None:
-            break
-        block.append(it)
+    block, n = [], starts[0]
+    while n < len(items) and items[n] != "blank":
+        if isinstance(items[n], tuple):
+            block.append(items[n])
+            if items[n][0] == "reviewer":
+                n += 1
+                break
+        n += 1
+    run = []
+    for it in items[n:] + ["blank"]:
+        if isinstance(it, tuple) and it[0] in ("date", "lane", "reviewer"):
+            run.append(it)
+            continue
+        if run and run[-1][0] == "reviewer" and len(run) > 1:
+            block += run  # repeated trailer stanza
+        run = []
     fields = [f for f in block if f[0] in KEYS]
     for key in ("lane", "purpose"):
-        if sum(1 for f in fields if f[0] == key) > 1:
-            return [], f"ambiguous header: more than one '{key}:' field in the key block"
+        vals = {f[1] for f in fields if f[0] == key}
+        if len(vals) > 1:
+            return [], f"ambiguous header: differing '{key}:' fields in the key block / trailer stanza"
     return fields, None
 
 
@@ -509,6 +534,12 @@ def _run(args, root, bindir, ledgers):
     print(f"  ambiguous header shapes (skipped, reported): {len(problems)}")
     for art, msg in problems:
         print(f"    {art}: {msg}")
+    repeated = [art for art in sorted(texts) if any(
+        sum(1 for f in find_header(texts[art].splitlines(), coverage[art]["language"])[0] if f[0] == k) > 1
+        for k in ("lane", "purpose"))]
+    print(f"  repeated metadata fields identical to the primary (rewritten together): {len(repeated)}")
+    for art in repeated:
+        print(f"    {Path(art).name}")
     print(f"  purpose values with '+' outside the token list (left alone): {len(left)}")
     for art, v in left:
         print(f"    {Path(art).name}: {v[:100]!r}")
