@@ -17,7 +17,11 @@ let lower checked =
     map_of=None;occurs=None;value=Option.map (fun b -> Cabol_common.Ast.OpBool b) d.initial_value;
     loc=loc d.span } in
   let pair op (a_source,a_compact) (b_source,b_compact) =
-    ("("^a_source^" "^op^" "^b_source^")", "("^a_compact^" "^op^" "^b_compact^")") in
+    (* The legacy unary parser consumes a leading ! before looking for a
+       binary operator. Parenthesize each operand so it cannot swallow the
+       other operand; this preserves the checked expression tree. *)
+    ("(("^a_source^") "^op^" ("^b_source^"))",
+     "(("^a_compact^") "^op^" ("^b_compact^"))") in
   let rec render = function
     | Boolean_literal (b,_) -> let s=string_of_bool b in s,s
     | Reference (id,_) -> let d=declaration id in d.name,compact_name d.name
