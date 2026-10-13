@@ -53,11 +53,16 @@ case "$slug" in
   res-all) lang=all ;;
   *) echo "unknown slug: $slug" >&2; exit 2 ;;
 esac
-dossier="lode/critical-review/residual-closure-${stage}/${slug}/REVIEW-R2.md"
-# fall back to the round-1 dossier when no round-2 ran (single-round lanes)
-if ! git cat-file -e "${branch}:${dossier}" 2>/dev/null; then
-  dossier="lode/critical-review/residual-closure-${stage}/${slug}/REVIEW.md"
-fi
+# The operative dossier is the one of the latest review round on the lane
+# branch: REVIEW-R<n>.md with the highest n, else the round-1 REVIEW.md.
+dossier="lode/critical-review/residual-closure-${stage}/${slug}/REVIEW.md"
+for round in 6 5 4 3 2; do
+  candidate="lode/critical-review/residual-closure-${stage}/${slug}/REVIEW-R${round}.md"
+  if git cat-file -e "${branch}:${candidate}" 2>/dev/null; then
+    dossier="$candidate"
+    break
+  fi
+done
 
 echo "== lane-merge $slug (lang=$lang, branch=$branch, stage=$stage) =="
 
