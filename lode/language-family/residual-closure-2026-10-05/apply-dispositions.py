@@ -17,8 +17,27 @@ duplicate unit_ids across files, and any attempt to touch a
 non-honest-residual row. Atomic write (tmp + rename). --verify runs the
 route binary on every 'accepted' artifact and requires exit 0 (cabol/
 pascard/adabasic parse, karda/cardalog check — the HARNESS.md route table).
+
+Options for mixed multi-lane waves (all off by default; without them the
+behaviour above is unchanged):
+
+  --only-recorded-gap  entries whose ledger row is not in state recorded-gap
+                       (census rows, posture records) are SKIPPED and listed,
+                       never touched. An entry whose disposition differs from
+                       the state of a skipped row is listed as a STATE CONFLICT.
+  --combine            several files may target one row. The row gets ONE note
+                       and ONE revision stamp:
+                         <wave> (<date>): <disp> — [LANE1] <note1> | provenance:
+                         <prov1> || [LANE2] <note2> | provenance: <prov2> ...
+                       lanes in command-line order, each part tagged with its
+                       lane slug. All lanes for a row must agree on the
+                       disposition (else exit 2). A repeated identical apply
+                       is a no-op (the stamp is not appended twice).
+  --dry-run            validate, print the full plan, write nothing.
+  --ledger / --lanes-dir  override the default paths (used by the unit tests).
 """
 import argparse
+from collections import Counter
 import json
 import os
 import subprocess
@@ -54,7 +73,17 @@ def main() -> int:
                     help="run the route on every accepted artifact (exit 0 required)")
     ap.add_argument("--date", default=None, help="stamp date (default: today)")
     ap.add_argument("--wave", default="R1", help="wave stamp for notes/revisions (e.g. R1, R4P2C)")
+    ap.add_argument("--only-recorded-gap", action="store_true",
+                    help="skip (and list) entries whose ledger row is not recorded-gap")
+    ap.add_argument("--combine", action="store_true",
+                    help="allow several lane files to target one row; merge their notes")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="validate and print the plan; write nothing")
+    ap.add_argument("--ledger", default=None, help="ledger path (default: the corpus ledger)")
+    ap.add_argument("--lanes-dir", default=None, help="lanes dir for bare file names")
     args = ap.parse_args()
+    ledger_path = Path(args.ledger) if args.ledger else LEDGER
+    lanes_dir = Path(args.lanes_dir) if args.lanes_dir else LANES
 
     import datetime
     stamp = args.date or datetime.date.today().isoformat()
@@ -65,7 +94,7 @@ def main() -> int:
         # compare on the repo-relative form either way
         return path[len(str(ROOT)) + 1:] if path.startswith(str(ROOT) + "/") else path
 
-    rows = [json.loads(l) for l in LEDGER.read_text().splitlines() if l.strip()]
+    rows = [json.loads(l) for l in ledger_path.read_text().splitlines() if l.strip()]
     by_artifact = {norm(r["artifact"]): r for r in rows}
     if len(by_artifact) != len(rows):
         print("ERROR: ledger carries duplicate artifact keys after normalization",
@@ -76,14 +105,20 @@ def main() -> int:
     print(f"NOTE: {len(residual)} flippable rows (recorded-gap state or "
           f"honest-residual marker)", file=sys.stderr)
 
-    flips = {}
+    flips = {}      # artifact -> [(lane slug, entry)] in command-line order
+    skipped = []    # (slug, entry, ledger row) under --only-recorded-gap
+    seen_files = set()
     for name in args.dispositions:
         p = Path(name)
         if not p.is_absolute():
-            p = LANES / name
+            p = lanes_dir / name
         if not p.exists():
             print(f"ERROR: {p} not found", file=sys.stderr)
             return 2
+        if str(p.resolve()) in seen_files:
+            print(f"ERROR: {p} given twice", file=sys.stderr)
+            return 2
+        seen_files.add(str(p.resolve()))
         entries = json.loads(p.read_text())
         if not isinstance(entries, list):
             print(f"ERROR: {p} is not a JSON array", file=sys.stderr)
@@ -110,48 +145,107 @@ def main() -> int:
                       f"the ledger row for {art} "
                       f"({by_artifact[art]['unit_id']!r})", file=sys.stderr)
                 return 2
+            row_state = by_artifact[art].get("state")
+            if args.only_recorded_gap and row_state != "recorded-gap":
+                skipped.append((slug, e, by_artifact[art]))
+                continue
             if art not in residual:
                 print(f"ERROR: {p}: {art} is not a flippable row "
                       "(recorded-gap state required)", file=sys.stderr)
                 return 2
-            if art in flips:
+            if art in flips and not args.combine:
                 print(f"ERROR: duplicate disposition for {art}", file=sys.stderr)
                 return 2
-            flips[art] = (slug, e)
+            if any(s2 == slug for s2, _ in flips.get(art, [])):
+                print(f"ERROR: lane {slug} targets {art} twice", file=sys.stderr)
+                return 2
+            flips.setdefault(art, []).append((slug, e))
+
+    # --combine: every lane entry for one row must agree on the disposition
+    for art, parts in flips.items():
+        if len({e["disposition"] for _, e in parts}) > 1:
+            print(f"ERROR: lanes disagree on the disposition of {art}: "
+                  + ", ".join(f"{s2}={e['disposition']}" for s2, e in parts),
+                  file=sys.stderr)
+            return 2
+
+    def disp_of(parts):
+        return parts[0][1]["disposition"]
 
     print(f"valid dispositions: {len(flips)} "
-          f"(accepted {sum(1 for _, e in flips.values() if e['disposition'] == 'accepted')}, "
-          f"recorded-gap {sum(1 for _, e in flips.values() if e['disposition'] == 'recorded-gap')})")
+          f"(accepted {sum(1 for p_ in flips.values() if disp_of(p_) == 'accepted')}, "
+          f"recorded-gap {sum(1 for p_ in flips.values() if disp_of(p_) == 'recorded-gap')})")
+
+    if args.only_recorded_gap:
+        print(f"skipped (ledger row not recorded-gap): {len(skipped)}")
+        per = Counter((sl, r["state"], r["language"]) for sl, _, r in skipped)
+        for (sl, st, lg), n in sorted(per.items()):
+            print(f"  skip-count {sl} state={st} lang={lg}: {n}")
+        for sl, e, r in skipped:
+            print(f"  skip {sl} {e['unit_id']} {r['language']} "
+                  f"(ledger {r['state']}, entry {e['disposition']})")
+        conflicts = [(sl, e, r) for sl, e, r in skipped if e["disposition"] != r["state"]]
+        print(f"STATE CONFLICTS (entry disposition != ledger state; never applied): "
+              f"{len(conflicts)}")
+        for sl, e, r in conflicts:
+            print(f"  conflict {sl} {e['unit_id']} {r['language']}: "
+                  f"entry {e['disposition']!r}, ledger {r['state']!r}")
 
     if args.verify:
         bad = []
-        for art, (slug, e) in flips.items():
-            if e["disposition"] != "accepted":
+        for art, parts in flips.items():
+            if disp_of(parts) != "accepted":
                 continue
             lang = by_artifact[art]["language"]
             ec = route_exit(ROOT / art, lang)
             mark = "ok" if ec == 0 else f"EXIT {ec}"
-            print(f"  verify {slug} {e['unit_id']}: {mark}")
+            print(f"  verify {'+'.join(s2 for s2, _ in parts)} {parts[0][1]['unit_id']}: {mark}")
             if ec != 0:
-                bad.append((e["unit_id"], ec))
+                bad.append((parts[0][1]["unit_id"], ec))
         if bad:
             print(f"GATE-FAIL: {len(bad)} accepted rows do not pass their route",
                   file=sys.stderr)
             return 3
 
-    for art, (slug, e) in flips.items():
+    new_rev = f"{args.wave.lower().replace('r4p2','r4-p2-')} ({stamp})"
+    plan = []
+    for art, parts in flips.items():
         r = by_artifact[art]
-        r["state"] = e["disposition"]
-        r["note"] = (f"{args.wave} ({stamp}): {e['disposition']} — {e['note']} "
-                     f"| provenance: {e['provenance']}")
-        r["revision"] = f"{r.get('revision', '')} {args.wave.lower().replace('r4p2','r4-p2-')} ({stamp})".strip()
+        disp = disp_of(parts)
+        old_note = r.get("note", "")
+        if args.combine:
+            body = " || ".join(f"[{sl}] {e['note']} | provenance: {e['provenance']}"
+                               for sl, e in parts)
+        else:
+            body = f"{parts[0][1]['note']} | provenance: {parts[0][1]['provenance']}"
+        new_note = f"{args.wave} ({stamp}): {disp} — {body}"
+        plan.append((art, r, parts, old_note, new_note))
+
+    if args.dry_run:
+        print(f"DRY RUN: {len(plan)} rows would change; nothing written")
+        for art, r, parts, old_note, new_note in plan:
+            print(f"--- {r['unit_id']} {r['language']} lanes={'+'.join(s2 for s2, _ in parts)}")
+            print(f"state: {r['state']} -> {disp_of(parts)}")
+            print(f"OLD: {old_note}")
+            print(f"NEW: {new_note}")
+        return 0
+
+    for art, r, parts, old_note, new_note in plan:
+        disp = disp_of(parts)
+        r["state"] = disp
+        r["note"] = new_note
+        prev = r.get("revision", "")
+        if args.combine and prev.endswith(new_rev):
+            pass  # repeated identical apply: do not stack the stamp
+        else:
+            r["revision"] = f"{prev} {new_rev}".strip()
         r["date"] = stamp
-        if e["disposition"] == "accepted":
+        if disp == "accepted":
             r["parse_state"] = "parsed-clean"
             r["parse_exit"] = 0
 
-    mode = LEDGER.stat().st_mode & 0o777
-    tmp = tempfile.NamedTemporaryFile("w", dir=LEDGER.parent, delete=False)
+    mode = ledger_path.stat().st_mode & 0o777
+    tmp = tempfile.NamedTemporaryFile("w", dir=ledger_path.parent, delete=False)
     try:
         for r in rows:
             tmp.write(json.dumps(r) + "\n")  # default ensure_ascii matches the ledger writer
@@ -160,7 +254,7 @@ def main() -> int:
         # os.replace(src, dst): move the tmp ONTO the ledger path. (Do NOT
         # write LEDGER.replace(tmp.name) — Path.replace renames the LEDGER
         # to tmp's path, the reverse direction.)
-        os.replace(tmp.name, LEDGER)
+        os.replace(tmp.name, ledger_path)
     except BaseException:
         if not tmp.closed:
             tmp.close()
@@ -168,7 +262,6 @@ def main() -> int:
             os.unlink(tmp.name)
         raise
 
-    from collections import Counter
     print("ledger states now:", dict(Counter(r["state"] for r in rows)))
     print("commit this flip with a per-lane reasoned message (goal §0.7)")
     return 0
