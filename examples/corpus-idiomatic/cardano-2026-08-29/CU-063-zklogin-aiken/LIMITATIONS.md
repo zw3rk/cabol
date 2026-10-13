@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## cabol
 
 - Groth16 verification leg inexpressible (no composite verifier spelling; registry ships raw BLS12-381 prims only, transform.ml:3581-3591): CBL-28(b) fail-closed terminal REJECT - artifact acceptance set is empty, strictly stronger than source; per-leg fail-open corners below are dominated by it.
-- take/drop 16-byte split + to_int_big_endian (zk_login.ak:22-26) unrendered: no bytestring slice intrinsic (CBL-25); feeds only the Groth16 public inputs.
+- take/drop 16-byte split + to_int_big_endian (zk_login.ak:22-26) unrendered: no bytestring slice intrinsic (CBL-25); feeds only the Groth16 public inputs. — R4BS sharpening (2026-10-13, lane R4BS): the slice intrinsic EXISTS on the locked surface — FUNCTION SLICE-BYTES (GRAMMAR §6; src/cps/transform_expr.ml), landed 2026-06-15 (cd0eadb06), and the big-endian decode is FUNCTION BYTES-TO-INTEGER — so the CBL-25 citation was stale. The leg stays unrendered for the reason the unit's first bullet records: its consumer is the Groth16 composite-verifier gap (CBL-28(b)). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Pinned SnarkVerificationKey (zk_login.ak:48-63) and zk_login_id parameter undeclared: consumers only of the inexpressible leg; CBL-30(3) relocation/placeholder would be dead policy.
 - Interval equality entirely_before(max_epoch): lower NegativeInfinity half inexpressible (tx-valid-from faults on exactly that bound; CU-089 note) - finite-lower transactions unconstrained, a fail-open half.
 - Upper-pin one-tick fail-open corner: a CLOSED upper bound at max_epoch-1 passes tx-valid-to = max_epoch-1 where the source demands open max_epoch.
@@ -44,7 +44,7 @@ Lane uncertainties for the reviewer: 1) entirely_before semantics: the pinned ai
 ## karda
 
 - Groth16 proof verification (:32,:43-84) not rendered — no crypto primitives, byte-array literal spellings, or library imports on the locked surface; kept as contract
-- Ephemeral-key 16-byte split and big-endian widening (:22-26) not rendered — byte-level decoding unattested (CU-060 treatment)
+- Ephemeral-key 16-byte split and big-endian widening (:22-26) not rendered — byte-level decoding unattested (CU-060 treatment) — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-30 proposal); the split and decode are now spellable (bytes[`slice(x;16;32)] + bytes[`int(x)]); the leg stays unrendered — its consumer is the Groth16 composite-verifier class. The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Ephemeral-signature leg (:28; ephemeral_auth.ak:6-8) not rendered — blake2b_224 unsanctioned, operand redeemer-carried; membership shape kept off the accept path to avoid a fail-open self-referential signer check (CU-013 owner_signed ruling)
 - Validity-range equality (:30) not rendered — no upper-bound checked view is attested, and the source-required −∞ lower bound is a bound class tx[`validity;`from] rejects on access: the only bound view inverts the leg, not merely omits it
 - Redeemer unreachable from the locked [tx;datum] policy (KRD-15(4)/(6)) — all four source demands consume redeemer fields

@@ -357,6 +357,7 @@ let check_lib_names ~(typenames : string list)
         names_of l;
         names_of r
     | EReduce (_, e, _) -> names_of e
+    | EByteView (_, args, _) -> List.iter names_of args
     | ECall (callee, args, span) ->
         if not (List.mem callee !env || List.mem callee siblings
                 || Locked_prim.is_expression_prim callee)
