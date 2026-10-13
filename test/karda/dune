@@ -570,3 +570,17 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; -O LEVEL / --no-optimize on `karda compile` (CLI option test).
+(test
+ (name test_optflag_cli)
+ (modules test_optflag_cli)
+ (libraries ounit2 unix)
+ (deps ../../src/karda/karda_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_OPTFLAG_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv KARDA_OPTFLAG_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.karda}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))

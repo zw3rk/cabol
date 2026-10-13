@@ -27,7 +27,9 @@ let usage () =
     \  karda version\n\
     \  karda compile --family-diagnostic --source SRC --out PRETTY\n\
     \    --compact-out COMPACT --map MAP --fingerprint FP --blueprint BP\n\
+    \    [-O LEVEL]\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
+    \    [-O LEVEL | --no-optimize]\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
     \    [--params SIDECAR]\n\
     \    [--mode residual|fixture-residual]\n\
@@ -1339,6 +1341,10 @@ let main () =
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
   | _ :: "compile" :: rest ->
+      Backend_config.run_with_optimization_flags ~tool:"karda compile"
+        ~error_exit:(if List.mem "--source" rest then 2 else 1)
+        rest
+      (fun rest ->
       if List.mem "--source" rest then (
         match parse_public_compile_args rest with
         | Error message ->
@@ -1386,7 +1392,7 @@ let main () =
                       cmd_compile ?requested_flagship path out_opt map_output
                         fc01_specialization fc05_specialization residual_mode
                         ~params_sidecar:(sidecar_path, sidecar_text)
-                        ~family_diagnostic)))
+                        ~family_diagnostic))))
   | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
       cmd_check path ~family_diagnostic:true
   | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
