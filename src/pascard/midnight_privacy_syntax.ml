@@ -635,16 +635,37 @@ let statement_span = function
   | Return_unit span -> span
 
 let claims_source ~filename ~source =
+  let has_ident word tokens =
+    List.exists
+      (fun token ->
+        match token.Ep_lex.kind with
+        | Ep_lex.K_ident actual -> String.equal (lower actual) word
+        | _ -> false)
+      tokens
+  in
+  (* Privacy grammar: circuits with witness declarations. Disclosure,
+     target and validation markers are never dispatch rules: a
+     disclosure-free, wrong-target or otherwise invalid privacy source
+     still routes here so this checker reports the failure instead of
+     falling back to the Boolean route. *)
+  let privacy_grammar tokens =
+    has_ident "circuit" tokens && has_ident "witness" tokens
+  in
   match Ep_lex.tokenize ~file:filename source with
-  | Error _ -> false
-  | Ok tokens ->
-      let has word =
-        List.exists
-          (fun token ->
-            match token.Ep_lex.kind with
-            | Ep_lex.K_ident actual ->
-                String.equal (lower actual) (lower word)
-            | _ -> false)
-          tokens
+  | Ok tokens -> privacy_grammar tokens
+  | Error _ ->
+      (* Lexical dispatch cannot depend on a clean lex either: fall back
+         to a case-insensitive source-text scan so lex-broken privacy
+         sources still route here. Ordinary sources name neither
+         circuit nor witness. *)
+      let lowered = String.lowercase_ascii source in
+      let contains needle =
+        let nlen = String.length needle
+        and slen = String.length lowered in
+        let rec scan index =
+          index + nlen <= slen
+          && (String.sub lowered index nlen = needle || scan (index + 1))
+        in
+        scan 0
       in
-      has "witness" && has "disclosure"
+      contains "circuit" && contains "witness"

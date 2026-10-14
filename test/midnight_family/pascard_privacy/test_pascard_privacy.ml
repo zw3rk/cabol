@@ -105,6 +105,27 @@ let find_decl contract name =
     (fun (d : Privacy.declaration) -> d.name = name)
     (Privacy.contract contract).declarations
 
+let strip_all_disclosures text =
+  let marker = " with disclosure" in
+  let rec loop current =
+    match
+      (let old_length = String.length marker in
+       let rec find index =
+         if index + old_length > String.length current then None
+         else if String.sub current index old_length = marker then Some index
+         else find (index + 1)
+       in
+       find 0)
+    with
+    | None -> current
+    | Some index ->
+        loop
+          (String.sub current 0 index
+          ^ String.sub current (index + String.length marker)
+              (String.length current - index - String.length marker))
+  in
+  loop text
+
 let test_reference_and_spans () =
   let checked = check_source source in
   let contract = Privacy.contract checked in
@@ -248,6 +269,109 @@ let test_rejections () =
     (replace_once source "MidnightV1.write(authorKey, derivedKey) with disclosure;"
        "MidnightV1.write(authorKey, secretKey) with disclosure;")
 
+let test_callback_spelling () =
+  (* Only the approved MidnightV1.getLocalWitness spelling enrolls:
+     underscore, affix and foreign callback names are rejected even
+     though a normalizing resolver would conflate them. *)
+  assert_rejected_code "PASCARD-PRIVACY-WITNESS-CALLBACK"
+    (replace_once source "getLocalWitness()" "get_local_witness()");
+  assert_rejected_code "PASCARD-PRIVACY-WITNESS-CALLBACK"
+    (replace_once source "getLocalWitness()" "getLocalWitnessExtra()");
+  assert_rejected_code "PASCARD-PRIVACY-WITNESS-CALLBACK"
+    (replace_once source "getLocalWitness()" "fetchWitness()");
+  (* The approved spelling with an argument is an arity failure, not an
+     enrollment failure. *)
+  assert_rejected_code "PASCARD-PRIVACY-WITNESS-ARITY"
+    (replace_once source "getLocalWitness()" "getLocalWitness(BoardDomain)")
+
+let test_raw_alias_chain () =
+  (* Single-hop alias: hashing is skipped, so the raw secret flows
+     straight into a disclosed write. *)
+  assert_rejected_code "PASCARD-PRIVACY-WITNESS-DISCLOSURE"
+    (replace_once source
+       "derivedKey := PersistentHash(BoardDomain, secretKey);"
+       "derivedKey := secretKey;");
+  (* Two-hop alias chain through a second working cell. *)
+  let chained =
+    source
+    |> (fun text ->
+         replace_once text
+           "var derivedKey: Bytes32;\nbegin\n  require(boardStatus = False);"
+           "var derivedKey: Bytes32;\nvar aliasKey: Bytes32;\n\
+            begin\n  require(boardStatus = False);")
+    |> fun text ->
+         replace_once text
+           "derivedKey := PersistentHash(BoardDomain, secretKey);"
+           "aliasKey := secretKey;\n  derivedKey := aliasKey;"
+  in
+  assert_rejected_code "PASCARD-PRIVACY-WITNESS-DISCLOSURE" chained;
+  (* Branch join: raw on one arm stays raw after the join, even though
+     the other arm assigns public zeros under a public guard. *)
+  let joined =
+    replace_once source
+      "derivedKey := PersistentHash(BoardDomain, secretKey);"
+      "if boardStatus = True then begin\n\
+      \    derivedKey := ZeroBytes32;\n\
+      \  end else begin\n\
+      \    derivedKey := secretKey;\n\
+      \  end;"
+  in
+  assert_rejected_code "PASCARD-PRIVACY-WITNESS-DISCLOSURE" joined
+
+let test_hash_taint_without_raw () =
+  (* A hash-derived copy is publishable (hashing loses the raw-byte
+     class) but stays tainted: controlling a public write with it is
+     still refused at the shared boundary. *)
+  let aliased =
+    source
+    |> (fun text ->
+         replace_once text
+           "var derivedKey: Bytes32;\nbegin\n  require(boardStatus = False);"
+           "var derivedKey: Bytes32;\nvar copyKey: Bytes32;\n\
+            begin\n  require(boardStatus = False);")
+    |> (fun text ->
+         replace_once text
+           "derivedKey := PersistentHash(BoardDomain, secretKey);"
+           "derivedKey := PersistentHash(BoardDomain, secretKey);\n\
+           \  copyKey := derivedKey;")
+    |> fun text ->
+         replace_once text
+           "MidnightV1.write(boardStatus, True) with disclosure;"
+           "if copyKey = authorKey then begin\n\
+           \    MidnightV1.write(boardStatus, True) with disclosure;\n\
+           \  end;"
+  in
+  let codes = error_codes aliased in
+  assert_true
+    (List.mem "MIDNIGHT-PRIVATE-CONTROL" codes)
+    ("hash-aliased private control was not refused, got: "
+    ^ String.concat "," codes);
+  assert_true
+    (not (List.mem "PASCARD-PRIVACY-WITNESS-DISCLOSURE" codes))
+    "hash-derived copy was misreported as raw witness bytes"
+
+let test_const_assignment () =
+  (* Constants keep their declaration role: assigning the domain
+     constant is refused even with an exactly-sized value. *)
+  assert_rejected_code "PASCARD-PRIVACY-CONSTANT-ASSIGNMENT"
+    (replace_once source "begin\n  require(boardStatus = False);"
+       "begin\n  BoardDomain := \"0123456789\";\n  require(boardStatus = False);")
+
+let test_fixture () =
+  let channel = open_in "../fixtures/privacy_bulletin_board.pas" in
+  let length = in_channel_length channel in
+  let text = Bytes.create length in
+  really_input channel text 0 length;
+  close_in channel;
+  let fixture = Bytes.to_string text in
+  assert_true (fixture = source)
+    "privacy fixture drifted from the approved inline source";
+  let checked = check_source fixture in
+  let contract = Privacy.contract checked in
+  assert_true
+    (List.length contract.entries = 2)
+    "privacy fixture did not admit post/clear"
+
 let test_comments_and_trailing_tokens () =
   let commented = "// frontend comment\n" ^ source in
   ignore (check_source commented);
@@ -277,12 +401,36 @@ end.
     "Boolean transition source selected the privacy route";
   assert_true
     (not (claims "program Example; witness x: Boolean; begin return unit end."))
-    "source without a disclosure write selected the privacy route"
+    "source without a circuit selected the privacy route";
+  (* Dispatch is grammar-based, never validation-based: a
+     disclosure-free or wrong-target privacy source still routes here,
+     as does a lex-broken one, while lex-broken ordinary sources stay
+     out. *)
+  assert_true
+    (claims (strip_all_disclosures source))
+    "disclosure-free privacy source missed the privacy route";
+  assert_true
+    (claims
+       (replace_once source "target MidnightZkirV1" "target CardanoUplcV3"))
+    "wrong-target privacy source missed the privacy route";
+  assert_true
+    (claims (source ^ "\n{ unterminated comment"))
+    "lex-broken privacy source missed the privacy route";
+  assert_true
+    (not
+       (claims
+          "program Example; begin return unit end.\n{ unterminated comment"))
+    "lex-broken ordinary source selected the privacy route"
 
 let () =
   test_reference_and_spans ();
   test_renamed_general_subset ();
   test_rejections ();
+  test_callback_spelling ();
+  test_raw_alias_chain ();
+  test_hash_taint_without_raw ();
+  test_const_assignment ();
+  test_fixture ();
   test_comments_and_trailing_tokens ();
   test_selection ();
   print_endline

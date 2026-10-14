@@ -38,11 +38,13 @@ let convert_syntax (d : S.diagnostic) : diagnostic =
 let convert_privacy (d : P.diagnostic) : diagnostic =
   { C.code = d.P.code; message = d.P.message; span = to_checked_span d.P.span }
 
-let resolve_callback callback =
-  String.map (function '_' -> '-' | ch -> Char.uppercase_ascii ch) callback
-
-let enrolled_callback name =
-  resolve_callback name = "GET-LOCAL-WITNESS"
+(* Explicit approved spelling: only source [MidnightV1.getLocalWitness]
+   resolves to the enrolled [GET-LOCAL-WITNESS] callback. Similarly named
+   functions ([get_local_witness], [getOtherWitness], ...) are rejected;
+   nothing is normalized into enrollment. The comparison is
+   case-insensitive to preserve Pascal identifier idioms, but
+   underscores, hyphens and affixes never fold away. *)
+let enrolled_callback name = lower name = "getlocalwitness"
 
 (* [Bytes64] is the zero-right-padded message type; every other width is
    exact (keys, hashes, domains). *)
@@ -105,10 +107,13 @@ let check_source ~filename ~source =
         | RBool -> P.Boolean
         | RBytes width -> P.Bytes { width; policy = bytes_policy width }
       in
-      (* Global scope: consts, ledgers, witnesses. *)
+      (* Global scope: consts, ledgers, witnesses. Constants keep their
+         declaration role: they lower as initialized working storage but
+         are never assignment targets. *)
       let globals = ref [] in
       let declarations = ref [] in
       let global_names = ref [] in
+      let const_ids = ref [] in
       let note_name seen span name =
         if List.exists (fun n -> upper n = upper name) !seen then
           fail span "PASCARD-PRIVACY-NAME-COLLISION"
@@ -134,6 +139,7 @@ let check_source ~filename ~source =
             }
           in
           add_decl declaration;
+          const_ids := id :: !const_ids;
           globals :=
             (c.S.const_name, { id; storage = P.Local; vtype = declaration.P.value_type })
             :: !globals)
@@ -352,7 +358,26 @@ let check_source ~filename ~source =
             fail pspan "PASCARD-PRIVACY-TYPE"
               "Value does not match the declared value type"
       in
-      let rec convert_statement scope (statement : S.statement) =
+      (* Raw-witness provenance: which declarations hold unhashed
+         callback bytes on the current path. Fetches mark their target
+         raw; plain assignment propagates raw through aliases; hashing
+         loses the raw-byte class (the hash result stays tainted at the
+         shared boundary but is publishable here); Boolean combinations
+         never hold raw bytes. Literals clear raw. *)
+      let raw_mem raw id = List.exists (fun other -> other = id) raw in
+      let raw_of_expr scope raw (expr : S.expression) =
+        match expr with
+        | S.Ref (name, _) -> (
+            match List.find_opt (fun (n, _) -> upper n = upper name) scope with
+            | Some (_, info) -> raw_mem raw info.id
+            | None -> false)
+        | S.Hash _ -> false
+        | S.Bool_lit _ | S.Int_lit _ | S.String_lit _ | S.Zero_bytes _
+        | S.Not _ | S.And _ | S.Or _ | S.Equal _ | S.Not_equal _ ->
+            false
+      in
+      let raw_join left right = List.sort_uniq compare (left @ right) in
+      let rec convert_statement scope raw (statement : S.statement) =
         match statement with
         | S.Require (condition, _) ->
             let converted, kind = convert_expr scope condition in
@@ -362,14 +387,15 @@ let check_source ~filename ~source =
                 fail
                   (to_privacy_span (S.expression_span condition))
                   "PASCARD-PRIVACY-TYPE" "Guard conditions must be Boolean");
-            Some
-              (P.Require
-                 {
-                   condition = converted;
-                   code = "PASCARD-PRIVACY-REQUIRE";
-                   message = "PasCard privacy requirement failed";
-                   span = to_privacy_span (S.statement_span statement);
-                 })
+            ( Some
+                (P.Require
+                   {
+                     condition = converted;
+                     code = "PASCARD-PRIVACY-REQUIRE";
+                     message = "PasCard privacy requirement failed";
+                     span = to_privacy_span (S.statement_span statement);
+                   }),
+              raw )
         | S.Assign assign ->
             let pspan = to_privacy_span assign.S.span in
             (match
@@ -380,7 +406,7 @@ let check_source ~filename ~source =
             | None ->
                 fail pspan "PASCARD-PRIVACY-UNKNOWN-REFERENCE"
                   ("Unknown declaration " ^ assign.S.assign_target);
-                None
+                (None, raw)
             | Some (_, info) -> (
                 (match info.storage with
                 | P.Local | P.Witness -> ()
@@ -391,11 +417,21 @@ let check_source ~filename ~source =
                 | P.Public_argument ->
                     fail pspan "PASCARD-PRIVACY-ASSIGN-TARGET"
                       "Public arguments cannot be assigned");
+                if List.exists (fun id -> id = info.id) !const_ids then (
+                  fail pspan "PASCARD-PRIVACY-CONSTANT-ASSIGNMENT"
+                    "Constants keep their declaration role and cannot be \
+                     assigned");
                 let converted, kind = convert_expr scope assign.S.assign_value in
                 check_value_assign pspan fail info kind;
-                Some
-                  (P.Assign_local
-                     { target = info.id; value = converted; span = pspan })))
+                let raw_out =
+                  if raw_of_expr scope raw assign.S.assign_value then
+                    raw_join [ info.id ] raw
+                  else List.filter (fun id -> id <> info.id) raw
+                in
+                ( Some
+                    (P.Assign_local
+                       { target = info.id; value = converted; span = pspan }),
+                  raw_out )))
         | S.Fetch fetch ->
             let pspan = to_privacy_span fetch.S.span in
             if not (enrolled_callback fetch.S.func_name) then (
@@ -403,11 +439,11 @@ let check_source ~filename ~source =
                 (to_privacy_span fetch.S.func_span)
                 "PASCARD-PRIVACY-WITNESS-CALLBACK"
                 ("Witness callback " ^ fetch.S.func_name ^ " is not enrolled");
-              None)
+              (None, raw))
             else if fetch.S.arg_count <> 0 then (
               fail pspan "PASCARD-PRIVACY-WITNESS-ARITY"
                 "Witness callbacks take zero arguments";
-              None)
+              (None, raw))
             else
               (match
                  List.find_opt
@@ -417,35 +453,36 @@ let check_source ~filename ~source =
               | None ->
                   fail pspan "PASCARD-PRIVACY-UNKNOWN-REFERENCE"
                     ("Unknown declaration " ^ fetch.S.fetch_target);
-                  None
+                  (None, raw)
               | Some (_, info) -> (
                   match info.storage, info.vtype with
                   | P.Witness, P.Bytes { width = 32; policy = P.Exact } ->
-                      Some
-                        (P.Fetch_witness
-                           {
-                             callback = "GET-LOCAL-WITNESS";
-                             target = info.id;
-                             span = pspan;
-                           })
+                      ( Some
+                          (P.Fetch_witness
+                             {
+                               callback = "GET-LOCAL-WITNESS";
+                               target = info.id;
+                               span = pspan;
+                             }),
+                        raw_join [ info.id ] raw )
                   | P.Witness, _ ->
                       fail pspan "PASCARD-PRIVACY-WITNESS-SIGNATURE"
                         "Witness callbacks return exactly Bytes<32>";
-                      None
+                      (None, raw)
                   | _ ->
                       fail pspan "PASCARD-PRIVACY-WITNESS-TARGET"
                         "Witness callbacks return into a witness declaration";
-                      None))
+                      (None, raw)))
         | S.Write write ->
             let pspan = to_privacy_span write.S.span in
             if lower write.S.func_name <> "write" then (
               fail pspan "PASCARD-PRIVACY-WRITE"
                 "Only MidnightV1.write is supported by this target";
-              None)
+              (None, raw))
             else if not write.S.disclosed then (
               fail pspan "PASCARD-PRIVACY-DISCLOSURE"
                 "Public writes need an explicit with disclosure";
-              None)
+              (None, raw))
             else
               (match
                  List.find_opt
@@ -455,36 +492,33 @@ let check_source ~filename ~source =
               | None ->
                   fail pspan "PASCARD-PRIVACY-UNKNOWN-REFERENCE"
                     ("Unknown declaration " ^ write.S.write_target);
-                  None
+                  (None, raw)
               | Some (_, info) -> (
                   match info.storage with
                   | P.Public_ledger ->
                       let converted, kind = convert_expr scope write.S.write_value in
                       check_value_assign pspan fail info kind;
                       (* Frontend restriction: raw witness bytes are never
-                         published. Hashed or copied working values stay
-                         admissible; the shared taint laws are unchanged. *)
-                      (match write.S.write_value with
-                      | S.Ref (name, _) -> (
-                          match
-                            List.find_opt
-                              (fun (n, _) -> upper n = upper name)
-                              scope
-                          with
-                          | Some (_, target) when target.storage = P.Witness ->
-                              fail pspan
-                                "PASCARD-PRIVACY-WITNESS-DISCLOSURE"
-                                "Publishing raw witness bytes is refused; \
-                                 derive with PersistentHash first"
-                          | _ -> ())
-                      | _ -> ());
-                      Some
-                        (P.Write_public
-                           { target = info.id; value = converted; span = pspan })
+                         published, even through assignment aliases. Hashed
+                         working values stay admissible (hashing loses the
+                         raw-byte class); the shared taint laws are
+                         unchanged. *)
+                      if raw_of_expr scope raw write.S.write_value then
+                        fail pspan "PASCARD-PRIVACY-WITNESS-DISCLOSURE"
+                          "Publishing raw witness bytes is refused; derive \
+                           with PersistentHash first";
+                      ( Some
+                          (P.Write_public
+                             {
+                               target = info.id;
+                               value = converted;
+                               span = pspan;
+                             }),
+                        raw )
                   | _ ->
                       fail pspan "PASCARD-PRIVACY-WRITE-TARGET"
                         "Public writes must target a declared ledger cell";
-                      None))
+                      (None, raw)))
         | S.If { condition; then_body; else_body; _ } ->
             let converted, kind = convert_expr scope condition in
             (match kind with
@@ -493,21 +527,37 @@ let check_source ~filename ~source =
                 fail
                   (to_privacy_span (S.expression_span condition))
                   "PASCARD-PRIVACY-TYPE" "Branch conditions must be Boolean");
-            let convert_branch statements =
-              List.filter_map (convert_statement scope) statements
+            let convert_branch raw_in statements =
+              let raw_branch = ref raw_in in
+              let converted =
+                List.filter_map
+                  (fun statement ->
+                    let converted, raw_out =
+                      convert_statement scope !raw_branch statement
+                    in
+                    raw_branch := raw_out;
+                    converted)
+                  statements
+              in
+              (converted, !raw_branch)
             in
-            Some
-              (P.If
-                 {
-                   condition = converted;
-                   then_body = convert_branch then_body;
-                   else_body = convert_branch else_body;
-                   span = to_privacy_span (S.statement_span statement);
-                 })
+            let then_converted, raw_then = convert_branch raw then_body in
+            let else_converted, raw_else = convert_branch raw else_body in
+            (* Join: raw on any path stays raw after the branch. *)
+            ( Some
+                (P.If
+                   {
+                     condition = converted;
+                     then_body = then_converted;
+                     else_body = else_converted;
+                     span = to_privacy_span (S.statement_span statement);
+                   }),
+              raw_join raw_then raw_else )
         | S.Return_unit _ ->
-            Some
-              (P.Return_unit
-                 (to_privacy_span (S.statement_span statement)))
+            ( Some
+                (P.Return_unit
+                   (to_privacy_span (S.statement_span statement))),
+              raw )
       in
       let entries =
         List.map
@@ -591,8 +641,18 @@ let check_source ~filename ~source =
                   };
                 extend var.S.var_name { id; storage = P.Local; vtype })
               circuit.S.vars;
+            (* Raw-witness provenance is entry-local: each circuit starts
+               clean and threads the set through its own body. *)
+            let raw_path = ref [] in
             let effects =
-              List.filter_map (convert_statement !scope) circuit.S.body
+              List.filter_map
+                (fun statement ->
+                  let converted, raw_out =
+                    convert_statement !scope !raw_path statement
+                  in
+                  raw_path := raw_out;
+                  converted)
+                circuit.S.body
             in
             let id = fresh_id () in
             {
