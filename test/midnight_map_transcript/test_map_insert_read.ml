@@ -161,7 +161,7 @@ let test_insert_then_present_read_ready _ =
   let positions = Hashtbl.create 8 in
   List.iter
     (fun entry ->
-      match (string_field "kind" entry, int_field "seq") with
+      match (string_field "kind" entry, int_field "seq" entry) with
       | Some kind, Some seq
         when kind = "query-map-insert" || kind = "query-map-read" ->
           let cell =

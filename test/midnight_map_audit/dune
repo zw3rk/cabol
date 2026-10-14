@@ -1,0 +1,4 @@
+(executable
+ (name emit_audit)
+ (modules emit_audit)
+ (libraries cabol.parser cabol.common cabol.validation cabol.midnight yojson unix))

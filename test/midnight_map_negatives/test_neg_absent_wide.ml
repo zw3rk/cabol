@@ -28,7 +28,6 @@ let hex_of_bytes bytes =
 
 let bytes_255_32 = List.init 32 (fun _ -> 255)
 let hex_ff_32 = hex_of_bytes bytes_255_32
-let hex_7f_32 = hex_of_bytes (List.init 32 (fun _ -> 0x7f))
 
 let read_file path =
   let channel = open_in_bin path in
@@ -166,11 +165,13 @@ let test_absent_key_nonempty_map _ =
   (* Nonempty snapshot (two entries) queried with an absent third key.
      The transcript key is rewritten consistently so the only failure is
      membership. *)
-  let second_entry = `Assoc [("key", `Assoc [("bytesHex", `String hex_7f_32)]);
-    ("value", `Assoc [("integer", `String "11")])] in
-  let replay = map_path replay ["ledgerSnapshots"; "0"; "value"; "mapEntries"]
-    (function `List entries -> `List (entries @ [second_entry])
-      | _ -> assert_failure "mapEntries list") in
+  (* The real builder already supplies two distinct entries, including its
+     7f sentinel. Keep that nonempty snapshot rather than appending a
+     duplicate sentinel that would reject before membership is checked. *)
+  let entries = path replay ["ledgerSnapshots"; "0"; "value"; "mapEntries"] in
+  (match entries with
+  | `List rows -> assert_bool "nonempty fixture has two distinct entries" (List.length rows >= 2)
+  | _ -> assert_failure "mapEntries list");
   let replay = map_path replay ["entryArguments"; "0"; "value"]
     (replace "bytesHex" (`String hex_ff_32)) in
   let replay = map_path replay

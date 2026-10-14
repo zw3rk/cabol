@@ -1,4 +1,4 @@
-(* X1 map negatives: cell binding vs claim/state.
+(* X1 map negatives: cell binding, claim and state.
    Independent negative controls for the N1 cell-binding rule. Every case
    runs through the actual validation seam
    (Backend.official_replay_input_validation_json) fed by the public
@@ -168,7 +168,7 @@ let test_missing_layout_binding _ =
     (validate missing replay)
 
 let tests =
-  "x1 map negatives: cell binding vs claim/state" >::: [
+  "x1 map negatives: cell binding, claim and state" >::: [
     "layout and valid control" >:: test_layout_and_valid_control;
     "wrong cell at a real second cell" >:: test_wrong_cell_real_second_cell;
     "wrong out-of-range cell" >:: test_wrong_cell_out_of_range;

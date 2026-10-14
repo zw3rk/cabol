@@ -14,9 +14,6 @@ let write_file path bytes =
   Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () ->
     output_string channel bytes; flush channel; Unix.fsync (Unix.descr_of_out_channel channel))
 let json_text value = Yojson.Safe.pretty_to_string value ^ "\n"
-let assoc = function `Assoc fields -> fields | _ -> fail "internal JSON shape mismatch"
-let string_field key json = match List.assoc_opt key (assoc json) with
-  | Some (`String value) -> value | _ -> fail ("missing JSON string field " ^ key)
 let is_directory path = try (Unix.lstat path).Unix.st_kind = Unix.S_DIR with _ -> false
 let source_error (error : Cabol_parser.Parse.parse_error) =
   fail (Printf.sprintf "%s:%d:%d: %s: %s" error.filename error.line error.column
