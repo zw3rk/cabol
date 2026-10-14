@@ -1537,3 +1537,59 @@ DO: write the policy with `PlutusV3.spendingValidator`. A well-formed reference 
 DON'T: spend against constructor tag 1, a third field, an integer in place of the constructor, a non-bytes id, a non-integer index, or a one-field reference. Each of those rejects with the error term on every program that uses the combinator. The older `s: Spending` boundary reads a reference field only when the program names it, and it does not perform this check.
 
 A helper in the program whose name is a library primitive (`cast`, `constrTag`, `constrFields`, `count`, `first`) does not capture calls written in the shipped `PlutusV3` adapter: those calls resolve in the library's own scope. A callback passed to the combinator still runs, and a call the program itself writes still uses the program's lambda of that name.
+
+---
+
+residual-closure strictness work, round 2 (rulings 5, 9 and 16 of 2026-10-14), lane family/eq-karda, author grok-4.7, reviewed by gpt-6.1-sol in three rounds (`lode/critical-review/cost-autoresearch/eq-karda/REVIEW-ID.md`: REVISE, four changes; `REVIEW-ID-R2.md`: REVISE, a scope leak; `REVIEW-ID-R3.md`: ACCEPT, register text checked), merged; KRD-36 as proposed. Application-time correction: statements about "the pinned evaluator" name the evaluator pinned before 2026-10-14; the pin moved that day.
+
+**KRD-36 — The locked boundary checks the script context before it unwraps it.** Parity with PasCard is the fixture's 118 rows, and only those rows. On this compiler the fixture matrix is 48 accept and 70 reject by check under both evaluators.
+
+The evaluator pinned before 2026-10-14 (pluc-private `aff38dcc`) sends constructor tag 2 to the list branch, and its `unConstrData` faults on tags 7 to 126. The matrix under that evaluator matches `target-pascard-matrix.json` on all 118 rows. The fixed evaluator, pinned since 2026-10-14, is pluc-private `d35af1cc`, at `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`. Under that evaluator the same 118 rows are 48 accept and 70 reject by check. Measured on installed karda `3cba8a249b1e17aa72efaf51bf877be8c1a3a89a511c78f1139a89882045eb18`, commits `4266a11e9` (opening scope) and `9f6a8fbcc` (strict closure).
+
+History, before the strict closure law: the fixed evaluator accepted the lower closure whose tag is 2 (`mutate.vesting_claim.root.0.7.0.1:wrong_tag`), so that measurement was 49 accept and 69 reject by check. The evaluator pinned before 2026-10-14 already rejected that row. Those counts were taken on commit 387483014. They are not the current law. A closure tag other than 0 or 1 is now the script error on both evaluators, and the fixed matrix is 48 accept and 70 reject by check.
+
+Beyond the fixture Karda keeps its own law.
+
+A cast checks a declared scalar `PubKeyHash` (exactly 28 bytes) and a declared `POSIXTime` (an integer) when the cast runs, including a field the policy does not read. PasCard checks those scalars when the policy reads them. A malformed unused declared `PubKeyHash` or `POSIXTime` rejects on Karda and can accept on PasCard. That difference stays.
+
+Other declared fields are left raw at the cast. An ordinary `Bytes`, `ScriptHash`, string, list, or `Data` field, and a nested nominal record inside a field, are not deeply checked. Adapter shape checks are a different contract: a `TxOutRef` id is bytes of any length, and its index is an integer of any sign. Those checks are not applied to an ordinary datum-schema scalar.
+
+A transaction view the policy does not read is not decoded. A malformed validity range or a malformed signatory list can pass a policy that never reads that view.
+
+Signatory elements are validated by membership. The walk has no length limit and continues after a match, so a malformed later element rejects. Exactly 28 bytes, after a bytes kind test, applies to the signatories view and to a list declared to contain `PubKeyHash`. A miss is the script error. A count of the signatories, or a binding of that view that does not walk the elements, checks that the field is a list and does not check the elements. An ordinary `Bytes`, `ScriptHash`, or string list, and a raw Data byte list, keep any byte width. A non-bytes element on that path is `unBData`. That path does not promise a total kind decode.
+
+The upper bound, when the policy reads it:
+
+- A finite point has one integer. Its closure is Constr 0 [] (open) or Constr 1 [] (closed), with no fields. Open subtracts one. Closed keeps the time. Any other tag is the script error. This is the strict closure law, the same law in all five languages. PasCard was changed to it as well (PAS-31).
+- Constructor 0 and constructor 2 are infinite. A fence comparison is false. The fields and the closure of that infinite point are not checked. A policy that requires the fence rejects by the require. A policy that requires the comparison to be false accepts. A direct read of the infinite upper bound, outside a comparison, is the script error.
+- Any other constructor tag is the script error.
+- An integer, a list, a map, or bytes in place of the extended point is the script error. The upper point uses the same constructor-kind test as the lower point.
+
+Under the evaluator pinned before 2026-10-14, constructor tag 2 failed that kind test, so a well-formed positive infinity rejects both fence policies by check. The fixed evaluator treats tag 2 as a constructor. The compiler follows the fixed evaluator.
+
+The lower bound, when the policy reads it, must be finite with one integer. An infinite lower bound is the script error. Its closure uses the same two tags: open adds one, closed keeps the time, and any other tag is the script error.
+
+The rows that changed from accept to reject by check include an extra field on the lower Finite, an extra field on the lower closure, and an extra field on the lower Bound. The lower closure whose tag is 2 also changes: under the old evaluator the kind test rejects it, and under the fixed evaluator the strict tag check rejects it. The enclosing interval is a different record: an extra field there was already a rejection.
+
+A purpose combinator casts the declared credential, voter, certificate, or procedure even when the policy is constant. PasCard's named gates leave those payloads as Data. A 27-byte hash, or a tag that does not match the declared record, rejects on Karda and can accept on PasCard. The spending combinator also casts the spent reference when the policy does not open the datum. That is the round-1 difference and stays.
+
+DO: write the policy with `PlutusV3.spendingValidator`. On a well-formed context the policy runs. That includes a closed, open, negative-infinity, or positive-infinity upper bound when the policy does not read it; one or several 28-byte signatories including the beneficiary; an empty transaction id; output index 0 and a negative index; and a negative deadline when the lower bound is at or after it.
+
+DON'T: put an integer where the context, the transaction, the datum, the Maybe, the interval, or the read lower bound is a constructor; drop or add a field on those records; put a non-integer in the declared `POSIXTime` or in the Finite time of the bound the policy reads; put a non-bytes value or a short bytes value in the declared `PubKeyHash` or in a signatory the membership walk reaches; add a field on the lower Finite, the lower closure, or the lower Bound; or give a finite bound's closure a tag other than 0 or 1. Each rejects with the error term.
+
+These are not rejections: a short or non-bytes element seen only by a count or an unused binding of the signatories; a field or a closure on an infinite upper bound when the policy requires the fence to be false; a one-byte element of a declared `list Bytes`. A closure tag other than 0 or 1 on a finite bound the policy reads is a rejection. That loose reading is withdrawn.
+
+Surfaces that have these laws: the locked emit route, `src/karda/locked_emit.ml`. That is the `ScriptContext` cast, the `TxInfo` check on that cast, `constrTag` and `constrFields`, the purpose and datum casts, the signatories view, and `validity.from` / `validity.to` for the bound that is read.
+
+Surfaces that do not have these laws:
+
+- The older `s: Spending` boundary (`src/karda/narrowing_impl.ml`), including the FC05, FC06, and FC07 ports. The older eight-signer cap stays there.
+- The array and typed residual lowering, including `src/karda/value_view.ml` and its own validity walk. FC00 through FC04, the array sources, and FC05 cancel stay on that route.
+- Mint map decoding. It is raw `UnMapData`. The nested walks are not a total decode.
+- Own-policy dispatch and resolution. A mint asset or count-at view unwraps `ScriptInfo` with raw `UnConstrData` before the later purpose cast. The input, address, and credential walk that resolves the policy id is unguarded.
+- A schema scalar, list, or Data field a cast did not prove, and a nested nominal record inside a field. A later integer, bytes, or list unwrap, or a field projection, can fault.
+- `first` on an empty list. That includes a list whose kind was proved, `constrFields` of an empty constructor, and empty signatories. Nonemptiness is a separate proof. Count walks a proved list and does not validate its elements.
+- The signatory count and bind paths. They check the list kind, not the elements.
+- The fields and the closure of an infinite upper bound.
+
+No new call was added in `src/karda/lib/PlutusV3.karda`. Calls already written there still resolve in the library's own scope (KRD-35). A callback passed to the combinator still runs, and a call the program itself writes still uses the program's lambda of that name.

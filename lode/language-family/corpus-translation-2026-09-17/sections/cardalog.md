@@ -1693,3 +1693,51 @@ DO: `go(script_context(_Tx, _R, spending_script(_Ref, _D))).` accepts
 DON'T: expect `Constr 1 [tx id, index]`, `Constr 0 [tx id, index, extra]`,
 an integer in place of the record, an integer id or a bytes index to pass:
 each ends in the error term.
+
+---
+
+residual-closure strictness work, round 2 (rulings 5, 9 and 16 of 2026-10-14), lane family/eq-cardalog, author grok-4.7, reviewed by gpt-6.1-sol in four rounds (`lode/critical-review/cost-autoresearch/eq-cardalog/REVIEW-ID.md`: REVISE, four changes; `REVIEW-ID-R2.md` and `REVIEW-ID-R3.md`: REVISE, unsound sharing across clause alternatives; `REVIEW-ID-R4.md`: ACCEPT), merged; CLG-35 (the proposal had no number). Application-time corrections: the closure-tag difference to PasCard is replaced by the ruled common law (two table rows removed; the negative-tag row stays as an observation under the old evaluator); the parity claim names both evaluators.
+
+**CLG-35 — The locked boundary checks the records and scalars a clause matches.** Parity with PasCard is the fixture's 118 rows only. Beyond that fixture CardaLog keeps its own law.
+
+> A locked spending clause (`:- module`, lowered by the locked route) checks Data on the paths it matches:
+> 1. On a boolean clause, before every unwrap of a matched constructor, list, integer, or bytes value, the script tests the Data kind. A declared `bytes(N)` width is checked at that unwrap. A mismatch is the script's explicit error term, not a builtin fault.
+> 2. A matched record is checked for its constructor tag and its exact field count. The end of the list is tested before every head or tail step.
+> 3. This total check is the matched boolean constructor, the matched scalar, and a list whose element is `bytes(N)`. It is not a claim about every Data value in the context.
+> 4. Closure admits only the declared tags: opened (0) and closed (1). A closed finite bound yields that instant. An opened finite bound yields the next instant. Any other closure tag is the error term. Since ruling 16 of 2026-10-14 this is the law of all five languages; PasCard and Karda were changed to it.
+> 5. A named scalar field is decoded even when the clause does not read it. `_` does not decode that field.
+> 6. An unmatched structural value stays opaque. A whole context left bound, and a transaction left bound, are not walked. The upper bound is decoded only by `tx_validity_end`.
+> 7. The schema that owns a constructor keeps that constructor's record. An owner-declared record wins over a foreign scalar of the same name, in either import order, including a named binding. A scalar borrowed from two schemas, and not declared by the owner, is still a located refusal.
+> 8. A literal pattern uses the resolved scalar kind and width. A literal that cannot have that kind, or a `bytes(N)` literal of the wrong length, is a located refusal. A matching literal is decoded with that kind and width, then compared. This is not a special case for a key hash or for a fixture name.
+>
+> On the locked vesting fixture the verdict matrix equals PasCard's on all 118 guard rows under the evaluator pinned before 2026-10-14 (EP, `/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin/pluc`) and, with PasCard's strict closure (PAS-31), under the fixed evaluator pinned since then (E, pluc-private `d35af1cc`). That is the parity claim. Both executables print `pluc version 0.2.0`; the path and the hash identify which one ran. Other programs are not claimed to equal PasCard.
+>
+> The shapes that this law reads are the records and scalars of `src/cardalog/lib/cardano_plutus_v3.clog`, when a clause matches them.
+
+Known differences from PasCard, each measured by the independent review:
+
+| Program / context | CardaLog | PasCard | Law |
+|---|---|---|---|
+| Fixture closure tag `C(-1)`, historical pinned EP only (`/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin/pluc`, SHA256 `3e9abb12f8c881f26a7b81e861958710078a6a01118fc8c18dbbc7b7a04d968f`) | reject/check | accept | EP executes this input and CardaLog stops with the error term. Fixed E refuses the argument while parsing (`Parse error: Constr tag must be non-negative`) and does not produce a script verdict. |
+| `deadline_named`: `owner_int`, `owner_27`, `owner_29`, `blob_bytes` | reject/check | accept | A named unused scalar field is decoded. PasCard skips an unread datum scalar. |
+| `datum_named_only`: `quota_bytes`, `owner_int`, `owner_27`, `owner_29`, `blob_bytes` | reject/check | accept | Same named-unused scalar law. |
+| `auth_new`: the unused count is bytes | reject/check | accept | Same law on that two-field datum. |
+| `datum_named_only`, `datum_ignored_only`, `bound_context`, `bound_info`: `tx_int`, `tx_extra` | accept | reject/check | An unmatched structural transaction stays opaque. PasCard checks the outer transaction shape. |
+| `bound_context`: `root_int` | accept | reject/check | An unmatched whole context stays opaque. |
+
+Surfaces that have this law: a locked module on the default compile route, for a boolean clause (`src/cardalog/locked_lower_common.ml`, `src/cardalog/locked_lower.ml`, and the library text).
+
+Surfaces and paths that do not have this law:
+
+- `data_constr_field` and `data_constr_tag`. Both unwrap with bare `unConstrData` (`lower_data_constr_tag`, `lower_data_constr_field`). `data_constr_tag` accepts a constructor redeemer and faults on integer `9` and on `List []`.
+- Fold and aggregate walks. Their failure term is the accumulator, so they keep the historic unchecked unwrap.
+- Map walks (`unMapData`).
+- A list whose element is not `bytes(N)`. The list kind is tested, and the walk still returns at the first match.
+- The older canonical surface: `cardalog compile --source`, and the family ports that use it (FC01 claim, FC01 port, FC07 port). Family programs with no `:- module` directive (FC00, FC01 refund, FC02, FC03, FC05, FC06) compile through that older surface. FC04 port and FC06 port do not compile.
+- The narrowing surface `residual_sc_narrowing`.
+- A transaction, script info, or datum left bound and never matched. The spent reference is still checked when `spending_script` is matched.
+- Minting, certifying, voting, and proposing heads that do not decode these fields. A rewarding head that matches `rewarding_script` is a constructor of tag 2. The evaluator pinned before 2026-10-14, EP (`/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin/pluc`, SHA256 `3e9abb12f8c881f26a7b81e861958710078a6a01118fc8c18dbbc7b7a04d968f`) sends constructor tag 2 through `chooseData` to the list branch, so a kind test on that well-formed value is reject/check. Fixed evaluator E (SHA256 `83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8`) accepts unit on the same rewarding head. Both print `pluc version 0.2.0`. The reject/check result is EP, not a CardaLog law, and the kind test is unchanged.
+
+DO: give the fixture a context whose key hashes are 28 bytes, whose validity lower bound is finite and closed or opened, and whose signatories are a list of those hashes. The locked vesting fixture on the accepting context prints `(program 1.1.0 (con unit ()))`. The same program accepts an empty transaction id with index -1, a closed finite bound at the deadline, an opened finite bound one millisecond before the deadline, and three signatories with the beneficiary last. `go(script_context(_Tx, _R, spending_script(_Ref, _D))).` accepts empty bytes with index -1, and 32-byte bytes with index 0. A vesting program that imports `:- scalar(tx_info, integer).`, `:- scalar(tx_out_ref, integer).`, or `:- scalar(validity_range, integer).`, before or after the library, accepts the same well-formed context. A named unused context, transaction, or reference under those scalars accepts it too. `fixed_datum("short", _)` with `fixed_blob` declared `bytes(5)` accepts a 5-byte field.
+
+DON'T: pass a malformed value and expect a fault. These contexts all stop with `Evaluation error: Encountered error term`: a 27-byte beneficiary, a signatory list that is an integer, an extra integer after a valid signatory, a transaction that is an integer on the fixture (the fixture matches the transaction), a validity closure with a field, a negative-infinity lower bound, a positive-infinity lower bound, and a finite lower bound whose closure tag is 3. Closure tag -1 is a historical pinned EP input (`/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin/pluc`, SHA256 `3e9abb12f8c881f26a7b81e861958710078a6a01118fc8c18dbbc7b7a04d968f`): EP stops with that error term. Fixed evaluator E (SHA256 `83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8`) refuses the same argument while parsing (`Parse error: Constr tag must be non-negative`) and does not produce a script verdict. On the `go` program, constructor tag 1, a third field, and an integer in place of the spent reference are the same error term. `fixed_datum("x", _)` and `fixed_datum(_, "bad")` do not compile: each is a located `CLOG-E3103`. A 27-byte key hash was accepted before the width check; it is rejected now, as PasCard rejects it on this fixture.

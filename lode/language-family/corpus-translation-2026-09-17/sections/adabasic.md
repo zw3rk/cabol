@@ -1544,3 +1544,108 @@ and expect the script to look past it because it never reads the reference.
 The same script with `Constr 1 [B ..; I 0]` stops with `Evaluation error:
 Encountered error term` (the explicit reject). The `PURPOSE SPENDING` record
 program gives the same two results.
+
+---
+
+residual-closure strictness work, round 2 (rulings 5, 9, 10 and 16 of 2026-10-14), lane family/eq-adabasic, author Claude Sonnet 5.5, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/eq-adabasic/REVIEW-ID.md`: REVISE, four changes; `REVIEW-ID-R2.md`: REVISE, two small items, checked by the controller against the reviewer's list), merged; ABA-41 as proposed. Application-time correction: the closure-tag difference to PasCard is replaced by the ruled common law (ruling 16).
+
+**ABA-41 — AdaBasic's own law for the general lowering: total decode, declared types checked at the boundary, no signer limit.** (extends ABA-40; contradicts none of it)
+
+> **a. What is claimed against PasCard.** On the locked vesting fixture the
+> verdict matrix of AdaBasic equals PasCard's on all 118 guard rows (the
+> accepting context, the 13 malformed shapes, the generated mutations): the
+> same verdict and the same kind of rejection on each, every rejection by
+> an explicit check. That is all the parity this entry claims. Beyond the
+> fixture AdaBasic keeps its own law, below, and the differences to PasCard
+> are listed in (c).
+>
+> **b. The law.** For every `CONTRACT` with a `SPENDING CONTEXT` that the
+> general lowering compiles (`src/adabasic/basic_ctx_decode.ml`):
+> 1. The decode of context Data is total. Before every unwrap of a Data
+>    value that comes from the script context (constructor, list, integer,
+>    bytes) the script tests the Data kind. Every record is checked for its
+>    constructor tag and its exact field count, except where noted in
+>    point 3. A head or tail step is taken only when safety is established:
+>    by a null check, or by an exact length already proved for that list.
+>    A kind proof may dominate a later reuse of the unwrapped value; it is
+>    not repeated before each use. A malformed value ends in the script's
+>    explicit error term, never in a builtin fault.
+> 2. A declared type is checked at the boundary. Every declared datum field
+>    is checked when the datum is opened, whether the policy reads it or
+>    not (the eager checks apply to the declared fields of the opened datum,
+>    not to every unused context payload): a `PaymentKeyHash` is bytes of exactly 28 bytes, an `Integer`,
+>    `PosixTime` or `Lovelace` is integer Data, a `ByteString` or `TxId` is
+>    bytes Data (kind only). Signatories are validated when the program
+>    consumes `Ctx.Signers`; the check then covers the entire list, whether
+>    or not an element matches. A program that never consumes `Ctx.Signers`
+>    does not decode the signatory field.
+> 3. The validity range is decoded by the program that reads it: the lower
+>    bound (extended point and closure) when it reads `Ctx.ValidityStart`,
+>    the upper bound when it reads the upper bound. A program that reads
+>    neither does not check that bound. A finite bound consumed by the
+>    program requires a closure that is `Constr 0 []` or `Constr 1 []`; any
+>    other closure tag is rejected. Exception: the infinite branches of the
+>    upper bound check neither the arity of the Extended payload nor the
+>    closure tag (for example `REQUIRE NOT (Ctx.ValidityEnd <= 9000)`
+>    accepts a negative-infinity upper bound `Constr 0 [I 7]` with closure
+>    `Constr 3 []`); this older behaviour is kept.
+> 4. ABA-40 holds at every spending boundary: the spent output reference
+>    is checked (Constr 0, bytes then integer). ABA-40 is a spending rule.
+> 5. There is no signer limit. The whole signatory list is walked, whatever
+>    its length, and every element is still checked as 28-byte bytes, also
+>    after a match. A user-declared `TYPE ... AS LIST OF ... MAX n` keeps its
+>    declared bound where the user uses it; `Ctx.Signers` has a
+>    private, non-assignable type (the checker names it "the context signer
+>    view"; no source identifier can spell its internal name), so it can not
+>    be assigned to, or computed into, any source-declared bounded list,
+>    `MAX 256` included, and the run time enforces no count. Its internal
+>    bound of 256 is a representation detail of the checker, not a limit.
+>
+> **c. Differences to PasCard** (recorded, not hidden):
+> - PasCard checks a datum field only when the program reads it; AdaBasic
+>   checks every declared field (b.2). An unread 27-byte or 29-byte key
+>   hash is accepted by PasCard and rejected by AdaBasic.
+> - Closure tags are no longer a difference: since ruling 16 of
+>   2026-10-14 all five languages admit only `Constr 0 []` and
+>   `Constr 1 []` on a finite bound (PasCard and Karda were changed to it).
+> - PasCard checks the spent reference when a datum is opened; AdaBasic
+>   checks it at every spending context, also when no datum is read (b.4).
+> - PasCard checks a minting policy id; AdaBasic's general named-minting
+>   route does not check it. (The totalised helpers also decode the
+>   envelope of the other named purposes, but this entry does not claim
+>   their payloads.)
+> - The signatory list: PasCard's locked route has no limit, and neither
+>   does AdaBasic's general lowering now (b.5). Older routes in (d) keep
+>   the limit of eight where they had that limit (the narrowing and record
+>   membership helpers are unbounded; being excluded from these laws is not
+>   evidence of a count limit).
+>
+> **d. Routes that do NOT have these laws** (they keep their former
+> behaviour, a count limit of eight signers where they had one, and may
+> still end in a builtin fault on a malformed value they consume):
+> parameterized `CONTEXT` validators; the custom Boolean route (FC03);
+> the value-predicate route; the continuation-datum route; the validity-end
+> route; the `WITH PAYLOAD` routes of the non-spending purposes; the
+> narrowing surface (`PLUTUS V3 ... WITH`) and the record surface
+> (`PURPOSE SPENDING`), which have ABA-40 only; and the family contracts
+> FC00 to FC07, which compile through these routes (FC03 through the custom
+> Boolean route, the others through the shared backend fragment) and not
+> through the general lowering. Purpose-free validators on the pure route decode no
+> context. Structural `SPENDING` validators without a `CONTEXT` clause keep
+> their older purpose-gated and consumed-field decoding, not these
+> general-lowering laws.
+
+DO: a context that satisfies the fixture's policy (the beneficiary signs,
+validity starts at the deadline) and whose consumed values are well formed
+(28-byte key hashes, declared kinds) accepts, with any number of signers. The locked vesting fixture prints
+`(program 1.1.0 (con unit ()))` on the accepting context, and also on a
+context with 40 signatories, the beneficiary first.
+
+DON'T: pass a malformed value that the program consumes (or, for a declared
+datum field, any malformed field of the opened datum even if the policy never
+reads it) and expect a fault or a pass. Each of these stops with `Evaluation error: Encountered
+error term` (the explicit reject): a TxInfo that is an integer; a 13th
+signatory that is an integer (also after the beneficiary matched); a
+`Box` datum with a 27-byte `owner` (`PaymentKeyHash`) that the program never
+reads. A key hash of 27 bytes was accepted before this entry when nothing
+compared it; it is rejected now.
