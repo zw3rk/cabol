@@ -83,6 +83,13 @@ let callback_enrolled callback =
   List.exists (fun enrolled -> resolve_callback enrolled = resolve_callback callback)
     enrolled_callbacks
 
+let rec callback_uses statements =
+  List.concat_map (function
+    | Fetch_witness e -> [ (e.callback, e.span) ]
+    | If e -> callback_uses e.then_body @ callback_uses e.else_body
+    | Require _ | Reject_if _ | Reject _ | Assign_local _ | Write_public _
+    | Return_unit _ -> []) statements
+
 let check (c : contract) =
   let errors = ref [] in
   let fail span code message = errors := {code; message; span} :: !errors in
@@ -120,6 +127,15 @@ let check (c : contract) =
     if List.mem (List.assoc d.id native_declaration_names) entry_names then
       fail d.span "MIDNIGHT-NAME-COLLISION" "Native declaration name collides with an entry name") c.declarations;
   unique c.span "MIDNIGHT-NAME-COLLISION" (List.map (fun (e:entry) -> compact_name e.name) c.entries);
+  let callback_uses = List.concat_map (fun (e:entry) -> callback_uses e.effects) c.entries in
+  List.iter (fun (callback, span) ->
+    if callback_enrolled callback then begin
+      let native_callback = compact_name (resolve_callback callback) in
+      if List.mem native_callback (List.map snd native_declaration_names)
+         || List.mem native_callback entry_names then
+        fail span "MIDNIGHT-NAME-COLLISION"
+          "Enrolled witness callback name collides with a native declaration or entry"
+    end) callback_uses;
   unique c.span "MIDNIGHT-ENTRY-NAME" (List.map (fun (e:entry) -> String.uppercase_ascii e.name) c.entries);
   let ledger = List.filter (fun (d:declaration) -> d.storage = Public_ledger) c.declarations in
   if ledger = [] then fail c.span "MIDNIGHT-LEDGER" "The privacy boundary requires at least one public ledger cell";

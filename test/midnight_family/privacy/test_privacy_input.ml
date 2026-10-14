@@ -178,6 +178,19 @@ let test_native_name_collision_refusals _ =
   ignore (rejects "MIDNIGHT-NAME-COLLISION"
     (with_decls (declarations @ [base;duplicate_base;generated_collision])))
 
+let test_enrolled_callback_native_name_collisions _ =
+  ignore (checked reference);
+  let callback_ledger : P.declaration = {status with id=id 50;
+    name="GET_LOCAL_WITNESS";storage=P.Public_ledger;
+    value_type=P.Boolean;initial_value=P.Bool false} in
+  let errors = rejects "MIDNIGHT-NAME-COLLISION"
+    (with_decls (declarations @ [callback_ledger])) in
+  assert_bool "ledger collision points at the enrolled callback call"
+    (List.exists (fun (d:P.diagnostic) -> d.span = span) errors);
+  let callback_entry = {post with name="get-local-witness"} in
+  ignore (rejects "MIDNIGHT-NAME-COLLISION"
+    {reference with entries=[callback_entry; clear]})
+
 let test_private_control _ =
   (* A tainted condition enclosing a public write is refused ... *)
   let guarded = with_effects [fetch; derive;
@@ -436,6 +449,7 @@ let ()=run_test_tt_main("typed privacy boundary" >::: [
   "reference bulletin-board shape with ordered disclosure writes" >:: test_reference;
   "entry-scoped private names lower without losing provenance" >:: test_scoped_private_native_names;
   "duplicate ledger and generated native names are refused" >:: test_native_name_collision_refusals;
+  "enrolled callbacks cannot collide with declarations or entries" >:: test_enrolled_callback_native_name_collisions;
   "rejecting private guards versus enclosing private control" >:: test_private_control;
   "enrolled callbacks, witness types and signatures" >:: test_witness_laws;
   "exact/padded, scalar, hash, read-order and termination bounds" >:: test_boundaries;
