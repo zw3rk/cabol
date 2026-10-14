@@ -385,14 +385,21 @@ let rec check_expr resolver
                         | Basic_plutus_v3.Signers ->
                             (* EP-ADABASIC M2: the readable signatories
                                list. The lowering validates every element
-                               and enforces the approved MAX 8 (LD-A3), so
-                               8 is the checked MAX. *)
+                               (28-byte bytes) and walks a list of any
+                               length: no count is enforced at run time
+                               (the former LD-A3 MAX 8 is removed), so the
+                               view claims the checker's largest static
+                               bound, not a smaller one. A user-declared
+                               [MAX n] list type keeps meaning what it
+                               declares; it no longer type-matches this
+                               view. *)
                             gated entry.Basic_plutus_v3.requirement (fun () ->
                                 expr source.span
                                   (Basic_core.List
                                      ( { Basic_core.name = "Signers";
                                          span = field.span },
-                                       Basic_core.PaymentKeyHash, Z.of_int 8 ))
+                                       Basic_core.PaymentKeyHash,
+                                       max_static_collection_bound ))
                                   Basic_core.Context_signers)
                         | Basic_plutus_v3.Validity_start ->
                             (* EP-ADABASIC M2: the readable effective

@@ -205,11 +205,140 @@ let test_same_verdicts_as_pascard _ =
         (verdict pas ctx) (verdict ada ctx))
     malformed
 
+
+(* ------------------------------------------------------------------ *)
+(* AdaBasic's own law for declared datum fields: every declared field is  *)
+(* checked at the boundary, kind and declared length, whether the policy  *)
+(* reads it or not. (PasCard checks a field only when the program reads   *)
+(* it; this is a recorded difference.)                                    *)
+
+let box_module =
+  String.concat "\n"
+    [ "MODULE BoxTypes"; "TYPE Box AS RECORD"; "  owner AS PaymentKeyHash";
+      "  quota AS Integer"; "END TYPE"; "END MODULE"; "" ]
+
+let box_source body =
+  String.concat "\n"
+    ([ "CONTRACT Box"; "TARGET PlutusV3"; "USES BoxTypes"; "VALIDATOR V";
+       "  SPENDING CONTEXT Ctx"; "  DIM B AS Box = Ctx.Datum" ]
+    @ body @ [ "  ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ])
+
+(* The datum module sits beside the contract source, as the language's
+   modules do. *)
+let compile_box name source =
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "eq_total_decode_%d" (Unix.getpid ()))
+  in
+  (try Unix.mkdir dir 0o700 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  let write file content =
+    let path = Filename.concat dir file in
+    Out_channel.with_open_text path (fun out -> Out_channel.output_string out content);
+    path
+  in
+  ignore (write "BoxTypes.abas" box_module);
+  let path = write (name ^ ".abas") source in
+  Ctx.compile_ok name ~filename:path source
+
+(* BoxQuota reads only the quota; BoundUnused reads nothing. *)
+let box_quota = box_source [ "  REQUIRE B.Quota >= 1" ]
+let box_owner = box_source [ "  REQUIRE B.Owner IN Ctx.Signers" ]
+let bound_unused = box_source []
+
+let box_ctx owner quota =
+  accepting |> set [ 2; 1; 0 ] (constr 0 [ owner; quota ])
+
+let test_eager_declared_fields _ =
+  let quota = compile_box "BoxQuota" box_quota in
+  let unused = compile_box "BoundUnused" bound_unused in
+  let owner_read = compile_box "BoxOwner" box_owner in
+  let good = bytes ben in
+  (* A well-formed unread field accepts. *)
+  Ctx.accept quota "BoxQuota accepts" (box_ctx good (int 5));
+  Ctx.accept unused "BoundUnused accepts" (box_ctx good (int 0));
+  (* An unread declared key hash of the wrong length rejects by check. *)
+  List.iter
+    (fun (label, owner) ->
+      assert_error_term quota ("BoxQuota unread owner " ^ label)
+        (box_ctx owner (int 5));
+      assert_error_term unused ("BoundUnused unread owner " ^ label)
+        (box_ctx owner (int 0)))
+    [ ("27 bytes", bytes (String.make 27 'x'));
+      ("29 bytes", bytes (String.make 29 'x'));
+      ("empty", bytes "");
+      ("an integer", int 3);
+      ("a list", U.DataList []);
+      ("a constructor", constr 0 []) ];
+  (* An unread declared integer of the wrong kind rejects by check. *)
+  assert_error_term unused "BoundUnused unread quota is bytes"
+    (box_ctx good (bytes "x"));
+  assert_error_term quota "BoxQuota read quota is bytes"
+    (box_ctx good (bytes "x"));
+  (* A malformed key that the policy reads rejects by check. *)
+  Ctx.accept owner_read "BoxOwner accepts" (box_ctx good (int 0));
+  assert_error_term owner_read "BoxOwner read owner is 27 bytes"
+    (box_ctx (bytes (String.make 27 'x')) (int 0))
+
+(* ------------------------------------------------------------------ *)
+(* No signer limit: the whole list is walked, whatever its length, and    *)
+(* every element is still checked as 28-byte bytes.                       *)
+
+let signer k = String.make 28 (Char.chr (65 + (k mod 26)))
+
+let signers_with_beneficiary n position =
+  let others = List.init (n - 1) (fun k -> signer k) in
+  match position with
+  | `First -> ben :: others
+  | `Last -> others @ [ ben ]
+  | `Middle ->
+      let h = (n - 1) / 2 in
+      List.filteri (fun k _ -> k < h) others @ [ ben ]
+      @ List.filteri (fun k _ -> k >= h) others
+
+let test_no_signer_limit _ =
+  let ada = compile_abas "fixture" (read_file (fixture "abas")) in
+  let out = Cabol_pascard.Pascard.compile_file (fixture "pascard") in
+  let pas =
+    match out.Cabol_backend.Compile.artifacts with
+    | Some a -> a
+    | None -> assert_failure "PasCard fixture did not compile"
+  in
+  List.iter
+    (fun n ->
+      List.iter
+        (fun (pname, position) ->
+          let ctx = vesting_ctx ~signatories:(signers_with_beneficiary n position) () in
+          let label = Printf.sprintf "%d signers, beneficiary %s" n pname in
+          Ctx.accept ada ("AdaBasic accepts " ^ label) ctx;
+          assert_equal ~msg:("PasCard verdict: " ^ label) `Accept (verdict pas ctx))
+        [ ("first", `First); ("in the middle", `Middle); ("last", `Last) ])
+    [ 9; 10; 16; 100 ];
+  (* Without the beneficiary the contract still decides. *)
+  let no_ben = vesting_ctx ~signatories:(List.init 100 signer) () in
+  assert_equal ~msg:"100 signers without the beneficiary" `Reject_check
+    (verdict ada no_ben);
+  assert_equal ~msg:"PasCard agrees" `Reject_check (verdict pas no_ben);
+  (* A malformed element at position 9 or later still rejects by check,
+     also after a match. *)
+  List.iter
+    (fun (label, bad) ->
+      List.iter
+        (fun pos ->
+          let sigs = List.init 12 (fun k -> bytes (if k = 0 then ben else signer k)) in
+          let sigs = List.mapi (fun k s -> if k = pos then bad else s) sigs in
+          let ctx = vesting_ctx () |> set [ 0; 8 ] (U.DataList sigs) in
+          assert_error_term ada (Printf.sprintf "%s at position %d" label (pos + 1)) ctx;
+          assert_equal ~msg:("PasCard: " ^ label) `Reject_check (verdict pas ctx))
+        [ 8; 9; 11 ])
+    [ ("an integer signer", int 7); ("a 27-byte signer", bytes (String.make 27 'x')) ]
+
 let suite =
   "EQ total decode"
   >::: [ "fixture rejects each malformed class" >:: test_fixture_malformed;
          "second program on the same route" >:: test_second_program;
          "well-formed contexts, same verdicts as PasCard"
-         >:: test_same_verdicts_as_pascard ]
+         >:: test_same_verdicts_as_pascard;
+         "declared datum fields are checked eagerly" >:: test_eager_declared_fields;
+         "no signer limit" >:: test_no_signer_limit ]
 
 let () = run_test_tt_main suite

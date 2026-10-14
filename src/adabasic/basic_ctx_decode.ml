@@ -16,8 +16,9 @@
       False 0 / True 1.
     - Spending ScriptInfo = Constr 1 [TxOutRef, Maybe Datum]; the datum
       is Constr 0 with exactly the record arity.
-    - LD-A3: the whole signatories list is validated (every element
-      unBData-decodes; at most 8) before membership is evaluated. *)
+    - The whole signatories list is validated (every element is bytes Data
+      of exactly 28 bytes; any length, no count limit) before membership is
+      evaluated. *)
 
 module Core = Basic_core
 module Builder = Cabol_backend.Cps_builder
@@ -245,12 +246,12 @@ let with_context supply span ~purpose ~ctx_var ~body =
                                                                   Some
                                                                     si_fields })))))))))))))))
 
-(* LD-A3: validate the whole signatories list. The TxInfo field is
-   Data, and the list builtins need a list value (never Data), so
-   unListData first; every element unBData-decodes (a non-bytes
-   element traps fail-closed) and the count stays within the approved
-   MAX 8. The body receives the LIST value, which the membership
-   walk consumes directly. *)
+(* Validate the whole signatories list. The TxInfo field is Data, and the
+   list builtins need a list value (never Data), so unListData first; every
+   element must be bytes Data of exactly 28 bytes (a declared PaymentKeyHash)
+   or the script rejects explicitly. The list may have any length: no count
+   is kept (the former LD-A3 limit of 8 is removed). The body receives the
+   LIST value, which the membership walk consumes directly. *)
 let with_signers supply span ~txinfo_fields ~body =
   let sp = Runtime.builder_span span in
   (fun fields ->
@@ -260,7 +261,6 @@ let with_signers supply span ~txinfo_fields ~body =
                      let xs_list = Pure.fresh supply "sig_xs_list" span in
                      let self = Pure.fresh supply "sig_self" span in
                      let xs = Pure.fresh supply "sig_xs" span in
-                     let count = Pure.fresh supply "sig_n" span in
                      let callback = Pure.fresh supply "sig_k" span in
                      let null_k = Pure.fresh supply "sig_null_k" span in
                      let is_null = Pure.fresh supply "sig_is_null" span in
@@ -270,10 +270,6 @@ let with_signers supply span ~txinfo_fields ~body =
                      let bytes = Pure.fresh supply "sig_b" span in
                      let tail_k = Pure.fresh supply "sig_tl_k" span in
                      let tail = Pure.fresh supply "sig_tl" span in
-                     let bump_k = Pure.fresh supply "sig_n1_k" span in
-                     let bumped = Pure.fresh supply "sig_n1" span in
-                     let over_k = Pure.fresh supply "sig_over_k" span in
-                     let over = Pure.fresh supply "sig_over" span in
                      let done_ = Pure.fresh supply "sig_done" span in
                      let loop_body =
                        Builder.letcont sp null_k [ is_null ]
@@ -284,20 +280,8 @@ let with_signers supply span ~txinfo_fields ~body =
                                (Builder.letcont sp bytes_k [ bytes ]
                                   (when_length_28 supply span bytes
                                   (Builder.letcont sp tail_k [ tail ]
-                                     (Builder.letcont sp bump_k [ bumped ]
-                                        (Builder.letcont sp over_k [ over ]
-                                           (Builder.if_ sp (v sp over)
-                                              (Builder.error sp
-                                                 "AdaBasic signatory list \
-                                                  exceeds approved MAX 8")
-                                              (Builder.app sp (v sp self)
-                                                 [ v sp tail; v sp bumped;
-                                                   v sp callback ]))
-                                           (Builder.prim sp Cps.PLt
-                                              [ zint sp 8; v sp bumped ]
-                                              over_k))
-                                        (Builder.prim sp Cps.PAdd
-                                           [ v sp count; zint sp 1 ] bump_k))
+                                     (Builder.app sp (v sp self)
+                                        [ v sp tail; v sp callback ])
                                      (Builder.prim sp Cps.PTailList
                                         [ v sp xs ] tail_k)))
                                   (when_data_kind supply span head 4
@@ -322,10 +306,9 @@ let with_signers supply span ~txinfo_fields ~body =
                           (fix
                              (lambda self
                                 (lambda xs
-                                   (lambda count
-                                      (lambda callback loop_body)))))
+                                   (lambda callback loop_body))))
                           (Builder.app sp (v sp loop)
-                             [ v sp xs_list; zint sp 0;
+                             [ v sp xs_list;
                                lambda done_ (body xs_list) ]))
                        (when_data_kind supply span signatories 2
                           (Builder.prim sp Cps.PUnListData [ v sp signatories ]

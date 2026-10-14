@@ -1002,7 +1002,7 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (name test_eq_total_decode)
  (modules test_eq_total_decode ep_purpose_context)
  (libraries cabol.adabasic cabol.pascard cabol.backend cabol.kernel
-   cabol.common cabol.uplc ounit2 zarith)
+   cabol.common cabol.uplc ounit2 unix zarith)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../test/family/locked_fc01/family_vesting_claim.abas
        ../../test/family/locked_fc01/family_vesting_claim.pascard))
