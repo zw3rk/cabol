@@ -1,0 +1,555 @@
+#!/usr/bin/env python3
+"""Generalized authentic C1 map source-to-SDK/proof qualification, five languages.
+
+Each language is supplied by a --cases mapping (fixture source, frontend CLI,
+entry/cell names, keys, values) -- never by hardcoded fixture names. Per
+language the driver runs the reviewed production flow: public source check,
+native compile, production descriptor validation, runtime flag-off refusal,
+then the real native SDK cycle (empty read, empty/nonempty absent-key
+preparation-only refusals with unchanged state, wrong-width/overflow input
+controls, two proved SDK calls with strict local ledger verification, public
+readback of 171205 and, where the mapping enables it, of max Uint64).
+
+Requires a prepared local profile, an installed Midnight SDK runtime, built
+frontend CLIs, and a running local proof server. All tool output and runtime
+state stay in a fresh 0700 directory outside every checkout with mode-0600
+files; stdout and the public report carry identities and counts only -- no
+witness values, no SDK payloads, no raw errors. Nothing is submitted to a
+chain. Family bundles are never compared against the audit bundle and are
+never enrolled into any audit registry by this driver.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import stat
+import subprocess
+import sys
+import time
+from urllib.parse import urlsplit
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNTIME_SCRIPT = ROOT / "scripts/test/midnight_map_family_runtime.mjs"
+
+CAPABILITY = {
+    "id": "c1-map-bytes32-uint64-v1", "cell": 0, "keyWidth": 32, "valueWidth": 8,
+    "circuits": [
+        {"compactName": "insert_and_read", "queryShape": "insert-present-read"},
+        {"compactName": "read_balance", "queryShape": "present-read"},
+    ],
+}
+CASES_FORMAT = "cabol-midnight-map-family-cases"
+CASES_VERSION = 1
+MAX_COMMAND_SECONDS = 240
+MAX_TOTAL_SECONDS = 1800
+READBACK_VALUE = "171205"
+MAX_UINT64_VALUE = "18446744073709551615"
+OVERFLOW_UINT64_VALUE = "18446744073709551616"
+NARROW_KEY_HEX = "00"
+
+ACTIVE_CHILD: subprocess.Popen[bytes] | None = None
+
+
+class DriverError(RuntimeError):
+    pass
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def ensure_outside_checkouts(path: Path, label: str) -> None:
+    for parent in (path, *path.parents):
+        if (parent / ".git").exists():
+            raise DriverError(f"{label} must be outside every Git checkout")
+
+
+def safe_label(label: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in label)
+
+
+def write_private(path: Path, value: object) -> None:
+    data = (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as output:
+        output.write(data)
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def prepare_private_dir(path: Path) -> Path:
+    requested = path.expanduser()
+    if requested.exists() and requested.is_symlink():
+        raise DriverError("Private directory must not be a symlink")
+    resolved = requested.resolve()
+    ensure_outside_checkouts(resolved, "Private directory")
+    if resolved.exists():
+        if not resolved.is_dir() or any(resolved.iterdir()):
+            raise DriverError("Private directory must be a new or empty real directory")
+    else:
+        resolved.mkdir(parents=True, mode=0o700)
+    resolved.chmod(0o700)
+    if stat.S_IMODE(resolved.stat().st_mode) != 0o700:
+        raise DriverError("Private directory must have mode 0700")
+    return resolved
+
+
+def group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def terminate_group(process: subprocess.Popen[bytes], grace: float = 5.0) -> None:
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        process.communicate(timeout=grace)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            process.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def handle_signal(signum: int, _frame: object) -> None:
+    if ACTIVE_CHILD is not None:
+        terminate_group(ACTIVE_CHILD)
+    raise SystemExit(128 + signum)
+
+
+def run_command(label: str, argv: list[object], *, cwd: Path, env: dict[str, str],
+                timeout: int, private_dir: Path) -> dict:
+    """Run one bounded tool step in its own process group; capture privately."""
+    global ACTIVE_CHILD
+    command = [str(item) for item in argv]
+    started = time.monotonic()
+    process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               start_new_session=True)
+    ACTIVE_CHILD = process
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        terminate_group(process)
+        raise DriverError(f"{label} exceeded its {timeout}s deadline") from None
+    except BaseException:
+        terminate_group(process)
+        raise
+    finally:
+        if group_alive(process.pid):
+            terminate_group(process)
+        ACTIVE_CHILD = None
+    elapsed = time.monotonic() - started
+    for suffix, data in (("stdout", stdout), ("stderr", stderr)):
+        target = private_dir / f"{safe_label(label)}.{suffix}.log"
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as output:
+            output.write(data)
+    if process.returncode != 0:
+        raise DriverError(f"{label} failed with exit code {process.returncode}; "
+                          "private logs are in the 0700 run directory")
+    try:
+        result = json.loads(stdout)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise DriverError(f"{label} did not return valid JSON; "
+                          "private logs are in the 0700 run directory") from None
+    if not isinstance(result, dict):
+        raise DriverError(f"{label} returned a non-object JSON value")
+    result["_elapsedSeconds"] = round(elapsed, 3)
+    return result
+
+
+def clean_env() -> dict[str, str]:
+    """Scrub secret-bearing CABOL state, then apply only the map opt-in."""
+    env = {key: value for key, value in os.environ.items()
+           if not (key.startswith("CABOL_MIDNIGHT_") or key.startswith("CABOL_PRIVACY_"))}
+    env["CABOL_MIDNIGHT_MAP_READS"] = "1"
+    return env
+
+
+def parse_hex32(value: object, field: str) -> bytes:
+    if not isinstance(value, str):
+        raise DriverError(f"cases mapping field {field} must be a hex string")
+    try:
+        raw = bytes.fromhex(value)
+    except ValueError:
+        raise DriverError(f"cases mapping field {field} is not valid hex") from None
+    if len(raw) != 32:
+        raise DriverError(f"cases mapping field {field} must be exactly 32 bytes")
+    return raw
+
+
+def parse_uint64(value: object, field: str) -> int:
+    if not isinstance(value, str) or not value.isdigit():
+        raise DriverError(f"cases mapping field {field} must be a decimal Uint64 string")
+    number = int(value)
+    if not 0 <= number <= 2**64 - 1:
+        raise DriverError(f"cases mapping field {field} is outside the full unsigned64 range")
+    return number
+
+
+def load_cases(path: Path) -> list[dict]:
+    """Validate the supplied cases mapping; fixture names are data, never code."""
+    try:
+        document = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        raise DriverError(f"cases file is not readable JSON: {error}") from None
+    if not isinstance(document, dict) or document.get("format") != CASES_FORMAT:
+        raise DriverError(f"cases file must use format {CASES_FORMAT!r}")
+    if document.get("version") != CASES_VERSION:
+        raise DriverError(f"cases file must use version {CASES_VERSION}")
+    entries = document.get("languages")
+    if not isinstance(entries, list) or not entries:
+        raise DriverError("cases file must list at least one language")
+    seen: set[str] = set()
+    validated: list[dict] = []
+    for row in entries:
+        if not isinstance(row, dict):
+            raise DriverError("each cases entry must be an object")
+        frontend = row.get("frontend")
+        source = row.get("source")
+        cli = row.get("cli")
+        mapping = row.get("mapping")
+        if not isinstance(frontend, str) or not frontend or frontend in seen:
+            raise DriverError("each cases entry needs a unique non-empty frontend name")
+        seen.add(frontend)
+        if not isinstance(source, str) or not source:
+            raise DriverError(f"{frontend}: cases entry needs a fixture source path")
+        if not isinstance(cli, str) or not cli:
+            raise DriverError(f"{frontend}: cases entry needs a frontend CLI path")
+        if not isinstance(mapping, dict):
+            raise DriverError(f"{frontend}: cases entry needs a mapping object")
+        names = mapping.get("entries")
+        if (not isinstance(mapping.get("cell"), str) or not mapping["cell"]
+                or not isinstance(names, dict)
+                or not isinstance(names.get("insert"), str) or not names["insert"]
+                or not isinstance(names.get("read"), str) or not names["read"]):
+            raise DriverError(f"{frontend}: mapping needs a cell and insert/read entry names")
+        keys = mapping.get("keys")
+        if not isinstance(keys, dict):
+            raise DriverError(f"{frontend}: mapping needs a keys object")
+        primary = parse_hex32(keys.get("primary"), f"{frontend}.keys.primary")
+        absent = parse_hex32(keys.get("absent"), f"{frontend}.keys.absent")
+        if primary == absent:
+            raise DriverError(f"{frontend}: absent key must differ from the primary key")
+        include_max = mapping.get("includeMax64", False)
+        if not isinstance(include_max, bool):
+            raise DriverError(f"{frontend}: mapping includeMax64 must be a boolean")
+        max_key = None
+        if include_max:
+            max_key = parse_hex32(keys.get("max64"), f"{frontend}.keys.max64")
+            if max_key in (primary, absent):
+                raise DriverError(f"{frontend}: max64 key must be distinct")
+        values = mapping.get("values")
+        if not isinstance(values, dict):
+            raise DriverError(f"{frontend}: mapping needs a values object")
+        if values.get("readback") != READBACK_VALUE:
+            raise DriverError(f"{frontend}: mapping values.readback must be {READBACK_VALUE}")
+        parse_uint64(values.get("readback"), f"{frontend}.values.readback")
+        if values.get("max", MAX_UINT64_VALUE) != MAX_UINT64_VALUE:
+            raise DriverError(f"{frontend}: mapping values.max must be 2^64-1")
+        parse_uint64(values.get("max", MAX_UINT64_VALUE), f"{frontend}.values.max")
+        # Static control vectors: the driver refuses these before any proving.
+        if len(bytes.fromhex(NARROW_KEY_HEX)) == 32:
+            raise DriverError("internal error: narrow control key is not narrow")
+        parse_overflow = int(OVERFLOW_UINT64_VALUE)
+        if parse_overflow <= 2**64 - 1:
+            raise DriverError("internal error: overflow control value is in range")
+        validated.append({"frontend": frontend, "source": source, "cli": cli,
+                          "mapping": {"cell": mapping["cell"],
+                                      "entries": {"insert": names["insert"], "read": names["read"]},
+                                      "keys": {"primary": keys["primary"].lower(),
+                                               "absent": keys["absent"].lower(),
+                                               **({"max64": keys["max64"].lower()}
+                                                  if include_max else {})},
+                                      "values": {"readback": READBACK_VALUE,
+                                                 "max": values.get("max", MAX_UINT64_VALUE)},
+                                      "includeMax64": include_max}})
+    return validated
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(description=__doc__)
+    result.add_argument("--cases", type=Path, required=True,
+                        help="supplied cases mapping JSON (fixture sources, CLIs, names)")
+    result.add_argument("--profile", type=Path,
+                        help="local proof profile (required unless --validate-only)")
+    result.add_argument("--runtime-root", type=Path,
+                        help="installed Midnight SDK runtime root (required unless --validate-only)")
+    result.add_argument("--descriptor-checker", type=Path,
+                        help="production Direct_package_check bridge (required unless --validate-only)")
+    result.add_argument("--private-dir", type=Path,
+                        help="new or empty 0700 directory outside every checkout")
+    result.add_argument("--report", type=Path,
+                        help="public JSON report path outside the private directory")
+    result.add_argument("--language", action="append", dest="languages",
+                        help="run only this frontend (repeatable); default runs all cases")
+    result.add_argument("--validate-only", action="store_true",
+                        help="check the cases mapping and control vectors without tools or server")
+    result.add_argument("--command-timeout", type=int, default=240)
+    result.add_argument("--total-timeout", type=int, default=1400)
+    return result
+
+
+def check_local_endpoint(profile_data: dict) -> str:
+    endpoint = profile_data.get("endpoints", {}).get("proofServer")
+    if not isinstance(endpoint, str) or not endpoint.startswith(("http://", "https://")):
+        raise DriverError("Profile must declare a proof-server endpoint")
+    if urlsplit(endpoint).hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise DriverError("Profile proof-server endpoint must be local")
+    return endpoint
+
+
+def qualify_language(frontend: str, source: Path, cli: Path, mapping: dict, *,
+                     profile: Path, runtime_root: Path, runtime_node: Path,
+                     descriptor_checker: Path, env: dict[str, str],
+                     private_dir: Path, step_timeout: object) -> dict:
+    """Run one supplied language through check/compile/descriptor/SDK proofs."""
+    if not cli.is_file() or not os.access(cli, os.X_OK):
+        raise DriverError(f"Missing frontend CLI executable for {frontend}")
+    bundle = private_dir / f"bundle-{frontend}"
+    if bundle.exists():
+        raise DriverError(f"Refusing to overwrite existing output for {frontend}")
+    mapping_path = private_dir / f"mapping-{frontend}.json"
+    write_private(mapping_path, mapping)
+    sdk_work = private_dir / f"sdk-{frontend}"
+    sdk_work.mkdir(mode=0o700)
+    sdk_work.chmod(0o700)
+    # Preserve the repository-relative parser filename: absolute input spelling
+    # changes located ABI bytes only.
+    source_arg = str(source.relative_to(ROOT)) if source.is_relative_to(ROOT) else str(source)
+
+    print(f"{frontend}: source check started", flush=True)
+    checked = run_command(f"{frontend}-check", [cli, "check", source_arg, "--json"],
+                          cwd=ROOT, env=env, timeout=step_timeout(),
+                          private_dir=private_dir)
+    if checked.get("sourceChecked") is not True:
+        raise DriverError(f"{frontend} source-check response did not confirm checked source")
+    print(f"{frontend}: public compilation started", flush=True)
+    compiled = run_command(f"{frontend}-compile",
+                           [cli, "compile", source_arg, "-o", str(bundle),
+                            "--profile", str(profile),
+                            "--timeout", str(min(120, step_timeout())), "--json"],
+                           cwd=ROOT, env=env, timeout=step_timeout(),
+                           private_dir=private_dir)
+    if (compiled.get("artifactReady") is not True
+            or compiled.get("deploymentReady") is not True
+            or compiled.get("proofVerified") != "not-requested"):
+        raise DriverError(f"{frontend} compile response did not report a ready, unproved bundle")
+    manifest = json.loads((bundle / "manifest.json").read_text())
+    if manifest.get("mapCapability") != CAPABILITY:
+        raise DriverError(f"{frontend} bundle mapCapability differs from the enrolled C1 subset")
+    source_digest = sha256(source)
+    if manifest.get("sourceDigestSha256") != source_digest:
+        raise DriverError(f"{frontend} bundle source digest differs from the supplied fixture")
+    abi = json.loads((bundle / "contract.midnight-abi.json").read_text())
+    if abi.get("frontendProvenance", {}).get("frontend") != frontend:
+        raise DriverError(f"{frontend} ABI frontend provenance is inconsistent")
+
+    print(f"{frontend}: production descriptor check started", flush=True)
+    descriptor = run_command(f"{frontend}-descriptor", [descriptor_checker, str(bundle)],
+                             cwd=ROOT, env=env, timeout=step_timeout(),
+                             private_dir=private_dir)
+    if (descriptor.get("format") != "cabol-midnight-validated-bundle"
+            or descriptor.get("packageDigest") != compiled.get("packageDigest")
+            or descriptor.get("manifest") != manifest
+            or descriptor.get("manifest", {}).get("mapCapability") != CAPABILITY):
+        raise DriverError(f"{frontend} validated descriptor is not the exact compiled package")
+    descriptor_log = private_dir / f"{safe_label(frontend + '-descriptor')}.stdout.log"
+
+    print(f"{frontend}: runtime opt-in gate started", flush=True)
+    flag_off_env = {key: value for key, value in env.items()
+                    if key != "CABOL_MIDNIGHT_MAP_READS"}
+    gate = run_command(f"{frontend}-flag-off",
+                       [runtime_node, RUNTIME_SCRIPT, str(bundle), str(runtime_root),
+                        str(sdk_work), str(mapping_path), str(descriptor_log),
+                        str(profile), "--runtime-flag-off"],
+                       cwd=ROOT, env=flag_off_env, timeout=step_timeout(),
+                       private_dir=private_dir)
+    if (gate.get("format") != "cabol-midnight-map-family-runtime-gate"
+            or gate.get("refused") is not True
+            or gate.get("errorCode") != "MIDNIGHT-PRODUCT-INPUT"
+            or gate.get("sdkProviderInitialized") is not False
+            or gate.get("sdkImportStarted") is not False):
+        raise DriverError(f"{frontend} runtime map flag refusal did not occur "
+                          "before provider initialization")
+    print(f"{frontend}: SDK cycle and proofs started", flush=True)
+    sdk = run_command(f"{frontend}-sdk",
+                      [runtime_node, RUNTIME_SCRIPT, str(bundle), str(runtime_root),
+                       str(sdk_work), str(mapping_path), str(descriptor_log), str(profile)],
+                      cwd=ROOT, env=env, timeout=step_timeout(),
+                      private_dir=private_dir)
+    accepted = sdk.get("acceptedCalls")
+    expected_prefix = [CAPABILITY["circuits"][0]["compactName"],
+                       CAPABILITY["circuits"][1]["compactName"]]
+    readback = sdk.get("publicReadbackEntries")
+    if (sdk.get("format") != "cabol-midnight-map-family-runtime" or sdk.get("version") != 1
+            or sdk.get("packageDigest") != compiled.get("packageDigest")
+            or not isinstance(accepted, list) or accepted[:2] != expected_prefix
+            or not isinstance(sdk.get("proofCount"), int) or sdk.get("proofCount") < 2
+            or sdk.get("proofCount") != len(accepted)
+            or sdk.get("localLedgerVerified") is not True
+            or sdk.get("emptyStateRead") is not True
+            or sdk.get("absentRefusalEmpty", {}).get("refused") is not True
+            or sdk.get("absentRefusalEmpty", {}).get("stateUnchanged") is not True
+            or sdk.get("absentRefusalNonempty", {}).get("refused") is not True
+            or sdk.get("absentRefusalNonempty", {}).get("stateUnchanged") is not True
+            or sdk.get("inputRefusals") != {"narrowKey": True, "overflowValue": True}
+            or sdk.get("publicReadback") is not True
+            or not isinstance(readback, dict)
+            or readback.get(mapping["keys"]["primary"]) != READBACK_VALUE
+            or (readback.get(mapping["keys"]["max64"]) != MAX_UINT64_VALUE
+                if mapping["includeMax64"] else mapping["keys"].get("max64") is None)
+            or sdk.get("readbackProvenance") != "strict-local-sdk-ledger-state"
+            or sdk.get("chainSubmitted") is not False):
+        raise DriverError(f"{frontend} SDK response did not confirm the C1 family cycle")
+    print(f"{frontend}: source check, compile, SDK cycle, and proofs passed", flush=True)
+    return {
+        "frontend": frontend,
+        "source": str(source.relative_to(ROOT)) if source.is_relative_to(ROOT) else str(source),
+        "sourceSha256": source_digest,
+        "cli": str(cli.relative_to(ROOT)) if cli.is_relative_to(ROOT) else str(cli),
+        "sourceChecked": True,
+        "packageDigest": compiled.get("packageDigest"),
+        "acceptedCalls": accepted,
+        "proofCount": sdk.get("proofCount"),
+        "absentRefusals": {"empty": True, "nonempty": True, "stateUnchanged": True},
+        "publicReadbackEntries": readback,
+    }
+
+
+def main() -> int:
+    os.umask(0o077)
+    args = parser().parse_args()
+    if not 1 <= args.command_timeout <= MAX_COMMAND_SECONDS:
+        raise DriverError(f"--command-timeout must be between 1 and {MAX_COMMAND_SECONDS}")
+    if not 1 <= args.total_timeout <= MAX_TOTAL_SECONDS:
+        raise DriverError(f"--total-timeout must be between 1 and {MAX_TOTAL_SECONDS}")
+    cases = load_cases(args.cases.expanduser().resolve(strict=True))
+    if args.validate_only:
+        # Source-only mapping validation: no tools, no profile, no server.
+        summary = {"format": "cabol-midnight-map-family-cases-validation", "version": 1,
+                   "capability": CAPABILITY["id"],
+                   "languages": [{"frontend": row["frontend"],
+                                  "cell": row["mapping"]["cell"],
+                                  "entries": row["mapping"]["entries"],
+                                  "keyBytes": 32, "readbackValue": READBACK_VALUE,
+                                  "includeMax64": row["mapping"]["includeMax64"]} for row in cases],
+                   "controls": {"narrowKeyHex": NARROW_KEY_HEX,
+                                "overflowValue": OVERFLOW_UINT64_VALUE,
+                                "absentKeysDistinct": True}}
+        print(json.dumps(summary, separators=(",", ":")))
+        return 0
+    for required in ("profile", "runtime_root", "descriptor_checker", "private_dir", "report"):
+        if getattr(args, required) is None:
+            raise DriverError(f"--{required.replace('_', '-')} is required without --validate-only")
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
+    profile = args.profile.expanduser().resolve(strict=True)
+    profile_data = json.loads(profile.read_text())
+    endpoint = check_local_endpoint(profile_data)
+    runtime_root = args.runtime_root.expanduser().resolve(strict=True)
+    runtime_node = runtime_root / "node"
+    if (not runtime_root.is_dir() or not runtime_node.is_file()
+            or not os.access(runtime_node, os.X_OK)):
+        raise DriverError("Runtime root must be a directory with a pinned node executable")
+    descriptor_checker = args.descriptor_checker.expanduser().resolve(strict=True)
+    if not descriptor_checker.is_file() or not os.access(descriptor_checker, os.X_OK):
+        raise DriverError("Descriptor checker must be an executable production bridge")
+    if not RUNTIME_SCRIPT.is_file():
+        raise DriverError("Map-family runtime script is missing from scripts/test")
+    private_dir = prepare_private_dir(args.private_dir)
+    report_path = args.report.expanduser().resolve()
+    if report_path == private_dir or private_dir in report_path.parents:
+        raise DriverError("Public report must be outside the private directory")
+    if report_path.exists():
+        raise DriverError("Refusing to overwrite an existing public report")
+    selected = cases
+    if args.languages:
+        wanted = set(args.languages)
+        unknown = wanted - {row["frontend"] for row in cases}
+        if unknown:
+            raise DriverError(f"Unknown frontend in --language: {sorted(unknown)}")
+        if len(wanted) != len(args.languages):
+            raise DriverError("--language may select each frontend only once")
+        selected = [row for row in cases if row["frontend"] in wanted]
+    try:
+        observed_version = urlopen(endpoint.rstrip("/") + "/version", timeout=5).read().decode().strip()
+    except Exception:
+        raise DriverError("Could not read the configured local proof-server version") from None
+    deadline = time.monotonic() + args.total_timeout
+
+    def step_timeout() -> int:
+        remaining = int(deadline - time.monotonic())
+        if remaining <= 0:
+            raise DriverError("Overall validation deadline exceeded")
+        return min(args.command_timeout, remaining)
+
+    env = clean_env()
+    env["CABOL_MIDNIGHT_RUNTIME_ROOT"] = str(runtime_root)
+    rows = []
+    for row in selected:
+        source = (ROOT / row["source"]).resolve(strict=True)
+        cli = (ROOT / row["cli"]).resolve(strict=True)
+        rows.append(qualify_language(row["frontend"], source, cli, row["mapping"],
+                                     profile=profile, runtime_root=runtime_root,
+                                     runtime_node=runtime_node,
+                                     descriptor_checker=descriptor_checker, env=env,
+                                     private_dir=private_dir, step_timeout=step_timeout))
+    report = {
+        "format": "cabol-midnight-map-family-native-validation", "version": 1,
+        "candidate": subprocess.check_output(["git", "rev-parse", "HEAD"],
+                                             cwd=ROOT, text=True).strip(),
+        "mapCapability": CAPABILITY,
+        "proofServer": {"observedVersion": observed_version,
+                        "profileVersion": profile_data.get("runtime", {}).get("proofServer"),
+                        "qualification": "local-compatibility-probe",
+                        "profileVersionQualified": False},
+        "runtime": {"nodeSha256": sha256(runtime_node),
+                    "descriptorCheckerSha256": sha256(descriptor_checker)},
+        "languages": rows,
+        "limits": {"chainSubmission": "not-requested",
+                   "auditEnrollment": "not-performed",
+                   "crossSourceDigestEquality": "never-asserted",
+                   "privateStateAndWitnessValues": "kept outside the public report"},
+    }
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(report_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "w") as stream:
+        json.dump(report, stream, indent=2)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    print(json.dumps({"format": report["format"], "version": 1,
+                      "languages": [row["frontend"] for row in rows],
+                      "proofCounts": {row["frontend"]: row["proofCount"] for row in rows}},
+                     separators=(",", ":")))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except DriverError as error:
+        print(f"map-family validation failed: {error}", file=sys.stderr)
+        raise SystemExit(1) from None
