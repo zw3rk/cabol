@@ -464,6 +464,58 @@ it does not automatically rewrite the deployed v8 route. A setup failure,
 unfunded wallet or missing service is an unresolved prerequisite, never a
 semantic refusal or completed deployment.
 
+### Current remaining-work execution status
+
+R0 has now executed two authentic CABOL C1 proofs against the official 8.0.3
+image and observed binary, recorded in
+[exact-service-803-c1-qualification.json](critical-review/midnight-native-integration-2026-10-14/exact-service-803-c1-qualification.json).
+That evidence binds the original compiler candidate f43f9458ef; the integrated
+family candidate is a separate qualification. The original 8.1.0 compatibility
+record remains unchanged.
+
+R1/R2 are integrated: the immutable map seam, CABOL production dispatch and
+all four approved language implementations have received actual GPT-6 Astra
+source acceptance after their author fixes. The canonical family focused gate
+passed before those final fixes; the final combined check/proof batch remains
+pending. Five-CLI cold installation exposed a private PasCard CMI dependency;
+a small clean Dune reproducer now passes with its explicit dependency, and
+the full Nix package is being rebuilt. Compilation is not proof qualification.
+
+Both wallets survived outside Git under the existing durable product directory.
+The recovered preprod SDK-derived NIGHT address matches G5. Its saved state
+cache is empty; current balances remain unknown. The old indexer returns
+HTTP410: Midnight retired its hosted preprod endpoints on October9,2026.
+The replacement Blockfrost endpoints require a Midnight Preprod project token,
+which was absent from the scoped saved profiles/credential locations. The
+runtime already supports token-file query references. A separate preprod
+node/indexer is an alternative; the local Docker indexer has devnet data only.
+See the [official network guide](https://docs.midnight.network/guides/networks-and-environments).
+
+The fresh owned local devnet node/indexer served actual blocks. Its SDK genesis
+wallet completed all three sync streams and observed positive NIGHT and
+spendable DUST, with five DUST coins; no funding/registration transaction was
+needed. This is a readiness observation, not a completed map deployment.
+Private profiles, wallet material and raw SDK output remain outside Git.
+
+R6 concludes **keep the deployed v8 pins and current native compiler path**.
+MinoCrab at `7e7f8c3d6688d439187dc73e7ad744a8f29a101b` is a Rust eDSL,
+not a Compact source compiler; its ledger9/ZKIR3 stack is distinct from
+CABOL's ledger8/IR2 stack. A matched experiment was not executed. Its published
+benchmarks establish no CABOL performance or equivalence claim. A future
+comparison needs separate Rust/Compact source paths and their own compatible
+SDK/proof stacks; it does not automatically retarget existing deployments.
+Primary pins/API research:
+[MinoCrab source](https://github.com/sig-net/minocrab/tree/7e7f8c3d6688d439187dc73e7ad744a8f29a101b),
+[Minokawa source](https://github.com/LFDT-Minokawa/compact/tree/39a2dfb78bc15644d7a86b87fca830eaeea5af09).
+
+R7 recovered both preserved dirty author worktrees. Their exact reviewed WIP
+was archived as `midnight/archive-f-karda-20261014` (`26c1879e4`) and
+`midnight/archive-f-cardalog-20261014` (`dcfa2fb1f`). The original author
+branches remain at their old tips; both clean worktrees were normally removed.
+No stale shared-support regression was merged. Active author worktrees remain
+until their fixes and the integrated qualification finish. Nothing was pushed;
+master remains unchanged.
+
 ### R2 complete map source proposals
 
 These four complete proposals received GPT-6 Astra source-design review with
