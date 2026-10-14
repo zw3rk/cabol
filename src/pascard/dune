@@ -155,7 +155,14 @@
  ; (parse_source / parsed_current) through this local include path. The
  ; CMI stays private to the library's objs dir, so installed consumers
  ; cannot resolve it — only this in-tree executable stanza opts in.
+ ; The CLI uses private compilation units. Model their compile dependency,
+ ; rather than relying on CMIs left by an earlier library build. Dune 3.18
+ ; needs an explicit preprocessing dependency for this private include seam.
+ ; The preprocessing action preserves the source; no private CMI is installed.
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (preprocessor_deps
+  .cabol_pascard.objs/byte/cabol_pascard__Product_compile.cmi
+  .cabol_pascard.objs/byte/cabol_pascard__Ep_syntax.cmi)
  ; Recompile when a private interface changes (see private_cmi.stamp).
  (preprocess
   (action
