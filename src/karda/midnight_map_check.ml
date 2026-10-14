@@ -32,15 +32,29 @@ let expr_span = function
 
 type lambda_kind = Store | Read
 
+(* The real insert/key/value spans: the parser retains each expression
+   span, so provenance points at the used cell and key, not the whole
+   lambda. Store-only fields live in [insert]; the tail map-read key
+   and tail spans are shared by both kinds. *)
+type action_spans = {
+  insert_span : S.span;
+  insert_key_span : S.span;
+  insert_value_span : S.span;
+}
+
 (* Structurally resolved lambda: parameter names, the disclosed-insert
-   action (store only), and the key/value parameter names. IDs are
-   assigned per entry later, so a lambda may serve repeated entries. *)
+   action (store only), the key/value parameter names, and the real
+   effect spans above. IDs are assigned per entry later, so a lambda
+   may serve repeated entries. *)
 type resolved_lambda = {
   lambda : S.lambda;
   kind : lambda_kind;
   key_param : string;
   value_param : string option;
   action : string option;
+  insert : action_spans option;
+  tail_read_key_span : S.span;
+  tail_span : S.span;
 }
 
 let check (program : S.program) =
@@ -209,7 +223,12 @@ let check (program : S.program) =
                                        None
                                      end else
                                        Some { lambda; kind = Store; key_param = key_name;
-                                              value_param = Some value_name; action = Some action }
+                                              value_param = Some value_name; action = Some action;
+                                              insert = Some { insert_span = insert.span;
+                                                insert_key_span = expr_span key;
+                                                insert_value_span = expr_span value };
+                                              tail_read_key_span = expr_span read_key;
+                                              tail_span }
                                  | _ -> None
                                end
                            | _ ->
@@ -253,7 +272,9 @@ let check (program : S.program) =
                           None
                         end else
                           Some { lambda; kind = Read; key_param = key_name;
-                                 value_param = None; action = None }
+                                 value_param = None; action = None; insert = None;
+                                 tail_read_key_span = expr_span key;
+                                 tail_span }
                     | _ -> None
                   end
               | _ ->
@@ -411,27 +432,39 @@ let check (program : S.program) =
                                      | Some id -> Some (Some id)
                                      | None -> None)) with
                          | Some key_id, Some value_id ->
-                             let key_expr span = M.Reference (key_id, convert_span span) in
                              let entry_arguments = match value_id with
                                | None -> [key_id] | Some id -> [key_id; id] in
                              let entry_id = fresh_id () in
                              (* Keys and values resolve by declaration ID,
-                                never by spelling. *)
+                                never by spelling; every span below is the
+                                real source span the parser retained. *)
                              let effects = match resolved_lambda.kind, value_id with
                                | Store, Some value_arg ->
-                                   let insert_span = convert_span resolved_lambda.lambda.S.span in
-                                   let tail_span = convert_span (expr_span resolved_lambda.lambda.S.tail) in
-                                   [ M.Insert_disclosed { map = map_id;
-                                         key = key_expr resolved_lambda.lambda.S.span;
-                                         value = M.Reference (value_arg, insert_span);
-                                         span = insert_span };
-                                     M.Return_uint64 { value = M.Map_read { map = map_id;
-                                       key = key_expr resolved_lambda.lambda.S.span; span = tail_span };
-                                       span = tail_span } ]
+                                   (match resolved_lambda.insert with
+                                    | None ->
+                                        fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                                          "Entry inputs do not match the lambda shape";
+                                        []
+                                    | Some spans ->
+                                        let insert_span = convert_span spans.insert_span in
+                                        let tail_span = convert_span resolved_lambda.tail_span in
+                                        [ M.Insert_disclosed { map = map_id;
+                                              key = M.Reference
+                                                (key_id, convert_span spans.insert_key_span);
+                                              value = M.Reference
+                                                (value_arg, convert_span spans.insert_value_span);
+                                              span = insert_span };
+                                          M.Return_uint64 { value = M.Map_read { map = map_id;
+                                            key = M.Reference
+                                              (key_id, convert_span resolved_lambda.tail_read_key_span);
+                                            span = tail_span };
+                                            span = tail_span } ])
                                | Read, None ->
-                                   let tail_span = convert_span (expr_span resolved_lambda.lambda.S.tail) in
+                                   let tail_span = convert_span resolved_lambda.tail_span in
                                    [ M.Return_uint64 { value = M.Map_read { map = map_id;
-                                       key = key_expr resolved_lambda.lambda.S.span; span = tail_span };
+                                       key = M.Reference
+                                         (key_id, convert_span resolved_lambda.tail_read_key_span);
+                                       span = tail_span };
                                        span = tail_span } ]
                                | _ ->
                                    fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"

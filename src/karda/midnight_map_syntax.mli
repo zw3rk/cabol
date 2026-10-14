@@ -112,8 +112,12 @@ val parse : filename:string -> string -> (program, diagnostic list) result
 
 val claims_source : filename:string -> source:string -> bool
 (** Lexical source-family selector for the Karda Midnight map grammar:
-    an [imports:`MidnightV1] header plus at least one map combinator
-    ([ledgerMap], [emptyMap], [disclosedInsert], [insertThenRead],
-    [mapRead], [mapEntry]). It does not admit or lower the source, and
-    it does not claim the Boolean [booleanTransition] form, the privacy
-    combinator forms, or Cardano sources. *)
+    an [imports:`MidnightV1] header plus at least one qualified
+    [MidnightV1.<map-combinator>[] application ([ledgerMap],
+    [emptyMap], [disclosedInsert], [insertThenRead], [mapRead],
+    [mapEntry]), matched structurally in the token stream. Bare
+    identifiers never select, so a Boolean contract whose lambda
+    happens to be named [mapRead] stays unclaimed. It does not admit
+    or lower the source, and it does not claim the Boolean
+    [booleanTransition] form, the privacy combinator forms, or Cardano
+    sources. *)

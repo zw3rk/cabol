@@ -93,14 +93,22 @@ let claims_source ~filename:_ ~source =
         | _ -> false) tokens in
       if not (has_import && saw_midnight) then false
       else
-        (* A map combinator identifier anywhere in the token stream.
-           The Boolean [booleanTransition]/[write] form and the privacy
-           combinator forms have none of these, so they stay
-           unclaimed. *)
-        List.exists (function
-          | { Locked_lex.tok = Locked_lex.TIdent name; _ } ->
-              map_combinator name
-          | _ -> false) tokens
+        (* A qualified [MidnightV1.<map-combinator>[] application in the
+           token stream. Bare identifiers never select: a Boolean
+           contract may name its lambda [mapRead] (names are arbitrary),
+           and only a real [MidnightV1.mapRead[] application selects the
+           map grammar. The Boolean [booleanTransition]/[write] form and
+           the privacy combinator forms have no such qualified
+           application, so they stay unclaimed. *)
+        let toks = List.map (fun token -> token.Locked_lex.tok) tokens in
+        let rec scan = function
+          | Locked_lex.TIdent "MidnightV1" :: Locked_lex.TDot
+            :: Locked_lex.TIdent name :: Locked_lex.TLbrack :: _
+            when map_combinator name -> true
+          | _ :: rest -> scan rest
+          | [] -> false
+        in
+        scan toks
 
 let parse ~filename source =
   let failure span message =

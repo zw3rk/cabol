@@ -2,6 +2,8 @@ module S = Cabol_karda.Midnight_map_syntax
 module K = Cabol_karda.Midnight_map_check
 module M = Cabol_midnight.Map_input
 module C = Cabol_midnight.Checked_input
+module BS = Cabol_karda.Midnight_syntax
+module BF = Cabol_karda.Midnight_frontend
 
 let fail message = failwith message
 let assert_true condition message = if not condition then fail message
@@ -433,6 +435,158 @@ let test_cli_never_falls_back () =
     assert_true (not !boolean_called)
       "an invalid map source fell back to Boolean admission")
 
+let test_renamed_boolean_stays_boolean () =
+  let boolean_source = read boolean_path in
+  (* Names are arbitrary: the Boolean lambda renamed to a
+     map-combinator spelling, at declaration and reference, stays a
+     valid Boolean contract and is never claimed by the map grammar. *)
+  let renamed =
+    boolean_source
+    |> fun s -> replace_once s "transitionLogic" "mapRead"
+    |> fun s -> replace_once s "transitionLogic" "mapRead" in
+  assert_true
+    (not (K.claims_source ~filename:"boolean_transition.karda" ~source:renamed))
+    "the map selector claimed a Boolean contract whose lambda is named mapRead";
+  assert_true
+    (BS.claims_source ~filename:"boolean_transition.karda" ~source:renamed)
+    "the Boolean selector missed its own renamed contract";
+  (match BF.check_source ~filename:"boolean_transition.karda" ~source:renamed with
+   | Ok checked ->
+       let contract = C.contract checked in
+       assert_true (contract.C.frontend = "karda")
+         "the renamed Boolean contract changed frontend";
+       assert_true (List.length contract.C.entries = 1)
+         "the renamed Boolean contract changed entry count"
+   | Error errors ->
+       fail ("the renamed Boolean contract was refused: "
+             ^ String.concat "; "
+                 (List.map (fun (d : C.diagnostic) ->
+                    d.C.code ^ ": " ^ d.C.message) errors)));
+  (* Shared-route regression: the renamed Boolean checks through the
+     real CLI without entering the map lane. *)
+  let path = Filename.temp_file "karda-boolean-mapread" ".karda" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    let channel = open_out_bin path in
+    output_string channel renamed;
+    close_out channel;
+    let map_claims = ref 0 in
+    let map_source = {
+      Cabol_midnight_frontend.Frontend_cli.claims_source =
+        (fun ~filename ~source ->
+          let claimed = K.claims_source ~filename ~source in
+          if claimed then incr map_claims;
+          claimed);
+      check_source = K.check_source;
+    } in
+    let status = Cabol_midnight_frontend.Frontend_cli.run ~map_source
+        ~check_source:BF.check_source ["check"; path] in
+    assert_true (!map_claims = 0)
+      "the shared route sent the renamed Boolean contract to the map lane";
+    assert_true (status = 0)
+      ("the renamed Boolean contract failed the shared check route, exit "
+       ^ string_of_int status))
+
+let multiline_source = String.concat "\n" [
+  "imports:`MidnightV1;";
+  "";
+  "balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];";
+  "";
+  "storeAndRead:{[k;v]";
+  "  ins:MidnightV1.disclosedInsert[`balances;";
+  "    k;";
+  "    v];";
+  "  MidnightV1.insertThenRead[ins;";
+  "    `balances;";
+  "    k]";
+  "};";
+  "";
+  "readBalance:{[k]";
+  "  MidnightV1.mapRead[`balances;";
+  "    k]";
+  "};";
+  "";
+  "storeEntry:MidnightV1.mapEntry[`store;storeAndRead;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];";
+  "readEntry:MidnightV1.mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`k]]];";
+  "MidnightV1.export[`store;storeEntry];";
+  "MidnightV1.export[`read;readEntry];";
+]
+
+let req key json =
+  match member key json with
+  | Some value -> value
+  | None -> fail ("provenance node lacks " ^ key)
+
+let provenance_line json =
+  match member "lineStart" (req "span" json) with
+  | Some (`Int line) -> line
+  | _ -> fail "provenance span lacks lineStart"
+
+let test_multiline_effect_spans () =
+  let checked = checked_of "multiline.karda" multiline_source in
+  let contract = M.contract checked in
+  (match contract.M.entries with
+   | [store; read] ->
+       (match store.M.effects with
+        | [M.Insert_disclosed { key = M.Reference (_, insert_key);
+                                value = M.Reference (_, insert_value);
+                                span = insert_span; _ };
+           M.Return_uint64 { value = M.Map_read { key = M.Reference (_, read_key);
+                                                  span = tail_span; _ };
+                             span = _ }] ->
+            (* Every effect span is the real retained source span:
+               insert key line 7, value line 8, readback line 11, the
+               disclosedInsert application lines 6-8, the tail lines
+               9-11. None of them is the whole lambda (lines 5-12). *)
+            assert_true (insert_key.M.line_start = 7 && insert_key.M.col_start = 4)
+              "the insert key span does not point at line 7";
+            assert_true (insert_value.M.line_start = 8 && insert_value.M.col_start = 4)
+              "the insert value span does not point at line 8";
+            assert_true (read_key.M.line_start = 11 && read_key.M.col_start = 4)
+              "the readback key span does not point at line 11";
+            assert_true (insert_span.M.line_start = 6 && insert_span.M.line_end = 8)
+              "the disclosed insert span does not cover lines 6-8";
+            assert_true (tail_span.M.line_start = 9 && tail_span.M.line_end = 11)
+              "the store tail span does not cover lines 9-11";
+            assert_true (insert_key.M.line_start <> insert_value.M.line_start
+                         && insert_value.M.line_start <> read_key.M.line_start)
+              "insert key, value and readback spans are not distinct lines"
+        | _ -> fail "multiline store entry is not insert-then-same-key-read");
+       (match read.M.effects with
+        | [M.Return_uint64 { value = M.Map_read { key = M.Reference (_, read_key);
+                                                  span = tail_span; _ };
+                             span = _ }] ->
+            assert_true (read_key.M.line_start = 16 && read_key.M.col_start = 4)
+              "the readonly key span does not point at line 16";
+            assert_true (tail_span.M.line_start = 15 && tail_span.M.line_end = 16)
+              "the readonly tail span does not cover lines 15-16"
+        | _ -> fail "multiline readonly entry is not a single map read")
+   | _ -> fail "multiline entry shape changed");
+  (* The same distinct spans surface in Map_input.provenance. *)
+  (match M.provenance checked with
+   | `Assoc _ as provenance ->
+       let entries = req "entries" provenance |> list in
+       let bodies = List.map (fun entry -> req "body" entry |> list) entries in
+       (match bodies with
+        | [store_body; read_body] ->
+            (match store_body with
+             | [insert_json; return_json] ->
+                 assert_true (provenance_line insert_json = 6)
+                   "provenance disclosed-insert span is not line 6";
+                 assert_true (provenance_line (req "key" insert_json) = 7)
+                   "provenance insert key span is not line 7";
+                 assert_true
+                   (provenance_line (req "key" (req "value" return_json)) = 11)
+                   "provenance readback key span is not line 11"
+             | _ -> fail "provenance store body shape changed");
+            (match read_body with
+             | [return_json] ->
+                 assert_true
+                   (provenance_line (req "key" (req "value" return_json)) = 16)
+                   "provenance readonly key span is not line 16"
+             | _ -> fail "provenance readonly body shape changed")
+        | _ -> fail "provenance entry count changed")
+   | _ -> fail "provenance is not a JSON object")
+
 let () =
   test_claims_source ();
   test_reference_contract ();
@@ -443,4 +597,6 @@ let () =
   test_rejections ();
   test_outside_subset_and_spans ();
   test_cli_never_falls_back ();
+  test_renamed_boolean_stays_boolean ();
+  test_multiline_effect_spans ();
   print_endline "Karda Midnight map syntax/checker: typed ledger map and rejection controls passed"
