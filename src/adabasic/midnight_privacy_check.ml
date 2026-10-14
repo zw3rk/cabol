@@ -9,7 +9,20 @@ module CI = Cabol_midnight.Checked_input
 type diagnostic = CI.diagnostic
 exception Invalid of diagnostic
 
-let source_span filename (span : Syntax.span) : CI.span = {
+(* Source spans for the typed IR are Privacy_input.span values: P.span
+   and Checked_input.span are distinct nominal types, so the IR builder
+   keeps its own converter and spans are converted to the common
+   diagnostic span only at the over-boundary diagnostic edge
+   ([fail], the parse-error path, and [common_span] below). *)
+let privacy_span filename (span : Syntax.span) : P.span = {
+  P.filename = filename;
+  line_start = span.start.line;
+  col_start = max 0 (span.start.column - 1);
+  line_end = span.stop.line;
+  col_end = max 0 (span.stop.column - 1);
+}
+
+let checked_span filename (span : Syntax.span) : CI.span = {
   CI.filename = filename;
   line_start = span.start.line;
   col_start = max 0 (span.start.column - 1);
@@ -19,7 +32,7 @@ let source_span filename (span : Syntax.span) : CI.span = {
 
 let fail filename (span : Syntax.span) code message =
   raise (Invalid { CI.code = code; CI.message = message;
-                   CI.span = source_span filename span })
+                   CI.span = checked_span filename span })
 
 let common_span (span : P.span) : CI.span = {
   CI.filename = span.P.filename;
@@ -117,7 +130,7 @@ let check_source ~filename ~source =
   match PS.parse ~filename source with
   | Error error ->
       Error [{ CI.code = error.code; CI.message = error.message;
-               CI.span = source_span filename error.span }]
+               CI.span = checked_span filename error.span }]
   | Ok program ->
     try
       if normalized program.target.spelling <> "MIDNIGHTZKIRV1" then
@@ -138,7 +151,7 @@ let check_source ~filename ~source =
          resolve to the expression constructor). *)
       let declare ~storage ~resolved ~initial_value name_span name =
         let id = fresh_id () in
-        let span = source_span filename name_span in
+        let span = privacy_span filename name_span in
         let boundary_init = match initial_value with
           | Init_bool value -> P.Bool value
           | Init_bytes text -> P.Bytes_lit text
@@ -225,7 +238,7 @@ let check_source ~filename ~source =
          appears here: DIM elaboration intercepts it, so a fetch in any
          other position is a placement error. *)
       let rec elaborate scope (expr : A.expr) : P.expression * expr_kind =
-        let span = source_span filename expr.span in
+        let span = privacy_span filename expr.span in
         match expr.node with
         | A.Boolean value -> ((P.Bool_lit (value, span) : P.expression), KBool)
         | A.String text -> ((P.Bytes_lit (text, span) : P.expression), KBytes (String.length text))
@@ -370,7 +383,7 @@ let check_source ~filename ~source =
          entry starts from globals plus its own argument. *)
       let rec elaborate_statements scope statements =
         List.fold_left (fun (effects, scope) (stmt : PS.statement) ->
-          let span = source_span filename stmt.span in
+          let span = privacy_span filename stmt.span in
           match stmt.node with
           | PS.If (condition, yes, no) ->
               let boolean = require_boolean "Branch" condition
@@ -393,7 +406,7 @@ let check_source ~filename ~source =
           | PS.Require_else_reject (condition, message) ->
               let boolean = require_boolean "Guard" condition
                 (elaborate scope condition) in
-              let guarded = (P.Not (boolean, source_span filename condition.span)
+              let guarded = (P.Not (boolean, privacy_span filename condition.span)
                 : P.expression) in
               (effects @ [ (P.Reject_if { condition = guarded;
                                           code = "ABAS-PRIVACY-REQUIRE";
@@ -434,7 +447,7 @@ let check_source ~filename ~source =
               (effects @ [ (P.Return_unit span : P.statement) ], scope))
           ([], scope) statements
       and elaborate_dim effects scope (dim : PS.dim_decl) =
-        let span = source_span filename dim.span in
+        let span = privacy_span filename dim.span in
         let resolved = resolve_type filename dim.value_type in
         check_fresh_in scope !entry_names filename dim.name.span dim.name.spelling;
         match dim.initial.node with
@@ -474,7 +487,7 @@ let check_source ~filename ~source =
               ~initial_value:Init_absent
               dim.name.span dim.name.spelling in
             let value = (P.Hash { args = values;
-              span = source_span filename dim.initial.span } : P.expression) in
+              span = privacy_span filename dim.initial.span } : P.expression) in
             let entry = { id; resolved; storage = P.Witness; span = dim.name.span } in
             (effects @ [ (P.Assign_local { target = id; value; span } : P.statement) ],
              scope @ [entry])
@@ -528,11 +541,11 @@ let check_source ~filename ~source =
                                   span = argument.name.span }])
         in
         let effects, _ = elaborate_statements entry_scope validator.body in
-        let entry_span = source_span filename validator.span in
+        let entry_span = privacy_span filename validator.span in
         ({ P.id = entry_id; name = validator.name.spelling; arguments; effects;
            result_type = P.Unit; span = entry_span } : P.entry)) program.validators
       in
-      let contract_span = source_span filename program.span in
+      let contract_span = privacy_span filename program.span in
       let contract : P.contract =
         { frontend = "adabasic"; name = program.contract_name.spelling;
           target = P.Midnight_zkir_v1;
@@ -543,27 +556,80 @@ let check_source ~filename ~source =
        | Error diagnostics -> Error (List.map common_diagnostic diagnostics))
     with Invalid diagnostic -> Error [diagnostic]
 
-(* Lexical privacy-grammar detection over raw source text, independent
-   of lex success and of the declared target: a wrong target or a lexer
-   failure must still route to check_source so the failure surfaces as
-   a located ABAS-PRIVACY-*/ABAS-E-* privacy error, never as a Boolean
-   fallback. Ordinary Cardano sources and the Boolean single-ledger
-   grammar carry none of these markers, so they stay unclaimed. Never
-   parses. *)
-let claims_source ~filename:_ ~source =
-  let upper = String.uppercase_ascii source in
-  let dash = String.map (fun ch -> if ch = '_' then '-' else ch) upper in
-  let contains needle =
-    let needle_length = String.length needle
-    and haystack_length = String.length dash in
-    let rec scan i =
-      if i + needle_length > haystack_length then false
-      else if String.sub dash i needle_length = needle then true
-      else scan (i + 1)
+(* Lexical privacy-grammar detection over comment/string-stripped code
+   words, independent of lex success and of the declared target: a wrong
+   target or a lexer failure must still route to check_source so the
+   failure surfaces as a located ABAS-PRIVACY-*/ABAS-E-* privacy error,
+   never as a Boolean fallback. Markers count only in grammar positions
+   in live code: [WITH DISCLOSURE] as adjacent words (the disclosure
+   phrase), [PERSISTENT-HASH]/[GET-LOCAL-WITNESS] as code words (the
+   enrolled/hash call names), and [MESSAGE64] only directly after [AS]
+   (the padded message type position). A marker inside a comment
+   (apostrophe-to-EOL or leading REM word, per the language lexer) or
+   inside a string literal — including a REJECT message — is not code
+   and never claims; ordinary Cardano sources and the Boolean
+   single-ledger grammar carry no code markers, so they stay unclaimed.
+   Never lexes or parses. *)
+let strip_code_words source =
+  let is_space = function ' ' | '\t' | '\r' -> true | _ -> false in
+  let lines = String.split_on_char '\n' source in
+  let strip_line line =
+    let length = String.length line in
+    let rec leading i =
+      if i < length && is_space line.[i] then leading (i + 1) else i
     in
-    needle_length > 0 && scan 0
+    let start = leading 0 in
+    if start + 3 <= length
+       && String.uppercase_ascii (String.sub line start 3) = "REM"
+       && (start + 3 = length || is_space line.[start + 3]) then
+      ""
+    else
+      let buffer = Buffer.create length in
+      let rec scan i in_string =
+        if i >= length then ()
+        else if line.[i] = '"' then
+          if in_string && i + 1 < length && line.[i + 1] = '"' then
+            scan (i + 2) true
+          else scan (i + 1) (not in_string)
+        else if line.[i] = '\'' && not in_string then ()
+        else begin
+          (if not in_string then Buffer.add_char buffer line.[i]);
+          scan (i + 1) in_string
+        end
+      in
+      scan 0 false;
+      Buffer.contents buffer
   in
-  contains "WITH DISCLOSURE"
-  || contains "PERSISTENT-HASH"
-  || contains "GET-LOCAL-WITNESS"
-  || contains "MESSAGE64"
+  let words = ref [] in
+  let buffer = ref (Buffer.create 16) in
+  let flush_word () =
+    let word = Buffer.contents !buffer in
+    buffer := Buffer.create 16;
+    if word <> "" && word <> "_" then words := word :: !words
+  in
+  List.iter (fun line ->
+    let code = strip_line line in
+    String.iter (fun ch ->
+      let upper = Char.uppercase_ascii ch in
+      let dash = if upper = '_' then '-' else upper in
+      if (dash >= 'A' && dash <= 'Z') || (dash >= '0' && dash <= '9')
+         || dash = '-' then
+        Buffer.add_char !buffer dash
+      else flush_word ()) code;
+    flush_word ()) lines;
+  List.rev !words
+
+let claims_source ~filename:_ ~source =
+  let words = strip_code_words source in
+  let rec scan previous = function
+    | [] -> false
+    | word :: rest ->
+        let hit =
+          (word = "DISCLOSURE" && previous = Some "WITH")
+          || word = "PERSISTENT-HASH"
+          || word = "GET-LOCAL-WITNESS"
+          || (word = "MESSAGE64" && previous = Some "AS")
+        in
+        hit || scan (Some word) rest
+  in
+  scan None words

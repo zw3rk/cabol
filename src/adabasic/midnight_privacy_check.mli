@@ -43,11 +43,13 @@ val check_source : filename:string -> source:string ->
     [MIDNIGHT-*] codes. *)
 
 val claims_source : filename:string -> source:string -> bool
-(** Lexical privacy-grammar detection over raw source text: true when
-    [source] carries a privacy marker ([WITH DISCLOSURE],
-    [PERSISTENT-HASH], [GET-LOCAL-WITNESS] or a [MESSAGE64] type),
-    independent of lex success and of the declared target, so a wrong
-    target or a lexer failure still routes to {!check_source} and
+(** Lexical privacy-grammar detection over comment/string-stripped code
+    words: true when live code carries a privacy marker in grammar
+    position ([WITH DISCLOSURE] as adjacent words, [PERSISTENT-HASH] or
+    [GET-LOCAL-WITNESS] as a code word, or [MESSAGE64] directly after
+    [AS]), independent of lex success and of the declared target, so a
+    wrong target or a lexer failure still routes to {!check_source} and
     surfaces as a located privacy error rather than a Boolean fallback.
-    Never parses. Ordinary Cardano sources and the Boolean
-    single-ledger grammar are not claimed. *)
+    A marker inside a comment or a string literal (including a [REJECT]
+    message) never claims. Never lexes or parses. Ordinary Cardano
+    sources and the Boolean single-ledger grammar are not claimed. *)

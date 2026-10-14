@@ -118,6 +118,41 @@ flag = FALSE
 END PROGRAM
 |}
 
+(* Boolean-shaped sources whose only privacy markers sit in a comment or
+   a quoted message: the selector must not claim them, so they stay on
+   the Boolean route instead of becoming privacy errors. *)
+let boolean_marker_comment = {|CONTRACT CommentProbe
+TARGET MidnightZkirV1
+' Privacy markers live only in this comment: GET-LOCAL-WITNESS PERSISTENT-HASH WITH DISCLOSURE MESSAGE64
+REM WITH DISCLOSURE and MESSAGE64 are comment words here too
+LEDGER Accepting AS BOOLEAN INITIAL FALSE
+VALIDATOR Transition
+    ARGUMENT Proposed AS BOOLEAN
+    IF Accepting = Proposed THEN
+        REJECT "STATE IS UNCHANGED"
+    ELSE
+        WRITE Accepting := Proposed
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT
+|}
+
+let boolean_marker_string = {|CONTRACT StringProbe
+TARGET MidnightZkirV1
+LEDGER Accepting AS BOOLEAN INITIAL FALSE
+VALIDATOR Transition
+    ARGUMENT Proposed AS BOOLEAN
+    IF Accepting = Proposed THEN
+        REJECT "MESSAGE64 GET-LOCAL-WITNESS WITH DISCLOSURE quoted only"
+    ELSE
+        WRITE Accepting := Proposed
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT
+|}
+
 let test_fixture_complete _ =
   let checked = check_ok (Lazy.force fixture) in
   let contract = P.contract checked in
@@ -313,6 +348,16 @@ let test_claims_source _ =
   assert_bool "ordinary program not claimed"
     (not (claims ~source:ordinary_program))
 
+(* Markers confined to a comment or a quoted REJECT message are not
+   code: Boolean-shaped sources carrying them stay unclaimed and keep
+   the Boolean route. *)
+let test_comment_and_string_not_claimed _ =
+  let claims = PC.claims_source ~filename:"selector.abas" in
+  assert_bool "comment markers not claimed"
+    (not (claims ~source:boolean_marker_comment));
+  assert_bool "quoted-message markers not claimed"
+    (not (claims ~source:boolean_marker_string))
+
 (* A wrong target keeps the source claimed so the failure is a located
    privacy error, never a Boolean fallback. *)
 let test_wrong_target_claimed _ =
@@ -363,6 +408,7 @@ let suite = "adabasic-privacy" >::: [
   "raw-witness-publish" >:: test_raw_witness_publish;
   "witness-alias-chain" >:: test_witness_alias_chain;
   "same-entry-duplicate" >:: test_same_entry_duplicate;
+  "comment-and-string-not-claimed" >:: test_comment_and_string_not_claimed;
   "wrong-target-claimed" >:: test_wrong_target_claimed;
   "lex-error-claimed" >:: test_lex_error_claimed;
   "target-and-duplicates" >:: test_target_and_duplicates;
