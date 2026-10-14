@@ -1426,8 +1426,11 @@ update-r4p0-params-golden: ## Regenerate the R4-P0 applied-instance golden bytes
 # Ruling 5 (2026-10-14): the five locked vesting fixtures share one verdict
 # matrix. The compiler work is still in review, so this target fails until
 # it lands. It is not a dependency of `make test` or any other aggregate.
+# The EXIT trap deletes the temporary directory on success and on failure,
+# then exits with the status of the failing command.
 test-cost-fixture-matrix: ## Compare the five locked vesting fixtures to PasCard. Expected to fail until that compiler work lands. Not part of make test.
 	work=$$(mktemp -d) && \
+	trap 'status=$$?; rm -rf "$$work"; exit $$status' EXIT && \
 	python3 scripts/cost/guard.py matrix \
 		--bindir _build/install/default/bin \
 		--out "$$work/matrix.json" \

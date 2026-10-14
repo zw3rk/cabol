@@ -5,6 +5,9 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
+import shlex
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,7 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from cost.guard import MUTATION_GENERATOR, main
+from cost.guard import MUTATION_GENERATOR, compare_matrices, main
+
+REPO = Path(__file__).resolve().parents[3]
 
 
 SOURCE = "a" * 64
@@ -349,6 +354,264 @@ class EqualTest(unittest.TestCase):
         )
         self.assertIn("differ kind.row reject/check -> reject/evaluator", text)
         self.assertIn("same: 0 differing rows", text)
+
+    def _assert_input_error(self, doc: dict, expected_err: str) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            path = root / "matrix.json"
+            json_out = root / "diff.json"
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            code, out, err = self._run(
+                path,
+                ["--case", "ref", "--case", "other", "--reference", "ref", "--json", str(json_out)],
+            )
+            self.assertFalse(json_out.exists())
+        self.assertEqual(code, 2)
+        self.assertNotIn(code, (0, 1))
+        self.assertEqual(out, "")
+        self.assertEqual(err, expected_err)
+        self.assertNotIn("all equal", err)
+        self.assertNotIn("differing", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_matching_invalid_cells_exit_2(self) -> None:
+        # The same invalid cell on both sides must not be reported as equality.
+        missing = {"name": "x", "verdict": "reject", "context_sha256": CONTEXT}
+        samples = {
+            "missing": (missing, "invalid rejection kind None"),
+            "null": (row("x", "reject", None), "invalid rejection kind None"),
+            "unknown": (row("x", "reject", "timeout"), "invalid rejection kind timeout"),
+            "empty": (row("x", "reject", ""), "invalid rejection kind "),
+            "boolean": (row("x", "reject", True), "invalid rejection kind True"),
+            "object": (row("x", "reject", {"kind": "check"}), "invalid rejection kind {'kind': 'check'}"),
+            "list": (row("x", "reject", ["check"]), "invalid rejection kind ['check']"),
+            "accept-kind": (row("x", "accept", "check"), "accept carries a rejection kind"),
+            "accept-bool": (row("x", "accept", True), "accept carries a rejection kind"),
+        }
+        for label, (bad, phrase) in samples.items():
+            with self.subTest(label=label):
+                other = dict(bad)
+                doc = document(case("ref", [bad]), case("other", [other]))
+                expected = (
+                    f"equal: ref x {phrase}\n"
+                    f"equal: other x {phrase}\n"
+                )
+                self._assert_input_error(doc, expected)
+
+    def test_invalid_cell_on_the_other_case_exits_2(self) -> None:
+        doc = document(
+            case("ref", [row("x", "reject", "check")]),
+            case("other", [row("x", "reject", None)]),
+        )
+        self._assert_input_error(doc, "equal: other x invalid rejection kind None\n")
+
+    def test_invalid_cell_on_the_reference_exits_2(self) -> None:
+        doc = document(
+            case("ref", [row("x", "accept", "check")]),
+            case("other", [row("x", "accept")]),
+        )
+        self._assert_input_error(doc, "equal: ref x accept carries a rejection kind\n")
+
+    def test_invalid_cell_is_reported_before_a_real_difference(self) -> None:
+        doc = document(
+            case("ref", [row("ok", "accept"), row("bad", "reject", None)]),
+            case("other", [row("ok", "reject", "check"), row("bad", "reject", None)]),
+        )
+        self._assert_input_error(
+            doc,
+            "equal: ref bad invalid rejection kind None\n"
+            "equal: other bad invalid rejection kind None\n",
+        )
+
+    def test_unselected_invalid_cell_is_ignored(self) -> None:
+        bad = {"name": "x", "verdict": "reject", "context_sha256": CONTEXT}
+        doc = document(
+            case("ref", [row("y", "accept")]),
+            case("other", [row("y", "accept")], source_sha256=OTHER_SOURCE),
+            case("ignored", [bad]),
+        )
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / "matrix.json"
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            code, out, err = self._run(path, ["--case", "ref", "--case", "other"])
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        self.assertIn("all equal to ref", out)
+
+    def test_accept_without_a_kind_field_is_equal(self) -> None:
+        # An absent kind and a null kind are both legal on accept.
+        # evaluator and non_unit stay legal rejection kinds.
+        bare = {"name": "x", "verdict": "accept", "context_sha256": CONTEXT}
+        doc = document(
+            case("ref", [bare, row("n", "reject", "non_unit"), row("e", "reject", "evaluator")]),
+            case(
+                "other",
+                [row("e", "reject", "evaluator"), dict(bare), row("n", "reject", "non_unit")],
+                source_sha256=OTHER_SOURCE,
+            ),
+            case("third", [row("x", "accept"), row("n", "reject", "non_unit"), row("e", "reject", "evaluator")]),
+        )
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / "matrix.json"
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            code, out, err = self._run(
+                path,
+                ["--case", "other", "--case", "ref", "--case", "third", "--reference", "ref"],
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        self.assertIn("all equal to ref", out)
+
+    def test_compare_refuses_the_same_invalid_cell(self) -> None:
+        missing = {"name": "x", "verdict": "reject", "context_sha256": CONTEXT}
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(document(case("ref", [missing])), document(case("ref", [dict(missing)])))
+        self.assertIn("baseline: ref x invalid rejection kind None", str(caught.exception))
+        carried = row("x", "accept", "check")
+        with self.assertRaises(SystemExit) as caught:
+            compare_matrices(
+                document(case("ref", [carried])),
+                document(case("ref", [dict(carried)])),
+            )
+        self.assertIn("baseline: ref x accept carries a rejection kind", str(caught.exception))
+
+    def test_invalid_utf8_exits_2_with_one_diagnostic_line(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / "matrix.json"
+            path.write_bytes(b"\xff")
+            code, out, err = self._run(path, ["--case", "ref", "--case", "other"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertEqual(err.count("\n"), 1)
+        self.assertNotIn("Traceback", err)
+        self.assertIn(f"equal: cannot read {path}:", err)
+        self.assertIn("0xff", err)
+
+    def test_read_and_decode_errors_exit_2_with_one_diagnostic_line(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            directory = root / "as-directory"
+            directory.mkdir()
+            missing = root / "absent.json"
+            not_json = root / "notes.json"
+            not_json.write_bytes(b"this is not json\n")
+            for path, needle in (
+                (directory, "directory"),
+                (missing, "No such file or directory"),
+                (not_json, "Expecting value"),
+            ):
+                with self.subTest(path=path.name):
+                    code, out, err = self._run(path, ["--case", "ref", "--case", "other"])
+                    self.assertEqual(code, 2)
+                    self.assertEqual(out, "")
+                    self.assertEqual(err.count("\n"), 1)
+                    self.assertNotIn("Traceback", err)
+                    self.assertIn(f"equal: cannot read {path}:", err)
+                    self.assertIn(needle, err)
+
+
+def _fixture_matrix_recipe() -> str:
+    lines = (REPO / "Makefile").read_text(encoding="utf-8").splitlines()
+    start = next(
+        index for index, line in enumerate(lines) if line.startswith("test-cost-fixture-matrix:")
+    )
+    body = []
+    for line in lines[start + 1 :]:
+        if not line.startswith("\t"):
+            break
+        body.append(line[1:])
+    return "\n".join(body)
+
+
+class FixtureMatrixTargetTest(unittest.TestCase):
+    def test_recipe_removes_the_work_directory_and_keeps_the_status(self) -> None:
+        recipe = _fixture_matrix_recipe()
+        text = (REPO / "Makefile").read_text(encoding="utf-8")
+        self.assertIn(
+            "test-cost-fixture-matrix: ## Compare the five locked vesting fixtures to PasCard. "
+            "Expected to fail until that compiler work lands. Not part of make test.",
+            text,
+        )
+        for line in text.splitlines():
+            if "test-cost-fixture-matrix" not in line:
+                continue
+            self.assertTrue(
+                line.startswith(".PHONY:")
+                or line.startswith("test-cost-fixture-matrix:")
+                or line.lstrip().startswith("#"),
+                line,
+            )
+        self.assertIn("mktemp -d", recipe)
+        self.assertIn(
+            "trap 'status=$$?; rm -rf \"$$work\"; exit $$status' EXIT",
+            recipe,
+        )
+        self.assertIn("--bindir _build/install/default/bin", recipe)
+        self.assertNotIn("--pluc", recipe)
+        self.assertIn("--reference locked-fc01-pascard", recipe)
+        self.assertIn("locked-fc01-cardalog && \\", recipe)
+        self.assertLess(recipe.index("guard.py matrix"), recipe.index("guard.py equal"))
+        for case_id in (
+            "locked-fc01-cabol",
+            "locked-fc01-pascard",
+            "locked-fc01-adabasic",
+            "locked-fc01-karda",
+            "locked-fc01-cardalog",
+        ):
+            self.assertEqual(recipe.count("--case " + case_id), 2)
+        # Make expands $$ before the shell runs. Exercise that shell text.
+        shell = recipe.replace("$$", "$")
+        head, separator, _tail = shell.partition("python3 ")
+        self.assertEqual(separator, "python3 ")
+        self.assertIn("&&", head)
+        for matrix_status, equal_status, expected in ((0, 0, 0), (3, 0, 3), (0, 1, 1)):
+            with self.subTest(matrix=matrix_status, equal=equal_status):
+                executable = shlex.quote(sys.executable)
+                commands = (
+                    f"{executable} -c 'import sys; sys.exit({matrix_status})' && "
+                    f"{executable} -c 'import sys; sys.exit({equal_status})'"
+                )
+                with tempfile.TemporaryDirectory() as raw:
+                    marker = Path(raw) / "work-path"
+                    script = head + f'echo "$work" > "{marker}" && ' + commands + "\n"
+                    env = os.environ.copy()
+                    env["TMPDIR"] = raw
+                    completed = subprocess.run(
+                        ["/bin/sh", "-c", script],
+                        cwd=REPO,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(completed.returncode, expected, completed.stderr)
+                    self.assertTrue(marker.is_file(), completed.stderr)
+                    work = Path(marker.read_text(encoding="utf-8").strip())
+                    self.assertTrue(str(work).startswith(raw))
+                    self.assertFalse(work.exists())
+                    self.assertEqual(
+                        [path for path in Path(raw).iterdir() if path.is_dir()],
+                        [],
+                    )
+        printed = subprocess.run(
+            [
+                "make",
+                "-n",
+                "--no-print-directory",
+                "-C",
+                str(REPO),
+                "test-cost-fixture-matrix",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(printed.returncode, 0, printed.stderr)
+        self.assertIn("trap 'status=$?; rm -rf \"$work\"; exit $status' EXIT", printed.stdout)
+        self.assertNotIn("$$", printed.stdout)
+        self.assertIn("guard.py matrix", printed.stdout)
+        self.assertIn("guard.py equal", printed.stdout)
+        self.assertIn("&&", printed.stdout)
 
 
 if __name__ == "__main__":

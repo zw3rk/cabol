@@ -15,8 +15,9 @@ whose sources, contexts, evaluator, or parameters differ.
 
 ``equal`` checks named cases inside one matrix. They must name the same
 rows and agree on the verdict and the rejection kind of every row. It
-exits 1 when a verdict or a kind differs, and 2 when the row sets differ
-or a named case is missing or failed. Different sources are allowed:
+exits 1 when a verdict or a kind differs, and 2 when the row sets differ,
+a named case is missing or failed, a cell is not a valid accept or reject
+outcome, or the matrix cannot be read. Different sources are allowed:
 that refusal stays in ``compare``.
 """
 
@@ -257,6 +258,24 @@ def _hex64(value: object) -> bool:
     )
 
 
+def _verdict_kind_error(label: str, case_id: str, name: str, row: dict) -> str | None:
+    """Cell rule shared by compare and equal, so the two modes cannot drift.
+
+    A reject needs a string in REJECT_KINDS. An accept may carry only an
+    absent or null kind. The text names the case and the row. ``label``
+    is the mode prefix (``baseline``, ``changed``, or ``equal``).
+    """
+    kind = row.get("reject_kind")
+    if row["verdict"] == "accept":
+        if kind is not None:
+            return f"{label}: {case_id} {name} accept carries a rejection kind"
+        return None
+    # A list or object is not a member of the set; it is an invalid kind.
+    if not isinstance(kind, str) or kind not in REJECT_KINDS:
+        return f"{label}: {case_id} {name} invalid rejection kind {kind}"
+    return None
+
+
 def _validate_document(document: dict, label: str) -> dict[str, dict]:
     """Refuse an invalid matrix before any verdict is compared.
 
@@ -315,11 +334,9 @@ def _validate_document(document: dict, label: str) -> dict[str, dict]:
                 _hex64(row.get("context_sha256")),
                 f"{label}: {case_id} {name} missing context digest",
             )
-            kind = row.get("reject_kind")
-            if row["verdict"] == "accept":
-                _require(kind is None, f"{label}: {case_id} {name} accept carries a rejection kind")
-            else:
-                _require(kind in REJECT_KINDS, f"{label}: {case_id} {name} invalid rejection kind {kind}")
+            detail = _verdict_kind_error(label, case_id, name, row)
+            if detail is not None:
+                raise SystemExit(detail)
         if status == "excluded":
             _require(rows == [], f"{label}: {case_id} excluded coverage still has rows")
         else:
@@ -686,10 +703,13 @@ def equal_cases(
     and identical verdicts. Status 1 is a verdict or rejection-kind
     difference. Status 2 is a usage or input problem; ``text`` is the
     diagnostic and ``payload`` is ``None``. A difference in row names is
-    status 2, never status 0.
+    status 2, never status 0. So is a cell that is not a valid accept
+    or reject outcome, including when both sides carry the same invalid
+    cell. Every selected case, the reference included, is checked before
+    any comparison or payload is built.
 
     Source bytes are not required to match. ``compare`` keeps that rule
-    for two matrices.
+    for two matrices. Both modes use ``_verdict_kind_error``.
     """
     if len(case_ids) != len(set(case_ids)):
         repeated = sorted({case_id for case_id in case_ids if case_ids.count(case_id) > 1})
@@ -720,6 +740,16 @@ def equal_cases(
         if isinstance(table, str):
             return 2, table, None
         tables[case_id] = table
+
+    # Before coverage or verdict comparison, and before any payload exists.
+    kind_errors = []
+    for case_id in case_ids:
+        for name in sorted(tables[case_id]):
+            detail = _verdict_kind_error("equal", case_id, name, tables[case_id][name])
+            if detail is not None:
+                kind_errors.append(detail)
+    if kind_errors:
+        return 2, "\n".join(kind_errors), None
 
     reference_names = set(tables[reference])
     coverage = []
@@ -787,8 +817,9 @@ def cmd_equal(args: argparse.Namespace) -> int:
     reference = case_ids[0] if args.reference is None else args.reference
     try:
         document = load_document(args.matrix)
-    except (OSError, json.JSONDecodeError) as exc:
-        return _equal_error(f"equal: cannot read {args.matrix}: {exc}")
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        detail = " ".join(str(exc).split())
+        return _equal_error(f"equal: cannot read {args.matrix}: {detail}")
     status, text, payload = equal_cases(document, case_ids, reference)
     if status == 2:
         if text:
