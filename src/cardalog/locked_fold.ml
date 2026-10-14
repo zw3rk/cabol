@@ -30,7 +30,8 @@ type fk = mode -> bound -> (C.term, error) result
 (* A bounded list walk threading the seen-list: [row] sees each
    decoded element, the current seen term, and a recurse-with function
    taking the updated seen-list. *)
-let walk_list_fold scope (span : Builder.span) mode elem_rep list_data ~init row =
+let walk_list_fold scope ?(user_data = false) (span : Builder.span) mode elem_rep
+    list_data ~init row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let pairs = fresh scope "rows" in
@@ -40,20 +41,27 @@ let walk_list_fold scope (span : Builder.span) mode elem_rep list_data ~init row
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span pairs ] (fun head ->
               with_prim scope span C.PTailList [ Builder.var span pairs ] (fun tail ->
-                  decode_to scope ~mode span elem_rep head (fun element ->
+                  decode_to scope ~mode ~user_data span elem_rep head (fun element ->
                       row element (Builder.var span acc) (fun seen' ->
                           Builder.app span (C.TVar self) [ tail; seen' ]))))
         in
         Ok (Builder.if_ span is_null (Builder.var span acc) nonempty))
   in
-  with_prim scope span C.PUnListData [ list_data ] (fun converted ->
-      Ok
-        (Builder.let_ span loop
-           (fix_app span (lambda self (lambda pairs (lambda acc body))))
-           (Builder.app span (Builder.var span loop) [ converted; init ])))
+  let start converted =
+    Ok
+      (Builder.let_ span loop
+         (fix_app span (lambda self (lambda pairs (lambda acc body))))
+         (Builder.app span (Builder.var span loop) [ converted; init ]))
+  in
+  let unwrap () = with_prim scope span C.PUnListData [ list_data ] start in
+  (* A list projected from datum or redeemer Data misses on the wrong
+     kind. A ledger output or signatory list keeps the bare unwrap. *)
+  if user_data then expect_data_tag scope span mode list_data data_tag_list unwrap
+  else unwrap ()
 
 (* A bounded map walk threading the seen-list. *)
-let walk_map_fold scope (span : Builder.span) mode key_rep val_rep map_data ~init row =
+let walk_map_fold scope ?(user_data = false) (span : Builder.span) mode key_rep val_rep
+    map_data ~init row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let pairs = fresh scope "pairs" in
@@ -65,8 +73,9 @@ let walk_map_fold scope (span : Builder.span) mode key_rep val_rep map_data ~ini
               with_prim scope span C.PTailList [ Builder.var span pairs ] (fun tail ->
                   with_prim scope span C.PFstPair [ head ] (fun key_data ->
                       with_prim scope span C.PSndPair [ head ] (fun val_data ->
-                          decode_to scope ~mode span key_rep key_data (fun key ->
-                              decode_to scope ~mode span val_rep val_data (fun value ->
+                          decode_to scope ~mode ~user_data span key_rep key_data (fun key ->
+                              decode_to scope ~mode ~user_data span val_rep val_data
+                                (fun value ->
                                   row key value (Builder.var span acc)
                                     (fun seen' ->
                                       Builder.app span (C.TVar self)
@@ -74,11 +83,15 @@ let walk_map_fold scope (span : Builder.span) mode key_rep val_rep map_data ~ini
         in
         Ok (Builder.if_ span is_null (Builder.var span acc) nonempty))
   in
-  with_prim scope span C.PUnMapData [ map_data ] (fun converted ->
-      Ok
-        (Builder.let_ span loop
-           (fix_app span (lambda self (lambda pairs (lambda acc body))))
-           (Builder.app span (Builder.var span loop) [ converted; init ])))
+  let start converted =
+    Ok
+      (Builder.let_ span loop
+         (fix_app span (lambda self (lambda pairs (lambda acc body))))
+         (Builder.app span (Builder.var span loop) [ converted; init ]))
+  in
+  let unwrap () = with_prim scope span C.PUnMapData [ map_data ] start in
+  if user_data then expect_data_tag scope span mode map_data data_tag_map unwrap
+  else unwrap ()
 
 (* The `list_member` builtin in a fold row. *)
 let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
@@ -92,10 +105,11 @@ let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
         lower_error loc (Printf.sprintf "cannot lower: `%s` walks a Data list" name)
       else
         let elem_rep = rep_of_typ scope.env elem_typ in
-        walk_list_fold scope span mode elem_rep list_term ~init:acc0
+        let user = argument_user_data bound list_arg in
+        walk_list_fold scope ~user_data:user span mode elem_rep list_term ~init:acc0
           (fun element acc_in recurse_with ->
-            bind_or_test_member scope span loc bound elem_arg elem_rep element
-              ~fail:(recurse_with acc_in) (fun bound1 ->
+            bind_or_test_member scope ~user_data:user span loc bound elem_arg
+              elem_rep element ~fail:(recurse_with acc_in) (fun bound1 ->
               let* row_mode = with_acc loc mode acc_in in
               let* rest = fk row_mode bound1 in
               Ok (recurse_with rest)))
@@ -119,12 +133,14 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
       else
         let key_rep = rep_of_typ scope.env key_typ in
         let val_rep = rep_of_typ scope.env val_typ in
-        walk_map_fold scope span mode key_rep val_rep map_term ~init:acc0
+        let user = argument_user_data bound map_arg in
+        walk_map_fold scope ~user_data:user span mode key_rep val_rep map_term
+          ~init:acc0
           (fun key_term val_term acc_in recurse_with ->
-            bind_or_test_member scope span loc bound key_arg key_rep key_term
-              ~fail:(recurse_with acc_in) (fun bound1 ->
-              bind_or_test_member scope span loc bound1 val_arg val_rep val_term
-                ~fail:(recurse_with acc_in) (fun bound2 ->
+            bind_or_test_member scope ~user_data:user span loc bound key_arg key_rep
+              key_term ~fail:(recurse_with acc_in) (fun bound1 ->
+              bind_or_test_member scope ~user_data:user span loc bound1 val_arg
+                val_rep val_term ~fail:(recurse_with acc_in) (fun bound2 ->
                 let* row_mode = with_acc loc mode acc_in in
                 let* rest = fk row_mode bound2 in
                 Ok (recurse_with rest))))
@@ -142,11 +158,15 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
   let* map_term, key_rep, key_term, val_rep, val_arg =
     map_lookup_args scope span loc bound name args signature
   in
-  walk_map_fold scope span mode key_rep val_rep map_term ~init:acc0
+  let user =
+    match args with map_arg :: _ -> argument_user_data bound map_arg | [] -> false
+  in
+  walk_map_fold scope ~user_data:user span mode key_rep val_rep map_term ~init:acc0
     (fun key_value val_value acc_in recurse_with ->
       let* row_mode = with_acc loc mode acc_in in
       let* then_ =
-        out_unify scope ~mode:row_mode span loc bound val_arg val_rep val_value
+        out_unify scope ~mode:row_mode ~user_data:user span loc bound val_arg
+          val_rep val_value
           (fun bound' -> fk row_mode bound')
       in
       if_eq scope span key_rep key_value key_term ~then_
@@ -386,8 +406,8 @@ and fold_clause scope ?(owned_reader = false) (span : Builder.span)
   in
   let rec wrap bound mode = function
     | [] -> fold_goals scope prefix.renamed bound mode k'
-    | (formal, scrutinee) :: rest ->
-        lower_pattern scope ~mode ~owned_reader
+    | (formal, scrutinee, user) :: rest ->
+        lower_pattern scope ~mode ~owned_reader ~user_data:user
           (rewrite_pattern prefix.rename formal) ~scrutinee bound
           (fun bound' -> wrap bound' mode rest)
   in

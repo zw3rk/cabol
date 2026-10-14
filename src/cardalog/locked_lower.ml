@@ -113,14 +113,15 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
           | Ok width -> Ok width
           | Error message -> lower_error loc message
         in
+        let user = argument_user_data bound list_arg in
         (match width with
         | Some n ->
             walk_width_list scope span loc bound elem_arg n list_term k
         | None ->
             let elem_rep = rep_of_typ scope.env elem_typ in
             walk_list scope span elem_rep list_term (fun element recurse ->
-                bind_or_test_member scope span loc bound elem_arg elem_rep element
-                  ~fail:recurse (fun bound' ->
+                bind_or_test_member scope ~user_data:user span loc bound elem_arg
+                  elem_rep element ~fail:recurse (fun bound' ->
                   let* rest = k bound' in
                   Ok (Builder.if_ span rest (true_term span) recurse))))
   | _ ->
@@ -132,7 +133,8 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
 (* A bounded walk over a Data-encoded map. The map Data converts to a
    real list of pairs first ([unMapData]); [row] sees each decoded
    key/value and the recurse term; the walk is false past the end. *)
-let walk_map scope (span : Builder.span) key_rep val_rep map_data row =
+let walk_map scope ?(user_data = false) (span : Builder.span) key_rep val_rep map_data
+    row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let pairs = fresh scope "pairs" in
@@ -150,11 +152,17 @@ let walk_map scope (span : Builder.span) key_rep val_rep map_data row =
         in
         Ok (Builder.if_ span is_null (false_term span) nonempty))
   in
-  with_prim scope span C.PUnMapData [ map_data ] (fun converted ->
-      Ok
-        (Builder.let_ span loop
-           (fix_app span (lambda self (lambda pairs body)))
-           (Builder.app span (Builder.var span loop) [ converted ])))
+  let start converted =
+    Ok
+      (Builder.let_ span loop
+         (fix_app span (lambda self (lambda pairs body)))
+         (Builder.app span (Builder.var span loop) [ converted ]))
+  in
+  let unwrap () = with_prim scope span C.PUnMapData [ map_data ] start in
+  (* A map projected from datum or redeemer Data misses on the wrong
+     kind. A ledger mint or value map keeps the bare unwrap. *)
+  if user_data then expect_data_tag scope span Bool map_data data_tag_map unwrap
+  else unwrap ()
 
 (* EP-F1 M3: the `map_member` builtin enumerates key/value pairs,
    testing the positions the caller bound. *)
@@ -170,11 +178,13 @@ let lower_map_member scope (span : Builder.span) (loc : Syntax.span) bound
       else
         let key_rep = rep_of_typ scope.env key_typ in
         let val_rep = rep_of_typ scope.env val_typ in
-        walk_map scope span key_rep val_rep map_term (fun key_term val_term recurse ->
-            bind_or_test_member scope span loc bound key_arg key_rep key_term
-              ~fail:recurse (fun bound1 ->
-              bind_or_test_member scope span loc bound1 val_arg val_rep val_term
-                ~fail:recurse (fun bound2 ->
+        let user = argument_user_data bound map_arg in
+        walk_map scope ~user_data:user span key_rep val_rep map_term
+          (fun key_term val_term recurse ->
+            bind_or_test_member scope ~user_data:user span loc bound key_arg key_rep
+              key_term ~fail:recurse (fun bound1 ->
+              bind_or_test_member scope ~user_data:user span loc bound1 val_arg
+                val_rep val_term ~fail:recurse (fun bound2 ->
                 let* rest = k bound2 in
                 Ok (Builder.if_ span rest (true_term span) recurse))))
   | _ ->
@@ -189,9 +199,14 @@ let lower_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
   let* map_term, key_rep, key_term, val_rep, val_arg =
     map_lookup_args scope span loc bound name args signature
   in
-  walk_map scope span key_rep val_rep map_term
+  let user =
+    match args with map_arg :: _ -> argument_user_data bound map_arg | [] -> false
+  in
+  walk_map scope ~user_data:user span key_rep val_rep map_term
     (fun key_value val_value recurse ->
-      let* then_ = out_unify scope span loc bound val_arg val_rep val_value k in
+      let* then_ =
+        out_unify scope ~user_data:user span loc bound val_arg val_rep val_value k
+      in
       if_eq scope span key_rep key_value key_term ~then_ ~else_:recurse)
 
 let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
@@ -402,9 +417,9 @@ let distinct_ints indexes =
 let binding_equal left right =
   match (left, right) with
   | Alias left_name, Alias right_name -> String.equal left_name right_name
-  | ( Bound { term = left_term; rep = left_rep },
-      Bound { term = right_term; rep = right_rep } ) ->
-      left_rep = right_rep && left_term = right_term
+  | ( Bound { term = left_term; rep = left_rep; user_data = left_user },
+      Bound { term = right_term; rep = right_rep; user_data = right_user } ) ->
+      left_rep = right_rep && left_term = right_term && left_user = right_user
   | Alias _, Bound _ | Bound _, Alias _ -> false
 
 let bound_equal left right = StringMap.equal binding_equal left right
@@ -553,21 +568,23 @@ and share_record_alternatives scope ?(owned_reader = false) (span : Builder.span
             List.filter_map
               (fun (prefix : inline_prefix) ->
                 match prefix.patterns with
-                | [ (formal, scrutinee) ] ->
-                    Some (rewrite_pattern prefix.rename formal, scrutinee, prefix)
+                | [ (formal, scrutinee, user) ] ->
+                    Some
+                      (rewrite_pattern prefix.rename formal, scrutinee, user, prefix)
                 | _ -> None)
               prefixes
           in
           match rewritten with
-          | (first_pattern, scrutinee, _) :: _
+          | (first_pattern, scrutinee, _, _) :: _
             when List.length rewritten = List.length clauses
                  && List.for_all
-                      (fun (_, other, _) ->
+                      (fun (_, other, _, _) ->
                         match (term_var scrutinee, term_var other) with
                         | Some left, Some right -> String.equal left right
                         | _ -> false)
                       rewritten -> (
-              let patterns = List.map (fun (pattern, _, _) -> pattern) rewritten in
+              let patterns = List.map (fun (pattern, _, _, _) -> pattern) rewritten in
+              let user_data = List.exists (fun (_, _, user, _) -> user) rewritten in
               (* The fork and the field checks come from the substituted
                  patterns. The first clause's literals are common only
                  when [agreed_fork] says every clause has them. *)
@@ -610,7 +627,8 @@ and share_record_alternatives scope ?(owned_reader = false) (span : Builder.span
                   edit_shared ~vars:shared_vars ~fork ~closure:closure_name [] first_pattern
                 in
                 Some
-                  (lower_pattern scope ~owned_reader shared_pattern ~scrutinee bound
+                  (lower_pattern scope ~owned_reader ~user_data shared_pattern
+                     ~scrutinee bound
                      (fun bound' ->
                        match resolve_binding bound' closure_name with
                        | None ->
@@ -703,9 +721,10 @@ and inline_clause scope ?(owned_reader = false) (span : Builder.span)
      every pattern variable bound. *)
   let rec wrap bound = function
     | [] -> lower_goals scope prefix.renamed bound k'
-    | (formal, scrutinee) :: rest ->
-        lower_pattern scope ~owned_reader (rewrite_pattern prefix.rename formal)
-          ~scrutinee bound (fun bound' -> wrap bound' rest)
+    | (formal, scrutinee, user) :: rest ->
+        lower_pattern scope ~owned_reader ~user_data:user
+          (rewrite_pattern prefix.rename formal) ~scrutinee bound
+          (fun bound' -> wrap bound' rest)
   in
   let* body = wrap prefix.bound prefix.patterns in
   wrap_prefix scope span Bool prefix.prefix body
