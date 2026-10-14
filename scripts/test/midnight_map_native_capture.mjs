@@ -571,7 +571,13 @@ async function main() {
       // Real SDK key provider: the pinned getKeyMaterial calls .get, which
       // the SDK base class derives from the three branded artifact methods.
       const allowedNames = new Set(ENROLLED_DEPLOY_CIRCUITS);
-      const assets = { zkir: zkirBytes, prover: proverBytes, verifier: verifierBytes };
+      // The read run first proves an insert seed. Resolve each circuit's
+      // assets by its own identity, independently of the desired capture.
+      const assets = {
+        zkir: fs.readFileSync(path.join(bundle, 'zkir', `${ENROLLED_CIRCUIT}.bzkir`)),
+        prover: fs.readFileSync(path.join(bundle, 'keys', `${ENROLLED_CIRCUIT}.prover`)),
+        verifier: fs.readFileSync(path.join(bundle, 'keys', `${ENROLLED_CIRCUIT}.verifier`)),
+      };
       const readBalanceAssets = {
         zkir: fs.readFileSync(path.join(bundle, 'zkir', 'read_balance.bzkir')),
         prover: fs.readFileSync(path.join(bundle, 'keys', 'read_balance.prover')),

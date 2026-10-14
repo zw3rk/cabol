@@ -280,13 +280,10 @@ let decode_compact_literal_body ~context body =
   in
   loop 0
 
-(** Existing byte bound for wire pad widths: UPLC ByteString constants
-    over 1024 bytes are flagged large
-    (uplc/structural_validator.ml: check_large_constants). Pad widths
-    above this are refused before any width-sized allocation; valid
-    frontend widths (8/32/64 and the like) are preserved, never
-    truncated. *)
-let max_wire_constant_bytes = 1024
+(** The emitted hex string needs two characters per byte. Refuse widths
+    that cannot fit the OCaml string representation before allocating.
+    This is a representation limit, not a Midnight type-width policy. *)
+let max_wire_constant_bytes = Sys.max_string_length / 2
 
 let is_negative_decimal text =
   let len = String.length text in

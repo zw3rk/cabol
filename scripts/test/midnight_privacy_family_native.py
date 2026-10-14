@@ -311,7 +311,7 @@ def main() -> int:
                     or compiled.get("proofVerified") != "not-requested"):
                 raise DriverError(f"{language} compile response did not report a ready, unproved bundle")
             print(f"{language}: SDK state cycle started", flush=True)
-            sdk = run_command(f"{language}-sdk", ["node", ROOT / "scripts/test/midnight_privacy_runtime.mjs",
+            sdk = run_command(f"{language}-sdk", [runtime_root / "node", ROOT / "scripts/test/midnight_privacy_runtime.mjs",
                 bundle, runtime_root, private_dir / f"sdk-{language}", mapping_path],
                 cwd=ROOT, env=env, timeout=step_timeout(),
                 private_dir=private_dir)
@@ -323,10 +323,11 @@ def main() -> int:
             print(f"{language}: proof verification started", flush=True)
             proof = run_command(f"{language}-proof", [ROOT / "_build/default/src/cabol.exe", "check", bundle,
                 "--prove", scenario_path, "--profile", profile, "--witness-config", witness_path,
+                "--state-dir", private_dir / f"proof-state-{language}",
                 "--timeout", min(120, step_timeout()), "--json"],
                 cwd=ROOT, env=env, timeout=step_timeout(),
                 private_dir=private_dir)
-            if proof.get("proofVerified") is not True or proof.get("proofCount", 0) < 2:
+            if proof.get("proofVerified") is not True or proof.get("proofCount") != 2:
                 raise DriverError(f"{language} proof response did not attest both verified calls")
             if proof.get("packageDigest") != compiled.get("packageDigest"):
                 raise DriverError(f"{language} proof package digest differs from compilation")

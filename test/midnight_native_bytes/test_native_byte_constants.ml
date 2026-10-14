@@ -643,8 +643,8 @@ let test_wire_pad_negative _ =
     ~expected_reasons:[ "constant-pad-width-malformed" ]
     exec
 
-(* Unreasonably large but int-representable: bounded before any
-   width-sized allocation. *)
+(* A width beyond the hex string representation limit must refuse
+   before any width-sized allocation. *)
 let test_wire_pad_unreasonably_large _ =
   let ir =
     lower_clean_source ~filename:"native-byte-constants.cabol"
@@ -654,13 +654,27 @@ let test_wire_pad_unreasonably_large _ =
     Cabol_midnight.Direct_zkir_wire_program.to_yojson ir
   in
   let wire_id, mutated =
-    mutate_first_bytes_pad_wire {|pad(5000, "A")|} wire_program
+    mutate_first_bytes_pad_wire
+      (Printf.sprintf "pad(%d, \"A\")" (Sys.max_string_length / 2 + 1)) wire_program
   in
   let exec = exec_from_mutated_wire_program mutated ir in
   assert_wire_constant_refused ~what:"oversized pad width"
     ~wire_id
     ~expected_reasons:[ "constant-pad-width-too-large" ]
     exec
+
+let test_wire_pad_beyond_uplc_heuristic _ =
+  let ir = lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source in
+  let wire_program = Cabol_midnight.Direct_zkir_wire_program.to_yojson ir in
+  let wire_id, mutated =
+    mutate_first_bytes_wire_to ~typ:"Bytes<1025>" {|pad(1025, "A")|} wire_program in
+  let exec = exec_from_mutated_wire_program mutated ir in
+  let wires = list_field "wires" (List.hd (list_field "circuits" exec)) in
+  let wire = find_row ~what:"wide constant" ~key:"id" ~value:wire_id wires in
+  let constant = Option.get (field "constant" wire) in
+  assert_equal ~msg:"Midnight preserves widths beyond the UPLC heuristic"
+    (Some ("41" ^ String.make (1024 * 2) '0')) (string_field "hex" constant)
 
 let () =
   run_test_tt_main
@@ -687,4 +701,5 @@ let () =
        "wire pad overflow decimal" >:: test_wire_pad_overflow_decimal;
        "wire pad negative" >:: test_wire_pad_negative;
        "wire pad unreasonably large" >:: test_wire_pad_unreasonably_large;
+       "wire pad beyond UPLC heuristic" >:: test_wire_pad_beyond_uplc_heuristic;
      ])
