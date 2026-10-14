@@ -102,7 +102,8 @@ def handle_signal(signum: int, _frame: object) -> None:
 
 
 def run(label: str, argv: list[str], *, env: dict[str, str], cwd: Path,
-        private: Path, expected: int = 0, timeout: int = 240) -> dict | None:
+        private: Path, expected: int = 0, expected_error_code: str | None = None,
+        expected_stderr: str | None = None, timeout: int = 240) -> dict | None:
     global ACTIVE_CHILD
     if WALL_DEADLINE is None:
         raise QualificationError("overall deadline was not initialized")
@@ -139,7 +140,21 @@ def run(label: str, argv: list[str], *, env: dict[str, str], cwd: Path,
     if process.returncode != expected:
         raise QualificationError(f"{label} returned {process.returncode}, expected {expected}; see private logs")
     if expected:
-        return None
+        if expected_error_code is None:
+            return None
+        try:
+            error_result = json.loads(stdout)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise QualificationError(f"{label} did not return structured JSON refusal; see private logs") from None
+        error = error_result.get("error") if isinstance(error_result, dict) else None
+        if (error_result.get("format") != "cabol-midnight-product-result" or
+                error_result.get("version") != 1 or error_result.get("ok") is not False or
+                not isinstance(error, dict) or error.get("code") != expected_error_code or
+                error.get("exitCode") != expected):
+            raise QualificationError(f"{label} returned the wrong structured refusal; see private logs")
+        if expected_stderr is not None and expected_stderr.encode() not in stderr:
+            raise QualificationError(f"{label} omitted its expected diagnostic; see private logs")
+        return error_result
     try:
         value = json.loads(stdout)
     except (UnicodeDecodeError, json.JSONDecodeError):
@@ -203,15 +218,20 @@ def main() -> int:
     env["CABOL_MIDNIGHT_RUNTIME_ROOT"] = str(runtime)
     # The ordinary public validator must refuse the private audit directory.
     run("audit-bundle-refusal", [str(cli), "check", str(audit), "--json"], env=env,
-        cwd=ROOT, private=private, expected=3, timeout=args.timeout)
+        cwd=ROOT, private=private, expected=3, expected_error_code="MIDNIGHT-PRODUCT-PACKAGE",
+        timeout=args.timeout)
     flag_off_env = env.copy()
     flag_off_env.pop("CABOL_MIDNIGHT_MAP_READS", None)
     run("flag-off-source-refusal", [str(cli), "check", str(source), "--json"],
-        env=flag_off_env, cwd=ROOT, private=private, expected=2, timeout=args.timeout)
+        env=flag_off_env, cwd=ROOT, private=private, expected=2,
+        expected_error_code="MIDNIGHT-PRODUCT-INPUT",
+        expected_stderr="Map promotion requires CABOL_MIDNIGHT_MAP_READS=1", timeout=args.timeout)
     malformed_flag_env = env.copy()
     malformed_flag_env["CABOL_MIDNIGHT_MAP_READS"] = "true"
     run("malformed-flag-source-refusal", [str(cli), "check", str(source), "--json"],
-        env=malformed_flag_env, cwd=ROOT, private=private, expected=2, timeout=args.timeout)
+        env=malformed_flag_env, cwd=ROOT, private=private, expected=2,
+        expected_error_code="MIDNIGHT-PRODUCT-INPUT",
+        expected_stderr="Map promotion requires CABOL_MIDNIGHT_MAP_READS=1", timeout=args.timeout)
     checked_source = run("source-check", [str(cli), "check", str(source), "--json"],
         env=env, cwd=ROOT, private=private, timeout=args.timeout)
     if checked_source.get("sourceChecked") is not True:
@@ -248,7 +268,8 @@ def main() -> int:
     malformed_manifest["mapCapability"] = {**CAPABILITY, "valueWidth": 4}
     manifest_path.write_text(json.dumps(malformed_manifest, separators=(",", ":")) + "\n")
     run("malformed-capability-refusal", [str(cli), "check", str(malformed), "--json"],
-        env=env, cwd=ROOT, private=private, expected=3, timeout=args.timeout)
+        env=env, cwd=ROOT, private=private, expected=3,
+        expected_error_code="MIDNIGHT-PRODUCT-PACKAGE", timeout=args.timeout)
 
     descriptor_value = run("production-descriptor-check", [str(descriptor_checker), str(output_bundle)],
         env=env, cwd=ROOT, private=private, timeout=args.timeout)
@@ -263,9 +284,14 @@ def main() -> int:
     node = runtime / "node"
     if not node.is_file() or not os.access(node, os.X_OK):
         raise QualificationError("runtime root has no pinned node executable")
-    run("runtime-flag-off-refusal", [str(node), str(ROOT / "scripts/test/midnight_c1_public_runtime.mjs"),
+    runtime_gate = run("runtime-flag-off-refusal", [str(node), str(ROOT / "scripts/test/midnight_c1_public_runtime.mjs"),
         str(output_bundle), str(runtime), str(private), str(descriptor), str(profile), "--runtime-flag-off"],
-        env=flag_off_env, cwd=ROOT, private=private, expected=3, timeout=args.timeout)
+        env=flag_off_env, cwd=ROOT, private=private, expected=0, timeout=args.timeout)
+    if (runtime_gate.get("format") != "cabol-midnight-c1-runtime-gate" or
+            runtime_gate.get("refused") is not True or
+            runtime_gate.get("errorCode") != "MIDNIGHT-PRODUCT-PACKAGE" or
+            runtime_gate.get("sdkProviderInitialized") is not False):
+        raise QualificationError("runtime map flag refusal did not occur before provider initialization")
     result = run("ordinary-sdk-cycle", [str(node), str(ROOT / "scripts/test/midnight_c1_public_runtime.mjs"),
         str(output_bundle), str(runtime), str(private), str(descriptor), str(profile)],
         env=env, cwd=ROOT, private=private, timeout=args.timeout)

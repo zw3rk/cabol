@@ -46,7 +46,12 @@ try {
     if (process.env.CABOL_MIDNIGHT_MAP_READS === '1') fail('runtime-flag-control-enabled');
     try { await loadCheckedContract({ validatedBundle }); }
     catch (error) {
-      if (error instanceof RuntimeError && error.code === 'MIDNIGHT-PRODUCT-PACKAGE') process.exit(3);
+      if (error instanceof RuntimeError && error.code === 'MIDNIGHT-PRODUCT-PACKAGE') {
+        process.stdout.write(JSON.stringify({ format: 'cabol-midnight-c1-runtime-gate',
+          refused: true, errorCode: error.code, sdkProviderInitialized: false,
+          sdkImportStarted: false }) + '\n');
+        process.exit(0);
+      }
       fail('runtime-flag-control-wrong-refusal');
     }
     fail('runtime-flag-control-not-refused');
@@ -96,6 +101,8 @@ try {
     sdkImport('@midnight-ntwrk/compact-runtime'),
   ]);
   const networkId = sdkNetworkId({ profile });
+  const network = await sdkImport('@midnight-ntwrk/midnight-js-network-id');
+  network.setNetworkId(networkId);
   const zeroKey = '00'.repeat(32);
   let chain = ledger.LedgerState.blank(networkId);
   const strictness = new ledger.WellFormedStrictness();
@@ -165,7 +172,7 @@ try {
       initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
       ledgerParameters: chain.parameters, initialPrivateState: structuredClone(witnessSetup.initialPrivateState),
     }, zeroKey);
-    if (typeof prepared.private.output !== 'bigint' || prepared.private.output !== 171205n)
+    if (typeof prepared.private.result !== 'bigint' || prepared.private.result !== 171205n)
       fail(`unexpected-sdk-result-${invocation.entry.compactName}`);
     stage = `prove-${invocation.entry.compactName}`;
     const tx = await providers.proofProvider.proveTx(prepared.private.unprovenTx);
