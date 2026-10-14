@@ -27,6 +27,19 @@ checkout) using the upstream SDK serializer; payloads, witnesses, and
 preimages never enter the report, logs, or Git. Proof-server logging stays
 INFO, never DEBUG.
 
+Phase D (only with --profile/--capture-metadata alongside the Phase C trio):
+runs scripts/test/midnight_map_native_capture.mjs, the standalone bounded
+capture+proof harness. It drives the enrolled C1 insert_and_read call through
+the actual pinned SDK serializer and proof provider, intercepts the exact SDK
+/check request body without reconstruction (raw bytes land only in the
+private directory, atomic write, mode 600), then runs the actual /prove and a
+local ledger verification with contract/native proofs enforced. The harness
+writes a public metadata file (source/artifact identities, shape, bounded
+public initial-state size/digest, call-argument metadata, observed
+check/prove/verify outcome); this driver embeds that public metadata only.
+A nonzero harness exit propagates as a nonzero driver exit with sanitized
+failure metadata (no stderr text, no payloads).
+
 Heavy commands (dune build/test, bundle build, proof-server runs) are not
 executed here; the controller schedules them through the shared heavy gate.
 """
@@ -43,6 +56,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GOLDENS = ROOT / "test/golden/midnight"
 MATRIX = Path(__file__).with_name("midnight_map_native_matrix.test.mjs")
+CAPTURE = Path(__file__).with_name("midnight_map_native_capture.mjs")
 
 ENROLLED = "Map<Bytes<32>, Uint<64>>"
 ENROLLED_KEY = "Bytes<32>"
@@ -371,12 +385,52 @@ def phase_c(bundle, runtime_root, private_dir):
                 "newCaptures": len(captures)}}
 
 
+def phase_d(bundle, runtime_root, private_dir, profile, metadata_out):
+    """Run the standalone bounded capture+proof harness (controller-scheduled).
+
+    The harness writes raw /check bytes only into the private directory and a
+    public metadata file to metadata_out. Only the public metadata (parsed
+    JSON, never payloads) is embedded below; stderr text is never recorded.
+    """
+    if not outside_checkout(private_dir):
+        raise AuditFailure("private capture directory must live outside any checkout")
+    completed = subprocess.run(
+        ["node", str(CAPTURE), str(bundle), str(runtime_root), str(private_dir),
+         "--profile", str(profile), "--metadata-out", str(metadata_out)],
+        cwd=ROOT, capture_output=True, text=True, timeout=600)
+    metadata = None
+    try:
+        metadata = json.loads(Path(metadata_out).read_text())
+        if not isinstance(metadata, dict):
+            metadata = None
+    except (OSError, ValueError):
+        metadata = None
+    # The public metadata carries identities/shape/outcome only by
+    # construction; drop anything unexpected rather than propagating it.
+    if isinstance(metadata, dict):
+        allowed = {"format", "version", "enrolled", "circuit", "bundleExecSha256",
+                   "bzkir", "keySizes", "sourceSha256", "initialState", "call",
+                   "checkObserved", "checkCount", "check", "proveOk", "verifyOk",
+                   "outcome", "proofServerHost", "endpoints"}
+        metadata = {key: metadata[key] for key in allowed if key in metadata}
+    return {"returncode": completed.returncode, "metadata": metadata,
+            "failure": None if completed.returncode == 0 else {
+                "kind": "capture-harness-nonzero",
+                "returncode": completed.returncode,
+                "stdoutBytes": len(completed.stdout or ""),
+                "stderrBytes": len(completed.stderr or ""),
+                "checkObserved": bool(isinstance(metadata, dict)
+                                      and metadata.get("checkObserved"))}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--runtime-root", type=Path)
     parser.add_argument("--private-dir", type=Path)
+    parser.add_argument("--profile", type=Path)
+    parser.add_argument("--capture-metadata", type=Path)
     options = parser.parse_args()
     rows = phase_a()
     print(f"phase A: enrolled-shape audit over {len(rows)} golden/mutation cases passed",
@@ -390,20 +444,35 @@ def main():
         print(f"phase C: node matrix returncode={matrix['returncode']} "
               f"newCaptures={len(matrix['captures'])}", flush=True)
         matrix_failed = matrix["returncode"] != 0
+    capture = {"status": "not-run-awaiting-controller-heavy-gate"}
+    capture_failed = False
+    if options.profile or options.capture_metadata:
+        if not (options.bundle and options.runtime_root and options.private_dir
+                and options.profile and options.capture_metadata):
+            raise AuditFailure("--profile and --capture-metadata require "
+                               "--bundle, --runtime-root and --private-dir together")
+        capture = phase_d(options.bundle, options.runtime_root, options.private_dir,
+                          options.profile, options.capture_metadata)
+        print(f"phase D: capture harness returncode={capture['returncode']} "
+              f"checkObserved={bool(isinstance(capture.get('metadata'), dict) and capture['metadata'].get('checkObserved'))}",
+              flush=True)
+        capture_failed = capture["returncode"] != 0
     candidate = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                         text=True).strip()
     report = {"format": "cabol-midnight-map-native-m5", "version": 1,
               "candidate": candidate, "enrolled": ENROLLED,
-              "phaseA": rows, "matrix": matrix,
+              "phaseA": rows, "matrix": matrix, "capture": capture,
               "limits": {"mapProductAdmission": "refused",
                          "promotion": "controller-decision-after-N2-N3",
                          "payloadsInReport": "never"}}
     options.report.parent.mkdir(parents=True, exist_ok=True)
     options.report.write_text(json.dumps(report, indent=2) + "\n")
-    if matrix_failed:
-        print(f"midnight_map_native: FAIL node matrix returncode={matrix['returncode']}",
-              file=sys.stderr)
-        sys.exit(matrix["returncode"] or 1)
+    failing = matrix_failed or capture_failed
+    if failing:
+        code = (matrix["returncode"] if matrix_failed else 0) or \
+            (capture["returncode"] if capture_failed else 0) or 1
+        print(f"midnight_map_native: FAIL returncode={code}", file=sys.stderr)
+        sys.exit(code)
 
 
 if __name__ == "__main__":
