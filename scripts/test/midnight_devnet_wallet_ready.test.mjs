@@ -14,6 +14,7 @@ import {
   applyReportWriteFailure,
   assertNotAborted,
   computeOverallMs,
+  decodeBech32Address,
   isReady,
   withTimeout,
 } from './midnight_devnet_wallet_ready.mjs';
@@ -64,6 +65,25 @@ test('isReady requires positive spendable dustBalance as well as coins', () => {
   assert.equal(isReady({ ...positive, dustBalance: null }), false);
   assert.equal(isReady({ ...positive, synced: false }), false);
   assert.equal(isReady({ ...positive, signalAborted: true }), false);
+});
+
+test('decodeBech32Address reads the pinned SDK MidnightBech32m shape', () => {
+  // Pinned wallet-sdk-unshielded-wallet 2.1.0 returns an object with
+  // .asString(), never a bare string (dist/KeyStore.js, G4/R7 harnesses).
+  const address = 'bech32-test-address-0001';
+  assert.equal(decodeBech32Address({ asString: () => address }), address);
+  assert.equal(decodeBech32Address(address), address);
+});
+
+test('decodeBech32Address rejects non-address shapes', () => {
+  assert.throws(() => decodeBech32Address(null), /environment/);
+  assert.throws(() => decodeBech32Address(undefined), /environment/);
+  assert.throws(() => decodeBech32Address(42), /environment/);
+  assert.throws(() => decodeBech32Address({}), /environment/);
+  assert.throws(() => decodeBech32Address({ asString: 'not-a-function' }), /environment/);
+  assert.throws(() => decodeBech32Address({ asString: () => '' }), /environment/);
+  assert.throws(() => decodeBech32Address({ asString: () => 7 }), /environment/);
+  assert.throws(() => decodeBech32Address(''), /environment/);
 });
 
 test('report write failure is applied before stdout serialization', () => {

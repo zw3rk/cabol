@@ -200,6 +200,23 @@ function encodeCoinPublicKey(value) {
   throw new Error('environment');
 }
 
+/**
+ * Extract the public NIGHT bech32 text from the pinned keystore identity.
+ *
+ * Pinned wallet-sdk-unshielded-wallet 2.1.0 types `getBech32Address()` as
+ * `MidnightBech32m` (an object, never a bare string); the text comes from
+ * `.asString()` (dist/KeyStore.js and the G4/R7 harnesses use the same
+ * call). A genuine non-empty string passes through; anything else is
+ * ENVIRONMENT. Exported only as a focused test seam.
+ */
+export function decodeBech32Address(value) {
+  const text = typeof value === 'string' ? value
+    : typeof value?.asString === 'function' ? value.asString()
+    : null;
+  if (typeof text !== 'string' || text.length === 0) throw new Error('environment');
+  return text;
+}
+
 function assertPrivateFile(path, kind = 'usage') {
   let stat;
   try {
@@ -356,11 +373,10 @@ async function main(args) {
         .startWithSeed(dustSeed, ledger.LedgerParameters.initialParameters().dust),
     }), 120000, 'environment');
     // Shielded coin key is already SDK hex (`CoinPublicKey = string`); the
-    // public NIGHT bech32 address is a separate keystore identity field.
+    // public NIGHT bech32 address is a separate keystore identity
+    // (`MidnightBech32m`, text via `.asString()`).
     report.coinPublicKeyHex = encodeCoinPublicKey(shieldedSecretKeys.coinPublicKey);
-    const nightAddress = keystore.getBech32Address();
-    if (typeof nightAddress !== 'string' || nightAddress.length === 0) throw new Error('environment');
-    report.nightAddressBech32 = nightAddress;
+    report.nightAddressBech32 = decodeBech32Address(keystore.getBech32Address());
     assertNotAborted({ signalAborted, signal: controller.signal });
     try {
       await withTimeout(wallet.start(shieldedSecretKeys, dustSecretKey), 120000, 'environment');
