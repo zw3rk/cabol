@@ -3,9 +3,10 @@
 
 Compares the observed proof-server identity against the pinned profile before
 any native qualification is claimed. The profile pins the deployed service line
-``8.0.3``; the pinned-source build at ``b355195`` reports ``8.1.0``. Those two
-identities are distinct: an observed ``8.1.0`` against a ``8.0.3`` profile is a
-mismatch and is never relabelled.
+``8.0.3``. The selected source pin at ``b355195`` reports ``8.1.0``; the
+official ``ledger-8.0.3`` source release is a separate, enrolled build lineage.
+An observed ``8.1.0`` against an ``8.0.3`` profile is a mismatch and is never
+relabeled.
 
 Truthfulness contract (author-fix revision):
 
@@ -21,9 +22,10 @@ Truthfulness contract (author-fix revision):
 * Supplied ``--build-info`` findings participate in the status decision. A
   mismatching crate version, source revision or lock digest refuses a
   claimed matching identity (``profile-incompatible``).
-* The pinned source ``b355195`` is the lineage of the ``8.1.0`` probe build
-  only. It is not enrolled as the upstream source of the exact ``8.0.3``
-  service; an ``8.0.3`` claim backed by that source is refused.
+* Source build receipts are accepted only for the selected ``b355195`` / 8.1.0
+  probe or official ``ledger-8.0.3`` / 8.0.3 release, with their exact lock
+  digests and a successful build receipt containing a binary hash. Caller-
+  supplied versions never establish service identity; only ``/version`` does.
 * Endpoint handling never crashes on invalid ports or bare/broken IPv6, never
   echoes credentials, and bounds what it reads and reports.
 
@@ -53,6 +55,12 @@ EXPECTED_IMAGE = "midnightntwrk/proof-server:8.0.3"
 SOURCE_REVISION = "b3551952593f44e82308ca4802bfb849453ea199"
 CARGO_LOCK_SHA256 = (
     "c24063a5f8409c80a679ceeb330c38bfe19692098589f5510ca35c836aca240a"
+)
+RELEASE_803_REPOSITORY = "midnightntwrk/midnight-ledger"
+RELEASE_803_TAG = "ledger-8.0.3"
+RELEASE_803_REVISION = "615be91b079ed8df4026c1fd75352ea6d49de1a4"
+RELEASE_803_CARGO_LOCK_SHA256 = (
+    "48ea101a9e7e7b1f4733d642eb2caaae0be0b80bd5e470c1f3e466357643fba2"
 )
 SUPPORTED_RUNTIME = {
     "nodeMajor": 24,
@@ -217,15 +225,68 @@ def qualify(observed, profile, build_info=None, mock=False,
             cargo_version = build_info.get("cargoPackageVersion")
             source_rev = build_info.get("sourceRevision")
             lock = build_info.get("cargoLockSha256")
-            findings.append({"check": "build-info.sourceRevision",
-                             "expected": SOURCE_REVISION, "observed": source_rev,
-                             "ok": source_rev == SOURCE_REVISION})
-            findings.append({"check": "build-info.cargoLockSha256",
-                             "expected": CARGO_LOCK_SHA256, "observed": lock,
-                             "ok": lock == CARGO_LOCK_SHA256})
             findings.append({"check": "build-info.cargoPackageVersion",
                              "expected": observed, "observed": cargo_version,
                              "ok": cargo_version == observed})
+            successful_build = (build_info.get("outcome") == "success"
+                                and build_info.get("buildExitCode") == 0)
+            binary_sha = build_info.get("binarySha256")
+            has_binary_hash = (isinstance(binary_sha, str)
+                               and re.fullmatch(r"[0-9a-f]{64}", binary_sha)
+                               is not None)
+            findings.append({"check": "build-info.successful-build",
+                             "expected": {"outcome": "success",
+                                          "buildExitCode": 0},
+                             "observed": {"outcome": build_info.get("outcome"),
+                                          "buildExitCode": build_info.get("buildExitCode")},
+                             "ok": successful_build})
+            findings.append({"check": "build-info.binary-sha256",
+                             "expected": "64 lowercase hexadecimal characters",
+                             "observed": binary_sha,
+                             "ok": has_binary_hash})
+            if cargo_version == PROFILE_PROOF_SERVER:
+                expected_repository = RELEASE_803_REPOSITORY
+                expected_revision = RELEASE_803_REVISION
+                expected_lock = RELEASE_803_CARGO_LOCK_SHA256
+                expected_tag = RELEASE_803_TAG
+            elif cargo_version == KNOWN_SOURCE_BUILT_VERSION:
+                expected_repository = None  # older receipts predate this field
+                expected_revision = SOURCE_REVISION
+                expected_lock = CARGO_LOCK_SHA256
+                expected_tag = None
+            else:
+                expected_repository = "an enrolled upstream source"
+                expected_revision = "an enrolled source revision"
+                expected_lock = "an enrolled Cargo.lock digest"
+                expected_tag = None
+            findings.append({"check": "build-info.sourceRevision",
+                             "expected": expected_revision, "observed": source_rev,
+                             "ok": source_rev == expected_revision})
+            findings.append({"check": "build-info.cargoLockSha256",
+                             "expected": expected_lock, "observed": lock,
+                             "ok": lock == expected_lock})
+            if cargo_version == PROFILE_PROOF_SERVER:
+                repo_ok = build_info.get("sourceRepository") == expected_repository
+                tag_ok = build_info.get("sourceTag") == expected_tag
+                zkir_ok = build_info.get("zkirVersion") == SUPPORTED_ZKIR_VERSION
+                findings.extend([
+                    {"check": "build-info.sourceRepository",
+                     "expected": expected_repository,
+                     "observed": build_info.get("sourceRepository"), "ok": repo_ok},
+                    {"check": "build-info.sourceTag",
+                     "expected": expected_tag,
+                     "observed": build_info.get("sourceTag"), "ok": tag_ok},
+                    {"check": "build-info.zkirVersion",
+                     "expected": SUPPORTED_ZKIR_VERSION,
+                     "observed": build_info.get("zkirVersion"), "ok": zkir_ok},
+                ])
+                if not (repo_ok and tag_ok and zkir_ok):
+                    notes.append("8.0.3 build-info does not match the enrolled official ledger-8.0.3 / ZKIR 2.1.0 release")
+            elif cargo_version not in (KNOWN_SOURCE_BUILT_VERSION,
+                                       PROFILE_PROOF_SERVER):
+                findings.append({"check": "build-info.enrolled-source",
+                                 "expected": "8.1.0 probe or official 8.0.3 release",
+                                 "observed": cargo_version, "ok": False})
             if cargo_version != observed:
                 notes.append(f"build-info reports cargo {cargo_version!r} "
                              f"but service observed {observed!r}; "
@@ -235,18 +296,6 @@ def qualify(observed, profile, build_info=None, mock=False,
                 notes.append("build-info 8.1.0 confirms a source-built probe binary; "
                              "exact 8.0.3 service still requires "
                              f"{EXPECTED_IMAGE}")
-            # The pinned b355195 source is the 8.1.0 probe lineage only; it
-            # must not be presented as the upstream source of exact 8.0.3.
-            if cargo_version == PROFILE_PROOF_SERVER:
-                notes.append("pinned source b355195 is the 8.1.0 probe lineage; "
-                             "exact 8.0.3 upstream source is not enrolled here")
-                if source_rev == SOURCE_REVISION:
-                    notes.append("build-info claims 8.0.3 from the 8.1.0 probe "
-                                 "source; refusing matching identity")
-                    findings.append({"check": "build-info.lineage-8.0.3-distinct",
-                                     "expected": "8.0.3-upstream-not-enrolled",
-                                     "observed": "8.1.0-probe-source-b355195",
-                                     "ok": False})
     all_ok = bool(findings) and all(f.get("ok") for f in findings)
     service_match = observed == profile_pin
     if not service_match:
@@ -284,6 +333,19 @@ def run_self_test():
     base = {"runtime": dict(SUPPORTED_RUNTIME),
             "zkir": {"version": "2.1.0"},
             "serializer": dict(SUPPORTED_SERIALIZER)}
+    probe_build = {"cargoPackageVersion": "8.1.0",
+                   "sourceRevision": SOURCE_REVISION,
+                   "cargoLockSha256": CARGO_LOCK_SHA256,
+                   "buildExitCode": 0, "outcome": "success",
+                   "binarySha256": "a" * 64}
+    release_build = {"cargoPackageVersion": "8.0.3",
+                     "sourceRepository": RELEASE_803_REPOSITORY,
+                     "sourceRevision": RELEASE_803_REVISION,
+                     "sourceTag": RELEASE_803_TAG,
+                     "cargoLockSha256": RELEASE_803_CARGO_LOCK_SHA256,
+                     "zkirVersion": SUPPORTED_ZKIR_VERSION,
+                     "buildExitCode": 0, "outcome": "success",
+                     "binarySha256": "b" * 64}
     cases = []
 
     report = qualify("8.0.3", base, observed_provenance="endpoint-probe")
@@ -362,6 +424,41 @@ def run_self_test():
                   report["status"] == "mismatch-unqualified"
                   and any("compatibility probe" in n
                           for n in report["notes"])))
+
+    report = qualify("8.0.3", base, build_info=release_build,
+                     observed_provenance="endpoint-probe")
+    cases.append(("official-8.0.3-release-build-info-matches",
+                  report["status"] == "identity-matched"
+                  and report["serviceIdentityMatched"]
+                  and report["nativeProofQualified"] is False))
+
+    bad_release_lock = dict(release_build, cargoLockSha256="0" * 64)
+    report = qualify("8.0.3", base, build_info=bad_release_lock,
+                     observed_provenance="endpoint-probe")
+    cases.append(("official-8.0.3-wrong-lock-refuses-identity",
+                  report["status"] == "profile-incompatible"
+                  and not report["serviceIdentityMatched"]))
+
+    bad_release_revision = dict(release_build, sourceRevision="0" * 40)
+    report = qualify("8.0.3", base, build_info=bad_release_revision,
+                     observed_provenance="endpoint-probe")
+    cases.append(("official-8.0.3-wrong-revision-refuses-identity",
+                  report["status"] == "profile-incompatible"
+                  and not report["serviceIdentityMatched"]))
+
+    missing_binary = dict(release_build, binarySha256=None)
+    report = qualify("8.0.3", base, build_info=missing_binary,
+                     observed_provenance="endpoint-probe")
+    cases.append(("missing-source-build-binary-hash-refuses-identity",
+                  report["status"] == "profile-incompatible"
+                  and not report["serviceIdentityMatched"]))
+
+    unsupported_build = dict(release_build, cargoPackageVersion="8.0.4")
+    report = qualify("8.0.4", base, build_info=unsupported_build,
+                     observed_provenance="endpoint-probe")
+    cases.append(("arbitrary-source-version-refuses-identity",
+                  report["status"] == "profile-incompatible"
+                  and not report["serviceIdentityMatched"]))
 
     report = qualify("8.0.3", {"profile": base},
                      observed_provenance="endpoint-probe")
