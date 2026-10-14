@@ -73,11 +73,11 @@ public vectors). Programs are built with exact upstream constructors
 | c1-second-insert-descending-171205 | ok, S1 → S2 |
 | c1-read-descending-171205 | ok vs S2 |
 | c1-reread-ascending-max | ok vs S2 (coexistence) |
-| c1-read-wrong-claim-43-for-42 | err (expect ReadMismatch) |
-| c1-read-vs-wrong-value-state | err |
-| c1-read-vs-absent-key-state | err (absent key → Null ≠ claim) |
-| c1-read-wrong-cell-index-1 | err (expect TypeError-class, never Ok) |
-| c1-read-wrong-op-order | err (never Ok) |
+| c1-read-wrong-claim-43-for-42 | err:ReadMismatch (pinned) |
+| c1-read-vs-wrong-value-state | err:ReadMismatch (pinned) |
+| c1-read-vs-absent-key-state | err:ExpectedCell (pinned; absent key → Null ≠ claim) |
+| c1-read-wrong-cell-index-1 | err:TypeError (pinned, never Ok) |
+| c1-read-wrong-op-order | err:Decode (pinned, never Ok) |
 | gas-reread-measured-limit | ok (`gasControl: measured-limit`) |
 | gas-tiny-limit-out-of-gas | err:OutOfGas (`gasControl: tiny-limit`) |
 
@@ -85,6 +85,12 @@ State model: one-field `Array([Map])`; the empty-bytes width-1 key addresses
 array index 0, the 32-byte key addresses the map entry. Logged error detail
 is the upstream variant name only; stack-top debug is recorded for ok runs.
 All vectors are public fixtures; no witnesses or private material exist.
+Negative variants above are pinned in `fixtures/cases.json` (`expectErr`)
+and enforced both by the Rust `run_case` execution assertion and by
+`check_map_oracle.py` (exact `err:<Variant>` match plus exact gas-row
+name/flag pins); `OutOfGas` is a resource control and can never satisfy a
+semantic negative. `test_check_map_oracle.py` covers the three historical
+false-success probes.
 
 ## 6. Execution status: NOT YET RUN
 

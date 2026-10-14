@@ -185,26 +185,45 @@ fn exec(state: &State, program: &[Operation]) -> Result<(State, Json), String> {
 
 /// State-free case runner: no captured `cases`/`pass`, so later direct
 /// `cases.push` / `pass` writes cannot conflict (E0499/E0506/E0503).
-/// outcome: "ok" | "err:<Variant>"; expect_ok selects the asserted class.
-fn run_case(name: &str, program: Vec<Operation>, state: &State, expect_ok: bool, note: &str) -> (Json, bool) {
+/// outcome: "ok" | "err:<Variant>"; expect_ok selects the asserted class
+/// and expect_err pins the exact upstream variant for negatives (None for
+/// positives). An unrelated error variant fails the case at execution time;
+/// `OutOfGas` can never satisfy a semantic negative (these runs use
+/// gas_limit None, so it is impossible here and flagged as a defect).
+fn run_case(
+    name: &str,
+    program: Vec<Operation>,
+    state: &State,
+    expect_ok: bool,
+    expect_err: Option<&str>,
+    note: &str,
+) -> (Json, bool) {
     let fields = fields_hex(&program);
     // Bounded re-run input: measured run first (gas_limit None inside exec).
     let (outcome, detail) = match exec(state, &program) {
         Ok((_, d)) => ("ok".to_string(), d),
         Err(v) => (format!("err:{v}"), Json::Null),
     };
-    let ok = (outcome == "ok") == expect_ok;
+    let variant_ok = if expect_ok {
+        expect_err.is_none() && outcome == "ok"
+    } else {
+        match expect_err {
+            Some(v) => v != "OutOfGas" && outcome == format!("err:{v}"),
+            None => outcome != "ok",
+        }
+    };
     // Resource/semantic separation: a gas failure must never masquerade
     // as a semantic verdict. These runs use gas_limit None, so OutOfGas
     // is impossible here; flag it as a defect if ever seen.
     let clean = !outcome.contains("OutOfGas");
-    let passed = ok && clean;
+    let passed = variant_ok && clean;
     let case = json!({
         "name": name,
         "operations": program,
         "fieldsHex": fields,
         "outcome": outcome,
         "expectOk": expect_ok,
+        "expectErr": expect_err,
         "passed": passed,
         "detail": detail,
         "note": note,
@@ -264,6 +283,7 @@ fn main() {
             read_prog(asc.clone(), vmax.clone()),
             &s1,
             true,
+            None,
             "positive present read against post-insert state",
         );
         cases.push(case);
@@ -309,6 +329,7 @@ fn main() {
             read_prog(desc.clone(), v171205.clone()),
             &s2,
             true,
+            None,
             "positive present read of second pair",
         );
         cases.push(case);
@@ -321,6 +342,7 @@ fn main() {
             read_prog(asc.clone(), vmax.clone()),
             &s2,
             true,
+            None,
             "repeated-insert control: distinct pairs coexist",
         );
         cases.push(case);
@@ -447,7 +469,8 @@ fn main() {
             read_prog(asc.clone(), v43.clone()),
             &s43base,
             false,
-            "must reject: claimed != actual (expect ReadMismatch)",
+            Some("ReadMismatch"),
+            "must reject: claimed != actual (pinned ReadMismatch)",
         );
         cases.push(case);
         pass = pass && passed;
@@ -466,7 +489,8 @@ fn main() {
             read_prog(asc.clone(), v42.clone()),
             &s43,
             false,
-            "must reject: ledger state holds 43, transcript claims 42",
+            Some("ReadMismatch"),
+            "must reject: ledger state holds 43, transcript claims 42 (pinned ReadMismatch)",
         );
         cases.push(case);
         pass = pass && passed;
@@ -478,7 +502,8 @@ fn main() {
             read_prog(asc.clone(), v42.clone()),
             &s0,
             false,
-            "must reject: absent key yields Null, never the claimed cell",
+            Some("ExpectedCell"),
+            "must reject: absent key yields Null, never the claimed cell (pinned ExpectedCell)",
         );
         cases.push(case);
         pass = pass && passed;
@@ -496,7 +521,8 @@ fn main() {
             ],
             &s1,
             false,
-            "must reject: out-of-range cell binding (expect TypeError, not Ok)",
+            Some("TypeError"),
+            "must reject: out-of-range cell binding (pinned TypeError, never Ok)",
         );
         cases.push(case);
         pass = pass && passed;
@@ -513,7 +539,8 @@ fn main() {
             ],
             &s1,
             false,
-            "must reject: swapped index order cannot resolve (expect Err, not Ok)",
+            Some("Decode"),
+            "must reject: swapped index order cannot resolve (pinned Decode, never Ok)",
         );
         cases.push(case);
         pass = pass && passed;
