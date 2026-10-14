@@ -75,7 +75,10 @@ fn aligned(parts: Vec<(Vec<u8>, u32)>) -> AlignedValue {
 }
 
 fn fields_hex(ops: &[Operation]) -> Vec<String> {
-    ops.field_vec().into_iter().map(hex).collect()
+    // Upstream implements `FieldRepr` for `Vec<Op>` and for single `Op`, but
+    // not for `[Op]` slices. Summing per-op vectors equals `Vec::field_vec`
+    // (which just concatenates each element's `field_repr`).
+    ops.iter().flat_map(|op| op.field_vec()).map(hex).collect()
 }
 
 fn cell(v: AlignedValue) -> State {
@@ -170,6 +173,35 @@ fn exec(state: &State, program: &[Operation]) -> Result<(State, Json), String> {
     }
 }
 
+/// State-free case runner: no captured `cases`/`pass`, so later direct
+/// `cases.push` / `pass` writes cannot conflict (E0499/E0506/E0503).
+/// outcome: "ok" | "err:<Variant>"; expect_ok selects the asserted class.
+fn run_case(name: &str, program: Vec<Operation>, state: &State, expect_ok: bool, note: &str) -> (Json, bool) {
+    let fields = fields_hex(&program);
+    // Bounded re-run input: measured run first (gas_limit None inside exec).
+    let (outcome, detail) = match exec(state, &program) {
+        Ok((_, d)) => ("ok".to_string(), d),
+        Err(v) => (format!("err:{v}"), Json::Null),
+    };
+    let ok = (outcome == "ok") == expect_ok;
+    // Resource/semantic separation: a gas failure must never masquerade
+    // as a semantic verdict. These runs use gas_limit None, so OutOfGas
+    // is impossible here; flag it as a defect if ever seen.
+    let clean = !outcome.contains("OutOfGas");
+    let passed = ok && clean;
+    let case = json!({
+        "name": name,
+        "operations": program,
+        "fieldsHex": fields,
+        "outcome": outcome,
+        "expectOk": expect_ok,
+        "passed": passed,
+        "detail": detail,
+        "note": note,
+    });
+    (case, passed)
+}
+
 fn main() {
     let asc = ascending_key();
     let desc = descending_key();
@@ -180,32 +212,6 @@ fn main() {
 
     let mut cases: Vec<Json> = Vec::new();
     let mut pass = true;
-    // outcome: "ok" | "err:<Variant>"; expect_ok selects the asserted class.
-    let mut check = |name: &str, program: Vec<Operation>, state: &State, expect_ok: bool, note: &str| {
-        let fields = fields_hex(&program);
-        // Bounded re-run input: measured run first (gas_limit None inside exec).
-        let (outcome, detail) = match exec(state, &program) {
-            Ok((_, d)) => ("ok".to_string(), d),
-            Err(v) => (format!("err:{v}"), Json::Null),
-        };
-        let ok = (outcome == "ok") == expect_ok;
-        // Resource/semantic separation: a gas failure must never masquerade
-        // as a semantic verdict. These runs use gas_limit None, so OutOfGas
-        // is impossible here; flag it as a defect if ever seen.
-        let clean = !outcome.contains("OutOfGas");
-        let passed = ok && clean;
-        pass = pass && passed;
-        cases.push(json!({
-            "name": name,
-            "operations": program,
-            "fieldsHex": fields,
-            "outcome": outcome,
-            "expectOk": expect_ok,
-            "passed": passed,
-            "detail": detail,
-            "note": note,
-        }));
-    };
 
     // S0: empty map. Insert ascending->max, then read back from S1.
     let s0 = empty_state();
@@ -242,13 +248,17 @@ fn main() {
     };
 
     // C1 present read (positive) and descending/171205 second pair.
-    check(
-        "c1-read-ascending-max",
-        read_prog(asc.clone(), vmax.clone()),
-        &s1,
-        true,
-        "positive present read against post-insert state",
-    );
+    {
+        let (case, passed) = run_case(
+            "c1-read-ascending-max",
+            read_prog(asc.clone(), vmax.clone()),
+            &s1,
+            true,
+            "positive present read against post-insert state",
+        );
+        cases.push(case);
+        pass = pass && passed;
+    }
     let s2 = match exec(&s1, &insert_prog(desc.clone(), v171205.clone())) {
         Ok((s, _)) => s,
         Err(_) => {
@@ -262,21 +272,29 @@ fn main() {
         "expectOk": true,
         "note": "second pair populates S2; outcome asserted by following read",
     }));
-    check(
-        "c1-read-descending-171205",
-        read_prog(desc.clone(), v171205.clone()),
-        &s2,
-        true,
-        "positive present read of second pair",
-    );
+    {
+        let (case, passed) = run_case(
+            "c1-read-descending-171205",
+            read_prog(desc.clone(), v171205.clone()),
+            &s2,
+            true,
+            "positive present read of second pair",
+        );
+        cases.push(case);
+        pass = pass && passed;
+    }
     // First pair must still read correctly after the second insert.
-    check(
-        "c1-reread-ascending-max",
-        read_prog(asc.clone(), vmax.clone()),
-        &s2,
-        true,
-        "repeated-insert control: distinct pairs coexist",
-    );
+    {
+        let (case, passed) = run_case(
+            "c1-reread-ascending-max",
+            read_prog(asc.clone(), vmax.clone()),
+            &s2,
+            true,
+            "repeated-insert control: distinct pairs coexist",
+        );
+        cases.push(case);
+        pass = pass && passed;
+    }
 
     // Wrong-claim control: popeq lie (claim 43, state holds 42).
     let s43base = match exec(&s0, &insert_prog(asc.clone(), v42.clone())) {
@@ -286,13 +304,17 @@ fn main() {
             s0.clone()
         }
     };
-    check(
-        "c1-read-wrong-claim-43-for-42",
-        read_prog(asc.clone(), v43.clone()),
-        &s43base,
-        false,
-        "must reject: claimed != actual (expect ReadMismatch)",
-    );
+    {
+        let (case, passed) = run_case(
+            "c1-read-wrong-claim-43-for-42",
+            read_prog(asc.clone(), v43.clone()),
+            &s43base,
+            false,
+            "must reject: claimed != actual (expect ReadMismatch)",
+        );
+        cases.push(case);
+        pass = pass && passed;
+    }
     // Wrong-state control: honest claim 42 replayed against k=43 state.
     let s43 = match exec(&s0, &insert_prog(asc.clone(), v43.clone())) {
         Ok((s, _)) => s,
@@ -301,48 +323,64 @@ fn main() {
             s0.clone()
         }
     };
-    check(
-        "c1-read-vs-wrong-value-state",
-        read_prog(asc.clone(), v42.clone()),
-        &s43,
-        false,
-        "must reject: ledger state holds 43, transcript claims 42",
-    );
+    {
+        let (case, passed) = run_case(
+            "c1-read-vs-wrong-value-state",
+            read_prog(asc.clone(), v42.clone()),
+            &s43,
+            false,
+            "must reject: ledger state holds 43, transcript claims 42",
+        );
+        cases.push(case);
+        pass = pass && passed;
+    }
     // Absent-key control: honest claim against the empty map.
-    check(
-        "c1-read-vs-absent-key-state",
-        read_prog(asc.clone(), v42.clone()),
-        &s0,
-        false,
-        "must reject: absent key yields Null, never the claimed cell",
-    );
+    {
+        let (case, passed) = run_case(
+            "c1-read-vs-absent-key-state",
+            read_prog(asc.clone(), v42.clone()),
+            &s0,
+            false,
+            "must reject: absent key yields Null, never the claimed cell",
+        );
+        cases.push(case);
+        pass = pass && passed;
+    }
     // Wrong-cell control: field index 1 in a one-field state.
     let wrong_cell_key = aligned(vec![(vec![1], 1)]);
-    check(
-        "c1-read-wrong-cell-index-1",
-        vec![
-            Operation::Dup { n: 0 },
-            index(Key::Value(wrong_cell_key), false),
-            index(Key::Value(asc.clone()), false),
-            Operation::Popeq { cached: false, result: vmax.clone() },
-        ],
-        &s1,
-        false,
-        "must reject: out-of-range cell binding (expect TypeError, not Ok)",
-    );
+    {
+        let (case, passed) = run_case(
+            "c1-read-wrong-cell-index-1",
+            vec![
+                Operation::Dup { n: 0 },
+                index(Key::Value(wrong_cell_key), false),
+                index(Key::Value(asc.clone()), false),
+                Operation::Popeq { cached: false, result: vmax.clone() },
+            ],
+            &s1,
+            false,
+            "must reject: out-of-range cell binding (expect TypeError, not Ok)",
+        );
+        cases.push(case);
+        pass = pass && passed;
+    }
     // Wrong-order control: key index before field index.
-    check(
-        "c1-read-wrong-op-order",
-        vec![
-            Operation::Dup { n: 0 },
-            index(Key::Value(asc.clone()), false),
-            index(Key::Value(cell_zero()), false),
-            Operation::Popeq { cached: false, result: vmax.clone() },
-        ],
-        &s1,
-        false,
-        "must reject: swapped index order cannot resolve (expect Err, not Ok)",
-    );
+    {
+        let (case, passed) = run_case(
+            "c1-read-wrong-op-order",
+            vec![
+                Operation::Dup { n: 0 },
+                index(Key::Value(asc.clone()), false),
+                index(Key::Value(cell_zero()), false),
+                Operation::Popeq { cached: false, result: vmax.clone() },
+            ],
+            &s1,
+            false,
+            "must reject: swapped index order cannot resolve (expect Err, not Ok)",
+        );
+        cases.push(case);
+        pass = pass && passed;
+    }
 
     println!(
         "{}",
