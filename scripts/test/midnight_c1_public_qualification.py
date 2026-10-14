@@ -191,6 +191,9 @@ def main() -> int:
     signal.signal(signal.SIGINT, handle_signal)
     signal.signal(signal.SIGTERM, handle_signal)
     source = args.source.expanduser().resolve(strict=True)
+    # Preserve the repository-relative parser filename used by the captured
+    # reference. Absolute input spelling changes located ABI bytes only.
+    source_cli = str(source.relative_to(ROOT)) if source.is_relative_to(ROOT) else str(source)
     cli = args.cli.expanduser().resolve(strict=True)
     runtime = args.runtime_root.expanduser().resolve(strict=True)
     descriptor_checker = args.descriptor_checker.expanduser().resolve(strict=True)
@@ -222,22 +225,22 @@ def main() -> int:
         timeout=args.timeout)
     flag_off_env = env.copy()
     flag_off_env.pop("CABOL_MIDNIGHT_MAP_READS", None)
-    run("flag-off-source-refusal", [str(cli), "check", str(source), "--json"],
+    run("flag-off-source-refusal", [str(cli), "check", source_cli, "--json"],
         env=flag_off_env, cwd=ROOT, private=private, expected=2,
         expected_error_code="MIDNIGHT-PRODUCT-INPUT",
         expected_stderr="Map promotion requires CABOL_MIDNIGHT_MAP_READS=1", timeout=args.timeout)
     malformed_flag_env = env.copy()
     malformed_flag_env["CABOL_MIDNIGHT_MAP_READS"] = "true"
-    run("malformed-flag-source-refusal", [str(cli), "check", str(source), "--json"],
+    run("malformed-flag-source-refusal", [str(cli), "check", source_cli, "--json"],
         env=malformed_flag_env, cwd=ROOT, private=private, expected=2,
         expected_error_code="MIDNIGHT-PRODUCT-INPUT",
         expected_stderr="Map promotion requires CABOL_MIDNIGHT_MAP_READS=1", timeout=args.timeout)
-    checked_source = run("source-check", [str(cli), "check", str(source), "--json"],
+    checked_source = run("source-check", [str(cli), "check", source_cli, "--json"],
         env=env, cwd=ROOT, private=private, timeout=args.timeout)
     if checked_source.get("sourceChecked") is not True:
         raise QualificationError("ordinary source check did not confirm source")
     output_bundle = private / "ordinary-c1-bundle"
-    compiled = run("compile", [str(cli), "compile", str(source), "-o", str(output_bundle),
+    compiled = run("compile", [str(cli), "compile", source_cli, "-o", str(output_bundle),
         "--profile", str(profile), "--timeout", str(args.timeout), "--json"],
         env=env, cwd=ROOT, private=private, timeout=args.timeout)
     if compiled.get("artifactReady") is not True or compiled.get("deploymentReady") is not True:
