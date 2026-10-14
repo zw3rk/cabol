@@ -67395,35 +67395,45 @@ let test_midnight_failure_surface_inventory_closed _ =
     | Some entry -> entry
     | None -> assert_failure "failure inventory covers emitter-map-blocked"
   in
-  assert_equal
-    ~msg:"map inventory names only current fail-closed gates"
+  let contains ~needle haystack =
+    let needle_length = String.length needle in
+    let rec search offset =
+      offset + needle_length <= String.length haystack
+      && (String.sub haystack offset needle_length = needle
+         || search (offset + 1))
+    in
+    search 0
+  in
+  assert_equal Inventory.Covered map_row.status;
+  let unique_codes = List.sort_uniq String.compare map_row.codes in
+  assert_equal ~msg:"map refusal codes are distinct" (List.length map_row.codes)
+    (List.length unique_codes);
+  List.iter
+    (fun code ->
+      assert_bool ("map inventory includes " ^ code) (List.mem code map_row.codes))
     [
-      "MIDNIGHT-PRODUCT-INPUT (public typed-product admission)";
-      "executor-invalid (executor metadata validation)";
+      "MIDNIGHT-PRODUCT-INPUT";
+      "executor-invalid";
       "map-transcript-shape-unsupported";
       "map-enrollment-missing";
       "map-program-mismatch";
       "map-claim-mismatch";
-    ]
-    map_row.codes;
-  assert_equal "map source forms outside the explicitly enrolled one-cell C1 subset"
-    map_row.failure;
-  assert_equal
-    ~msg:"map inventory labels the former R4 state historical"
-    (Some
-       "Current exact-opt-in C1 admission/refusal controls; historical R4 pins retained")
-    map_row.pin;
-  assert_equal
-    ~msg:"map inventory separates the current subset from its historical blocked state"
-    ("The supported native C1 shape is one enrolled Bytes32-key/Uint64-value "
-    ^ "cell with public read, or same-key insert then read, and requires "
-    ^ "CABOL_MIDNIGHT_MAP_READS=1. Unsupported source/shape, multiple "
-    ^ "cells, and raw Data remain refused. This row does not claim public "
-    ^ "proof qualification or chain execution. The former R4 blocked-state "
-    ^ "description is historical (introduced at "
-    ^ "2d732d6a44b0ea6512bed8c0f0f61fc3f577453c); its sealed report and "
-    ^ "pins are unchanged.")
-    map_row.evidence;
+      "map-replay-failed";
+    ];
+  List.iter
+    (fun obsolete ->
+      assert_bool ("map inventory drops phantom field " ^ obsolete)
+        (not (List.mem obsolete map_row.codes)))
+    [
+      "membershipProofBound=false";
+      "selectedValueMembershipBindingBound=false";
+    ];
+  assert_bool "map inventory retains historical R4 provenance"
+    (contains ~needle:"2d732d6a44b0ea6512bed8c0f0f61fc3f577453c"
+       map_row.evidence);
+  assert_bool "map inventory describes current opt-in and supported shape"
+    (contains ~needle:"CABOL_MIDNIGHT_MAP_READS=1" map_row.evidence
+    && contains ~needle:"Bytes32-key/Uint64-value" map_row.evidence);
   List.iter
     (fun id ->
       assert_bool

@@ -552,16 +552,18 @@ let entries =
         "map source forms outside the explicitly enrolled one-cell C1 subset";
       codes =
         [
-          "MIDNIGHT-PRODUCT-INPUT (public typed-product admission)";
-          "executor-invalid (executor metadata validation)";
+          "MIDNIGHT-PRODUCT-INPUT";
+          "executor-invalid";
           "map-transcript-shape-unsupported";
           "map-enrollment-missing";
           "map-program-mismatch";
           "map-claim-mismatch";
+          "map-replay-failed";
         ];
       json_path =
-        "product diagnostics; private audit response status/error code; "
-        ^ "source readiness, artifact readiness, proof status, and chain "
+        "product diagnostics (MIDNIGHT-PRODUCT-INPUT); executor metadata "
+        ^ "diagnostics (executor-invalid); private audit response status/error "
+        ^ "code; source readiness, artifact readiness, proof status, and chain "
         ^ "outcome remain distinct";
       status = Covered;
       pin =
