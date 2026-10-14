@@ -47,7 +47,7 @@ and [remaining-gates record](midnight-product-work-orders/H-remaining-gates-curr
 | Area | Implemented today | Remaining work |
 | --- | --- | --- |
 | CABOL native product | Direct scalar source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Public product admission still refuses maps; map runtime/proof completion and installed-product preprod readiness remain separate |
-| Map emission and replay | M1/M2a/M2b and testable M3; N1 now binds full ledger layout and corrects replay byte order/framing, with independent asymmetric captures and builder-wide controls | Operation/preimage parity, enrolled audit adapter and VM replay; authentic M4 runtime/proof coverage and M5 admission/promotion |
+| Map emission and replay | Full layout/encoding checks, independent upstream VM replay and both exact C1 circuits proved natively against captured SDK final statements | Ordinary opt-in C1 package/runtime promotion; wider shapes remain outside the qualified subset |
 | AdaBasic and PasCard | Public Midnight Boolean and approved privacy source check/compile, SDK state cycles and local ledger-verified proofs through checked interfaces; existing Cardano routes | Broader scalar types and maps; installed/deployed qualification |
 | Karda | Approved q-style Boolean and privacy actions, public native commands, SDK state cycles and local ledger-verified proofs; existing Cardano routes | Arrays and maps on Midnight; installed/deployed qualification |
 | CardaLog | Approved ground Boolean and privacy relations, set deduplication, ordered writes after success, public native commands, SDK state cycles and local ledger-verified proofs | Broader finite rules and maps; existing checked-but-unlowered Cardano forms remain gaps |
@@ -66,8 +66,9 @@ Two details affect the next implementation briefs:
   already exist. They validate replay and adapter behavior. Extend them into
   real proof and verify-mode coverage rather than treating M4 as starting empty.
   Its asymmetric fixture key does not replace a pinned upstream gather capture.
-- The current Rust adapter is version 0.7.0 and enrolls only the certified
-  `PURE-HASH-COMMITMENT/commit` boundary. Its strict request type lacks
+- The Rust adapter remains version 0.7.0. Its frozen v1 path enrolls only
+  the certified `PURE-HASH-COMMITMENT/commit` boundary; the new C1 v2 map
+  boundary is additive and separate. The frozen v1 strict request type lacks
   `transcriptOps`, rejects ledger snapshots and witnesses, and checks fixed
   artifact digests. E4 requires request/profile and boundary validation work
   as well as transcript serialization. Adding fields to `ProofPreimage` alone
@@ -332,10 +333,15 @@ as they land. The user approved all four complete privacy proposals on
   identities. Seventy-two Rust tests and twelve live request/artifact/state
   rejection controls pass. Astra accepted the narrow insert audit claim.
   A pinned typed payload probe confirms the SDK applies a different final
-  transaction binding than the original `/check` preimage. Two Muse lanes
-  are adding paired SDK proof-response capture and explicit verification of
-  that final statement; this parity claim remains pending. Neither enrollment
-  enables ordinary product map admission.
+  transaction binding than the original `/check` preimage. The additive
+  `prove-map-sdk-and-verify` command now pairs the original check/prove
+  preimages, applies the actual upstream binding override, and verifies both
+  native and captured SDK proofs against the native prover’s authoritative
+  public inputs. Eight live negative controls and all eighty Rust tests pass.
+  Actual gpt-6-astra accepted the source and executed narrow parity evidence.
+  [Public SDK-bound evidence](critical-review/midnight-native-integration-2026-10-14/map-sdk-bound-evidence.json)
+  contains capture hashes and verdicts; raw payloads remain outside Git.
+  Neither audit enrollment enables ordinary product map admission by itself.
 - Fifteen proof-service harness controls pass offline. An actual endpoint
   probe observes 8.1.0 against profile 8.0.3 and records mismatch-unqualified.
   Matching a caller-supplied version never qualifies the service.
@@ -1123,10 +1129,10 @@ negative controls. Reuse unchanged evidence; documentation-only updates do not
 run compiler suites. Keep `USAGE.md` current as real CLI/runtime routes land,
 and update this handoff and affected status rows with exact supported subsets.
 
-This planning request does not execute compiler changes or deploy contracts.
-Local-devnet and public-preprod actions receive explicit implementation/network
-scope when scheduled. Authorization to plan a new language target does not
-change an existing selected public language contract.
+The user subsequently authorized implementation and driving the concurrent
+workflow, and approved the Boolean and privacy source forms. That authorization
+covers the compiler/runtime slices recorded here. New chain deployments remain
+separate actions; none have been submitted by this implementation workflow.
 
 ## Version research and later optimization
 

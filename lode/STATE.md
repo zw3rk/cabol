@@ -162,15 +162,18 @@ gate remains incomplete. These scopes are distinct. G4/G5 evidence and the
 exact deployed G5 source are preserved in their dossiers.
 
 Map status reflects the October MRE: the claimed upstream named membership
-binding fields were not present; reads use public transcript operations and
-on-chain replay. M1/M2a/M2b and the testable M3 scope landed. Duplicate output
-wires and DATA field widening are resolved; DATA identity/transcript work, the
-Rust adapter extension, cell-binding investigation, asymmetric-key capture,
-wide-value builder check, M4 and M5 remain. Public scratch captures now have a
-tracked copy at
-`lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/`;
-`SCRATCH/` is still disposable working data and is not the sole evidence source.
-See `lode/MIDNIGHT_NEXT.md` for the ordered continuation.
+binding fields were absent; reads use public transcript operations and on-chain
+replay. The October 14 native batch fixes full ledger-cell binding and byte
+encoding, executes the pinned independent VM, and verifies both exact C1 map
+circuits against captured SDK final statements. Ordinary opt-in map admission
+and runtime readback are being integrated separately. Generic DATA, member
+source syntax, multiple-cell promotion and exact proof-server 8.0.3 qualification
+remain open. All five Boolean and approved privacy references pass public native
+compilation, SDK state cycles and two local proofs per reference. Current scope,
+commands, public evidence and remaining gates live in `lode/MIDNIGHT_NEXT.md`.
+Historical deployment and readiness records above remain tied to their original
+sources and tool pins. `SCRATCH/` is disposable; durable captures are tracked in
+`lode/critical-review/`.
 
 ## Blaster dual-path vocabulary and registry
 
