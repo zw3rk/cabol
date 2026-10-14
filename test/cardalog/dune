@@ -713,3 +713,14 @@
     (setenv CARDALOG_OPTFLAG_PUBLIC_SRC %{dep:../../examples/family/contracts/FC01-vesting/cardalog/port.clog}
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
+
+; F5 (optimization-flag review, round 2): the line-policy library entries
+; forward the request to the backend builders.
+(test
+ (name test_request_forwarding)
+ (modules test_request_forwarding)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

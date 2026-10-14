@@ -1984,7 +1984,8 @@ let compile_legs_with ?requested_optimization ?(residual_mode = Arts.Residual) (
         ~filename:"cardalog-residual-sc.clog" ~source:"always_accept.\n"
         ~output_file:"cardalog-residual-sc.clog.uplc"
         [ Cardalog_public_private.Always_accept, 1 ]
-      |> Option.value ~default:(R.compile_accept_all ~residual_mode ())
+      |> Option.value
+           ~default:(R.compile_accept_all_with ?requested_optimization ~residual_mode ())
   else if
     List.exists
       (function Redeemer_message _ | Redeemer_sha256 _ -> true | _ -> false)
@@ -1998,7 +1999,8 @@ let compile_legs_with ?requested_optimization ?(residual_mode = Arts.Residual) (
     List.find_map (function Paid (a, n) -> Some (a, n) | _ -> None) legs
   in
   let valid = List.find_map (function Valid n -> Some n | _ -> None) legs in
-  R.compile_residual_sc_legs ~residual_mode ~signers ?deadline:valid ?paid ()
+  R.compile_residual_sc_legs_with ?requested_optimization ~residual_mode ~signers
+    ?deadline:valid ?paid ()
 
 let compile_legs ?residual_mode __p1 =
   compile_legs_with ?residual_mode __p1

@@ -1773,7 +1773,7 @@ let compile_cardano_policy_with ?requested_optimization (legs : cardano_predicat
         then None
         else
           Some
-            (R.compile_minting_legs ~scope_name:"cardalog-fc04-mint"
+            (R.compile_minting_legs_with ?requested_optimization ~scope_name:"cardalog-fc04-mint"
                ~accept_site:"fc04-accept" ~mint_site:"fc04-mint-one"
                ~authority_site:"fc04-authority" ~mint_one:mints_one ?authority ())
     | _ when message <> None || sha256 <> None ->
@@ -1784,7 +1784,7 @@ let compile_cardano_policy_with ?requested_optimization (legs : cardano_predicat
           if sha256 <> None && digest = None then None
           else
             Some
-              (R.compile_redeemer_legs ~scope_name:"cardalog-fc02-redeemer"
+              (R.compile_redeemer_legs_with ?requested_optimization ~scope_name:"cardalog-fc02-redeemer"
                  ~accept_site:"fc02-accept" ~signer_site:"fc02-signer"
                  ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
                  ?message ?digest ~signers ())
@@ -1856,7 +1856,7 @@ let compile_cardano_policy_with ?requested_optimization (legs : cardano_predicat
                          ~threshold:n ()))
         | None ->
             if signers = [] && deadline = None && paid = None then None
-            else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
+            else Some (R.compile_residual_sc_legs_with ?requested_optimization ~signers ?deadline ?paid ()))
 
 (** Try the line-oriented Cardano policy parser on [lines] (for family-port
     desugaring). Returns [None] when [lines] is not a whole Cardano policy. *)
