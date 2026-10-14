@@ -165,6 +165,33 @@ function readProxyBody(req, limit) {
   });
 }
 
+// Read one bounded upstream response body by streamed chunks: the byte
+// count is tracked per chunk and the stream is cancelled as soon as the
+// limit is exceeded, before collecting the oversized body or Buffer.concat.
+// Never logs the body.
+async function readBoundedUpstreamBody(upstreamRes, limit) {
+  if (!upstreamRes.body) return Buffer.alloc(0);
+  const reader = upstreamRes.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        try { await reader.cancel(); } catch { /* bounded */ }
+        throw Object.assign(new Error('response-body-out-of-bounds'),
+          { harnessKind: 'response-body-out-of-bounds', harnessExit: 4 });
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    try { reader.releaseLock(); } catch { /* bounded */ }
+  }
+  return Buffer.concat(chunks, size);
+}
+
 // Bounded ephemeral localhost capture proxy. The pinned provider imports
 // cross-fetch/fetch-retry directly, so globalThis.fetch patching cannot see
 // its traffic; the SDK is instead pointed at this proxy, which saves the
@@ -175,9 +202,11 @@ function readProxyBody(req, limit) {
 // also saved atomically mode 600 BEFORE forwarding, paired exactly with
 // the saved first `/prove` request: a retried `/prove` body that differs
 // from the saved first request marks proveRetryMismatch and no response is
-// ever saved over (or for) a mismatched request. Response bodies are
-// bounded by the generous C1 response cap; oversize responses fail closed
-// with 502 and are never saved. No transport mutation and no decoded or
+// ever saved over (or for) a mismatched request. Response bodies are read
+// by bounded streamed chunks under the generous C1 response cap: the byte
+// count is tracked per chunk and the stream is cancelled as soon as the
+// cap is exceeded, before collecting the oversize body; oversize responses
+// fail closed with 502 and are never saved. No transport mutation and no decoded or
 // rebuilt responses: status, bytes and content type relay untouched. Only
 // POST /check and /prove are served; every other route gets 404. Only
 // counts/statuses are recorded — never bodies.
@@ -262,7 +291,19 @@ async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResol
         try { res.statusCode = 502; res.end(); } catch { /* bounded */ }
         return;
       }
-      const respBytes = Buffer.from(await upstreamRes.arrayBuffer());
+      let respBytes = null;
+      try {
+        respBytes = await readBoundedUpstreamBody(upstreamRes, responseLimit);
+      } catch (error) {
+        if (error?.harnessKind === 'response-body-out-of-bounds') {
+          record(pathname, 'response-body-out-of-bounds');
+          try { res.statusCode = 502; res.end(); } catch { /* bounded */ }
+          return;
+        }
+        record(pathname, 'upstream-transport-error');
+        try { res.statusCode = 502; res.end(); } catch { /* bounded */ }
+        return;
+      }
       if (respBytes.length > responseLimit) {
         record(pathname, 'response-body-out-of-bounds');
         try { res.statusCode = 502; res.end(); } catch { /* bounded */ }
@@ -1046,7 +1087,7 @@ export {
   RESPONSE_BODY_SIZE_LIMIT,
   INITIAL_STATE_SIZE_LIMIT,
   fail, parseArgs, parseCallValue, outsideCheckout, sha256, withDeadline, assertEnrolledC1,
-  atomicWrite, deriveCallActuals, valueToString, readProxyBody, startCaptureProxy,
+  atomicWrite, deriveCallActuals, valueToString, readProxyBody, readBoundedUpstreamBody, startCaptureProxy,
   classifyProxyError,
 };
 

@@ -28,6 +28,7 @@ import {
   deriveCallActuals,
   parseArgs,
   parseCallValue,
+  readBoundedUpstreamBody,
   startCaptureProxy,
   valueToString,
   withDeadline,
@@ -449,4 +450,99 @@ test('capture proxy refuses non-200 and oversize prove responses without saving'
   await oversize.arrayBuffer();
   assert.equal(bounded.responseSaved, false);
   assert.equal(fs.existsSync(path.join(privateDir2, 'response-insert_and_read.bin')), false);
+});
+
+test('bounded upstream reader cancels early without consuming all chunks', async (t) => {
+  // Offline synthetic Response only (no network, no proof claim): the
+  // streamed reader must cancel as soon as the cap is exceeded, so only a
+  // strict prefix of chunks is pulled; a post-hoc arrayBuffer-then-length
+  // check would pull every chunk first.
+  const TOTAL_CHUNKS = 16;
+  let pulls = 0;
+  let cancelled = false;
+  const stream = new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      if (pulls <= TOTAL_CHUNKS) controller.enqueue(new Uint8Array([1, 2, 3, 4]));
+      else controller.close();
+    },
+    cancel() { cancelled = true; },
+  });
+  const oversize = new Response(stream, { status: 200 });
+  await assert.rejects(readBoundedUpstreamBody(oversize, 2),
+    (error) => error?.harnessKind === 'response-body-out-of-bounds');
+  assert.ok(pulls < TOTAL_CHUNKS, `expected early cancel after ${pulls}/${TOTAL_CHUNKS} pulls`);
+  assert.equal(cancelled, true);
+  // Valid byte-equal control still passes through the same streamed path.
+  const valid = new Response(Buffer.from([21, 22, 23, 24]), { status: 200 });
+  assert.deepEqual(await readBoundedUpstreamBody(valid, RESPONSE_BODY_SIZE_LIMIT),
+    Buffer.from([21, 22, 23, 24]));
+});
+
+test('capture proxy cancels streamed oversize responses early without reading all chunks', async (t) => {
+  // Offline stub only: the upstream streams many delayed chunks. A bounded
+  // streamed reader cancels as soon as the small cap is exceeded, so the
+  // proxy answers 502 after the first over-cap chunk while the upstream has
+  // only written a prefix; a post-hoc arrayBuffer-then-byteLength reader
+  // would instead consume every chunk first. No proof claim is made here.
+  const TOTAL_CHUNKS = 40;
+  const CHUNK = Buffer.alloc(16, 7);
+  let chunksWritten = 0;
+  let upstreamSawCloseBeforeEnd = false;
+  let upstreamEnded = false;
+  const upstream = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', async () => {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/octet-stream');
+      let ended = false;
+      res.on('close', () => { if (!ended) upstreamSawCloseBeforeEnd = true; });
+      for (let i = 0; i < TOTAL_CHUNKS; i++) {
+        if (res.destroyed || res.writableEnded) break;
+        try {
+          res.write(CHUNK);
+        } catch { break; }
+        chunksWritten += 1;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      if (!res.destroyed && !res.writableEnded) {
+        try { res.end(); } catch { /* bounded */ }
+        ended = true;
+        upstreamEnded = true;
+      }
+    });
+  });
+  const upstreamPort = await bindLoopback(t, upstream);
+  if (upstreamPort === null) return;
+  t.after(() => new Promise((resolve) => upstream.close(() => resolve())));
+  const privateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-proxy-test-'));
+  t.after(() => fs.rmSync(privateDir, { recursive: true, force: true }));
+  const proxy = await startCaptureProxy({
+    upstream: new URL(`http://127.0.0.1:${upstreamPort}/`),
+    headerAuth: null,
+    queryAuth: null,
+    privateResolved: privateDir,
+    fileName: 'check-insert_and_read.bin',
+    proveFileName: 'prove-insert_and_read.bin',
+    responseFileName: 'response-insert_and_read.bin',
+    sizeLimit: CHECK_BODY_SIZE_LIMIT,
+    responseSizeLimit: 2,
+  });
+  t.after(() => proxy.close());
+  const oversize = await fetch(`${proxy.url}prove`, {
+    method: 'POST', body: Buffer.from([6]), headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  const chunksAtResponse = chunksWritten;
+  assert.equal(oversize.status, 502);
+  await oversize.arrayBuffer();
+  assert.equal(proxy.responseSaved, false);
+  assert.equal(fs.existsSync(path.join(privateDir, 'response-insert_and_read.bin')), false);
+  // Early cancellation: only a strict prefix of the slow stream was read.
+  assert.ok(chunksAtResponse < TOTAL_CHUNKS,
+    `expected early cancel after ${chunksAtResponse}/${TOTAL_CHUNKS} chunks`);
+  assert.equal(upstreamEnded, false);
+  for (let i = 0; i < 100 && !upstreamSawCloseBeforeEnd; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.equal(upstreamSawCloseBeforeEnd, true);
 });
