@@ -463,20 +463,33 @@ and with_closure b ~clos_d ~t ~closed_tag ~reject_malformed
       un_constr b ~scrut:clos_d (fun clos_tag clos_fields ->
           check_list_len b ~xs:clos_fields ~n:0 ~reject:reject_malformed
             (fun () ->
-              (* The closed tag yields [t]; anything else yields [t+1],
-                 as in M1. *)
+              (* Closure is a Bool with no fields. Constr 0 [] is open
+                 (effective [t + 1]); Constr 1 [] is closed (effective
+                 [t]). One comparison on the tag [un_constr] already
+                 produced admits those two; any other tag is the
+                 explicit reject. Ledger tags are non-negative, so
+                 [tag < 2] is exactly {0, 1}. *)
               let one = fresh b "vo" in
               C.TLet
                 ( one,
                   i b 1,
-                  (let cl_k = fresh b "vce" in
+                  (let rng_k = fresh b "vrn" in
+                   let in_range = fresh b "vrg" in
+                   let cl_k = fresh b "vce" in
                    let closed = fresh b "vcv" in
+                   let closed_or_open =
+                     C.TLetCont
+                       ( cl_k,
+                         [ closed ],
+                         C.TIf
+                           ( v b closed,
+                             k t,
+                             prim_add b ~left:t ~right:one k ),
+                         C.TPrimApp
+                           (C.PEq, [ v b clos_tag; i b closed_tag ], cl_k) )
+                   in
                    C.TLetCont
-                     ( cl_k,
-                       [ closed ],
-                       C.TIf
-                         ( v b closed,
-                           k t,
-                           prim_add b ~left:t ~right:one k ),
-                       C.TPrimApp
-                         (C.PEq, [ v b clos_tag; i b closed_tag ], cl_k) )) ))))
+                     ( rng_k,
+                       [ in_range ],
+                       C.TIf (v b in_range, closed_or_open, reject_malformed),
+                       C.TPrimApp (C.PLt, [ v b clos_tag; i b 2 ], rng_k) )) ))))

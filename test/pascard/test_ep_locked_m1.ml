@@ -433,6 +433,44 @@ let test_m1_pascal_record_matches_fixture _test_ctxt =
       reject pascal ("pascal record: " ^ label) data)
     rejects
 
+(* Closure is a Bool: Constr 0 [] open, Constr 1 [] closed. Any other
+   tag is the script error term. Tags 2 and 7 to 126 stay out of this
+   suite: the pinned pluc misclassifies them in chooseData. *)
+let test_m1_closure_tag_is_bool _test_ctxt =
+  let fixture = Lazy.force fixture_artifact_lazy in
+  let other =
+    compile_artifact_or_fail ~label:"in-file Pascal record body"
+      locked_pascal_record
+  in
+  let lower ~time ~tag =
+    let closure = U.Constr (Z.of_int tag, []) in
+    U.Constr
+      ( Z.of_int Pv3.Interval.Bound.constr_tag,
+        [ Ctx.finite time; closure ] )
+  in
+  let ctx ~time ~tag =
+    Ctx.with_lower_bound (lower ~time ~tag) (Ctx.spending_data ())
+  in
+  let error_term artifact label data =
+    match Ctx.eval_outcome artifact data with
+    | `Reject "error term" -> ()
+    | `Reject message ->
+        assert_failure (label ^ " rejected without the error term: " ^ message)
+    | `Accept -> assert_failure (label ^ " accepted")
+    | `Non_unit -> assert_failure (label ^ " returned non-unit success")
+    | `Unsupported message ->
+        assert_failure (label ^ " unsupported: " ^ message)
+  in
+  let check name artifact =
+    accept artifact (name ^ ": closed 1000") (ctx ~time:1000 ~tag:1);
+    accept artifact (name ^ ": open 999") (ctx ~time:999 ~tag:0);
+    error_term artifact (name ^ ": closed 999") (ctx ~time:999 ~tag:1);
+    error_term artifact (name ^ ": tag 3") (ctx ~time:1000 ~tag:3);
+    error_term artifact (name ^ ": tag 200") (ctx ~time:1000 ~tag:200)
+  in
+  check "fixture" fixture;
+  check "pascal record" other
+
 let () =
   run_test_tt_main
     ("ep-locked-m1"
@@ -454,4 +492,6 @@ let () =
            >:: test_m1_parity_with_older_artifacts;
            "documented malformed diffs"
            >:: test_m1_documented_malformed_diffs;
+           "closure tag is a bool"
+           >:: test_m1_closure_tag_is_bool;
          ])
