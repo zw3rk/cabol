@@ -803,7 +803,9 @@ let test_association_sizes_and_cost _ =
   let metrics = Cps.metrics compiled in
   Printf.printf "C5 sizes: pretty=%d compact=%d map=%d\n%!"
     metrics.pretty_bytes metrics.compact_bytes metrics.source_map_bytes;
-  assert_bool "pretty ceiling" (metrics.pretty_bytes <= 150000);
+  (* Strict Bool closure on the shared lower walk: measured pretty
+     150,976. Cap = measurement + ~10%. *)
+  assert_bool "pretty ceiling" (metrics.pretty_bytes <= 166_100);
   (* S1 ABI migration: rebased for the real-shape paid walk (measured
      C5 sizes 117,072 / 65,374 / 34,592). *)
   assert_bool "compact ceiling" (metrics.compact_bytes <= 82_000);

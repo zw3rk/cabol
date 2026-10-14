@@ -893,11 +893,16 @@ let test_source_mutation_changes_public_artifact _ =
       and changed = compile_text root "changed" mutated in
       assert_bool "semantic source mutation changes pretty UPLC"
         (read baseline.pretty <> read changed.pretty);
+      (* Strict Bool closure on the shared lower walk moved both artifacts.
+         Baseline 48667f98b8a2a78e84df8a587b3fa228 ->
+         e2241b335902d7b91d7570996646ca8c. Mutant
+         92e728fbc258bd70c37f2f9e4d0126d6 ->
+         06ca45892ec2d17f111111b52d43f7ba. *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "48667f98b8a2a78e84df8a587b3fa228"
+        ~printer:(fun s -> s) "e2241b335902d7b91d7570996646ca8c"
         (read baseline.fingerprint);
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "92e728fbc258bd70c37f2f9e4d0126d6"
+        ~printer:(fun s -> s) "06ca45892ec2d17f111111b52d43f7ba"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
