@@ -10,7 +10,9 @@ module Schema = Locked_prim.Schema
     [o_fields] are the pair from that unwrap. [o_slots] are fields headed
     while the arity walk, or a later projection, still had the list.
     Aliases share the cell variable, so they share this record.
-    Reset at each policy: the name supply restarts between compiles. *)
+    Reset at each policy: the name supply restarts between compiles.
+    A record is reused only where its tag, field and slot variables
+    dominate the use. Sibling continuations do not share one copy. *)
 type opening = {
   o_tag : C.var;
   o_tag_const : int option;
@@ -50,7 +52,8 @@ let restore_openings (snap : (C.var * opening) list) : unit =
   List.iter (fun (key, value) -> Hashtbl.add openings key value) snap
 
 (** Emit one copy of a duplicated continuation. Openings it records stay
-    inside that copy: the other copy has its own variables. *)
+    inside that copy: the table is restored so a sibling does not reuse
+    variables bound only in this copy. *)
 let emit_isolated (build : unit -> C.term) : C.term =
   let saved = snapshot_openings () in
   let term = build () in
@@ -275,9 +278,15 @@ let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
     rejects. Their fields and closure are not checked. Any other tag
     rejects. A non-constructor is the script error. The closure of a
     finite point is a constructor with no fields: the closed tag keeps
-    the time, and every other tag adjusts by one. *)
+    the time, and every other tag adjusts by one.
+
+    The interval and the bound are opened inside the walk. Those
+    variables do not dominate the continuation body, so the walk's
+    openings are not exported into it. The finite arm and the infinite
+    arm each build their own downstream continuation; neither arm's
+    openings fill the other arm's table. *)
 let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
-    ~(finite : C.var -> C.term) ~(infinite : C.term) : C.term =
+    ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =
   let malformed_msg =
     "karda locked surface: the tx validity interval is not a readable \
      Plutus V3 Interval"
@@ -307,32 +316,39 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     let is_finite = H.fresh_var "lk_is_finite" in
     let is_posinf = H.fresh_var "lk_is_posinf" in
     let is_neginf = H.fresh_var "lk_is_neginf" in
+    (* One downstream continuation, shared by both infinite tags. Built
+       inside this arm so its openings do not fill the finite arm. *)
+    let infinite_arm () =
+      let inf = infinite () in
+      H.bind_primop
+        C.PEq
+        [ C.TVar tag; C.TValue (C.VInt Schema.Interval.Extended.pos_inf_tag) ]
+        is_posinf
+        (C.TIf
+           ( C.TVar is_posinf,
+             inf,
+             H.bind_primop
+               C.PEq
+               [ C.TVar tag;
+                 C.TValue (C.VInt Schema.Interval.Extended.neg_inf_tag) ]
+               is_neginf
+               (C.TIf (C.TVar is_neginf, inf, C.TError infinite_msg))))
+    in
+    let finite_arm () =
+      H.bind_primop C.PSndPair [ C.TVar pair ] flds (finite_fields ~flds ~clos)
+    in
     expect_data_kind ~cell:ext ~want:0 ~reject:malformed_msg
       (H.bind_primop C.PUnConstrData [ C.TVar ext ] pair
-      (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-         (H.bind_primop
-            C.PEq
-            [ C.TVar tag; C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
-            is_finite
-            (C.TIf
-               ( C.TVar is_finite,
-                 H.bind_primop C.PSndPair [ C.TVar pair ] flds
-                   (finite_fields ~flds ~clos),
-                 H.bind_primop
-                   C.PEq
-                   [ C.TVar tag;
-                     C.TValue (C.VInt Schema.Interval.Extended.pos_inf_tag) ]
-                   is_posinf
-                   (C.TIf
-                      ( C.TVar is_posinf,
-                        infinite,
-                        H.bind_primop
-                          C.PEq
-                          [ C.TVar tag;
-                            C.TValue
-                              (C.VInt Schema.Interval.Extended.neg_inf_tag) ]
-                          is_neginf
-                          (C.TIf (C.TVar is_neginf, infinite, C.TError infinite_msg)) )))))))
+         (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+            (H.bind_primop
+               C.PEq
+               [ C.TVar tag;
+                 C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
+               is_finite
+               (C.TIf
+                  ( C.TVar is_finite,
+                    emit_isolated finite_arm,
+                    emit_isolated infinite_arm )))))
   in
   let decode_bound (bound_d : C.var) : C.term =
     expect_constr ~cell:bound_d ~tag:Schema.Interval.Bound.constr_tag ~arity:2
@@ -367,6 +383,10 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     if upper then Schema.Interval.upper_bound_idx
     else Schema.Interval.lower_bound_idx
   in
+  (* Openings recorded while the walk is built are bound in the walk.
+     Restore before the continuation body so a later read does not reuse
+     them. The body is its own copy: its openings stay in that copy. *)
+  let saved = snapshot_openings () in
   let interval_walk =
     with_tx_field ~txinfo ~idx:Schema.TxInfo.valid_range (fun range_d ->
         expect_constr ~cell:range_d ~tag:Schema.Interval.constr_tag ~arity:2
@@ -374,7 +394,12 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
           | [ bound_d ] -> decode_bound bound_d
           | _ -> assert false))
   in
-  C.TLetCont (k_eff, [ endpoint ], finite endpoint, interval_walk)
+  restore_openings saved;
+  C.TLetCont
+    ( k_eff,
+      [ endpoint ],
+      emit_isolated (fun () -> finite endpoint),
+      interval_walk )
 
 (** One complete pass over a byte list, validating every element and
     oring the needle match into the accumulator. The recursion always
@@ -852,17 +877,17 @@ let rec emit_expr ~(path : string) ~(env : lenv)
   | LValidityFrom ->
       validity_endpoint ~upper:false ~txinfo
         ~finite:k
-        ~infinite:
-          (C.TError
-             "karda locked surface: the validity lower bound is infinite")
+        ~infinite:(fun () ->
+          C.TError
+            "karda locked surface: the validity lower bound is infinite")
   | LValidityTo ->
       (* Outside a direct fence comparison the infinite-upper corner has no
          readable value: fail closed on access (never a sentinel). *)
       validity_endpoint ~upper:true ~txinfo
         ~finite:k
-        ~infinite:
-          (C.TError
-             "karda locked surface: the validity upper bound is infinite")
+        ~infinite:(fun () ->
+          C.TError
+            "karda locked surface: the validity upper bound is infinite")
   | LMintAsset tn -> (
       (* The minted quantity of one token under the context-derived own
          policy id (FAM-2): tx.mint (TxInfo field 4) is the nested
@@ -1067,14 +1092,14 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
         ~k:(fun bound ->
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op endpoint bound ~k)
-            ~infinite:(fence_infinite ~upper ~k))
+            ~infinite:(fun () -> fence_infinite ~upper ~k))
   | false, true ->
       let upper = (right = LValidityTo) in
       emit_as_int ~path ~env ~txinfo ~own_policy left
         ~k:(fun bound ->
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op bound endpoint ~k)
-            ~infinite:(fence_infinite ~upper ~k))
+            ~infinite:(fun () -> fence_infinite ~upper ~k))
   | false, false ->
       emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
           emit_as_int ~path ~env ~txinfo ~own_policy right

@@ -619,6 +619,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Two reads of one bound, and an upper fence before a cast, compile.
+; Openings stay in the continuation that binds them. Positive infinity
+; is a probe: the pinned evaluator misclassifies constructor tag 2.
+(test
+ (name test_karda_opening_scope)
+ (modules test_karda_opening_scope)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Library calls resolve in the library's scope. A program helper whose
 ; name is a primitive does not capture those calls. The program's own
 ; call still may.
