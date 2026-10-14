@@ -749,3 +749,14 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; A library constructor read of a redeemer or an inline datum misses
+; when the Data is not a constructor, so a later entry clause can accept.
+(test
+ (name test_order_safe)
+ (modules test_order_safe)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

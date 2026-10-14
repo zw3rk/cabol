@@ -358,6 +358,27 @@ let expect_data_tag scope (span : Builder.span) mode scrutinee want k =
           let* yes = k () in
           Ok (Builder.if_ span ok yes fail)))
 
+(* A constructor read of Data whose kind the program did not choose
+   (a redeemer, an inline datum). A non-constructor is the mode's
+   plain failure: false on a boolean goal, the fold accumulator on a
+   fold or a count. It is not a builtin fault and not the script
+   error. The one [unConstrData] runs only on a constructor. *)
+let expect_constructor scope (span : Builder.span) mode scrutinee k =
+  let fail = fail_term mode span in
+  with_prim scope span C.PChooseData
+    [
+      scrutinee;
+      Builder.bool span true;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+    ]
+    (fun is_constr ->
+      let* yes = k () in
+      Ok (Builder.if_ span is_constr yes fail))
+
 (* [Constr tag] with one field per [kinds], each field the named Data
    kind. Short and long field lists reject before a head projection.
    The byte length and the integer's sign are not checked. *)
@@ -1045,8 +1066,9 @@ let lower_current_context scope ?(mode = Bool) (span : Builder.span) (loc : Synt
         (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
 
 (* EP-F1 M3: the `data_constr_tag` builtin reads a Constr tag. The data
-   argument is Data; the tag unifies as an integer. (The tag comes out
-   of `unConstrData` an integer already; no second decode.) *)
+   argument is Data whose kind the program did not choose; a
+   non-constructor fails the goal. The tag comes out of `unConstrData`
+   an integer already; no second decode. *)
 let lower_data_constr_tag scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span)
     bound name args (signature : Locked_core.signature) k =
   let tag_is_integer =
@@ -1062,9 +1084,10 @@ let lower_data_constr_tag scope ?(mode = Bool) (span : Builder.span) (loc : Synt
         lower_error loc
           (Printf.sprintf "cannot lower: `%s` reads a Data value" name)
       else
-        with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
-            with_prim scope span C.PFstPair [ pair ] (fun tag_term ->
-                out_unify scope ~mode span loc bound tag_arg RInt tag_term k))
+        expect_constructor scope span mode data_term (fun () ->
+            with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
+                with_prim scope span C.PFstPair [ pair ] (fun tag_term ->
+                    out_unify scope ~mode span loc bound tag_arg RInt tag_term k)))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -1123,8 +1146,8 @@ let map_lookup_args scope (span : Builder.span) (loc : Syntax.span) bound name
 
 (* EP-F1 M3: the `data_constr_field` builtin reads the field at a
    bound index off a Constr Data value, decoding it to the declared
-   value type. A non-Constr scrutinee, a negative index, or an index
-   past the last field fails closed. *)
+   value type. A non-constructor is a plain failure of the goal. A
+   negative index or an index past the last field fails the same way. *)
 let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
     (loc : Syntax.span) bound name args
     (signature : Locked_core.signature) k =
@@ -1192,14 +1215,15 @@ let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
                 in
                 Ok (Builder.if_ span is_null fail nonempty))
           in
-          with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
-              with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                  Ok
-                    (Builder.let_ span loop
-                       (fix_app span
-                          (lambda self (lambda rest (lambda count body))))
-                       (Builder.app span (Builder.var span loop)
-                          [ fields; index_term ])))))
+          expect_constructor scope span mode data_term (fun () ->
+              with_prim scope span C.PUnConstrData [ data_term ] (fun pair ->
+                  with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                      Ok
+                        (Builder.let_ span loop
+                           (fix_app span
+                              (lambda self (lambda rest (lambda count body))))
+                           (Builder.app span (Builder.var span loop)
+                              [ fields; index_term ]))))))
   | _ ->
       lower_error loc
         (Printf.sprintf
