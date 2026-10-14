@@ -265,11 +265,11 @@
         "stable-nixpkgs": "stable-nixpkgs"
       },
       "locked": {
-        "lastModified": 1761829732,
-        "narHash": "sha256-Xe+yPljs2FGs8j1tTqjLY4hJob8OiKFHQgpb+TEo6UY=",
+        "lastModified": 1787362678,
+        "narHash": "sha256-o55gMDfNrfXJFpbPCSTB420v349yqjbeg9aSMEBQgLs=",
         "ref": "refs/heads/master",
-        "rev": "aff38dcca1ed3c0ddd842e23bb149e1e4b741592",
-        "revCount": 740,
+        "rev": "d35af1cca52894ca70a53b5a095fe9a1ded8cabd",
+        "revCount": 1746,
         "type": "git",
         "url": "ssh://git@github.com/zw3rk/pluc-private"
       },
