@@ -13,7 +13,14 @@
       transcript-ordered (read program after the insert program) and
       must NOT fail with [official-irsource-query-order-interleaved];
     - scalar read-after-write and cross-cell map interleavings still
-      refuse with [official-irsource-query-order-interleaved].
+      refuse with [official-irsource-query-order-interleaved];
+    - read-insert-read of the same key (a guard read before a single
+      disclosed insert, then a return of the same lookup text) refuses
+      with [official-irsource-repeated-map-read-unlowered]: the plan
+      interns the identical lookup text to one instruction/output wire
+      (a single insert does not multiply-assign), so per-occurrence
+      binding is not yet implemented. Read-insert-read support is NOT
+      claimed.
 
     Provenance: the positive case lowers the committed golden source
     [test/golden/midnight/map_read_js/map_read_js.cabol]; the negative
@@ -233,6 +240,53 @@ let test_scalar_read_after_write_refuses _ =
     (not (bool_field "officialIrSourceJsonCandidateReady" row));
   assert_blocker_present ~what:"touch_counter" row
 
+let repeated_map_read_blocker = "official-irsource-repeated-map-read-unlowered"
+
+let blockers_of row =
+  List.filter_map
+    (function `String value -> Some value | _ -> None)
+    (list_field "officialIrSourceJsonCandidateBlockers" row)
+
+(* M4 C1 follow-up (astra REVISE): authentic read-insert-read regression.
+   A guard read of BALANCES(KEY) before a single disclosed insert, then a
+   return of the identical BALANCES(KEY) text. The plan interns the
+   identical lookup text to one instruction/output wire (the single insert
+   does not multiply-assign), so both pulled Q_map_read queries share it;
+   the deferred classification (keyed by instruction id) marks both
+   deferred and the prologue would overwrite the shared wire memory with
+   the second read's public inputs. The candidate must refuse with the
+   repeated-map-read blocker; read-insert-read support is NOT claimed. *)
+let read_insert_read_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. MAP-READ-INSERT-READ.\n"
+  ^ "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\n"
+  ^ "WORKING-STORAGE SECTION.\n01 OLD-BALANCE PIC 9.\n"
+  ^ "LEDGER-STORAGE SECTION.\n01 BALANCES MAP-OF BYTESTRING TO INTEGER.\n"
+  ^ "LINKAGE SECTION.\n01 RUN-INPUTS.\n"
+  ^ "    05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.\n"
+  ^ "    05 NEW-BALANCE PIC 9.\nPROCEDURE DIVISION.\n"
+  ^ "ENTRY-POINT TOUCH-ONCE USING ACCOUNT-KEY NEW-BALANCE.\n"
+  ^ "    MOVE BALANCES(ACCOUNT-KEY) TO OLD-BALANCE.\n"
+  ^ "    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.\n"
+  ^ "    GOBACK RETURNING BALANCES(ACCOUNT-KEY).\n"
+  ^ "END CONTRACT MAP-READ-INSERT-READ.\n"
+
+let test_read_insert_read_refuses _ =
+  let ir =
+    lower_source ~filename:"map-read-insert-read.cabol" read_insert_read_source
+  in
+  let row =
+    find_row ~what:"official circuit" ~key:"compactName" ~value:"touch_once"
+      (official_rows ir)
+  in
+  assert_bool "read-insert-read is not IrSource-ready"
+    (not (bool_field "officialIrSourceJsonCandidateReady" row));
+  let blockers = blockers_of row in
+  assert_bool
+    ("expected " ^ repeated_map_read_blocker ^ " in touch_once: "
+    ^ String.concat "," blockers)
+    (List.mem repeated_map_read_blocker blockers)
+
 let () =
   run_test_tt_main
     ("native map insert-then-present-read" >:::
@@ -240,4 +294,5 @@ let () =
        "insert then present read is ready" >:: test_insert_then_present_read_ready;
        "cross-cell interleave still refuses" >:: test_cross_cell_interleave_refuses;
        "scalar read after write still refuses" >:: test_scalar_read_after_write_refuses;
+       "read insert read refuses" >:: test_read_insert_read_refuses;
      ])

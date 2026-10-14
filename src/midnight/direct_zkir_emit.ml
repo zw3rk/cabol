@@ -12406,6 +12406,44 @@ let deferred_map_read_ids queries =
     queries;
   deferred
 
+(* M4 C1 follow-up (astra REVISE): per-occurrence map-read binding is not
+   implemented. The plan interns identical map-lookup expression text to one
+   instruction/output wire unless a name is multiply assigned; a single
+   insert does not multiply-assign, so a read-guard before the insert plus
+   a return after it (same BALANCES(KEY) text) yields two Q_map_read
+   queries sharing one instruction/output wire. deferred_map_read_ids is
+   keyed by instruction id, so the later occurrence marks BOTH deferred;
+   the prologue then rebinds (overwrites) the shared output-wire memory
+   with the second read's public inputs and the epilogue consumes that
+   final binding for both programs. Refuse repeated map-read
+   instruction/output-wire occurrences whenever any deferred read exists,
+   until per-occurrence binding is intentionally implemented. *)
+let repeated_deferred_map_read_blockers queries =
+  let deferred = deferred_map_read_ids queries in
+  if Hashtbl.length deferred = 0 then []
+  else
+    let instruction_counts = Hashtbl.create 8 in
+    let output_counts = Hashtbl.create 8 in
+    List.iter
+      (function
+        | Q_map_read { ref_instruction; output_wire_id; _ } ->
+            let instruction_id = ref_instruction.instruction_id in
+            Hashtbl.replace instruction_counts instruction_id
+              (1
+              + (Hashtbl.find_opt instruction_counts instruction_id
+                |> Option.value ~default:0));
+            Hashtbl.replace output_counts output_wire_id
+              (1
+              + (Hashtbl.find_opt output_counts output_wire_id
+                |> Option.value ~default:0))
+        | _ -> ())
+      queries;
+    let repeated =
+      Hashtbl.fold (fun _ count acc -> acc || count > 1) instruction_counts false
+      || Hashtbl.fold (fun _ count acc -> acc || count > 1) output_counts false
+    in
+    if repeated then [ "official-irsource-repeated-map-read-unlowered" ] else []
+
 (* Lane S: skeleton prologue — bind ledger reads via PublicInput ops and
    witness returns via PrivateInput ops (in query order), constrain them,
    and declare every read program. Write programs wait for the epilogue
@@ -12733,22 +12771,22 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
       @ (if queries_unresolved = 0 then []
          else [ "official-irsource-ledger-cell-unresolved" ])
       @ queries_branch_blockers
-      @
-      if
-        List.exists
-          (fun query ->
-            let instruction =
-              match query with
-              | Q_read { ref_instruction; _ } -> ref_instruction
-              | Q_map_read { ref_instruction; _ } -> ref_instruction
-              | Q_write { assign_instruction; _ } -> assign_instruction
-              | Q_map_insert { insert_instruction; _ } -> insert_instruction
-              | Q_witness { host_instruction; _ } -> host_instruction
-            in
-            instruction_is_branch_arm circuit instruction)
-          transcript_queries
-      then [ "official-irsource-conditional-query-unlowered" ]
-      else []
+      @ (if
+           List.exists
+             (fun query ->
+               let instruction =
+                 match query with
+                 | Q_read { ref_instruction; _ } -> ref_instruction
+                 | Q_map_read { ref_instruction; _ } -> ref_instruction
+                 | Q_write { assign_instruction; _ } -> assign_instruction
+                 | Q_map_insert { insert_instruction; _ } -> insert_instruction
+                 | Q_witness { host_instruction; _ } -> host_instruction
+               in
+               instruction_is_branch_arm circuit instruction)
+             transcript_queries
+         then [ "official-irsource-conditional-query-unlowered" ]
+         else [])
+      @ repeated_deferred_map_read_blockers transcript_queries
   in
   let initial_blockers =
     circuit.structural_blockers
