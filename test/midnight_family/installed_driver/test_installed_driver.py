@@ -812,6 +812,59 @@ class SpawnWindowLifecycleTests(unittest.TestCase):
                         pass
 
 
+HANDLER_INSTALL_VICTIM = """#!/usr/bin/env python3
+import importlib.util
+import os
+import signal
+import sys
+import time
+spec = importlib.util.spec_from_file_location(
+    "midnight_family_installed", sys.argv[1])
+victim_driver = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(victim_driver)
+real_signal_fn = signal.signal
+armed = []
+def watching_signal(signum, handler):
+    result = real_signal_fn(signum, handler)
+    if (signum == signal.SIGTERM
+            and handler is victim_driver._sigterm_cleanup_handler
+            and not armed):
+        armed.append(True)
+        # Real OS SIGTERM immediately after handler installation, before
+        # run() has spawned any child. Spin until the production handler
+        # has actually recorded it, so delivery provably precedes run()'s
+        # per-run state handling. Old ordering (state reset after install)
+        # then erases the record and the victim runs the child to
+        # completion instead of dying; reset before install preserves it,
+        # so the victim reaps the new child and still dies by signal.
+        try:
+            os.kill(os.getpid(), signal.SIGTERM)
+        except OSError:
+            pass
+        deadline = time.monotonic() + 10
+        while (not victim_driver._SIGTERM_PENDING
+               and time.monotonic() < deadline):
+            time.sleep(0.01)
+    return result
+victim_driver.signal.signal = watching_signal
+# Record every spawned child pid: with the record preserved, run() may
+# terminate the new group before the mock even starts, so the test
+# identifies the owned group from this log rather than from mock output.
+real_popen_fn = victim_driver.subprocess.Popen
+child_log = sys.argv[3]
+class RecPopen(real_popen_fn):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        try:
+            with open(child_log, "a") as fh:
+                fh.write(str(self.pid) + "\\n")
+        except OSError:
+            pass
+victim_driver.subprocess.Popen = RecPopen
+victim_driver.run([sys.argv[2]], timeout=60)
+"""
+
+
 class LockHeldLifecycleTests(unittest.TestCase):
     def test_sigterm_while_register_lock_held_no_deadlock(self):
         """Real SIGTERM while _ACTIVE_LOCK is held must not deadlock.
@@ -852,6 +905,84 @@ class LockHeldLifecycleTests(unittest.TestCase):
                         proc.communicate(timeout=10)
                     except Exception:
                         pass
+
+
+class HandlerInstallLifecycleTests(unittest.TestCase):
+    def test_sigterm_immediately_after_handler_install_no_orphan(self):
+        """Real SIGTERM right after handler install must not be erased.
+
+        The victim delivers a real OS SIGTERM to itself immediately after
+        run() installs the production handler (before any child exists)
+        and waits until the handler has recorded it. If run() resets its
+        per-run state after installing the handler, that record is erased:
+        the victim then runs the child to completion and exits normally.
+        With state initialized before installation, the record survives,
+        the new TERM-ignoring grandchild is reaped, and the victim still
+        dies by signal.
+        """
+        with tempfile.TemporaryDirectory(prefix="installed-driver-installwin-") as tmp:
+            place = Path(tmp)
+            spawner = write_executable(place / "spawner", SIGTERM_SPAWNER)
+            victim = write_executable(place / "install_victim",
+                                      HANDLER_INSTALL_VICTIM)
+            child_log = place / "spawned-pids.log"
+            driver_path = str(ROOT / "scripts/test/midnight_family_installed.py")
+            proc = subprocess.Popen(
+                [sys.executable, str(victim), driver_path, str(spawner),
+                 str(child_log)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True,
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+            pgids = []
+            try:
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline:
+                    if child_log.exists() and child_log.read_text().strip():
+                        break
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(child_log.exists()
+                                and child_log.read_text().strip(),
+                                "victim spawned no child under test")
+                for line in child_log.read_text().splitlines():
+                    try:
+                        pgids.append(os.getpgid(int(line.strip())))
+                    except (ProcessLookupError, ValueError):
+                        pass
+                try:
+                    proc.communicate(timeout=30)
+                except subprocess.TimeoutExpired:
+                    self.fail("install-window victim survived self-SIGTERM")
+                self.assertEqual(proc.returncode, -signal.SIGTERM,
+                                 "victim did not die by SIGTERM for signal "
+                                 "right after handler install")
+                for pgid in pgids:
+                    self.assertTrue(wait_group_dead(pgid, seconds=10),
+                                    "owned group orphaned by SIGTERM in "
+                                    "install window")
+            finally:
+                if proc.poll() is None:
+                    try:
+                        os.kill(proc.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                    try:
+                        proc.communicate(timeout=10)
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        proc.communicate(timeout=10)
+                    except Exception:
+                        pass
+                for pgid in pgids:
+                    if driver.group_alive(pgid):
+                        try:
+                            os.killpg(pgid, signal.SIGKILL)
+                        except OSError:
+                            pass
 
 
 if __name__ == "__main__":

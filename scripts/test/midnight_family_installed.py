@@ -209,6 +209,13 @@ def run(argv, timeout):
     signal. Nothing is raised out of Popen before ownership is established.
     """
     global _ACTIVE_PGID, _SIGTERM_PENDING
+    # Per-run state is initialized BEFORE installing the handler: a SIGTERM
+    # delivered immediately after installation is recorded by the handler,
+    # and resetting afterwards would erase that record. Initializing first
+    # means a signal in either window is preserved for the pending check
+    # after spawn/registration and the outer finally.
+    _SIGTERM_PENDING = False
+    _ACTIVE_PGID = None
     old_sigterm = None
     sigterm_installed = False
     if threading.current_thread() is threading.main_thread():
@@ -219,8 +226,6 @@ def run(argv, timeout):
         except (ValueError, OSError, RuntimeError):
             old_sigterm = None
             sigterm_installed = False
-    _SIGTERM_PENDING = False
-    _ACTIVE_PGID = None
     proc = None
     registered = False
     try:
