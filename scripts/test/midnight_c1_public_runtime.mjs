@@ -46,7 +46,7 @@ try {
     if (process.env.CABOL_MIDNIGHT_MAP_READS === '1') fail('runtime-flag-control-enabled');
     try { await loadCheckedContract({ validatedBundle }); }
     catch (error) {
-      if (error instanceof RuntimeError && error.code === 'MIDNIGHT-PRODUCT-PACKAGE') {
+      if (error instanceof RuntimeError && error.code === 'MIDNIGHT-PRODUCT-INPUT') {
         process.stdout.write(JSON.stringify({ format: 'cabol-midnight-c1-runtime-gate',
           refused: true, errorCode: error.code, sdkProviderInitialized: false,
           sdkImportStarted: false }) + '\n');
