@@ -669,8 +669,11 @@ release before reusing that server, or use an isolated qualified database
 service without upgrading or repurposing existing databases.
 
 Actual Astra source inspection of Midnight `node-1.0.400` confirms the required
-seam is PostgreSQL db-sync SQL: `block`, `tx`, `tx_out`, `tx_in`, `datum`,
+core seam is PostgreSQL db-sync SQL: `block`, `tx`, `tx_out`, `tx_in`, `datum`,
 `ma_tx_out`, `multi_asset`, `epoch_stake`, `pool_hash`, and `epoch_param`.
+The normal node also constructs the token bridge, whose SQL reads `tx_metadata`;
+the complete normal-node surface therefore has eleven tables. The historical
+ten-table host probe above still establishes that no core db-sync schema was found.
 The [cNIGHT queries](https://github.com/midnightntwrk/midnight-node/blob/node-1.0.400/primitives/mainchain-follower/src/db/queries/cnight_observation.rs)
 require input links and spent-output history; the
 [candidate queries](https://github.com/midnightntwrk/midnight-node/blob/node-1.0.400/primitives/mainchain-follower/src/data_source/candidates_data_source/db_model.rs)
@@ -700,6 +703,480 @@ block with mainchain checks enabled; a workaround that disables validation is
 not acceptance. After full sync, require current node/indexer height and hash
 agreement plus HTTP/WebSocket checks, then qualify the Mainnet SDK and wallet
 separately. No Mainnet service or transaction has been started by this plan.
+
+#### Kalxas → Midnight Cardano mainchain adapter specification
+
+**Status (2026-10-14): specified, not implemented or runtime-qualified.** This
+section defines a proposed Kalxas-owned adapter for the Cardano mainchain view
+consumed by Midnight. It does not establish db-sync interoperability, historical
+coverage, production capacity or a deployment. The live observations above remain
+operational snapshots. The adapter does not replace the official Midnight archive
+node, Midnight chain indexer, GraphQL/API services or wallet synchronization.
+It does not change CABOL's compiler, ledger-v8 pins or native proof route.
+
+**Recommended boundary, subject to the implementation gates below:** project the
+required Cardano history into a separate PostgreSQL database and run the actual,
+unmodified Midnight `1.0.400` SQL follower against it. Own the projection/export
+consumer in Kalxas; own immutable ledger/protocol APIs in Bean; let the infrastructure
+repository wire exact service revisions and authenticated access. CABOL owns the
+integration recipe and its language/runtime clients, not copied ledger internals.
+
+| Option | Contract and tradeoff | Decision for this specification |
+| --- | --- | --- |
+| Independent PostgreSQL compatibility projection | Preserves Midnight's existing SQL, decoding, inherent validation and caches. Needs authentic historical rows, exact SQL types, startup indexes and a coherent publication contract. | Recommended first implementation; compatibility is a requirement to prove, not an existing Kalxas capability. |
+| Native replacement of Midnight's mainchain data sources | Implements all six traits, domain parsing, cursor/stability/cache semantics and integration in a separately pinned Midnight build; could consume authenticated Kalxas exports directly. | Valid alternative after a concrete implementation comparison; changes the node artifact and therefore cannot satisfy the first unmodified-node acceptance lane. No permission to silently substitute it. |
+| Standard db-sync against the existing Bean socket | Uses the established producer and existing SQL consumer without a new compatibility projection. Needs real protocol/history interoperability and resource qualification. | Keep as the independent reference and practical fallback. The disposable integration check above remains useful. |
+
+Do not mandate an unrelated full analytics index to implement this contract.
+A bounded projection may retain a complete block/transaction skeleton plus the
+outputs, inputs, datums, asset occurrences, metadata and ledger snapshots required
+by the query closure below. Filtering is admissible only with a source-grounded
+proof of that closure and equal observable results. A current UTxO snapshot, empty
+compatibility tables or a reconstructed cNIGHT balance cannot satisfy it.
+
+##### Pins and source authority
+
+The public `node-1.0.400` ref resolves to commit
+`3acfd2edecdcd91373b6a506933f4c14ad3f0308`, tree
+`09137f77c11b548d9bca4a87dec84dbdedcab347`. The inspected image reports
+`1.0.400-87c0fbdb`; the official commits API resolves that revision to
+`87c0fbdba0e645f847c70dfc7b3dd1c4b4ce0330` with the **same complete source tree**.
+This binds the inspected source contract, not reproducible image bytes or build
+flags. Record the actual selected image digest, platform, reported version and
+configuration hashes again in each executable lane. API provenance:
+[release commit](https://api.github.com/repos/midnightntwrk/midnight-node/commits/node-1.0.400)
+and [reported build commit](https://api.github.com/repos/midnightntwrk/midnight-node/commits/87c0fbdb).
+
+The standard independent reference is db-sync `13.7.2.1`, commit
+`db8cdf668cda632e9a09c30e1159fcb9fb34e952`, with transaction inputs, historical
+outputs, assets, datum JSON and required metadata enabled and spent-output pruning
+and UTxO-only bootstrap disabled. Pin the actual initialized schema and config;
+release numbering alone is insufficient. Cardano node `11.1.3` is the inspected
+reference-node version. The infrastructure's PostgreSQL `16.10` and Preprod's
+PostgreSQL `17` are distinct candidates; qualify the selected version and types.
+The retained Midnight indexer `4.3.800-rc.1` is a separate v8 security RC pin.
+No adapter requirement implies a ledger-v9 upgrade.
+
+Kalxas source inspection is pinned to
+`ea0eed4943a4414e49eb3145165e10e709c5a7fe`. Its `MANIFEST.md` consumes only Bean
+source `378eacedbd9e3949726c2fe11dc8a048f5c364bb`, artifact version
+`0.1.0-cut.378eacedbd9e`, artifact-ledger SHA-256
+`3c3cf29bbf8224f0dd06d24f50963afaa94fb251b1cebee2363c75b0ee822ea5` and
+artifact-repository tree SHA-256
+`681d86ff143dd4ea15e3800495a473cd9b6bf92d0cf9a7b4b7af60d690f62e95`.
+That exact source object was unavailable in the inspected local checkouts.
+Current Bean source at `5eb69a6fadd396ba018e979c471d7f3ba254b255` is orientation
+only: the first lane must inspect the checksum-verified immutable artifacts for
+API availability. If a needed facade is absent, obtain a separately reviewed,
+published immutable producer tuple before updating Kalxas pins. Do not use a
+sibling source dependency, composite build, copied IOHK internals or unpublished
+JAR. Neither checkout identity proves the deployed Bean/Kalxas revision.
+
+Source keys below use immutable paths; source review establishes requirements,
+not executed outcomes. The Kalxas links refer to its pinned owner source.
+
+| Key | Source seam |
+| --- | --- |
+| N-W | [Node wiring, pools, SSL and startup](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/node/src/main_chain_follower.rs) |
+| N-CN | [cNIGHT SQL and startup indexes](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/db/queries/cnight_observation.rs) |
+| N-CD | [cNIGHT range, capacity and domain conversion](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/data_source/cnight_observation.rs) |
+| N-G | [Federated governance SQL](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/db/queries/federated_authority_observation.rs) and [conversion/fallbacks](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/data_source/federated_authority_observation.rs) |
+| N-A | [Midnight candidate SQL/config detection](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/data_source/candidates_data_source/db_model.rs), [candidate conversion](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/data_source/candidates_data_source/mod.rs) and [cache](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/data_source/candidates_data_source/cached.rs) |
+| N-P | [Partner-chain SQL including block and bridge](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/partner-chains/toolkit/data-sources/db-sync/src/db_model.rs) and [block stability/cache](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/partner-chains/toolkit/data-sources/db-sync/src/block/mod.rs) |
+| N-B | [Bridge conversion](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/partner-chains/toolkit/data-sources/db-sync/src/bridge/mod.rs) and [normal cached bridge](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/partner-chains/toolkit/data-sources/db-sync/src/bridge/cache.rs) |
+| N-T | [Follower row decoding](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/db/types.rs), [asset-ID cache](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/primitives/mainchain-follower/src/db/multi_asset_cache.rs) and [SQL numeric wrappers](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/partner-chains/toolkit/utils/db-sync-sqlx/src/lib.rs) |
+| N-I | [ICS genesis SQL](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/node/src/genesis/creation/ics_genesis.rs) and [public CLI](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/node/src/cli.rs) |
+| N-N | [Mainnet preset](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/res/cfg/mainnet.toml), [default non-mock preset](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/res/cfg/default.toml) and [epoch offset](https://github.com/midnightntwrk/midnight-node/blob/3acfd2edecdcd91373b6a506933f4c14ad3f0308/partner-chains/toolkit/sidechain/domain/src/lib.rs) |
+| D-S | [db-sync schema description](https://github.com/IntersectMBO/cardano-db-sync/blob/db8cdf668cda632e9a09c30e1159fcb9fb34e952/doc/schema.md) and [schema variants](https://github.com/IntersectMBO/cardano-db-sync/tree/db8cdf668cda632e9a09c30e1159fcb9fb34e952/cardano-db/src/Cardano/Db/Schema) |
+| D-E | [db-sync epoch nonce extraction](https://github.com/IntersectMBO/cardano-db-sync/blob/db8cdf668cda632e9a09c30e1159fcb9fb34e952/cardano-db-sync/src/Cardano/DbSync/Era/Shelley/Generic/EpochUpdate.hs), [stake extraction/slices](https://github.com/IntersectMBO/cardano-db-sync/blob/db8cdf668cda632e9a09c30e1159fcb9fb34e952/cardano-db-sync/src/Cardano/DbSync/Era/Shelley/Generic/StakeDist.hs) and [epoch insertion](https://github.com/IntersectMBO/cardano-db-sync/blob/db8cdf668cda632e9a09c30e1159fcb9fb34e952/cardano-db-sync/src/Cardano/DbSync/Era/Universal/Epoch.hs) |
+| D-X | [db-sync Conway effective transaction mapping](https://github.com/IntersectMBO/cardano-db-sync/blob/db8cdf668cda632e9a09c30e1159fcb9fb34e952/cardano-db-sync/src/Cardano/DbSync/Era/Shelley/Generic/Tx/Conway.hs) and [transaction insertion](https://github.com/IntersectMBO/cardano-db-sync/blob/db8cdf668cda632e9a09c30e1159fcb9fb34e952/cardano-db-sync/src/Cardano/DbSync/Era/Universal/Insert/Tx.hs) |
+| K-H | [Kalxas whole-block interface](https://github.com/bitgongjakso/kalxas/blob/ea0eed4943a4414e49eb3145165e10e709c5a7fe/bean-index/src/main/java/com/kalxas/cardano/index/BlockStore.java), `ImmutableDbBlockStore`, `CompositeBlockStore`, `InMemoryBlockStore` and `utxorpc/UtxoRpcService` in that same source directory |
+| K-D | [Kalxas multi-era settled decoder](https://github.com/bitgongjakso/kalxas/blob/ea0eed4943a4414e49eb3145165e10e709c5a7fe/bean-index/src/main/java/com/kalxas/cardano/index/ingest/MultiEraBlockDecoder.java), `ImmutableDbBackfill`, `N2nBlockSource`, `IndexIngestor` and `BeanIndexMain` |
+| K-V | [Kalxas retained output model](https://github.com/bitgongjakso/kalxas/blob/ea0eed4943a4414e49eb3145165e10e709c5a7fe/bean-index/src/main/java/com/kalxas/cardano/index/Match.java), `OutputRef`, `RocksDbReadView`, `cnt/CardanoAddress`, `kalxas-chain-model/src/main/java/com/kalxas/cardano/kalxas/model/AssetId.java` and `MultiAsset.java` |
+| K-L | [Kalxas accounting facade](https://github.com/bitgongjakso/kalxas/blob/ea0eed4943a4414e49eb3145165e10e709c5a7fe/bean-index/src/main/java/com/kalxas/cardano/index/LedgerAccountingProjection.java), `LedgerAccountingHistory`, `EpochHistory` and `AccountingGenesisContext` |
+
+##### Complete consumer and query inventory
+
+N-W's normal non-mock constructor creates **six** consumers: `mc_hash`,
+`authority_selection`, `cnight_observation`, `sidechain_rpc`,
+`federated_authority_observation`, and cached `bridge`. The adapter must support
+all of them for the Mainnet preset, even if a particular historical block yields
+no events. The core ten tables above expand to **eleven** with `tx_metadata` for
+bridge observations. Partner-chain optional governed-map/stake-participation
+traits are not wired into this node constructor; enabling them or auxiliary
+reserve/auth-script verification commands requires a separately enumerated
+extension, not a claim that this eleven-table subset is all of db-sync.
+
+| Query/source | Exact observable requirement |
+| --- | --- |
+| `MultiAssetCache::resolve_ident` (N-T) | Unique `multi_asset.id` by raw `(policy,name)`; missing returns `None`, successful IDs are cached for process lifetime. Applies to cNIGHT/auth and permissioned candidates. |
+| `get_block_by_hash` (N-CN) | Exact hash lookup returning number, hash, epoch, slot, UTC time and **full block transaction count**. Supplies cNIGHT end position and federated governance block number. Missing hash is an error in these consumers. |
+| `get_low_bounds` (N-CN) | At the start block, derives coarse preceding `tx`, `tx_out`, `ma_tx_out`, `tx_in` IDs by lateral queries. Missing start-block ID falls back to zero; missing predecessor values also use zero. Numeric IDs must preserve the source's chronological insertion order. |
+| `get_high_bounds` (N-CN) | At the end block, derives coarse following IDs, with absent following rows using `i64::MAX`. An absent end block yields no row; caller expects a result. These bounds are inclusive prefilters, not semantic cursors. |
+| `get_registrations` (N-CN) | Creates at mapping address with matching auth `ident` and quantity exactly 1; joins datum **by hash**; selects datum and origin block/hash/time, tx index/hash and output index. Orders block number then tx index. |
+| `get_deregistrations` (N-CN) | Spends outputs at mapping address; joins `tx_in` to original transaction ID plus output index, then original datum by hash. Returns spending position/hash and original output reference. No auth-token predicate. Orders spending block/tx. |
+| `get_asset_creates` (N-CN) | Every output containing cNIGHT `ident`, across holder addresses; casts quantity to `BIGINT`, returns original holder/reference and origin position. Orders block/tx/output index. This observes output creation, not mint totals. |
+| `get_asset_spends` (N-CN) | Every spend of a cNIGHT-containing historical output; returns original quantity/address/reference and spending tx/position. Requires retained original `tx_out` and `ma_tx_out` even after spending. Orders spending block/tx/original output index. |
+| `get_governance_body_utxo`: council (N-G) | Latest output at council address with configured **policy**, at or before the reference block. Selects datum and position/reference; orders block DESC, tx index DESC, LIMIT 1. No name, quantity or spentness predicate. |
+| `get_governance_body_utxo`: technical committee (N-G) | Same SQL, independently bound to technical-committee address/policy. Spending is assumed to be replacement, not removal; retain the actual latest created row even when spent. |
+| `get_latest_block_for_epoch` (N-A) | Highest slot with `epoch_no <= data_epoch`, requiring non-null slot and block numbers. This is a historical address-state cutoff, not the present UTxO set. |
+| `get_latest_stable_epoch` (N-A cache) | Highest numbered block joined to the block numbered `latest−k`; returns that stable block's epoch **minus one**. Missing joined block gives no result, not a fabricated stable epoch. |
+| `get_stake_distribution` (N-A) | `SUM(epoch_stake.amount)` grouped by raw 28-byte pool hash for the exact data epoch. No ordering. Empty map and a missing pool in a nonempty map have different upstream meanings. |
+| `get_token_utxo_for_epoch` (N-A) | Latest output containing permissioned-candidate `ident` at `origin_epoch <= data_epoch`; returns origin reference/epoch/block/slot/tx index and optional datum. Orders block DESC, tx index DESC, LIMIT 1; intentionally does not test spentness. |
+| `get_epoch_nonce` (N-A) | `SELECT nonce FROM epoch_param WHERE epoch_no=$1`; absent row returns `None`; a present SQL NULL cannot decode into its non-optional byte vector. Preserve the reference behavior and readiness distinction. |
+| `get_epoch_for_block_hash` (N-A public helper) | Exact hash → epoch lookup used by candidate genesis commands. Missing returns `None`; no fallback to current epoch. |
+| `TxInConfiguration::from_connection` (N-A and N-P bridge) | Counts `information_schema.tables` by `table_name='tx_in'`; only count 1 and `EXISTS(SELECT 1 FROM tx_in)` select Enabled. Otherwise selects Consumed and caches that decision once. Do not expose duplicate names in visible schemas or start on incomplete/empty input history. |
+| `get_utxos_for_address_tx_in_enabled` (N-A) | Address outputs created by cutoff and not spent until after cutoff; left-joins spends, datum, and **every input of the creating transaction**, resolved to original `tx.hash#index`. `array_agg` has no ORDER BY; outputs also have no final order. |
+| `get_utxos_for_address_tx_in_consumed` (N-A) | Equivalent historical cutoff using `tx_out.consumed_by_tx_id`, including creating transaction's inputs reconstructed from consumed outputs. Support this real branch if selected; it cannot replace cNIGHT's unconditional `tx_in` requirement. |
+| `get_latest_block_info` (N-P, mc_hash/sidechain RPC/bridge) | Highest non-null `block_no`, returning hash, epoch, slot and time. This is the database's **exported source head**, not the chain-sync remote tip, a settled floor or a synthetic height. |
+| `get_blocks_by_numbers` (N-P block cache) | Inclusive contiguous numbered range, ordered block number ASC; exact canonical hashes/times/slots. Missing numbers must not masquerade as a contiguous stable cache. |
+| `get_highest_block` (N-P mc_hash) | Highest block number at/below maximum, within both inclusive slot and inclusive timestamp bounds; orders number DESC, LIMIT 1. Must agree with the pinned era-aware clock. |
+| `get_block_by_hash` (N-P) | Hash lookup for stable selection/cache and bridge current-tip resolution; returns number/hash/epoch/slot/time. This separate row shape omits cNIGHT's `tx_count`. |
+| `get_block_info_for_tx_hash` (N-P bridge) | Checkpoint transaction hash → containing block number and original tx index. Unknown hash is a bridge checkpoint error. |
+| `get_bridge_txs` Enabled (N-P/N-B) | ICS-address outputs with exact raw token policy/name; includes metadata key **6500973**. Sums output quantity minus consumed ICS input quantity, within checkpoint-exclusive and tip-inclusive range; joins inputs by origin tx ID/output index. Orders block/tx in outer query. |
+| `get_bridge_txs` Consumed (N-P/N-B) | Same transfer calculation with `consumed_by_tx_id` input links. NULL metadata, malformed recipient, empty array and valid recipient remain distinct upstream results. |
+| `query_ics_utxos`: reference lookup (N-I auxiliary CLI) | Hash-hex lookup verifies reference block exists before querying ICS genesis. This command is useful for authentic historical acceptance, not an extra normal-node trait. |
+| `query_ics_utxos`: historical unspent outputs (N-I) | Exact ICS address and token policy/name, created by reference block, excluding spends by that block via `tx_in`; quantities cast BIGINT. Orders creation block/tx/output index. No present-balance substitution. |
+
+The candidate data epoch is usage epoch **E−2** (`DATA_MC_EPOCH_OFFSET=2`,
+N-N); requests below 2 fail. DParameter is read from runtime system parameters,
+not an additional mainchain token query in this version. Candidate datums missing
+or structurally invalid are logged and filtered; missing permissioned-candidate
+datum errors, while absent token output can yield `None`. Federated absent or
+invalid authority datums can yield empty authority lists and round zero. cNIGHT
+invalid domain datums are logged and skipped; invalid JSON-to-Plutus conversion
+can fail SQL decoding. An adapter readiness check must prove genuine absence or
+retain genuine invalid data; it must never use those upstream fallbacks to hide
+missing history, disabled datum JSON or partial projection.
+
+N-CD queries use `(block_number,tx_index)` start-inclusive/end-exclusive ranges,
+with an end derived from full `tx_count` and then incremented. All four queries
+run concurrently; low/high bounds also run concurrently. The UTxO row limit is
+`tx_capacity*64`, with offset zero on this path. The current truncation loop
+breaks when `num_txs == tx_capacity`, so it admits **capacity−1 distinct
+transactions** when the limit is reached. Preserve and test this actual behavior
+and resulting incremented cursor; do not claim capacity transactions or silently
+patch upstream. Test 0/1/boundary capacities, event-rich transactions and progress.
+The 64 multiplier is a heuristic, not a proof that every full transaction fits.
+
+Registration/deregistration SQL lacks an output-index tie-break. Governance and
+permissioned-token latest queries also lack one within a transaction. Candidate
+input arrays have unspecified order. Test real multiple-row ties and compare
+ordered results only where SQL/domain ordering actually defines them; elsewhere
+compare multisets and the consumer's semantic result. If a tie makes the actual
+unmodified node nondeterministic or loses required events, block that capability
+and resolve the pinned consumer contract explicitly. Do not promise that an
+adapter index or insertion order makes unspecified SQL ordering guaranteed.
+
+Normal N-W wiring uses `CachedTokenBridgeDataSourceImpl`: its fill query passes
+`max_transfers=None`, hence SQL LIMIT NULL, and the cache filters/takes the ordered
+results. The finite LIMIT inside an **unordered transfers subquery** is a risk
+of the generic/uncached path, not evidence that the normal cached path truncates
+arbitrarily. Qualify normal cold/warm cache paths, checkpoint exclusivity and
+lookahead (1000 blocks). Extend to uncached callers only with their own controls.
+
+##### SQL-visible columns, encodings and source mappings
+
+These are the exact columns read or used in startup DDL above, not a claim to
+implement the complete db-sync schema. Use real public relations with the
+catalog behavior expected by the consumer. The table below names the reader's
+base PostgreSQL wire types; preserve compatible db-sync domains and introspect
+the initialized reference schema. A differently typed internal column needs an
+explicit compatible projection/cast and an actual sqlx decode test.
+
+`id`/foreign IDs are positive stable INT8 surrogates; `word31type` is nonnegative
+INT4, `word63type` nonnegative INT8, `txindex` nonnegative INT2 (max 32767).
+`hash32type`/`hash28type` are BYTEA of exactly 32/28 bytes; asset names are raw
+0–32 bytes, not UTF-8 identifiers, fingerprints or dotted display strings.
+`word64type`/`lovelace` use exact NUMERIC(20,0), 0..2^64−1. No floating-point
+amounts. The cNIGHT/ICS BIGINT casts impose an additional signed-i64 limit.
+
+Mapping classification: **P** means the fact exists in inspected Kalxas source
+when retained; **E** means authentic block/ledger extraction is needed, not a
+shipped SQL export; **M** means a required public export/coverage contract is
+missing or not verified at the immutable artifact tuple. All SQL publication
+and all deployment claims are presently unimplemented. P does not mean the
+live index is complete or that current Bean APIs exist at Kalxas's artifact pin.
+
+| Relation and required columns | Encoding/null/identity requirement | Authentic mapping and classification |
+| --- | --- | --- |
+| `block.id,hash,block_no` | INT8, 32-byte BYTEA, nullable INT4; unique canonical hash and numbered chain. Genesis/Byron null-number rows must retain reference semantics. | K-H raw block/store point and height are **P** where retained; exact SQL numbering/genesis/EBB projection **E**. Do not equate store cursor ordinal with db-sync block number without reference equality. |
+| `block.epoch_no,slot_no,time,tx_count` | Nullable INT4/INT8 for era-specific nulls; timestamp **without time zone**, interpreted as UTC; non-null INT8 full transaction count. | Raw block/header plus authenticated genesis/era clock and full body **E**. K-D `IngestBlock`/point has transactions/slot; N-T uses full count as cursor. Kalxas scan clock can be absent, so scan JSON time is insufficient. |
+| `tx.id,hash,block_id,block_index` | INT8 IDs, 32-byte transaction hash, INT4 original zero-based position. One skeleton row for every actual transaction in covered blocks. | K-D transaction iteration and `transaction().txId()/components().bodyCbor()` **P/E**. Hash exact body bytes through established provider APIs; keep phase-2-invalid transactions and original indices. |
+| `tx_out.id,tx_id,index,address,data_hash` | INT8, INT2 output index, exact db-sync address text, nullable 32-byte datum hash. Unique `(tx_id,index)`; retain spent originals. | K-V `Match.ref/transactionIndex/address/datum/createdAt` **P**; K-D/provider created outputs **E** for full coverage. CIP-19 bech32 must match db-sync; Kalxas `CardanoAddress` uses hex fallback for Byron, which is not db-sync's Byron base58 representation. Do not copy that fallback blindly. |
+| `tx_out.consumed_by_tx_id` | Nullable INT8 spending transaction ID, required if Consumed branch is selected; historical spentness is determined by spending block, not current boolean. | K-V `Match.Spend.spendingTxId/point` **P** when captured, dependency resolution **E**. Maintain consistently with `tx_in`; normal recommendation retains both, never prunes. |
+| `tx_in.id,tx_in_id,tx_out_id,tx_out_index` | INT8 IDs and INT2 origin output index. **tx_out_id points to the originating tx.id, not tx_out.id.** | K-D applied spends/input refs and K-V `OutputRef`/`Match.Spend` **P/E**. Candidate rows need all creating-tx inputs and their source outputs, including otherwise unrelated addresses/assets. |
+| `datum.hash,value` | 32-byte BYTEA; db-sync detailed Plutus JSON/JSONB (castable to JSONB); nullable in schema but queried registration/governance values must decode. | K-V inline CBOR and datum lookup plus provider witness artifacts **P/E**. Convert exact Plutus CBOR using established decoder into the DetailedSchema expected by N-T; retain bytes/hash provenance. Missing hash-only witness data is **M**, not permission to invent JSON. |
+| `ma_tx_out.id,tx_out_id,ident,quantity` | INT8 IDs; `tx_out_id` is actual tx_out row ID; exact nonnegative NUMERIC quantity, with BIGINT cast limits above. No duplicate occurrence for the same output/asset. | K-V `MultiAsset` and raw `(policy,name,quantity)` **P/E**; occurrence history and chronological IDs **E**. Retain spent occurrences, not only current supply or holder aggregates. |
+| `multi_asset.id,policy,name` | Stable INT8, raw 28-byte policy and raw name bytes; unique `(policy,name)`. IDs cannot be reassigned while any Midnight cache survives. | Kalxas chain-model `AssetId.policyId/assetName` and transaction values **P**; persisted immutable mapping **E**. Include auth assets and any governance asset name because governance filters policy only. |
+| `pool_hash.id,hash_raw` | Stable INT8 and exact raw 28-byte pool key hash; no bech32/string substitution. | K-L per-pool IDs/distribution **P** in retained accounting state; SQL identity/history **E**, immutable artifact/API availability **M** until inspected. |
+| `epoch_stake.pool_id,amount,epoch_no` | INT8 pool FK, exact NUMERIC lovelace, INT4 epoch. Real epoch snapshot facts and **complete** pool sums, not current UTxO totals. | K-L `poolDistributionForEpoch`/`EpochHistory.activeStakePerPool` give bounded aggregate candidates **P**; db-sync-equivalent snapshot/epoch provenance and full historical retention **M/E**. Per-address rows need a real public credential snapshot export; do not fabricate delegators to satisfy a table. |
+| `epoch_param.epoch_no,nonce` | INT4 epoch, nullable schema hash32 BYTEA; pinned N-A expects present value non-null. Stable unique result for covered queried epoch. | Required consensus chain-dependent epoch nonce; not a header VRF contribution. No verified historical nonce export in K-L: **M**. Current Bean `node/.../EpochNonceView` is orientation only, mutable-reference and bounded-state semantics, not an immutable published history facade. |
+| `tx_metadata.tx_id,key,json` | INT8 tx FK; exact word64 NUMERIC key; nullable JSONB in db-sync metadata representation. Bridge uses key 6500973 and interprets arrays/hex recipient strings. | Exact transaction auxiliary-data bytes in K-D/provider projection **P/E**. Kalxas `TxMetadataProjection` can cover only post-bootstrap history and is not sufficient evidence of earlier metadata. SQL conversion/history **E/M**. |
+
+Supporting columns such as datum bytes/tx ownership, snapshot credential keys,
+rollback block ownership, chain identity and coverage markers belong in private
+adapter metadata unless required by the selected public schema. If choosing a
+query-specific aggregate `epoch_stake` view rather than authentic per-credential
+rows, specify it as an explicit alternative: only the N-A SUM contract is covered,
+amounts must be authoritative matching epoch/pool aggregates, and consumers of
+`addr_id`/stake-participation remain unsupported. No aggregate view is approved
+or evidenced by this spec; choose and review that representation before code.
+
+D-X maps a phase-2-invalid Conway transaction to collateral inputs and collateral
+return, whose output index is `length(normal outputs)`. Its insertion path writes
+those effective rows and omits normal metadata/mint processing. Match those
+actual db-sync semantics via the provider's **applied effects**, not declared
+normal inputs/outputs or fabricated success. Verify collateral return indexing,
+validity, witness-datum insertion and pre-Conway cases independently against the
+configured oracle; normal SQL queries do not add a `valid_contract` filter.
+
+D-E extracts stake using the ledger snapshot and its exact epoch labelling:
+`Generic/StakeDist.hs` labels `ssStakeMark` for current epoch+1 and only begins
+slicing after k blocks. D-S describes the SQL distribution through set-snapshot
+terminology. Resolve this through the pinned extraction/insertion and oracle
+rows, not by choosing a similarly named Kalxas snapshot. Readiness requires the
+final slice for every requested epoch; absence of `epoch_stake_progress` in the
+follower's queries does not make partial snapshots acceptable. D-E epoch nonce
+comes from consensus chain-dependent state (TPraos/Praos epoch nonce), including
+neutral/null semantics; never derive it from an individual header or random seed.
+
+##### Historical coverage and immutable ingress
+
+Require a public Kalxas export contract carrying network/genesis identity,
+source/artifact tuple, block-number/slot/hash/parent, exact block CBOR, covered
+floor and head, and a hash-bearing resume cursor. A checkpoint/export's coverage
+and completeness must be authenticated alongside its bytes; a health endpoint
+or returned empty page is not proof of origin coverage. Authenticate exports
+through the existing service boundary or checksum-verified immutable artifacts.
+Do not build an external direct concurrent reader of Kalxas RocksDB internals.
+
+K-H supports whole blocks and UTxoRPC `FetchBlock`/`DumpHistory` when `BlockStore`
+is wired. `range` stops at the first missing height; it does not prove why a gap
+exists. `ImmutableDbBlockStore` delegates to the immutable Bean facade; its
+default lowest-height/hash-to-height methods do not by themselves publish a
+complete cursor contract. A standalone `InMemoryBlockStore` is a bounded recent
+window (normal live setup retains 10000 blocks), not origin history.
+
+K-D currently selects `MultiEraBlockDecoder.allEras()` for an explicit settled
+`--from-genesis` fold, while the default settled decoder is Conway-only. Live
+`N2nBlockSource` skips unparsed pre-Conway headers and renders/follows the
+Conway/staged-Dijkstra path. The README's blanket Conway-only serving text must
+not be mistaken for the exact current conditional code. Multi-era settled
+transaction extraction exists; it skips Byron EBBs and unknown unsupported
+blocks. An adapter block skeleton must preserve oracle EBB/genesis/null/numbering
+semantics even when there are no transactions. A CBOR-only non-Conway Ogmios
+fallback is not a conforming all-era historical protocol proof.
+
+K-V current UTxO/search results, filtered matches, snapshot bootstrap and
+post-snapshot histories cannot establish earlier creation/spend/datum/metadata
+history. Record actual filter/retention/bootstrap mode and covered floor. K-L
+history defaults to 256 aggregate epochs and 16 reward epochs; neither promises
+all replay epochs or nonce history. A producer ledger checkpoint authenticates
+its state/point, not every earlier SQL event. A Mithril node snapshot likewise
+does not populate this projection. Obtain missing authentic block/ledger history
+through supported exports/protocols, or fail the lane with the precise gap.
+
+Compute the necessary floor from **every** actual starting cNIGHT position,
+Midnight historical mainchain reference, candidate E−2 request, governance/token
+latest-before lookup, bridge checkpoint and their originating input dependencies.
+Record this in existing run configuration. A later starting floor is permitted
+only for a deliberately bounded replay whose required earlier facts are present
+and independently checked; it does not qualify Mainnet genesis sync. Require
+actual replay past reported issue-2229 block 1788979 under the selected release,
+with mainchain/inherent checks enabled, for Mainnet historical qualification.
+
+##### Publication, stability, cursors and fork safety
+
+The first runnable mode is a **frozen replay generation containing an authentic
+complete source head and its required dependency history**. Build it privately,
+validate all relation/type/coverage/snapshot invariants, then expose one isolated
+database to one cold unmodified follower process. The published generation never
+changes while that process or any of its pools/caches survives. Include all actual
+head-context rows needed by every query, not a virtual tip or a header-only tail.
+This initial mode proves a bounded replay, not continuous Mainnet readiness.
+
+Let H be the actual source head of a generation, S its highest authenticated
+settled block, and P the highest complete published block. This mode requires
+**P=H**, with a verified canonical full projection through H; record S separately
+as provenance. N-P selects a latest stable candidate no higher than
+`P−(k+margin)` and enforces inclusive timestamp/slot bounds derived from
+`[reference_time−3k/f, reference_time−k/f]` (slot duration included). By-hash
+validation requires `P >= reference_block+k` and the same time window; the
+selection margin is not applied in that by-hash condition. Mainnet N-N pins
+k=2160, f=0.05, margin=10 and one-second slots: minimum age 43200 seconds,
+maximum age 129600 seconds. Retain exact preset clock anchors and genesis hashes.
+
+Publishing only S when S is already H−k makes latest selection approximately
+H−2k−margin and changes freshness/liveness. This specification therefore does
+**not** recommend a settled-only tip for the unchanged normal follower, nor
+reduce k/margin, disable checks, or invent future head rows to compensate.
+A frozen H can support historical references sufficiently behind H; eventually
+it cannot support current references/timestamps. Admission must bound replay
+through actual reference hashes/epochs/time windows supportable by that H and
+report the bound. A static generation is not an always-ready live endpoint.
+
+For a later live lane, build successive full authentic generations in private
+staging and perform a **cold process handoff**: stop/drain all consumers of the
+old generation, including CLI jobs; close/revoke and verify zero old database
+sessions; select the validated successor database/URI; restart the actual node
+with preserved owned chain data and **new** pools and caches. Never repoint a
+surviving process to a rebuilt schema, reassigned asset IDs or a different fork.
+An abrupt termination drill must prove no old work resumes against the successor.
+If a new source fork invalidates already imported Midnight mainchain references,
+stop publication and diagnose/replay from a verified common state; restarting
+pools alone does not repair imported chain state. No automatic destructive reset.
+
+Define and measure a maximum generation age, build duration and handoff outage
+for the target network. Accept continuous catch-up only when actual current
+Midnight imports keep progressing with source-to-published lag and preset time
+windows satisfied over the agreed sustained run, including refresh/restart.
+If generation cadence cannot meet this, the initial mode stays historical-only;
+choose an explicitly reviewed continuous transactional projection or native
+replacement as a later contract. Do not call the frozen design production-capable
+without this measured liveness result.
+
+A continuously mutable projection is an alternative, not an implicit feature.
+The writer must atomically commit each complete block, all dependent relations,
+snapshot-completeness changes and cursor. PostgreSQL statement MVCC prevents a
+half-committed statement result; it does **not** give N-CD's parallel calls or
+N-P's separate latest/hash/cache reads a common multi-statement snapshot. Before
+publishing a volatile fork, prove every read bundle is restricted to immutable
+stable dependencies, or provide a real process/read fence and cold-cache turnover.
+A per-block transaction alone cannot establish absence of mixed-fork bundles.
+
+Staging ingestion uses one fenced writer per network. Advance its durable cursor
+only in the same commit as the full block/dependency batch. A repeated identical
+point and digest is idempotent; same number/slot with different hash is a fork,
+not an UPSERT overwrite. Verify predecessor hash and retained common ancestor.
+Rollback removes orphan block/tx/output/input/asset-occurrence/metadata effects,
+unsets restored spends, invalidates affected epoch snapshots/nonces and undoes
+coverage/cursors atomically before replaying the replacement fork. Keep needed
+original outputs/datums. Reconnect offers retained hash-bearing intersections;
+unknown point, before-floor, end-of-stream and corrupt CBOR are distinct outcomes.
+
+Surrogate IDs need chronological order across block→tx→output→asset/input rows
+for N-CN's coarse bounds; they need not equal the oracle's numeric IDs. Persist
+mapping and sequences, test low/high bounds with gaps/empty blocks, and never
+reuse an ID for a different identity within a generation. Restart after crash
+must recover the last complete commit, replay the interrupted batch once and
+produce equal semantic results. Deep rollback beyond coverage, artifact/genesis
+mismatch, incomplete ledger state and invalid CBOR fail closed before activation.
+Do not silently skip corrupt/unknown blocks and then advertise continuous coverage.
+
+##### Startup, operations and measurement
+
+Unmodified startup is part of acceptance. N-W creates six pools with maxima
+5/5/5/10/5/5 (35 connections total) and 30-second acquisition timeout; auxiliary
+ICS has a separate pool. Reserve database resources for those actual clients,
+writer and administrative checks. Per-network roles, database, ports, data roots,
+coverage and genesis pins must remain separate from running Preprod services.
+
+| Startup path | Required preinstalled valid indexes/catalog behavior |
+| --- | --- |
+| Normal N-W startup | `idx_multi_asset_policy_name_hex` on `multi_asset((encode(policy,'hex')),(encode(name,'hex')))`; attempted CONCURRENTLY, failure warns. Do not use the warning as evidence that intended setup succeeded. |
+| Candidate constructor (N-A) | `idx_ma_tx_out_ident` on `ma_tx_out(ident)`; `idx_tx_out_address` hash index on `tx_out(address)`; `idx_ma_tx_out_id_ident` on `(tx_out_id,ident)`. The last creation uses CONCURRENTLY; failures propagate and can abort node startup. |
+| cNIGHT genesis helper (N-CN/N-W) | Above address/composite index plus `idx_multi_asset_policy_name` on `(policy,name)`, `idx_block_block_no`, `idx_tx_block_id`, `idx_tx_out_tx_id`, `idx_tx_out_data_hash`, `idx_tx_in_tx_in_id`, and `idx_tx_in_tx_out_id_tx_out_index`. Failures propagate. |
+| Catalog probes | N-A/N-CN `pg_indexes` by **indexname only**, treating exactly one row as present; N-W uses EXISTS. Test uniqueness across visible schemas, correct index definitions and validity. A same-name wrong/invalid index is not acceptable. |
+
+Install indexes/migrations under an adapter-owned migration role before granting
+runtime access. The normal runtime role gets CONNECT/USAGE/SELECT only on its
+isolated generation and necessary catalog visibility, with a fixed safe search
+path. Verify actual cold startup and genesis helpers under that role: an absent
+index may invoke CREATE, and `IF NOT EXISTS` is not assumed to bypass ownership
+requirements. Test startup with a deliberately missing/wrong index as a negative.
+Migrations build a new generation, check exact types/schema identity and never
+alter a live published generation. Reject incompatible schema versions on restart.
+
+N-W uses SSL Disable only with `allow_non_ssl`, VerifyFull when a root certificate
+is configured, otherwise Require (encryption without certificate verification).
+Remote PostgreSQL acceptance requires authenticated VerifyFull and hostname
+validation; a private local Unix/network seam may have a documented local policy.
+Authenticate Kalxas exports and protocol endpoints; verify network magic/genesis,
+fixture hashes and transport identity. Give the adapter no producer signer,
+KES/VRF, wallet, validator or proving secrets. Keep connection secrets in protected
+runtime configuration, redact diagnostics, and never commit database captures or
+private credentials. A socket's mode/owner and `query tip` success do not prove
+historical LocalChainSync/db-sync protocol compatibility.
+
+Instrument first with default-off per-phase timers, commit that instrumentation,
+then measure the actual authentic scale before proposing an optimization. Record
+export/fetch, decoding, input resolution, datum/metadata conversion, ledger snapshot
+retrieval, SQL insert/index/commit, publication validation, consumer queries and
+handoff phases separately. Also record marginal blocks/rows per second, lag,
+RSS/heap, database/index/WAL bytes, I/O latency/throughput, CPU, queue depth and
+cold/warm cache behavior. Compare equal pins, data ranges and warmed state; never
+interpret cumulative counters as rates or interrupted runs as timings.
+
+Use explicit batch/queue/pool/memory/disk bounds and wall-clock timeouts, bounded
+workers (Gradle `--max-workers=1`), live progress and cancellation/drain behavior.
+Stop or backpressure before disk/WAL reserve exhaustion. Preserve existing Bean
+and Kalxas workload headroom. The October 14 free-space/RAM samples and rotating
+disks guide placement experiments, not capacity guarantees. No faster/smaller
+claim or full-history sizing follows from source inspection or a sampled fixture.
+
+##### Smallest runnable slice and executable acceptance lanes
+
+The first slice is one authenticated historical cNIGHT create→spend and
+registration→deregistration window, with full origin dependencies and a frozen
+real source head H providing the follower's actual k/time context. Export exact
+block bytes through K-H's supported seam, project the needed SQL rows, and use the
+unmodified `generate-c-night-genesis` public command plus exact N-CN queries against
+both adapter and independent db-sync. This proves that slice only. Do not replace
+it with a synthetic dictionary or a new custom follower that returns the expected
+answer. For the public genesis command, retain all earlier relevant history from
+its actual starting position; a window lacking that closure can pass only the
+SQL subtest. Pick a real fixture by on-chain hashes; the existing generic
+Conway/Byron fixtures are codec inputs, not proof that they contain these events.
+
+| Lane | Concrete executable work and acceptance |
+| --- | --- |
+| A0 — immutable seams and schema | Verify Kalxas/Bean artifact tuple/checksums and needed facade methods; record actual export source identity, genesis/floor/head and real fixture byte hashes. Initialize disposable standard db-sync 13.7.2.1 from authenticated history, introspect relation columns/domains/indexes and capture actual row decodes. Report unavailable APIs/coverage as blocking gaps. |
+| A1 — first authentic vertical | Project the real frozen window/dependencies and source-head context; execute every N-CN event/bounds query through the pinned sqlx types and public cNIGHT genesis command on both databases. Compare Plutus data, references, quantities, timestamps, event order and resulting genesis state/cursor. Require nonempty intended create/spend/registration/deregistration events. |
+| A2 — complete six-consumer contract | Add real council and technical-committee changes, permissioned/registered candidates, complete E−2 pool snapshot and consensus nonce, bridge metadata/transfers and block/RPC queries. Execute every inventory row and actual normal cold/warm follower paths under intended SELECT-only runtime role. Missing legitimate events need a separate real fixture, not invented rows or disabled checks. |
+| A3 — recovery and rejection | Replay authentic alternate-fork block captures through actual ingress/staging, rollback/reconnect and restart at forced precommit/postcommit points. Test duplicate delivery, wrong genesis/magic, wrong hashes/parent, stale cursor, before-floor/gap, truncated/invalid CBOR, missing datum/input/dependency, partial epoch slice/nonce, reassigned asset ID and startup index/schema failures. Published readers must retain one generation and errors must stay observable. |
+| A4 — actual historical node replay | Run a disposable unmodified Midnight 1.0.400 archive node, no mainchain mocks or skipped inherent checks, against the adapter generation and independently against standard db-sync with equal chain preset/fixture/pins. Compare imported mainchain references, candidate/governance/bridge/cNIGHT state and accepted/rejected Midnight blocks, including the historical issue-2229 boundary. A1/A2 SQL equality alone does not pass A4. |
+| A5 — live protocol and generation turnover | In separately authorized disposable infrastructure, use the actual Bean/Kalxas public protocol/export seam and standard db-sync reference; prove negotiation, retained historical bytes, intersection, reconnect and rollback, then cold generation activation with no surviving old sessions/caches. Measure full catch-up/freshness/outage at real scale; require current stable hash/height agreement and sustained unmodified node imports. Only this can qualify continuous service. |
+
+Executable public command shape, once A0 provides disposable databases, a pinned
+node binary/resources and protected PostgreSQL service profiles (commands are a
+recipe, **not executed evidence**):
+
+```sh
+psql service=midnight_adapter_fixture -v ON_ERROR_STOP=1 -f query_inventory.sql
+psql service=midnight_dbsync_reference -v ON_ERROR_STOP=1 -f query_inventory.sql
+CFG_PRESET=mainnet midnight-node generate-c-night-genesis \
+  --cardano-tip "$fixture_reference_hash" \
+  --cnight-addresses "$pinned_cnight_addresses" --output "$adapter_result"
+CFG_PRESET=mainnet midnight-node generate-federated-authority-genesis \
+  --cardano-tip "$fixture_reference_hash" --output "$adapter_federated_result"
+CFG_PRESET=mainnet midnight-node generate-permissioned-candidates-genesis \
+  --cardano-tip "$fixture_reference_hash" --output "$adapter_candidates_result"
+CFG_PRESET=mainnet midnight-node generate-ics-genesis \
+  --cardano-tip "$fixture_reference_hash" --output "$adapter_ics_result"
+```
+
+`query_inventory.sql` is a proposed implementation test fixture, not a file
+currently shipped here: mechanically retain the exact pinned SQL/bind parameters
+above, with reference hashes/addresses/epochs supplied by authentic fixture
+configuration. The same pinned binary commands must run once per database with
+its protected `DB_SYNC_POSTGRES_CONNECTION_STRING`, equivalent resources and
+separate output paths. Confirm names/options with that actual binary's `--help`;
+never expose connection strings in logs. Bound each run with the existing timeout
+wrapper and preserve live progress. Then run the actual normal archive-node route
+for A4/A5; CLI genesis output is not substitute evidence for block import.
+
+Use existing Make/integration drivers and status notes when these lanes land;
+add small discoverable targets then, not a new workflow/ledger now. Unit controls
+may inject deterministic faults into genuine captured data to prove rejection,
+but do not relabel altered blocks or synthetic protocol peers as live history.
+Compare semantic identities rather than arbitrary oracle surrogate IDs; compare
+ordered rows only for defined order, exact bytes/hash and amounts, full decoded
+consumer state, exit/error behavior and persisted cursors. A disagreement is a
+failure to diagnose, not grounds to weaken the oracle or independent assertions.
+No lane may pass with disabled/ignored mainchain checks, empty required tables,
+synthetic current balances, silently skipped corrupt blocks or partial ledger
+facts. This specification records planned work; no A0–A5 outcome is yet proven.
 
 Final scoped [GPT-6 Astra source acceptance](critical-review/midnight-native-integration-2026-10-14/remaining-source-astra-review.txt)
 is preserved verbatim. It covers the consequential compiler/frontend/service
