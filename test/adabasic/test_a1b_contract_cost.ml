@@ -98,9 +98,10 @@ let assert_accepting_sizes validator stdout =
       double_ceiling =
     match validator with
     (* EQ re-pin: the spending boundary checks the spent output reference
-       (Basic_spent_ref); pretty 45,184 -> 62,956, flat 658 -> 879. The
-       ceiling is the new measured value. *)
-    | "Vesting" -> 62_956, 40_000, 100_000, 1_100, 1_100
+       (Basic_spent_ref); pretty 45,184 -> 62,956, flat 658 -> 879.
+       Strict Bool closure: pretty 62,956 -> 68,258. The ceiling is the
+       new measured value. *)
+    | "Vesting" -> 68_258, 40_000, 100_000, 1_100, 1_100
     (* Enrolled S=8 remaining-counter: measured pretty 61,291. *)
     (* EQ re-pin: pretty 61,291 -> 80,727. *)
     | "Authorize" -> 80_727, 40_000, 100_000, 1_100, 1_100
@@ -109,8 +110,10 @@ let assert_accepting_sizes validator stdout =
        dedup); measured 200,140/86,890/35,731/1,783/1,789, ceilings ~+10%. *)
     (* Enrolled S=8 remaining-counter: measured pretty 231,929 / compact 100,653. *)
     (* EQ re-pin: pretty 233,447 -> 275,996, flat 1,968 -> 2,189, double
-       1,974 -> 2,195. *)
-    | "Claim" -> 275_996, 110_000, 100_000, 2_189, 2_195
+       1,974 -> 2,195.
+       Strict Bool closure: pretty 275,996 -> 287,493, flat 2,189 -> 2,258,
+       double 2,195 -> 2,264. The ceiling is the new measured value. *)
+    | "Claim" -> 287_493, 110_000, 100_000, 2_258, 2_264
     (* S-02 re-pin (2026-08-17): the Spending ScriptInfo gate takes the Cancel
        route's pretty size from under 25,000 to 25,275. *)
     (* S-02 gate re-pin, corrected 2026-08-17 after independent review.
@@ -143,9 +146,11 @@ let assert_accepting_cost validator stdout =
       (match validator with
        | "Vesting" ->
            (* EQ re-pin: CPU 19,203,043 -> 26,009,307, memory 73,701 ->
-              100,315. *)
-           assert_bool "Vesting CPU ceiling" (cpu <= 26_009_307);
-           assert_bool "Vesting memory ceiling" (memory <= 100_315)
+              100,315.
+              Strict Bool closure: CPU 26,009,307 -> 27,813,877, memory
+              100,315 -> 107,716. The ceiling is the new measured value. *)
+           assert_bool "Vesting CPU ceiling" (cpu <= 27_813_877);
+           assert_bool "Vesting memory ceiling" (memory <= 107_716)
        | "Authorize" ->
            assert_bool "Authorize CPU ceiling" (cpu <= 40_000_000);
            assert_bool "Authorize memory ceiling" (memory <= 200_000)

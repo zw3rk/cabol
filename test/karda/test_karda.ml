@@ -6028,6 +6028,82 @@ let test_examples_readme_present _ =
   assert_bool "examples/karda/README.md exists" (Sys.file_exists readme)
 
 
+(** [VALID-LOWER >= 1000] reaches the shared predicate decoder. *)
+let test_valid_lower_closure_tag _ =
+  let out = Surface.compile_auto "VALID-LOWER >= 1000\n" in
+  let arts =
+    match out.artifacts with
+    | Some arts when not (Diagnostic.has_error out.diagnostics) -> arts
+    | _ ->
+        assert_failure
+          ("VALID-LOWER compile: "
+          ^ String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics))
+  in
+  let idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
+  let set_closure closure = function
+    | KU.Constr (sc_tag, txinfo :: rest) -> (
+        match txinfo with
+        | KU.Constr (ti_tag, fields) ->
+            let fields =
+              List.mapi
+                (fun i field ->
+                  if i <> idx then field
+                  else
+                    match field with
+                    | KU.Constr (iv_tag, [ lower; upper ]) -> (
+                        match lower with
+                        | KU.Constr (b_tag, ext :: _) ->
+                            KU.Constr
+                              ( iv_tag,
+                                [ KU.Constr (b_tag, [ ext; closure ]); upper ]
+                              )
+                        | _ -> assert_failure "lower bound shape")
+                    | _ -> assert_failure "interval shape")
+                fields
+            in
+            KU.Constr (sc_tag, KU.Constr (ti_tag, fields) :: rest)
+        | _ -> assert_failure "txinfo shape")
+    | _ -> assert_failure "context shape"
+  in
+  let ctx ~time ~tag =
+    let base =
+      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
+        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    in
+    set_closure (KU.Constr (Z.of_int tag, [])) base
+  in
+  let eval data = Eval_reference.evaluate_validator_with_data arts data in
+  let accept ~msg data =
+    assert_bool
+      (msg ^ ": " ^ Eval_reference.string_of_outcome (eval data))
+      (Eval_reference.is_unit_success (eval data))
+  in
+  let error_term ~msg data =
+    match eval data with
+    | Eval_reference.Failure "error term" -> ()
+    | other ->
+        assert_failure
+          (msg ^ ": expected the error term; got "
+          ^ Eval_reference.string_of_outcome other)
+  in
+  accept ~msg:"closed 1000" (ctx ~time:1000 ~tag:1);
+  accept ~msg:"open 999" (ctx ~time:999 ~tag:0);
+  error_term ~msg:"closed 999" (ctx ~time:999 ~tag:1);
+  error_term ~msg:"tag 3" (ctx ~time:1000 ~tag:3);
+  let shaped ~time closure =
+    let base =
+      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
+        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    in
+    set_closure closure base
+  in
+  error_term ~msg:"open Constr 0 [I 5]"
+    (shaped ~time:999 (KU.Constr (Z.zero, [ KU.I (Z.of_int 5) ])));
+  error_term ~msg:"closed Constr 1 [I 5]"
+    (shaped ~time:1000 (KU.Constr (Z.one, [ KU.I (Z.of_int 5) ])));
+  error_term ~msg:"integer closure" (shaped ~time:1000 (KU.I (Z.of_int 0)))
+
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
 let test_w8_001_residual_sc_wrappers _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -7590,6 +7666,8 @@ let suite =
 
   "karda"
   >::: [
+         "VALID-LOWER closure tag is a bool"
+         >:: test_valid_lower_closure_tag;
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
          "W8-003 vector residual SC + JOIN refuse + SCHEMA dual-parse"

@@ -492,9 +492,11 @@ let test_measurement_same_artifact _ =
         (* EQ re-pin: the spending boundary checks the spent output
            reference (Basic_spent_ref); the ceilings are the new measured
            values (CPU ceiling 20,000,000 -> 26,009,231, memory ceiling 100,000
-           -> 100,315). *)
-        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 26009231);
-        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 100315);
+           -> 100,315).
+           Strict Bool closure: CPU 26,009,231 -> 27,813,801, memory
+           100,315 -> 107,716. The ceilings are the new measured values. *)
+        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 27813801);
+        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 107716);
         Printf.sprintf "cpu=%d mem=%d" cpu memory
     | F.Cost_unavailable reason -> assert_failure reason
   in

@@ -9618,6 +9618,89 @@ let test_example_vault_fixture_residual _ =
         (Backend_artifacts.cli_stamp_of_option a.residual_mode))
 
 
+(** Public legacy lower bound. [require-tx-lower-bound] reaches the shared
+    predicate decoder through [Residual_sc_pred.validity_lower_core]. *)
+let test_legacy_lower_closure_tag _ =
+  let src =
+    "program LowerBound\nrequire-tx-lower-bound 1000\naccept\n"
+  in
+  let out = compile_v1_source src in
+  let arts =
+    match out.artifacts with
+    | Some arts when not (Diagnostic.has_error out.diagnostics) -> arts
+    | _ ->
+        assert_failure
+          ("legacy lower compile: "
+          ^ String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics))
+  in
+  let module U = Cabol_uplc.Uplc_ast in
+  let idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
+  let set_closure closure ctx =
+    match ctx with
+    | U.Constr (sc_tag, txinfo :: rest) -> (
+        match txinfo with
+        | U.Constr (ti_tag, fields) ->
+            let fields =
+              List.mapi
+                (fun i field ->
+                  if i <> idx then field
+                  else
+                    match field with
+                    | U.Constr (iv_tag, [ lower; upper ]) -> (
+                        match lower with
+                        | U.Constr (b_tag, ext :: _) ->
+                            U.Constr
+                              ( iv_tag,
+                                [ U.Constr (b_tag, [ ext; closure ]); upper ]
+                              )
+                        | _ -> assert_failure "lower bound shape")
+                    | _ -> assert_failure "interval shape")
+                fields
+            in
+            U.Constr (sc_tag, U.Constr (ti_tag, fields) :: rest)
+        | _ -> assert_failure "txinfo shape")
+    | _ -> assert_failure "context shape"
+  in
+  let ctx ~time ~tag =
+    let base =
+      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
+        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    in
+    set_closure (U.Constr (Z.of_int tag, [])) base
+  in
+  let eval data = Eval_reference.evaluate_validator_with_data arts data in
+  let accept ~msg data =
+    assert_bool
+      (msg ^ ": " ^ Eval_reference.string_of_outcome (eval data))
+      (Eval_reference.is_unit_success (eval data))
+  in
+  let error_term ~msg data =
+    match eval data with
+    | Eval_reference.Failure "error term" -> ()
+    | other ->
+        assert_failure
+          (msg ^ ": expected the error term; got "
+          ^ Eval_reference.string_of_outcome other)
+  in
+  accept ~msg:"closed 1000" (ctx ~time:1000 ~tag:1);
+  accept ~msg:"open 999" (ctx ~time:999 ~tag:0);
+  error_term ~msg:"closed 999" (ctx ~time:999 ~tag:1);
+  error_term ~msg:"tag 3" (ctx ~time:1000 ~tag:3);
+  error_term ~msg:"tag 200" (ctx ~time:1000 ~tag:200);
+  let shaped ~time closure =
+    let base =
+      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
+        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    in
+    set_closure closure base
+  in
+  error_term ~msg:"open Constr 0 [I 5]"
+    (shaped ~time:999 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"closed Constr 1 [I 5]"
+    (shaped ~time:1000 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"integer closure" (shaped ~time:1000 (U.I (Z.of_int 0)))
+
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
 let test_w8_001_residual_sc_wrappers _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -11337,6 +11420,8 @@ let suite =
          "W11-B signer-count token validation"
          >:: test_w11b_signer_count_token_validation;
 
+         "legacy lower closure tag is a bool"
+         >:: test_legacy_lower_closure_tag;
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
 

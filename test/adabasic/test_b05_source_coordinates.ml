@@ -161,8 +161,8 @@ let test_claim_parameter_truth _ =
 let test_claim_uplc_identity _ =
   let filename = claim_path in
   let artifacts = compile_public ~filename (read_file filename) in
-  assert_uplc_identity "claim" artifacts "72228706223b2896b25c86570d0222e6"
-    "ca4b793edee9201a8a488fc7abc1ffea"
+  assert_uplc_identity "claim" artifacts "80aebd2e3f9caed1cbe19e8dab6e09b2"
+    "69cb7ab775909f23d90a6821f1a6bbc8"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -247,8 +247,8 @@ let test_refund_parameter_truth _ =
     decoded;
   assert_coordinates "refund" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
   assert_exact_filename "adabasic_parameter_1" filename decoded;
-  assert_uplc_identity "refund" artifacts "1c2f2e3bc3b6bd80703a6bddb518a3a3"
-    "4163b6466d0fd084fca724289d3f9093"
+  assert_uplc_identity "refund" artifacts "7f3f2a8b3ab5738b776a6c723f127376"
+    "40eb068efdfacebf630eaaa95b9ed0b8"
 
 let suite =
   "b05-source-coordinates"

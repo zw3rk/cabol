@@ -1559,8 +1559,11 @@ let test_w11_cost_envelope _ =
   (* Rebased for the S1 ABI migration: the vesting-claim validity leg now
      decodes the REAL Interval (Bound/Extended/Closure with closure
      honoring), which roughly doubles the rendered text (measured
-     11,183). New cap = measurement + ~10%. *)
-  let cap_vesting_claim = 12_300 in
+     11,183). New cap = measurement + ~10%.
+     Strict Bool closure check (kind, empty fields, tag 0 or 1) on the
+     shared lower walk: measured 15,990. The cap is that measured value.
+     The growth comes from the strict Bool closure check. *)
+  let cap_vesting_claim = 15_990 in
   let cap_vesting_refund = 3_000 in
   (* Global binder uniques are now retained in textual UPLC. This changes
      rendered character count only; measured 6,416, cap = +10%. *)
@@ -1572,8 +1575,11 @@ let test_w11_cost_envelope _ =
      kernel reference model — PEqualsData seen-list as a fourth fold
      accumulator) and fails closed on wrong-tag TxOut/Address/Credential
      Constrs (tag equality checks before any field is projected);
-     measured 48,115 across both changes. New cap = measurement + ~10%. *)
-  let cap_vault_s3_claim = 53_000 in
+     measured 48,115 across both changes. New cap = measurement + ~10%.
+     Strict Bool closure check on the shared lower walk: measured 54,482.
+     The cap is that measured value. The growth comes from the strict
+     Bool closure check. *)
+  let cap_vault_s3_claim = 54_482 in
   let measure name cap (out : Compile.compile_outcome) =
     match out.artifacts with
     | None -> assert_failure (name ^ ": expected compile artifacts")

@@ -132,6 +132,33 @@ let set_datum_int (v : int) (ctx : U.data) : U.data =
 
 let base_ctx () = Fix.to_script_context_data (Fix.c01_accept_fixture ())
 
+(** Replace the lower bound's closure, leaving its Extended point alone. *)
+let set_lower_closure (closure : U.data) (ctx : U.data) : U.data =
+  let idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi
+              (fun i field ->
+                if i <> idx then field
+                else
+                  match field with
+                  | U.Constr (iv_tag, [ lower; upper ]) -> (
+                      match lower with
+                      | U.Constr (b_tag, ext :: _) ->
+                          U.Constr
+                            ( iv_tag,
+                              [ U.Constr (b_tag, [ ext; closure ]); upper ] )
+                      | _ -> assert_failure "tp: lower bound is not a Constr")
+                  | _ -> assert_failure "tp: validity range is not a 2-field Constr")
+              fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "tp: TxInfo not Constr")
+  | _ -> assert_failure "tp: ScriptContext not Constr"
+
 let ctx_with upper = set_valid_range (interval ~upper) (base_ctx ())
 
 (* ------------------------------------------------------------------ *)
@@ -531,6 +558,111 @@ let test_additivity _ =
       assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
 
 (* ------------------------------------------------------------------ *)
+(* 12. Closure is a Bool on this lane. Constr 0 [] stays open          *)
+(*     (effective endpoint t - 1) and Constr 1 [] stays closed         *)
+(*     (effective endpoint t). Any other tag is the script error       *)
+(*     term. Tags 2 and 7 to 126 stay out of this suite: the pinned    *)
+(*     pluc misclassifies them in chooseData.                          *)
+(* ------------------------------------------------------------------ *)
+
+let test_closure_tag_is_bool _ =
+  let arts =
+    compile_ok ~msg:"closure tag fence" (ends_at_or_before_lit 4999)
+  in
+  let ctx ~time ~tag =
+    let closure = U.Constr (Z.of_int tag, []) in
+    let finite_ext t = U.Constr (Z.one, [ U.I (Z.of_int t) ]) in
+    let bound ext cl = U.Constr (Z.zero, [ ext; cl ]) in
+    let lower = bound (finite_ext 0) (U.Constr (Z.one, [])) in
+    let upper_data = bound (finite_ext time) closure in
+    set_valid_range (U.Constr (Z.zero, [ lower; upper_data ])) (base_ctx ())
+  in
+  let error_term ~msg data =
+    match eval arts data with
+    | Eval.Failure "error term" -> ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s: expected the error term; got %s" msg
+             (Eval.string_of_outcome other))
+  in
+  (* Open 5000 → eff 4999, which meets EndsAtOrBefore(4999). *)
+  assert_unit ~msg:"tag 0 open 5000 (eff 4999) meets EndsAtOrBefore(4999)"
+    (eval arts (ctx ~time:5000 ~tag:0));
+  (* Closed 5000 → eff 5000, which misses the same fence. *)
+  error_term ~msg:"tag 1 closed 5000 (eff 5000) misses EndsAtOrBefore(4999)"
+    (ctx ~time:5000 ~tag:1);
+  assert_unit ~msg:"tag 1 closed 4999 (eff 4999) meets EndsAtOrBefore(4999)"
+    (eval arts (ctx ~time:4999 ~tag:1));
+  error_term ~msg:"tag 0 open 5001 (eff 5000) misses EndsAtOrBefore(4999)"
+    (ctx ~time:5001 ~tag:0);
+  (* These two were read as open before the check, so the fence accepted. *)
+  error_term ~msg:"tag 3 is not a Bool" (ctx ~time:5000 ~tag:3);
+  error_term ~msg:"tag 200 is not a Bool" (ctx ~time:5000 ~tag:200);
+  (* A field or a non-constructor, at an endpoint a real Bool would accept. *)
+  let shaped ~time closure =
+    let finite_ext t = U.Constr (Z.one, [ U.I (Z.of_int t) ]) in
+    let bound ext cl = U.Constr (Z.zero, [ ext; cl ]) in
+    let lower = bound (finite_ext 0) (U.Constr (Z.one, [])) in
+    let upper_data = bound (finite_ext time) closure in
+    set_valid_range (U.Constr (Z.zero, [ lower; upper_data ])) (base_ctx ())
+  in
+  error_term ~msg:"open Constr 0 [I 5] is not a Bool"
+    (shaped ~time:5000 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"closed Constr 1 [I 5] is not a Bool"
+    (shaped ~time:4999 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"an integer closure is not a Bool"
+    (shaped ~time:5000 (U.I (Z.of_int 0)))
+
+(* ------------------------------------------------------------------ *)
+(* 13. Public canonical lower bound. This is the StartsAtOrAfter       *)
+(*     program, which reaches the shared fragment decoder. Constr 0    *)
+(*     stays open (effective t + 1) and Constr 1 stays closed          *)
+(*     (effective t). Tags 3 and 200 are the error term. Tags 2 and    *)
+(*     7 to 126 stay out of this suite.                                *)
+(* ------------------------------------------------------------------ *)
+
+let test_canonical_lower_closure_tag _ =
+  let arts =
+    compile_ok ~msg:"canonical lower closure"
+      (shell1 "  require Context.Validity.StartsAtOrAfter(1000);\n")
+  in
+  let ctx ~time ~tag =
+    let base =
+      Fix.to_script_context_data ~validity_lower:time (Fix.c01_accept_fixture ())
+    in
+    set_lower_closure (U.Constr (Z.of_int tag, [])) base
+  in
+  let error_term ~msg data =
+    match eval arts data with
+    | Eval.Failure "error term" -> ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s: expected the error term; got %s" msg
+             (Eval.string_of_outcome other))
+  in
+  assert_unit ~msg:"closed 1000 (eff 1000) meets StartsAtOrAfter(1000)"
+    (eval arts (ctx ~time:1000 ~tag:1));
+  assert_unit ~msg:"open 999 (eff 1000) meets StartsAtOrAfter(1000)"
+    (eval arts (ctx ~time:999 ~tag:0));
+  error_term ~msg:"closed 999 (eff 999) misses StartsAtOrAfter(1000)"
+    (ctx ~time:999 ~tag:1);
+  error_term ~msg:"tag 3 is not a Bool" (ctx ~time:1000 ~tag:3);
+  error_term ~msg:"tag 200 is not a Bool" (ctx ~time:1000 ~tag:200);
+  (* A field or a non-constructor, at an endpoint a real Bool would accept. *)
+  let shaped ~time closure =
+    let base =
+      Fix.to_script_context_data ~validity_lower:time (Fix.c01_accept_fixture ())
+    in
+    set_lower_closure closure base
+  in
+  error_term ~msg:"open Constr 0 [I 5] is not a Bool"
+    (shaped ~time:999 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"closed Constr 1 [I 5] is not a Bool"
+    (shaped ~time:1000 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"an integer closure is not a Bool"
+    (shaped ~time:1000 (U.I (Z.of_int 0)))
+
+(* ------------------------------------------------------------------ *)
 (* Suites                                                              *)
 (* ------------------------------------------------------------------ *)
 
@@ -555,6 +687,10 @@ let suite =
          "purpose: default + declared Spending admit"
          >:: test_purpose_default;
          "additive: legacy routes unchanged" >:: test_additivity;
+         "closure tag is a bool (0 open, 1 closed, other tags reject)"
+         >:: test_closure_tag_is_bool;
+         "canonical lower closure tag is a bool"
+         >:: test_canonical_lower_closure_tag;
        ]
 
 let () = run_test_tt_main suite

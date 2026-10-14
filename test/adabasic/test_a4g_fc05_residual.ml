@@ -762,8 +762,10 @@ let test_evidence_and_determinism _ =
   (* S1 rebased: the real-shape walks (see the composed pins) roughly
      doubled the artifact; measured below the ceilings in test 18.
      EQ re-pin: the spending boundary checks the spent output reference
-     (Basic_spent_ref); pretty 233,447 -> 275,894 (the new measured value). *)
-  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 275894)
+     (Basic_spent_ref); pretty 233,447 -> 275,894.
+     Strict Bool closure on the shared lower walk: pretty 275,894 ->
+     287,391 (the new measured value). *)
+  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 287391)
 
 let test_negative_parameters _ =
   match F.compile_claim_source ~filename:"recovery_vault_fc05.abas" ~source
@@ -801,9 +803,11 @@ let test_measure_accepting_context _ =
       (* Enrolled S=8 remaining-counter: measured compact 100,551. *)
       assert_available_under "Claim compact" 110000 sizes.compact_uplc_bytes;
       assert_available_under "Claim source map" 100000 sizes.source_map_bytes;
-      (* EQ re-pin: flat 1,968 -> 2,138, double 1,974 -> 2,144. *)
-      assert_available_under "Claim flat" 2138 sizes.flat_uplc_bytes;
-      assert_available_under "Claim double-CBOR" 2144 sizes.double_cbor_bytes;
+      (* EQ re-pin: flat 1,968 -> 2,138, double 1,974 -> 2,144.
+         Strict Bool closure: flat 2,138 -> 2,207, double 2,144 -> 2,213
+         (the new measured values). *)
+      assert_available_under "Claim flat" 2207 sizes.flat_uplc_bytes;
+      assert_available_under "Claim double-CBOR" 2213 sizes.double_cbor_bytes;
       assert_measured_cost "Claim cost" measurement.execution_cost
 
 let test_measure_cancel _ =
@@ -1319,8 +1323,9 @@ let test_all_size_ceilings _ =
   let cancel_evidence = F.artifact_evidence cancel in
   (* Enrolled S=8 remaining-counter: measured pretty 231,827 / compact 100,551. *)
   (* EQ re-pin: Claim pretty 275,894; Cancel pretty 43,110, compact 22,328;
-     flat/double below (the new measured values). *)
-  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 275894);
+     flat/double below (the new measured values).
+     Strict Bool closure: Claim pretty 287,391. Cancel is unchanged. *)
+  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 287391);
   assert_available_under "Claim compact" 110000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
   (* Enrolled S=8 remaining-counter: measured pretty 29,434. *)
@@ -1338,8 +1343,9 @@ let test_all_size_ceilings _ =
             measurement.sizes.double_cbor_bytes;
           (match measurement.execution_cost with
            | cost -> assert_measured_cost (label ^ " cost") cost))
-    (* S1 rebased: measured Claim flat/double 1,783/1,789. *)
-    [ ("Claim", claim, 2138, 2144, spending_context [10]);
+    (* S1 rebased: measured Claim flat/double 1,783/1,789.
+       Strict Bool closure: measured Claim flat/double 2,207/2,213. *)
+    [ ("Claim", claim, 2207, 2213, spending_context [10]);
       ("Cancel", cancel, 641, 647,
        spending_context ~signatories:["custodian"] []) ]
 

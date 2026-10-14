@@ -122,9 +122,12 @@ let success_term sp (on_success : Cps_ast.term option) : Cps_ast.term =
 
     Closure is honored with the kernel interval.ml effective-endpoint
     semantics: an open (strict) lower bound t starts at t+1, so the
-    comparison uses t+1; a closed bound uses t.  Non-finite bounds and any
-    unexpected tag/arity reject (fail closed).  [on_success] replaces halt
-    (W9 residual claim sequencing). *)
+    comparison uses t+1; a closed bound uses t.  A closure is that Bool
+    and nothing else: constructor kind, zero fields, tag 0 or tag 1.
+    Anything else is the explicit reject.  On a CBOR-decoded ledger
+    context the tag is non-negative, so [tag < 2] is exactly those two.
+    Non-finite bounds and any unexpected tag/arity reject (fail closed).
+    [on_success] replaces halt (W9 residual claim sequencing). *)
 let validity_lower_core sp ~(ti_fields : string) ~(deadline : int)
     ~(reject : string) ?(on_success : Cps_ast.term option = None)
     ~(continuation_prefix : string) () : Cps_ast.term =
@@ -155,6 +158,11 @@ let validity_lower_core sp ~(ti_fields : string) ~(deadline : int)
   let k_cl_d = continuation "cl_d" in
   let k_cl_uc = continuation "cl_uc" in
   let k_cl_tag = continuation "cl_tag" in
+  let k_cl_kind = continuation "cl_kind" in
+  let k_cl_is_constr = continuation "cl_is_constr" in
+  let k_cl_fields = continuation "cl_fields" in
+  let k_cl_empty = continuation "cl_empty" in
+  let k_cl_range = continuation "cl_range" in
   let k_closed = continuation "closed" in
   let k_eff = continuation "eff" in
   let k_open_add = continuation "open_add" in
@@ -183,10 +191,52 @@ let validity_lower_core sp ~(ti_fields : string) ~(deadline : int)
   in
   let closed_body =
     (* Plutus Bool encoding: False = Constr 0, True = Constr 1 — tag 1 is
-       the CLOSED bound. *)
+       the CLOSED bound. The range check has already admitted only tag 0
+       or 1, so the false branch is open (effective [t + 1]). *)
     Cps_builder.letcont sp k_closed [ "closed" ] eff_body
       (Cps_builder.prim sp Cps_ast.PEq
          [ Cps_builder.var sp "cl_tag"; Cps_builder.int sp 1 ] k_closed)
+  in
+  let ranged_body =
+    Cps_builder.letcont sp k_cl_range [ "cl_in_range" ]
+      (Cps_builder.if_ sp (Cps_builder.var sp "cl_in_range") closed_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp Cps_ast.PLt
+         [ Cps_builder.var sp "cl_tag"; Cps_builder.int sp 2 ]
+         k_cl_range)
+  in
+  (* fst and snd of the single unConstrData pair, then zero fields. *)
+  let closure_decode =
+    Cps_builder.letcont sp k_cl_uc [ "cl_pair" ]
+      (Cps_builder.letcont sp k_cl_fields [ "cl_fields" ]
+         (Cps_builder.letcont sp k_cl_empty [ "cl_empty" ]
+            (Cps_builder.if_ sp (Cps_builder.var sp "cl_empty")
+               (Cps_builder.letcont sp k_cl_tag [ "cl_tag" ] ranged_body
+                  (Cps_builder.prim sp Cps_ast.PFstPair
+                     [ Cps_builder.var sp "cl_pair" ] k_cl_tag))
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp Cps_ast.PNullList
+               [ Cps_builder.var sp "cl_fields" ] k_cl_empty))
+         (Cps_builder.prim sp Cps_ast.PSndPair
+            [ Cps_builder.var sp "cl_pair" ] k_cl_fields))
+      (Cps_builder.prim sp Cps_ast.PUnConstrData
+         [ Cps_builder.var sp "cl_d" ] k_cl_uc)
+  in
+  (* Constructor kind before unConstrData. *)
+  let closure_kind_check =
+    Cps_builder.letcont sp k_cl_kind [ "cl_kind" ]
+      (Cps_builder.letcont sp k_cl_is_constr [ "cl_is_constr" ]
+         (Cps_builder.if_ sp (Cps_builder.var sp "cl_is_constr")
+            closure_decode (Cps_builder.error sp reject))
+         (Cps_builder.prim sp Cps_ast.PEq
+            [ Cps_builder.var sp "cl_kind"; Cps_builder.int sp 0 ]
+            k_cl_is_constr))
+      (Cps_builder.prim sp Cps_ast.PChooseData
+         [ Cps_builder.var sp "cl_d";
+           Cps_builder.int sp 0; Cps_builder.int sp 1;
+           Cps_builder.int sp 2; Cps_builder.int sp 3;
+           Cps_builder.int sp 4; Cps_builder.int sp 5 ]
+         k_cl_kind)
   in
   let nested items leaf =
     List.fold_right
@@ -216,16 +266,8 @@ let validity_lower_core sp ~(ti_fields : string) ~(deadline : int)
         ( k_cl_d,
           [ "cl_d" ],
           Cps_builder.prim sp Cps_ast.PHeadList
-            [ Cps_builder.var sp "cl_tail" ] k_cl_d );
-        ( k_cl_uc,
-          [ "cl_pair" ],
-          Cps_builder.prim sp Cps_ast.PUnConstrData
-            [ Cps_builder.var sp "cl_d" ] k_cl_uc );
-        ( k_cl_tag,
-          [ "cl_tag" ],
-          Cps_builder.prim sp Cps_ast.PFstPair
-            [ Cps_builder.var sp "cl_pair" ] k_cl_tag ) ]
-      closed_body
+            [ Cps_builder.var sp "cl_tail" ] k_cl_d ) ]
+      closure_kind_check
   in
   let ext_check =
     Cps_builder.letcont sp k_ext_fin [ "ext_fin" ]
