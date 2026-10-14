@@ -593,6 +593,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Membership's element contract follows the list's declaration.
+; A declared list Bytes and a raw Data list accept any byte width.
+; Signatories and a declared list PubKeyHash require 28 bytes.
+(test
+ (name test_karda_membership_elem)
+ (modules test_karda_membership_elem)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Library calls resolve in the library's scope. A program helper whose
 ; name is a primitive does not capture those calls. The program's own
 ; call still may.

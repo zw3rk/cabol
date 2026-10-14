@@ -173,7 +173,7 @@ let tx_view ~(lib : Locked_lib.library) ~(code : string) ~(span : S.span)
                         (KRD-06)" spelling listing)
   | Some v -> (
       match Locked_prim.view_prim_of_name v.Locked_lib.vprim with
-      | Some Locked_prim.V_signatories -> (LTxSignatories, TBytesList)
+      | Some Locked_prim.V_signatories -> (LTxSignatories, TBytesList BEHash28)
       | Some Locked_prim.V_validity_from -> (LValidityFrom, TPosix)
       | Some Locked_prim.V_validity_to -> (LValidityTo, TPosix)
       | Some Locked_prim.V_mint_asset ->

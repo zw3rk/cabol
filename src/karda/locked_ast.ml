@@ -227,6 +227,17 @@ type program = {
     it as [Shape_int]. *)
 type shape_kind = Shape_bytes | Shape_int | Shape_bytes28
 
+(** What a membership walk owes each element.
+
+    [BEHash28] is the signatories view, or a list declared to contain
+    [PubKeyHash]. Every element must be bytes of length
+    [Locked_prim.pub_key_hash_bytes]; a miss is the script error, and the
+    walk does not stop at the first match. [BEPlain] is [Bytes],
+    [ScriptHash], string, or a raw Data list used as bytes. Any width
+    matches, and a non-bytes element is the previous [unBData] fault:
+    that path does not promise a total kind decode. *)
+type byte_elem = BEHash28 | BEPlain
+
 (** M4 nominal values: a checked Constr cell of a declared type — either an
     imported datum-module constructor or a PlutusV3 library nominal with
     explicit fields. Arity-only types (TxInfo) and opaque types (ScriptInfo)
@@ -257,7 +268,7 @@ and ty =
   | TInt
   | TPosix
   | TBytes
-  | TBytesList                (* tx`signatories / a datum's byte-list field *)
+  | TBytesList of byte_elem   (* signatories, or a datum byte-list field *)
   | TDataList                 (* M4: a Constr field list (constrFields) *)
   | TUnknown                  (* helper parameters: opaque, cannot refuse *)
   | TStatic                   (* M2: a static value (lambda/projection/type) *)
@@ -268,7 +279,7 @@ let ty_name = function
   | TTx -> "TxInfo" | TBool -> "Boolean"
   | TScriptInfo -> "the unnarrowed script info"
   | TBoolVec -> "a Boolean vector" | TInt -> "Integer" | TPosix -> "PosixTime"
-  | TBytes -> "bytes" | TBytesList -> "a byte list" | TDataList -> "a data list"
+  | TBytes -> "bytes" | TBytesList _ -> "a byte list" | TDataList -> "a data list"
   | TUnknown -> "an unchecked value" | TStatic -> "a static value"
 
 (** Integer-width comparison operators (ordering on PosixTime/integer
@@ -303,8 +314,8 @@ type lexpr =
                               names minted under the own policy id (R4MV) *)
   | LMintCount             (* tx[`mint;`count] — the distinct (policy, token)
                               assets of the whole mint map (R4MV) *)
-  | LIn of lexpr * lexpr                (* scalar membership *)
-  | LInVec of lexpr * lexpr             (* list-left membership: a vector *)
+  | LIn of lexpr * lexpr * byte_elem  (* scalar membership; the element contract *)
+  | LInVec of lexpr * lexpr * byte_elem (* list-left membership: a vector *)
   | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
   | LEqBytes of lexpr * lexpr
   | LNeBytes of lexpr * lexpr
@@ -351,8 +362,9 @@ let ty_of_ftype (ftype : FD.plutus_type) : ty =
   | FD.T_int -> TInt
   | FD.T_bytes | FD.T_string | FD.T_pub_key_hash | FD.T_script_hash -> TBytes
   | FD.T_posix_time -> TPosix
-  | FD.T_list FD.T_bytes | FD.T_list FD.T_pub_key_hash
-  | FD.T_list FD.T_script_hash | FD.T_list FD.T_string -> TBytesList
+  | FD.T_list FD.T_pub_key_hash -> TBytesList BEHash28
+  | FD.T_list FD.T_bytes | FD.T_list FD.T_script_hash | FD.T_list FD.T_string ->
+      TBytesList BEPlain
   | FD.T_bool | FD.T_data | FD.T_unrecorded | FD.T_value
   | FD.T_list _ | FD.T_map _ | FD.T_pair _ | FD.T_option _ -> TUnknown
 
@@ -429,15 +441,16 @@ let known_mismatch (l : ty) (r : ty) : bool =
     | TTx, _ | _, TTx -> true
     | TScriptInfo, _ | _, TScriptInfo -> true
     | TStatic, _ | _, TStatic -> true
-    | TBool, (TInt | TPosix | TBytes | TBytesList | TBoolVec)
-    | (TInt | TPosix | TBytes | TBytesList | TBoolVec), TBool -> true
-    | (TBytes | TBytesList), (TInt | TPosix)
-    | (TInt | TPosix), (TBytes | TBytesList) -> true
-    | TBytesList, TBytes | TBytes, TBytesList -> true
-    | TBoolVec, (TInt | TPosix | TBytes | TBytesList)
-    | (TInt | TPosix | TBytes | TBytesList), TBoolVec -> true
-    | TDataList, (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList)
-    | (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList), TDataList -> true
+    | TBool, (TInt | TPosix | TBytes | TBytesList _ | TBoolVec)
+    | (TInt | TPosix | TBytes | TBytesList _ | TBoolVec), TBool -> true
+    | (TBytes | TBytesList _), (TInt | TPosix)
+    | (TInt | TPosix), (TBytes | TBytesList _) -> true
+    | TBytesList _, TBytes | TBytes, TBytesList _ -> true
+    | TBoolVec, (TInt | TPosix | TBytes | TBytesList _)
+    | (TInt | TPosix | TBytes | TBytesList _), TBoolVec -> true
+    | TDataList, (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList _)
+    | (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList _), TDataList ->
+        true
     | TNominal _, TNominal _ -> false
     | TNominal _, _ | _, TNominal _ -> true
     | _ -> false
@@ -545,7 +558,7 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories
   | LValidityFrom | LValidityTo | LMintCount ->
       false
-  | LIn (a, b) | LInVec (a, b) | LCmpInt (_, a, b) | LEqBytes (a, b)
+  | LIn (a, b, _) | LInVec (a, b, _) | LCmpInt (_, a, b) | LEqBytes (a, b)
   | LNeBytes (a, b) | LEqBool (a, b) | LNeBool (a, b) | LAnd (a, b)
   | LOr (a, b) | LAdd (a, b) ->
       expr_mentions_mint a || expr_mentions_mint b

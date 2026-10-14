@@ -221,20 +221,25 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
   in
   C.TLetCont (k_eff, [ endpoint ], finite endpoint, interval_walk)
 
-(** One complete pass over a signatory list, validating EVERY element and
-    oring the needle match into the accumulator.  The recursion always
-    continues to the tail (no early exit), so the accumulator is only used
-    after the whole list has been validated — a malformed later signer
-    fails the walk even when an earlier element matched (KRD-10: the
-    complete no-cap walk; authority: "every element is validated before
-    the membership result is used"). Each element must be a 28-byte key
-    hash ([chooseData] bytes, then the length). The comparison stays
+(** One complete pass over a byte list, validating every element and
+    oring the needle match into the accumulator. The recursion always
+    continues to the tail (no early exit), so the accumulator is only
+    used after the whole list has been validated — a malformed later
+    element fails the walk even when an earlier element matched (KRD-10).
+    There is no length cap.
+
+    [BEHash28] (the signatories view, or a list declared [PubKeyHash])
+    promises a total decode: [chooseData] must say bytes, then the
+    length must be 28, and a miss is the script error. [BEPlain]
+    ([Bytes], [ScriptHash], string, or a raw Data list) keeps the
+    previous walk: any byte width, and [unBData] on a non-bytes element.
+    That path does not promise a total kind decode. The comparison stays
     [equalsData] on the Data cells. Shape: value_view.ml's fold_list fix
     chain — the null check lives INSIDE the walker body (the outermost
     lambda parameter is consumed by `fix`, so the walker applies with
     [list; accumulator]). *)
-let signatory_match_term ~(needle : C.term) ~(k_out : C.cont) ~(lst : C.var)
-    : C.term =
+let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
+    ~(k_out : C.cont) ~(lst : C.var) : C.term =
   let self = H.fresh_var "lk_in_self" in
   let walker = H.fresh_var "lk_in_walker" in
   let walk_lst = H.fresh_var "lk_in_lst" in
@@ -249,25 +254,33 @@ let signatory_match_term ~(needle : C.term) ~(k_out : C.cont) ~(lst : C.var)
   let k_match = H.fresh_cont "lk_in_k_match" in
   let tail = H.fresh_var "lk_in_tail" in
   let yes = H.fresh_var "lk_in_yes" in
-  let signer_msg =
-    "karda locked surface: a signatory is not a 28-byte key hash"
+  let hash_msg =
+    "karda locked surface: a PubKeyHash element is not 28 bytes"
   in
   let body =
-    let compare =
-      H.bind_primop C.PUnBData [ C.TVar head ] raw
-        (H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
-           (H.bind_primop
-              C.PEq
-              [ C.TVar len; C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
-              len_ok
-              (C.TIf
-                 ( C.TVar len_ok,
-                   C.TPrimApp (C.PEqualsData, [ needle; C.TVar head ], k_match),
-                   C.TError signer_msg ))))
+    let equals =
+      C.TPrimApp (C.PEqualsData, [ needle; C.TVar head ], k_match)
+    in
+    let validate =
+      match elem with
+      | BEHash28 ->
+          let compare =
+            H.bind_primop C.PUnBData [ C.TVar head ] raw
+              (H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
+                 (H.bind_primop
+                    C.PEq
+                    [ C.TVar len;
+                      C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
+                    len_ok
+                    (C.TIf (C.TVar len_ok, equals, C.TError hash_msg))))
+          in
+          expect_data_kind ~cell:head ~want:4 ~reject:hash_msg compare
+      | BEPlain ->
+          let _validated = H.fresh_var "lk_in_bytes" in
+          H.bind_primop C.PUnBData [ C.TVar head ] _validated equals
     in
     let inspect =
-      H.bind_primop C.PHeadList [ C.TVar walk_lst ] head
-        (expect_data_kind ~cell:head ~want:4 ~reject:signer_msg compare)
+      H.bind_primop C.PHeadList [ C.TVar walk_lst ] head validate
     in
     let on_match =
       C.TIf (C.TVar matched,
@@ -297,12 +310,12 @@ let signatory_match_term ~(needle : C.term) ~(k_out : C.cont) ~(lst : C.var)
     C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VBool false) ]))
 
 (** Scalar membership: the complete validated walk's result continues. *)
-let scalar_membership ~(needle : C.term) ~(lst : C.var)
+let scalar_membership ~(elem : byte_elem) ~(needle : C.term) ~(lst : C.var)
     ~(k_found : C.var -> C.term) : C.term =
   let k_out = H.fresh_cont "lk_in_k_out" in
   let found = H.fresh_var "lk_in_found" in
   C.TLetCont (k_out, [ found ], k_found found,
-    signatory_match_term ~needle ~k_out ~lst)
+    signatory_match_term ~elem ~needle ~k_out ~lst)
 
 (** The complete signatories extraction: TxInfo.signatories (field 8).
     [chooseData] must say the field is a list before [unListData]. *)
@@ -322,8 +335,9 @@ let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
     walk).  [sum] folds +/ (an integer count; empty vector counts 0);
     otherwise &/ (all-hold; the empty vector vacuously holds, matching the
     corpus's recorded list.all reading). *)
-let vector_membership_fold ~(sum : bool) ~(needle_list : C.var)
-    ~(signatories : C.var) ~(k_out : C.var -> C.term) : C.term =
+let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
+    ~(needle_list : C.var) ~(signatories : C.var) ~(k_out : C.var -> C.term)
+    : C.term =
   let k_result = H.fresh_cont "lk_vec_k_out" in
   let result = H.fresh_var "lk_vec_result" in
   let o_self = H.fresh_var "lk_vec_self" in
@@ -345,7 +359,7 @@ let vector_membership_fold ~(sum : bool) ~(needle_list : C.var)
   let body =
     let inspect =
       H.bind_primop C.PHeadList [ C.TVar o_lst ] o_head
-        (scalar_membership ~needle:(C.TVar o_head) ~lst:signatories
+        (scalar_membership ~elem ~needle:(C.TVar o_head) ~lst:signatories
            ~k_found:(fun b -> C.TContApp (k_flag, [ C.TVar b ])))
     in
     let update =
@@ -668,18 +682,18 @@ let rec emit_expr ~(path : string) ~(env : lenv)
                (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
                   (C.TVar mint_pairs))),
           k cnt)
-  | LIn (needle, list_side) ->
+  | LIn (needle, list_side, elem) ->
       emit_as_data ~path ~env ~txinfo ~own_policy needle
         ~k:(fun nd ->
           emit_as_list ~path ~env ~txinfo ~own_policy list_side
             ~k:(fun lst ->
-              scalar_membership ~needle:(C.TVar nd) ~lst
+              scalar_membership ~elem ~needle:(C.TVar nd) ~lst
                 ~k_found:(fun found -> k found)))
-  | LInVec (needles, list_side) ->
+  | LInVec (needles, list_side, elem) ->
       (* A bare membership vector is not a reduction: it keeps the count
          fold.  [&/] and [+/] pass their own [sum] from [emit_reduce]. *)
       emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum:true
-        needles list_side ~k
+        ~elem needles list_side ~k
   | LSumVec operand ->
       emit_reduce ~path ~env ~txinfo ~own_policy ~sum:true operand ~k
   | LAllVec operand ->
@@ -947,12 +961,13 @@ and emit_as_list ~(path : string) ~(env : lenv)
     a CEK error on every context while check reports ok). *)
 and emit_membership_vector ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
-    (needles : lexpr) (list_side : lexpr) ~(k : C.var -> C.term) : C.term =
+    ~(elem : byte_elem) (needles : lexpr) (list_side : lexpr)
+    ~(k : C.var -> C.term) : C.term =
   emit_as_list ~path ~env ~txinfo ~own_policy needles
     ~k:(fun nd ->
       emit_as_list ~path ~env ~txinfo ~own_policy list_side
         ~k:(fun lst ->
-          vector_membership_fold ~sum ~needle_list:nd
+          vector_membership_fold ~sum ~elem ~needle_list:nd
             ~signatories:lst ~k_out:k))
 
 (** The reduce lowering: over a membership vector it is the fused count /
@@ -964,8 +979,8 @@ and emit_reduce ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(sum : bool)
     (operand : lexpr) ~(k : C.var -> C.term) : C.term =
   match operand with
-  | LInVec (needles, list_side) ->
-      emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum
+  | LInVec (needles, list_side, elem) ->
+      emit_membership_vector ~path ~env ~txinfo ~own_policy ~sum ~elem
         needles list_side ~k
   | (LName _ | LNominalField _) ->
       emit_as_list ~path ~env ~txinfo ~own_policy operand
