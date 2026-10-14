@@ -49,6 +49,7 @@ use storage::arena::Sp;
 use storage::db::InMemoryDB;
 use storage::storage::{Array, HashMap};
 use transient_crypto::curve::Fr;
+use transient_crypto::fab::AlignedValueExt;
 use transient_crypto::proofs::{PARAMS_VERIFIER, ProofPreimage, VerifierKey, WrappedIr, Zkir};
 use transient_crypto::repr::FieldRepr;
 
@@ -589,6 +590,11 @@ fn check_ledger_layout_binding(
             "the request ledger layout is not the enrolled map layout",
         )
     };
+    // Replay assumes one exact map at cell 0: a multi-cell enrollment can
+    // never bind, even when the request repeats its rows exactly.
+    if enrollment.ledger_cells.len() != 1 || enrollment.ledger_cells[0].cell != 0 {
+        return Err(mismatch());
+    }
     if request.ledger_layout.len() != enrollment.ledger_cells.len() {
         return Err(mismatch());
     }
@@ -619,9 +625,18 @@ fn canonical_ledger_layout_sha256(cells: &[LedgerCellRow]) -> String {
     sha256_hex(repr.as_bytes())
 }
 
-/// Authoritative ledger order from the enrolled ABI bytes: ALL-AND-ONLY
-/// ledger cells in ABI `declarationAbi.storage[]` order, each with its
-/// `compactName` and `compactType`. Caller layouts never substitute.
+/// The single ledger shape this adapter replays: one exact
+/// `Map<Bytes<32>, Uint<64>>` at cell 0. Verify-mode replay hardcodes a
+/// one-field contract state addressed through the cell-0 limb, so any other
+/// ledger shape — including a second cell — must refuse rather than replay
+/// against the wrong state.
+const MAP_LEDGER_COMPACT_TYPE: &str = "Map<Bytes<32>, Uint<64>>";
+
+/// Authoritative ledger order from the enrolled ABI bytes: ALL-AND-ONLY the
+/// `storage == "ledger"` rows of ABI `declarationAbi.storage[]`, in ABI
+/// order, each with its `compactName` and `compactType`. Linkage arguments
+/// (`account_key`, `new_balance`), working cells and witnesses are never
+/// ledger cells and are excluded here; caller layouts never substitute.
 fn abi_storage_order(abi_bytes: &[u8]) -> Result<Vec<(String, String)>, AppError> {
     let bundle = || {
         map_error(
@@ -641,9 +656,16 @@ fn abi_storage_order(abi_bytes: &[u8]) -> Result<Vec<(String, String)>, AppError
     if storage.is_empty() {
         return Err(bundle());
     }
-    let mut out = Vec::with_capacity(storage.len());
+    let mut out = Vec::new();
     for entry in storage {
         let obj = entry.as_object().ok_or_else(bundle)?;
+        let class = obj
+            .get("storage")
+            .and_then(Value::as_str)
+            .ok_or_else(bundle)?;
+        if class != "ledger" {
+            continue;
+        }
         let compact = obj
             .get("compactName")
             .and_then(Value::as_str)
@@ -657,7 +679,37 @@ fn abi_storage_order(abi_bytes: &[u8]) -> Result<Vec<(String, String)>, AppError
         }
         out.push((compact.to_string(), compact_type.to_string()));
     }
+    if out.is_empty() {
+        return Err(bundle());
+    }
     Ok(out)
+}
+
+/// Enforce the single supported ledger shape on the bundle-derived order:
+/// exactly one ledger row, the exact C1 map type, at cell/index 0. A
+/// multi-cell bundle or a non-map ledger cell refuses here even when every
+/// name matches, because replay assumes this shape.
+fn check_supported_ledger_shape(
+    abi_order: &[(String, String)],
+    exec_rows: &[(u64, String, String)],
+    enrollment: &MapEnrollment,
+) -> Result<(), AppError> {
+    let mismatch = || {
+        map_error(
+            "map-ledger-layout-mismatch",
+            "the enrolled bundle layout is not the supported single-map layout",
+        )
+    };
+    if abi_order.len() != 1 || exec_rows.len() != 1 || enrollment.ledger_cells.len() != 1 {
+        return Err(mismatch());
+    }
+    if abi_order[0].1 != MAP_LEDGER_COMPACT_TYPE {
+        return Err(mismatch());
+    }
+    if exec_rows[0].0 != 0 || enrollment.ledger_cells[0].cell != 0 {
+        return Err(mismatch());
+    }
+    Ok(())
 }
 
 /// Exec cell rows from the enrolled exec bytes: `cells[]` with exact
@@ -743,6 +795,9 @@ fn verify_enrolled_source_identity(
     )?;
     let abi_order = abi_storage_order(&abi)?;
     let exec_rows = exec_cell_rows(&exec)?;
+    // The replay assumes one exact map at cell 0: enforce that supported
+    // shape before the name/descriptor equality below.
+    check_supported_ledger_shape(&abi_order, &exec_rows, enrollment)?;
     let mismatch = || {
         map_error(
             "map-ledger-layout-mismatch",
@@ -838,57 +893,45 @@ fn exec_verify_replay(
     }
 }
 
-/// Full public replay for the requested circuit: compare the request program
-/// against the exact code-owned rows, then execute it in verify mode against
-/// the request-carried public initial state. Inserts thread state into the
-/// read; the read must accept with the claimed value. Returns the measured
-/// gas bound for the run summary.
-fn replay_verified_request(request: &ValidatedMapRequest) -> Result<RunningCost, AppError> {
-    let unsupported = || {
-        map_error(
-            "map-request-boundary-unsupported",
-            "the requested map circuit has no enrolled replay row",
-        )
-    };
+/// Full public replay for the requested circuit from the SAME validated typed
+/// programs the transcript binding already checked: execute them in verify
+/// mode against the request-carried public initial state. Inserts thread
+/// state into the read; the read must accept with the claimed value. The
+/// returned gas always covers the FULL circuit program — the 4-op read, or
+/// the whole 9-op insert+read — never just the trailing read segment.
+fn replay_validated_programs(
+    request: &ValidatedMapRequest,
+    programs: &TypedMapPrograms,
+) -> Result<RunningCost, AppError> {
     let state = build_initial_ledger(&request.initial_state)?;
-    if request.circuit == MAP_CIRCUIT_READ {
-        let expected = expected_read_program(&request.account_key, request.claimed_value)?;
-        let actual = request_program_from_ops(&request.transcript_ops)?;
-        check_program_matches_expected(&actual, &expected)?;
-        exec_verify_replay(&state, &actual)
-    } else if request.circuit == MAP_CIRCUIT_INSERT_AND_READ {
-        let written = request.new_balance.ok_or_else(unsupported)?;
-        if request.transcript_ops.len() != 9 {
-            return Err(unsupported());
-        }
-        let expected_insert = expected_insert_program(&request.account_key, written)?;
-        let expected_read = expected_read_program(&request.account_key, request.claimed_value)?;
-        let actual_insert = request_program_from_ops(&request.transcript_ops[..5])?;
-        let actual_read = request_program_from_ops(&request.transcript_ops[5..])?;
-        check_program_matches_expected(&actual_insert, &expected_insert)?;
-        check_program_matches_expected(&actual_read, &expected_read)?;
-        let inserted = vec![VmValue::new(ValueStrength::Strong, state)];
-        let next = match run_program(&inserted, &actual_insert, None, &INITIAL_COST_MODEL) {
-            Ok(results) => results
-                .stack
-                .last()
-                .map(|cell| cell.value.clone())
-                .ok_or_else(|| {
-                    map_error(
+    match programs {
+        TypedMapPrograms::Read { actual } => exec_verify_replay(&state, actual),
+        TypedMapPrograms::InsertAndRead { insert, read } => {
+            let inserted = vec![VmValue::new(ValueStrength::Strong, state.clone())];
+            let next = match run_program(&inserted, insert, None, &INITIAL_COST_MODEL) {
+                Ok(results) => results
+                    .stack
+                    .last()
+                    .map(|cell| cell.value.clone())
+                    .ok_or_else(|| {
+                        map_error(
+                            "map-replay-failed",
+                            "the insert replay left no threaded state",
+                        )
+                    })?,
+                Err(_) => {
+                    return Err(map_error(
                         "map-replay-failed",
-                        "the insert replay left no threaded state",
-                    )
-                })?,
-            Err(_) => {
-                return Err(map_error(
-                    "map-replay-failed",
-                    "the insert replay refused",
-                ));
-            }
-        };
-        exec_verify_replay(&next, &actual_read)
-    } else {
-        Err(unsupported())
+                        "the insert replay refused",
+                    ));
+                }
+            };
+            // The threaded read must accept against the post-insert state;
+            // its gas is a segment check only. The reported bound below
+            // measures the full nine-op program from the initial state.
+            exec_verify_replay(&next, read)?;
+            exec_verify_replay(&state, &programs.full())
+        }
     }
 }
 
@@ -971,60 +1014,119 @@ fn accept_v2_preimage(
     }
 }
 
-/// Encode a `u64` claim exactly as the VM encodes an 8-byte magnitude: one
-/// little-endian field (`transcript_repr.ml` `chunk_sizes 8 = [8]`).
-fn fr_of_u64_claim(value: u64) -> Result<Fr, AppError> {
-    Fr::from_le_bytes(&value.to_le_bytes()[..]).ok_or(map_error(
-        "map-claim-encoding-failed",
-        "the claimed value does not encode as a circuit field",
-    ))
+/// Encode one typed program exactly as the pinned upstream bridge builds the
+/// SDK preimage (`onchain-runtime-wasm/src/primitives.rs`, function
+/// `proof_data_into_serialized_preimage`): public transcript inputs are the
+/// concatenation of `Op::<ResultModeVerify, _>::field_repr` over the ACTUAL
+/// operations in order, and public transcript outputs are the concatenation
+/// of each `Popeq` result's `value_only_field_repr` in order. Count, order
+/// and every vector element bind; membership of isolated key/value fields in
+/// the preimage vectors is never sufficient.
+fn transcript_vectors(program: &[MapOperation]) -> (Vec<Fr>, Vec<Fr>) {
+    let mut inputs = Vec::new();
+    for op in program {
+        op.field_repr(&mut inputs);
+    }
+    let mut outputs = Vec::new();
+    for op in program {
+        if let MapOperation::Popeq { result, .. } = op {
+            result.value_only_field_repr(&mut outputs);
+        }
+    }
+    (inputs, outputs)
 }
 
-/// Encode a Bytes32 map key exactly as the VM splits a 32-byte magnitude
-/// (`[1, 31]` chunks): the first field carries the last byte, the second the
-/// leading 31 bytes little-endian — the pinned inverse of
-/// `bytes_from_field_repr` that v1 `encode_secret` documents.
-fn key_fields(key: &[u8; MAP_KEY_WIDTH_BYTES]) -> Result<(Fr, Fr), AppError> {
-    let encoding = || {
+/// The request's typed program(s), validated exactly against the code-owned
+/// C1 rows. ONE value threads through transcript binding AND verify-mode
+/// replay, so the requested program can never differ from the proven and
+/// replayed one: the same `Vec<MapOperation>` enters all three stages.
+enum TypedMapPrograms {
+    Read {
+        actual: Vec<MapOperation>,
+    },
+    InsertAndRead {
+        insert: Vec<MapOperation>,
+        read: Vec<MapOperation>,
+    },
+}
+
+impl TypedMapPrograms {
+    /// The full proven program in execution order: the 4-op read, or the 5-op
+    /// insert followed by the 4-op read.
+    fn full(&self) -> Vec<MapOperation> {
+        match self {
+            TypedMapPrograms::Read { actual } => actual.clone(),
+            TypedMapPrograms::InsertAndRead { insert, read } => {
+                insert.iter().chain(read.iter()).cloned().collect()
+            }
+        }
+    }
+}
+
+/// Build the request's typed program(s) from its ops and `callArguments` and
+/// compare each segment exactly against the code-owned C1 rows (the same
+/// `field_vec` equality the row tests pin). A reordered/duplicated limb,
+/// wrong cell, altered push payload/flag or rewritten popeq result refuses
+/// here with `map-program-mismatch`, before any proof call.
+fn validated_typed_programs(
+    request: &ValidatedMapRequest,
+) -> Result<TypedMapPrograms, AppError> {
+    let unsupported = || {
         map_error(
-            "map-key-encoding-failed",
-            "the account key does not encode as circuit fields",
+            "map-request-boundary-unsupported",
+            "the requested map circuit has no enrolled typed row",
         )
     };
-    let low = Fr::from_le_bytes(&key[MAP_KEY_WIDTH_BYTES - 1..]).ok_or_else(encoding)?;
-    let high = Fr::from_le_bytes(&key[..MAP_KEY_WIDTH_BYTES - 1]).ok_or_else(encoding)?;
-    Ok((low, high))
+    if request.circuit == MAP_CIRCUIT_READ {
+        let expected = expected_read_program(&request.account_key, request.claimed_value)?;
+        let actual = request_program_from_ops(&request.transcript_ops)?;
+        check_program_matches_expected(&actual, &expected)?;
+        Ok(TypedMapPrograms::Read { actual })
+    } else if request.circuit == MAP_CIRCUIT_INSERT_AND_READ {
+        let written = request.new_balance.ok_or_else(unsupported)?;
+        if request.transcript_ops.len() != 9 {
+            return Err(unsupported());
+        }
+        let expected_insert = expected_insert_program(&request.account_key, written)?;
+        let expected_read = expected_read_program(&request.account_key, request.claimed_value)?;
+        let actual_insert = request_program_from_ops(&request.transcript_ops[..5])?;
+        let actual_read = request_program_from_ops(&request.transcript_ops[5..])?;
+        check_program_matches_expected(&actual_insert, &expected_insert)?;
+        check_program_matches_expected(&actual_read, &expected_read)?;
+        Ok(TypedMapPrograms::InsertAndRead {
+            insert: actual_insert,
+            read: actual_read,
+        })
+    } else {
+        Err(unsupported())
+    }
 }
 
-/// Validate the requested key/claim against the ACTUAL preimage: the claimed
-/// read value must occur in the preimage's public transcript outputs and both
-/// key fields in its public transcript inputs. A lying request refuses here,
-/// before any proving; this never rebuilds transcripts from assumptions.
+/// Bind the request to the ACTUAL preimage through the exact upstream
+/// encoders: the full validated program's input/output vectors must EQUAL the
+/// preimage's public transcript vectors element for element. A reordered,
+/// duplicated, truncated or extended preimage vector refuses even when every
+/// requested key/value field is still present somewhere in it; a requested
+/// program that differs from the proven one refuses even when its key/value
+/// memberships are unchanged. Fails closed before any proving and never
+/// rebuilds transcripts from assumptions. The SDK opening, binding input and
+/// communications commitment in the preimage are preserved untouched.
 fn check_claim_binding(
-    request: &ValidatedMapRequest,
+    programs: &TypedMapPrograms,
     ppi: &ProofPreimage,
 ) -> Result<(), AppError> {
-    let claimed = fr_of_u64_claim(request.claimed_value)?;
-    if !ppi
-        .public_transcript_outputs
-        .iter()
-        .any(|field| *field == claimed)
-    {
+    let full = programs.full();
+    let (inputs, outputs) = transcript_vectors(&full);
+    if ppi.public_transcript_inputs != inputs {
         return Err(map_error(
-            "map-claim-mismatch",
-            "the requested claim is not the preimage's public output",
+            "map-program-mismatch",
+            "the preimage transcript inputs are not the requested program's exact inputs",
         ));
     }
-    let (low, high) = key_fields(&request.account_key)?;
-    if !ppi.public_transcript_inputs.iter().any(|field| *field == low)
-        || !ppi
-            .public_transcript_inputs
-            .iter()
-            .any(|field| *field == high)
-    {
+    if ppi.public_transcript_outputs != outputs {
         return Err(map_error(
-            "map-key-mismatch",
-            "the requested account key is not the preimage's public input",
+            "map-claim-mismatch",
+            "the preimage transcript outputs are not the requested claim's exact outputs",
         ));
     }
     Ok(())
@@ -1306,8 +1408,8 @@ fn check_map_return_boundary(index: &Value, enrollment: &MapEnrollment) -> Resul
 /// artifacts are enrolled; never emits a proof claim on a refused path. Past
 /// enrollment every stage is a genuine upstream call: enrolled digest checks,
 /// tagged decode, `check`, exact-row comparison plus verify-mode replay,
-/// `Zkir::prove` (self-verifying, returning the authoritative pis) and
-/// explicit client-side `verify` of those pis.
+/// `Zkir::prove` (returning the authoritative pis) and explicit client-side
+/// `verify` of those pis, which is the authoritative proof check.
 pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), AppError> {
     let request: ValidatedMapRequest = read_validated_map_request(&args.request)?;
     validate_map_output_destinations(&args.proof_output, &args.verification_output)?;
@@ -1371,9 +1473,10 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
             "the proof preimage does not satisfy the enrolled circuit",
         )
     })?)?;
-    check_claim_binding(&request, &ppi)?;
+    let programs = validated_typed_programs(&request)?;
+    check_claim_binding(&programs, &ppi)?;
     check_ledger_layout_binding(&request, enrollment)?;
-    let replay_gas = replay_verified_request(&request)?;
+    let replay_gas = replay_validated_programs(&request, &programs)?;
 
     let mut params =
         MidnightDataProvider::new(FetchMode::Synchronous, OutputMode::Log, Vec::new()).map_err(
@@ -1409,15 +1512,15 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
         .map_err(|_| {
             map_error(
                 "map-proof-failed",
-                "Midnight proof generation or self-verification failed",
+                "Midnight proof generation failed",
             )
         })?;
     require_no_skips(&prove_skips)?;
 
     // Explicit client-side verification of the AUTHORITATIVE pis returned by
-    // `Zkir::prove` (which already self-verified them against matching-k
-    // params internally, per `transient-crypto/src/proofs.rs`) with the
-    // enrolled verifier key and the static verifier set (good to k=14).
+    // `Zkir::prove` with the enrolled verifier key and the static verifier
+    // set (good to k=14). `Zkir::prove` does NOT self-verify; this explicit
+    // verification is the authoritative proof check.
     // No reconstructed statement ever verifies here.
     let verifier_key =
         serialize::tagged_deserialize::<VerifierKey>(&mut &artifacts.verifier_key[..]).map_err(
@@ -1568,19 +1671,34 @@ mod tests {
         Fr::from_le_bytes(&[byte]).expect("single bytes always encode")
     }
 
-    fn synthetic_ppi() -> ProofPreimage {
-        let (key_low, key_high) = key_fields(&[0xabu8; MAP_KEY_WIDTH_BYTES])
-            .expect("test key encodes");
-        let claimed = fr_of_u64_claim(10).expect("test claim encodes");
+    /// The exact upstream vectors for the honest C1 present read (ab key,
+    /// claim 10), built with the same encoders the adapter checks: the
+    /// pinned `field_repr` bridge, never the deleted handmade key helpers.
+    fn honest_vectors() -> (Vec<Fr>, Vec<Fr>) {
+        let program =
+            expected_read_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 10).expect("row builds");
+        transcript_vectors(&program)
+    }
+
+    fn ppi_with(inputs: Vec<Fr>, outputs: Vec<Fr>) -> ProofPreimage {
         ProofPreimage {
-            inputs: vec![key_low, key_high],
+            inputs: vec![test_fr(9)],
             private_transcript: vec![test_fr(1)],
-            public_transcript_inputs: vec![key_low, key_high, fr_of_u64_claim(7).unwrap()],
-            public_transcript_outputs: vec![claimed],
+            public_transcript_inputs: inputs,
+            public_transcript_outputs: outputs,
             binding_input: test_fr(2),
             communications_commitment: Some((test_fr(3), test_fr(4))),
             key_location: KeyLocation(std::borrow::Cow::Borrowed("test-only")),
         }
+    }
+
+    fn synthetic_ppi() -> ProofPreimage {
+        let (inputs, outputs) = honest_vectors();
+        ppi_with(inputs, outputs)
+    }
+
+    fn honest_programs() -> TypedMapPrograms {
+        validated_typed_programs(&synthetic_request()).expect("honest request validates")
     }
 
     fn synthetic_request() -> ValidatedMapRequest {
@@ -1906,23 +2024,32 @@ mod tests {
         );
     }
 
+    /// Replay a request through the same two stages the pipeline runs:
+    /// exact typed validation (shared with transcript binding) then
+    /// verify-mode execution of those same programs.
+    fn replay_request(request: &ValidatedMapRequest) -> Result<RunningCost, AppError> {
+        let programs = validated_typed_programs(request)?;
+        replay_validated_programs(request, &programs)
+    }
+
     #[test]
     fn replay_accepts_present_read_against_public_state() {
         // Genuine verify-mode VM execution of the request program against the
         // request-carried public state: the honest read accepts.
-        replay_verified_request(&synthetic_request()).expect("honest present read replays");
+        replay_request(&synthetic_request()).expect("honest present read replays");
     }
 
     #[test]
     fn replay_accepts_insert_and_read_with_threaded_state() {
         // The insert threads state into the read through the real VM: an empty
-        // initial state plus the exact 9-op row accepts with the claim.
+        // initial state plus the exact 9-op row accepts with the claim. The
+        // reported gas covers the full nine-op program, not the read alone.
         let mut request = synthetic_request();
         request.circuit = MAP_CIRCUIT_INSERT_AND_READ.to_string();
         request.transcript_ops = insert_and_read_ops();
         request.initial_state.clear();
         request.new_balance = Some(10);
-        replay_verified_request(&request).expect("honest insert+read replays");
+        replay_request(&request).expect("honest insert+read replays");
     }
 
     #[test]
@@ -1931,7 +2058,7 @@ mod tests {
         // replay fails closed without any proof claim.
         let mut request = synthetic_request();
         request.initial_state.clear();
-        let error = replay_verified_request(&request)
+        let error = replay_request(&request)
             .expect_err("absent-key read must refuse");
         assert_eq!(error.code, "map-replay-failed");
     }
@@ -1944,33 +2071,124 @@ mod tests {
         request.transcript_ops = present_read_ops();
         request.transcript_ops[3] = json!({ "op": "popeq", "cached": false,
             "result": { "bytes": ELEVEN_LE_HEX, "width": 8 } });
-        let error = replay_verified_request(&request)
+        let error = replay_request(&request)
             .expect_err("wrong-claim program must refuse");
         assert_eq!(error.code, "map-program-mismatch");
     }
 
     #[test]
-    fn claim_binding_accepts_actual_preimage_claim() {
-        check_claim_binding(&synthetic_request(), &synthetic_ppi())
-            .expect("actual claim binds");
+    fn transcript_binding_accepts_exact_vectors() {
+        check_claim_binding(&honest_programs(), &synthetic_ppi())
+            .expect("exact vectors bind");
     }
 
     #[test]
-    fn wrong_claim_refuses_against_actual_preimage() {
-        let mut request = synthetic_request();
-        request.claimed_value = 11;
-        let error = check_claim_binding(&request, &synthetic_ppi())
-            .expect_err("lying claim must refuse");
+    fn reordered_inputs_refuse_with_membership_unchanged() {
+        // Every requested field is still present, but the order differs from
+        // the proven program: count/order/vector equality refuses.
+        let (mut inputs, outputs) = honest_vectors();
+        inputs.swap(0, 1);
+        let error = check_claim_binding(&honest_programs(), &ppi_with(inputs, outputs))
+            .expect_err("reordered inputs must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn duplicated_input_refuses_with_membership_unchanged() {
+        // A duplicated first field keeps every membership true and only
+        // breaks the count: still refuses.
+        let (mut inputs, outputs) = honest_vectors();
+        let first = inputs.first().expect("honest inputs are non-empty").clone();
+        inputs.push(first);
+        let error = check_claim_binding(&honest_programs(), &ppi_with(inputs, outputs))
+            .expect_err("duplicated input must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn truncated_input_refuses() {
+        let (mut inputs, outputs) = honest_vectors();
+        inputs.pop();
+        let error = check_claim_binding(&honest_programs(), &ppi_with(inputs, outputs))
+            .expect_err("truncated inputs must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn extended_inputs_refuse_despite_membership_superset() {
+        // The preimage carries every requested field plus one more: a
+        // membership check would pass, exact equality refuses.
+        let (mut inputs, outputs) = honest_vectors();
+        inputs.push(test_fr(7));
+        let error = check_claim_binding(&honest_programs(), &ppi_with(inputs, outputs))
+            .expect_err("extended inputs must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn truncated_output_refuses() {
+        let (inputs, mut outputs) = honest_vectors();
+        outputs.pop();
+        let error = check_claim_binding(&honest_programs(), &ppi_with(inputs, outputs))
+            .expect_err("truncated outputs must refuse");
         assert_eq!(error.code, "map-claim-mismatch");
     }
 
     #[test]
-    fn wrong_key_refuses_against_actual_preimage() {
+    fn extended_output_refuses() {
+        let (inputs, mut outputs) = honest_vectors();
+        outputs.push(test_fr(11));
+        let error = check_claim_binding(&honest_programs(), &ppi_with(inputs, outputs))
+            .expect_err("extended outputs must refuse");
+        assert_eq!(error.code, "map-claim-mismatch");
+    }
+
+    #[test]
+    fn altered_output_refuses_against_exact_vectors() {
+        // The outputs carry the claim-11 encoding instead of claim 10: the
+        // lying claim refuses at the output comparison.
+        let (inputs, _) = honest_vectors();
+        let claim11 = expected_read_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 11)
+            .expect("row builds");
+        let (_, wrong_outputs) = transcript_vectors(&claim11);
+        let error = check_claim_binding(&honest_programs(), &ppi_with(inputs, wrong_outputs))
+            .expect_err("altered output must refuse");
+        assert_eq!(error.code, "map-claim-mismatch");
+    }
+
+    #[test]
+    fn wrong_key_request_refuses_before_preimage_comparison() {
+        // A zeroed account key no longer matches the code-owned row built
+        // from the request itself: the typed validation refuses before the
+        // preimage vectors are ever compared.
         let mut request = synthetic_request();
         request.account_key = [0x00u8; MAP_KEY_WIDTH_BYTES];
-        let error = check_claim_binding(&request, &synthetic_ppi())
+        let error = validated_typed_programs(&request)
             .expect_err("wrong key must refuse");
-        assert_eq!(error.code, "map-key-mismatch");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn wrong_claim_request_refuses_before_preimage_comparison() {
+        // Claiming 11 while the transcript proves 10 breaks the request
+        // against its own code-owned row before any preimage is consulted.
+        let mut request = synthetic_request();
+        request.claimed_value = 11;
+        let error = validated_typed_programs(&request)
+            .expect_err("lying claim must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn wrong_cell_request_refuses_against_honest_preimage() {
+        // Same key and claimed value, but the cell limb is replaced by the
+        // key limb: every key/value field is still present in the honest
+        // preimage, yet the requested program differs from the proven one.
+        let mut request = synthetic_request();
+        request.transcript_ops[1] = request.transcript_ops[2].clone();
+        let error = validated_typed_programs(&request)
+            .expect_err("wrong cell must refuse despite unchanged key/value");
+        assert_eq!(error.code, "map-program-mismatch");
     }
 
     #[test]
@@ -2014,11 +2232,11 @@ mod tests {
         Box::leak(rows.into_boxed_slice())
     }
 
-    fn test_abi_bytes(order: &[(&str, &str)]) -> Vec<u8> {
+    fn test_abi_bytes(order: &[(&str, &str, &str)]) -> Vec<u8> {
         let storage: Vec<Value> = order
             .iter()
-            .map(|(name, ctype)| {
-                json!({ "compactName": name, "compactType": ctype })
+            .map(|(name, ctype, class)| {
+                json!({ "compactName": name, "compactType": ctype, "storage": class })
             })
             .collect();
         serde_json::to_vec(&json!({ "declarationAbi": { "storage": storage } }))
@@ -2090,10 +2308,46 @@ mod tests {
     }
 
     #[test]
+    fn abi_storage_order_keeps_ledger_only_in_abi_order() {
+        // The real C1 ABI mixes linkage arguments and working cells around
+        // the one ledger map; only `storage == "ledger"` rows survive, in
+        // ABI order. An unused second ledger row is kept here (order check),
+        // while the bundle verifier below still refuses multi-cell layouts.
+        let abi = test_abi_bytes(&[
+            ("domain_separator", "Bytes<10>", "working"),
+            ("balances", "Map<Bytes<32>, Uint<64>>", "ledger"),
+            ("account_key", "Bytes<32>", "linkage"),
+            ("new_balance", "Uint<64>", "linkage"),
+            ("spare", "Uint<64>", "ledger"),
+            ("secret_key", "Bytes<32>", "witness"),
+        ]);
+        let order = abi_storage_order(&abi).expect("ledger rows derive");
+        let names: Vec<&str> = order.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(names, vec!["balances", "spare"]);
+        assert_eq!(order[0].1, "Map<Bytes<32>, Uint<64>>");
+    }
+
+    #[test]
+    fn linkage_only_abi_refuses_as_missing_ledger_order() {
+        let abi = test_abi_bytes(&[
+            ("account_key", "Bytes<32>", "linkage"),
+            ("new_balance", "Uint<64>", "linkage"),
+        ]);
+        let error = abi_storage_order(&abi).expect_err("no ledger row must refuse");
+        assert_eq!(error.code, "map-artifact-missing");
+    }
+
+    #[test]
     fn enrolled_source_bundle_verifies_against_exact_bytes() {
         let dir = bundle_dir("accept");
         let source = b"test-contract-source";
-        let abi = test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>")]);
+        // The exact C1 bundle shape: one ledger map plus linkage arguments
+        // (and a working cell); only the ledger row binds the layout.
+        let abi = test_abi_bytes(&[
+            ("balances", "Map<Bytes<32>, Uint<64>>", "ledger"),
+            ("account_key", "Bytes<32>", "linkage"),
+            ("new_balance", "Uint<64>", "linkage"),
+        ]);
         let exec = test_exec_bytes(&[(0, "balances", "d2")]);
         let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
             cell: 0,
@@ -2110,7 +2364,7 @@ mod tests {
     fn tampered_source_bytes_refuse_as_digest_mismatch() {
         let dir = bundle_dir("tamper");
         let source = b"test-contract-source";
-        let abi = test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>")]);
+        let abi = test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>", "ledger")]);
         let exec = test_exec_bytes(&[(0, "balances", "d2")]);
         let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
             cell: 0,
@@ -2126,16 +2380,18 @@ mod tests {
     }
 
     #[test]
-    fn reordered_bundle_layout_refuses_despite_same_cell_set() {
-        // ABI and exec agree with each other but list the two cells swapped
-        // relative to the enrollment: order (not mere membership) binds.
-        let dir = bundle_dir("reorder");
+    fn multicell_bundle_layout_refuses_despite_matching_names() {
+        // Replay assumes exactly one map at cell 0, so a two-ledger-cell
+        // bundle refuses even when ABI, exec and enrollment agree with each
+        // other on names, order and digests: the shape rule fires first.
+        let dir = bundle_dir("multicell");
         let source = b"test-contract-source";
         let abi = test_abi_bytes(&[
-            ("other", "Map<Bytes<32>, Uint<64>>"),
-            ("balances", "Map<Bytes<32>, Uint<64>>"),
+            ("balances", "Map<Bytes<32>, Uint<64>>", "ledger"),
+            ("other", "Map<Bytes<32>, Uint<64>>", "ledger"),
+            ("account_key", "Bytes<32>", "linkage"),
         ]);
-        let exec = test_exec_bytes(&[(1, "other", "d9"), (0, "balances", "d2")]);
+        let exec = test_exec_bytes(&[(0, "balances", "d2"), (1, "other", "d9")]);
         let cells = leak_cells(vec![
             crate::map_registry::LedgerCellRow {
                 cell: 0,
@@ -2148,14 +2404,12 @@ mod tests {
                 descriptor: "d9",
             },
         ]);
-        // Digests cover the swapped bytes themselves, so the refusal below
-        // isolates the ORDER check: same cell set, wrong order.
         let enrollment = bundle_enrollment(source, &abi, &exec, cells);
         write_bundle(&dir, source, &abi, &exec);
         let error = verify_enrolled_source_identity(&dir, &enrollment)
-            .expect_err("swapped order must refuse");
+            .expect_err("second ledger cell must refuse");
         assert_eq!(error.code, "map-ledger-layout-mismatch");
-        // Same bytes enrolled, but enrollment rows truncated: length skew
+        // Same two-cell bundle, but enrollment rows truncated: length skew
         // refuses as a layout mismatch rather than verifying.
         let short = leak_cells(vec![crate::map_registry::LedgerCellRow {
             cell: 0,
@@ -2170,12 +2424,33 @@ mod tests {
     }
 
     #[test]
+    fn non_map_ledger_type_refuses_despite_single_cell() {
+        // One ledger cell at index 0, but a scalar type instead of the exact
+        // C1 map: the supported-shape rule refuses before name checks.
+        let dir = bundle_dir("scalarmap");
+        let source = b"test-contract-source";
+        let abi = test_abi_bytes(&[("balances", "Uint<64>", "ledger")]);
+        let exec = test_exec_bytes(&[(0, "balances", "d1")]);
+        let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "balances",
+            descriptor: "d1",
+        }]);
+        let enrollment = bundle_enrollment(source, &abi, &exec, cells);
+        write_bundle(&dir, source, &abi, &exec);
+        let error = verify_enrolled_source_identity(&dir, &enrollment)
+            .expect_err("non-map ledger type must refuse");
+        assert_eq!(error.code, "map-ledger-layout-mismatch");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn renamed_bundle_descriptor_refuses_as_layout_mismatch() {
         // Same names and order, but the exec descriptor drifts from the
         // enrollment: byte digests re-enrolled to isolate the field check.
         let dir = bundle_dir("descriptor");
         let source = b"test-contract-source";
-        let abi = test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>")]);
+        let abi = test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>", "ledger")]);
         let exec = test_exec_bytes(&[(0, "balances", "d9")]);
         let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
             cell: 0,
@@ -2202,7 +2477,7 @@ mod tests {
         }]);
         let enrollment = bundle_enrollment(
             b"test-contract-source",
-            &test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>")]),
+            &test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>", "ledger")]),
             &test_exec_bytes(&[(0, "balances", "d2")]),
             cells,
         );
