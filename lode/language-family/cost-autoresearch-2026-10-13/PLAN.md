@@ -246,7 +246,7 @@ Consequences for the sections above:
 The user ruled in session (asked by the controller in two batches of four
 questions: rulings 5 to 8 after the first equalization round was measured,
 rulings 9 to 12 after the first identical-matrix review, rulings 13 and 14
-after the evaluator defect was found):
+after the evaluator defect was found, rulings 15 to 17 later the same day):
 
 5. **Strictness: identical matrices.** "Equal" means more than the 13 named
    shapes: on the guard's contexts of the locked vesting fixture (118 rows:
@@ -332,6 +332,33 @@ after the evaluator defect was found):
    routes of AdaBasic, PasCard, Karda and CardaLog (the family contracts
    FC03, FC05 and FC06 use them). One lane per language after the strictness
    batch; the code and the pins of the family contracts change.
+15. **Evaluator pin: the tested revision.** flake.lock moves to pluc-private
+   `d35af1cc` (2026-08-22), the revision the controller built and probed.
+   It was only in the user's local clone; by the user's word the controller
+   pushed that clone's master to pluc-private on 2026-10-14
+   (`3c2c72a3..145732f0`; one extra commit of the user's from that morning,
+   documents only, went out with it).
+16. **Closure flags are strict in all five languages.** A closure is
+   `Constr 0 []` (open) or `Constr 1 []` (closed); any other tag is rejected
+   by an explicit check. PasCard and Karda change (they read every tag other
+   than closed as open); AdaBasic, CABOL and CardaLog already work this way.
+   Under the fixed evaluator the five fixture matrices are then one matrix
+   again: 48 accept / 70 reject. Real transactions are not affected: the
+   ledger only sends tags 0 and 1.
+17. **An opt-in flag that trusts the ledger-built context, and flags for other
+   guards.** Separate from `-O` (the levels keep every verdict on every
+   input). With the flag a compiler does not re-validate values whose shape
+   the ledger guarantees (the script context, the transaction and its
+   fields, the validity range, the signatory list, the script info, the
+   spent reference); the datum, the redeemer, the parameters and every other
+   piece of user-chosen Data stay fully checked. Default off: the default and
+   the identical-matrix ruling are unchanged. The user's note asks for
+   flag(s) for other guards as well (the controller's reading: each class of
+   run-time check the compilers emit gets its own opt-out flag; the classes
+   and names are proposed, with examples, before the work starts). The guard
+   gets a second profile in which only the rows a transaction can reach
+   (datum, redeemer) must be identical across the five. Lands after the
+   strictness batch; measured before and after.
 
 Consequences:
 - "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
