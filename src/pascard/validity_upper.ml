@@ -307,9 +307,11 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
                   (fun () ->
                    (* Closure is Constr 0 [] (open: effective [t - 1]) or
                       Constr 1 [] (closed: effective [t]). Any other tag
-                      is the explicit reject. A negative constructor tag
-                      cannot occur in Plutus Data (constrData refuses it),
-                      so a comparison [tag < 2] is complete. *)
+                      is the explicit reject. For a closure taken from a
+                      CBOR-decoded ledger ScriptContext the alternative is
+                      an unsigned word (decodeWord64), so [tag < 2] admits
+                      exactly 0 and 1 on those contexts. This is not a claim
+                      about every Data value or every constrData variant. *)
                    let rng_k = Vp.fresh b "vu_rng" in
                    let in_range = Vp.fresh b "vu_in" in
                    let cl_k = Vp.fresh b "vu_cl" in
