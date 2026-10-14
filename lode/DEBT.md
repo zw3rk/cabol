@@ -1017,3 +1017,16 @@ loaded. The new evaluator exits faster, so the race may show more often. Fix
 in the spawn helper (treat an exited child as confirmed, or let the child
 wait until the parent has checked its session), with a stage test in
 `test/secure_spawn/`. Not a failure of the evaluator or of a compiler.
+
+### DEBT-CABOL-ON-SIZE-ERROR-DROPPED: CABOL accepts ON SIZE ERROR and drops its body without a word
+
+Found 2026-10-14 in the survey of run-time checks for the check flags
+(ruling 17). `src/cps/transform.ml` `wrap_size_error_handlers` compiles the
+`NOT ON SIZE ERROR` branch and drops the `ON SIZE ERROR` body: UPLC
+integers are unbounded, so a size error never happens and PIC sizes are
+not enforced on computed values. The code comment names the risk (a
+program that relies on the handler as an overflow guard gets no guard).
+The compiler prints nothing. Fix direction: a compiler warning at the
+dropped handler, located at the clause, or an enforced PIC range when the
+handler is present (that would be a language change; ask first). Related:
+GAP-M5 in `lode/GAPS.md`.
