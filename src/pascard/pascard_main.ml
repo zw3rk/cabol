@@ -18,6 +18,10 @@
 open Cabol_pascard
 open Cabol_backend
 
+(* CLI-only access to private compilation units, without installed aliases. *)
+module Product_compile = Cabol_pascard__Product_compile
+module Ep_syntax = Cabol_pascard__Ep_syntax
+
 module Eval = Eval_reference
 let mode_label (arts : Backend_artifacts.t) = match arts.residual_mode with Some Backend_artifacts.Host_fold -> "host-fold" | Some Backend_artifacts.Residual -> "residual" | Some Backend_artifacts.Fixture_residual -> "fixture-residual" | None -> "host-fold"
 let mode_stamp (arts : Backend_artifacts.t) = Backend_artifacts.cli_stamp_of_option arts.residual_mode
@@ -242,11 +246,11 @@ let rec host_stmt_kinds acc (stmt : Cabol_pascard.Ast.stmt) : string list =
 let cmd_parse path =
   match In_channel.with_open_text path In_channel.input_all with
   | src -> (
-      match Cabol_pascard.Product_compile.parse_source ~filename:path src with
+      match Product_compile.parse_source ~filename:path src with
       | Error diags ->
           print_diagnostics diags;
           1
-      | Ok Cabol_pascard.Product_compile.Parsed_canonical_current parsed ->
+      | Ok Product_compile.Parsed_canonical_current parsed ->
           let prog = parsed.typed in
           Printf.printf "name: %s\n" prog.name;
           Printf.printf "params: [%s]\n"
@@ -257,8 +261,8 @@ let cmd_parse path =
             (String.concat "; "
                (List.map v2_body_kind prog.body));
           0
-      | Ok (Cabol_pascard.Product_compile.Parsed_locked prog) ->
-          let module S = Cabol_pascard.Ep_syntax in
+      | Ok (Product_compile.Parsed_locked prog) ->
+          let module S = Ep_syntax in
           Printf.printf "name: %s\n" prog.name.S.text;
           Printf.printf "params: [%s]\n"
             (String.concat ", "
@@ -279,7 +283,7 @@ let cmd_parse path =
           Printf.printf "body: [%s]\n"
             (String.concat "; " (List.filter_map kind prog.body));
           0
-      | Ok Cabol_pascard.Product_compile.Parsed_script_record prog ->
+      | Ok Product_compile.Parsed_script_record prog ->
           Printf.printf "name: %s\n" prog.name;
           Printf.printf "params: [%s]\n" (String.concat ", " prog.params);
           Printf.printf "body: [%s]\n"
