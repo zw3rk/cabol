@@ -74,6 +74,50 @@ If pascard, adabasic or karda finish at a level other than the one requested,
 they say so on stderr ("was not applied"). `check`, `eval`, `cost` and `plan`
 take no level.
 
+## Run-time check classes
+
+Every check is on unless the source or the command line turns a class off.
+`-O` leaves the checks as they are. `cabol`, `pascard`, `adabasic`, `karda`,
+and `cardalog` take the same flags on `compile`:
+
+```bash
+compiler compile FILE --unchecked=CLASS[,CLASS...]
+compiler compile FILE --checked=CLASS
+compiler compile FILE --checked=all
+```
+
+The classes are `ledger-context`, `fault-guards`, and `purpose`. A class is
+off when the source or `--unchecked` names it. `--checked` turns classes back
+on and beats the source and `--unchecked`. An unknown class is an error that
+lists `ledger-context, fault-guards, purpose`. `all` belongs only to
+`--checked`. `IS ON` and `ON` parse and leave the class on.
+
+```
+CHECKING LEDGER-CONTEXT IS OFF.
+{$LEDGERCHECKS OFF}
+PRAGMA SUPPRESS LEDGER_CONTEXT_CHECK
+unchecked:`ledgerContext;
+:- unchecked(ledger_context).
+```
+
+CABOL writes `CHECKING` in the CONFIGURATION SECTION, after
+`COMPILER-TARGET.`, for `LEDGER-CONTEXT`, `FAULT-GUARDS`, and `PURPOSE`.
+PasCard writes `{$FAULTGUARDS OFF}` and `{$PURPOSECHECKS OFF}` where a
+comment would start. AdaBasic writes `PRAGMA SUPPRESS FAULT_GUARD_CHECK` and
+`PRAGMA SUPPRESS PURPOSE_CHECK` on header lines after `TARGET`. Karda writes
+a header ``unchecked:`ledgerContext`faultGuards`purpose;``. CardaLog writes
+`:- unchecked(fault_guards).` and `:- unchecked(purpose).` in the directive
+list; on a locked program the `:- module` line stays first.
+
+One warning names each class that is off, with the directive location or
+`command line`. The uplc.map and the blueprint record the same list. The
+UPLC term has no marker.
+
+The locked vesting route applies the classes. Any other route rejects a
+source or a command line that leaves a class off, and the error names that
+route. `--checked=all` leaves every class on, so those routes compile.
+`compare --profile unchecked` is under Cost measurement and guard.
+
 ## Subcommands
 
 ### Midnight product commands
