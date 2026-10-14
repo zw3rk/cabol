@@ -23,6 +23,7 @@ MIDNIGHT_ACCEPTANCE_OUTPUT ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/$(MIDNIGHT_ACCEP
 MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/offline.json
 MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/replay.json
 MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE ?= $(CURDIR)/build/midnight-product-evidence/devnet/devnet.json
+MIDNIGHT_C1_REPORT ?= build/midnight-c1-public/results.json
 MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS = $(filter-out $(wildcard test/midnight_product/runtime/sdk-*.test.mjs),$(wildcard test/midnight_product/runtime/*.test.mjs))
 MIDNIGHT_PRODUCT_MAP_UNIT_TESTS = $(wildcard scripts/test/runtime/c1-map-*.test.mjs)
 
@@ -472,6 +473,12 @@ test-midnight-privacy-family-native: ## Compile, execute and locally prove the f
 	@test -n "$(MIDNIGHT_FAMILY_PROFILE)" -a -n "$(MIDNIGHT_RUNTIME_ROOT)" -a -n "$(MIDNIGHT_FAMILY_PRIVATE_DIR)" || { echo "Set MIDNIGHT_FAMILY_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_FAMILY_PRIVATE_DIR outside Git." >&2; exit 2; }
 	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe
 	@timeout --kill-after=30s 1500 python3 scripts/test/midnight_privacy_family_native.py --profile "$(MIDNIGHT_FAMILY_PROFILE)" --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --private-dir "$(MIDNIGHT_FAMILY_PRIVATE_DIR)" --report build/midnight-privacy-family-native/results.json --command-timeout 240 --total-timeout 1400
+
+.PHONY: test-midnight-c1-public
+test-midnight-c1-public: ## Compile, load and locally prove the opt-in C1 map package with public readback
+	@test -n "$(MIDNIGHT_C1_PROFILE)" -a -n "$(MIDNIGHT_RUNTIME_ROOT)" -a -n "$(MIDNIGHT_C1_AUDIT_ROOT)" -a -n "$(MIDNIGHT_C1_PRIVATE_DIR)" || { echo "Set MIDNIGHT_C1_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_C1_AUDIT_ROOT and a fresh MIDNIGHT_C1_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
+	@timeout --kill-after=30s 1500 python3 scripts/test/midnight_c1_public_qualification.py --source test/golden/midnight/map_read_js/map_read_js.cabol --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --profile "$(MIDNIGHT_C1_PROFILE)" --audit-root "$(MIDNIGHT_C1_AUDIT_ROOT)" --private-dir "$(MIDNIGHT_C1_PRIVATE_DIR)" --report "$(MIDNIGHT_C1_REPORT)" --total-timeout 1400
 
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
