@@ -158,7 +158,7 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
 let cons_one scope (span : Builder.span) (loc : Syntax.span) mode :
     (C.term, error) result =
   match mode with
-  | Count { acc } ->
+  | Count { acc; _ } ->
       with_prim scope span C.PAdd
         [ acc; Builder.integer span Z.one ]
         (fun total -> Ok total)
@@ -168,7 +168,7 @@ let cons_value scope (span : Builder.span) (loc : Syntax.span) mode bound :
     (C.term, error) result =
   match mode with
   | Bool | Count _ -> lower_error loc "cannot lower: sum cons outside a sum fold"
-  | Fold { acc; value } -> (
+  | Fold { acc; value; _ } -> (
       match resolve_binding bound value with
       | Some (RInt, value_term) ->
           with_prim scope span C.PIData [ value_term ] (fun value_data ->
@@ -266,9 +266,35 @@ and fold_goal scope (goal : T.goal) bound mode (fk : fk) : (C.term, error) resul
       | T.K_declared _ | T.K_defined ->
           fold_call scope loc span bound mode name arity args fk)
 
+(* The two validity readers are alternatives on the closure tag, not
+   two solutions to add. A well-formed miss of one clause applies the
+   next clause once; either success calls [fk] once. The next clause
+   is a thunk so each miss site shares it. A malformed closure is an
+   error inside the clause, and the thunk does not run. Other
+   multi-clause folds keep the success-only chain in [fold_clauses]. *)
+and fold_or_clauses scope (span : Builder.span) (loc : Syntax.span) bound mode
+    (clauses : T.clause list) actuals (fk : fk) =
+  match clauses with
+  | [] -> Ok (fail_term mode span)
+  | [ clause ] -> fold_clause scope span loc bound mode clause actuals fk
+  | clause :: rest ->
+      let next_name = fresh scope "ep_next" in
+      let unit_name = fresh scope "ep_unit" in
+      let* on_fail = fold_or_clauses scope span loc bound mode rest actuals fk in
+      let delayed = lambda unit_name on_fail in
+      let mode_try =
+        with_fail mode
+          (Builder.app span (Builder.var span next_name) [ Builder.unit span ])
+      in
+      let* tried = fold_clause scope span loc bound mode_try clause actuals fk in
+      Ok (Builder.let_ span next_name delayed tried)
+
 and fold_imported scope (span : Builder.span) (loc : Syntax.span) bound mode
     name arity args (signature : Locked_core.signature) (fk : fk) =
   match List.assoc_opt (name, arity) scope.libraries with
+  | Some clauses
+    when String.equal name "lower_endpoint" || String.equal name "upper_endpoint" ->
+      fold_or_clauses scope span loc bound mode clauses args fk
   | Some clauses -> fold_clauses scope span loc bound mode clauses args fk
   | None -> (
       match Locked_schema.find_primitive scope.env name with
@@ -371,7 +397,7 @@ and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
       with_prim scope span C.PMkNilData [ Builder.unit span ] (fun init ->
           let* seen =
             fold_goals scope [ inner ] bound
-              (Fold { acc = init; value = value_name })
+              (Fold { acc = init; value = value_name; fail = init })
               (fun mode bound' -> cons_value scope span loc mode bound')
           in
           sum_seen scope span seen (fun total ->
@@ -382,7 +408,7 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span) bound
     ~inner:(inner : T.goal) ~result:(result : string) k =
   let* counted =
     fold_goals scope [ inner ] bound
-      (Count { acc = Builder.integer span Z.zero })
+      (Count { acc = Builder.integer span Z.zero; fail = Builder.integer span Z.zero })
       (fun mode _bound -> cons_one scope span loc mode)
   in
   out_unify scope span loc bound (T.A_var result) RInt counted k

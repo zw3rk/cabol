@@ -727,3 +727,14 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Malformed validity closures are the script error in the owned library
+; readers, on a positive call, a fallback clause, and a negated call.
+(test
+ (name test_closure_bool)
+ (modules test_closure_bool)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

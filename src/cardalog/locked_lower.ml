@@ -418,25 +418,47 @@ let prefix_adds_binding bound (prefix : inline_prefix) =
   not (bound_equal bound prefix.bound)
 
 (* One constructor unwrap, then a tag test per alternative. A miss is
-   the boolean failure, not a second unwrap. *)
-let branch_zero_ctor scope (span : Builder.span) scrutinee alts =
-  let fail = fail_term Bool span in
-  expect_data_tag scope span Bool scrutinee data_tag_constr (fun () ->
-      with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
-          with_prim scope span C.PFstPair [ pair ] (fun tag ->
-              with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                  with_prim scope span C.PNullList [ fields ] (fun is_null ->
-                      let rec choose = function
-                        | [] -> Ok fail
-                        | (index, build) :: rest ->
-                            let* no = choose rest in
-                            with_prim scope span C.PEq [ tag; Builder.int span index ]
-                              (fun ok ->
-                                let* yes = build () in
-                                Ok (Builder.if_ span ok yes no))
-                      in
-                      let* body = choose alts in
-                      Ok (Builder.if_ span is_null body fail))))))
+   the boolean failure, not a second unwrap. A shared closure fork is
+   [fatal]: the kind test is a boolean [chooseData] before that unwrap,
+   the field list must be empty, and a tag outside the alternatives is
+   the script error. The matched alternative still returns false when
+   its own comparison misses. *)
+let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
+  let miss = fail_term Bool span in
+  let malformed = Builder.error span closure_not_bool in
+  let reject = if fatal then malformed else miss in
+  let after_kind () =
+    with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+        with_prim scope span C.PFstPair [ pair ] (fun tag ->
+            with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                with_prim scope span C.PNullList [ fields ] (fun is_null ->
+                    let rec choose = function
+                      | [] -> Ok reject
+                      | (index, build) :: rest ->
+                          let* no = choose rest in
+                          with_prim scope span C.PEq [ tag; Builder.int span index ]
+                            (fun ok ->
+                              let* yes = build () in
+                              Ok (Builder.if_ span ok yes no))
+                    in
+                    let* body = choose alts in
+                    Ok (Builder.if_ span is_null body reject)))))
+  in
+  if fatal then
+    with_prim scope span C.PChooseData
+      [
+        scrutinee;
+        Builder.bool span true;
+        Builder.bool span false;
+        Builder.bool span false;
+        Builder.bool span false;
+        Builder.bool span false;
+        Builder.bool span false;
+      ]
+      (fun is_constr ->
+        let* yes = after_kind () in
+        Ok (Builder.if_ span is_constr yes malformed))
+  else expect_data_tag scope span Bool scrutinee data_tag_constr after_kind
 
 let rec lower_goals scope (goals : T.goal list) bound k =
   match goals with
@@ -571,6 +593,13 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                      clause_vars
               then None
               else
+                let closure_fork =
+                  match pattern_at fork first_pattern with
+                  | Some (T.P_constr { type_head = "closure"; fields = []; index; _ })
+                    when index = 0 || index = 1 ->
+                      true
+                  | _ -> false
+                in
                 let closure_name = fresh_src scope "closure" in
                 let shared_pattern =
                   edit_shared ~vars:shared_vars ~fork ~closure:closure_name [] first_pattern
@@ -634,7 +663,7 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                                   (fun names clause_prefix -> (names, clause_prefix))
                                   clause_vars prefixes)
                            in
-                           branch_zero_ctor scope span closure_term alts)))
+                           branch_zero_ctor scope span closure_term alts ~fatal:closure_fork)))
           | _ -> None))
 
 and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
@@ -752,6 +781,11 @@ let compile_program ~filename (program : T.program) =
           (Ok []) program.T.entry_clauses
       in
       let span = Builder.synthetic_span ~filename () in
+      (* [clauses] is reverse source order (the fold above conses).
+         fold_left nests each new clause around the accumulator, so the
+         last element is the outer test. Folding this reversed list tries
+         the source-order first clause first. A later accepting clause
+         must not hide a script error raised by an earlier clause. *)
       let body =
         List.fold_left
           (fun otherwise clause_term ->
@@ -759,7 +793,7 @@ let compile_program ~filename (program : T.program) =
               (Builder.halt span (Builder.value span C.VUnit))
               otherwise)
           (Builder.error span "rejected")
-          (List.rev clauses)
+          clauses
       in
       Ok (Builder.program ~name:program.T.module_name ~params:[ context_var ] ~body ()))
 

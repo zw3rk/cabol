@@ -120,29 +120,47 @@ let if_eq scope (span : Builder.span) rep left right ~then_ ~else_ =
 let false_term (span : Builder.span) = Builder.bool span false
 let true_term (span : Builder.span) = Builder.bool span true
 
-(* The lowering mode: boolean goals fail to false, sum-fold rows fail
-   to the running seen-list, count-fold rows to the running count.
-   Scalar flows default to boolean; the fold spine passes its mode
-   explicitly. *)
-type mode = Bool | Fold of { acc : C.term; value : string } | Count of { acc : C.term }
+(* The lowering mode: boolean goals fail to false. Sum and count folds
+   fail to [fail], which starts equal to the accumulator. [with_acc]
+   keeps that equality, so an ordinary later miss still returns every
+   row already counted. [with_fail] is the only override: the validity
+   endpoint fold points a well-formed miss at the next clause. A
+   malformed closure is an error term and does not take that miss. *)
+type mode =
+  | Bool
+  | Fold of {
+      acc : C.term;
+      value : string;
+      fail : C.term;
+    }
+  | Count of {
+      acc : C.term;
+      fail : C.term;
+    }
 
 let fail_term mode (span : Builder.span) =
   match mode with
   | Bool -> false_term span
-  | Fold { acc; _ } -> acc
-  | Count { acc } -> acc
+  | Fold { fail; _ } -> fail
+  | Count { fail; _ } -> fail
 
 (* Read or replace the running accumulator of a fold mode. *)
 let acc_of_mode loc mode =
   match mode with
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
-  | Fold { acc; _ } | Count { acc } -> Ok acc
+  | Fold { acc; _ } | Count { acc; _ } -> Ok acc
 
 let with_acc loc mode acc =
   match mode with
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
-  | Fold { value; _ } -> Ok (Fold { acc; value })
-  | Count _ -> Ok (Count { acc })
+  | Fold { value; _ } -> Ok (Fold { acc; value; fail = acc })
+  | Count _ -> Ok (Count { acc; fail = acc })
+
+let with_fail mode fail =
+  match mode with
+  | Bool -> mode
+  | Fold fold -> Fold { fold with fail }
+  | Count count -> Count { count with fail }
 
 (* EP-F1 M3: context projection moved into library clauses over the
    `current_context` primitive; the M2 field projector is deleted. *)
@@ -668,6 +686,47 @@ let literal_boundary (span : Syntax.span) ~got ~length resolution =
                  declared)
         | None, _ | Some _, Some _ -> Ok (rep, width)
 
+(* A Plutus closure Bool is Constr 0 [] (open) or Constr 1 [] (closed).
+   The kind test is a boolean [chooseData] and it runs before the one
+   unwrap. The other of those two tags is an ordinary miss. Any other
+   tag, a field, or a non-constructor is the script error. This is the
+   validity-reader law; other semidet patterns keep [decode_constr]. *)
+let closure_not_bool = "validity closure is not a Bool"
+
+let decode_closure_endpoint scope mode (span : Builder.span) ~scrutinee ~index k =
+  let miss = fail_term mode span in
+  let malformed = Builder.error span closure_not_bool in
+  let other = if index = 0 then 1 else 0 in
+  with_prim scope span C.PChooseData
+    [
+      scrutinee;
+      Builder.bool span true;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+      Builder.bool span false;
+    ]
+    (fun is_constr ->
+      let* yes =
+        with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+            with_prim scope span C.PFstPair [ pair ] (fun tag ->
+                with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                    with_prim scope span C.PNullList [ fields ] (fun is_null ->
+                        let* classified =
+                          with_prim scope span C.PEq [ tag; Builder.int span index ]
+                            (fun this_ok ->
+                              let* matched = k () in
+                              with_prim scope span C.PEq
+                                [ tag; Builder.int span other ] (fun other_ok ->
+                                  Ok
+                                    (Builder.if_ span this_ok matched
+                                       (Builder.if_ span other_ok miss malformed))))
+                        in
+                        Ok (Builder.if_ span is_null classified malformed)))))
+      in
+      Ok (Builder.if_ span is_constr yes malformed))
+
 let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
@@ -692,6 +751,10 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
       in
       decode_to scope ~mode ?width loc rep scrutinee (fun value ->
           unify_var scope ~mode loc span bound name rep value k)
+  | T.P_constr { index; type_head = "closure"; fields = []; span; _ }
+    when index = 0 || index = 1 ->
+      let loc = loc_of_span span in
+      decode_closure_endpoint scope mode loc ~scrutinee ~index (fun () -> k bound)
   | T.P_constr { ctor; index; type_head; fields; span } ->
       let loc = loc_of_span span in
       (* The matched library boundary is the schema that supplied this
