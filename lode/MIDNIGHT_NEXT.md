@@ -608,6 +608,48 @@ readiness, then resume R5 with the recovered Preprod wallet in fresh private
 state after provider qualification. Do not treat local-devnet funding as
 Preprod funding or change networks to bypass catch-up.
 
+#### Mainnet follow-on: self-hosted access
+
+The user confirmed on October 14 that no Blockfrost Mainnet access is available
+either. Plan an independent Mainnet follower/indexer stack for future Mainnet
+testing. R5 continues to qualify Preprod first; Mainnet access and execution
+remain separate outcomes.
+
+Reuse the verified preparation/lifecycle code with an explicit network choice.
+Give Mainnet its own Compose project, container names, private data root,
+databases, secrets and host ports. Load official Cardano Mainnet JSON and the
+bundled Midnight Mainnet specification; verify the expected genesis before
+wallet work. Run Cardano Mainnet node/db-sync plus Midnight archive node and
+the three core indexer services. Preserve the existing Preprod data and service
+configuration. Select versions against the actual Mainnet runtime; the Preprod
+startup receipt does not qualify Mainnet binaries or SDK transactions.
+
+Sizing is a prerequisite to provisioning. The October 14 host probe reports
+32 GiB total RAM, 448.6 GiB available disk and 15.6 GiB usable Docker VM memory;
+Preprod already has a 16 GiB VM reservation. Midnight's
+[Cardano setup guidance](https://docs.midnight.network/nodes/cardano-node)
+lists at least 32 GB RAM and a 320 GB NVMe SSD for Cardano Mainnet. That is not
+an established combined-stack disk budget. Its
+[db-sync guidance](https://docs.midnight.network/nodes/cardano-db-sync)
+uses a 16 GB PostgreSQL shared-buffer example and a 4 GB maintenance-work-memory
+example; the 48 GB effective-cache-size value is a planner estimate, not an
+allocation. Do not copy these into the current 1 GiB PostgreSQL service cap.
+Choose host/storage capacity and record actual footprint before running both
+networks together. A separate Linux host is a candidate; no remote host or
+paid resource has been selected or provisioned.
+
+Use authenticated official Cardano bootstrap data where compatible. A Mithril
+Cardano-node snapshot does not itself populate the db-sync database. Preserve
+the mainchain historical data needed for Midnight validation. Check Mainnet
+replay explicitly against
+[upstream issue 2229](https://github.com/midnightntwrk/midnight-node/issues/2229):
+the reported 1.0.300 genesis-sync failure is at block 1788979, with its fix
+targeted at 1.0.400. Verify the selected release and actual replay past that
+block with mainchain checks enabled; a workaround that disables validation is
+not acceptance. After full sync, require current node/indexer height and hash
+agreement plus HTTP/WebSocket checks, then qualify the Mainnet SDK and wallet
+separately. No Mainnet service or transaction has been started by this plan.
+
 Final scoped [GPT-6 Astra source acceptance](critical-review/midnight-native-integration-2026-10-14/remaining-source-astra-review.txt)
 is preserved verbatim. It covers the consequential compiler/frontend/service
 and driver changes; execution evidence above qualifies runtime outcomes.
