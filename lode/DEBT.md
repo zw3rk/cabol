@@ -1030,3 +1030,15 @@ The compiler prints nothing. Fix direction: a compiler warning at the
 dropped handler, located at the clause, or an enforced PIC range when the
 handler is present (that would be a language change; ask first). Related:
 GAP-M5 in `lode/GAPS.md`.
+
+### DEBT-ADABASIC-INSTALLED-API-COLOR: installed-API tests fail when the OCaml compiler colors its messages
+
+Seen 2026-10-14 in two implementer environments (not in the controller's
+gates): 20 cases of `adabasic-installed-api` (`:2` to `:7`, `:10`, `:11`,
+`:22` to `:33`) fail. They compile a client against a private module and
+look for the compiler's exact message text (`Error: Internal path "..." is
+dangling.`); when the OCaml compiler colors its output, the name is printed
+in ANSI bold without the quotes and the text does not match. With
+`OCAML_COLOR=never` the same cases pass. Fix direction: set
+`OCAML_COLOR=never` in the test's child environment, or strip ANSI
+sequences before matching. The assertion itself stays.
