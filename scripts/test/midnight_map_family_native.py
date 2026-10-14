@@ -67,6 +67,8 @@ NARROW_KEY_HEX = "00"
 
 ACTIVE_CHILD: subprocess.Popen[bytes] | None = None
 
+NIX_STORE_ROOT = Path("/nix/store")
+
 
 class DriverError(RuntimeError):
     pass
@@ -126,22 +128,79 @@ def group_alive(pgid: int) -> bool:
         return True
 
 
+def is_nix_store_path(path: Path) -> bool:
+    """True when a path lives under the content-addressed Nix store.
+
+    A /nix/store path is immutable by construction (read-only,
+    content-addressed); the flag records that fact and claims nothing about
+    how the bytes were built.
+    """
+    return NIX_STORE_ROOT in path.parents
+
+
+def executable_identity(declared: Path, *, label: str) -> dict:
+    """Identify the exact bytes that will be executed for one tool.
+
+    Records the declared (invoked) spelling, the resolved real path (the
+    underlying binary when the declared path is a symlink or wrapper link),
+    and the sha256 of the resolved bytes, plus whether the resolved path is
+    under the immutable Nix store. No build provenance is claimed: a wrapper
+    script's internal exec target is not chased, only the invoked bytes are
+    pinned. The digest is read fresh on every call, so a rebuilt or tampered
+    binary cannot pass as a previously recorded one.
+    """
+    try:
+        resolved = declared.resolve(strict=True)
+    except OSError:
+        raise DriverError(f"{label} tool path is missing: {declared}") from None
+    if not resolved.is_file():
+        raise DriverError(f"{label} tool path is not a file: {resolved}")
+    try:
+        invoked = str(declared.relative_to(ROOT))
+    except ValueError:
+        invoked = str(declared)
+    return {"invoked": invoked, "realpath": str(resolved),
+            "sha256": sha256(resolved),
+            "nixStoreImmutable": is_nix_store_path(resolved)}
+
+
+# killpg may raise ProcessLookupError (group already gone) or
+# PermissionError (group observable but beyond our signaling control, e.g. a
+# reaped-but-uncollected group member under a restrictive supervisor). Both
+# mean there is nothing further to signal; neither may mask the real error.
+_SIGNAL_GONE: tuple[type[OSError], ...] = (ProcessLookupError, PermissionError)
+
+
 def terminate_group(process: subprocess.Popen[bytes], grace: float = 5.0) -> None:
     try:
         os.killpg(process.pid, signal.SIGTERM)
-    except ProcessLookupError:
+    except _SIGNAL_GONE:
         pass
-    try:
-        process.communicate(timeout=grace)
-    except subprocess.TimeoutExpired:
+    if process.poll() is None:
         try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        try:
-            process.communicate(timeout=2)
+            process.communicate(timeout=grace)
         except subprocess.TimeoutExpired:
             pass
+    # The leader may exit on TERM while an owned grandchild that ignores
+    # TERM keeps our process group alive; a bare communicate return would
+    # leak it. Inspect the owned group after the grace period and KILL
+    # whatever survives, bounded.
+    if group_alive(process.pid):
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except _SIGNAL_GONE:
+            pass
+        if process.poll() is None:
+            try:
+                process.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+    # A freshly KILLed group can read as alive until the supervisor collects
+    # its members; wait boundedly for that collection, then return either
+    # way. This never raises: leftover state is observable via group_alive.
+    deadline = time.monotonic() + 1.0
+    while group_alive(process.pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
 
 
 def handle_signal(signum: int, _frame: object) -> None:
@@ -445,10 +504,13 @@ def check_local_endpoint(profile_data: dict) -> str:
 def qualify_language(frontend: str, source: Path, cli: Path, mapping: dict, *,
                      profile: Path, runtime_root: Path, runtime_node: Path,
                      descriptor_checker: Path, env: dict[str, str],
-                     private_dir: Path, step_timeout: object) -> dict:
+                     private_dir: Path, step_timeout: object,
+                     cli_identity: dict | None = None) -> dict:
     """Run one supplied language through check/compile/descriptor/SDK proofs."""
     if not cli.is_file() or not os.access(cli, os.X_OK):
         raise DriverError(f"Missing frontend CLI executable for {frontend}")
+    if cli_identity is None:
+        cli_identity = executable_identity(cli, label=f"{frontend} CLI")
     bundle = private_dir / f"bundle-{frontend}"
     if bundle.exists():
         raise DriverError(f"Refusing to overwrite existing output for {frontend}")
@@ -527,6 +589,12 @@ def qualify_language(frontend: str, source: Path, cli: Path, mapping: dict, *,
         "source": str(source.relative_to(ROOT)) if source.is_relative_to(ROOT) else str(source),
         "sourceSha256": source_digest,
         "cli": str(cli.relative_to(ROOT)) if cli.is_relative_to(ROOT) else str(cli),
+        # Actual invoked CLI bytes: a Git HEAD alone cannot identify a
+        # stale CLI, so each row pins the executed digest, the resolved
+        # underlying path, and the Nix-store immutability flag.
+        "cliSha256": cli_identity["sha256"],
+        "cliRealpath": cli_identity["realpath"],
+        "cliNixStoreImmutable": cli_identity["nixStoreImmutable"],
         "sourceChecked": True,
         "packageDigest": compiled.get("packageDigest"),
         "derivedCapability": pins["derivedCapability"],
@@ -629,15 +697,25 @@ def main() -> int:
 
     env = clean_env()
     env["CABOL_MIDNIGHT_RUNTIME_ROOT"] = str(runtime_root)
+    node_identity = executable_identity(runtime_node, label="runtime node")
+    descriptor_identity = executable_identity(descriptor_checker,
+                                              label="descriptor checker")
+    try:
+        runtime_script_rel = str(RUNTIME_SCRIPT.relative_to(ROOT))
+    except ValueError:
+        runtime_script_rel = str(RUNTIME_SCRIPT)
     rows = []
     for row in selected:
         source = (ROOT / row["source"]).resolve(strict=True)
-        cli = (ROOT / row["cli"]).resolve(strict=True)
+        cli_identity = executable_identity(ROOT / row["cli"],
+                                           label=f"{row['frontend']} CLI")
+        cli = Path(cli_identity["realpath"])
         rows.append(qualify_language(row["frontend"], source, cli, row["mapping"],
                                      profile=profile, runtime_root=runtime_root,
                                      runtime_node=runtime_node,
                                      descriptor_checker=descriptor_checker, env=env,
-                                     private_dir=private_dir, step_timeout=step_timeout))
+                                     private_dir=private_dir, step_timeout=step_timeout,
+                                     cli_identity=cli_identity))
     proofs_ok = all(row.get("proofCount", 0) >= 2 for row in rows) and bool(rows)
     native_proof_qualified = bool(proofs_ok and service_identity_matched)
     report = {
@@ -656,8 +734,15 @@ def main() -> int:
                         "profilePins": service_report.get("profilePins"),
                         "profileChecks": service_report.get("checks"),
                         "notes": service_report.get("notes")},
-        "runtime": {"nodeSha256": sha256(runtime_node),
-                    "descriptorCheckerSha256": sha256(descriptor_checker)},
+        "runtime": {"nodeSha256": node_identity["sha256"],
+                    "nodeRealpath": node_identity["realpath"],
+                    "nodeNixStoreImmutable": node_identity["nixStoreImmutable"],
+                    "descriptorCheckerSha256": descriptor_identity["sha256"],
+                    "descriptorCheckerRealpath": descriptor_identity["realpath"],
+                    "descriptorCheckerNixStoreImmutable":
+                        descriptor_identity["nixStoreImmutable"],
+                    "runtimeScript": runtime_script_rel,
+                    "runtimeScriptSha256": sha256(RUNTIME_SCRIPT)},
         "languages": rows,
         "limits": {"chainSubmission": "not-requested",
                    "auditEnrollment": "not-performed",

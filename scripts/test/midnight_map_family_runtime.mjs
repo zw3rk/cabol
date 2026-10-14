@@ -151,7 +151,11 @@ try {
   const balanceValue = { kind: 'uint', decimal: mapping.values.readback };
   const insert = checkedCall({ loaded, entrypoint: insertEntry.sourceName, arguments: [keyValue, balanceValue] });
   const readCall = checkedCall({ loaded, entrypoint: readEntry.sourceName, arguments: [keyValue] });
-  const absentCall = { entrypoint: readEntry.sourceName, args: [absentValue], entry: readEntry };
+  // The absent-key probe goes through the same checked decode as every other
+  // call: the raw {kind:bytes,hex} mapping value is decoded to the entry's
+  // Uint8Array key type here, so SDK preparation below exercises genuine
+  // absent-state behavior rather than failing on a setup-shape mismatch.
+  const absentCall = checkedCall({ loaded, entrypoint: readEntry.sourceName, arguments: [absentValue] });
   assertInputRefusal(checkedCall, loaded, insertEntry.sourceName, [{ kind: 'bytes', hex: '00' }, balanceValue]);
   assertInputRefusal(checkedCall, loaded, insertEntry.sourceName, [keyValue,
     { kind: 'uint', decimal: '18446744073709551616' }]);

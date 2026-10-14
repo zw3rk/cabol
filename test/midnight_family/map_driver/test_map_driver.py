@@ -11,16 +11,23 @@ keys, full-Uint64 values), manifest-header validation, loader-derived
 runtime-report validation (renamed source pins, changed-query-shape
 refusal), proof-service validator identity (endpoint-probe 8.0.3 matched,
 8.1.0 mismatch, caller-asserted never qualified), clean-env discipline,
-local-endpoint gating, and --validate-only through the real driver entry.
+local-endpoint gating, invoked-tool identity (fresh SHA pins, tamper and
+rebuild discrimination, symlink underlying path, Nix-store flag),
+terminate_group leader-exits/grandchild-ignores-TERM regression plus the
+run_command timeout lifecycle, and --validate-only through the real driver
+entry.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -351,6 +358,106 @@ def main() -> int:
             check(f"endpoint-refusal-{bad_endpoint}", False)
         except driver.DriverError:
             check(f"endpoint-refusal-{bad_endpoint}", True)
+
+    # Invoked-tool identity: digest pinned fresh per call, symlink target
+    # recorded, Nix-store flag honest, missing refused. A Git HEAD cannot
+    # identify a stale CLI; these pins do.
+    with tempfile.TemporaryDirectory(prefix="map-family-tool-") as raw_tmp:
+        tool = Path(raw_tmp) / "fake-cli"
+        tool.write_bytes(b"#!/bin/sh\necho v1\n")
+        first = driver.executable_identity(tool, label="probe CLI")
+        check("tool-identity-sha",
+              first["sha256"] == hashlib.sha256(b"#!/bin/sh\necho v1\n").hexdigest())
+        check("tool-identity-spelling",
+              first["invoked"] == str(tool) and first["realpath"] == str(tool.resolve()))
+        check("tool-identity-nix-false", first["nixStoreImmutable"] is False)
+        again = driver.executable_identity(tool, label="probe CLI")
+        check("tool-identity-stable", again == first)
+        tool.write_bytes(b"#!/bin/sh\necho v2-tampered\n")
+        second = driver.executable_identity(tool, label="probe CLI")
+        check("tool-identity-tamper-discriminates", second["sha256"] != first["sha256"])
+        link = Path(raw_tmp) / "link-cli"
+        link.symlink_to(tool)
+        linked = driver.executable_identity(link, label="probe CLI")
+        check("tool-identity-link-target",
+              linked["realpath"] == str(tool.resolve())
+              and linked["sha256"] == second["sha256"]
+              and linked["invoked"] == str(link))
+        try:
+            driver.executable_identity(Path(raw_tmp) / "missing-cli", label="probe CLI")
+            check("tool-identity-missing-refused", False)
+        except driver.DriverError:
+            check("tool-identity-missing-refused", True)
+    check("tool-identity-nix-true",
+          driver.is_nix_store_path(Path("/nix/store/abc123def-foo-1.0/bin/tool")) is True)
+    check("tool-identity-nix-relative-false",
+          driver.is_nix_store_path(Path("_build/default/src/cabol.exe")) is False)
+
+    # terminate_group regression: the leader exits on TERM while an owned
+    # grandchild ignores TERM (SIG_IGN survives its exec of sleep). A bare
+    # communicate return would leak the group; the driver must KILL it.
+    leader = subprocess.Popen(
+        ["sh", "-c", "sh -c 'trap \"\" TERM; exec sleep 120' & wait"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True)
+    try:
+        driver.terminate_group(leader, grace=2)
+        check("terminate-group-leader-reaped", leader.returncode is not None)
+        check("terminate-group-no-survivors", not driver.group_alive(leader.pid))
+    finally:
+        if driver.group_alive(leader.pid):
+            try:
+                os.killpg(leader.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        try:
+            leader.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        check("terminate-group-cleanup", not driver.group_alive(leader.pid))
+
+    # run_command timeout lifecycle through the real entry: a cooperative
+    # lineage (default TERM disposition throughout) exceeds its deadline;
+    # the driver reports the timeout without leaking raw output, stays
+    # bounded, and leaves the owned group dead. The TERM-ignoring lineage
+    # above already proves the KILL path; this proves the timeout path.
+    with tempfile.TemporaryDirectory(prefix="map-family-timeout-") as raw_private:
+        private = Path(raw_private)
+        pid_file = private / "grandchild.pid"
+        started = time.monotonic()
+        try:
+            driver.run_command(
+                "probe-timeout",
+                ["sh", "-c",
+                 f"sleep 30 & echo $! > {pid_file}; wait"],
+                cwd=ROOT, env={"PATH": os.environ.get("PATH", "/bin:/usr/bin")},
+                timeout=2, private_dir=private)
+            check("run-command-timeout-refused", False)
+        except driver.DriverError as error:
+            check("run-command-timeout-refused", "exceeded its 2s deadline" in str(error))
+            check("run-command-timeout-no-raw-leak",
+                  "sleep" not in str(error) and "$!" not in str(error))
+        elapsed = time.monotonic() - started
+        check("run-command-timeout-bounded", elapsed < 30)
+        try:
+            grandchild = int(pid_file.read_text().strip())
+        except (OSError, ValueError):
+            grandchild = -1
+        if grandchild <= 0:
+            check("run-command-timeout-group-dead", False)
+        else:
+            survived = True
+            reap_deadline = time.monotonic() + 5.0
+            while survived and time.monotonic() < reap_deadline:
+                try:
+                    os.kill(grandchild, 0)
+                except ProcessLookupError:
+                    survived = False
+                except PermissionError:
+                    pass
+                if survived:
+                    time.sleep(0.05)
+            check("run-command-timeout-group-dead", not survived)
 
     # End-to-end --validate-only through the real driver entry point.
     scrubbed = {key: value for key, value in os.environ.items()
