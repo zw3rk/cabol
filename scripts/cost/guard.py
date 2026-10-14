@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Verdict matrix of a program, and a compare of two matrices.
+"""Verdict matrix of a program, a compare of two matrices, and equality
+across cases of one matrix.
 
 The matrix of a case is: one well-formed context for each of the six
 script purposes; the case's accepting and rejecting contexts; the 13
@@ -9,7 +10,15 @@ bounded mutation of every field of each accepting context.
 ``compare`` exits 0 when every verdict and rejection kind agrees, and 1
 when a verdict flips or a rejection kind changes. A check replaced by a
 builtin fault fails the gate. An experiment error is not a verdict:
-compare refuses a matrix that contains one.
+compare refuses a matrix that contains one. It also refuses two matrices
+whose sources, contexts, evaluator, or parameters differ.
+
+``equal`` checks named cases inside one matrix. They must name the same
+rows and agree on the verdict and the rejection kind of every row. It
+exits 1 when a verdict or a kind differs, and 2 when the row sets differ,
+a named case is missing or failed, a cell is not a valid accept or reject
+outcome, or the matrix cannot be read. Different sources are allowed:
+that refusal stays in ``compare``.
 """
 
 from __future__ import annotations
@@ -249,6 +258,24 @@ def _hex64(value: object) -> bool:
     )
 
 
+def _verdict_kind_error(label: str, case_id: str, name: str, row: dict) -> str | None:
+    """Cell rule shared by compare and equal, so the two modes cannot drift.
+
+    A reject needs a string in REJECT_KINDS. An accept may carry only an
+    absent or null kind. The text names the case and the row. ``label``
+    is the mode prefix (``baseline``, ``changed``, or ``equal``).
+    """
+    kind = row.get("reject_kind")
+    if row["verdict"] == "accept":
+        if kind is not None:
+            return f"{label}: {case_id} {name} accept carries a rejection kind"
+        return None
+    # A list or object is not a member of the set; it is an invalid kind.
+    if not isinstance(kind, str) or kind not in REJECT_KINDS:
+        return f"{label}: {case_id} {name} invalid rejection kind {kind}"
+    return None
+
+
 def _validate_document(document: dict, label: str) -> dict[str, dict]:
     """Refuse an invalid matrix before any verdict is compared.
 
@@ -307,11 +334,9 @@ def _validate_document(document: dict, label: str) -> dict[str, dict]:
                 _hex64(row.get("context_sha256")),
                 f"{label}: {case_id} {name} missing context digest",
             )
-            kind = row.get("reject_kind")
-            if row["verdict"] == "accept":
-                _require(kind is None, f"{label}: {case_id} {name} accept carries a rejection kind")
-            else:
-                _require(kind in REJECT_KINDS, f"{label}: {case_id} {name} invalid rejection kind {kind}")
+            detail = _verdict_kind_error(label, case_id, name, row)
+            if detail is not None:
+                raise SystemExit(detail)
         if status == "excluded":
             _require(rows == [], f"{label}: {case_id} excluded coverage still has rows")
         else:
@@ -590,6 +615,223 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _equal_error(message: str) -> int:
+    print(message, file=sys.stderr)
+    return 2
+
+
+def _verdict_cell(verdict: object, kind: object) -> str:
+    shown = "None" if kind is None else str(kind)
+    return f"{verdict}/{shown}"
+
+
+def _index_matrix_cases(document: object, wanted: list[str]) -> dict[str, dict] | str:
+    """Named cases, or a diagnostic when the document cannot be used."""
+    cases = document.get("cases") if isinstance(document, dict) else None
+    if not isinstance(cases, list):
+        return "equal: not a matrix document"
+    indexed: dict[str, dict] = {}
+    occurrences: dict[str, int] = {}
+    for case in cases:
+        if not isinstance(case, dict):
+            return "equal: a case is not an object"
+        case_id = case.get("case_id")
+        if not isinstance(case_id, str) or not case_id:
+            return "equal: missing case id"
+        occurrences[case_id] = occurrences.get(case_id, 0) + 1
+        indexed[case_id] = case
+    duplicated = [case_id for case_id in wanted if occurrences.get(case_id, 0) > 1]
+    if duplicated:
+        return "equal: duplicate case id " + ", ".join(duplicated)
+    return indexed
+
+
+def _experiment_failure(case: dict) -> str | None:
+    """A compile or experiment failure has no verdict rows to compare."""
+    status = case.get("status")
+    if status == "error" or case.get("error"):
+        detail = case.get("diagnostic") or case.get("error") or "experiment error"
+        return str(detail)
+    rows = case.get("rows")
+    if status != "measured" or not isinstance(rows, list) or len(rows) == 0:
+        detail = case.get("diagnostic") or case.get("note") or f"status {status}"
+        return f"no verdict rows ({detail})"
+    for row in rows:
+        verdict = row.get("verdict") if isinstance(row, dict) else None
+        if verdict not in ("accept", "reject"):
+            name = row.get("name") if isinstance(row, dict) else None
+            return f"row {name} is not a script verdict ({verdict})"
+    return None
+
+
+def _index_rows(case_id: str, rows: list) -> dict[str, dict] | str:
+    indexed: dict[str, dict] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            return f"equal: {case_id} has a row that is not an object"
+        name = row.get("name")
+        if not isinstance(name, str) or not name:
+            return f"equal: {case_id} has a row with no name"
+        if name in indexed:
+            return f"equal: duplicate row name in {case_id}: {name}"
+        indexed[name] = row
+    return indexed
+
+
+def _row_set_message(
+    case_id: str,
+    reference: str,
+    only_reference: list[str],
+    only_case: list[str],
+) -> str:
+    parts = []
+    if only_reference:
+        parts.append("only in " + reference + ": " + ", ".join(only_reference))
+    if only_case:
+        parts.append("only in " + case_id + ": " + ", ".join(only_case))
+    return f"equal: row names differ for {case_id}: " + "; ".join(parts)
+
+
+def equal_cases(
+    document: object,
+    case_ids: list[str],
+    reference: str,
+) -> tuple[int, str, dict | None]:
+    """Compare named cases in one matrix to ``reference``.
+
+    Returns ``(status, text, payload)``. Status 0 is identical coverage
+    and identical verdicts. Status 1 is a verdict or rejection-kind
+    difference. Status 2 is a usage or input problem; ``text`` is the
+    diagnostic and ``payload`` is ``None``. A difference in row names is
+    status 2, never status 0. So is a cell that is not a valid accept
+    or reject outcome, including when both sides carry the same invalid
+    cell. Every selected case, the reference included, is checked before
+    any comparison or payload is built.
+
+    Source bytes are not required to match. ``compare`` keeps that rule
+    for two matrices. Both modes use ``_verdict_kind_error``.
+    """
+    if len(case_ids) != len(set(case_ids)):
+        repeated = sorted({case_id for case_id in case_ids if case_ids.count(case_id) > 1})
+        message = "equal: duplicate case " + ", ".join(repeated)
+        return 2, message, None
+    if len(case_ids) < 2:
+        return 2, "equal: fewer than two cases", None
+    if reference not in case_ids:
+        return 2, f"equal: reference {reference} is not a named case", None
+    indexed = _index_matrix_cases(document, case_ids)
+    if isinstance(indexed, str):
+        return 2, indexed, None
+    missing = [case_id for case_id in case_ids if case_id not in indexed]
+    if missing:
+        return 2, "equal: missing case " + ", ".join(missing), None
+    failures = []
+    for case_id in case_ids:
+        detail = _experiment_failure(indexed[case_id])
+        if detail is not None:
+            failures.append(f"equal: experiment failure in {case_id}: {detail}")
+    if failures:
+        return 2, "\n".join(failures), None
+
+    tables: dict[str, dict[str, dict]] = {}
+    for case_id in case_ids:
+        rows = indexed[case_id]["rows"]
+        table = _index_rows(case_id, rows)
+        if isinstance(table, str):
+            return 2, table, None
+        tables[case_id] = table
+
+    # Before coverage or verdict comparison, and before any payload exists.
+    kind_errors = []
+    for case_id in case_ids:
+        for name in sorted(tables[case_id]):
+            detail = _verdict_kind_error("equal", case_id, name, tables[case_id][name])
+            if detail is not None:
+                kind_errors.append(detail)
+    if kind_errors:
+        return 2, "\n".join(kind_errors), None
+
+    reference_names = set(tables[reference])
+    coverage = []
+    others = [case_id for case_id in case_ids if case_id != reference]
+    for case_id in others:
+        names = set(tables[case_id])
+        if names == reference_names:
+            continue
+        only_reference = sorted(reference_names - names)
+        only_case = sorted(names - reference_names)
+        coverage.append(_row_set_message(case_id, reference, only_reference, only_case))
+    if coverage:
+        return 2, "\n".join(coverage), None
+
+    results = []
+    lines = []
+    differing_cases = 0
+    for case_id in others:
+        diffs = []
+        for name in sorted(reference_names):
+            before = tables[reference][name]
+            after = tables[case_id][name]
+            before_verdict = before.get("verdict")
+            after_verdict = after.get("verdict")
+            before_kind = before.get("reject_kind")
+            after_kind = after.get("reject_kind")
+            if before_verdict == after_verdict and before_kind == after_kind:
+                continue
+            diffs.append(
+                {
+                    "name": name,
+                    "reference_verdict": before_verdict,
+                    "reference_reject_kind": before_kind,
+                    "verdict": after_verdict,
+                    "reject_kind": after_kind,
+                }
+            )
+        if diffs:
+            differing_cases += 1
+        noun = "row" if len(diffs) == 1 else "rows"
+        lines.append(f"{case_id}: {len(diffs)} differing {noun}")
+        for diff in diffs:
+            lines.append(
+                f"{case_id} {diff['name']} "
+                f"{_verdict_cell(diff['reference_verdict'], diff['reference_reject_kind'])} -> "
+                f"{_verdict_cell(diff['verdict'], diff['reject_kind'])}"
+            )
+        results.append({"case": case_id, "count": len(diffs), "rows": diffs})
+    if differing_cases == 0:
+        lines.append(f"all equal to {reference}")
+    elif differing_cases == 1:
+        lines.append(f"1 case differs from {reference}")
+    else:
+        lines.append(f"{differing_cases} cases differ from {reference}")
+    payload = {
+        "cases": list(case_ids),
+        "reference": reference,
+        "results": results,
+    }
+    return (1 if differing_cases else 0), "\n".join(lines) + "\n", payload
+
+
+def cmd_equal(args: argparse.Namespace) -> int:
+    case_ids = list(args.case or [])
+    reference = case_ids[0] if args.reference is None else args.reference
+    try:
+        document = load_document(args.matrix)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        detail = " ".join(str(exc).split())
+        return _equal_error(f"equal: cannot read {args.matrix}: {detail}")
+    status, text, payload = equal_cases(document, case_ids, reference)
+    if status == 2:
+        if text:
+            print(text, file=sys.stderr)
+        return 2
+    sys.stdout.write(text)
+    if args.json_out is not None:
+        args.json_out.parent.mkdir(parents=True, exist_ok=True)
+        args.json_out.write_text(dumps(payload), encoding="utf-8")
+    return status
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Verdict guard for compiled scripts.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -625,6 +867,26 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "Does not waive source, context, evaluator, or parameter identity.",
     )
     compare.set_defaults(func=cmd_compare)
+
+    equal = sub.add_parser(
+        "equal",
+        help="Fail unless named cases in one matrix share verdicts and rejection kinds.",
+    )
+    equal.add_argument("matrix", type=Path)
+    equal.add_argument("--case", action="append", required=True, dest="case")
+    equal.add_argument(
+        "--reference",
+        default=None,
+        help="Case the others are compared with. Default: the first --case.",
+    )
+    equal.add_argument(
+        "--json",
+        type=Path,
+        default=None,
+        dest="json_out",
+        help="Write the per-case differences as JSON.",
+    )
+    equal.set_defaults(func=cmd_equal)
     return parser.parse_args(argv)
 
 

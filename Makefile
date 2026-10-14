@@ -1421,3 +1421,29 @@ update-r4p0-params-golden: ## Regenerate the R4-P0 applied-instance golden bytes
 	@DUNE_CACHE=enabled direnv exec . dune build -j 1 test/backend/test_apply_params.exe
 	@CABOL_R4P0_GOLDEN_UPDATE=1 CABOL_R4P0_GOLDEN_DIR=$(CURDIR)/test/golden/params \
 		DUNE_CACHE=enabled direnv exec . dune exec -- ./test/backend/test_apply_params.exe
+
+.PHONY: test-cost-fixture-matrix
+# Ruling 5 (2026-10-14): the five locked vesting fixtures share one verdict
+# matrix. The compiler work is still in review, so this target fails until
+# it lands. It is not a dependency of `make test` or any other aggregate.
+# The EXIT trap deletes the temporary directory on success and on failure,
+# then exits with the status of the failing command.
+test-cost-fixture-matrix: ## Compare the five locked vesting fixtures to PasCard. Expected to fail until that compiler work lands. Not part of make test.
+	work=$$(mktemp -d) && \
+	trap 'status=$$?; rm -rf "$$work"; exit $$status' EXIT && \
+	python3 scripts/cost/guard.py matrix \
+		--bindir _build/install/default/bin \
+		--out "$$work/matrix.json" \
+		--work "$$work/build" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog && \
+	python3 scripts/cost/guard.py equal "$$work/matrix.json" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--reference locked-fc01-pascard
