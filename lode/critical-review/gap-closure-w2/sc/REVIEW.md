@@ -44,7 +44,7 @@ what the diff actually contains; nothing found in the diff is hidden by it).
 
 3. **(minor, controller-side at filing) REGISTER PROPOSAL numbering
    collision.** The proposal claims "numbering continues CBL-01..CBL-30" —
-   true at the lane's branch point (verified: no `CBL-31` exists in
+   true at the lane's branch point (verified: no `CBL-54` exists in
    `ac04a625e`'s copy of `sections/cabol.md`), but the controller-side
    register already carries a `CBL-31` from another W2 lane. The controller
    must renumber when filing. Not a lane defect (workers may not read or

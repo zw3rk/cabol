@@ -609,7 +609,8 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DK-REPORT.md`).
 
 ---
 
-**KRD-20 — Continuation datum reads are checked `tx[...]` views, fail-closed
+**KRD-40 — Continuation datum reads are checked `tx[...]` views, fail-closed
+renumbered from KRD-20 on 2026-10-14, ruling 12
 and exactly-one.** DO: read the unique datum-carrying output at a party
 credential as a checked view — ``tx[`outputs;`datum_tag_at("cred56")]`` for
 the datum's Constr tag, ``tx[`outputs;`datum_field_at("cred56"; tag; index;
@@ -635,7 +636,7 @@ field all fail the read fail-closed.
 
 **KRD-15(5) amendment** — append to row 5: *"Datum reads on outputs are no
 longer in this row: the checked datum views (`datum_tag_at` /
-`datum_field_at`, KRD-20) are sanctioned on the current route
+`datum_field_at`, KRD-40) are sanctioned on the current route
 (2026-10-03 gap-closure, lane D-K). The row keeps the remaining pre-lock
 traversal views (`where` masks, `credential'`, `int'`, `sha256'` beyond the
 checked-view set)."*
@@ -677,10 +678,11 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TK-REPORT.md`).
 Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (amends KRD-06/KRD-09/KRD-15/KRD-16; continues the v1.1 numbering with
-KRD-20 — the controller owns the file and final numbering).
+KRD-41 — the controller owns the file and final numbering).
 
 ```markdown
-**KRD-20 — Validity upper-bound view and fences (post gap-closure
+**KRD-41 — Validity upper-bound view and fences (post gap-closure
+renumbered from KRD-20 on 2026-10-14, ruling 12
 2026-10-03).** The checked-view idiom covers both validity endpoints:
 ``tx[`validity;`to]`` reads the effective *finite* upper bound in POSIX ms
 — closed ``t`` ("valid through ``t``") reads as ``t``, open ``t`` ("valid
@@ -713,7 +715,7 @@ Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries three entries numbered KRD-20: Checked TxInfo value views
 (lane VK, line 382); Continuation datum reads are checked
 `tx[...]` views (lane D-K, line 612); Validity upper-bound view
-and fences (lane T-K, line 683). Cite them by title or lane, not
+and fences (lane T-K, line 684). Cite them by title or lane, not
 by number alone.
 
 ---
@@ -725,12 +727,13 @@ Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (controller applies; numbering continues at the controller's discretion —
 the W1 lanes' proposals landed as KRD-20 on the integration branch, so
-this is written as KRD-21 there; renumber freely, the ID is cited
+this is written as KRD-42 there; renumber freely, the ID is cited
 nowhere else):
 
 ---
 
-**KRD-21 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
+**KRD-42 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
+renumbered from KRD-21 on 2026-10-14, ruling 12
 fee/price/bond math as integer-width arithmetic in `require` comparisons
 over checked views (KRD-20), with the bound a literal, a name bound to
 one, an integer view, or arithmetic over those:
@@ -767,7 +770,7 @@ integer domain — a 10^32 literal or a folded 2.5e25 product refuses
 `KARD-E2704`, it does not widen the comparison's range.
 
 **Amendment to the KRD-15 preamble** (attested-operator set): the locked
-surface's sanctioned expression set now additionally includes the KRD-21
+surface's sanctioned expression set now additionally includes the KRD-42
 arithmetic operators `` * `` / `` / `` / `` mod `` over integer widths in
 require comparisons; the expressibility-gap rows KRD-15(5)/(6) as amended
 by KRD-20 are unchanged, and subtraction/addition remain unsanctioned on
@@ -777,7 +780,7 @@ existed here — a translation needing them still records the gap).
 Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries two entries numbered KRD-21: Own-script identity views
 (lane I-K, line 554); Integer arithmetic `*` `/` `/` `/` `mod`
-(lane M-K, line 733). Cite them by title or lane, not by number
+(lane M-K, line 735). Cite them by title or lane, not by number
 alone.
 
 ---

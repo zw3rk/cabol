@@ -260,7 +260,7 @@ Prediction for the post-merge census: ~65.6% of karda rows IMPROVE
    posture records the gap in LIMITATIONS, it does not check green"). If
    the controller wants no-export artifacts to verify as such, that is a
    controller ruling on the check contract.
-4. **Addition (`+`) on the q-surface vs the M-K amendment.** KRD-21 (M-K,
+4. **Addition (`+`) on the q-surface vs the M-K amendment.** KRD-42 (M-K,
    canonical route) records "subtraction/addition remain unsanctioned on
    this surface"; the q-surface corpus attests `+` once
    (CU-039:88's `(datum`waitTime)+datum`lockTime` window fence, an

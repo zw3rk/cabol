@@ -267,7 +267,7 @@ the bullets say is missing):
   behaviour is FALSE-by-construction rather than crash-by-accident
   (inclusive) or crash (strict, documented).
 - Unblocked LIMITATIONS shape: "valid_before/valid_before_or_at rendered
-  with `VALIDATE TIME-RANGE IS [AT OR] BEFORE <bound>` (CBL-31);
+  with `VALIDATE TIME-RANGE IS [AT OR] BEFORE <bound>` (CBL-52);
   net acceptance relation exact on finite closed/strict upper windows;
   non-finite upper bounds reject (fail-closed)".
 - Still pending-route (NOT this lane): the locked qualified verb header
@@ -346,11 +346,11 @@ the bullets say is missing):
 > Upper-bound fences mirror the lower-bound pair: `VALIDATE TIME-RANGE IS
 > BEFORE` is the strict reading (vodka `valid_before`: effective upper end
 > `< t`), `VALIDATE TIME-RANGE IS AT OR BEFORE` the inclusive reading
-> (effective upper end `<= t`); see CBL-31 for the finite-bound law.
+> (effective upper end `<= t`); see CBL-52 for the finite-bound law.
 
-**New rule CBL-31 — Validity upper-bound fences and the finite-bound law.**
+**New rule CBL-52 — Validity upper-bound fences and the finite-bound law.**
 
-> **CBL-31 — Upper-bound fences are `IS BEFORE` (strict) and
+> **CBL-52 — Upper-bound fences are `IS BEFORE` (strict) and
 > `IS AT OR BEFORE` (inclusive); they are FALSE on a non-finite upper
 > bound.** The upper fence reads the transaction validity range's
 > effective inclusive upper endpoint — a closed upper bound `v` counts as
@@ -389,7 +389,7 @@ the bullets say is missing):
 narrowed):
 
 > Row narrowed 2026-10-04 (lane T-C): the validity upper bound is no
-> longer a CBL-25 gap — `IS BEFORE` / `IS AT OR BEFORE` (CBL-31) express
+> longer a CBL-25 gap — `IS BEFORE` / `IS AT OR BEFORE` (CBL-52) express
 > the strict/inclusive upper fences with fail-closed infinite handling.
 > The locked qualified subject form (`VALIDATE TIME-RANGE OF TX-INFO OF
 > SCRIPT-CONTEXT IS …`, LOCK:50-51) remains pending-route.

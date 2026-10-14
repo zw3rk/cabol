@@ -61,7 +61,7 @@ correct reading of the WO mission given the base state.
    the controller add a mechanical golden for word MOD post-merge.
 3. **minor.** `docs/CABOL - Formal Grammar Specification.md` §6 still
    reads `<term> ::= <factor> { ( * | / ) <factor> }` — no MOD. Docs
-   are outside the ACL, and the REGISTER PROPOSAL (CBL-31) documents
+   are outside the ACL, and the REGISTER PROPOSAL (CBL-53) documents
    the sanctioned surface, but the report's findings section does not
    flag the GRAMMAR-doc drift for the controller.
 4. **nit.** `mc_desugar_mod` (`src/parser/parser.mly:88-113`) evaluates
@@ -167,7 +167,7 @@ correct reading of the WO mission given the base state.
   the exact baseline diagnostic; §6 findings 3 and 4 verified true by
   me; the two base signatures not appearing in the author's capture
   are explicitly flagged "not run here, reported as such". The
-  REGISTER PROPOSAL numbering (CBL-31 continuing after CBL-30) checks
+  REGISTER PROPOSAL numbering (CBL-53 continuing after CBL-30) checks
   out against `sections/cabal.md` (last rule CBL-30 at :359); register
   files untouched by the lane.
 

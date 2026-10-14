@@ -132,7 +132,7 @@ exist as cited
 (`corpus-translation-2026-09-17/GAP-ANALYSIS-2026-10-02.md:40,227`);
 `base-test-failures.txt` holds the 13 recorded signatures including the two
 the report says now pass; the register currently ends at ABA-24, so the
-ABA-25 proposal numbering is correct, and the register files were not
+ABA-45 proposal numbering is correct, and the register files were not
 edited by the lane. No hidden limitation found in the diff.
 
 ## D. Test quality — PASS (commands I ran)

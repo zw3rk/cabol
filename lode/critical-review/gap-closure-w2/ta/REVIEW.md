@@ -151,7 +151,7 @@ in this module.
 - Base-vs-HEAD additive-only probes (scratch checkouts of `ac04a625e` and
   HEAD via `git archive`, probe sources in `/tmp/ta-probe/`): results in F1.
 - Register citations: current register ends at ABA-24
-  (`sections/adabasic.md:398`), so the proposed ABA-25 is the next free id;
+  (`sections/adabasic.md:398`), so the proposed ABA-46 is the next free id;
   the ABA-20 amendment target text matches the live row
   (`sections/adabasic.md:299`).
 - Not run (and reported as such): the full workspace `dune test -j 1` (the

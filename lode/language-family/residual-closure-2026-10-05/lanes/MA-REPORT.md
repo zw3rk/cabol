@@ -305,7 +305,7 @@ the sanctioned shapes) — and states the three sanctioned legs, one per
 
 - `MINTS_OWN_ASSET_AT_LEAST(TokenName, Bound)` — the minted quantity of
   (own policy, TokenName) is >= Bound; an absent asset counts as
-  quantity 0 (the ABA-25 bound law). `TokenName` is a ByteString payload
+  quantity 0 (the ABA-47 bound law). `TokenName` is a ByteString payload
   field; `Bound` is a non-negative integer literal or an Integer payload
   field (a negative literal is ABAS-E2261; a field bound carries the
   runtime non-negative guard).

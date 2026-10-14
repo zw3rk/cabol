@@ -12,7 +12,7 @@ found: (F1) the lane's `typed.mli` edit drifted the fl-w2 installed-API
 baseline digest — a deterministic karda-scope failure this report's
 round-1 §3 wrongly claimed absent; (F2) the NegInf-upper corner CEK-erred
 in compiled code while every prose surface (this report, `typed.mli`,
-the `value_view` header, the KRD-20 proposal) claimed FALSE; (F3,
+the `value_view` header, the KRD-41 proposal) claimed FALSE; (F3,
 minor) the sanctioned-domains diagnostic wording changed on a
 pre-existing rejection — recorded, no action. Round 2 fixes F1
 (digest reconciliation, commit `849929e8c`) and F2 in the CODE per the
@@ -65,7 +65,7 @@ Commits (branch `family/tk-gap01`):
    two closing parens my probe-file removal sed had dropped; caught by
    the full build before any test ran)
 4. `7cd2514c5` — karda(T-K): lane report (semantics table, test
-   evidence, fixture pins, GAP retirement claim, KRD-20 register
+   evidence, fixture pins, GAP retirement claim, KRD-41 register
    proposal)
 5. `f1cabd7d1` — gap-closure(w2): T-K lane review — REVISE (the
    round-1 dossier, recorded on the branch)
@@ -263,7 +263,7 @@ route-landing sweep.
    **Round-1 defect (review F2), fixed in code:** round 1 dispatched
    only the Finite and PosInf tags — the NegInf tag fell through to
    TError, so compiled NegInf-upper fences CEK-errored while this
-   report, `typed.mli`, the `value_view` header and the KRD-20
+   report, `typed.mli`, the `value_view` header and the KRD-41
    proposal all claimed FALSE. Per the controller ruling the CODE was
    fixed (`ext_tag_test` routes `neg_inf_tag` to the same `infinite`
    arm when `upper`), and the discriminating disjunction-reachability
@@ -308,10 +308,10 @@ route-landing sweep.
 Verbatim, ready to paste into
 `lode/language-family/corpus-translation-2026-09-17/sections/karda.md`
 (amends KRD-06/KRD-09/KRD-15/KRD-16; continues the v1.1 numbering with
-KRD-20 — the controller owns the file and final numbering).
+KRD-41 — the controller owns the file and final numbering).
 
 ```markdown
-**KRD-20 — Validity upper-bound view and fences (post gap-closure
+**KRD-41 — Validity upper-bound view and fences (post gap-closure
 2026-10-03).** The checked-view idiom covers both validity endpoints:
 ``tx[`validity;`to]`` reads the effective *finite* upper bound in POSIX ms
 — closed ``t`` ("valid through ``t``") reads as ``t``, open ``t`` ("valid

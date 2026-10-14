@@ -37,7 +37,7 @@ Nothing fundamental — one bounded fix round.
    This contradicts `src/cps/datum_schema.mli:30-31` ("lists the nearest known
    module spellings"), the report's semantics table (DS-REPORT.md §2, "unknown
    module → located file:line:col diagnostic naming near-miss spellings"), and
-   the REGISTER PROPOSAL CBL-31 text ("Unknown modules in the family are
+   the REGISTER PROPOSAL CBL-55 text ("Unknown modules in the family are
    located compile-time errors that name near-miss spellings") — which the
    controller would paste into the style guide as-is, making the false claim
    law. The WO's actual requirement (unknown module → located diagnostic) IS

@@ -412,7 +412,7 @@ number after ABA-24):
 
 ---
 
-**ABA-25 — Integer arithmetic is a typed `COMPUTE` statement, never
+**ABA-47 — Integer arithmetic is a typed `COMPUTE` statement, never
 inline policy math; `MOD` pairs with floor `/`.** Fee/price/bond
 arithmetic is spelled as linear typed statements whose operands are
 parameters, integer literals, previously COMPUTEd locals, or `+ - * /
@@ -454,7 +454,7 @@ arithmetic" posture):
 
 | Construct | Status | Required action |
 |---|---|---|
-| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-25; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
+| Integer arithmetic (`COMPUTE x AS INT = …`, `*`, `/` floor, `MOD`, comparison REQUIRE legs over parameters/literals/COMPUTEd locals) | Sanctioned as of lane M-A (2026-10-03) on the parameterized structural route; datum-field operands not yet lowerable | Spell per ABA-47; record datum-field arithmetic as a gap (ABA-20) until a route sanctions it |
 
 ---
 

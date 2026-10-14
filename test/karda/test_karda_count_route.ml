@@ -292,7 +292,7 @@ let test_diag_count_of_integer_field _ =
        ())
 
 let test_diag_count_of_validity_view _ =
-  (* a KRD-20 view is a read, never a traversal: count of the PosixTime
+  (* a KRD-41 view is a read, never a traversal: count of the PosixTime
      view refuses like any scalar *)
   assert_refusal_at ~label:"diag-count-view" ~code:"KARD-E2905" ~line:4
     (locked_source
