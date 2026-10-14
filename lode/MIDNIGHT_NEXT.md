@@ -714,6 +714,12 @@ operational snapshots. The adapter does not replace the official Midnight archiv
 node, Midnight chain indexer, GraphQL/API services or wallet synchronization.
 It does not change CABOL's compiler, ledger-v8 pins or native proof route.
 
+The completed specification at `b315fe3ae0ed20fba07222daaf3b6735a8c02fb7`
+received [independent source verification](critical-review/midnight-native-integration-2026-10-14/kalxas-midnight-spec-independent-review.txt),
+[acceptance of its two corrections](critical-review/midnight-native-integration-2026-10-14/kalxas-midnight-spec-fix-confirmation.txt),
+and [final GPT-6 Astra validation](critical-review/midnight-native-integration-2026-10-14/kalxas-midnight-spec-astra-review.txt).
+All three verdicts are preserved verbatim; their scope is this specification.
+
 **Recommended boundary, subject to the implementation gates below:** project the
 required Cardano history into a separate PostgreSQL database and run the actual,
 unmodified Midnight `1.0.400` SQL follower against it. Own the projection/export
@@ -1208,7 +1214,7 @@ No lane may pass with disabled/ignored mainchain checks, empty required tables,
 synthetic current balances, silently skipped corrupt blocks or partial ledger
 facts. This specification records planned work; no A0–A5 outcome is yet proven.
 
-Final scoped [GPT-6 Astra source acceptance](critical-review/midnight-native-integration-2026-10-14/remaining-source-astra-review.txt)
+Earlier scoped [GPT-6 Astra source acceptance](critical-review/midnight-native-integration-2026-10-14/remaining-source-astra-review.txt)
 is preserved verbatim. It covers the consequential compiler/frontend/service
 and driver changes; execution evidence above qualifies runtime outcomes.
 No source-review verdict alone establishes a build, proof or deployment.
