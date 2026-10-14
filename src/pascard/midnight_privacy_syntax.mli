@@ -144,5 +144,10 @@ val suffix_width_bytes : string -> int option
 
 val expression_span : expression -> span
 val statement_span : statement -> span
-(** Lexical privacy-grammar dispatch: a [witness] declaration together
-    with a [disclosure] write. Never manufactures typed output. *)
+(** Lexical privacy-grammar dispatch over comment/string-free tokens:
+    a [circuit] header, a [witness] declaration at a declaration
+    boundary, a byte-typed [ledger], and a [MidnightV1] call. An
+    identifier name alone never dispatches. Disclosure, target and
+    validation markers are never dispatch rules, and lex-broken sources
+    fall back to a comment/string-aware scan. Never manufactures typed
+    output. *)

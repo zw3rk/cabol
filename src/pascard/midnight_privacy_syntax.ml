@@ -634,38 +634,293 @@ let statement_span = function
   | If { span; _ } -> span
   | Return_unit span -> span
 
+type dispatch_token =
+  | Word of string
+  | Semi
+  | Colon
+  | Dot
+  | Lparen
+(** Word/punct tokens for the lex-failure fallback scan. *)
+
 let claims_source ~filename ~source =
-  let has_ident word tokens =
-    List.exists
-      (fun token ->
-        match token.Ep_lex.kind with
-        | Ep_lex.K_ident actual -> String.equal (lower actual) word
-        | _ -> false)
-      tokens
+  let is_ident kind word =
+    match kind with
+    | Ep_lex.K_ident actual -> String.equal (lower actual) (lower word)
+    | _ -> false
   in
-  (* Privacy grammar: circuits with witness declarations. Disclosure,
-     target and validation markers are never dispatch rules: a
-     disclosure-free, wrong-target or otherwise invalid privacy source
-     still routes here so this checker reports the failure instead of
-     falling back to the Boolean route. *)
+  let is_bytes_ident kind =
+    match kind with
+    | Ep_lex.K_ident name -> (
+        match suffix_width "bytes" name with
+        | Some width when width > 0 -> true
+        | _ -> false)
+    | _ -> false
+  in
+  (* Privacy grammar in declaration positions over comment/string-free
+     tokens. Disclosure, target and validation markers are never
+     dispatch rules: a disclosure-free, wrong-target or otherwise
+     invalid privacy source still routes here so this checker reports
+     the failure instead of falling back to the Boolean route. An
+     identifier name alone is never enough: a Boolean source whose
+     argument is renamed to [witness] still has no witness declaration,
+     no byte ledger and no other privacy marker. *)
   let privacy_grammar tokens =
-    has_ident "circuit" tokens && has_ident "witness" tokens
+    let tokens = Array.of_list tokens in
+    let count = Array.length tokens in
+    let kind index =
+      if index >= 0 && index < count then Some tokens.(index).Ep_lex.kind
+      else None
+    in
+    let at_ident index word =
+      match kind index with
+      | Some found -> is_ident found word
+      | None -> false
+    in
+    let at_any_ident index =
+      match kind index with
+      | Some (Ep_lex.K_ident _) -> true
+      | _ -> false
+    in
+    (* [circuit <name> ;]: a real circuit header, not a bare mention. *)
+    let has_circuit_header =
+      let found = ref false in
+      for index = 0 to count - 3 do
+        if
+          at_ident index "circuit" && at_any_ident (index + 1)
+          && kind (index + 2) = Some Ep_lex.K_semi
+        then found := true
+      done;
+      !found
+    in
+    (* [witness <name> :]: a witness declaration head at a declaration
+       boundary (after a [;] separator). A Boolean [params witness :
+       Boolean] names its argument [witness] but never matches: the
+       head there is [params], and the token before the name is not a
+       separator. *)
+    let has_witness_decl =
+      let found = ref false in
+      for index = 0 to count - 3 do
+        if
+          at_ident index "witness"
+          && at_any_ident (index + 1)
+          && kind (index + 2) = Some Ep_lex.K_colon
+          && (index = 0 || kind (index - 1) = Some Ep_lex.K_semi)
+        then found := true
+      done;
+      !found
+    in
+    (* [ledger <name> : Bytes<N>]: a byte-typed public cell. The Boolean
+       route declares Boolean cells only. *)
+    let has_byte_ledger =
+      let found = ref false in
+      for index = 0 to count - 4 do
+        if
+          at_ident index "ledger" && at_any_ident (index + 1)
+          && kind (index + 2) = Some Ep_lex.K_colon
+          && (match kind (index + 3) with
+             | Some found -> is_bytes_ident found
+             | None -> false)
+        then found := true
+      done;
+      !found
+    in
+    (* [MidnightV1.<name>(]: the callback/write call grammar with any
+       function name, so unsupported-callback variants still route here
+       and are refused with a located diagnostic instead of falling
+       back to the Boolean route. *)
+    let has_midnight_call =
+      let found = ref false in
+      for index = 0 to count - 4 do
+        if
+          at_ident index "midnightv1"
+          && kind (index + 1) = Some Ep_lex.K_dot
+          && at_any_ident (index + 2)
+          && kind (index + 3) = Some Ep_lex.K_lparen
+        then found := true
+      done;
+      !found
+    in
+    has_circuit_header && has_witness_decl && has_byte_ledger
+    && has_midnight_call
+  in
+  (* Best-effort comment/string stripper for lex-broken sources: the
+     lexer failed, so no token stream exists. Line ([//], [#]), brace
+     ([{...}]) and paren ([(*...*)]) comments and quoted ('...',
+     "...") spans become blanks, so keywords mentioned only in
+     comments or strings never dispatch. Unterminated spans run to end
+     of input. *)
+  let strip_broken text =
+    let length = String.length text in
+    let clean = Bytes.of_string text in
+    let blank from upto =
+      for index = from to upto - 1 do
+        if Bytes.get clean index <> '\n' then Bytes.set clean index ' '
+      done
+    in
+    let rec scan index =
+      if index >= length then ()
+      else if
+        index + 1 < length && text.[index] = '/' && text.[index + 1] = '/'
+      then
+        let stop = ref (index + 2) in
+        while !stop < length && text.[!stop] <> '\n' do incr stop done;
+        blank index !stop;
+        scan !stop
+      else if text.[index] = '#' then
+        let stop = ref (index + 1) in
+        while !stop < length && text.[!stop] <> '\n' do incr stop done;
+        blank index !stop;
+        scan !stop
+      else if text.[index] = '{' then
+        let stop = ref (index + 1) in
+        while !stop < length && text.[!stop] <> '}' do incr stop done;
+        let stop = if !stop < length then !stop + 1 else !stop in
+        blank index stop;
+        scan stop
+      else if
+        index + 1 < length && text.[index] = '(' && text.[index + 1] = '*'
+      then
+        let stop = ref (index + 2) in
+        while
+          !stop + 1 < length
+          && not (text.[!stop] = '*' && text.[!stop + 1] = ')')
+        do
+          incr stop
+        done;
+        let stop =
+          if !stop + 1 < length then !stop + 2 else length
+        in
+        blank index stop;
+        scan stop
+      else if text.[index] = '\'' || text.[index] = '"' then (
+        let quote = text.[index] in
+        let stop = ref (index + 1) in
+        let closed = ref false in
+        while !stop < length && not !closed do
+          if text.[!stop] = quote then
+            if quote = '\'' && !stop + 1 < length && text.[!stop + 1] = '\''
+            then stop := !stop + 2
+            else (
+              incr stop;
+              closed := true)
+          else incr stop
+        done;
+        blank index !stop;
+        scan !stop)
+      else scan (index + 1)
+    in
+    scan 0;
+    Bytes.to_string clean
+  in
+  (* Word/punct scan over stripped, lowered text: word boundaries come
+     from the scan itself, so [circuits] never matches [circuit]. *)
+  let fallback_grammar text =
+    let lowered = lower (strip_broken text) in
+    let length = String.length lowered in
+    let is_word_char = function
+      | 'a' .. 'z' | '0' .. '9' | '_' -> true
+      | _ -> false
+    in
+    let is_ident_start = function
+      | 'a' .. 'z' | '_' -> true
+      | _ -> false
+    in
+    let rec scan index acc =
+      if index >= length then List.rev acc
+      else
+        let char = lowered.[index] in
+        if char = ';' then scan (index + 1) (Semi :: acc)
+        else if char = '.' then scan (index + 1) (Dot :: acc)
+        else if char = '(' then scan (index + 1) (Lparen :: acc)
+        else if char = ':' then
+          if index + 1 < length && lowered.[index + 1] = '=' then
+            (* [:=] is an assignment, never a declaration colon. *)
+            scan (index + 2) acc
+          else scan (index + 1) (Colon :: acc)
+        else if is_word_char char then
+          let stop = ref (index + 1) in
+          while !stop < length && is_word_char lowered.[!stop] do
+            incr stop
+          done;
+          scan !stop (Word (String.sub lowered index (!stop - index)) :: acc)
+        else scan (index + 1) acc
+    in
+    let tokens = Array.of_list (scan 0 []) in
+    let count = Array.length tokens in
+    let word index =
+      if index >= 0 && index < count then
+        match tokens.(index) with Word text -> Some text | _ -> None
+      else None
+    in
+    let punct index expect =
+      index >= 0 && index < count && tokens.(index) = expect
+    in
+    let prev_is_semi index =
+      index - 1 >= 0
+      &&
+      (match tokens.(index - 1) with Semi -> true | _ -> false)
+    in
+    let is_name index =
+      match word index with
+      | Some text ->
+          String.length text > 0 && is_ident_start text.[0]
+      | None -> false
+    in
+    let is_bytes index =
+      match word index with
+      | Some text -> (
+          let prefix = "bytes" in
+          let plen = String.length prefix
+          and tlen = String.length text in
+          if tlen > plen && String.sub text 0 plen = prefix then (
+            let digits = String.sub text plen (tlen - plen) in
+            let numeric =
+              String.length digits > 0
+              && String.for_all
+                   (function '0' .. '9' -> true | _ -> false)
+                   digits
+            in
+            numeric && int_of_string_opt digits <> Some 0)
+          else false)
+      | None -> false
+    in
+    let scan_window width predicate =
+      let found = ref false in
+      let last = count - width in
+      if last >= 0 then
+        for index = 0 to last do
+          if predicate index then found := true
+        done;
+      !found
+    in
+    let has_circuit_header =
+      scan_window 3 (fun index ->
+          word index = Some "circuit" && is_name (index + 1)
+          && punct (index + 2) Semi)
+    in
+    let has_witness_decl =
+      scan_window 3 (fun index ->
+          word index = Some "witness"
+          && is_name (index + 1)
+          && punct (index + 2) Colon
+          && (index = 0 || prev_is_semi index))
+    in
+    let has_byte_ledger =
+      scan_window 4 (fun index ->
+          word index = Some "ledger"
+          && is_name (index + 1)
+          && punct (index + 2) Colon && is_bytes (index + 3))
+    in
+    let has_midnight_call =
+      scan_window 4 (fun index ->
+          word index = Some "midnightv1"
+          && punct (index + 1) Dot
+          && is_name (index + 2)
+          && punct (index + 3) Lparen)
+    in
+    has_circuit_header && has_witness_decl && has_byte_ledger
+    && has_midnight_call
   in
   match Ep_lex.tokenize ~file:filename source with
   | Ok tokens -> privacy_grammar tokens
-  | Error _ ->
-      (* Lexical dispatch cannot depend on a clean lex either: fall back
-         to a case-insensitive source-text scan so lex-broken privacy
-         sources still route here. Ordinary sources name neither
-         circuit nor witness. *)
-      let lowered = String.lowercase_ascii source in
-      let contains needle =
-        let nlen = String.length needle
-        and slen = String.length lowered in
-        let rec scan index =
-          index + nlen <= slen
-          && (String.sub lowered index nlen = needle || scan (index + 1))
-        in
-        scan 0
-      in
-      contains "circuit" && contains "witness"
+  | Error _ -> fallback_grammar source

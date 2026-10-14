@@ -440,7 +440,51 @@ end.
     (not
        (claims
           "program Example; begin return unit end.\n{ unterminated comment"))
-    "lex-broken ordinary source selected the privacy route"
+    "lex-broken ordinary source selected the privacy route";
+  (* An identifier name alone never dispatches: a Boolean source whose
+     argument is renamed to [witness] keeps the [params] head, gains no
+     witness declaration or byte ledger, and stays on the Boolean
+     route. *)
+  let boolean_base =
+    {|program BooleanTransition;
+target MidnightZkirV1;
+circuit transition;
+ledger accepting: Boolean := False;
+params proposed: Boolean;
+begin
+  require(accepting <> proposed);
+  MidnightV1.write(accepting, proposed);
+  return unit
+end.
+|}
+  in
+  assert_true
+    (not (claims (replace_all boolean_base "proposed" "witness")))
+    "Boolean source with witness-renamed argument selected the privacy route";
+  (* Comments never dispatch, in any comment style: the missing privacy
+     markers below appear only inside comments. *)
+  assert_true
+    (not
+       (claims
+          (boolean_base
+          ^ "// witness secretKey: Bytes32;\n\
+             // ledger currentMessage: Bytes64;\n\
+             // circuit post;\n\
+             // MidnightV1.getLocalWitness();\n\
+             { witness backupKey: Bytes32; }\n\
+             (* ledger spareCell: Bytes32; *)\n")))
+    "comment-mentioned privacy markers selected the privacy route";
+  (* Strings never dispatch: the missing privacy markers appear only
+     inside a string literal. *)
+  assert_true
+    (not
+       (claims
+          (replace_once boolean_base "target MidnightZkirV1;"
+             "target MidnightZkirV1;\n\
+              const S = \"witness secretKey: Bytes32; ledger \
+              currentMessage: Bytes64; circuit post; \
+              MidnightV1.getLocalWitness()\";")))
+    "string-mentioned privacy markers selected the privacy route"
 
 let () =
   test_reference_and_spans ();
