@@ -4985,6 +4985,18 @@ type validity_private_names = {
   validity_open_lower : string;
   validity_eff_k : string;
   validity_eff : string;
+  (* Strict Bool closure: kind, empty fields, and the 0/1 tag, on the
+     one [unConstrData] pair. Appended so a4g0..a4g42 stay put. *)
+  validity_closure_kind_k : string;
+  validity_closure_kind : string;
+  validity_closure_kind_eq_k : string;
+  validity_closure_kind_eq : string;
+  validity_closure_fields_k : string;
+  validity_closure_fields : string;
+  validity_closure_empty_k : string;
+  validity_closure_empty : string;
+  validity_closure_range_k : string;
+  validity_closure_in_range : string;
 }
 type validity_starts_core_names = {
   validity_range_uc_k : string;
@@ -5048,6 +5060,16 @@ let allocate_validity_private_names b =
   let* open_lower = priv 40 in
   let* eff_k = priv 41 in
   let* eff = priv 42 in
+  let* closure_kind_k = priv 43 in
+  let* closure_kind = priv 44 in
+  let* closure_kind_eq_k = priv 45 in
+  let* closure_kind_eq = priv 46 in
+  let* closure_fields_k = priv 47 in
+  let* closure_fields = priv 48 in
+  let* closure_empty_k = priv 49 in
+  let* closure_empty = priv 50 in
+  let* closure_range_k = priv 51 in
+  let* closure_in_range = priv 52 in
   Ok
     { validity_arity_tail1_k = arity_tail1_k;
       validity_arity_tail1 = arity_tail1;
@@ -5091,7 +5113,17 @@ let allocate_validity_private_names b =
       validity_open_add_k = open_add_k;
       validity_open_lower = open_lower;
       validity_eff_k = eff_k;
-      validity_eff = eff }
+      validity_eff = eff;
+      validity_closure_kind_k = closure_kind_k;
+      validity_closure_kind = closure_kind;
+      validity_closure_kind_eq_k = closure_kind_eq_k;
+      validity_closure_kind_eq = closure_kind_eq;
+      validity_closure_fields_k = closure_fields_k;
+      validity_closure_fields = closure_fields;
+      validity_closure_empty_k = closure_empty_k;
+      validity_closure_empty = closure_empty;
+      validity_closure_range_k = closure_range_k;
+      validity_closure_in_range = closure_in_range }
 
 let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
     ~valid_range_data (names : validity_starts_core_names) =
@@ -5149,6 +5181,16 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
   let open_lower = priv.validity_open_lower in
   let eff_k = priv.validity_eff_k in
   let eff = priv.validity_eff in
+  let closure_kind_k = priv.validity_closure_kind_k in
+  let closure_kind = priv.validity_closure_kind in
+  let closure_kind_eq_k = priv.validity_closure_kind_eq_k in
+  let closure_kind_eq = priv.validity_closure_kind_eq in
+  let closure_fields_k = priv.validity_closure_fields_k in
+  let closure_fields = priv.validity_closure_fields in
+  let closure_empty_k = priv.validity_closure_empty_k in
+  let closure_empty = priv.validity_closure_empty in
+  let closure_range_k = priv.validity_closure_range_k in
+  let closure_in_range = priv.validity_closure_in_range in
   (* S1 ABI migration: the walk decodes the REAL Plutus V3 interval:
 
        Interval    = Constr 0 [LowerBound, UpperBound]
@@ -5165,7 +5207,11 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
      The closure boolean is honored with the kernel interval.ml
      effective-endpoint semantics: a strict (open) lower bound t means the
      interval starts at t+1, so the deadline comparison uses t+1; a closed
-     bound uses t (defaults on chain: lower-closed / upper-strict). *)
+     bound uses t (defaults on chain: lower-closed / upper-strict).
+     A closure is that Bool and nothing else: constructor kind, zero
+     fields, tag 0 or tag 1. Any other shape is this walk's explicit
+     reject. On a CBOR-decoded ledger context the tag is non-negative,
+     so [tag < 2] is exactly those two. *)
   let nested items leaf =
     List.fold_right
       (fun (k, xs, producer) body ->
@@ -5192,9 +5238,49 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
   in
   let closed_body =
     (* Plutus encodes Closure = Bool as False = Constr 0, True = Constr 1
-       (PlutusTx.IsData.Instances) — tag 1 is the CLOSED bound. *)
+       (PlutusTx.IsData.Instances) — tag 1 is the CLOSED bound. The
+       surrounding range check has already admitted only tag 0 or 1, so
+       the false branch is open (effective [t + 1]). *)
     Cps_builder.letcont sp closed_k [ closed ] eff_body
       (Cps_builder.prim sp C.PEq [ v sp closure_tag; i sp 1 ] closed_k)
+  in
+  (* One comparison on the tag already taken from the pair. *)
+  let ranged_body =
+    Cps_builder.letcont sp closure_range_k [ closure_in_range ]
+      (Cps_builder.if_ sp (v sp closure_in_range) closed_body
+         (Cps_builder.error sp reject))
+      (Cps_builder.prim sp C.PLt [ v sp closure_tag; i sp 2 ] closure_range_k)
+  in
+  (* fst and snd of the single unConstrData pair, then zero fields. *)
+  let closure_decode =
+    Cps_builder.letcont sp closure_uc_k [ closure_pair ]
+      (Cps_builder.letcont sp closure_fields_k [ closure_fields ]
+         (Cps_builder.letcont sp closure_empty_k [ closure_empty ]
+            (Cps_builder.if_ sp (v sp closure_empty)
+               (Cps_builder.letcont sp closure_tag_k [ closure_tag ]
+                  ranged_body
+                  (Cps_builder.prim sp C.PFstPair [ v sp closure_pair ]
+                     closure_tag_k))
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp C.PNullList [ v sp closure_fields ]
+               closure_empty_k))
+         (Cps_builder.prim sp C.PSndPair [ v sp closure_pair ]
+            closure_fields_k))
+      (Cps_builder.prim sp C.PUnConstrData [ v sp closure_data ] closure_uc_k)
+  in
+  (* Constructor kind before unConstrData. chooseData branch order is
+     constr, map, list, int, bytes, and the unused sixth. *)
+  let closure_kind_check =
+    Cps_builder.letcont sp closure_kind_k [ closure_kind ]
+      (Cps_builder.letcont sp closure_kind_eq_k [ closure_kind_eq ]
+         (Cps_builder.if_ sp (v sp closure_kind_eq) closure_decode
+            (Cps_builder.error sp reject))
+         (Cps_builder.prim sp C.PEq [ v sp closure_kind; i sp 0 ]
+            closure_kind_eq_k))
+      (Cps_builder.prim sp C.PChooseData
+         [ v sp closure_data;
+           i sp 0; i sp 1; i sp 2; i sp 3; i sp 4; i sp 5 ]
+         closure_kind_k)
   in
   (* after the Finite check: unwrap the POSIXTime and decode the closure. *)
   let finite_body =
@@ -5215,16 +5301,8 @@ let validity_starts_core ~strict ~sp ~deadline_term ~reject ~success
         ( closure_data_k,
           [ closure_data ],
           Cps_builder.prim sp C.PHeadList [ v sp closure_tail ]
-            closure_data_k );
-        ( closure_uc_k,
-          [ closure_pair ],
-          Cps_builder.prim sp C.PUnConstrData [ v sp closure_data ]
-            closure_uc_k );
-        ( closure_tag_k,
-          [ closure_tag ],
-          Cps_builder.prim sp C.PFstPair [ v sp closure_pair ] closure_tag_k )
-        ]
-      closed_body
+            closure_data_k ) ]
+      closure_kind_check
   in
   let ext_check_body =
     Cps_builder.letcont sp ext_finite_k [ ext_finite ]

@@ -132,6 +132,33 @@ let set_datum_int (v : int) (ctx : U.data) : U.data =
 
 let base_ctx () = Fix.to_script_context_data (Fix.c01_accept_fixture ())
 
+(** Replace the lower bound's closure, leaving its Extended point alone. *)
+let set_lower_closure (closure : U.data) (ctx : U.data) : U.data =
+  let idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi
+              (fun i field ->
+                if i <> idx then field
+                else
+                  match field with
+                  | U.Constr (iv_tag, [ lower; upper ]) -> (
+                      match lower with
+                      | U.Constr (b_tag, ext :: _) ->
+                          U.Constr
+                            ( iv_tag,
+                              [ U.Constr (b_tag, [ ext; closure ]); upper ] )
+                      | _ -> assert_failure "tp: lower bound is not a Constr")
+                  | _ -> assert_failure "tp: validity range is not a 2-field Constr")
+              fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "tp: TxInfo not Constr")
+  | _ -> assert_failure "tp: ScriptContext not Constr"
+
 let ctx_with upper = set_valid_range (interval ~upper) (base_ctx ())
 
 (* ------------------------------------------------------------------ *)
@@ -573,6 +600,42 @@ let test_closure_tag_is_bool _ =
   error_term ~msg:"tag 200 is not a Bool" (ctx ~time:5000 ~tag:200)
 
 (* ------------------------------------------------------------------ *)
+(* 13. Public canonical lower bound. This is the StartsAtOrAfter       *)
+(*     program, which reaches the shared fragment decoder. Constr 0    *)
+(*     stays open (effective t + 1) and Constr 1 stays closed          *)
+(*     (effective t). Tags 3 and 200 are the error term. Tags 2 and    *)
+(*     7 to 126 stay out of this suite.                                *)
+(* ------------------------------------------------------------------ *)
+
+let test_canonical_lower_closure_tag _ =
+  let arts =
+    compile_ok ~msg:"canonical lower closure"
+      (shell1 "  require Context.Validity.StartsAtOrAfter(1000);\n")
+  in
+  let ctx ~time ~tag =
+    let base =
+      Fix.to_script_context_data ~validity_lower:time (Fix.c01_accept_fixture ())
+    in
+    set_lower_closure (U.Constr (Z.of_int tag, [])) base
+  in
+  let error_term ~msg data =
+    match eval arts data with
+    | Eval.Failure "error term" -> ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s: expected the error term; got %s" msg
+             (Eval.string_of_outcome other))
+  in
+  assert_unit ~msg:"closed 1000 (eff 1000) meets StartsAtOrAfter(1000)"
+    (eval arts (ctx ~time:1000 ~tag:1));
+  assert_unit ~msg:"open 999 (eff 1000) meets StartsAtOrAfter(1000)"
+    (eval arts (ctx ~time:999 ~tag:0));
+  error_term ~msg:"closed 999 (eff 999) misses StartsAtOrAfter(1000)"
+    (ctx ~time:999 ~tag:1);
+  error_term ~msg:"tag 3 is not a Bool" (ctx ~time:1000 ~tag:3);
+  error_term ~msg:"tag 200 is not a Bool" (ctx ~time:1000 ~tag:200)
+
+(* ------------------------------------------------------------------ *)
 (* Suites                                                              *)
 (* ------------------------------------------------------------------ *)
 
@@ -599,6 +662,8 @@ let suite =
          "additive: legacy routes unchanged" >:: test_additivity;
          "closure tag is a bool (0 open, 1 closed, other tags reject)"
          >:: test_closure_tag_is_bool;
+         "canonical lower closure tag is a bool"
+         >:: test_canonical_lower_closure_tag;
        ]
 
 let () = run_test_tt_main suite

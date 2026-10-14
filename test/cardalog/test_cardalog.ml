@@ -5476,6 +5476,72 @@ let test_example_shared_signer_eval_accepts_ben _ =
       | _ -> assert_failure "shared_signer eval JSON root must be object"
 
 
+(** [tx_lower_bound(1000)] reaches the shared predicate decoder. *)
+let test_tx_lower_bound_closure_tag _ =
+  let source = "tx_lower_bound(1000).\n:- residual_sc.\n" in
+  let out = Surface.compile source in
+  let arts =
+    match out.artifacts with
+    | Some arts when not (Diagnostic.has_error out.diagnostics) -> arts
+    | _ ->
+        assert_failure
+          ("tx_lower_bound compile: "
+          ^ String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics))
+  in
+  let module U = Cabol_uplc.Uplc_ast in
+  let idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
+  let set_closure closure = function
+    | U.Constr (sc_tag, txinfo :: rest) -> (
+        match txinfo with
+        | U.Constr (ti_tag, fields) ->
+            let fields =
+              List.mapi
+                (fun i field ->
+                  if i <> idx then field
+                  else
+                    match field with
+                    | U.Constr (iv_tag, [ lower; upper ]) -> (
+                        match lower with
+                        | U.Constr (b_tag, ext :: _) ->
+                            U.Constr
+                              ( iv_tag,
+                                [ U.Constr (b_tag, [ ext; closure ]); upper ]
+                              )
+                        | _ -> assert_failure "lower bound shape")
+                    | _ -> assert_failure "interval shape")
+                fields
+            in
+            U.Constr (sc_tag, U.Constr (ti_tag, fields) :: rest)
+        | _ -> assert_failure "txinfo shape")
+    | _ -> assert_failure "context shape"
+  in
+  let ctx ~time ~tag =
+    let base =
+      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
+        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    in
+    set_closure (U.Constr (Z.of_int tag, [])) base
+  in
+  let eval data = Eval_reference.evaluate_validator_with_data arts data in
+  let accept ~msg data =
+    assert_bool
+      (msg ^ ": " ^ Eval_reference.string_of_outcome (eval data))
+      (Eval_reference.is_unit_success (eval data))
+  in
+  let error_term ~msg data =
+    match eval data with
+    | Eval_reference.Failure "error term" -> ()
+    | other ->
+        assert_failure
+          (msg ^ ": expected the error term; got "
+          ^ Eval_reference.string_of_outcome other)
+  in
+  accept ~msg:"closed 1000" (ctx ~time:1000 ~tag:1);
+  accept ~msg:"open 999" (ctx ~time:999 ~tag:0);
+  error_term ~msg:"closed 999" (ctx ~time:999 ~tag:1);
+  error_term ~msg:"tag 3" (ctx ~time:1000 ~tag:3)
+
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
 let test_w8_001_residual_sc_wrappers _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
@@ -8214,6 +8280,8 @@ let suite =
          "W8-001 surface source residual SC compile+BE-009"
          >:: test_w8_001_surface_source_residual_sc;
 
+         "tx_lower_bound closure tag is a bool"
+         >:: test_tx_lower_bound_closure_tag;
          "W8-001 residual SC wrappers + S3 claim multi-blob"
          >:: test_w8_001_residual_sc_wrappers;
          "adv0821 S4: mode(...) directive selects the stamp, comments do not"
