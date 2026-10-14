@@ -1,0 +1,399 @@
+(* PasCard public map source admission: one initially empty
+   Map<Bytes32, Uint64> cell, a disclosed same-key insert/read entry and
+   a read-only entry, each returning the exact Uint64 read. Mirrors the
+   Boolean/privacy syntax-test style: plain asserts over real
+   parse/check plus the public shared prepare_map route (actual ABI,
+   exec and native eligibility), never source-text guards. *)
+
+let fail message = failwith message
+let assert_true condition message = if not condition then fail message
+
+module Map = Cabol_midnight.Map_input
+
+let fixture = "test/midnight_family/fixtures/map_balance.pas"
+
+let read_file path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+    really_input_string channel (in_channel_length channel))
+
+let base_source = read_file fixture
+
+let replace_once text old replacement =
+  let old_length = String.length old in
+  let rec find index =
+    if index + old_length > String.length text then None
+    else if String.sub text index old_length = old then Some index
+    else find (index + 1)
+  in
+  match find 0 with
+  | None -> fail ("fixture fragment not found: " ^ old)
+  | Some index ->
+      String.sub text 0 index ^ replacement
+      ^ String.sub text (index + old_length) (String.length text - index - old_length)
+
+let replace_all text old replacement =
+  let old_length = String.length old in
+  if old_length = 0 then fail "empty replacement pattern";
+  let buffer = Buffer.create (String.length text) in
+  let rec scan index =
+    if index + old_length > String.length text then (
+      Buffer.add_substring buffer text index (String.length text - index);
+      Buffer.contents buffer)
+    else if String.sub text index old_length = old then (
+      Buffer.add_string buffer replacement;
+      scan (index + old_length))
+    else (
+      Buffer.add_char buffer text.[index];
+      scan (index + 1))
+  in
+  scan 0
+
+let check_source text =
+  match Cabol_pascard.Midnight_map_check.check_source ~filename:"map_balance.pas" ~source:text with
+  | Ok checked -> checked
+  | Error errors ->
+      fail (String.concat "; " (List.map (fun e -> e.Cabol_midnight.Checked_input.code ^ ": " ^ e.message) errors))
+
+let check_codes text =
+  match Cabol_pascard.Midnight_map_check.check_source ~filename:"map_balance.pas" ~source:text with
+  | Ok _ -> fail ("invalid map source was accepted: " ^ text)
+  | Error errors -> List.map (fun e -> e.Cabol_midnight.Checked_input.code) errors
+
+let check_spans text =
+  match Cabol_pascard.Midnight_map_check.check_source ~filename:"map_balance.pas" ~source:text with
+  | Ok _ -> fail "invalid map source was accepted"
+  | Error errors -> List.map (fun e -> e.Cabol_midnight.Checked_input.span) errors
+
+let prepare checked =
+  match Cabol_midnight.Product_service.prepare_map checked with
+  | Ok prepared -> prepared
+  | Error diagnostics ->
+      fail ("public map preparation failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics))
+
+let member key = function
+  | `Assoc fields -> List.assoc_opt key fields
+  | _ -> None
+let list = function `List xs -> xs | _ -> []
+let str = function `String s -> s | _ -> ""
+let circuits exec = member "circuits" exec |> Option.fold ~none:[] ~some:list
+let body circuit = member "body" circuit |> Option.fold ~none:[] ~some:list
+let step row = member "step" row |> Option.fold ~none:"" ~some:str
+
+let test_reference_and_spans () =
+  let checked = check_source base_source in
+  let contract = Map.contract checked in
+  assert_true (contract.frontend = "pascard") "frontend provenance changed";
+  assert_true (contract.target = Map.Midnight_zkir_v1) "Midnight target changed";
+  assert_true (contract.name = "BalanceLedger") "contract name was not retained";
+  assert_true (contract.span.filename = "map_balance.pas" && contract.span.col_start = 0)
+    "source filename or zero-based source column was not preserved";
+  assert_true (List.length contract.declarations = 4) "declaration count changed";
+  let ledger = List.find (fun (d : Map.declaration) -> d.storage = Map.Public_ledger) contract.declarations in
+  assert_true (ledger.name = "balances" && ledger.value_type = Map.Map_bytes32_uint64)
+    "ledger map declaration changed";
+  assert_true (ledger.initial_value = Map.Empty_map) "absent initializer did not mean the empty map";
+  assert_true (ledger.source_metadata = None) "generic frontend must not synthesize source metadata";
+  assert_true (contract.map = ledger.id) "contract map binding changed";
+  assert_true (List.length contract.entries = 2) "entry count changed";
+  let insert = List.find (fun (e : Map.entry) -> e.name = "insertAndRead") contract.entries in
+  let read = List.find (fun (e : Map.entry) -> e.name = "readBalance") contract.entries in
+  assert_true (insert.result_type = Map.Uint64 && read.result_type = Map.Uint64)
+    "map entries must return the exact Uint64 read";
+  (match insert.effects with
+  | [ Map.Insert_disclosed disclosed; Map.Return_uint64 ret ] ->
+      (match disclosed.key, disclosed.value, ret.value with
+      | Map.Reference (insert_key, _), Map.Reference (value_id, _),
+        Map.Map_read read_back ->
+          assert_true (disclosed.map = ledger.id && read_back.map = ledger.id)
+            "insert/read left the declared map";
+          let read_key = match read_back.key with Map.Reference (id, _) -> id | _ -> fail "read key was not a reference" in
+          assert_true (insert_key = read_key)
+            "insert and read keys resolve to different declaration IDs";
+          assert_true (insert.arguments = [ insert_key; value_id ])
+            "insert entry arguments are not its key and value IDs";
+          let key_decl = List.find (fun (d : Map.declaration) -> d.id = insert_key) contract.declarations in
+          let value_decl = List.find (fun (d : Map.declaration) -> d.id = value_id) contract.declarations in
+          assert_true (key_decl.value_type = Map.Bytes32 && value_decl.value_type = Map.Uint64)
+            "key/value type identity changed"
+      | _ -> fail "insert entry keys/values are not public parameter references")
+  | _ -> fail "insert entry did not retain disclosed-insert then same-key read");
+  (match read.effects with
+  | [ Map.Return_uint64 ret ] -> (
+      match ret.value with
+      | Map.Map_read read_back ->
+          assert_true (read_back.map = ledger.id) "read left the declared map";
+          let read_key = match read_back.key with Map.Reference (id, _) -> id | _ -> fail "read key was not a reference" in
+          assert_true (read.arguments = [ read_key ]) "read entry argument is not its key ID"
+      | _ -> fail "read entry value is not a map read")
+  | _ -> fail "read entry did not remain a single map read")
+
+let test_prepare_and_native_eligibility () =
+  let prepared = prepare (check_source base_source) in
+  (match Cabol_midnight.Product_service.map_capability prepared with
+  | Some cap -> assert_true (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+      "C1 map capability did not survive the public product route"
+  | None -> fail "public product route omitted its admitted C1 map capability");
+  let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+  let find_entry name =
+    let found = List.find_opt (fun c -> member "sourceName" c = Some (`String name)) (circuits exec) in
+    match found with Some circuit -> circuit | None -> fail ("exec circuit missing: " ^ name)
+  in
+  let inserted_steps = List.map step (body (find_entry "insertAndRead")) in
+  assert_true (List.filter (fun s -> s = "query-map-insert") inserted_steps |> List.length = 1)
+    "disclosed insertion did not lower through the authentic shared path";
+  assert_true (List.filter (fun s -> s = "query-map-read") inserted_steps |> List.length = 1)
+    "insert circuit did not read back the inserted value";
+  let read_steps = List.map step (body (find_entry "readBalance")) in
+  assert_true (List.filter (fun s -> s = "query-map-read") read_steps |> List.length = 1)
+    "read-only circuit did not remain a single map read";
+  let descriptors = member "descriptors" exec |> Option.fold ~none:[] ~some:list in
+  assert_true (List.exists (fun d -> member "max" d = Some (`String "18446744073709551615")) descriptors)
+    "public Uint64 descriptor lost the full unsigned64 range";
+  let abi = Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text prepared) in
+  let provenance = member "frontendProvenance" abi |> Option.value ~default:`Null in
+  assert_true (member "format" provenance = Some (`String "cabol-midnight-map-input-v1"))
+    "typed format ID is absent from provenance";
+  let check_report = Cabol_midnight.Product_service.source_check_json prepared in
+  assert_true (member "proofVerified" check_report = Some (`String "not-requested"))
+    "absence semantics need no proof claim: proofs stay root's later runtime work"
+
+let test_renamed_contract_entries_and_cell () =
+  let renamed =
+    base_source
+    |> fun text -> replace_all text "BalanceLedger" "TenantLedger"
+    |> fun text -> replace_all text "insertAndRead" "storeAndFetch"
+    |> fun text -> replace_all text "readBalance" "fetchOnly"
+    |> fun text -> replace_all text "balances" "vault"
+    |> fun text -> replace_all text "accountKey" "walletKey"
+    |> fun text -> replace_all text "newBalance" "creditAmount"
+  in
+  let contract = Map.contract (check_source renamed) in
+  assert_true (contract.name = "TenantLedger") "renamed contract was not retained";
+  let ledger = List.find (fun (d : Map.declaration) -> d.storage = Map.Public_ledger) contract.declarations in
+  assert_true (ledger.name = "vault") "renamed cell was not retained";
+  let insert = List.find (fun (e : Map.entry) -> e.name = "storeAndFetch") contract.entries in
+  (match insert.effects with
+  | [ Map.Insert_disclosed disclosed; Map.Return_uint64 ret ] -> (
+      let insert_key = match disclosed.key with Map.Reference (id, _) -> id | _ -> fail "renamed key was not a reference" in
+      match ret.value with
+      | Map.Map_read read_back -> (
+          match read_back.key with
+          | Map.Reference (read_key, _) ->
+              assert_true (insert_key = read_key) "renamed keys resolve by name instead of ID"
+          | _ -> fail "renamed read key was not a reference")
+      | _ -> fail "renamed insert entry lost its read-back")
+  | _ -> fail "renamed insert entry changed shape");
+  ignore (prepare (check_source renamed))
+
+let test_args_repeated_across_scopes () =
+  (* Same spellings in both entries stay independently scoped: distinct
+     IDs with collision-free native names. *)
+  let checked = check_source base_source in
+  let contract = Map.contract checked in
+  let keys = List.filter_map (fun (d : Map.declaration) ->
+    if d.storage = Map.Public_argument && d.value_type = Map.Bytes32 then Some d else None) contract.declarations in
+  assert_true (List.length keys = 2) "expected one Bytes32 key per entry";
+  (match keys with
+  | [ first; second ] ->
+      assert_true (first.name = "accountKey" && second.name = "accountKey")
+        "repeated scope spellings were not retained";
+      assert_true (first.id <> second.id) "repeated scope spellings share one declaration ID";
+      let native_first = Map.native_name checked first.id in
+      let native_second = Map.native_name checked second.id in
+      assert_true (native_first <> native_second)
+        ("repeated scope spellings share one native name: " ^ native_first)
+  | _ -> fail "key scope shape changed");
+  (* Same-entry duplicates refuse with a targeted diagnostic. *)
+  let duplicate =
+    replace_once base_source "params accountKey: Bytes32;"
+      "params accountKey: Bytes32; ACCOUNTKEY: Bytes32;" in
+  let codes = check_codes duplicate in
+  assert_true (List.mem "PASCARD-MAP-ARGUMENT-NAME" codes)
+    "same-entry duplicate scoped aliases lacked a targeted diagnostic"
+
+let test_readonly_single_entry () =
+  (* Any nonempty set of supported entries is legal, including one. *)
+  let only_read =
+    replace_once base_source
+      "circuit insertAndRead;\nparams accountKey: Bytes32; newBalance: Uint64;\nbegin\n  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;\n  return MidnightV1.read(balances, accountKey)\nend;\ncircuit readBalance;"
+      "circuit readBalance;" in
+  let contract = Map.contract (check_source only_read) in
+  assert_true (List.length contract.entries = 1) "single read-only entry was not admitted";
+  let prepared = prepare (check_source only_read) in
+  let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+  assert_true (List.length (circuits exec) = 1) "single read-only entry did not lower to one circuit"
+
+let test_repeated_supported_shapes () =
+  let doubled =
+    replace_once base_source "circuit readBalance;"
+      "circuit secondInsert;\nparams accountKey: Bytes32; newBalance: Uint64;\nbegin\n  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;\n  return MidnightV1.read(balances, accountKey)\nend;\ncircuit readBalance;" in
+  let contract = Map.contract (check_source doubled) in
+  assert_true (List.length contract.entries = 3) "repeated insert shapes were not admitted";
+  ignore (prepare (check_source doubled))
+
+let test_width_and_constant_refusals () =
+  let full_max_value =
+    replace_once base_source "MidnightV1.insert(balances, accountKey, newBalance)"
+      "MidnightV1.insert(balances, accountKey, 18446744073709551615)" in
+  let codes = check_codes full_max_value in
+  assert_true (List.mem "PASCARD-MAP-VALUE" codes)
+    "full-range Uint64 literal did not report the constant refusal";
+  assert_true (not (List.mem "PASCARD-MAP-WIDTH" codes))
+    "full-range Uint64 literal misreported width";
+  let overflow_value =
+    replace_once base_source "MidnightV1.insert(balances, accountKey, newBalance)"
+      "MidnightV1.insert(balances, accountKey, 18446744073709551616)" in
+  assert_true (List.mem "PASCARD-MAP-WIDTH" (check_codes overflow_value))
+    "literal above the full unsigned64 range lacked a width diagnostic";
+  let literal_key =
+    replace_once base_source "return MidnightV1.read(balances, accountKey)"
+      "return MidnightV1.read(balances, 7)" in
+  assert_true (List.mem "PASCARD-MAP-KEY" (check_codes literal_key))
+    "literal key lacked a key diagnostic";
+  let div_value =
+    replace_once base_source "MidnightV1.insert(balances, accountKey, newBalance)"
+      "MidnightV1.insert(balances, accountKey, newBalance div 2)" in
+  assert_true (check_codes div_value <> [])
+    "div-computed value was accepted";
+  let mod_key =
+    replace_once base_source "return MidnightV1.read(balances, accountKey)"
+      "return MidnightV1.read(balances, accountKey mod 3)" in
+  assert_true (check_codes mod_key <> [])
+    "mod-computed key was accepted"
+
+let test_rejections () =
+  let cases = [
+    "target", replace_once base_source "target MidnightZkirV1" "target CardanoUplcV3",
+      "PASCARD-MAP-TARGET";
+    "ledger type", replace_once base_source "ledger balances: Map<Bytes32, Uint64>;"
+      "ledger balances: Boolean;",
+      "PASCARD-MAP-TYPE";
+    "ledger initializer", replace_once base_source "ledger balances: Map<Bytes32, Uint64>;"
+      "ledger balances: Map<Bytes32, Uint64> := EmptyMap;",
+      "PASCARD-MAP-INITIALIZER";
+    "param type", replace_once base_source "params accountKey: Bytes32;"
+      "params accountKey: Integer;",
+      "PASCARD-MAP-TYPE";
+    "swapped key type", replace_once base_source "return MidnightV1.read(balances, accountKey)"
+      "return MidnightV1.read(balances, newBalance)",
+      "PASCARD-MAP-TYPE";
+    "missing disclosure", replace_once base_source
+      "MidnightV1.insert(balances, accountKey, newBalance) with disclosure;"
+      "MidnightV1.insert(balances, accountKey, newBalance);",
+      "PASCARD-MAP-DISCLOSURE";
+    "different read key", (base_source
+      |> fun text -> replace_once text "params accountKey: Bytes32; newBalance: Uint64;"
+           "params accountKey: Bytes32; newBalance: Uint64; otherKey: Bytes32;"
+      |> fun text -> replace_once text
+           "MidnightV1.insert(balances, accountKey, newBalance) with disclosure;\n  return MidnightV1.read(balances, accountKey)"
+           "MidnightV1.insert(balances, accountKey, newBalance) with disclosure;\n  return MidnightV1.read(balances, otherKey)"),
+      "PASCARD-MAP-KEY";
+    "private callback", replace_once base_source
+      "  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;"
+      "  MidnightV1.getLocalWitness();",
+      "PASCARD-MAP-CALL";
+    "assignment", replace_once base_source
+      "  return MidnightV1.read(balances, accountKey)\nend."
+      "  derived := MidnightV1.read(balances, accountKey);\nend.",
+      "PASCARD-MAP-STATEMENT";
+    "unknown call", replace_once base_source
+      "  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;"
+      "  MidnightV1.write(balances, newBalance) with disclosure;",
+      "PASCARD-MAP-CALL";
+    "extra query", replace_once base_source
+      "  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;"
+      "  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;\n  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;",
+      "PASCARD-MAP-OPERATIONS";
+    "unreturned read", replace_once base_source
+      "  return MidnightV1.read(balances, accountKey)"
+      "  MidnightV1.read(balances, accountKey);\n  return MidnightV1.read(balances, accountKey)",
+      "PASCARD-MAP-OPERATIONS";
+    "unknown reference", replace_once base_source "accountKey, newBalance" "accountKey, missingValue",
+      "PASCARD-MAP-UNKNOWN-REFERENCE";
+    "shadowed ledger", replace_once base_source "params accountKey: Bytes32; newBalance: Uint64;"
+      "params balances: Bytes32; newBalance: Uint64;",
+      "PASCARD-MAP-NAME-COLLISION";
+    "bare return", replace_once base_source
+      "  return MidnightV1.read(balances, accountKey)\nend."
+      "  return accountKey\nend.",
+      "PASCARD-MAP-RETURN";
+  ] in
+  List.iter (fun (label, text, code) ->
+    let codes = check_codes text in
+    assert_true (List.mem code codes)
+      (label ^ " lacked diagnostic " ^ code ^ " (got: " ^ String.concat "," codes ^ ")")) cases;
+  let syntax_cases = [
+    "branch", replace_once base_source "  return MidnightV1.read(balances, accountKey)"
+      "  if accountKey = accountKey then return MidnightV1.read(balances, accountKey)";
+    "witness", replace_once base_source "ledger balances: Map<Bytes32, Uint64>;"
+      "witness secretKey: Bytes32;\nledger balances: Map<Bytes32, Uint64>;";
+    "const", replace_once base_source "target MidnightZkirV1;"
+      "target MidnightZkirV1;\nconst Domain = \"x\";";
+    "trailing", base_source ^ " trailing";
+  ] in
+  List.iter (fun (label, text) ->
+    assert_true (check_codes text <> []) (label ^ " was accepted")) syntax_cases
+
+let test_original_spans () =
+  let undisclosed =
+    replace_once base_source
+      "MidnightV1.insert(balances, accountKey, newBalance) with disclosure;"
+      "MidnightV1.insert(balances, accountKey, newBalance);" in
+  let spans = check_spans undisclosed in
+  assert_true (spans <> []) "undisclosed insert reported no span";
+  List.iter (fun span ->
+    assert_true (span.Cabol_midnight.Checked_input.filename = "map_balance.pas")
+      "diagnostic lost its original source filename";
+    assert_true (span.Cabol_midnight.Checked_input.line_start = 7)
+      "undisclosed-insert diagnostic left its original source line") spans
+
+let test_selection () =
+  let claims text = Cabol_pascard.Midnight_map_check.claims_source ~filename:"selector.pas" ~source:text in
+  assert_true (claims base_source) "approved map source missed map dispatch";
+  assert_true (claims (replace_once base_source "target MidnightZkirV1" "target Wrong"))
+    "wrong-target map source skipped located map checking";
+  assert_true (claims (replace_once base_source "ledger balances: Map<Bytes32, Uint64>;" "ledger balances: Boolean;"))
+    "bad-ledger map source with insert/read calls skipped located map checking";
+  assert_true (not (claims {|program BooleanTransition;
+target MidnightZkirV1;
+circuit transition;
+ledger accepting: Boolean := False;
+params proposed: Boolean;
+begin
+  require(accepting <> proposed);
+  MidnightV1.write(accepting, proposed);
+  return unit
+end.
+|})) "Boolean source was stolen by map dispatch";
+  assert_true (not (claims {|program PrivacyBulletinBoard;
+target MidnightZkirV1;
+ledger boardStatus: Boolean := False;
+witness secretKey: Bytes32;
+circuit post;
+params passingMessage: Bytes64;
+begin
+  secretKey := MidnightV1.getLocalWitness();
+  MidnightV1.write(boardStatus, True) with disclosure;
+  return unit
+end.
+|})) "privacy source was stolen by map dispatch";
+  assert_true (not (claims "program Example; params ledger: Boolean; begin require(ledger); accept end."))
+    "ordinary source was selected for the native map route";
+  assert_true (claims (base_source ^ " \"unterminated"))
+    "lex-broken map source lost map dispatch"
+
+let () =
+  Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  test_reference_and_spans ();
+  test_prepare_and_native_eligibility ();
+  test_renamed_contract_entries_and_cell ();
+  test_args_repeated_across_scopes ();
+  test_readonly_single_entry ();
+  test_repeated_supported_shapes ();
+  test_width_and_constant_refusals ();
+  test_rejections ();
+  test_original_spans ();
+  test_selection ();
+  print_endline "PasCard Midnight map: typed Map<Bytes32,Uint64> admission and rejection controls passed"
