@@ -227,8 +227,7 @@ let test_retained_route_matrix _ =
       if String.starts_with ~prefix:"FC05/" route then (
         (* The census action-dispatch is port.abas. Its payment check is
            VALUE_PAID_TO_AT_LEAST, which has no author output cap.
-           claim.abas still says UP TO 8; that cap is pinned in the A4G
-           suite. Limit removal, 2026-10-14. *)
+           claim.abas also omits UP TO (ruling 23, 2026-10-14). *)
         bound ~label:"claim-outputs" ~maximum:8
           ~required:(tx_field P.TxInfo.outputs base |> list_data)
           ~filler:(fun _ -> F.data_teaching_txout ~address:(String.make 28 'x') ~lovelace:0 ())
