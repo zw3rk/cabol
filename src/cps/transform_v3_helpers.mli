@@ -16,6 +16,44 @@ val validate_exact_list_explicit :
   from_var:Cps_ast.var ->
   expected:int ->
   reject:string -> Cps_ast.term -> Cps_ast.term
+val validate_exact_list_with_fields_explicit :
+  from_var:Cps_ast.var ->
+  expected:int ->
+  fields:(int * Cps_ast.var) list ->
+  reject:string -> Cps_ast.term -> Cps_ast.term
+type data_kind = KConstr | KMap | KList | KInt | KBytes
+val require_kind :
+  kind:data_kind -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+type interval_vars = {
+  iv_lb_fields : Cps_ast.var;
+  iv_ext_tag : Cps_ast.var;
+  iv_ext_fields : Cps_ast.var;
+  iv_clos_tag : Cps_ast.var;
+}
+val boundary_interval_vars : interval_vars
+val expect_constr_exact :
+  ?fields_var:Cps_ast.var -> tag:int -> arity:int -> fields:(int * Cps_ast.var) list ->
+  reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val expect_bytes28 :
+  reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val expect_key_hash_list :
+  ?list_var:Cps_ast.var -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val expect_interval_lower :
+  ?vars:interval_vars -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val check_declared :
+  ?list_var:Cps_ast.var -> ?interval_vars:interval_vars ->
+  Cabol_common.Ast.data_description -> reject:string -> Cps_ast.var ->
+  Cps_ast.term -> Cps_ast.term
+val validate_exact_typed :
+  ?var_for:(int -> Cabol_common.Ast.data_description -> Cps_ast.var) ->
+  ?list_var_for:(int -> Cps_ast.var option) ->
+  ?interval_vars_for:(int -> Cabol_common.Ast.data_description ->
+                      interval_vars option) ->
+  from_var:Cps_ast.var -> expected:int ->
+  positioned:(int * Cabol_common.Ast.data_description) list ->
+  reject:string ->
+  reject_for:(Cabol_common.Ast.data_description -> string) ->
+  Cps_ast.term -> Cps_ast.term
 val validate_exact_list_with_fields :
   from_var:Cps_ast.var ->
   expected:int ->
@@ -41,6 +79,16 @@ val cached_txinfo_field :
 val cached_txinfo_list :
   Transform_context.context ->
   int -> Transform_context.txinfo_list_cache option
+val txinfo_typed_children :
+  Transform_context.context -> (int * Cabol_common.Ast.data_description) list
+val check_txinfo_positions : Transform_context.context -> unit
+val boundary_field_var : Transform_context.context -> int -> Cps_ast.var
+val range_boundary : Transform_context.context -> bool
+val sigs_boundary : Transform_context.context -> bool
+val boundary_sig_list : Cps_ast.var
+val with_signatory_list :
+  Transform_context.context -> Cps_ast.var -> data_var:Cps_ast.var ->
+  list_var:Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val extract_txinfo_field_cached :
   Transform_context.context ->
   Cps_ast.var ->

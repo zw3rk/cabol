@@ -53,6 +53,8 @@ let pic_entry pic name =
           map_of = None;
           tag = None;
           optional_item = false;
+          declared_type = None;
+          occurs_dynamic = false;
           subordinates = [];
         };
     loc =

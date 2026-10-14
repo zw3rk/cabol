@@ -33,6 +33,7 @@ val with_iter_list :
   (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
 val is_empty_literal_operand : Cabol_common.Ast.operand -> bool
 val bound_effective_endpoint :
+  ?closure_tag:string ->
   bound_fields:string ->
   prefix:string ->
   value_var:string ->

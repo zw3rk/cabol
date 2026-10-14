@@ -86,9 +86,18 @@ let z = Z.of_int
 let i n = U.I (z n)
 let constr tag fields = U.Constr (z tag, fields)
 
+(* A declared PAYMENT-KEY-HASH is 28 bytes: the fixture's 19-byte stand-in
+   beneficiary is replaced by a 28-byte hash. *)
+let beneficiary = String.make 28 'b'
+
 let base_ctx () =
-  Fx.to_script_context_data ~signatories:[ "c01_beneficiary_pkh" ]
-    ~validity_lower:1001 (Fx.c01_accept_fixture ())
+  let fixture =
+    match Fx.c01_accept_fixture () with
+    | Fx.Spending s -> Fx.Spending { s with Fx.datum_beneficiary = beneficiary }
+    | other -> other
+  in
+  Fx.to_script_context_data ~signatories:[ beneficiary ]
+    ~validity_lower:1001 fixture
 
 (** Replace the spent reference and the Maybe datum of the spending
     script info. *)

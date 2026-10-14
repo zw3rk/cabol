@@ -58,6 +58,245 @@ let validate_exact_list_explicit ~from_var ~expected ~reject body =
   in
   walk from_var expected
 
+(** As [validate_exact_list_explicit], while projecting selected fields
+    from the same walk: a null test before every step, so a short or long
+    list ends in the explicit [reject] and the heads projected afterwards
+    cannot fault. *)
+let validate_exact_list_with_fields_explicit ~from_var ~expected ~fields
+    ~reject body =
+  let field_at index =
+    List.find_opt (fun (field_index, _) -> field_index = index) fields
+  in
+  let rec walk current index =
+    let is_null = fresh_var "v3_shape_is_null" in
+    if index = expected then
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, body, TError reject))
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      let rest = walk tail (index + 1) in
+      let rest =
+        match field_at index with
+        | None -> rest
+        | Some (_, field_var) ->
+            bind_primop PHeadList [TVar current] field_var rest
+      in
+      bind_primop PNullList [TVar current] is_null
+        (TIf (TVar is_null, TError reject,
+              bind_primop PTailList [TVar current] tail rest))
+  in
+  walk from_var 0
+
+(** {2 Total decode: the Data kind is tested before every unwrap}
+
+    A malformed context value ends in the script's own [error] term, never
+    in a builtin fault: [UnConstrData], [UnIData], [UnBData] and
+    [UnListData] are reached only after [ChooseData] has proven the kind,
+    and head/tail steps only after a [NullList] test. *)
+
+type data_kind = KConstr | KMap | KList | KInt | KBytes
+
+(* [ChooseData] branch order: constr, map, list, int, bytes (+ string). *)
+let kind_code = function
+  | KConstr -> 0 | KMap -> 1 | KList -> 2 | KInt -> 3 | KBytes -> 4
+
+let int_term n = Utils.mk_value (VInt n)
+
+let is_filler_name name = String.uppercase_ascii name = "FILLER"
+
+(** Run [body] when [data_var] is Data of [kind]; otherwise reject. *)
+let require_kind ~kind ~reject data_var body =
+  let code = fresh_var "v3_kind" in
+  let ok = fresh_var "v3_kind_ok" in
+  bind_primop PChooseData (TVar data_var :: List.init 6 int_term) code
+    (bind_primop PEq [ TVar code; int_term (kind_code kind) ] ok
+       (TIf (TVar ok, body, TError reject)))
+
+(** [Constr tag] with exactly [arity] fields; the fields at the listed
+    positions are bound to the listed variables. Any other Data kind, tag
+    or field count rejects. *)
+let expect_constr_exact ?fields_var ~tag ~arity ~fields ~reject data_var body =
+  let pair = fresh_var "v3_x_pair" in
+  let tag_v = fresh_var "v3_x_tag" in
+  let ok = fresh_var "v3_x_tag_ok" in
+  let fields_v =
+    match fields_var with Some v -> v | None -> fresh_var "v3_x_fields"
+  in
+  require_kind ~kind:KConstr ~reject data_var
+    (bind_primop PUnConstrData [ TVar data_var ] pair
+       (bind_primop PFstPair [ TVar pair ] tag_v
+          (bind_primop PEq [ TVar tag_v; int_term tag ] ok
+             (TIf (TVar ok,
+                   bind_primop PSndPair [ TVar pair ] fields_v
+                     (validate_exact_list_with_fields_explicit
+                        ~from_var:fields_v ~expected:arity ~fields ~reject
+                        body),
+                   TError reject)))))
+
+(** A bytes value of exactly 28 bytes (a key hash). *)
+let expect_bytes28 ~reject data_var body =
+  let bs = fresh_var "v3_x_bytes" in
+  let len = fresh_var "v3_x_len" in
+  let ok = fresh_var "v3_x_len_ok" in
+  require_kind ~kind:KBytes ~reject data_var
+    (bind_primop PUnBData [ TVar data_var ] bs
+       (bind_primop PLengthOfByteString [ TVar bs ] len
+          (bind_primop PEq [ TVar len; int_term 28 ] ok
+             (TIf (TVar ok, body, TError reject)))))
+
+(** A list of key hashes: every element is bytes of length 28, the whole
+    list is walked (an element after a match is checked too). *)
+let expect_key_hash_list ?list_var ~reject data_var body =
+  let lst =
+    match list_var with Some v -> v | None -> fresh_var "v3_kh_list"
+  in
+  let loop = fresh_var "v3_kh_loop" in
+  let self = fresh_var "v3_kh_self" in
+  let xs = fresh_var "v3_kh_xs" in
+  let is_null = fresh_var "v3_kh_null" in
+  let hd = fresh_var "v3_kh_head" in
+  let tl = fresh_var "v3_kh_tail" in
+  let chk = fresh_var "v3_kh_ok" in
+  let step =
+    bind_primop PNullList [ TVar xs ] is_null
+      (TIf (TVar is_null, Utils.mk_value (VBool true),
+            bind_primop PHeadList [ TVar xs ] hd
+              (expect_bytes28 ~reject hd
+                 (bind_primop PTailList [ TVar xs ] tl
+                    (TApp (TVar self, [ TVar tl ]))))))
+  in
+  let lam v b = TApp (Utils.mk_value (VBuiltin "lambda"), [ TVar v; b ]) in
+  require_kind ~kind:KList ~reject data_var
+    (bind_primop PUnListData [ TVar data_var ] lst
+       (TLet (loop,
+              TApp (Utils.mk_value (VBuiltin "fix"),
+                    [ lam self (lam xs step) ]),
+              TLet (chk, TApp (TVar loop, [ TVar lst ]),
+                    TIf (TVar chk, body, TError reject)))))
+
+(** Variables the interval check binds for the statements that read the
+    same interval later (they reuse the decomposition instead of walking
+    TxInfo, interval, bound, point and closure again). *)
+type interval_vars = {
+  iv_lb_fields : var;   (** the lower bound's field list [Extended; Closure] *)
+  iv_ext_tag : var;     (** the point's constructor tag *)
+  iv_ext_fields : var;  (** the point's field list *)
+  iv_clos_tag : var;    (** the closure's constructor tag (0 or 1) *)
+}
+
+let fresh_interval_vars () = {
+  iv_lb_fields = fresh_var "v3_iv_lbf";
+  iv_ext_tag = fresh_var "v3_iv_etag";
+  iv_ext_fields = fresh_var "v3_iv_efs";
+  iv_clos_tag = fresh_var "v3_iv_ctag";
+}
+
+let boundary_interval_vars = {
+  iv_lb_fields = "v3_bnd_lb_fields";
+  iv_ext_tag = "v3_bnd_ext_tag";
+  iv_ext_fields = "v3_bnd_ext_fields";
+  iv_clos_tag = "v3_bnd_clos_tag";
+}
+
+(** The lower bound of a validity interval, as the locked surface reads
+    it: [Interval = Constr 0 [Lower; Upper]], [Lower = Constr 0
+    [Extended; Closure]], [Extended] is [NegInf] (tag 0) / [PosInf] (tag
+    2), no field, or [Finite t] (tag 1), one integer, and [Closure] is a
+    Bool (tag exactly 0 or 1, no field). Any other tag, negative ones
+    included, is rejected. The upper bound is a field of the interval and
+    is not inspected here. A non-finite lower bound is well formed: the
+    reading statement fails it closed. The decomposition is bound to
+    [vars] for the program to reuse; [body] runs once, last. *)
+let expect_interval_lower ?vars ~reject data_var body =
+  let vars =
+    match vars with Some v -> v | None -> fresh_interval_vars ()
+  in
+  let lower = fresh_var "v3_iv_lower" in
+  let ext = fresh_var "v3_iv_ext" in
+  let clos = fresh_var "v3_iv_clos" in
+  let yes = Utils.mk_value (VBool true) in
+  (* [tag] is exactly one of [alts] (non-negative integers), else reject;
+     [then_] is reached from one place. *)
+  let tag_in alts tag then_ =
+    let rec go = function
+      | [] -> TError reject
+      | n :: rest ->
+          let hit = fresh_var "v3_iv_tag_hit" in
+          bind_primop PEq [ TVar tag; int_term n ] hit
+            (TIf (TVar hit, then_, go rest))
+    in
+    go alts
+  in
+  let ext_pair = fresh_var "v3_iv_epair" in
+  let clos_pair = fresh_var "v3_iv_cpair" in
+  let clos_fields = fresh_var "v3_iv_cfields" in
+  let t = fresh_var "v3_iv_time" in
+  let is_fin = fresh_var "v3_iv_fin" in
+  let ext_ok = fresh_var "v3_iv_ext_ok" in
+  let all_ok = fresh_var "v3_iv_ok" in
+  (* the point: Finite carries one integer; NegInf / PosInf none *)
+  let ext_check =
+    bind_primop PEq [ TVar vars.iv_ext_tag; int_term 1 ] is_fin
+      (TIf (TVar is_fin,
+            validate_exact_list_with_fields_explicit
+              ~from_var:vars.iv_ext_fields ~expected:1 ~fields:[ (0, t) ]
+              ~reject (require_kind ~kind:KInt ~reject t yes),
+            tag_in [ 0; 2 ] vars.iv_ext_tag
+              (validate_exact_list_with_fields_explicit
+                 ~from_var:vars.iv_ext_fields ~expected:0 ~fields:[] ~reject
+                 yes)))
+  in
+  (* the closure: a Bool *)
+  let clos_check =
+    tag_in [ 0; 1 ] vars.iv_clos_tag
+      (validate_exact_list_with_fields_explicit ~from_var:clos_fields
+         ~expected:0 ~fields:[] ~reject yes)
+  in
+  expect_constr_exact ~tag:0 ~arity:2 ~fields:[ (0, lower) ] ~reject
+    data_var
+    (expect_constr_exact ~fields_var:vars.iv_lb_fields ~tag:0 ~arity:2
+       ~fields:[ (0, ext); (1, clos) ] ~reject lower
+       (require_kind ~kind:KConstr ~reject ext
+          (bind_primop PUnConstrData [ TVar ext ] ext_pair
+             (bind_primop PFstPair [ TVar ext_pair ] vars.iv_ext_tag
+                (bind_primop PSndPair [ TVar ext_pair ] vars.iv_ext_fields
+                   (TLet (ext_ok, ext_check,
+                     TIf (TVar ext_ok,
+                       require_kind ~kind:KConstr ~reject clos
+                         (bind_primop PUnConstrData [ TVar clos ] clos_pair
+                            (bind_primop PFstPair [ TVar clos_pair ]
+                               vars.iv_clos_tag
+                               (bind_primop PSndPair [ TVar clos_pair ]
+                                  clos_fields
+                                  (TLet (all_ok, clos_check,
+                                     TIf (TVar all_ok, body, TError reject)))))),
+                       TError reject))))))))
+
+(** The boundary check of a declared type: "a declared type is checked
+    where the Data enters". [None] when the item declares no typed USAGE.
+
+    - USAGE INTEGER / POSIX-TIME: an integer.
+    - USAGE BYTE-STRING: bytes of any length (a transaction id's length
+      is not checked).
+    - USAGE PAYMENT-KEY-HASH: bytes of length 28; with OCCURS DYNAMIC a
+      list of them, every element checked.
+    - USAGE POSIX-TIME-RANGE: the interval and its lower bound
+      ([expect_interval_lower]).
+    - Any other OCCURS DYNAMIC: a list (its elements are not checked). *)
+let check_declared ?list_var ?interval_vars (d : data_description) ~reject
+    data_var body =
+  match d.declared_type, d.occurs_dynamic with
+  | Some DtPaymentKeyHash, true ->
+      expect_key_hash_list ?list_var ~reject data_var body
+  | Some _, true -> require_kind ~kind:KList ~reject data_var body
+  | Some (DtInteger | DtPosixTime), false ->
+      require_kind ~kind:KInt ~reject data_var body
+  | Some DtByteString, false -> require_kind ~kind:KBytes ~reject data_var body
+  | Some DtPaymentKeyHash, false -> expect_bytes28 ~reject data_var body
+  | Some DtPosixTimeRange, false ->
+      expect_interval_lower ?vars:interval_vars ~reject data_var body
+  | None, _ -> body
+
 (** As [validate_exact_list], while projecting selected fields from the same
     fixed chain.  This keeps outer constructor fields bound once and avoids
     exposing generated shape binders as semantic roles. *)
@@ -93,6 +332,38 @@ let rec access_field_at list_var idx result_var body =
     bind_primop PTailList [TVar list_var] tail_var
       (access_field_at tail_var (idx - 1) result_var body)
 
+(** The count proof of a record and the projections of its typed
+    children in ONE walk. [positioned] pairs each child with its field
+    position (FILLER occupies a position and counts for [expected], but
+    carries no check). A child whose USAGE is typed is checked as its
+    declared type after the count is proven; [var_for pos child] names the
+    field variable. *)
+let validate_exact_typed ?(var_for = fun _ _ -> fresh_var "v3_dt_field")
+    ?(list_var_for = fun _ -> None) ?interval_vars_for ~from_var ~expected
+    ~positioned ~reject ~reject_for body =
+  let typed =
+    List.filter
+      (fun (_, (d : data_description)) ->
+        d.declared_type <> None && not (is_filler_name d.name))
+      positioned
+  in
+  let vars =
+    List.fold_left
+      (fun acc (pos, d) ->
+        if List.mem_assoc pos acc then acc else acc @ [ (pos, var_for pos d) ])
+      [] typed
+  in
+  validate_exact_list_with_fields_explicit ~from_var ~expected ~fields:vars
+    ~reject
+    (List.fold_right
+       (fun (pos, (d : data_description)) acc ->
+         let interval_vars =
+           match interval_vars_for with Some f -> f pos d | None -> None
+         in
+         check_declared ?list_var:(list_var_for pos) ?interval_vars d
+           ~reject:(reject_for d) (List.assoc pos vars) acc)
+       typed body)
+
 (** Find the LINKAGE name bound to txInfo Data by the V3 preamble.
     That is the first 05 of the ScriptContext 01. *)
 let find_txinfo_var ctx =
@@ -110,6 +381,63 @@ let find_txinfo_var ctx =
   match ctx.linkage_pieces.txinfo with
   | Some name -> name
   | None -> "v3txInfo"
+
+(** {2 The TX-INFO boundary: which declared children are typed, where}
+
+    The physical children of the TX-INFO group, in ledger order: FILLER
+    occupies a position, a REDEFINES overlay occupies none (it names the
+    field of its base, as in a TAG group), an explicit FIELD-INDEX names
+    the field. The typed ones (not FILLER) are checked once, in the walk
+    that proves the sixteen fields. *)
+let txinfo_children ctx =
+  match ctx.linkage_pieces.txinfo with
+  | None -> []
+  | Some name -> (
+      match Cabol_common.Linkage_role.find_group name ctx.linkage_records with
+      | None -> []
+      | Some (_, _, entries) ->
+          let rec go pos acc = function
+            | [] -> List.rev acc
+            | (e : data_entry node) :: rest -> (
+                match e.node with
+                | ConditionName _ -> go pos acc rest
+                | DataDescription d ->
+                    if d.redefines <> None then go pos acc rest
+                    else
+                      go (pos + 1)
+                        ((Option.value d.field_index ~default:pos,
+                          d.field_index = None, d, e.loc) :: acc)
+                        rest)
+          in
+          go 0 [] entries)
+
+let txinfo_field_count = Cabol_common.Plutus_v3.TxInfo.treasury_donation + 1
+
+(** The typed children (index, description) the boundary checks. *)
+let txinfo_typed_children ctx =
+  List.filter_map
+    (fun (idx, _, (d : data_description), _) ->
+      if d.declared_type <> None && not (is_filler_name d.name)
+         && idx >= 0 && idx < txinfo_field_count
+      then Some (idx, d)
+      else None)
+    (txinfo_children ctx)
+
+(** A typed child whose implicit position lies outside the sixteen fields
+    is refused at compile time, before any projection is generated. *)
+let check_txinfo_positions ctx =
+  List.iter
+    (fun (idx, implicit, (d : data_description), loc) ->
+      if implicit && d.declared_type <> None && not (is_filler_name d.name)
+         && idx >= txinfo_field_count
+      then
+        Transform_error.raise_located (Some loc)
+          (Printf.sprintf
+             "TX-INFO child %s is declared at implicit position %d, but a \
+              TxInfo has %d fields (0 to %d). Remove the extra item, or \
+              name its field with FIELD-INDEX."
+             d.name idx txinfo_field_count (txinfo_field_count - 1)))
+    (txinfo_children ctx)
 
 (** Extract the field list of a Data Constr via UnConstrData + SndPair. *)
 let unpack_constr_fields data_var result_var body =
@@ -139,12 +467,51 @@ let cached_txinfo_list ctx idx =
     (fun cache -> cache.txinfo_list_field_index = idx)
     ctx.txinfo_list_caches
 
+(** The variable the boundary walk binds a typed TX-INFO child's field to:
+    the cache variable when a cache exists for the field (the cache then
+    reuses the projection), else a fixed boundary name. *)
+let boundary_field_var ctx idx =
+  match cached_txinfo_field ctx idx with
+  | Some cache -> cache.txinfo_field_data_var
+  | None -> Printf.sprintf "v3_bnd_field_%d" idx
+
+let boundary_has_typed ctx idx pred =
+  List.exists
+    (fun (i, (d : data_description)) -> i = idx && pred d)
+    (txinfo_typed_children ctx)
+
+(** The declared validity range is the TxInfo's field 7 and was checked by
+    the boundary: statements reuse its decomposition. *)
+let range_boundary ctx =
+  boundary_has_typed ctx Cabol_common.Plutus_v3.TxInfo.valid_range
+    (fun d -> d.declared_type = Some DtPosixTimeRange && not d.occurs_dynamic)
+
+(** The declared signatories are the TxInfo's field 8, a key-hash list the
+    boundary checked: statements reuse the list. *)
+let sigs_boundary ctx =
+  boundary_has_typed ctx Cabol_common.Plutus_v3.TxInfo.signatories
+    (fun d -> d.declared_type = Some DtPaymentKeyHash && d.occurs_dynamic)
+
+let boundary_sig_list = "v3_bnd_sig_list"
+
 let extract_txinfo_field_cached ctx txinfo_var idx result_var body =
   match cached_txinfo_field ctx idx with
   | Some cache ->
       TLet (result_var, TVar cache.txinfo_field_data_var, body)
   | None ->
-      extract_txinfo_field txinfo_var idx result_var body
+      if boundary_has_typed ctx idx (fun _ -> true) then
+        TLet (result_var, TVar (boundary_field_var ctx idx), body)
+      else
+        extract_txinfo_field txinfo_var idx result_var body
+
+(** The signatory list for a statement: the boundary's checked list when
+    the declaration has one, else the field unwrapped here. *)
+let with_signatory_list ctx txinfo_var ~data_var ~list_var body =
+  if sigs_boundary ctx then TLet (list_var, TVar boundary_sig_list, body)
+  else
+    extract_txinfo_field_cached ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.signatories data_var
+      (bind_primop PUnListData [ TVar data_var ] list_var body)
 
 let cached_indexed_value_pair_list ctx txinfo_field_index position =
   List.find_opt

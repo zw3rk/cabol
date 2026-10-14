@@ -160,6 +160,15 @@ type program_purpose =
   | Any_purpose
   | Named of script_purpose
 
+(** Typed USAGE words of the locked surface (CBL-09) that name a Plutus
+    Data shape. The boundary checks each as PasCard checks its type. *)
+type declared_type =
+  | DtInteger          (** USAGE INTEGER: an integer *)
+  | DtPosixTime        (** USAGE POSIX-TIME: an integer *)
+  | DtPosixTimeRange   (** USAGE POSIX-TIME-RANGE: the validity interval *)
+  | DtByteString       (** USAGE BYTE-STRING: bytes (any length) *)
+  | DtPaymentKeyHash   (** USAGE PAYMENT-KEY-HASH: 28 bytes *)
+
 type data_description = {
   level : level_number;
   name : identifier;
@@ -172,6 +181,12 @@ type data_description = {
   map_of : map_decl option;  (* MAP-OF KEY TO VALUE clause *)
   tag : (tag_clause * loc) option;
   optional_item : bool;
+  declared_type : declared_type option;
+  (** The typed USAGE word the item was declared with, when it is one of
+      the Plutus-typed words whose Data shape the boundary checks
+      (the parser folds each into a shared [usage]; this keeps the word). *)
+  occurs_dynamic : bool;
+  (** [OCCURS DYNAMIC]: the item is a Data list of [declared_type]. *)
   subordinates : data_entry node list; (* Subordinate data items for group items *)
 }
 (** Data description entry *)

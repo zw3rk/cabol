@@ -154,13 +154,21 @@ let dummy_proposal_procedure =
 
 let policy28 = String.make 28 'p'
 
-(** Must match [Sc_fixture.c01_beneficiary] (not exported). *)
-let c01_beneficiary = "c01_beneficiary_pkh"
+(** The fixture's beneficiary. A declared PAYMENT-KEY-HASH is 28 bytes, so
+    the fixture's own 19-byte stand-in is replaced by a 28-byte hash here
+    (the context, not the assertions: a hash of another length is
+    malformed against the program's declaration). *)
+let c01_beneficiary = String.make 28 'b'
+
+let c01_accept_fixture () =
+  match Fx.c01_accept_fixture () with
+  | Fx.Spending s -> Fx.Spending { s with Fx.datum_beneficiary = c01_beneficiary }
+  | other -> other
 
 let spending_base_ctx () =
   Fx.to_script_context_data
     ~signatories:[ c01_beneficiary ]
-    ~validity_lower:1001 (Fx.c01_accept_fixture ())
+    ~validity_lower:1001 (c01_accept_fixture ())
 
 let script_info_of_purpose purpose =
   match purpose with
@@ -386,11 +394,11 @@ let fc01_accept_ctx () = spending_base_ctx ()
 
 let fc01_unsigned_ctx () =
   Fx.to_script_context_data ~signatories:[] ~validity_lower:1001
-    (Fx.c01_accept_fixture ())
+    (c01_accept_fixture ())
 
 let fc01_early_ctx () =
   Fx.to_script_context_data ~signatories:[ c01_beneficiary ] ~validity_lower:0
-    (Fx.c01_accept_fixture ())
+    (c01_accept_fixture ())
 
 let test_fc01_accept _ =
   let artifact = compile_cli ~label:"fc01-copy" (fc01_spending_src ()) in
@@ -712,7 +720,7 @@ let timelock_late base = base
 
 let timelock_early () =
   Fx.to_script_context_data ~signatories:[] ~validity_lower:0
-    (Fx.c01_accept_fixture ())
+    (c01_accept_fixture ())
 
 let test_r2_timelock_matrix _ =
   let artifact = compile_cli ~label:"time-lock" r2_timelock_src in

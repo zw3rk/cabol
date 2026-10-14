@@ -5723,7 +5723,7 @@ let wrap_reference_input_lookups ctx ~txinfo_fields_var bindings body =
     bind_reference_input_lookup ctx ~txinfo_fields_var ~name ~hash_hex ~filters acc
   ) bindings body
 
-let wrap_txinfo_field_caches ctx ~txinfo_fields_var body =
+let wrap_txinfo_field_caches ?(already_bound = []) ctx ~txinfo_fields_var body =
   List.fold_right
     (fun (cache : txinfo_field_cache) acc ->
        let acc =
@@ -5738,8 +5738,10 @@ let wrap_txinfo_field_caches ctx ~txinfo_fields_var body =
              bind_primop PUnListData [TVar cache.txinfo_field_data_var]
                list_cache.txinfo_list_var acc
        in
-       Transform_v3_helpers.access_field_at txinfo_fields_var
-         cache.txinfo_field_index cache.txinfo_field_data_var acc)
+       if List.mem cache.txinfo_field_index already_bound then acc
+       else
+         Transform_v3_helpers.access_field_at txinfo_fields_var
+           cache.txinfo_field_index cache.txinfo_field_data_var acc)
     ctx.txinfo_field_caches body
 
 (** Generate V3 preamble that destructures the single ScriptContext Data
@@ -5788,8 +5790,13 @@ let generate_v3_preamble ctx (purpose : program_purpose)
     then mk body else body
   in
 
+  (* Total decode (EP-CABOL identical-matrices round): the Data kind is
+     tested before the unwrap, so a value that is not a constructor
+     ends in the same explicit reject as a wrong tag, never in an
+     [UnConstrData] fault. *)
   let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
       ~tag_error ~body =
+    H.require_kind ~kind:H.KConstr ~reject:tag_error data_var (
     bind_primop PUnConstrData [TVar data_var] pair_var (
       bind_primop PFstPair [TVar pair_var] tag_var (
         let tag_equal = fresh_var "v3_shape_tag_equal" in
@@ -5797,7 +5804,35 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           (TIf (TVar tag_equal,
              bind_primop PSndPair [TVar pair_var] fields_var
                body,
-             TError tag_error))))
+             TError tag_error)))))
+  in
+
+  (* The declared typed children of the TX-INFO group are checked at the
+     boundary as their declared types, in the same walk that proves the
+     sixteen fields (PAYMENT-KEY-HASH OCCURS DYNAMIC: a list of 28-byte
+     hashes; POSIX-TIME-RANGE: the interval's lower bound; INTEGER /
+     POSIX-TIME / BYTE-STRING: their Data kind). FILLER occupies a
+     position and carries no check; a REDEFINES overlay occupies none.
+     The checked list and interval decomposition are bound to fixed names
+     the VALIDATE statements reuse. *)
+  H.check_txinfo_positions ctx;
+  let txinfo_typed_children = H.txinfo_typed_children ctx in
+  let txinfo_bound_idxs = List.map fst txinfo_typed_children in
+  let with_txinfo_typed body =
+    H.validate_exact_typed
+      ~var_for:(fun idx _ -> H.boundary_field_var ctx idx)
+      ~list_var_for:(fun idx ->
+        if idx = P.TxInfo.signatories then Some H.boundary_sig_list else None)
+      ~interval_vars_for:(fun idx _ ->
+        if idx = P.TxInfo.valid_range then Some H.boundary_interval_vars
+        else None)
+      ~from_var:"v3_txinfo_fields"
+      ~expected:(P.TxInfo.treasury_donation + 1)
+      ~positioned:txinfo_typed_children
+      ~reject:"S-02A: invalid TxInfo arity"
+      ~reject_for:(fun (d : data_description) ->
+        Printf.sprintf "S-02A: invalid TxInfo %s" d.name)
+      body
   in
 
   (* M4 walker (Transform_si_walker): on tagged records the declared
@@ -5830,7 +5865,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_si_tag" ~fields_var:"v3_si_fields"
         ~tag:P.ScriptInfo.spending_tag
         ~tag_error:"S-02A: invalid Spending ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_si_fields" ~expected:2
           ~fields:[(0, "CURRENT-SPENDING-UTXO"); (1, "v3_maybeDatum")]
           ~reject:"S-02A: invalid Spending ScriptInfo arity"
@@ -5842,7 +5877,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
                ~tag:P.Maybe.just_tag
                ~tag_error:"S-02A: Spending datum is not Just"
-               ~body:(H.validate_exact_list_with_fields
+               ~body:(H.validate_exact_list_with_fields_explicit
                  ~from_var:"v3_md_fields" ~expected:1
                  ~fields:[(0, datum_var)]
                  ~reject:"S-02A: invalid Spending Just arity" body)))
@@ -5854,10 +5889,13 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_mint_tag" ~fields_var:"v3_mint_fields"
         ~tag:P.ScriptInfo.minting_tag
         ~tag_error:"S-02A: invalid Minting ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_mint_fields" ~expected:1
           ~fields:[(0, "v3_mint_currency_data")]
           ~reject:"S-02A: invalid Minting ScriptInfo arity"
+          (H.require_kind ~kind:H.KBytes
+             ~reject:"S-02A: invalid Minting currency symbol payload"
+             "v3_mint_currency_data"
           (bind_primop PUnBData [TVar "v3_mint_currency_data"]
              "v3_mint_currency_bytes"
              (bind_primop PBData [TVar "v3_mint_currency_bytes"]
@@ -5879,7 +5917,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                             bind_payload_if_read body (fun body ->
                               bind_primop PHeadList
                                 [TVar "v3_mint_fields"] datum_var body)))),
-                      TError "S-02A: invalid Minting currency symbol payload"))))))
+                      TError "S-02A: invalid Minting currency symbol payload")))))))
     | Certifying ->
       (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
          Validate the index's integer Data roundtrip, then bind
@@ -5891,10 +5929,13 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_cert_tag" ~fields_var:"v3_cert_fields"
         ~tag:P.ScriptInfo.certifying_tag
         ~tag_error:"S-02A: invalid Certifying ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_cert_fields" ~expected:2
           ~fields:[(0, "v3_cert_idx_data"); (1, "CURRENT-CERTIFICATE")]
           ~reject:"S-02A: invalid Certifying ScriptInfo arity"
+          (H.require_kind ~kind:H.KInt
+             ~reject:"S-02A: invalid Certifying certificate index payload"
+             "v3_cert_idx_data"
           (bind_primop PUnIData [TVar "v3_cert_idx_data"]
              "v3_cert_idx"
              (bind_primop PIData [TVar "v3_cert_idx"]
@@ -5916,7 +5957,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                                 "v3_cert_datum_tail"
                                 (bind_primop PHeadList
                                    [TVar "v3_cert_datum_tail"] datum_var body))))),
-                      TError "S-02A: invalid Certifying certificate index payload"))))))
+                      TError "S-02A: invalid Certifying certificate index payload")))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
          Bind CURRENT-STAKE-CRED (Data, holding the Credential Constr
@@ -5926,7 +5967,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_rew_tag" ~fields_var:"v3_rew_fields"
         ~tag:P.ScriptInfo.rewarding_tag
         ~tag_error:"S-02A: invalid Rewarding ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_rew_fields" ~expected:1
           ~fields:[(0, "CURRENT-STAKE-CRED")]
           ~reject:"S-02A: invalid Rewarding ScriptInfo arity"
@@ -5945,7 +5986,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_vote_tag" ~fields_var:"v3_vote_fields"
         ~tag:P.ScriptInfo.voting_tag
         ~tag_error:"S-02A: invalid Voting ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_vote_fields" ~expected:1
           ~fields:[(0, "CURRENT-VOTER")]
           ~reject:"S-02A: invalid Voting ScriptInfo arity"
@@ -5966,10 +6007,13 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         ~tag_var:"v3_prop_tag" ~fields_var:"v3_prop_fields"
         ~tag:P.ScriptInfo.proposing_tag
         ~tag_error:"S-02A: invalid Proposing ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields
+        ~body:(H.validate_exact_list_with_fields_explicit
           ~from_var:"v3_prop_fields" ~expected:2
           ~fields:[(0, "v3_prop_idx_data"); (1, "CURRENT-PROPOSAL")]
           ~reject:"S-02A: invalid Proposing ScriptInfo arity"
+          (H.require_kind ~kind:H.KInt
+             ~reject:"S-02A: invalid Proposing proposal index payload"
+             "v3_prop_idx_data"
           (bind_primop PUnIData [TVar "v3_prop_idx_data"]
              "v3_prop_idx"
              (bind_primop PIData [TVar "v3_prop_idx"]
@@ -5991,7 +6035,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                                 "v3_prop_datum_tail"
                                 (bind_primop PHeadList
                                    [TVar "v3_prop_datum_tail"] datum_var body))))),
-                      TError "S-02A: invalid Proposing proposal index payload"))))))
+                      TError "S-02A: invalid Proposing proposal index payload")))))))
   in
 
   (* R2 tail: the script-info item is bound raw, but the position
@@ -6011,11 +6055,15 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           Transform_si_walker.bind_any_fallback_flags ctx.omitted_flags
             body
         in
-        bind_primop PUnConstrData [TVar si_var] pair_var
+        (* The outer constructor is required (kind first); its tag and
+           field count stay arbitrary. *)
+        H.require_kind ~kind:H.KConstr
+          ~reject:"S-02A: invalid ANY ScriptInfo (not a constructor)" si_var
+        (bind_primop PUnConstrData [TVar si_var] pair_var
           (bind_primop PFstPair [TVar pair_var] tag_var
              (bind_primop PSndPair [TVar pair_var] fields_var
                 (bind_primop PConstrData [TVar tag_var; TVar fields_var]
-                   si_var body)))
+                   si_var body))))
     | Named _ | No_context -> with_scriptinfo body
   in
 
@@ -6025,7 +6073,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
     ~tag_var:"v3_ctx_tag" ~fields_var:"v3_ctx_fields"
     ~tag:P.ScriptContext.constr_tag
     ~tag_error:"S-02A: invalid ScriptContext tag"
-    ~body:(H.validate_exact_list_with_fields
+    ~body:(H.validate_exact_list_with_fields_explicit
       ~from_var:"v3_ctx_fields" ~expected:(P.ScriptContext.script_info_idx + 1)
       ~fields:[(P.ScriptContext.txinfo_idx, ctx_var);
                (P.ScriptContext.redeemer_idx, rdr_var);
@@ -6035,17 +6083,15 @@ let generate_v3_preamble ctx (purpose : program_purpose)
          ~tag_var:"v3_txinfo_tag" ~fields_var:"v3_txinfo_fields"
          ~tag:P.TxInfo.constr_tag
          ~tag_error:"S-02A: invalid TxInfo tag"
-         ~body:(H.validate_exact_list
-           ~from_var:"v3_txinfo_fields"
-           ~expected:(P.TxInfo.treasury_donation + 1)
-           ~reject:"S-02A: invalid TxInfo arity"
-           (si_tail
+         ~body:(with_txinfo_typed
+            (si_tail
              (let body =
                 wrap_reference_input_lookups ctx
                   ~txinfo_fields_var:"v3_txinfo_fields"
                   ref_input_bindings body
               in
               wrap_txinfo_field_caches ctx
+                ~already_bound:txinfo_bound_idxs
                 ~txinfo_fields_var:"v3_txinfo_fields" body)))))
   in
   match purpose, pieces.context with
