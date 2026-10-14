@@ -498,6 +498,9 @@ type identification_division = {
 
 type environment_division = {
   compiler_target : compiler_target;
+  (** CONFIGURATION SECTION CHECKING clauses that turn a class off.
+      IS ON is not recorded: it does not beat --unchecked. *)
+  check_directives : Check_policy.source_directive list;
   decimal_point_is_comma : bool;
   reference_scripts : select_stmt list;
   reference_inputs : select_stmt list;

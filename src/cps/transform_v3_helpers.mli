@@ -13,16 +13,19 @@ val validate_exact_list :
   expected:int ->
   reject:string -> Cps_ast.term -> Cps_ast.term
 val validate_exact_list_explicit :
+  ?policy:Cabol_common.Check_policy.t ->
   from_var:Cps_ast.var ->
   expected:int ->
   reject:string -> Cps_ast.term -> Cps_ast.term
 val validate_exact_list_with_fields_explicit :
+  ?policy:Cabol_common.Check_policy.t ->
   from_var:Cps_ast.var ->
   expected:int ->
   fields:(int * Cps_ast.var) list ->
   reject:string -> Cps_ast.term -> Cps_ast.term
 type data_kind = KConstr | KMap | KList | KInt | KBytes
 val require_kind :
+  ?policy:Cabol_common.Check_policy.t -> ?unwraps:bool -> ?skip:bool ->
   kind:data_kind -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 type interval_vars = {
   iv_lb_fields : Cps_ast.var;
@@ -32,19 +35,30 @@ type interval_vars = {
 }
 val boundary_interval_vars : interval_vars
 val expect_constr_exact :
+  ?policy:Cabol_common.Check_policy.t ->
   ?fields_var:Cps_ast.var -> tag:int -> arity:int -> fields:(int * Cps_ast.var) list ->
   reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val expect_bytes28 :
+  ?policy:Cabol_common.Check_policy.t ->
   reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val expect_key_hash_list :
+  ?policy:Cabol_common.Check_policy.t ->
   ?list_var:Cps_ast.var -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val expect_interval_lower :
+  ?policy:Cabol_common.Check_policy.t -> ?ledger_shape:bool ->
   ?vars:interval_vars -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val check_declared :
+  ?policy:Cabol_common.Check_policy.t -> ?ledger_shape:bool ->
   ?list_var:Cps_ast.var -> ?interval_vars:interval_vars ->
   Cabol_common.Ast.data_description -> reject:string -> Cps_ast.var ->
   Cps_ast.term -> Cps_ast.term
+val bind_declared_fields :
+  ?policy:Cabol_common.Check_policy.t -> ?ledger:bool ->
+  from_var:Cps_ast.var -> expected:int ->
+  fields:(int * Cps_ast.var) list -> reject:string ->
+  Cps_ast.term -> Cps_ast.term
 val validate_exact_typed :
+  ?policy:Cabol_common.Check_policy.t -> ?ledger_shape:bool ->
   ?var_for:(int -> Cabol_common.Ast.data_description -> Cps_ast.var) ->
   ?list_var_for:(int -> Cps_ast.var option) ->
   ?interval_vars_for:(int -> Cabol_common.Ast.data_description ->

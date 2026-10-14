@@ -333,8 +333,8 @@ let script_params_of_opts (opts : Cli_args.compile_options)
             diagnostics;
           exit 1
 
-let transform_to_cps program =
-  try Cabol_cps.Transform.transform_program_with_locations program with
+let transform_to_cps ?(check_cli = Cabol_common.Check_policy.empty_cli) program =
+  try Cabol_cps.Transform.transform_program_with_locations ~check_cli program with
   | Cabol_cps.Transform_error.Error err ->
       Printf.eprintf "CPS transformation error: %s\n"
         (Cabol_cps.Transform_error.to_string err);
@@ -345,8 +345,14 @@ let transform_to_cps program =
       exit 1
 
 (** Cardano UPLC via [Cabol_backend.Compile.compile_from_cps] (Phase D). *)
+let check_policy_for program cli =
+  Cabol_common.Check_policy.merge ~cli
+    ~source:program.Cabol_common.Ast.environment.node.check_directives
+
 let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
-  let cps_prog, synthetic_loc_map = transform_to_cps program in
+  let cps_prog, synthetic_loc_map =
+    transform_to_cps ~check_cli:opts.check_cli program
+  in
   (* Field analysis needs the CABOL AST. Analyze on the post-transform
      program; [compile_from_cps] applies CPS opt once (avoid pre-opt
      here so we do not double-run / double-log the optimizer). Extra
@@ -421,7 +427,7 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
         | Some map_json ->
             let map_json =
               Cabol_common.Check_policy.annotate_json map_json
-                (Cabol_common.Check_policy.merge ~cli:opts.check_cli ~source:[])
+                (check_policy_for program opts.check_cli)
             in
             write_output (File map_filename) map_json;
             Printf.eprintf "Wrote source map %s\n" map_filename
@@ -434,10 +440,6 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
       exit 0
 
 let compile_command (opts : Cli_args.compile_options) =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:opts.check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
       (* Run semantic validation before compilation (DEF-F-09: the
@@ -468,7 +470,15 @@ let compile_command (opts : Cli_args.compile_options) =
       if
         program.Cabol_common.Ast.environment.node.compiler_target
         = Cabol_common.Ast.MidnightZkirV1
-      then compile_midnight_command opts program;
+      then begin
+        let policy = check_policy_for program opts.check_cli in
+        Cabol_common.Check_policy.report policy;
+        match Cabol_common.Check_policy.refusal ~route:"midnight" policy with
+        | Some msg ->
+            Printf.eprintf "error: %s\n" msg;
+            compile_error_exit opts "INPUT"
+        | None -> compile_midnight_command opts program
+      end;
 
       if opts.midnight_summary_json then begin
         Printf.eprintf
@@ -701,10 +711,6 @@ let replay_command (opts : Cli_args.replay_options) =
     exit 1
 
 let blueprint_command (opts : Cli_args.blueprint_options) =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:opts.check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
   reset_direct_uplc_counters ();
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Error err -> Parse.print_error err; exit 1
@@ -714,8 +720,9 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
       (* Reuse the compile pipeline at the requested optimisation
          level. Errors abort with a clear message; warnings only
          when --verbose since the blueprint usually runs from CI. *)
+      let check_policy = check_policy_for program opts.check_cli in
       let cps_prog =
-        try Cabol_cps.Transform.transform_program program
+        try Cabol_cps.Transform.transform_program ~check_cli:opts.check_cli program
         with Cabol_cps.Transform_error.Error err ->
           Printf.eprintf "CPS transformation error: %s\n"
             (Cabol_cps.Transform_error.to_string err);

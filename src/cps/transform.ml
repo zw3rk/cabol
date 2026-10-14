@@ -5776,6 +5776,18 @@ let generate_v3_preamble ctx (purpose : program_purpose)
     | No_context | Any_purpose -> Spending
   in
   let pieces = ctx.linkage_pieces in
+  let policy = ctx.check_policy in
+  let ledger_on =
+    Cabol_common.Check_policy.class_on policy
+      Cabol_common.Check_policy.Ledger_context
+  in
+  let purpose_on =
+    Cabol_common.Check_policy.class_on policy Cabol_common.Check_policy.Purpose
+  in
+  let fault_on =
+    Cabol_common.Check_policy.class_on policy
+      Cabol_common.Check_policy.Fault_guards
+  in
   let ctx_var = Option.value pieces.txinfo ~default:"v3txInfo" in
   let rdr_var = Option.value pieces.redeemer ~default:"v3redeemer" in
   let datum_var = Option.value pieces.datum ~default:"v3datum" in
@@ -5794,17 +5806,53 @@ let generate_v3_preamble ctx (purpose : program_purpose)
      tested before the unwrap, so a value that is not a constructor
      ends in the same explicit reject as a wrong tag, never in an
      [UnConstrData] fault. *)
-  let validate_constr ~data_var ~pair_var ~tag_var ~fields_var ~tag
+  (* [tag_kind] says which class owns the tag test. The kind test is a
+     fault guard in front of UnConstrData, and for ledger-built values
+     it is also a ledger-context check. When every class that applies
+     is on, the term is the historical one. *)
+  let validate_constr ~tag_kind ~data_var ~pair_var ~tag_var ~fields_var ~tag
       ~tag_error ~body =
-    H.require_kind ~kind:H.KConstr ~reject:tag_error data_var (
-    bind_primop PUnConstrData [TVar data_var] pair_var (
-      bind_primop PFstPair [TVar pair_var] tag_var (
-        let tag_equal = fresh_var "v3_shape_tag_equal" in
-        bind_primop PEq [TVar tag_var; mk_value (VInt tag)] tag_equal
-          (TIf (TVar tag_equal,
-             bind_primop PSndPair [TVar pair_var] fields_var
-               body,
-             TError tag_error)))))
+    let check_tag =
+      match tag_kind with
+      | `Ledger -> ledger_on
+      | `Purpose -> purpose_on
+      | `User -> true
+    in
+    let check_kind =
+      match tag_kind with
+      | `User -> fault_on
+      | `Ledger | `Purpose -> ledger_on && fault_on
+    in
+    if check_kind && check_tag then
+      H.require_kind ~kind:H.KConstr ~reject:tag_error data_var (
+      bind_primop PUnConstrData [TVar data_var] pair_var (
+        bind_primop PFstPair [TVar pair_var] tag_var (
+          let tag_equal = fresh_var "v3_shape_tag_equal" in
+          bind_primop PEq [TVar tag_var; mk_value (VInt tag)] tag_equal
+            (TIf (TVar tag_equal,
+               bind_primop PSndPair [TVar pair_var] fields_var
+                 body,
+               TError tag_error)))))
+    else
+      let projected =
+        bind_primop PUnConstrData [TVar data_var] pair_var (
+          bind_primop PFstPair [TVar pair_var] tag_var (
+            let fields =
+              bind_primop PSndPair [TVar pair_var] fields_var body
+            in
+            if check_tag then
+              let tag_equal = fresh_var "v3_shape_tag_equal" in
+              bind_primop PEq [TVar tag_var; mk_value (VInt tag)] tag_equal
+                (TIf (TVar tag_equal, fields, TError tag_error))
+            else fields))
+      in
+      if check_kind then
+        H.require_kind ~kind:H.KConstr ~reject:tag_error data_var projected
+      else projected
+  in
+  let bind_fields ~ledger ~from_var ~expected ~fields ~reject body =
+    H.bind_declared_fields ~policy ~ledger ~from_var ~expected ~fields ~reject
+      body
   in
 
   (* The declared typed children of the TX-INFO group are checked at the
@@ -5819,7 +5867,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
   let txinfo_typed_children = H.txinfo_typed_children ctx in
   let txinfo_bound_idxs = List.map fst txinfo_typed_children in
   let with_txinfo_typed body =
-    H.validate_exact_typed
+    H.validate_exact_typed ~policy ~ledger_shape:true
       ~var_for:(fun idx _ -> H.boundary_field_var ctx idx)
       ~list_var_for:(fun idx ->
         if idx = P.TxInfo.signatories then Some H.boundary_sig_list else None)
@@ -5846,8 +5894,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
       pieces
   in
   let walk_si_children ~purpose_name ~fields_var body =
-    Transform_si_walker.walk ~validate_constr ~purpose_name ~fields_var
-      ~omitted_flags:ctx.omitted_flags positioned_children body
+    Transform_si_walker.walk ~validate_constr ~policy ~purpose_name
+      ~fields_var ~omitted_flags:ctx.omitted_flags positioned_children body
   in
 
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
@@ -5861,11 +5909,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
       (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  The
          canonical preamble requires Just and deliberately keeps Nothing
          unsupported in this slice. *)
-      validate_constr ~data_var:si_var ~pair_var:"v3_si_pair"
+      validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_si_pair"
         ~tag_var:"v3_si_tag" ~fields_var:"v3_si_fields"
         ~tag:P.ScriptInfo.spending_tag
         ~tag_error:"S-02A: invalid Spending ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields_explicit
+        ~body:(bind_fields ~ledger:true
           ~from_var:"v3_si_fields" ~expected:2
           ~fields:[(0, "CURRENT-SPENDING-UTXO"); (1, "v3_maybeDatum")]
           ~reject:"S-02A: invalid Spending ScriptInfo arity"
@@ -5873,11 +5921,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              walk_si_children ~purpose_name:"Spending"
                ~fields_var:"v3_si_fields" body
            else
-             validate_constr ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
+             validate_constr ~tag_kind:`User ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
                ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
                ~tag:P.Maybe.just_tag
                ~tag_error:"S-02A: Spending datum is not Just"
-               ~body:(H.validate_exact_list_with_fields_explicit
+               ~body:(bind_fields ~ledger:false
                  ~from_var:"v3_md_fields" ~expected:1
                  ~fields:[(0, datum_var)]
                  ~reject:"S-02A: invalid Spending Just arity" body)))
@@ -5885,15 +5933,16 @@ let generate_v3_preamble ctx (purpose : program_purpose)
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
          Data, but check and re-wrap its required bytestring payload before
          binding it in the accepting branch. *)
-      validate_constr ~data_var:si_var ~pair_var:"v3_mint_pair"
+      validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_mint_pair"
         ~tag_var:"v3_mint_tag" ~fields_var:"v3_mint_fields"
         ~tag:P.ScriptInfo.minting_tag
         ~tag_error:"S-02A: invalid Minting ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields_explicit
+        ~body:(bind_fields ~ledger:true
           ~from_var:"v3_mint_fields" ~expected:1
           ~fields:[(0, "v3_mint_currency_data")]
           ~reject:"S-02A: invalid Minting ScriptInfo arity"
-          (H.require_kind ~kind:H.KBytes
+          (H.require_kind ~policy ~unwraps:true ~skip:(not ledger_on)
+             ~kind:H.KBytes
              ~reject:"S-02A: invalid Minting currency symbol payload"
              "v3_mint_currency_data"
           (bind_primop PUnBData [TVar "v3_mint_currency_data"]
@@ -5925,15 +5974,16 @@ let generate_v3_preamble ctx (purpose : program_purpose)
          contracts can use it directly in arithmetic / comparison.
          Bind CURRENT-CERTIFICATE as raw Data (the cert Constr); the
          contract can destructure it with the usual Data primops. *)
-      validate_constr ~data_var:si_var ~pair_var:"v3_cert_pair"
+      validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_cert_pair"
         ~tag_var:"v3_cert_tag" ~fields_var:"v3_cert_fields"
         ~tag:P.ScriptInfo.certifying_tag
         ~tag_error:"S-02A: invalid Certifying ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields_explicit
+        ~body:(bind_fields ~ledger:true
           ~from_var:"v3_cert_fields" ~expected:2
           ~fields:[(0, "v3_cert_idx_data"); (1, "CURRENT-CERTIFICATE")]
           ~reject:"S-02A: invalid Certifying ScriptInfo arity"
-          (H.require_kind ~kind:H.KInt
+          (H.require_kind ~policy ~unwraps:true ~skip:(not ledger_on)
+             ~kind:H.KInt
              ~reject:"S-02A: invalid Certifying certificate index payload"
              "v3_cert_idx_data"
           (bind_primop PUnIData [TVar "v3_cert_idx_data"]
@@ -5963,11 +6013,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
          Bind CURRENT-STAKE-CRED (Data, holding the Credential Constr
          tag + hash payload) so contracts can extract the script-hash
          or pubkey-hash and assert equality against an expected value. *)
-      validate_constr ~data_var:si_var ~pair_var:"v3_rew_pair"
+      validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_rew_pair"
         ~tag_var:"v3_rew_tag" ~fields_var:"v3_rew_fields"
         ~tag:P.ScriptInfo.rewarding_tag
         ~tag_error:"S-02A: invalid Rewarding ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields_explicit
+        ~body:(bind_fields ~ledger:true
           ~from_var:"v3_rew_fields" ~expected:1
           ~fields:[(0, "CURRENT-STAKE-CRED")]
           ~reject:"S-02A: invalid Rewarding ScriptInfo arity"
@@ -5982,11 +6032,11 @@ let generate_v3_preamble ctx (purpose : program_purpose)
          Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
          CommitteeVoter / DRepVoter / StakePoolVoter). The contract can
          match on the outer tag or read the inner credential. *)
-      validate_constr ~data_var:si_var ~pair_var:"v3_vote_pair"
+      validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_vote_pair"
         ~tag_var:"v3_vote_tag" ~fields_var:"v3_vote_fields"
         ~tag:P.ScriptInfo.voting_tag
         ~tag_error:"S-02A: invalid Voting ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields_explicit
+        ~body:(bind_fields ~ledger:true
           ~from_var:"v3_vote_fields" ~expected:1
           ~fields:[(0, "CURRENT-VOTER")]
           ~reject:"S-02A: invalid Voting ScriptInfo arity"
@@ -6003,15 +6053,16 @@ let generate_v3_preamble ctx (purpose : program_purpose)
          txInfo.proposalProcedures) and CURRENT-PROPOSAL (the raw Data
          Constr; ProposalProcedure carries deposit, return address,
          governance action). *)
-      validate_constr ~data_var:si_var ~pair_var:"v3_prop_pair"
+      validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_prop_pair"
         ~tag_var:"v3_prop_tag" ~fields_var:"v3_prop_fields"
         ~tag:P.ScriptInfo.proposing_tag
         ~tag_error:"S-02A: invalid Proposing ScriptInfo tag"
-        ~body:(H.validate_exact_list_with_fields_explicit
+        ~body:(bind_fields ~ledger:true
           ~from_var:"v3_prop_fields" ~expected:2
           ~fields:[(0, "v3_prop_idx_data"); (1, "CURRENT-PROPOSAL")]
           ~reject:"S-02A: invalid Proposing ScriptInfo arity"
-          (H.require_kind ~kind:H.KInt
+          (H.require_kind ~policy ~unwraps:true ~skip:(not ledger_on)
+             ~kind:H.KInt
              ~reject:"S-02A: invalid Proposing proposal index payload"
              "v3_prop_idx_data"
           (bind_primop PUnIData [TVar "v3_prop_idx_data"]
@@ -6057,7 +6108,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
         in
         (* The outer constructor is required (kind first); its tag and
            field count stay arbitrary. *)
-        H.require_kind ~kind:H.KConstr
+        H.require_kind ~policy ~unwraps:true ~skip:(not ledger_on)
+          ~kind:H.KConstr
           ~reject:"S-02A: invalid ANY ScriptInfo (not a constructor)" si_var
         (bind_primop PUnConstrData [TVar si_var] pair_var
           (bind_primop PFstPair [TVar pair_var] tag_var
@@ -6069,17 +6121,17 @@ let generate_v3_preamble ctx (purpose : program_purpose)
 
   (* ScriptContext = Constr 0 [TxInfo(0), Redeemer(1), ScriptInfo(2)]. *)
   let term =
-  validate_constr ~data_var:"ctx" ~pair_var:"v3_ctx_pair"
+  validate_constr ~tag_kind:`Ledger ~data_var:"ctx" ~pair_var:"v3_ctx_pair"
     ~tag_var:"v3_ctx_tag" ~fields_var:"v3_ctx_fields"
     ~tag:P.ScriptContext.constr_tag
     ~tag_error:"S-02A: invalid ScriptContext tag"
-    ~body:(H.validate_exact_list_with_fields_explicit
+    ~body:(bind_fields ~ledger:true
       ~from_var:"v3_ctx_fields" ~expected:(P.ScriptContext.script_info_idx + 1)
       ~fields:[(P.ScriptContext.txinfo_idx, ctx_var);
                (P.ScriptContext.redeemer_idx, rdr_var);
                (P.ScriptContext.script_info_idx, si_var)]
       ~reject:"S-02A: invalid ScriptContext arity"
-      (validate_constr ~data_var:ctx_var ~pair_var:"v3_txinfo_pair"
+      (validate_constr ~tag_kind:`Ledger ~data_var:ctx_var ~pair_var:"v3_txinfo_pair"
          ~tag_var:"v3_txinfo_tag" ~fields_var:"v3_txinfo_fields"
          ~tag:P.TxInfo.constr_tag
          ~tag_error:"S-02A: invalid TxInfo tag"
@@ -6795,8 +6847,13 @@ let refuse_script_param_writes ctx proc_div =
       proc_div.node.entry_points
 
 (** Main transformation function *)
-let transform_program_unlocked
+let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (prog : Cabol_common.Ast.program) : Cps_ast.program =
+  let check_policy =
+    Cabol_common.Check_policy.merge ~cli:check_cli
+      ~source:prog.environment.node.check_directives
+  in
+  Cabol_common.Check_policy.report check_policy;
   (* Reset fresh name generation. Counters live in Transform_utils;
      the old Cps_ast.{fresh_var,fresh_cont} pool was dead and got
      removed alongside its reset hooks. *)
@@ -6896,6 +6953,7 @@ let transform_program_unlocked
       script_credential_caches;
       ada_data_cache_var;
       script_purpose = prog.identification.node.script_purpose;
+      check_policy;
       reference_input_names;
       linkage_pieces =
         Cabol_common.Linkage_role.of_records ~skip:reference_input_names
@@ -7051,7 +7109,8 @@ let transform_program_unlocked
 
 (** Serialize transformation while it uses the shared fresh-name state.
     Return binding locations derived from the owned CPS tree. *)
-let transform_program_with_locations prog =
+let transform_program_with_locations ?(check_cli = Cabol_common.Check_policy.empty_cli)
+    prog =
   Utils.with_compiler_state_lock
     (fun () ->
       (* OX-D03: an AST with a known scalar-category mismatch cannot enter
@@ -7068,9 +7127,9 @@ let transform_program_with_locations prog =
                ( Some issue.w_loc,
                  Printf.sprintf "error: [%s] %s" issue.w_code
                    issue.w_message )));
-      let program = transform_program_unlocked prog in
+      let program = transform_program_unlocked ~check_cli prog in
       let locations = Add_locations_enhanced.cps_binding_locations program.body in
       (program, locations))
 
-let transform_program prog =
-  fst (transform_program_with_locations prog)
+let transform_program ?(check_cli = Cabol_common.Check_policy.empty_cli) prog =
+  fst (transform_program_with_locations ~check_cli prog)

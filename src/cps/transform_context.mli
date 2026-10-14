@@ -89,6 +89,10 @@ type context = {
       (** Set while transforming the arm bodies of an [EVALUATE
           MATCHING <script-info item>] under [Any_purpose], where
           purpose-specific CURRENT-* names are allowed. *)
+  check_policy : Cabol_common.Check_policy.t;
+      (** Run-time check classes. Default [all_on]. The preamble drops a
+          class only when it is off, so the default term stays the one
+          compiled with every check. *)
 }
 val empty_context : context
 val lookup_var :
