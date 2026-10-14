@@ -1644,3 +1644,26 @@ residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10
 - `from` at finite 999, `Constr 1 []` (closed). Effective start 999, too early.
 - `to` at finite 5000, `Constr 1 []` (closed). Effective end 5000, past the deadline.
 - `from` at finite 1000, and `to` at finite 4999, with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, `Constr 127 []`, `Constr 0 [I 5]`, `Constr 1 [I 5]`, or an integer closure. These are not a Bool.
+
+---
+
+residual-closure follow-up, list limits (rulings 14, 21, 22 and 23 of 2026-10-14), lane family/limits, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/limits/REVIEW.md`: REVISE, five changes; `REVIEW-R2.md`: code accepted, two register-text corrections applied by the controller), merged. Renumbered at application: the lane proposed ABA-43, KRD-38 and CLG-37, which lane 10k had taken; they are ABA-44, KRD-39 and CLG-38. Worked examples: compiled with the lane's compilers and run with the fixed evaluator (pluc-private `d35af1cc`); rows in the lane's `probe-rows.tsv` (rulings 14, 21, 22), `probe-r23-rows.tsv` (ruling 23) and `probe-review-rows.tsv` / `probe-review-run.log` (the large author caps and the withdrawal walk added after review). Planning records (`karda plan`) are not evaluator verdicts.
+
+**KRD-39 — No signer maximum means no limit (extends KRD-37 and KRD-38).**
+
+KRD-36 recorded that the older eight-signer cap stays on the narrowing boundary and on the array residual. This entry removes that profile cap from those walks. An author maximum stays a cap:
+
+- FC03 `plan.maximum` is the library author cap on `Fc03_live`. The caller passes `?maximum` to `lower_source`. `None` reads the whole signatory list. `Some n` rejects a longer list. A negative maximum is still `KARD-E2420`. `karda compile` has no `--maximum` flag.
+- `karda plan` and `karda audit-normalize` take `--maximum N` as planning configuration for the named flagship. The option records that maximum in the plan. It is not a compile flag and it is not an evaluator verdict.
+- FC01 and FC05 `output_maximum` and `signer_maximum`, when the caller supplies them.
+- The public `compile_auto` FC03 path no longer injects a maximum of 8. The family port has no maximum.
+
+**DO** — `examples/family/contracts/FC03-multisig-threshold/karda/port.karda`, no maximum. Two authorized signers accept (CPU 28482178, memory 119249). Nine, pair first, accept (CPU 48089752, memory 205083). Nine, pair last, accept (CPU 67697326, memory 290917). Forty, pair first, accept (CPU 134923294, memory 585205). Forty, pair last, accept (CPU 241364410, memory 1051161).
+
+**DO** — planning configuration on that same source: `karda plan --flagship fc03 --guard-id limits-review --maximum 8` and `karda audit-normalize` with the same options. Both exit 0 and record maximum 8. `karda compile` of that source with `--maximum 8` is rejected as an unknown flag. These are plan records, not evaluator verdicts.
+
+**DO** — `examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda`, no output maximum. Nine outputs, the payment in output 9, accept (CPU 229336060, memory 586699).
+
+**DO** — `examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda`. Sixty-five inputs, the authority input last, accept (CPU 177453262, memory 717176). Sixty-five minting policies, the current policy last, accept (CPU 124873102, memory 521336).
+
+**DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output claim without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. A caller that still passes a maximum of 8 keeps that cap: a ninth element on that plan still rejects.

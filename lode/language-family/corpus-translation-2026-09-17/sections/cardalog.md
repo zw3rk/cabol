@@ -1820,3 +1820,22 @@ Round 4 adds the field and user-data checks on top of `c2029e1e0`. Both programs
 |---|---:|---:|---:|
 | `datum_field_integer-count`, `count(datum_field_integer(D, 0, 7), N), N >= 1` | 1258 → 1298 (+40) | 1264 → 1304 (+40) | 19801645 / 79607 → 20584402 / 83141 (+782757 / +3534) |
 | `record-count`, `count(read_parcel(D, V), N), N >= 1` | 1167 → 1260 (+93) | 1173 → 1266 (+93) | 18942397 / 74736 → 20898393 / 83337 (+1955996 / +8601) |
+
+---
+
+residual-closure follow-up, list limits (rulings 14, 21, 22 and 23 of 2026-10-14), lane family/limits, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/limits/REVIEW.md`: REVISE, five changes; `REVIEW-R2.md`: code accepted, two register-text corrections applied by the controller), merged. Renumbered at application: the lane proposed ABA-43, KRD-38 and CLG-37, which lane 10k had taken; they are ABA-44, KRD-39 and CLG-38. Worked examples: compiled with the lane's compilers and run with the fixed evaluator (pluc-private `d35af1cc`); rows in the lane's `probe-rows.tsv` (rulings 14, 21, 22), `probe-r23-rows.tsv` (ruling 23) and `probe-review-rows.tsv` / `probe-review-run.log` (the large author caps and the withdrawal walk added after review). Planning records (`karda plan`) are not evaluator verdicts.
+
+**CLG-38 — The older CardaLog walks have no profile list cap (extends CLG-36 and CLG-37).**
+
+A signatory, output, input, or minting-policy walk on the older surface reads the whole list when the caller omits a maximum. Length alone never rejects.
+
+- `:- traversal_bound(tx_signer/2, signatories_of(1)).` is a structural argument index. It is not a numeric list cap, and this entry does not change it.
+- An outputs-sum call that omits `max_outputs` skips the preflight and walks every output. A negative bound is still `CLOG-E2831`. An explicit maximum stays an author cap, and one past that maximum still rejects.
+- Planner finite bounds of 8 stay in the plan and in the reference executor. Nine eligible derived rows are still `CLOG-E2615`. `bounded_auth_plan` `max_rows` and `max_signatories` stay 8, so the reference executor can still report that a nine-element list exceeds the finite bound. The compiled UPLC of the same walk does not apply that number. `fc03_live_plan`, `fc01_live_plan`, `fc05_claim_plan`, `fc05_cancel_plan`, and `fc05_dispatch_plan` keep their planner row bounds. `max_datum_fields` of 8 is a datum-field bound, not one of the four lists.
+- The family FC04 port does not compile (`CLOG-E2001`: predicate `authority_spent` is not declared). This entry records no inputs or policies verdict for that source.
+
+**DO** — `examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog`. Two authorized signers accept (CPU 27598324, memory 116089). Nine, pair first, accept (CPU 47205898, memory 201923). Nine, pair last, accept (CPU 66813472, memory 287757). Forty, pair first, accept (CPU 134039440, memory 582045). Forty, pair last, accept (CPU 240480556, memory 1048001).
+
+**DO** — `examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog`. Nine outputs, the payment in output 9, accept (CPU 215449393, memory 537039).
+
+**DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output claim without the payment rejects by check. The FC04 port is not a script verdict: compilation stops with `CLOG-E2001` at `port.clog:3:1`.

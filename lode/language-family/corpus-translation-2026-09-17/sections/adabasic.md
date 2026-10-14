@@ -1698,3 +1698,45 @@ residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10
 
 - Finite 5000, `Constr 1 []` (closed). Effective end 5000, past `Close`.
 - Finite 4999 with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, `Constr 127 []`, `Constr 0 [I 5]`, `Constr 1 [I 5]`, or an integer closure. These are not a Bool. Reading a fielded constructor as open or as closed is rejected.
+
+---
+
+residual-closure follow-up, list limits (rulings 14, 21, 22 and 23 of 2026-10-14), lane family/limits, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/limits/REVIEW.md`: REVISE, five changes; `REVIEW-R2.md`: code accepted, two register-text corrections applied by the controller), merged. Renumbered at application: the lane proposed ABA-43, KRD-38 and CLG-37, which lane 10k had taken; they are ABA-44, KRD-39 and CLG-38. Worked examples: compiled with the lane's compilers and run with the fixed evaluator (pluc-private `d35af1cc`); rows in the lane's `probe-rows.tsv` (rulings 14, 21, 22), `probe-r23-rows.tsv` (ruling 23) and `probe-review-rows.tsv` / `probe-review-run.log` (the large author caps and the withdrawal walk added after review). Planning records (`karda plan`) are not evaluator verdicts.
+
+**ABA-44 — The older AdaBasic walks have no profile list cap (extends ABA-42 and ABA-43; does not withdraw ABA-41).**
+
+ABA-41.b.5 already says the general lowering has no signer limit, and that a user-declared `LIST OF ... MAX n` keeps its declared bound. That law stands. ABA-41.d recorded that the older routes, including the family contracts, still had a count limit of eight signers where they had one. This entry updates those older walks.
+
+A signatory, output, input, or minting-policy walk compiled through the shared enrolled fragment reads the whole list. Length alone never rejects. These author and type caps stay, and a longer list on those sources still rejects:
+
+- A written `TRANSACTION OUTPUTS UP TO n`. Ruling 23 (2026-10-14) makes that `UP TO` optional on a transaction-list loop. Omitted, the loop reads the whole list. Written, `n` is the author's cap and more than `n` elements rejects.
+- `LIST OF PaymentKeyHash MAX n` on the FC01 checked-signer list. That type capacity is unchanged.
+- The live interpreter's overflow when an index passes a written `UP TO` bound.
+
+Grammar of a transaction-output loop:
+
+```
+FOR EACH Name IN TRANSACTION OUTPUTS [ UP TO n ]
+```
+
+`n` is any positive integer literal. The magnitude is not narrowed to a host integer, and `ABAS-A4G-BOUND-TOO-LARGE` is not raised for a positive integer. A malformed `UP TO` keeps its located error: `ABAS-A4G-MISSING-TO` (`UP` without `TO`), `ABAS-A4G-MISSING-BOUND` (`UP TO` without an integer), `ABAS-A4G-BOUND-ZERO`, `ABAS-A4G-BOUND-NEGATIVE`, `ABAS-A4G-BOUND-INTEGER`, and `ABAS-A4G-EXTRA-ITERABLE`. A token other than `UP` after `OUTPUTS` is still `ABAS-A4G-MISSING-UP`. The counting loop `FOR i = lo TO hi UP TO n` is a different construct and is unchanged.
+
+`examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas` and `examples/adabasic/identity/recovery_vault_fc05.abas` drop the forced `UP TO 8`.
+
+The rewarding residual no longer inserts a withdrawal bound of 8. The withdrawal walk has no compiler cap. `REWARD_WITHDRAWN_PRESENT` succeeds on the first matching entry and rejects if the map is exhausted without a match. `REWARD_WITHDRAWN_AT_LEAST(n)` folds to the end; no match counts as quantity 0, so a positive threshold rejects and threshold zero accepts. Credential, purpose, payload, and quantity checks stay. A pointer key skips. A base credential that is not the reward credential still fails the credential check. This withdrawal change is separate from the four profile caps. Membership (`TRANSACTION_SIGNED_BY`) still returns when the key is found. The whole list is still well-formedness-checked when the walk is a count.
+
+**DO** — `examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas`, membership of the three authorized keys, no signatory cap. Two authorized signers accept (CPU 21918113, memory 85990). Nine signers, pair first, accept at the same cost (CPU 21918113, memory 85990): membership returns when both keys have been found. Nine, pair last, accept (CPU 42869687, memory 180224). Forty, pair first, accept (CPU 21918113, memory 85990). Forty, pair last, accept (CPU 135655229, memory 597546).
+
+**DO** — `examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas`, `VALUE_PAID_TO_AT_LEAST`, no `UP TO`. Nine outputs, the payment in output 9, accept (CPU 265993262, memory 719594).
+
+**DO** — `examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas`, `FOR EACH` with no `UP TO`, parameters baked by `adabasic contract compile --validator Claim`. Three outputs, the payment in output 2, accept (CPU 58013737, memory 203801). Nine outputs, the payment in output 9, accept (CPU 82372714, memory 260986).
+
+**DO** — the same claim source with `UP TO 12` written back. Twelve outputs, the payment in output 12, accept (CPU 104080249, memory 323926). A fresh run with twelve distinct outputs, the payment last, accepts (CPU 359467154, memory 837721). Thirteen distinct outputs, the payment in output 2, reject by check.
+
+**DO** — the same claim source with `UP TO 4611686018427387904`. It compiles. Three outputs, the payment in output 2, accept (CPU 65327606, memory 232498). `UP TO 0` is `ABAS-A4G-BOUND-ZERO`. `UP TO -1` is `ABAS-A4G-BOUND-NEGATIVE`. `UP TO Nope` is `ABAS-A4G-BOUND-INTEGER`.
+
+**DO** — rewarding withdrawals. Pointer keys precede the match, so the walk visits it. `REWARD_WITHDRAWN_PRESENT`: the match as the 8th entry accepts (CPU 34029074, memory 131616); the match as the 9th accepts (CPU 36397511, memory 141113); nine pointer keys and no match reject by check. `REWARD_WITHDRAWN_AT_LEAST(5)`: the match as the 8th accepts (CPU 35248650, memory 136953); the match as the 9th accepts (CPU 37617087, memory 146450); nine pointer keys and no match reject by check.
+
+**DO** — `examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas`. Sixty-five inputs, the authority input last, accept (CPU 177453262, memory 717176). Sixty-five minting policies, the current policy last, accept (CPU 124873102, memory 521336).
+
+**DON'T** — one authorized signer on the FC03 port rejects by check. The nine-output payment program without the payment rejects by check. Sixty-five inputs with the authority absent reject by check. Sixty-five policies with the current policy absent reject by check. Nine outputs on `claim.abas` with no payment to the beneficiary reject by check. Thirteen outputs on that source with `UP TO 12` written back, the payment in output 2, reject by check.
