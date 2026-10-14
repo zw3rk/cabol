@@ -233,7 +233,7 @@ while preserving the frozen certified commit boundary. The actual C1 transcript
 and preimage were compared with pinned upstream operations and verify-mode replay.
 N3 completed native emission, SDK capture/proof verification and replay checks.
 N4 now admits only the exact opt-in C1 product shape described below. Wider
-scalar types and privacy follow separate family increments; Minocrab/Minokawa
+scalar types and family maps follow separate increments; Minocrab/Minokawa
 ledger-v9 remains a later retarget/comparison lane.
 
 Consolidation completed at merge `47f09d35d`. Its tree exactly matches the
@@ -316,9 +316,9 @@ as they land. The user approved all four complete privacy proposals on
   structural audit and native serialization. Both native circuits have real
   ZKIR-generated keys in the ignored audit bundle. This is artifact evidence.
 - The integrated transcript/negative checks pass 45 OCaml cases. Eight
-  additional public/internal admission controls pass with the map flag off,
-  on, and malformed; public maps continue to refuse. No no-op flag reader
-  is treated as admission policy.
+  initial public/internal admission controls passed with the map flag off,
+  on, and malformed while public admission was still closed. The later N4
+  policy and its 24 focused compiler/package controls supersede that baseline.
 - The pinned SDK executes six map runtime cases: empty-map initialization,
   insert/read, repeated distinct inserts, absence in empty/nonempty state,
   and wide/asymmetric values with overflow/width rejection. Actual captured
@@ -360,6 +360,25 @@ as they land. The user approved all four complete privacy proposals on
   OCaml, Node, schema, metrics, acceptance-driver and walkthrough gates pass.
   [Executed public evidence](critical-review/midnight-native-integration-2026-10-14/privacy-family-native-results.json)
   records the ten proofs separately from chain submission and service identity.
+- N4's ordinary opt-in CABOL package completes source checking, compilation,
+  package/descriptor validation, two native SDK proofs, empty-map reading,
+  unchanged-state absent-key rejection and public readback of `171205`.
+  Eight refusal controls are recorded in the
+  [public C1 evidence](critical-review/midnight-native-integration-2026-10-14/c1-public-qualification.json).
+  All installed runtime module bytes match the reviewed source. The pinned SDK
+  rejection test passes without skips; integrated Node, schema, metrics,
+  acceptance-driver and walkthrough gates pass. The failure-inventory check
+  passes its selected case (772 other cases are deselected, not passes).
+  [GPT-6 Astra's final scoped review](critical-review/midnight-native-integration-2026-10-14/n4-final-astra-review.txt)
+  accepts the present-read-only, preparation-only rejection classifier.
+
+Twenty completed worktrees from this workflow have been retired after clean
+status checks; their branch tips remain. Seven task checkouts remain: the
+canonical integration, checked-service, toolchain and proof-server checkouts,
+the warm native-adapter build in `m1-audit`, and the Karda/CardaLog author
+checkouts with uncommitted integration-support changes. Those dirty checkouts
+are preserved. The owned local proof server is stopped. `master` remains at
+`28c6b5421d066f9419ed4e34abd4227421991e1c`; nothing was pushed or deployed.
 
 ## Native map completion
 
@@ -491,8 +510,8 @@ checker, installed runtime and SDK. It completed two accepted native proofs
 with strict local ledger verification, the empty read, exact absent-key
 `REJECT` with unchanged state, and readback of the asymmetric value `171205`.
 Compilation still reports `proofVerified: not-requested`; proof and runtime
-outcomes are recorded separately. The run did not submit a transaction or
-contact a network. See the [public C1 qualification record](critical-review/midnight-native-integration-2026-10-14/c1-public-qualification.json).
+outcomes are recorded separately. The run used a localhost proof server and did not submit a transaction or
+contact chain RPC services. See the [public C1 qualification record](critical-review/midnight-native-integration-2026-10-14/c1-public-qualification.json).
 
 Re-run with a profile, installed runtime share directory, generated C1 audit
 bundle and a new private directory outside Git:
@@ -503,7 +522,9 @@ MIDNIGHT_RUNTIME_ROOT=/absolute/runtime/share/cabol/midnight \
 MIDNIGHT_C1_AUDIT_ROOT=/absolute/c1-audit-bundle \
 MIDNIGHT_C1_PRIVATE_DIR=/absolute/private/fresh-c1-run \
 MIDNIGHT_C1_REPORT=build/midnight-c1-public/results.json \
-  nix develop -c make test-midnight-c1-public
+  python3 /absolute/integration/scripts/midnight/workflow.py heavy \
+    --control-dir /absolute/integration/build/midnight-workflow-20261014 \
+    --seconds 2500 -- nix develop -c make test-midnight-c1-public
 ```
 
 The Make target bounds the build and qualification runner. Private proof inputs

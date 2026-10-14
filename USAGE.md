@@ -1513,7 +1513,9 @@ MIDNIGHT_RUNTIME_ROOT=/absolute/runtime/share/cabol/midnight \
 MIDNIGHT_C1_AUDIT_ROOT=/absolute/c1-audit-bundle \
 MIDNIGHT_C1_PRIVATE_DIR=/absolute/private/fresh-c1-run \
 MIDNIGHT_C1_REPORT=build/midnight-c1-public/results.json \
-  nix develop -c make test-midnight-c1-public
+  python3 /absolute/integration/scripts/midnight/workflow.py heavy \
+    --control-dir /absolute/integration/build/midnight-workflow-20261014 \
+    --seconds 2500 -- nix develop -c make test-midnight-c1-public
 ```
 
 The check exercises the production CLI, package descriptor validator, installed
