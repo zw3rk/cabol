@@ -419,7 +419,21 @@ let test_reward_withdrawn_present_semantics _ =
   (* Fail closed: a malformed StakingCredential tag. *)
   assert_reject ~label:"present malformed staking tag" arts
     (rewarding_ctx ~cred ~payload:pay
-       ~wdrl:[ (d_constr 9 [ cred ], d_i 1) ] ())
+       ~wdrl:[ (d_constr 9 [ cred ], d_i 1) ] ());
+  (* Pointer keys skip, so the walk reaches a later match. A match in
+     the 8th and 9th entries accepts. Nine pointer keys and no match
+     reject. A foreign base credential still fails the credential check
+     (covered above) and is not a length probe. *)
+  let pointer index = (d_constr 1 [ d_i index ], d_i (index + 1)) in
+  let matched_last count =
+    List.init (count - 1) pointer @ [ (staking_key cred, d_i 2_000_000) ]
+  in
+  assert_accept ~label:"present match is the 8th entry" arts
+    (rewarding_ctx ~cred ~payload:pay ~wdrl:(matched_last 8) ());
+  assert_accept ~label:"present match is the 9th entry" arts
+    (rewarding_ctx ~cred ~payload:pay ~wdrl:(matched_last 9) ());
+  assert_reject ~label:"present nine entries and no match" arts
+    (rewarding_ctx ~cred ~payload:pay ~wdrl:(List.init 9 pointer) ())
 
 let test_reward_withdrawn_at_least_semantics _ =
   let arts =
@@ -456,7 +470,19 @@ let test_reward_withdrawn_at_least_semantics _ =
     compile_artifacts ~label:"at-least-1"
       (source "REWARD_WITHDRAWN_AT_LEAST(1)")
   in
-  assert_reject ~label:"at-least literal 1 absent" one (ctx ~min:1 ())
+  assert_reject ~label:"at-least literal 1 absent" one (ctx ~min:1 ());
+  (* Pointer keys skip and do not add. The matched quantity is visited
+     at entry 8 and at entry 9. Nine pointer keys leave the sum at 0. *)
+  let pointer index = (d_constr 1 [ d_i index ], d_i 1) in
+  let matched_last count =
+    List.init (count - 1) pointer @ [ (staking_key cred, d_i 5) ]
+  in
+  assert_accept ~label:"at-least match is the 8th entry" arts
+    (ctx ~min:5 ~wdrl:(matched_last 8) ());
+  assert_accept ~label:"at-least match is the 9th entry" arts
+    (ctx ~min:5 ~wdrl:(matched_last 9) ());
+  assert_reject ~label:"at-least nine entries and no match" arts
+    (ctx ~min:5 ~wdrl:(List.init 9 pointer) ())
 
 (* ------------------------------------------------------------------ *)
 (* Fail-closed boundaries (WO-XR-adabasic constraint 3)                *)
