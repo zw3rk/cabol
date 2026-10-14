@@ -259,7 +259,10 @@ async function main(args) {
       try { controller.abort(); } catch {}
     }, overallMs);
     forceTimer = setTimeout(() => process.exit(1), Math.min(overallMs + 10000, 2147483647));
-    reportFile = resolve(options.reportPath);
+    // The report path stays a local candidate until every private-dir check
+    // passed: a refusal must never truncate a user file or write into a
+    // rejected checkout.
+    const candidateReportFile = resolve(options.reportPath);
     report.code = CLASSES.INPUT;
     let privateExisted = true;
     try {
@@ -278,13 +281,16 @@ async function main(args) {
     const realDir = realpathSync(options.privateDir);
     let realReportParent;
     try {
-      realReportParent = realpathSync(dirname(reportFile));
+      realReportParent = realpathSync(dirname(candidateReportFile));
     } catch {
       throw new Error('usage');
     }
-    reportFile = join(realReportParent, basename(reportFile));
-    if (reportFile !== realDir && !reportFile.startsWith(realDir + '/')) throw new Error('usage');
+    const canonicalCandidate = join(realReportParent, basename(candidateReportFile));
+    if (canonicalCandidate !== realDir && !canonicalCandidate.startsWith(realDir + '/')) throw new Error('usage');
     if (privateExisted && readdirSync(realDir).length > 0) throw new Error('usage');
+    // Every fresh-real-0700/outside-checkout/containment check passed: only
+    // now does the candidate become the writable report path.
+    reportFile = canonicalCandidate;
     assertPrivateFile(options.profilePath);
     const base = pathToFileURL(join(options.runtimeRoot, 'share/cabol/midnight/')).href;
     const loader = await import(base + 'loader.mjs');
@@ -427,14 +433,20 @@ async function main(args) {
       // Serialize inside the write so the file and stdout cannot disagree:
       // the stdout line is built AFTER this outcome is final.
       const bytes = Buffer.from(JSON.stringify(report) + '\n');
-      const fd = openSync(reportFile, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
+      // Exclusive creation: a pre-existing file is never truncated; a lost
+      // race demotes to ENVIRONMENT via applyReportWriteFailure below.
+      const fd = openSync(reportFile, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
       try { let offset = 0; while (offset < bytes.length) offset += writeSync(fd, bytes, offset); }
       finally { closeSync(fd); }
     } catch { exitCode = applyReportWriteFailure(report); }
   }
   const line = JSON.stringify(report) + '\n';
-  if (forceTimer !== null) clearTimeout(forceTimer);
-  output(line, () => process.exit(signalAborted ? 1 : exitCode));
+  // The hard forced-exit stays armed across a backpressured drain and is
+  // cleared only inside the write-completion callback, before process.exit.
+  output(line, () => {
+    if (forceTimer !== null) clearTimeout(forceTimer);
+    process.exit(signalAborted ? 1 : exitCode);
+  });
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await main(process.argv.slice(2));

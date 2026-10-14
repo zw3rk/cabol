@@ -5,6 +5,11 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   applyReportWriteFailure,
   assertNotAborted,
@@ -80,4 +85,66 @@ test('report write failure preserves INPUT class', () => {
 test('computeOverallMs bounds standalone lifetime', () => {
   assert.equal(computeOverallMs({ syncSeconds: 600, dustSeconds: 180 }), 960000);
   assert.ok(computeOverallMs({ syncSeconds: 1800, dustSeconds: 1800 }) <= 2147483647);
+});
+
+// Refusal controls below spawn the helper with invalid placement only. Each
+// case refuses (exit 2, INPUT) before any seed read, wallet start, sync, or
+// network use. They assert the refusal neither creates files in a rejected
+// checkout nor truncates pre-existing user files.
+const HELPER_PATH = join(dirname(fileURLToPath(import.meta.url)), 'midnight_devnet_wallet_ready.mjs');
+const CHECKOUT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+function runHelper(args) {
+  return new Promise((resolve) => {
+    execFile(process.execPath, [HELPER_PATH, ...args],
+      { env: { PATH: '/usr/bin:/bin' }, timeout: 60000 },
+      (error, stdout, stderr) => resolve({ error, stdout, stderr }));
+  });
+}
+
+const helperArgs = (privateDir, reportPath) => [
+  '--runtime-root', '/nonexistent-rt',
+  '--profile', '/nonexistent.json',
+  '--private-dir', privateDir,
+  '--report', reportPath,
+];
+
+function assertInputRefusal({ error, stdout }) {
+  assert.equal(error?.code, 2);
+  const report = JSON.parse(stdout.trim());
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'MIDNIGHT-PRODUCT-INPUT');
+  assert.equal(report.nightUnshielded, null);
+  assert.equal(report.dustBalance, null);
+}
+
+test('refusal creates no file in a rejected checkout', async () => {
+  const privateDir = join(CHECKOUT_ROOT, 'build', `refused-${process.pid}`);
+  const reportPath = join(privateDir, 'readiness.json');
+  assert.equal(existsSync(privateDir), false);
+  assertInputRefusal(await runHelper(helperArgs(privateDir, reportPath)));
+  assert.equal(existsSync(privateDir), false);
+  assert.equal(existsSync(reportPath), false);
+});
+
+test('refusal never truncates pre-existing user files', async () => {
+  const privateDir = mkdtempSync(join(tmpdir(), 'cabol-readiness-refuse-'));
+  const reportPath = join(privateDir, 'readiness.json');
+  const profilePath = join(privateDir, 'profile.json');
+  writeFileSync(reportPath, 'SENTINEL-DO-NOT-TOUCH-v1', { mode: 0o600 });
+  writeFileSync(profilePath, '{"networkId":"devnet"}', { mode: 0o600 });
+  assertInputRefusal(await runHelper(helperArgs(privateDir, reportPath)));
+  assert.equal(readFileSync(reportPath, 'utf8'), 'SENTINEL-DO-NOT-TOUCH-v1');
+  assert.equal(readFileSync(profilePath, 'utf8'), '{"networkId":"devnet"}');
+  assert.deepEqual(readdirSync(privateDir).sort(), ['profile.json', 'readiness.json']);
+  rmSync(privateDir, { recursive: true, force: true });
+});
+
+test('report path outside the private dir refuses without writing', async () => {
+  const privateDir = mkdtempSync(join(tmpdir(), 'cabol-readiness-refuse-'));
+  const reportPath = join(tmpdir(), `cabol-readiness-outside-${process.pid}-${Date.now()}.json`);
+  assert.equal(existsSync(reportPath), false);
+  assertInputRefusal(await runHelper(helperArgs(privateDir, reportPath)));
+  assert.equal(existsSync(reportPath), false);
+  rmSync(privateDir, { recursive: true, force: true });
 });
