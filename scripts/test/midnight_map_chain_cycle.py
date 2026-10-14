@@ -261,6 +261,8 @@ def is_c1_map_row(row: dict) -> bool:
             row.get("boundaryKind") != "map" or
             row.get("mapOf") != {"key_type": "BYTESTRING", "value_type": "INTEGER"}):
         return False
+    if row.get("fieldPayloadRequired") is not False:
+        return False
     if any(row.get(name) is not None for name in (
             "occursCount", "exactByteLength", "byteLengthPolicy", "minimumInteger",
             "vectorElementType", "vectorElementKind")):
@@ -277,11 +279,24 @@ def is_c1_map_row(row: dict) -> bool:
         isinstance(key, dict) and key.get("mapType") == "BYTESTRING" and
         key.get("compactType") == "Bytes<32>" and key.get("exactByteLength") == 32 and
         key.get("boundaryKind") == "bytes" and key.get("byteLengthPolicy") == "exact" and
+        key.get("fieldPayloadRequired") is False and
         isinstance(value, dict) and value.get("mapType") == "INTEGER" and
         value.get("compactType") == "Uint<64>" and value.get("boundaryKind") == "uint" and
         value.get("minimumInteger") == 0 and value.get("exactByteLength") is None and
-        value.get("byteLengthPolicy") is None
+        value.get("byteLengthPolicy") is None and value.get("fieldPayloadRequired") is False
     )
+
+
+def declaration_abi(abi: dict) -> dict:
+    declaration = abi.get("declarationAbi")
+    require(abi.get("format") == "cabol-midnight-abi" and abi.get("version") == 1 and
+            abi.get("target") == "MIDNIGHT-ZKIR-V1" and
+            abi.get("abiVersion") == "cabol-midnight-abi-v1" and
+            abi.get("abiSchemaVersion") == 3 and isinstance(declaration, dict) and
+            declaration.get("version") == 3 and
+            declaration.get("abiVersion") == "cabol-midnight-abi-v1",
+            "SETUP", "bundle-abi-invalid")
+    return declaration
 
 
 def validate_bundle(args, env, deadline) -> tuple[dict, dict, dict]:
@@ -303,10 +318,7 @@ def validate_bundle(args, env, deadline) -> tuple[dict, dict, dict]:
                 "SETUP", "map-capability-circuit-row-invalid")
     circuit_names = [row["compactName"] for row in capability["circuits"]]
     require(len(circuit_names) == len(set(circuit_names)), "SETUP", "map-capability-circuit-duplicate")
-    declaration = abi.get("declarationAbi")
-    require(abi.get("format") == "cabol-midnight-abi" and abi.get("abiSchemaVersion") == 3 and
-            isinstance(declaration, dict) and declaration.get("version") == 3,
-            "SETUP", "bundle-abi-invalid")
+    declaration = declaration_abi(abi)
     storage = declaration.get("storage")
     entries = declaration.get("entries")
     require(isinstance(storage, list) and isinstance(entries, list), "SETUP", "bundle-abi-rows-missing")

@@ -165,16 +165,21 @@ class MapCycleDriverTests(unittest.TestCase):
             }}
             manifest_path = bundle / "manifest.json"
             manifest_path.write_text(json.dumps(manifest))
-            abi = {"format": "cabol-midnight-abi", "abiSchemaVersion": 3, "declarationAbi": {"version": 3,
+            abi = {"format": "cabol-midnight-abi", "version": 1,
+                "target": "MIDNIGHT-ZKIR-V1", "abiVersion": "cabol-midnight-abi-v1",
+                "abiSchemaVersion": 3, "declarationAbi": {"version": 3,
+                "abiVersion": "cabol-midnight-abi-v1",
                 "storage": [{"sourceName": "CASHBOOK", "compactName": "cashbook", "storage": "ledger",
                               "compactType": "Map<Bytes<32>, Uint<64>>", "boundaryKind": "map",
+                              "fieldPayloadRequired": False,
                               "mapOf": {"key_type": "BYTESTRING", "value_type": "INTEGER"},
                               "mapBoundary": {
                                   "key": {"mapType": "BYTESTRING", "compactType": "Bytes<32>",
                                           "exactByteLength": 32, "boundaryKind": "bytes",
-                                          "byteLengthPolicy": "exact"},
+                                          "byteLengthPolicy": "exact", "fieldPayloadRequired": False},
                                   "value": {"mapType": "INTEGER", "compactType": "Uint<64>",
-                                            "boundaryKind": "uint", "minimumInteger": 0},
+                                            "boundaryKind": "uint", "minimumInteger": 0,
+                                            "fieldPayloadRequired": False},
                               }}],
                 "entries": [{"sourceName": "PUT-BALANCE", "compactName": "store_value"},
                             {"sourceName": "GET-BALANCE", "compactName": "lookup_value"}],
@@ -198,6 +203,36 @@ class MapCycleDriverTests(unittest.TestCase):
             with patch.object(DRIVER, "run_cli", return_value=(package, 0)):
                 with self.assertRaisesRegex(DRIVER.DriverError, "c1-map"):
                     DRIVER.validate_bundle(args, {}, time.monotonic() + 5)
+
+    def test_authentic_generated_abi_schema_and_map_widths(self):
+        fixture = (Path(__file__).resolve().parents[3] /
+                   "test/golden/midnight/map_insert_abi/contract.midnight-abi.json.golden")
+        abi = json.loads(fixture.read_text())
+        declaration = DRIVER.declaration_abi(abi)
+        maps = [row for row in declaration["storage"] if row.get("boundaryKind") == "map"]
+        self.assertEqual(len(maps), 1)
+        self.assertTrue(DRIVER.is_c1_map_row(maps[0]))
+
+        for mutate in (
+            lambda row: row["mapBoundary"]["value"].__setitem__("compactType", "Uint<32>"),
+            lambda row: row["mapBoundary"]["key"].__setitem__("exactByteLength", 31),
+        ):
+            bad = json.loads(json.dumps(abi))
+            bad_row = next(row for row in bad["declarationAbi"]["storage"]
+                           if row.get("boundaryKind") == "map")
+            mutate(bad_row)
+            self.assertFalse(DRIVER.is_c1_map_row(bad_row))
+
+        for field, wrong in (("abiSchemaVersion", 2), ("abiVersion", "unknown")):
+            bad = dict(abi, **{field: wrong})
+            with self.subTest(field=field), self.assertRaisesRegex(DRIVER.DriverError, "bundle-abi-invalid"):
+                DRIVER.declaration_abi(bad)
+        for field, wrong in (("version", 2), ("abiVersion", "unknown")):
+            bad = json.loads(json.dumps(abi))
+            bad["declarationAbi"][field] = wrong
+            with self.subTest(declaration_field=field), self.assertRaisesRegex(
+                    DRIVER.DriverError, "bundle-abi-invalid"):
+                DRIVER.declaration_abi(bad)
 
 
 if __name__ == "__main__":
