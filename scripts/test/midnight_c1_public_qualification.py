@@ -17,6 +17,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +28,8 @@ CAPABILITY = {
         {"compactName": "read_balance", "queryShape": "present-read"},
     ],
 }
+ACTIVE_CHILD: subprocess.Popen[bytes] | None = None
+WALL_DEADLINE: float | None = None
 
 
 class QualificationError(RuntimeError):
@@ -59,37 +62,80 @@ def private_dir(path: Path) -> Path:
     return resolved
 
 
+def group_exists(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def stop_owned_group(process: subprocess.Popen[bytes], grace: float = 5.0) -> None:
+    """Stop only the isolated session created for this exact child PID."""
+    pgid = process.pid
+    if group_exists(pgid):
+        try:
+            os.killpg(pgid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    try:
+        process.communicate(timeout=grace)
+    except subprocess.TimeoutExpired:
+        pass
+    if group_exists(pgid):
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    try:
+        process.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def handle_signal(signum: int, _frame: object) -> None:
+    if ACTIVE_CHILD is not None:
+        stop_owned_group(ACTIVE_CHILD)
+    raise SystemExit(128 + signum)
+
+
 def run(label: str, argv: list[str], *, env: dict[str, str], cwd: Path,
         private: Path, expected: int = 0, timeout: int = 240) -> dict | None:
+    global ACTIVE_CHILD
+    if WALL_DEADLINE is None:
+        raise QualificationError("overall deadline was not initialized")
+    remaining = WALL_DEADLINE - time.monotonic()
+    if remaining <= 0:
+        raise QualificationError("overall qualification deadline exceeded")
+    timeout = min(timeout, max(1, int(remaining)))
     process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                start_new_session=True)
+    ACTIVE_CHILD = process
+    timed_out = False
     try:
         stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        try:
-            stdout, stderr = process.communicate(timeout=5)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            stdout, stderr = process.communicate()
-        for suffix, data in (("stdout", stdout), ("stderr", stderr)):
-            target = private / f"{label}.{suffix}.log"
-            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(data)
-        raise QualificationError(f"{label} exceeded its {timeout}s deadline; see private logs") from None
+        timed_out = True
+        stop_owned_group(process)
+        stdout, stderr = process.communicate()
+    except BaseException:
+        stop_owned_group(process)
+        raise
+    finally:
+        # Even a successful CLI can leave an owned subprocess in its session.
+        if group_exists(process.pid):
+            stop_owned_group(process)
+        ACTIVE_CHILD = None
     for suffix, data in (("stdout", stdout), ("stderr", stderr)):
         target = private / f"{label}.{suffix}.log"
         fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
+    if timed_out:
+        raise QualificationError(f"{label} exceeded its {timeout}s deadline; see private logs") from None
     if process.returncode != expected:
         raise QualificationError(f"{label} returned {process.returncode}, expected {expected}; see private logs")
     if expected:
@@ -115,13 +161,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--private-dir", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--timeout", type=int, default=240)
+    parser.add_argument("--total-timeout", type=int, default=1200)
     return parser.parse_args()
 
 
 def main() -> int:
+    global WALL_DEADLINE
+    os.umask(0o077)
     args = parse_args()
     if not 1 <= args.timeout <= 240:
         raise QualificationError("--timeout must be between 1 and 240 seconds")
+    if not 1 <= args.total_timeout <= 1800:
+        raise QualificationError("--total-timeout must be between 1 and 1800 seconds")
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
     source = args.source.expanduser().resolve(strict=True)
     cli = args.cli.expanduser().resolve(strict=True)
     runtime = args.runtime_root.expanduser().resolve(strict=True)
@@ -144,6 +197,7 @@ def main() -> int:
     if audit_manifest.get("source", {}).get("sha256") != digest(source):
         raise QualificationError("audit source digest differs from the ordinary source")
 
+    WALL_DEADLINE = time.monotonic() + args.total_timeout
     env = os.environ.copy()
     env["CABOL_MIDNIGHT_MAP_READS"] = "1"
     env["CABOL_MIDNIGHT_RUNTIME_ROOT"] = str(runtime)
@@ -154,6 +208,10 @@ def main() -> int:
     flag_off_env.pop("CABOL_MIDNIGHT_MAP_READS", None)
     run("flag-off-source-refusal", [str(cli), "check", str(source), "--json"],
         env=flag_off_env, cwd=ROOT, private=private, expected=2, timeout=args.timeout)
+    malformed_flag_env = env.copy()
+    malformed_flag_env["CABOL_MIDNIGHT_MAP_READS"] = "true"
+    run("malformed-flag-source-refusal", [str(cli), "check", str(source), "--json"],
+        env=malformed_flag_env, cwd=ROOT, private=private, expected=2, timeout=args.timeout)
     checked_source = run("source-check", [str(cli), "check", str(source), "--json"],
         env=env, cwd=ROOT, private=private, timeout=args.timeout)
     if checked_source.get("sourceChecked") is not True:
