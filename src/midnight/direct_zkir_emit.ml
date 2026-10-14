@@ -12088,13 +12088,18 @@ let collect_transcript_queries circuit ledger_cells =
   let order_ok = ref true in
   let shared_ok = ref true in
   let seen_write = ref false in
-  (* M4 C1: ledger cells written by a prior disclosed map insert in walk
-     order. A map present-read of an inserted cell is a read-your-write:
-     it stays transcript-ordered (read program emitted after the insert
-     program, see deferred_map_read_ids) instead of failing with
-     query-order-interleaved. Scalar reads-after-writes and cross-cell
-     map reads still refuse. *)
-  let inserted_map_cells = Hashtbl.create 8 in
+  (* M4 C1 precise (astra FINAL): most-recent write wins. A cumulative
+     inserted set also admits insertA;insertB;readA and
+     insertA;scalarwrite;readA, whose gather op order the epilogue cannot
+     reproduce (it emits deferred reads in query order, right after the
+     insert they follow). Only a map present-read whose cell was written
+     by the MOST RECENT write — a disclosed insert of that same cell —
+     is a read-your-write (see deferred_map_read_ids, which applies the
+     same rule over query order). Every other read-after-write —
+     scalar reads, cross-cell map reads, and map reads interleaved
+     through another map cell or a scalar write — still refuses with
+     query-order-interleaved. *)
+  let last_write : [ `None | `Scalar | `Map of int ] ref = ref `None in
   let branch_blockers = ref [] in
   let synth_targets = Hashtbl.create 8 in
   let plain_targets = Hashtbl.create 8 in
@@ -12120,18 +12125,22 @@ let collect_transcript_queries circuit ledger_cells =
                  same reads-before-writes discipline (a read pulled after
                  any write would emit misordered vs gather op order).
                  M4 C1 narrows this for one shape only: a present-read
-                 of a cell written by a prior disclosed map insert is a
+                 whose cell was written by the MOST RECENT write — a
+                 disclosed map insert of that same cell — is a
                  read-your-write (emitted after the insert, see
                  deferred_map_read_ids). Every other read-after-write —
-                 scalar reads and cross-cell map reads — still refuses. *)
+                 scalar reads, cross-cell map reads, and map reads
+                 interleaved through another map cell or a scalar write —
+                 still refuses. *)
               match map_lookup_pull ref_instruction with
               | None -> ()
               | Some query ->
                   let read_after_unwritten_cell =
                     match query with
-                    | Q_map_read { cell; _ } ->
-                        !seen_write
-                        && not (Hashtbl.mem inserted_map_cells cell)
+                    | Q_map_read { cell; _ } -> (
+                        match !last_write with
+                        | `Map written_cell when written_cell = cell -> false
+                        | _ -> !seen_write)
                     | _ -> !seen_write
                   in
                   if read_after_unwritten_cell then order_ok := false;
@@ -12160,6 +12169,7 @@ let collect_transcript_queries circuit ledger_cells =
                 else (
                   Hashtbl.replace plain_targets target ();
                   seen_write := true;
+                  last_write := `Scalar;
                   pull query)
             | Some query -> pull query)
         | Wire_host_call -> (
@@ -12193,6 +12203,7 @@ let collect_transcript_queries circuit ledger_cells =
                       | Some cell ->
                           Hashtbl.replace synth_targets target ();
                           seen_write := true;
+                          last_write := `Scalar;
                           pull
                             (Q_write
                                {
@@ -12208,14 +12219,14 @@ let collect_transcript_queries circuit ledger_cells =
             (* Lane M2b/E3: map inserts are transcript writes — the
                push/push/ins/ins program emits in the epilogue, so they
                set the same seen_write order flag as scalar writes.
-               M4 C1: record the written cell so a later present-read
-               of the same cell classifies as read-your-write. *)
+               M4 C1 precise: record this insert as the most-recent
+               write, so only a present-read of this same cell with no
+               later write between classifies as read-your-write. *)
             match map_insert_pull instruction with
             | None -> ()
             | Some query ->
                 (match query with
-                | Q_map_insert { cell; _ } ->
-                    Hashtbl.replace inserted_map_cells cell ()
+                | Q_map_insert { cell; _ } -> last_write := `Map cell
                 | _ -> ());
                 seen_write := true;
                 pull query)
@@ -12384,24 +12395,31 @@ let transcript_bound_memory ctx circuit wire_id =
       | Some indices -> Ok indices
       | None -> Error "official-irsource-map-transcript-value-unbound")
 
-(* M4 C1: read-your-write map reads, keyed by the map-lookup instruction
-   id. A Q_map_read whose cell was written by a prior Q_map_insert in
-   query order must emit its read program AFTER the insert program to
-   match gather op order — so the prologue binds it (public-input result
-   vars, constraints, wire memory; lowering requires the output bound)
-   but defers block emission to the epilogue, which walks queries in
-   order. Non-deferred reads emit in the prologue exactly as before.
-   This is the same classification as the walk's inserted_map_cells rule;
-   both derive from query order over cells, so they always agree. *)
+(* M4 C1 precise (astra FINAL): read-your-write map reads, keyed by the
+   map-lookup instruction id. A Q_map_read whose cell was written by the
+   MOST RECENT write in query order — a Q_map_insert of that same cell
+   with no later Q_write or other-cell Q_map_insert between — must emit
+   its read program AFTER the insert program to match gather op order:
+   the prologue binds it (public-input result vars, constraints, wire
+   memory; lowering requires the output bound) but defers block emission
+   to the epilogue, which walks queries in order. Non-deferred reads
+   emit in the prologue exactly as before. This is the same
+   most-recent-write classification as the walk's last_write rule; both
+   derive from query order over write kind/cell, so they always agree.
+   A cumulative inserted set would wrongly defer insertA;insertB;readA
+   and insertA;scalarwrite;readA — both stay refused, never deferred. *)
 let deferred_map_read_ids queries =
-  let inserted = Hashtbl.create 8 in
+  let last_write : [ `None | `Scalar | `Map of int ] ref = ref `None in
   let deferred = Hashtbl.create 8 in
   List.iter
     (function
-      | Q_map_insert { cell; _ } -> Hashtbl.replace inserted cell ()
-      | Q_map_read { ref_instruction; cell; _ } ->
-          if Hashtbl.mem inserted cell then
-            Hashtbl.replace deferred ref_instruction.instruction_id ()
+      | Q_map_insert { cell; _ } -> last_write := `Map cell
+      | Q_write _ -> last_write := `Scalar
+      | Q_map_read { ref_instruction; cell; _ } -> (
+          match !last_write with
+          | `Map written_cell when written_cell = cell ->
+              Hashtbl.replace deferred ref_instruction.instruction_id ()
+          | _ -> ())
       | _ -> ())
     queries;
   deferred

@@ -12,6 +12,10 @@
       read of the same key: a read-your-write, which must stay
       transcript-ordered (read program after the insert program) and
       must NOT fail with [official-irsource-query-order-interleaved];
+      only a read whose cell was written by the MOST RECENT write (a
+      disclosed insert of that same cell) qualifies — insertA;insertB
+      then readA, and insertA;scalar-write then readA, still refuse
+      with [official-irsource-query-order-interleaved] and never defer;
     - scalar read-after-write and cross-cell map interleavings still
       refuse with [official-irsource-query-order-interleaved];
     - read-insert-read of the same key (a guard read before a single
@@ -181,7 +185,54 @@ let test_insert_then_present_read_ready _ =
   assert_bool
     (Printf.sprintf "insert (seq %d) precedes present read (seq %d)"
        insert_seq read_seq)
-    (insert_seq < read_seq)
+    (insert_seq < read_seq);
+  (* Native IR order (astra FINAL): inspect the ACTUAL new native IR
+     operation/declare/skip stream, not just exec transcriptOrder. The
+     insert program tail (cached ins, opcode 0xA1) must precede the
+     deferred read program head (dup, opcode 0x30) in the emitted
+     IrSource candidate instruction list; transcript declare/skip shape
+     must be present. First A1 vs last 30: lowering emits no later 30
+     (the epilogue is terminal) and no 161-valued data immediate, so
+     the comparison pins insert-block-before-read-block exactly. *)
+  let candidate =
+    match field "officialIrSourceJsonCandidate" insert_and_read with
+    | Some candidate -> candidate
+    | None -> assert_failure "insert_and_read lacks native IR candidate"
+  in
+  let native_instructions = list_field "instructions" candidate in
+  assert_bool "native IR candidate carries instructions"
+    (native_instructions <> []);
+  let native_ops =
+    List.filter_map (fun instruction -> string_field "op" instruction)
+      native_instructions
+  in
+  assert_bool "native IR declares public inputs"
+    (List.mem "declare_pub_input" native_ops);
+  assert_bool "native IR carries pi_skip guards" (List.mem "pi_skip" native_ops);
+  let positions_of_imm hex =
+    List.mapi
+      (fun index instruction -> (index, instruction))
+      native_instructions
+    |> List.filter_map (fun (index, instruction) ->
+           if
+             string_field "op" instruction = Some "load_imm"
+             && string_field "imm" instruction = Some hex
+           then Some index
+           else None)
+  in
+  let insert_tails = positions_of_imm "A1" in
+  let read_heads = positions_of_imm "30" in
+  assert_bool "insert program tail (0xA1) present in native IR"
+    (insert_tails <> []);
+  assert_bool "deferred read program head (0x30) present in native IR"
+    (read_heads <> []);
+  let first_insert_tail = List.hd insert_tails in
+  let last_read_head = List.hd (List.rev read_heads) in
+  assert_bool
+    (Printf.sprintf
+       "insert tail 0xA1 (at %d) precedes read head 0x30 (at %d) in native IR"
+       first_insert_tail last_read_head)
+    (first_insert_tail < last_read_head)
 
 (* Cross-cell interleave: insert into BALANCES-A then read BALANCES-B.
    Different cells, so the reads-before-writes refusal must hold. *)
@@ -287,6 +338,70 @@ let test_read_insert_read_refuses _ =
     ^ String.concat "," blockers)
     (List.mem repeated_map_read_blocker blockers)
 
+(* M4 C1 precise (astra FINAL): insertA;insertB;readA. Another map
+   cell's insert stands between the same-cell insert and its read, so
+   the most-recent write is BALANCES-B while the read claims
+   BALANCES-A. Gather op order cannot be reproduced: must refuse with
+   query-order-interleaved and never defer. *)
+let other_map_between_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. OTHER-MAP-BETWEEN.\n"
+  ^ "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\n"
+  ^ "LEDGER-STORAGE SECTION.\n"
+  ^ "01 BALANCES-A MAP-OF BYTESTRING TO INTEGER.\n"
+  ^ "01 BALANCES-B MAP-OF BYTESTRING TO INTEGER.\nLINKAGE SECTION.\n"
+  ^ "01 RUN-INPUTS.\n"
+  ^ "    05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.\n"
+  ^ "    05 NEW-BALANCE PIC 9.\nPROCEDURE DIVISION.\n"
+  ^ "ENTRY-POINT TOUCH-OTHER USING ACCOUNT-KEY NEW-BALANCE.\n"
+  ^ "    MOVE NEW-BALANCE TO BALANCES-A(ACCOUNT-KEY) WITH DISCLOSURE.\n"
+  ^ "    MOVE NEW-BALANCE TO BALANCES-B(ACCOUNT-KEY) WITH DISCLOSURE.\n"
+  ^ "    GOBACK RETURNING BALANCES-A(ACCOUNT-KEY).\n"
+  ^ "END CONTRACT OTHER-MAP-BETWEEN.\n"
+
+let test_other_map_between_refuses _ =
+  let ir =
+    lower_source ~filename:"other-map-between.cabol" other_map_between_source
+  in
+  let row =
+    find_row ~what:"official circuit" ~key:"compactName" ~value:"touch_other"
+      (official_rows ir)
+  in
+  assert_bool "insertA;insertB;readA is not IrSource-ready"
+    (not (bool_field "officialIrSourceJsonCandidateReady" row));
+  assert_blocker_present ~what:"touch_other" row
+
+(* M4 C1 precise (astra FINAL): insertA;scalar-write;readA. A disclosed
+   scalar write stands between the map insert and its present read, so
+   the most-recent write is scalar. Must refuse with
+   query-order-interleaved and never defer. *)
+let scalar_between_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. SCALAR-BETWEEN.\n"
+  ^ "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\n"
+  ^ "LEDGER-STORAGE SECTION.\n01 BALANCES MAP-OF BYTESTRING TO INTEGER.\n"
+  ^ "01 COUNTER PIC 9.\nLINKAGE SECTION.\n"
+  ^ "01 RUN-INPUTS.\n"
+  ^ "    05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.\n"
+  ^ "    05 NEW-BALANCE PIC 9.\nPROCEDURE DIVISION.\n"
+  ^ "ENTRY-POINT TOUCH-MIXED USING ACCOUNT-KEY NEW-BALANCE.\n"
+  ^ "    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.\n"
+  ^ "    MOVE NEW-BALANCE TO COUNTER WITH DISCLOSURE.\n"
+  ^ "    GOBACK RETURNING BALANCES(ACCOUNT-KEY).\n"
+  ^ "END CONTRACT SCALAR-BETWEEN.\n"
+
+let test_scalar_between_refuses _ =
+  let ir =
+    lower_source ~filename:"scalar-between.cabol" scalar_between_source
+  in
+  let row =
+    find_row ~what:"official circuit" ~key:"compactName" ~value:"touch_mixed"
+      (official_rows ir)
+  in
+  assert_bool "insertA;scalar-write;readA is not IrSource-ready"
+    (not (bool_field "officialIrSourceJsonCandidateReady" row));
+  assert_blocker_present ~what:"touch_mixed" row
+
 let () =
   run_test_tt_main
     ("native map insert-then-present-read" >:::
@@ -295,4 +410,6 @@ let () =
        "cross-cell interleave still refuses" >:: test_cross_cell_interleave_refuses;
        "scalar read after write still refuses" >:: test_scalar_read_after_write_refuses;
        "read insert read refuses" >:: test_read_insert_read_refuses;
+       "other map between refuses" >:: test_other_map_between_refuses;
+       "scalar between refuses" >:: test_scalar_between_refuses;
      ])
