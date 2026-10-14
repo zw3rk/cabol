@@ -1,0 +1,4 @@
+(test
+ (name test_installed_driver)
+ (libraries ounit2)
+ (action (setenv OUNIT_RUNNER sequential (chdir %{workspace_root} (run %{test})))))
