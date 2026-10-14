@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""M5 map-native matrix driver: enrolled-shape audit plus gated runtime matrix.
+"""M5 map-native matrix driver: structural-shape audit plus gated runtime matrix.
 
 Phase A (always runs, stdlib python3 only): structural enrolled-shape audit
-over the committed map exec-IR goldens. map_read_js (C1), map_insert_twice
-(repeated inserts) and map_insert_abi must satisfy the exact C1
-Map<Bytes<32>, Uint<64>> audit shape; map_data_insert (Map<Bytes<32>, Field>)
+over the committed map exec-IR goldens plus nested ABI map boundaries where
+an ABI golden exists. map_read_js (C1 exec-only, no ABI golden),
+map_insert_twice (repeated inserts) and map_insert_abi must satisfy the C1
+Map<Bytes<32>, Uint<64>> audit shape with disclosure=true on inserts and no
+scalar query carrying map state; map_data_insert (Map<Bytes<32>, Field>)
 must be refused as outside the enrolled subset. In-memory mutations (wrong
 cell, scalar-zero map initial, non-enrolled map shape, read-modify write,
-key/value wire swap, missing write semantics, descriptor/cell mismatch) must
-each violate the audit rule. This documents the rule; qualification itself is
-owned by Direct_executor_template.validate_map_audit through the gated
-OCaml/Node runs below, never by this script.
+key/value wire swap, missing write semantics, descriptor/cell mismatch,
+disclosure-false, scalar query carrying map state, empty mapOf {},
+contradictory key/value widths/types) must each violate the audit rule. This
+documents the rule (structural shape only, not C1 artifact/circuit
+enrollment); qualification itself is owned by
+Direct_executor_template.validate_map_audit through the gated OCaml/Node
+runs below, never by this script. A nonzero Node matrix exit propagates as a
+nonzero driver exit; failure metadata is sanitized (no stderr text, no
+payloads) and only files created by the run are recorded.
 
 Phase C (only with --bundle/--runtime-root/--private-dir): runs the scoped
 Node runtime matrix against a controller-built C1 audit bundle and records
@@ -59,7 +66,11 @@ def load_exec(name):
 
 
 def audit_enrolled_shapes(exec_ir, *, name):
-    """Assert the exact C1 enrolled audit shape; raise AuditFailure otherwise."""
+    """Assert the C1 enrolled audit shape (structural only); raise otherwise.
+
+    This documents the rule; qualification itself is owned by
+    Direct_executor_template.validate_map_audit, never by this script.
+    """
     by_id = {d["id"]: d for d in exec_ir["descriptors"]}
     for d in exec_ir["descriptors"]:
         if d.get("kind") != "map":
@@ -88,6 +99,17 @@ def audit_enrolled_shapes(exec_ir, *, name):
                  for w in circuit["wires"]}
         for s in circuit["body"]:
             step = s.get("step")
+            if step in ("query-read", "query-write"):
+                # Runtime scalar state codecs cannot handle StateMap, even in
+                # audit mode: scalar steps must never carry map descriptors.
+                desc_id = s.get("descriptor")
+                check(desc_id is not None and by_id.get(desc_id, {}).get("compactType") != ENROLLED,
+                      f"{name}: scalar {step} carries map state")
+                cell = cells.get(s.get("cell"))
+                if cell is not None:
+                    check(by_id.get(cell["descriptor"], {}).get("compactType") != ENROLLED,
+                          f"{name}: scalar {step} targets a map cell")
+                continue
             if step not in ("query-map-read", "query-map-insert"):
                 continue
             check(s.get("cell") in cells, f"{name}: map step targets unknown cell")
@@ -103,14 +125,75 @@ def audit_enrolled_shapes(exec_ir, *, name):
             else:
                 check(wires.get(s.get("valueWire")) == ENROLLED_VALUE,
                       f"{name}: map insert value wire is not {ENROLLED_VALUE}")
-                check(isinstance(s.get("disclosure"), bool),
-                      f"{name}: map insert lacks its disclosure flag")
+                check(s.get("disclosure") is True,
+                      f"{name}: map insert requires disclosure=true")
                 semantics = s.get("mapWrite")
                 check(isinstance(semantics, dict), f"{name}: map insert lacks write semantics")
                 check(semantics.get("operation") == "insert",
                       f"{name}: audit admits insert operations only")
                 check(semantics.get("readModifyWrite") is False,
                       f"{name}: audit admits plain inserts only")
+
+
+def audit_abi_map_shapes(abi, *, name):
+    """Assert exact nested ABI map key/value boundaries; raise otherwise.
+
+    Key must be Bytes<32> with exact width 32 / bytes kind / exact policy;
+    value must be Uint<64> with uint kind and minimum 0; mapOf must declare
+    BYTESTRING/INTEGER consistently with the descriptor. Empty mapOf {} or
+    contradictory widths/types refuse. Structural only, mirroring
+    Direct_executor_template.validate_map_audit.
+    """
+    storage = abi.get("declarationAbi", {}).get("storage", [])
+    for row in storage:
+        if row.get("compactType") != ENROLLED:
+            continue
+        check(row.get("boundaryKind") == "map",
+              f"{name}: map storage row lacks the map boundary kind")
+        for width_field in ("exactByteLength", "byteLengthPolicy", "minimumInteger"):
+            check(row.get(width_field) is None,
+                  f"{name}: map storage row carries scalar width {width_field}")
+        map_of = row.get("mapOf")
+        check(isinstance(map_of, dict), f"{name}: map row lacks its map declaration")
+        check(map_of.get("key_type") == "BYTESTRING",
+              f"{name}: map declaration key is not BYTESTRING")
+        check(map_of.get("value_type") == "INTEGER",
+              f"{name}: map declaration value is not INTEGER")
+        boundary = row.get("mapBoundary")
+        check(isinstance(boundary, dict), f"{name}: map row lacks its key/value boundary")
+        key = boundary.get("key")
+        check(isinstance(key, dict), f"{name}: map boundary lacks its key boundary")
+        check(key.get("compactType") == ENROLLED_KEY,
+              f"{name}: map key is not {ENROLLED_KEY}")
+        check(key.get("boundaryKind") == "bytes",
+              f"{name}: map key lacks the bytes boundary kind")
+        check(key.get("exactByteLength") == 32,
+              f"{name}: map key lacks exact width 32")
+        check(key.get("byteLengthPolicy") == "exact",
+              f"{name}: map key lacks the exact byte policy")
+        check(key.get("mapType") == "BYTESTRING",
+              f"{name}: map key is not BYTESTRING")
+        value = boundary.get("value")
+        check(isinstance(value, dict), f"{name}: map boundary lacks its value boundary")
+        check(value.get("compactType") == ENROLLED_VALUE,
+              f"{name}: map value is not {ENROLLED_VALUE}")
+        check(value.get("boundaryKind") == "uint",
+              f"{name}: map value lacks the uint boundary kind")
+        check(value.get("minimumInteger") == 0,
+              f"{name}: map value lacks minimum 0")
+        check(value.get("exactByteLength") is None,
+              f"{name}: map value carries byte width")
+        check(value.get("byteLengthPolicy") is None,
+              f"{name}: map value carries byte policy")
+        check(value.get("mapType") == "INTEGER",
+              f"{name}: map value is not INTEGER")
+
+
+def load_abi(name):
+    path = GOLDENS / name / "contract.midnight-abi.json.golden"
+    if not path.exists():
+        return None
+    return json.loads(path.read_text())
 
 
 def mutate(exec_ir, path, value):
@@ -171,21 +254,62 @@ def mutations():
          foreign_key_wire),
         ("missing-write-semantics", ("circuits", ci, "body", si, "mapWrite"), None),
         ("descriptor-cell-mismatch", ("circuits", ci, "body", si, "descriptor"), "d1"),
+        ("disclosure-false", ("circuits", ci, "body", si, "disclosure"), False),
     ]
     for label, path, value in cases:
         mutated.append((label, mutate(copy.deepcopy(base_c1()), path, value)))
+    scalar_smuggled = copy.deepcopy(base_c1())
+    smuggled = scalar_smuggled["circuits"][ci]["body"][si]
+    smuggled["step"] = "query-write"
+    smuggled["valueWire"] = smuggled.pop("valueWire")
+    smuggled.pop("mapWrite", None)
+    smuggled.pop("keyWire", None)
+    mutated.append(("scalar-query-carries-map-state", scalar_smuggled))
     return mutated
+
+
+def abi_mutations():
+    base = load_abi("map_insert_twice")
+    if base is None:
+        raise AuditFailure("map_insert_twice ABI golden is missing")
+    cases = []
+    empty_map_of = copy.deepcopy(base)
+    empty_map_of["declarationAbi"]["storage"][0]["mapOf"] = {}
+    cases.append(("empty-mapOf", empty_map_of))
+    narrow_key = copy.deepcopy(base)
+    narrow_key["declarationAbi"]["storage"][0]["mapBoundary"]["key"]["exactByteLength"] = 16
+    narrow_key["declarationAbi"]["storage"][0]["mapBoundary"]["key"]["compactType"] = "Bytes<16>"
+    cases.append(("contradictory-key-width", narrow_key))
+    narrow_value = copy.deepcopy(base)
+    narrow_value["declarationAbi"]["storage"][0]["mapBoundary"]["value"]["compactType"] = "Uint<32>"
+    narrow_value["declarationAbi"]["storage"][0]["mapOf"]["value_type"] = "DATA"
+    cases.append(("contradictory-value-type", narrow_value))
+    return cases
 
 
 def phase_a():
     rows = []
     for name in ACCEPT:
         audit_enrolled_shapes(load_exec(name), name=name)
-        rows.append({"golden": name, "audit": "accept"})
+        abi = load_abi(name)
+        if abi is None:
+            rows.append({"golden": name, "audit": "accept-exec-only-no-abi-golden"})
+        else:
+            audit_abi_map_shapes(abi, name=name)
+            rows.append({"golden": name, "audit": "accept"})
     for name in REFUSE_SHAPE:
+        refused = False
         try:
             audit_enrolled_shapes(load_exec(name), name=name)
         except AuditFailure:
+            refused = True
+        abi = load_abi(name)
+        if abi is not None:
+            try:
+                audit_abi_map_shapes(abi, name=name)
+            except AuditFailure:
+                refused = True
+        if refused:
             rows.append({"golden": name, "audit": "refuse-outside-enrolled-subset"})
         else:
             raise AuditFailure(f"{name}: non-enrolled shape passed the audit")
@@ -196,6 +320,13 @@ def phase_a():
             rows.append({"mutation": label, "audit": "refuse"})
         else:
             raise AuditFailure(f"mutation {label}: malformed shape passed the audit")
+    for label, mutated_abi in abi_mutations():
+        try:
+            audit_abi_map_shapes(mutated_abi, name=f"map_insert_twice+{label}")
+        except AuditFailure:
+            rows.append({"mutation": label, "audit": "refuse"})
+        else:
+            raise AuditFailure(f"mutation {label}: malformed ABI passed the audit")
     return rows
 
 
@@ -213,6 +344,7 @@ def outside_checkout(path):
 def phase_c(bundle, runtime_root, private_dir):
     if not outside_checkout(private_dir):
         raise AuditFailure("private capture directory must live outside any checkout")
+    before = {p.name for p in private_dir.iterdir()} if private_dir.exists() else set()
     full_env = dict(os.environ)
     full_env.update({
         "CABOL_MIDNIGHT_MAP_AUDIT_BUNDLE": str(bundle),
@@ -221,12 +353,22 @@ def phase_c(bundle, runtime_root, private_dir):
     })
     completed = subprocess.run(["node", "--test", str(MATRIX)], cwd=ROOT,
                                env=full_env, capture_output=True, text=True, timeout=600)
+    # Record only files this run created; never sweep preexisting contents.
+    # The report carries digests/sizes only — no payloads, no stderr text.
     captures = []
     for path in sorted(private_dir.iterdir()):
+        if path.name in before or not path.is_file():
+            continue
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         captures.append({"file": path.name, "sha256": digest, "size": path.stat().st_size})
-    return {"returncode": completed.returncode, "captures": captures,
-            "tail": completed.stderr[-2000:] if completed.returncode else ""}
+    return {"returncode": completed.returncode,
+            "captures": captures,
+            "failure": None if completed.returncode == 0 else {
+                "kind": "node-matrix-nonzero",
+                "returncode": completed.returncode,
+                "stdoutBytes": len(completed.stdout or ""),
+                "stderrBytes": len(completed.stderr or ""),
+                "newCaptures": len(captures)}}
 
 
 def main():
@@ -240,12 +382,14 @@ def main():
     print(f"phase A: enrolled-shape audit over {len(rows)} golden/mutation cases passed",
           flush=True)
     matrix = {"status": "not-run-awaiting-controller-heavy-gate"}
+    matrix_failed = False
     if options.bundle or options.runtime_root or options.private_dir:
         if not (options.bundle and options.runtime_root and options.private_dir):
             raise AuditFailure("--bundle, --runtime-root and --private-dir are required together")
         matrix = phase_c(options.bundle, options.runtime_root, options.private_dir)
         print(f"phase C: node matrix returncode={matrix['returncode']} "
-              f"captures={len(matrix['captures'])}", flush=True)
+              f"newCaptures={len(matrix['captures'])}", flush=True)
+        matrix_failed = matrix["returncode"] != 0
     candidate = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                         text=True).strip()
     report = {"format": "cabol-midnight-map-native-m5", "version": 1,
@@ -256,6 +400,10 @@ def main():
                          "payloadsInReport": "never"}}
     options.report.parent.mkdir(parents=True, exist_ok=True)
     options.report.write_text(json.dumps(report, indent=2) + "\n")
+    if matrix_failed:
+        print(f"midnight_map_native: FAIL node matrix returncode={matrix['returncode']}",
+              file=sys.stderr)
+        sys.exit(matrix["returncode"] or 1)
 
 
 if __name__ == "__main__":

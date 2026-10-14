@@ -4,13 +4,17 @@ type circuit = { source_name : string; compact_name : string; classification : s
 val identity : Yojson.Safe.t
 val validate : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
 val validate_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit list, error) result
-(** Test-only enrolled-map qualification for the exact C1 native shape
-    [Map<Bytes<32>, Uint<64>>]: map descriptors with key/value refs, ABI map
-    boundaries, empty-map constructor cell initials, and query-map-read /
-    query-map-insert steps with cell/descriptor identity, key/value wire
-    typing, definite-assignment reads/binds, plain-insert write semantics and
-    boolean disclosure. Explicit opt-in only — there is no environment-flag
-    bypass, and [validate] stays scalar-only for Product_service. *)
+(** Test-only structural-shape qualification for the enrolled C1 audit
+    spelling [Map<Bytes<32>, Uint<64>>]: map descriptor key/value refs, ABI
+    map boundaries with exact key/value widths/kinds/policies and mapOf
+    declarations, empty-map constructor cell initials (scalar query steps
+    refuse map state), and query-map-read / query-map-insert steps with
+    cell/descriptor identity, key/value wire typing, definite-assignment
+    reads/binds, plain-insert write semantics and mandatory
+    [disclosure=true]. This checks shape only, not exact code-owned C1
+    circuit/artifact enrollment (Rust owner), and never promotes maps.
+    Explicit opt-in only — there is no environment-flag bypass, and
+    [validate] stays scalar-only for Product_service. *)
 val canonical_exec_ir_text : string -> string
 (** Parse then serialize standard JSON with a trailing newline. Parser-accepted
     comments and formatting never become JavaScript source. *)

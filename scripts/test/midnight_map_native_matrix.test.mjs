@@ -2,14 +2,14 @@
 //
 // Exercises the C1 Bytes32/Uint64 audit bundle headlessly through the pinned
 // executor surface: constructor emptyMap, C1 insert-then-present-read,
-// repeated inserts, C3 absent-key abort, wide/asymmetric values, and negative
-// claim/shape cases. No wallet, proof, submit, key generation, or network
-// endpoint is opened by this test.
-//
-// The exact SDK /check capture leg (unproven call tx bytes via the upstream
-// SDK serializer) additionally requires bundle keys/assets plus a private
-// capture directory; capture bytes land only in that private directory and
-// are never printed. Reports record digests and sizes, never payloads.
+// single-cell repeated inserts, C3 absent-key abort, wide Uint64max plus
+// asymmetric 171205 round-trips (Uint64max alone cannot detect endian
+// reversal), and negative shape cases. No wallet, proof, submit, key
+// generation, or network endpoint is opened by this test. Wrong-claim,
+// changed-state, multicell writes/binding/order, and the exact SDK /check
+// capture leg are explicitly PENDING (skipped, no passing claim) until the
+// enrolled verify-mode replay and upstream-serializer capture land under the
+// controller heavy gate; the multicell leg executes initialization only.
 //
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
@@ -17,7 +17,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -69,6 +68,7 @@ async function loadBundle(root) {
 const keyA = () => Uint8Array.from({ length: 32 }, (_, i) => i);
 const keyB = () => Uint8Array.from(keyA()).reverse();
 const WIDE = 18446744073709551615n;
+const ASYMMETRIC = 171205n;
 
 test('map audit matrix: constructor, C1 read, repeated inserts, C3 abort, wide values, negatives',
   { skip: !ready && skipReason }, async (t) => {
@@ -114,7 +114,7 @@ test('map audit matrix: constructor, C1 read, repeated inserts, C3 abort, wide v
       assert.ok(ops.length >= 4, 'present read publishes the dup/idx/idx/popeq program');
     });
 
-    await t.test('repeated inserts keep distinct keys with exact final state', () => {
+    await t.test('single-cell repeated inserts keep distinct keys with exact final state', () => {
       let { contract, context } = fresh();
       for (const [key, value] of [[keyA(), 10n], [keyB(), WIDE]]) {
         const out = contract.circuits.insert_and_read(context, key, value);
@@ -137,7 +137,7 @@ test('map audit matrix: constructor, C1 read, repeated inserts, C3 abort, wide v
       assert.equal(ledger(context.currentQueryContext.state).balances.isEmpty(), true);
     });
 
-    await t.test('changed claim aborts instead of returning a neighbour value', () => {
+    await t.test('absent-key read aborts (keyB never inserted; no synthesized default)', () => {
       let { contract, context } = fresh();
       const written = contract.circuits.insert_and_read(context, keyA(), 10n);
       context = written.context;
@@ -146,31 +146,39 @@ test('map audit matrix: constructor, C1 read, repeated inserts, C3 abort, wide v
           error.message.includes('expected a cell, received null'));
     });
 
+    await t.test('PENDING: wrong-claim rejection at the verify boundary', async (t2) => {
+      t2.skip('requires enrolled verify-mode replay against a changed claim (Rust owner, N2/N3); the absent-key gather abort above is not a claim check');
+    });
+
+    await t.test('PENDING: changed ledger state rejection', async (t2) => {
+      t2.skip('requires verify-mode replay against changed state (Rust owner, N2/N3)');
+    });
+
     await t.test('wide and asymmetric magnitudes round-trip; overflow fails closed', () => {
       let { contract, context } = fresh();
       const written = contract.circuits.insert_and_read(context, keyB(), WIDE);
       context = written.context;
       assert.equal(contract.circuits.read_balance(context, keyB()).result, WIDE);
+      const asymmetric = contract.circuits.insert_and_read(context, keyA(), ASYMMETRIC);
+      context = asymmetric.context;
+      assert.equal(contract.circuits.read_balance(context, keyA()).result, ASYMMETRIC);
       assert.throws(() => contract.circuits.insert_and_read(context, keyA(), 18446744073709551616n),
         (error) => error instanceof RT.CompactError);
       assert.throws(() => contract.circuits.insert_and_read(context, keyA().slice(0, 31), 1n),
         (error) => error instanceof RT.CompactError);
     });
 
-    await t.test('SDK /check capture leg (local deploy; upstream serializer only)', async (t2) => {
-      // Capture runs only when the bundle ships keys/assets for a local
-      // deploy; otherwise the executor-level matrix above stands and this leg
-      // skips with its reason recorded. Capture bytes never enter the report.
-      if (!fs.existsSync(path.join(bundle, 'keys'))) {
-        t2.skip('audit bundle ships no keys/assets; SDK capture awaits the gated bundle build');
-        return;
-      }
-      assert.ok(privateDir && outsideCheckout(privateDir),
-        'capture directory must exist outside any checkout');
+    await t.test('SDK /check capture leg PENDING (exact upstream-serializer body, private dir only)', async (t2) => {
+      // PENDING: the exact SDK /check request-body capture via the upstream
+      // SDK serializer is not yet wired in this lane. Nothing is captured
+      // and no capture is claimed; capture bytes, when implemented under the
+      // controller heavy gate, land only in the private directory and never
+      // in the report. This leg skips until then.
+      t2.skip('PENDING: exact SDK /check capture via the upstream SDK serializer awaits the gated bundle/server slot; no passing claim is made');
     });
   });
 
-test('map audit matrix: multicell bundle keeps distinct cells and order',
+test('map audit matrix: multicell initialization only (writes/binding/order PENDING)',
   { skip: (!ready || !multicellBundle) && 'requires C1 bundle, SDK closure and two-cell audit bundle' }, async (t) => {
     assert.ok(outsideCheckout(privateDir), 'capture directory must live outside any checkout');
     const { RT } = loadPinnedSdk();
@@ -185,7 +193,7 @@ test('map audit matrix: multicell bundle keeps distinct cells and order',
     for (const cell of execIr.cells) {
       assert.equal(state[cell.compactName].isEmpty(), true, `cell ${cell.compactName} starts empty`);
     }
-    const digest = crypto.createHash('sha256')
-      .update(fs.readFileSync(path.join(multicellBundle, 'contract.midnight-exec.json'))).digest('hex');
-    fs.writeFileSync(path.join(privateDir, 'multicell-exec-digest.txt'), `sha256:${digest}\n`);
+    await t.test('PENDING: multicell writes/binding/order', async (t2) => {
+      t2.skip('multicell write/binding/order coverage awaits the enrolled two-cell audit bundle circuit vocabulary (controller-scheduled); initialization above is the only executed multicell claim');
+    });
   });

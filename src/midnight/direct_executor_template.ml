@@ -69,10 +69,13 @@ let value typ j =
     if Z.numbits(decimal(ss "value" j))>bits then fail "Integer outside declared range")
   else (same kind "bytes"; let h=ss "hex" j in hex h;
         same (String.length h/2) (int_of_string(String.sub typ 6 (String.length typ-7))))
-(* Enrolled audit map shape (C1 native): exact Bytes32/Uint64 only. This is
-   the only map spelling [validate_map_audit] accepts; anything else fails
-   closed, and [validate] refuses every map spelling. There is no
-   environment-flag bypass: the audit path runs only when called explicitly. *)
+(* Structural-shape check for the enrolled C1 audit spelling
+   [Map<Bytes<32>, Uint<64>>] only: descriptor key/value refs, ABI map
+   boundaries, empty-map constructor initials and query-map step shapes.
+   Anything else fails closed, and [validate] refuses every map spelling.
+   This checks shape, not exact code-owned C1 circuit/artifact enrollment
+   (Rust owner) and never promotes maps. There is no environment-flag
+   bypass: the audit path runs only when called explicitly. *)
 let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
 let enrolled_map_key = "Bytes<32>"
 let enrolled_map_value = "Uint<64>"
@@ -132,17 +135,27 @@ let validate_inner ~map_audit ~abi ~exec = try
     same (ss "compactType" j) enrolled_map_compact;
     same (ss "boundaryKind" j) "map";
     List.iter(fun k->match opt k j with None|Some `Null ->()|_->fail "Composite boundary unsupported") ["occursCount";"vectorElementType"];
-    (match opt "mapOf" j with Some (`Assoc _) -> () | _ -> fail "Map boundary is missing its map declaration");
+    List.iter(fun k->match opt k j with None|Some `Null ->()|_->fail "Map boundary carries scalar width") ["exactByteLength";"byteLengthPolicy";"minimumInteger"];
+    (match opt "mapOf" j with
+     | Some (`Assoc kv) ->
+       (match List.assoc_opt "key_type" kv with Some (`String "BYTESTRING")->()|_->fail "Map declaration key is not BYTESTRING");
+       (match List.assoc_opt "value_type" kv with Some (`String "INTEGER")->()|_->fail "Map declaration value is not INTEGER")
+     | _ -> fail "Map boundary is missing its map declaration");
     (match opt "mapBoundary" j with
      | Some (`Assoc kv) ->
-       List.iter(fun (role,expected)->
-         match List.assoc_opt role kv with
-         | Some (`Assoc pkv) ->
-           (match List.assoc_opt "compactType" pkv with
-            | Some (`String ct) -> same ct expected
-            | _ -> fail "Map boundary is missing its key/value type")
-         | _ -> fail "Map boundary is missing its key/value type")
-         ["key",enrolled_map_key;"value",enrolled_map_value]
+       let key_j = match List.assoc_opt "key" kv with Some (`Assoc pkv)->`Assoc pkv|_->fail "Map boundary is missing its key boundary" in
+       let value_j = match List.assoc_opt "value" kv with Some (`Assoc pkv)->`Assoc pkv|_->fail "Map boundary is missing its value boundary" in
+       same (ss "compactType" key_j) enrolled_map_key;
+       same (ss "boundaryKind" key_j) "bytes";
+       same (get "exactByteLength" key_j) (`Int 32);
+       same (ss "byteLengthPolicy" key_j) "exact";
+       (match opt "mapType" key_j with Some (`String "BYTESTRING")->()|_->fail "Map key is not BYTESTRING");
+       same (ss "compactType" value_j) enrolled_map_value;
+       same (ss "boundaryKind" value_j) "uint";
+       same (get "minimumInteger" value_j) (`Int 0);
+       (match opt "exactByteLength" value_j with None|Some `Null->()|_->fail "Map value carries byte width");
+       (match opt "byteLengthPolicy" value_j with None|Some `Null->()|_->fail "Map value carries byte policy");
+       (match opt "mapType" value_j with Some (`String "INTEGER")->()|_->fail "Map value is not INTEGER")
      | _ -> fail "Map boundary is missing its key/value boundary");
     enrolled_map_compact in
   let check_boundary j =
@@ -247,7 +260,10 @@ let validate_inner ~map_audit ~abi ~exec = try
         if t="uint-literal" then value dest (`Assoc["kind",`String "uint";"value",get "value" (get "expr" s)]) else same t dest
       | "query-read"|"query-write" as op -> query:=true; let i=nn "cell" s in
         if i<0 || i>=List.length cells then fail "Unknown ledger cell";
-        same(dtype s)(dtype(List.nth cells i));same(dtype s)(wt(ss (if op="query-read" then "into" else "valueWire") s))
+        let scalar_type = dtype s in
+        if scalar_type = enrolled_map_compact || is_map_compact scalar_type then
+          fail "Scalar ledger codecs cannot carry map state";
+        same scalar_type (dtype(List.nth cells i));same scalar_type (wt(ss (if op="query-read" then "into" else "valueWire") s))
       | "query-map-read"|"query-map-insert" as op ->
         if not map_audit then fail "Unsupported execution step";
         query:=true; let i=nn "cell" s in
@@ -258,7 +274,7 @@ let validate_inner ~map_audit ~abi ~exec = try
         if op="query-map-read" then same (wt (ss "into" s)) enrolled_map_value
         else (
           same (wt (ss "valueWire" s)) enrolled_map_value;
-          (match get "disclosure" s with `Bool _->()|_->fail "Invalid disclosure flag");
+          (match get "disclosure" s with `Bool true->()|_->fail "Map insert requires disclosure=true");
           match opt "mapWrite" s with
           | Some (`Assoc kv) ->
             (match List.assoc_opt "operation" kv with Some (`String "insert")->()|_->fail "Map audit admits insert operations only");
