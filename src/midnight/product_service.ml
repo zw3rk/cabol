@@ -5,12 +5,28 @@ let ir p = p.ir
 let abi_text p = p.abi_text
 let circuits p = p.circuits
 
+(* N4 opt-in map-reads policy (design stage, fail-closed).
+   CABOL_MIDNIGHT_MAP_READS=1 will admit only newly qualified map reads, and
+   only after the m4/m5 qualification seam lands N1-N3 evidence. Until then
+   every map shape still refuses at the shared validators below: the flag
+   changes no accept/reject outcome and enables no public map execution. The
+   read point stays here, before any tool or network work, so the public CLI,
+   internal IR and package paths share one gate. Ordinary scalar admission is
+   unaffected. *)
+let map_reads_opt_in_enabled () =
+  match Sys.getenv_opt "CABOL_MIDNIGHT_MAP_READS" with
+  | Some "1" -> true
+  | _ -> false
+
 let span (loc:Cabol_common.Ast.loc) : Checked_input.span = {
   filename=loc.filename;line_start=loc.line_start;line_end=loc.line_end;
   col_start=loc.col_start;col_end=loc.col_end }
 let diagnostic code message loc : diagnostic = {code;message;span=span loc}
 
 let prepare_legacy (ir:Midnight_ir.t) =
+  (* Fail-closed N4 read-point, recorded before validation; promotion branches
+     land only with N2/N3 evidence, so every map shape still refuses below. *)
+  let _map_reads_opt_in = map_reads_opt_in_enabled () in
   let errors = List.filter_map (fun (d:Midnight_ir.diagnostic) ->
     if d.severity=Midnight_ir.Error then Some(diagnostic d.code d.message d.loc)
     else None) ir.Midnight_ir.diagnostics in
