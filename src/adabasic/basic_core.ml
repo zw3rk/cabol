@@ -364,7 +364,11 @@ and expr_node =
       (** The proposal procedure's governance action has the named Conway
           kind (ParameterChange 0 … Info 6); a malformed procedure or
           action shape fails closed. *)
-  | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
+  | Transaction_outputs of {
+      max_outputs : Z.t option;
+      (** [None] reads every output. [Some n] is the author's cap. *)
+      bound_span : Syntax.span;
+    }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field
   | Parenthesized of expr
@@ -392,7 +396,8 @@ and statement_node =
   | For_each of binding * expr * statement list
   | Reduce_transaction_outputs of {
       output : binding;
-      max_outputs : Z.t;
+      max_outputs : Z.t option;
+      (** [None] reads every output. [Some n] is the author's cap. *)
       bound_span : Syntax.span;
       predicate : expr;
       contribution : expr;
@@ -465,6 +470,11 @@ let typ_name = function
   | List (reference, _, _) when String.equal reference.name context_signers_name ->
       (* Never show the private name: say what the value is. *)
       "the context signer view (LIST OF PaymentKeyHash)"
+  | List (reference, _, max_size)
+    when String.equal reference.name "TransactionOutputs" && Z.sign max_size < 0 ->
+      (* The omitted transaction-output walk uses a negative sentinel on the
+         List type. It is not an author MAX. *)
+      "TRANSACTION OUTPUTS"
   | List (reference, _, max_size) ->
       Printf.sprintf "%s (LIST MAX %s)" reference.name (Z.to_string max_size)
 

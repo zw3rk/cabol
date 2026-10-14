@@ -73,7 +73,7 @@ let parse_live_iterable ~for_token rest =
             "transaction output bound is outside the supported integer range"
         else
           Ok
-            ({ node = Transaction_outputs (value, bound.span);
+            ({ node = Transaction_outputs (Some value, bound.span);
                span = span_of_tokens transaction bound } : expr)
     | _ ->
         error_at bound.span "ABAS-A4G-BOUND-INTEGER"
@@ -89,7 +89,12 @@ let parse_live_iterable ~for_token rest =
            missing outputs "ABAS-A4G-MISSING-OUTPUTS" "expected OUTPUTS"
        | outputs :: after_outputs ->
            match after_outputs with
-            | [] -> missing outputs "ABAS-A4G-MISSING-UP" "expected UP"
+            | [] ->
+                (* Ruling 23: a missing UP TO reads the whole list.
+                   A token that is not UP stays ABAS-A4G-MISSING-UP. *)
+                Ok
+                  ({ node = Transaction_outputs (None, outputs.span);
+                     span = span_of_tokens transaction outputs } : expr)
             | up :: _ when not (is_keyword Up up) ->
                 missing up "ABAS-A4G-MISSING-UP" "expected UP"
             | up :: after_up ->

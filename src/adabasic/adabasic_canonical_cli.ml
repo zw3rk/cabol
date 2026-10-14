@@ -549,7 +549,7 @@ type parameterized_structural_plan =
       beneficiary_var : string;
       deadline_var : string;
       minimum_var : string;
-      max_outputs : int;
+      max_outputs : int option;
       loop_span : Syntax.span;
       projection_span : Syntax.span;
       filter_span : Syntax.span;
@@ -593,8 +593,9 @@ let parameterized_structural_plan (validator : Core.validator) =
          && paid.kind = Core.Dim && paid.typ = Core.Lovelace
          && same_binding paid reduction.accumulator
          && is_lovelace_projection reduction.contribution reduction.output
-         && Z.sign reduction.max_outputs >= 0
-         && Z.fits_int reduction.max_outputs -> (
+         && (match reduction.max_outputs with
+             | None -> true
+             | Some bound -> Z.sign bound >= 0 && Z.fits_int bound) -> (
       match
         reduction.predicate.node, signer.node, validity.node, threshold.node
       with
@@ -615,7 +616,10 @@ let parameterized_structural_plan (validator : Core.validator) =
                  beneficiary_var = parameter_var 0;
                  deadline_var = parameter_var 1;
                  minimum_var = parameter_var 2;
-                 max_outputs = Z.to_int reduction.max_outputs;
+                 max_outputs =
+                   (match reduction.max_outputs with
+                    | None -> None
+                    | Some bound -> Some (Z.to_int bound));
                  loop_span = reduction.loop_span;
                  projection_span = reduction.contribution.span;
                  filter_span = paid_beneficiary.span;
@@ -776,7 +780,7 @@ let compile_parameterized_structural ?requested_optimization ~output_file ~filen
                      ~context
                      ~beneficiary_var:(use "paid_beneficiary" beneficiary_var filter_span)
                      ~minimum_var:(use "paid_minimum" minimum_var threshold_span)
-                     ~max_outputs
+                     ?max_outputs
                      ~loop_site:(fragment_site "loop" loop_span)
                      ~projection_site:
                        (fragment_site "projection" projection_span)

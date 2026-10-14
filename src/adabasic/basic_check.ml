@@ -207,11 +207,12 @@ let rec check_expr resolver
       with
       | Error error -> Error error
       | Ok () ->
+          let type_max = Option.value max_outputs ~default:Z.minus_one in
           Ok
             (expr source.span
                (Basic_core.List
                   ({ Basic_core.name = "TransactionOutputs";
-                     span = source.span }, Basic_core.TxOutput, max_outputs))
+                     span = source.span }, Basic_core.TxOutput, type_max))
                (Basic_core.Transaction_outputs { max_outputs; bound_span })))
   | String value -> (
       (* FUNCTION/assignment ByteString arguments. SHA2_256_EQ digest hex

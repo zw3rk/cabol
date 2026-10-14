@@ -291,7 +291,11 @@ and expr_node =
   | Voter_credential_is of { credential : expr }
   | Proposal_deposit_at_least of { bound : expr }
   | Proposal_action_is of { kind : governance_action_kind }
-  | Transaction_outputs of { max_outputs : Z.t; bound_span : Syntax.span }
+  | Transaction_outputs of {
+      max_outputs : Z.t option;
+      (** [None] reads every output. [Some n] is the author's cap. *)
+      bound_span : Syntax.span;
+    }
   | Call of function_signature * expr list
   | Field_projection of expr * record_field
   | Parenthesized of expr
@@ -319,7 +323,8 @@ and statement_node =
   | For_each of binding * expr * statement list
   | Reduce_transaction_outputs of {
       output : binding;
-      max_outputs : Z.t;
+      max_outputs : Z.t option;
+      (** [None] reads every output. [Some n] is the author's cap. *)
       bound_span : Syntax.span;
       predicate : expr;
       contribution : expr;
