@@ -1,0 +1,4 @@
+(test
+ (name test_pascard_privacy)
+ (modules test_pascard_privacy)
+ (libraries cabol.pascard cabol.midnight str))
