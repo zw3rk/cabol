@@ -24,10 +24,15 @@ MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/offlin
 MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/replay.json
 MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE ?= $(CURDIR)/build/midnight-product-evidence/devnet/devnet.json
 MIDNIGHT_C1_REPORT ?= build/midnight-c1-public/results.json
+MIDNIGHT_MAP_FAMILY_CASES ?= test/midnight_family/fixtures/map_family_cases_v1.json
+MIDNIGHT_MAP_FAMILY_REPORT ?= build/midnight-map-family-native/results.json
 MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS = $(filter-out $(wildcard test/midnight_product/runtime/sdk-*.test.mjs),$(wildcard test/midnight_product/runtime/*.test.mjs))
 MIDNIGHT_PRODUCT_MAP_UNIT_TESTS = $(wildcard scripts/test/runtime/c1-map-*.test.mjs)
 
 # Expand user paths from the environment in the shell, never as command text.
+export MIDNIGHT_C1_PROFILE MIDNIGHT_C1_PRIVATE_DIR MIDNIGHT_C1_REPORT
+export MIDNIGHT_FAMILY_PROFILE MIDNIGHT_FAMILY_PRIVATE_DIR MIDNIGHT_RUNTIME_ROOT
+export MIDNIGHT_MAP_FAMILY_CASES MIDNIGHT_MAP_FAMILY_REPORT MIDNIGHT_COMPILER_OUTPUT
 export MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS
 export MIDNIGHT_ACCEPTANCE_NETWORK MIDNIGHT_ACCEPTANCE_INSTALLED_CLI
 export MIDNIGHT_ACCEPTANCE_BOARD_SOURCE MIDNIGHT_ACCEPTANCE_SCALAR_SOURCE
@@ -457,10 +462,10 @@ test-midnight-map-transcripts: ## Run focused Midnight map binding and builder-c
 
 .PHONY: test-midnight-family-ocaml
 test-midnight-family-ocaml: ## Check typed Midnight family admission and public source commands offline
-	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/cardalog/test_midnight_syntax.exe
-	@OUNIT_RUNNER=sequential timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j 1 test/midnight_family
-	@timeout --kill-after=10s 60 _build/default/test/cardalog/test_midnight_syntax.exe -runner sequential
-	@timeout --kill-after=10s 300 python3 scripts/test/midnight_family_cli.py
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/cardalog/test_midnight_syntax.exe
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j 1 test/midnight_family
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 60 _build/default/test/cardalog/test_midnight_syntax.exe -runner sequential
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 300 python3 scripts/test/midnight_family_cli.py
 
 .PHONY: test-midnight-family-native
 test-midnight-family-native: ## Compile and prove the five Boolean references with configured real tools
@@ -474,11 +479,31 @@ test-midnight-privacy-family-native: ## Compile, execute and locally prove the f
 	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe
 	@timeout --kill-after=30s 1500 python3 scripts/test/midnight_privacy_family_native.py --profile "$(MIDNIGHT_FAMILY_PROFILE)" --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --private-dir "$(MIDNIGHT_FAMILY_PRIVATE_DIR)" --report build/midnight-privacy-family-native/results.json --command-timeout 240 --total-timeout 1400
 
+# The frozen C1 artifact/audit driver remains available as
+# scripts/test/midnight_c1_public_qualification.py with its matching compiler.
+# Current public routes qualify their own production ABI, including provenance.
 .PHONY: test-midnight-c1-public
-test-midnight-c1-public: ## Compile, load and locally prove the opt-in C1 map package with public readback
-	@test -n "$(MIDNIGHT_C1_PROFILE)" -a -n "$(MIDNIGHT_RUNTIME_ROOT)" -a -n "$(MIDNIGHT_C1_AUDIT_ROOT)" -a -n "$(MIDNIGHT_C1_PRIVATE_DIR)" || { echo "Set MIDNIGHT_C1_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_C1_AUDIT_ROOT and a fresh MIDNIGHT_C1_PRIVATE_DIR outside Git." >&2; exit 2; }
+test-midnight-c1-public: ## Compile and locally prove the current opt-in CABOL C1 map package
+	@test -n "$$MIDNIGHT_C1_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_C1_PRIVATE_DIR" || { echo "Set MIDNIGHT_C1_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_C1_PRIVATE_DIR outside Git." >&2; exit 2; }
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
-	@timeout --kill-after=30s 1500 python3 scripts/test/midnight_c1_public_qualification.py --source test/golden/midnight/map_read_js/map_read_js.cabol --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --profile "$(MIDNIGHT_C1_PROFILE)" --audit-root "$(MIDNIGHT_C1_AUDIT_ROOT)" --private-dir "$(MIDNIGHT_C1_PRIVATE_DIR)" --report "$(MIDNIGHT_C1_REPORT)" --total-timeout 1400
+	@timeout --kill-after=30s 1500 python3 scripts/test/midnight_map_family_native.py --cases "$$MIDNIGHT_MAP_FAMILY_CASES" --language cabol --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_C1_PROFILE" --private-dir "$$MIDNIGHT_C1_PRIVATE_DIR" --report "$$MIDNIGHT_C1_REPORT" --total-timeout 1400
+
+.PHONY: test-midnight-map-family-native
+test-midnight-map-family-native: ## Compile and locally prove the five approved public map source forms
+	@test -n "$$MIDNIGHT_FAMILY_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_FAMILY_PRIVATE_DIR" || { echo "Set MIDNIGHT_FAMILY_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_FAMILY_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/midnight_product/map_promotion/descriptor.exe
+	@timeout --kill-after=30s 1800 python3 scripts/test/midnight_map_family_native.py --cases "$$MIDNIGHT_MAP_FAMILY_CASES" --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_FAMILY_PROFILE" --private-dir "$$MIDNIGHT_FAMILY_PRIVATE_DIR" --report "$$MIDNIGHT_MAP_FAMILY_REPORT" --total-timeout 1700
+
+.PHONY: test-midnight-map-drivers
+test-midnight-map-drivers: ## Check actual driver validation and owned-process cleanup offline
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_family/map_driver/test_map_driver.py
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_family/installed_driver/test_installed_driver.py
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_product/acceptance/test_map_chain_cycle.py
+
+.PHONY: test-midnight-family-installed
+test-midnight-family-installed: ## Check all five installed CLI identities and read-only Boolean source routes
+	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" || { echo "Set MIDNIGHT_COMPILER_OUTPUT and MIDNIGHT_RUNTIME_ROOT (package output root)." >&2; exit 2; }
+	@timeout --kill-after=10s 900 python3 scripts/test/midnight_family_installed.py --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --report build/midnight-family-installed/results.json
 
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)

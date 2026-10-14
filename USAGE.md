@@ -1493,38 +1493,85 @@ An audit artifact is not itself an installable product bundle.
 
 #### Opt-in C1 map package qualification
 
-The ordinary CABOL product route supports only one exact map shape when
-`CABOL_MIDNIGHT_MAP_READS=1` is set: one initially empty
-`Map<Bytes32, Uint64>` cell and either a public read taking one `Bytes32`
-argument or a same-key `Bytes32`/`Uint64` insert followed by a read. Both entry
-forms return `Uint64`. Witnesses, branches, extra queries, raw `Data`, multiple
-cells and family map forms remain unsupported. The runtime derives its
-capability from the actual package ABI/execution IR and validates it before
-contacting SDK providers. A successful compile still reports
-`proofVerified: not-requested`; qualification executes proof checks separately.
+CABOL, AdaBasic, PasCard, Karda and CardaLog admit the shared map shape with
+`CABOL_MIDNIGHT_MAP_READS=1`: one initially empty `Map<Bytes32, Uint64>` cell,
+a public read taking a `Bytes32` key, or a disclosed `Bytes32`/`Uint64` insert
+followed by a same-key read. Both forms return full unsigned `Uint64`.
+Entry and cell names are arbitrary. Witnesses, branches, extra queries,
+raw `Data` and multiple cells refuse before provider work. The four language
+examples are in `test/midnight_family/fixtures/map_balance.*`; CABOL's example
+is `test/golden/midnight/map_read_js/map_read_js.cabol`.
 
-Run the bounded local qualification using the pinned profile, installed runtime
-share directory, previously generated C1 audit bundle, and a fresh private
-directory outside Git:
+The shared immutable checker retains declaration identity, argument order and
+original source spans. The runtime derives capability from the production
+ABI/execution IR. A compile reports `proofVerified: not-requested`; native
+qualification executes proofs separately. `make build-midnight-product`
+installs all five compilers with the same pinned tools/runtime.
+
+Run the current CABOL qualification with the profile, installed runtime share
+directory, and a fresh private directory outside Git:
 
 ```bash
 MIDNIGHT_C1_PROFILE=/absolute/profile.json \
 MIDNIGHT_RUNTIME_ROOT=/absolute/runtime/share/cabol/midnight \
-MIDNIGHT_C1_AUDIT_ROOT=/absolute/c1-audit-bundle \
 MIDNIGHT_C1_PRIVATE_DIR=/absolute/private/fresh-c1-run \
 MIDNIGHT_C1_REPORT=build/midnight-c1-public/results.json \
   python3 /absolute/integration/scripts/midnight/workflow.py heavy \
-    --control-dir /absolute/integration/build/midnight-workflow-20261014 \
-    --seconds 2500 -- nix develop -c make test-midnight-c1-public
+    --control-dir /absolute/integration/build/midnight-remaining-workflow-20261014 \
+    --seconds 1800 -- nix develop -c make test-midnight-c1-public
 ```
 
-The check exercises the production CLI, package descriptor validator, installed
-runtime and SDK, including empty read, exact absent-key `REJECT` with unchanged
-state, two accepted proofs with strict local ledger verification, and public
-readback of asymmetric value `171205`. Private proof inputs stay outside Git.
-It does not submit a transaction. The current profile names proof-server
-8.0.3 while the locally tested upstream server is 8.1.0, so that run is a
-local compatibility result rather than 8.0.3 service qualification.
+For all five references, use `test-midnight-map-family-native` with
+`MIDNIGHT_FAMILY_PROFILE`, `MIDNIGHT_FAMILY_PRIVATE_DIR`, `MIDNIGHT_RUNTIME_ROOT`
+and `MIDNIGHT_MAP_FAMILY_REPORT`. `MIDNIGHT_MAP_FAMILY_CASES` selects a JSON
+source/CLI/entry/cell mapping; the default is
+`test/midnight_family/fixtures/map_family_cases_v1.json`. To qualify installed
+compilers, change its CLI paths to the five actual installed executables.
+The driver records their bytes and the production runtime identity.
+
+These checks execute source check, compile, production descriptor validation,
+SDK preparation, strict local proof verification, and sorted public readback.
+They discriminate missing keys in empty and nonempty maps, unchanged state,
+wrong key width and uint overflow. The default references also execute the
+maximum uint64 value. No transaction is submitted by this proof driver.
+Exact mode requires the actual service version to match the complete profile;
+`--mode compatibility` explicitly records mismatches as unqualified.
+The original artifact-coupled runner remains
+`scripts/test/midnight_c1_public_qualification.py`; use its matching compiler
+and frozen audit bundle for that historical enrollment, rather than assigning
+those artifact hashes to newly compiled family sources.
+
+`test-midnight-map-drivers` runs offline validation/process-cleanup controls.
+`test-midnight-family-installed` checks installed CLI identities and read-only
+Boolean routes; it requires `MIDNIGHT_COMPILER_OUTPUT` and
+`MIDNIGHT_RUNTIME_ROOT` pointing to package output roots. Native map proofs are
+qualified separately by the map-family driver.
+
+A live map cycle uses `scripts/test/midnight_map_chain_cycle.py --live` with an
+installed compiler, already compiled bundle, explicit profile/network/private
+state, and source-name mapping. It drives ordinary `deploy`, `contract --read`,
+entry calls and `transaction status|resume`, requiring confirmed receipts and
+unchanged-state refusals. Use `--help` for required paths and deadlines.
+
+Preprod's old Midnight-hosted endpoints retired on October 9, 2026. The public
+replacement is Blockfrost; a Midnight Preprod project token is required.
+Keep it in a mode-600 file and reference it through each endpoint's existing
+`credentials` configuration, for example:
+
+```json
+"credentials": {
+  "rpc": {"tokenFile": "/absolute/private/preprod-token", "queryParameter": "project_id"},
+  "indexer": {"tokenFile": "/absolute/private/preprod-token", "queryParameter": "project_id"},
+  "indexerWS": {"tokenFile": "/absolute/private/preprod-token", "queryParameter": "project_id"}
+}
+```
+
+Use `https://rpc.midnight-preprod.blockfrost.io`,
+`https://midnight-preprod.blockfrost.io/api/v0` and
+`wss://midnight-preprod.blockfrost.io/api/v0/ws` as the endpoint bases. Do not
+embed token values in saved URLs or reports. A local devnet indexer queries
+only its local chain. Running a separate Preprod node/indexer is also supported;
+see [Midnight's network guide](https://docs.midnight.network/guides/networks-and-environments).
 
 ### Midnight product commands
 
