@@ -17,6 +17,17 @@
 use crate::AppError;
 use crate::map_request::{MAP_KEY_WIDTH_BYTES, MAP_VALUE_WIDTH_BYTES};
 
+/// One authoritative ledger cell row: the exact cell order, compact name and
+/// descriptor the enrolled circuit was generated against. The adapter requires
+/// the request's complete ordered layout to equal these rows exactly; caller
+/// proof-index trust flags never substitute for this code-owned order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LedgerCellRow {
+    pub cell: u64,
+    pub compact_name: &'static str,
+    pub descriptor: &'static str,
+}
+
 /// One enrolled map boundary: the exact nominal triple plus the certified
 /// artifact digests that tie it to the circuit that actually constrains it.
 ///
@@ -24,13 +35,15 @@ use crate::map_request::{MAP_KEY_WIDTH_BYTES, MAP_VALUE_WIDTH_BYTES};
 /// `exec`, `ledger_layout`) pin the code-owned contract identity; the next
 /// four pin the native circuit binaries. `enrolled_ops` names the exact op
 /// shape (`read4` for `read_balance`, `insert5-read4` for `insert_and_read`);
-/// `return_type` is the enrolled circuit return (`Uint<64>`).
+/// `return_type` is the enrolled circuit return (`Uint<64>`). `ledger_cells`
+/// is the authoritative full ledger order the request layout must equal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MapEnrollment {
     pub profile: &'static str,
     pub contract: &'static str,
     pub circuit: &'static str,
     pub key_location: &'static str,
+    pub ledger_cells: &'static [LedgerCellRow],
     pub source_sha256: &'static str,
     pub abi_sha256: &'static str,
     pub exec_sha256: &'static str,
@@ -69,6 +82,7 @@ pub fn assert_enrollment_row_complete(row: &MapEnrollment) -> Result<(), AppErro
         || row.contract.is_empty()
         || row.circuit.is_empty()
         || row.key_location.is_empty()
+        || row.ledger_cells.is_empty()
     {
         return Err(incomplete);
     }
@@ -125,6 +139,12 @@ mod tests {
     const SYNTHETIC_DIGEST: &str =
         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
+    const SYNTHETIC_CELLS: &[LedgerCellRow] = &[LedgerCellRow {
+        cell: 0,
+        compact_name: "balances",
+        descriptor: "d2",
+    }];
+
     fn synthetic_row() -> MapEnrollment {
         // Test-only identity: clearly synthetic, never enrolled.
         MapEnrollment {
@@ -132,6 +152,7 @@ mod tests {
             contract: "MAP-READ-JS-TEST",
             circuit: "read_balance",
             key_location: "test-only-location",
+            ledger_cells: SYNTHETIC_CELLS,
             source_sha256: SYNTHETIC_DIGEST,
             abi_sha256: SYNTHETIC_DIGEST,
             exec_sha256: SYNTHETIC_DIGEST,
@@ -196,6 +217,15 @@ mod tests {
         row.key_width_bytes = 16;
         let error =
             assert_enrollment_row_complete(&row).expect_err("wrong width must refuse");
+        assert_eq!(error.code, "map-enrollment-incomplete");
+    }
+
+    #[test]
+    fn cell_less_row_refuses_as_incomplete() {
+        let mut row = synthetic_row();
+        row.ledger_cells = &[];
+        let error =
+            assert_enrollment_row_complete(&row).expect_err("cell-less row must refuse");
         assert_eq!(error.code, "map-enrollment-incomplete");
     }
 }

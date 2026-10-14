@@ -40,6 +40,15 @@ pub const MAP_CHECK_BODY_MAX_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAP_KEY_WIDTH_BYTES: usize = 32;
 pub const MAP_VALUE_WIDTH_BYTES: usize = 8;
 
+/// Bound on request-carried public initial ledger entries. C1 needs at most
+/// two coexisting pairs; the bound keeps adversarial requests small while the
+/// VM decides every semantic outcome.
+pub const MAP_INITIAL_STATE_MAX_ENTRIES: usize = 8;
+
+/// Width bound for a single transcript path/payload/result element. C1 uses
+/// widths 1 (cell limb), 8 (Uint64 value) and 32 (Bytes32 key).
+pub const MAP_ELEMENT_MAX_WIDTH: u64 = 32;
+
 /// The two C1 circuits of `MAP-READ-JS`.
 pub const MAP_CIRCUIT_READ: &str = "read_balance";
 pub const MAP_CIRCUIT_INSERT_AND_READ: &str = "insert_and_read";
@@ -62,6 +71,7 @@ struct MapRequestDocument {
     ledger_cell_layout: Value,
     ledger_layout: Vec<Value>,
     call_arguments: Value,
+    public_initial_state: Value,
     check_body_path: String,
 }
 
@@ -74,6 +84,16 @@ pub struct LedgerLayoutRow {
     pub descriptor: String,
 }
 
+/// One bounded public initial-state entry: a map key plus its public value.
+/// Carries only public ledger data from SDK lineage; never witnesses or
+/// private transcripts. The adapter threads these entries through the exact
+/// upstream insert program to rebuild the verify-mode replay state.
+#[derive(Debug, Clone)]
+pub struct InitialStateEntry {
+    pub key: [u8; MAP_KEY_WIDTH_BYTES],
+    pub value: u64,
+}
+
 /// The validated map request: every string/structural invariant holds, but
 /// enrollment and artifact existence are checked downstream (fail closed).
 #[derive(Debug, Clone)]
@@ -84,6 +104,7 @@ pub struct ValidatedMapRequest {
     pub transcript_ops: Vec<Value>,
     pub cell: u64,
     pub ledger_layout: Vec<LedgerLayoutRow>,
+    pub initial_state: Vec<InitialStateEntry>,
     pub account_key: [u8; MAP_KEY_WIDTH_BYTES],
     /// Present exactly for `insert_and_read`; must equal `claimed_value`.
     pub new_balance: Option<u64>,
@@ -187,6 +208,145 @@ fn check_op_vocabulary(ops: &[Value]) -> Result<(), AppError> {
         }
     }
     Ok(())
+}
+
+fn op_bool_field(op: &Value, key: &str) -> Result<bool, AppError> {
+    op.get(key).and_then(Value::as_bool).ok_or(map_error(
+        "map-transcript-malformed",
+        "a transcript operation misses a required boolean flag",
+    ))
+}
+
+fn op_u64_field(op: &Value, key: &str) -> Result<u64, AppError> {
+    op.get(key).and_then(Value::as_u64).ok_or(map_error(
+        "map-transcript-malformed",
+        "a transcript operation misses a required arity",
+    ))
+}
+
+/// Validate one `{bytes, width}` transcript element: exact keys, hex bytes
+/// that fit the stated width, width within the C1 element bound.
+fn check_op_element(element: &Value) -> Result<(), AppError> {
+    let malformed = || {
+        map_error(
+            "map-transcript-malformed",
+            "a transcript path/payload/result element is not an exact bytes/width pair",
+        )
+    };
+    let obj = element.as_object().ok_or_else(malformed)?;
+    if obj.len() != 2 {
+        return Err(malformed());
+    }
+    let bytes = obj.get("bytes").and_then(Value::as_str).ok_or_else(malformed)?;
+    let width = obj.get("width").and_then(Value::as_u64).ok_or_else(malformed)?;
+    if width == 0 || width > MAP_ELEMENT_MAX_WIDTH {
+        return Err(malformed());
+    }
+    let decoded = hex::decode(bytes.trim()).map_err(|_| malformed())?;
+    if decoded.len() as u64 > width {
+        return Err(malformed());
+    }
+    Ok(())
+}
+
+/// Validate per-op required fields so the adapter can build the exact typed
+/// upstream program from the request: paths on `idx`, values on `push`,
+/// expected results on `popeq`, arities on `dup`/`ins`, flags everywhere the
+/// C1 shape reads them. Value-free atoms (`member`, `size`, `eq`) carry no
+/// payload; the C1 shape check refuses them downstream.
+fn check_op_details(ops: &[Value]) -> Result<(), AppError> {
+    for op in ops {
+        let name = op
+            .get("op")
+            .and_then(Value::as_str)
+            .ok_or(map_error(
+                "map-transcript-malformed",
+                "a transcript operation names no op",
+            ))?;
+        match name {
+            "dup" => {
+                op_u64_field(op, "n")?;
+            }
+            "idx" => {
+                op_bool_field(op, "cached")?;
+                op_bool_field(op, "pushPath")?;
+                let path = op.get("path").and_then(Value::as_array).ok_or(map_error(
+                    "map-transcript-malformed",
+                    "an idx operation carries no exact key path",
+                ))?;
+                if path.is_empty() {
+                    return Err(map_error(
+                        "map-transcript-malformed",
+                        "an idx operation carries no exact key path",
+                    ));
+                }
+                for element in path {
+                    check_op_element(element)?;
+                }
+            }
+            "push" => {
+                op_bool_field(op, "storage")?;
+                check_op_element(op.get("value").ok_or(map_error(
+                    "map-transcript-malformed",
+                    "a push operation carries no exact value",
+                ))?)?;
+            }
+            "popeq" => {
+                op_bool_field(op, "cached")?;
+                check_op_element(op.get("result").ok_or(map_error(
+                    "map-transcript-malformed",
+                    "a popeq operation carries no exact expected result",
+                ))?)?;
+            }
+            "ins" => {
+                op_bool_field(op, "cached")?;
+                op_u64_field(op, "n")?;
+            }
+            "member" | "size" | "eq" => {}
+            _ => {
+                return Err(map_error(
+                    "map-transcript-malformed",
+                    "a transcript operation is outside the enrolled vocabulary",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Validate the bounded public initial ledger state: `{entries:
+/// [{key,value}]}` with at most `MAP_INITIAL_STATE_MAX_ENTRIES` entries,
+/// exact 32-byte keys, u64-or-decimal-string values and no duplicate keys.
+/// This is public SDK-lineage state only; witnesses never validate here.
+fn check_public_initial_state(state: &Value) -> Result<Vec<InitialStateEntry>, AppError> {
+    let malformed = || {
+        map_error(
+            "map-initial-state-malformed",
+            "the public initial ledger state is not a bounded key/value entry list",
+        )
+    };
+    let obj = state.as_object().ok_or_else(malformed)?;
+    if obj.len() != 1 {
+        return Err(malformed());
+    }
+    let entries = obj.get("entries").and_then(Value::as_array).ok_or_else(malformed)?;
+    if entries.len() > MAP_INITIAL_STATE_MAX_ENTRIES {
+        return Err(malformed());
+    }
+    let mut out = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let obj = entry.as_object().ok_or_else(malformed)?;
+        if obj.len() != 2 {
+            return Err(malformed());
+        }
+        let key = obj.get("key").and_then(parse_key_hex).ok_or_else(malformed)?;
+        let value = obj.get("value").and_then(parse_u64_field).ok_or_else(malformed)?;
+        if out.iter().any(|seen: &InitialStateEntry| seen.key == key) {
+            return Err(malformed());
+        }
+        out.push(InitialStateEntry { key, value });
+    }
+    Ok(out)
 }
 
 fn check_cell_layout(layout: &Value) -> Result<u64, AppError> {
@@ -356,8 +516,10 @@ pub fn read_validated_map_request(path: &Path) -> Result<ValidatedMapRequest, Ap
         ));
     }
     check_op_vocabulary(&document.transcript_ops)?;
+    check_op_details(&document.transcript_ops)?;
     let cell = check_cell_layout(&document.ledger_cell_layout)?;
     let ledger_layout = check_ledger_layout(&document.ledger_layout, cell)?;
+    let initial_state = check_public_initial_state(&document.public_initial_state)?;
     let (account_key, new_balance, claimed_value) =
         check_call_arguments(&document.call_arguments, &document.circuit)?;
     let check_body_path = resolve_check_body_path(path, &document.check_body_path)?;
@@ -368,6 +530,7 @@ pub fn read_validated_map_request(path: &Path) -> Result<ValidatedMapRequest, Ap
         transcript_ops: document.transcript_ops,
         cell,
         ledger_layout,
+        initial_state,
         account_key,
         new_balance,
         claimed_value,
@@ -389,14 +552,21 @@ mod tests {
             "circuit": MAP_CIRCUIT_READ,
             "transcriptOps": [
                 { "op": "dup", "n": 0 },
-                { "op": "idx", "cached": false },
-                { "op": "idx", "cached": false },
-                { "op": "popeq", "cached": false },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "", "width": 1 }] },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "width": 32 }] },
+                { "op": "popeq", "cached": false,
+                  "result": { "bytes": "0a00000000000000", "width": 8 } },
             ],
             "ledgerCellLayout": { "cell": 0, "keyWidth": 32, "valueWidth": 8 },
             "ledgerLayout": [
                 { "cell": 0, "compactName": "balances", "descriptor": "d2" }
             ],
+            "publicInitialState": { "entries": [
+                { "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+                  "value": "10" }
+            ] },
             "callArguments": {
                 "accountKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
                 "claimedValue": "10"
@@ -418,15 +588,21 @@ mod tests {
         minimal_request(serde_json::json!({
             "circuit": MAP_CIRCUIT_INSERT_AND_READ,
             "transcriptOps": [
-                { "op": "idx", "cached": false, "pushPath": true },
-                { "op": "push" },
-                { "op": "push", "storage": true },
+                { "op": "idx", "cached": false, "pushPath": true,
+                  "path": [{ "bytes": "", "width": 1 }] },
+                { "op": "push", "storage": false,
+                  "value": { "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "width": 32 } },
+                { "op": "push", "storage": true,
+                  "value": { "bytes": "0a00000000000000", "width": 8 } },
                 { "op": "ins", "cached": false, "n": 1 },
                 { "op": "ins", "cached": true, "n": 1 },
                 { "op": "dup", "n": 0 },
-                { "op": "idx", "cached": false },
-                { "op": "idx", "cached": false },
-                { "op": "popeq", "cached": false },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "", "width": 1 }] },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "width": 32 }] },
+                { "op": "popeq", "cached": false,
+                  "result": { "bytes": "0a00000000000000", "width": 8 } },
             ],
             "callArguments": {
                 "accountKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
@@ -461,6 +637,8 @@ mod tests {
         assert_eq!(validated.profile, MAP_PROFILE_C1);
         assert_eq!(validated.cell, 0);
         assert_eq!(validated.transcript_ops.len(), 4);
+        assert_eq!(validated.initial_state.len(), 1);
+        assert_eq!(validated.initial_state[0].value, 10);
         assert_eq!(validated.ledger_layout.len(), 1);
         assert_eq!(validated.ledger_layout[0].compact_name, "balances");
         assert_eq!(validated.claimed_value, 10);
@@ -665,6 +843,141 @@ mod tests {
                 .expect_err("mismatched claim must refuse")
                 .code,
             "map-callargs-malformed"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn op_detail_gaps_refuse_at_request_validation() {
+        let dir = temp_dir("op-details");
+        // idx without a path.
+        let no_path = write_request(
+            &dir,
+            "no-path.json",
+            minimal_request(serde_json::json!({ "transcriptOps": [
+                { "op": "dup", "n": 0 },
+                { "op": "idx", "cached": false, "pushPath": false },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "width": 32 }] },
+                { "op": "popeq", "cached": false,
+                  "result": { "bytes": "0a00000000000000", "width": 8 } },
+            ] })),
+        );
+        assert_eq!(
+            read_validated_map_request(&no_path)
+                .expect_err("idx without path must refuse")
+                .code,
+            "map-transcript-malformed"
+        );
+        // push without a value.
+        let no_value = write_request(
+            &dir,
+            "no-value.json",
+            insert_and_read_request(),
+        );
+        let mut document: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&no_value).expect("fixture reads"))
+                .expect("fixture parses");
+        document["transcriptOps"][1] = serde_json::json!({ "op": "push", "storage": false });
+        std::fs::write(&no_value, serde_json::to_string(&document).expect("fixture writes"))
+            .expect("fixture rewrites");
+        assert_eq!(
+            read_validated_map_request(&no_value)
+                .expect_err("push without value must refuse")
+                .code,
+            "map-transcript-malformed"
+        );
+        // popeq without a result.
+        let no_result = write_request(
+            &dir,
+            "no-result.json",
+            minimal_request(serde_json::json!({ "transcriptOps": [
+                { "op": "dup", "n": 0 },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "", "width": 1 }] },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "width": 32 }] },
+                { "op": "popeq", "cached": false },
+            ] })),
+        );
+        assert_eq!(
+            read_validated_map_request(&no_result)
+                .expect_err("popeq without result must refuse")
+                .code,
+            "map-transcript-malformed"
+        );
+        // Oversize element: 2 bytes do not fit width 1.
+        let oversize = write_request(
+            &dir,
+            "oversize.json",
+            minimal_request(serde_json::json!({ "transcriptOps": [
+                { "op": "dup", "n": 0 },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "aabb", "width": 1 }] },
+                { "op": "idx", "cached": false, "pushPath": false,
+                  "path": [{ "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "width": 32 }] },
+                { "op": "popeq", "cached": false,
+                  "result": { "bytes": "0a00000000000000", "width": 8 } },
+            ] })),
+        );
+        assert_eq!(
+            read_validated_map_request(&oversize)
+                .expect_err("oversize element must refuse")
+                .code,
+            "map-transcript-malformed"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn initial_state_bounds_refuse() {
+        let dir = temp_dir("initial-state");
+        let key = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        // Duplicate keys.
+        let dupe = write_request(
+            &dir,
+            "dupe.json",
+            minimal_request(serde_json::json!({ "publicInitialState": { "entries": [
+                { "key": key, "value": "10" },
+                { "key": key, "value": "11" },
+            ] } })),
+        );
+        assert_eq!(
+            read_validated_map_request(&dupe)
+                .expect_err("duplicate keys must refuse")
+                .code,
+            "map-initial-state-malformed"
+        );
+        // Too many entries.
+        let mut entries = Vec::new();
+        for index in 0..=MAP_INITIAL_STATE_MAX_ENTRIES {
+            entries.push(serde_json::json!({
+                "key": format!("{:062x}{:02x}", 0, index),
+                "value": "1",
+            }));
+        }
+        let wide = write_request(
+            &dir,
+            "wide.json",
+            minimal_request(serde_json::json!({ "publicInitialState": { "entries": entries } })),
+        );
+        assert_eq!(
+            read_validated_map_request(&wide)
+                .expect_err("over-wide state must refuse")
+                .code,
+            "map-initial-state-malformed"
+        );
+        // Missing entries key.
+        let missing = write_request(
+            &dir,
+            "missing.json",
+            minimal_request(serde_json::json!({ "publicInitialState": { "pairs": [] } })),
+        );
+        assert_eq!(
+            read_validated_map_request(&missing)
+                .expect_err("missing entries must refuse")
+                .code,
+            "map-initial-state-malformed"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

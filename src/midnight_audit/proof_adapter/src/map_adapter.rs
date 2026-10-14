@@ -13,42 +13,54 @@
 //! runnable map path still fails closed at `map-enrollment-missing`. The stages
 //! after enrollment are REAL upstream calls, not stubs: the typed
 //! `(ProofPreimageVersioned, Option<WrappedIr>)` decode, the enrolled digest
-//! checks, the VM opcode binding, the generic statement derivation and the
-//! check/prove/verify sequence are implemented and unit-tested independently of
-//! the registry. No mock proof is ever emitted: `verified:true` leaves this
-//! module only after an actual prove+verify with no skipped public inputs.
+//! checks, the VM opcode binding, the exact typed-row comparison plus genuine
+//! verify-mode `run_program` replay, and the
+//! check/`Zkir::prove`/client-verify sequence over the authoritative upstream
+//! pis are implemented and unit-tested independently of the registry. No mock
+//! proof is ever emitted: `verified:true` leaves this module only after an
+//! actual prove+verify with no skipped public inputs.
 //!
 //! The private check body carries the ACTUAL SDK binding input, communications
 //! commitment/opening, and public/private transcripts. This module never
 //! regenerates or fabricates them, and never logs witnesses, preimages, keys
 //! or randomness.
 
+use base_crypto::cost_model::RunningCost;
 use base_crypto::data_provider::{FetchMode, MidnightDataProvider, OutputMode};
+use base_crypto::fab::{
+    AlignedValue, Alignment, AlignmentAtom, AlignmentSegment, Value as FabricValue, ValueAtom,
+};
 use ledger::structure::ProofPreimageVersioned;
 use midnight_zkir::IrSource;
-use onchain_vm::ops::Op;
+use onchain_vm::cost_model::INITIAL_COST_MODEL;
+use onchain_vm::ops::{Key, Op};
 use onchain_vm::result_mode::ResultModeVerify;
+use onchain_vm::vm::run_program;
+use onchain_vm::vm_value::{ValueStrength, VmValue};
 use rand::rngs::OsRng;
+use runtime_state::state::StateValue;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
+use storage::arena::Sp;
 use storage::db::InMemoryDB;
+use storage::storage::{Array, HashMap};
 use transient_crypto::curve::Fr;
-use transient_crypto::proofs::{
-    KeyLocation, PARAMS_VERIFIER, ProofPreimage, ProvingKeyMaterial, Resolver, VerifierKey,
-    WrappedIr,
-};
+use transient_crypto::proofs::{PARAMS_VERIFIER, ProofPreimage, VerifierKey, WrappedIr, Zkir};
 use transient_crypto::repr::FieldRepr;
 
 use crate::AppError;
 use crate::map_registry::MapEnrollment;
 use crate::map_registry::lookup_enrollment;
+use crate::map_request::InitialStateEntry;
 use crate::map_request::MAP_CHECK_BODY_MAX_BYTES;
 use crate::map_request::MAP_CIRCUIT_INSERT_AND_READ;
 use crate::map_request::MAP_CIRCUIT_READ;
+use crate::map_request::MAP_ELEMENT_MAX_WIDTH;
 use crate::map_request::MAP_KEY_WIDTH_BYTES;
+use crate::map_request::MAP_VALUE_WIDTH_BYTES;
 use crate::map_request::ValidatedMapRequest;
 use crate::map_request::read_validated_map_request;
 
@@ -353,6 +365,372 @@ fn check_circuit_shape_binding(
     Ok(())
 }
 
+/// Typed C1 map program and public ledger state against the pinned upstream
+/// VM. This is the exact upstream op type the independent oracle harness
+/// executes; the adapter builds both the code-owned expected rows and the
+/// request-described program with the same constructors.
+type MapOperation = Op<ResultModeVerify, InMemoryDB>;
+type MapLedger = StateValue<InMemoryDB>;
+
+/// Build one aligned transcript element from raw bytes and width, exactly as
+/// the upstream field encoder packs a single atom.
+fn aligned_element(bytes: Vec<u8>, width: u32) -> Result<AlignedValue, AppError> {
+    let mismatch = || {
+        map_error(
+            "map-program-mismatch",
+            "a transcript path/payload/result element does not encode",
+        )
+    };
+    if u64::from(width) > MAP_ELEMENT_MAX_WIDTH || bytes.len() as u64 > u64::from(width) {
+        return Err(mismatch());
+    }
+    if width == 0 {
+        return Err(mismatch());
+    }
+    let value = FabricValue(vec![ValueAtom(bytes).normalize()]);
+    let alignment = Alignment(vec![AlignmentSegment::Atom(AlignmentAtom::Bytes {
+        length: width,
+    })]);
+    AlignedValue::new(value, alignment).ok_or_else(mismatch)
+}
+
+/// Decode one request `{bytes, width}` element into its aligned upstream value.
+fn request_element(element: &Value) -> Result<AlignedValue, AppError> {
+    let mismatch = || {
+        map_error(
+            "map-program-mismatch",
+            "a transcript path/payload/result element is not exact",
+        )
+    };
+    let bytes_hex = element
+        .get("bytes")
+        .and_then(Value::as_str)
+        .ok_or_else(mismatch)?;
+    let width = element
+        .get("width")
+        .and_then(Value::as_u64)
+        .ok_or_else(mismatch)?;
+    if width > MAP_ELEMENT_MAX_WIDTH {
+        return Err(mismatch());
+    }
+    let bytes = hex::decode(bytes_hex.trim()).map_err(|_| mismatch())?;
+    aligned_element(bytes, width as u32)
+}
+
+fn u64_element(value: u64) -> Result<AlignedValue, AppError> {
+    aligned_element(
+        value.to_le_bytes().to_vec(),
+        MAP_VALUE_WIDTH_BYTES as u32,
+    )
+}
+
+fn key_element(key: &[u8; MAP_KEY_WIDTH_BYTES]) -> Result<AlignedValue, AppError> {
+    aligned_element(key.to_vec(), MAP_KEY_WIDTH_BYTES as u32)
+}
+
+/// The C1 cell limb: empty bytes at width 1 addresses array index 0 of the
+/// one-field contract state (same construction as the oracle harness).
+fn cell_limb_element() -> Result<AlignedValue, AppError> {
+    aligned_element(Vec::new(), 1)
+}
+
+fn cell_state(value: AlignedValue) -> MapLedger {
+    MapLedger::Cell(Sp::new(value))
+}
+
+fn index_operation(cached: bool, push_path: bool, path: Vec<AlignedValue>) -> MapOperation {
+    let mut array: Array<Key, InMemoryDB> = Array::new();
+    for element in path {
+        array = array.push(Key::Value(element));
+    }
+    MapOperation::Idx {
+        cached,
+        push_path,
+        path: array,
+    }
+}
+
+/// The code-owned exact C1 present-read row: `Dup 0`, cell-limb `Idx`, key
+/// `Idx`, claim `Popeq` — the same constructors the independent oracle
+/// harness executes. Both `read4` and `insert5-read4` circuits end here.
+fn expected_read_program(
+    key: &[u8; MAP_KEY_WIDTH_BYTES],
+    claim: u64,
+) -> Result<Vec<MapOperation>, AppError> {
+    Ok(vec![
+        MapOperation::Dup { n: 0 },
+        index_operation(false, false, vec![cell_limb_element()?]),
+        index_operation(false, false, vec![key_element(key)?]),
+        MapOperation::Popeq {
+            cached: false,
+            result: u64_element(claim)?,
+        },
+    ])
+}
+
+/// The code-owned exact C1 insert row: path-pushing `Idx`, key `Push`, value
+/// `Push` into storage, uncached then cached `Ins` — same constructors.
+fn expected_insert_program(
+    key: &[u8; MAP_KEY_WIDTH_BYTES],
+    value: u64,
+) -> Result<Vec<MapOperation>, AppError> {
+    Ok(vec![
+        index_operation(false, true, vec![cell_limb_element()?]),
+        MapOperation::Push {
+            storage: false,
+            value: cell_state(key_element(key)?),
+        },
+        MapOperation::Push {
+            storage: true,
+            value: cell_state(u64_element(value)?),
+        },
+        MapOperation::Ins {
+            cached: false,
+            n: 1,
+        },
+        MapOperation::Ins {
+            cached: true,
+            n: 1,
+        },
+    ])
+}
+
+/// Build the typed upstream program the REQUEST describes. Every op name,
+/// flag, arity, path, payload and expected result binds here; the field
+/// comparison below refuses anything that is not the exact code-owned row.
+fn request_program_from_ops(ops: &[Value]) -> Result<Vec<MapOperation>, AppError> {
+    let mismatch = || {
+        map_error(
+            "map-program-mismatch",
+            "a transcript operation is not the exact enrolled C1 operation",
+        )
+    };
+    ops.iter()
+        .map(|op| {
+            let bool_flag =
+                |key: &str| op.get(key).and_then(Value::as_bool).ok_or_else(mismatch);
+            let arity = |key: &str| {
+                op.get(key)
+                    .and_then(Value::as_u64)
+                    .ok_or_else(mismatch)
+                    .and_then(|n| u8::try_from(n).map_err(|_| mismatch()))
+            };
+            match op.get("op").and_then(Value::as_str).ok_or_else(mismatch)? {
+                "dup" => Ok(MapOperation::Dup { n: arity("n")? }),
+                "idx" => {
+                    let path = op
+                        .get("path")
+                        .and_then(Value::as_array)
+                        .ok_or_else(mismatch)?;
+                    if path.is_empty() {
+                        return Err(mismatch());
+                    }
+                    let mut limbs = Vec::with_capacity(path.len());
+                    for element in path {
+                        limbs.push(request_element(element)?);
+                    }
+                    Ok(index_operation(
+                        bool_flag("cached")?,
+                        bool_flag("pushPath")?,
+                        limbs,
+                    ))
+                }
+                "push" => Ok(MapOperation::Push {
+                    storage: bool_flag("storage")?,
+                    value: cell_state(request_element(op.get("value").ok_or_else(mismatch)?)?),
+                }),
+                "popeq" => Ok(MapOperation::Popeq {
+                    cached: bool_flag("cached")?,
+                    result: request_element(op.get("result").ok_or_else(mismatch)?)?,
+                }),
+                "ins" => Ok(MapOperation::Ins {
+                    cached: bool_flag("cached")?,
+                    n: arity("n")?,
+                }),
+                "member" => Ok(MapOperation::Member),
+                "size" => Ok(MapOperation::Size),
+                "eq" => Ok(MapOperation::Eq),
+                _ => Err(mismatch()),
+            }
+        })
+        .collect()
+}
+
+/// Exact row comparison through the pinned upstream VM encoding: both programs
+/// must produce identical `field_vec` sequences. Reordered limbs, duplicated
+/// key limbs, wrong-cell paths, altered push payloads/flags and rewritten
+/// popeq results all change the encoding and refuse here — membership of
+/// isolated values in preimage vectors is never sufficient on its own.
+fn check_program_matches_expected(
+    request: &[MapOperation],
+    expected: &[MapOperation],
+) -> Result<(), AppError> {
+    let encode = |program: &[MapOperation]| {
+        program
+            .iter()
+            .flat_map(|op| op.field_vec())
+            .collect::<Vec<Fr>>()
+    };
+    if encode(request) != encode(expected) {
+        return Err(map_error(
+            "map-program-mismatch",
+            "the transcript program is not the exact enrolled C1 row",
+        ));
+    }
+    Ok(())
+}
+
+/// Bind the request's complete ordered ledger layout to the code-owned
+/// enrollment order: same length, same cells, same compact names, same
+/// descriptors. Caller proof-index trust flags never substitute for this
+/// code-owned comparison.
+fn check_ledger_layout_binding(
+    request: &ValidatedMapRequest,
+    enrollment: &MapEnrollment,
+) -> Result<(), AppError> {
+    let mismatch = || {
+        map_error(
+            "map-ledger-layout-mismatch",
+            "the request ledger layout is not the enrolled map layout",
+        )
+    };
+    if request.ledger_layout.len() != enrollment.ledger_cells.len() {
+        return Err(mismatch());
+    }
+    for (row, enrolled) in request
+        .ledger_layout
+        .iter()
+        .zip(enrollment.ledger_cells.iter())
+    {
+        if row.cell != enrolled.cell
+            || row.compact_name != enrolled.compact_name
+            || row.descriptor != enrolled.descriptor
+        {
+            return Err(mismatch());
+        }
+    }
+    Ok(())
+}
+
+/// The empty C1 contract state: a one-field array holding an empty map, the
+/// same state model the independent oracle harness executes.
+fn empty_ledger() -> MapLedger {
+    let map: HashMap<AlignedValue, MapLedger, InMemoryDB> = HashMap::new();
+    let array: Array<MapLedger, InMemoryDB> = Array::new().push(MapLedger::Map(map));
+    MapLedger::Array(array)
+}
+
+/// Thread the bounded public entries through the exact upstream insert program
+/// to rebuild the verify-mode replay state. Every entry executes; the VM
+/// decides the outcome.
+fn build_initial_ledger(entries: &[InitialStateEntry]) -> Result<MapLedger, AppError> {
+    let failed = || {
+        map_error(
+            "map-replay-failed",
+            "the public initial ledger state does not replay",
+        )
+    };
+    let mut state = empty_ledger();
+    for entry in entries {
+        let program = expected_insert_program(&entry.key, entry.value)?;
+        let initial = vec![VmValue::new(ValueStrength::Strong, state)];
+        match run_program(&initial, &program, None, &INITIAL_COST_MODEL) {
+            Ok(results) => {
+                state = results
+                    .stack
+                    .last()
+                    .map(|cell| cell.value.clone())
+                    .ok_or_else(failed)?;
+            }
+            Err(_) => return Err(failed()),
+        }
+    }
+    Ok(state)
+}
+
+/// Execute one public program in verify mode with the pinned cost model: an
+/// unbounded measurement run must accept, and the exact measured bound must
+/// accept identically (the oracle harness gas convention). The upstream VM
+/// alone decides; any refusal fails closed.
+fn exec_verify_replay(
+    state: &MapLedger,
+    program: &[MapOperation],
+) -> Result<RunningCost, AppError> {
+    let failed = || {
+        map_error(
+            "map-replay-failed",
+            "the verify-mode replay of the public transcript refused",
+        )
+    };
+    let initial = vec![VmValue::new(ValueStrength::Strong, state.clone())];
+    let measured = match run_program(&initial, program, None, &INITIAL_COST_MODEL) {
+        Ok(results) => results.gas_cost,
+        Err(_) => return Err(failed()),
+    };
+    let bounded = vec![VmValue::new(ValueStrength::Strong, state.clone())];
+    match run_program(&bounded, program, Some(measured), &INITIAL_COST_MODEL) {
+        Ok(_) => Ok(measured),
+        Err(_) => Err(map_error(
+            "map-replay-failed",
+            "the bounded verify-mode replay gas re-run refused",
+        )),
+    }
+}
+
+/// Full public replay for the requested circuit: compare the request program
+/// against the exact code-owned rows, then execute it in verify mode against
+/// the request-carried public initial state. Inserts thread state into the
+/// read; the read must accept with the claimed value. Returns the measured
+/// gas bound for the run summary.
+fn replay_verified_request(request: &ValidatedMapRequest) -> Result<RunningCost, AppError> {
+    let unsupported = || {
+        map_error(
+            "map-request-boundary-unsupported",
+            "the requested map circuit has no enrolled replay row",
+        )
+    };
+    let state = build_initial_ledger(&request.initial_state)?;
+    if request.circuit == MAP_CIRCUIT_READ {
+        let expected = expected_read_program(&request.account_key, request.claimed_value)?;
+        let actual = request_program_from_ops(&request.transcript_ops)?;
+        check_program_matches_expected(&actual, &expected)?;
+        exec_verify_replay(&state, &actual)
+    } else if request.circuit == MAP_CIRCUIT_INSERT_AND_READ {
+        let written = request.new_balance.ok_or_else(unsupported)?;
+        if request.transcript_ops.len() != 9 {
+            return Err(unsupported());
+        }
+        let expected_insert = expected_insert_program(&request.account_key, written)?;
+        let expected_read = expected_read_program(&request.account_key, request.claimed_value)?;
+        let actual_insert = request_program_from_ops(&request.transcript_ops[..5])?;
+        let actual_read = request_program_from_ops(&request.transcript_ops[5..])?;
+        check_program_matches_expected(&actual_insert, &expected_insert)?;
+        check_program_matches_expected(&actual_read, &expected_read)?;
+        let inserted = vec![VmValue::new(ValueStrength::Strong, state)];
+        let next = match run_program(&inserted, &actual_insert, None, &INITIAL_COST_MODEL) {
+            Ok(results) => results
+                .stack
+                .last()
+                .map(|cell| cell.value.clone())
+                .ok_or_else(|| {
+                    map_error(
+                        "map-replay-failed",
+                        "the insert replay left no threaded state",
+                    )
+                })?,
+            Err(_) => {
+                return Err(map_error(
+                    "map-replay-failed",
+                    "the insert replay refused",
+                ));
+            }
+        };
+        exec_verify_replay(&next, &actual_read)
+    } else {
+        Err(unsupported())
+    }
+}
+
 /// Byte-bounded read of the uncommitted private SDK `/check` body (raw tagged
 /// binary). The bytes carry actual binding/randomness/communications/public and
 /// private transcripts; this function never fabricates them.
@@ -491,25 +869,6 @@ fn check_claim_binding(
     Ok(())
 }
 
-/// Derive the client-verification statement from the ACTUAL upstream preimage,
-/// not from v1's 4-field commit assumption: the binding input, then the
-/// communications commitment when the SDK opened one, then the circuit's own
-/// public transcript inputs and outputs in order.
-fn statement_from_ppi(ppi: &ProofPreimage) -> Vec<Fr> {
-    let mut statement = Vec::with_capacity(
-        1 + ppi.communications_commitment.map_or(0, |_| 1)
-            + ppi.public_transcript_inputs.len()
-            + ppi.public_transcript_outputs.len(),
-    );
-    statement.push(ppi.binding_input);
-    if let Some((commitment, _randomness)) = ppi.communications_commitment {
-        statement.push(commitment);
-    }
-    statement.extend_from_slice(&ppi.public_transcript_inputs);
-    statement.extend_from_slice(&ppi.public_transcript_outputs);
-    statement
-}
-
 fn statement_digest_hex(statement: &[Fr]) -> String {
     let mut bytes = Vec::with_capacity(statement.len() * 32);
     for field in statement {
@@ -526,21 +885,6 @@ fn verify_artifact_digest(bytes: &[u8], expected_sha256: &str, what: &'static st
         ));
     }
     Ok(())
-}
-
-struct MapFileResolver {
-    key_location: &'static str,
-    material: ProvingKeyMaterial,
-}
-
-impl Resolver for MapFileResolver {
-    async fn resolve_key(&self, key: KeyLocation) -> std::io::Result<Option<ProvingKeyMaterial>> {
-        if key.0.as_ref() == self.key_location {
-            Ok(Some(self.material.clone()))
-        } else {
-            Ok(None)
-        }
-    }
 }
 
 struct VerifiedMapArtifacts {
@@ -800,8 +1144,9 @@ fn check_map_return_boundary(index: &Value, enrollment: &MapEnrollment) -> Resul
 /// Explicit map dispatcher + enrollment plumbing. Fails closed until C1
 /// artifacts are enrolled; never emits a proof claim on a refused path. Past
 /// enrollment every stage is a genuine upstream call: enrolled digest checks,
-/// tagged decode, `check`, `prove` (self-verifying) and explicit client-side
-/// `verify` against the statement derived from the actual preimage.
+/// tagged decode, `check`, exact-row comparison plus verify-mode replay,
+/// `Zkir::prove` (self-verifying, returning the authoritative pis) and
+/// explicit client-side `verify` of those pis.
 pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), AppError> {
     let request: ValidatedMapRequest = read_validated_map_request(&args.request)?;
     validate_map_output_destinations(&args.proof_output, &args.verification_output)?;
@@ -849,7 +1194,7 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
             "the preimage key location is not the enrolled map location",
         ));
     }
-    let ir = IrSource::load_from_tagged(Cursor::new(&artifacts.bzkir)).map_err(|_| {
+    let ir = IrSource::load_from_tagged(Cursor::new(&artifacts.bzkir[..])).map_err(|_| {
         map_error(
             "map-ir-parse-failed",
             "the enrolled Midnight ZKIR artifact is invalid",
@@ -862,6 +1207,8 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
         )
     })?)?;
     check_claim_binding(&request, &ppi)?;
+    check_ledger_layout_binding(&request, enrollment)?;
+    let replay_gas = replay_verified_request(&request)?;
 
     let mut params =
         MidnightDataProvider::new(FetchMode::Synchronous, OutputMode::Log, Vec::new()).map_err(
@@ -873,16 +1220,26 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
             },
         )?;
     params.dir = params_dir;
-    let resolver = MapFileResolver {
-        key_location: enrollment.key_location,
-        material: ProvingKeyMaterial {
-            prover_key: artifacts.prover_key,
-            verifier_key: artifacts.verifier_key,
-            ir_source: artifacts.bzkir,
-        },
-    };
-    let (proof, prove_skips) = ppi
-        .prove::<IrSource>(OsRng, &params, &resolver)
+    // Prove through the circuit IR itself so the returned statement is the
+    // AUTHORITATIVE upstream pis vector (binding input, IR-enabled
+    // communications commitment, then DeclarePubInput-selected inputs, per
+    // `zkir/src/ir_vm.rs` preprocess). `ProofPreimage::prove` resolves keys
+    // through a caller resolver but discards those pis; a reconstructed
+    // binding+communications+transcripts statement is NOT the statement and
+    // must never verify here. The SDK opening in the preimage is preserved
+    // as-is. Every byte below borrows the verified artifacts; nothing moves,
+    // so the enrolled key identity cannot split between proving and verifying.
+    let prover_key =
+        IrSource::load_prover_key_from_tagged(Cursor::new(&artifacts.prover_key[..])).map_err(
+            |_| {
+                map_error(
+                    "map-prover-key-parse-failed",
+                    "the enrolled prover key does not deserialize",
+                )
+            },
+        )?;
+    let (proof, pis, prove_skips) = ir
+        .prove(OsRng, &params, prover_key, &ppi)
         .await
         .map_err(|_| {
             map_error(
@@ -892,11 +1249,11 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
         })?;
     require_no_skips(&prove_skips)?;
 
-    // Explicit client-side verification against the statement derived from the
-    // ACTUAL preimage (binding, communications commitment when opened, then the
-    // circuit's public inputs and outputs). Parameters are the static verifier
-    // set (good to k=14).
-    let statement = statement_from_ppi(&ppi);
+    // Explicit client-side verification of the AUTHORITATIVE pis returned by
+    // `Zkir::prove` (which already self-verified them against matching-k
+    // params internally, per `transient-crypto/src/proofs.rs`) with the
+    // enrolled verifier key and the static verifier set (good to k=14).
+    // No reconstructed statement ever verifies here.
     let verifier_key =
         serialize::tagged_deserialize::<VerifierKey>(&mut &artifacts.verifier_key[..]).map_err(
             |_| {
@@ -908,10 +1265,10 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
         )?;
     // The enrolled text ZKIR is digest-verified above and its digest is
     // reported in the run summary; deeper circuit-shape analysis plugs in here
-    // once the first genuine C1 bundle lands (the upstream `check` below
+    // once the first genuine C1 bundle lands (the upstream `check` above
     // already constrains the preimage against the enrolled binary IR).
     verifier_key
-        .verify(&PARAMS_VERIFIER, &proof, statement.iter().copied())
+        .verify(&PARAMS_VERIFIER, &proof, pis.iter().copied())
         .map_err(|_| {
             map_error(
                 "map-verification-failed",
@@ -978,7 +1335,8 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
         "circuit": request.circuit,
         "profile": request.profile,
         "proofDigestSha256": proof_digest,
-        "statementDigestSha256": statement_digest_hex(&statement),
+        "statementDigestSha256": statement_digest_hex(&pis),
+        "replayGasCost": serde_json::to_value(&replay_gas).unwrap_or(Value::Null),
         "piSkips": prove_skips,
         "bindingSource": "sdk-check-body",
         "communicationsPreserved": ppi.communications_commitment.is_some(),
@@ -996,29 +1354,48 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map_request::InitialStateEntry;
     use serde_json::json;
     use std::sync::Arc;
+    use transient_crypto::proofs::KeyLocation;
+
+    const AB_KEY_HEX: &str =
+        "abababababababababababababababababababababababababababababababab";
+    const TEN_LE_HEX: &str = "0a00000000000000";
+    const ELEVEN_LE_HEX: &str = "0b00000000000000";
+
+    fn cell_path() -> Value {
+        json!([{ "bytes": "", "width": 1 }])
+    }
+
+    fn key_path() -> Value {
+        json!([{ "bytes": AB_KEY_HEX, "width": 32 }])
+    }
 
     fn present_read_ops() -> Vec<Value> {
         vec![
             json!({ "op": "dup", "n": 0 }),
-            json!({ "op": "idx", "cached": false }),
-            json!({ "op": "idx", "cached": false }),
-            json!({ "op": "popeq", "cached": false }),
+            json!({ "op": "idx", "cached": false, "pushPath": false, "path": cell_path() }),
+            json!({ "op": "idx", "cached": false, "pushPath": false, "path": key_path() }),
+            json!({ "op": "popeq", "cached": false,
+                    "result": { "bytes": TEN_LE_HEX, "width": 8 } }),
         ]
     }
 
     fn insert_and_read_ops() -> Vec<Value> {
         vec![
-            json!({ "op": "idx", "cached": false, "pushPath": true }),
-            json!({ "op": "push" }),
-            json!({ "op": "push", "storage": true }),
+            json!({ "op": "idx", "cached": false, "pushPath": true, "path": cell_path() }),
+            json!({ "op": "push", "storage": false,
+                    "value": { "bytes": AB_KEY_HEX, "width": 32 } }),
+            json!({ "op": "push", "storage": true,
+                    "value": { "bytes": TEN_LE_HEX, "width": 8 } }),
             json!({ "op": "ins", "cached": false, "n": 1 }),
             json!({ "op": "ins", "cached": true, "n": 1 }),
             json!({ "op": "dup", "n": 0 }),
-            json!({ "op": "idx", "cached": false }),
-            json!({ "op": "idx", "cached": false }),
-            json!({ "op": "popeq", "cached": false }),
+            json!({ "op": "idx", "cached": false, "pushPath": false, "path": cell_path() }),
+            json!({ "op": "idx", "cached": false, "pushPath": false, "path": key_path() }),
+            json!({ "op": "popeq", "cached": false,
+                    "result": { "bytes": TEN_LE_HEX, "width": 8 } }),
         ]
     }
 
@@ -1053,10 +1430,46 @@ mod tests {
                 compact_name: "balances".to_string(),
                 descriptor: "d2".to_string(),
             }],
+            initial_state: vec![InitialStateEntry {
+                key: [0xabu8; MAP_KEY_WIDTH_BYTES],
+                value: 10,
+            }],
             account_key: [0xabu8; MAP_KEY_WIDTH_BYTES],
             new_balance: None,
             claimed_value: 10,
             check_body_path: PathBuf::from("check-body.bin"),
+        }
+    }
+
+    fn synthetic_enrollment() -> MapEnrollment {
+        // Test-only enrollment row: clearly synthetic digests, never enrolled
+        // in the code-owned registry (which stays empty).
+        const DIGEST: &str =
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        const CELLS: &[crate::map_registry::LedgerCellRow] =
+            &[crate::map_registry::LedgerCellRow {
+                cell: 0,
+                compact_name: "balances",
+                descriptor: "d2",
+            }];
+        MapEnrollment {
+            profile: crate::map_request::MAP_PROFILE_C1,
+            contract: "MAP-READ-JS-TEST",
+            circuit: MAP_CIRCUIT_READ,
+            key_location: "test-only-location",
+            ledger_cells: CELLS,
+            source_sha256: DIGEST,
+            abi_sha256: DIGEST,
+            exec_sha256: DIGEST,
+            ledger_layout_sha256: DIGEST,
+            bzkir_sha256: DIGEST,
+            prover_key_sha256: DIGEST,
+            verifier_key_sha256: DIGEST,
+            zkir_text_sha256: DIGEST,
+            enrolled_ops: "read4",
+            return_type: "Uint<64>",
+            key_width_bytes: MAP_KEY_WIDTH_BYTES,
+            value_width_bytes: MAP_VALUE_WIDTH_BYTES,
         }
     }
 
@@ -1180,25 +1593,189 @@ mod tests {
     }
 
     #[test]
-    fn statement_derives_from_actual_ppi_not_commit_shape() {
-        let ppi = synthetic_ppi();
-        let statement = statement_from_ppi(&ppi);
-        // binding + communications commitment + 3 public inputs + 1 output.
-        assert_eq!(statement.len(), 6);
-        assert_eq!(statement[0], ppi.binding_input);
-        assert_eq!(statement[1], ppi.communications_commitment.unwrap().0);
-        assert_eq!(&statement[2..5], &ppi.public_transcript_inputs[..]);
-        assert_eq!(&statement[5..], &ppi.public_transcript_outputs[..]);
+    fn skipped_public_inputs_refuse_before_any_statement() {
+        require_no_skips(&[None, None]).expect("clean skips accept");
+        let error = require_no_skips(&[None, Some(0)])
+            .expect_err("skipped inputs must refuse: no verifiable statement exists");
+        assert_eq!(error.code, "map-pi-skips-present");
     }
 
     #[test]
-    fn statement_omits_absent_communications_commitment() {
-        let mut ppi = synthetic_ppi();
-        ppi.communications_commitment = None;
-        let statement = statement_from_ppi(&ppi);
-        assert_eq!(statement.len(), 5);
-        assert_eq!(statement[0], ppi.binding_input);
-        assert_eq!(&statement[1..4], &ppi.public_transcript_inputs[..]);
+    fn honest_request_program_matches_exact_c1_rows() {
+        let key = [0xabu8; MAP_KEY_WIDTH_BYTES];
+        let read = request_program_from_ops(&present_read_ops())
+            .expect("honest read ops build a typed program");
+        check_program_matches_expected(&read, &expected_read_program(&key, 10).expect("row builds"))
+            .expect("honest read matches the exact row");
+        let all = request_program_from_ops(&insert_and_read_ops())
+            .expect("honest insert+read ops build");
+        check_program_matches_expected(
+            &all[..5],
+            &expected_insert_program(&key, 10).expect("insert row builds"),
+        )
+        .expect("honest insert matches the exact row");
+        check_program_matches_expected(
+            &all[5..],
+            &expected_read_program(&key, 10).expect("read row builds"),
+        )
+        .expect("honest trailing read matches the exact row");
+    }
+
+    #[test]
+    fn swapped_key_limbs_refuse_as_program_mismatch() {
+        let mut ops = present_read_ops();
+        ops.swap(1, 2);
+        let expected =
+            expected_read_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 10).expect("row builds");
+        let error = check_program_matches_expected(
+            &request_program_from_ops(&ops).expect("swapped limbs still build"),
+            &expected,
+        )
+        .expect_err("reordered limbs must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn missing_key_limb_refuses_as_program_mismatch() {
+        // The key limb is replaced by a second cell limb: the requested key no
+        // longer appears in the program at all.
+        let mut ops = present_read_ops();
+        ops[2] = ops[1].clone();
+        let expected =
+            expected_read_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 10).expect("row builds");
+        let error = check_program_matches_expected(
+            &request_program_from_ops(&ops).expect("key-less limbs still build"),
+            &expected,
+        )
+        .expect_err("missing key limb must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn wrong_cell_same_key_value_refuses_as_program_mismatch() {
+        // Same key and claimed value, but the cell limb is replaced by the key
+        // limb: the N1 two-map regression at the typed-program level.
+        let mut ops = present_read_ops();
+        ops[1] = ops[2].clone();
+        let expected =
+            expected_read_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 10).expect("row builds");
+        let error = check_program_matches_expected(
+            &request_program_from_ops(&ops).expect("wrong-cell ops still build"),
+            &expected,
+        )
+        .expect_err("wrong cell must refuse despite unchanged key/value");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn altered_push_payload_refuses_as_program_mismatch() {
+        let mut ops = insert_and_read_ops();
+        ops[2] = json!({ "op": "push", "storage": true,
+                         "value": { "bytes": ELEVEN_LE_HEX, "width": 8 } });
+        let expected =
+            expected_insert_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 10).expect("row builds");
+        let error = check_program_matches_expected(
+            &request_program_from_ops(&ops[..5]).expect("altered payload still builds"),
+            &expected,
+        )
+        .expect_err("altered push payload must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn altered_push_flags_refuse_at_shape() {
+        // Flipping the key-push storage flag breaks the C1 insert shape before
+        // any typed comparison runs.
+        let mut ops = insert_and_read_ops();
+        ops[1] = json!({ "op": "push", "storage": true,
+                         "value": { "bytes": AB_KEY_HEX, "width": 32 } });
+        assert_eq!(
+            check_c1_public_shape(&ops)
+                .expect_err("flipped storage flag must refuse")
+                .code,
+            "map-transcript-shape-unsupported"
+        );
+    }
+
+    #[test]
+    fn rewritten_popeq_result_refuses_as_program_mismatch() {
+        let mut ops = present_read_ops();
+        ops[3] = json!({ "op": "popeq", "cached": false,
+                         "result": { "bytes": ELEVEN_LE_HEX, "width": 8 } });
+        let expected =
+            expected_read_program(&[0xabu8; MAP_KEY_WIDTH_BYTES], 10).expect("row builds");
+        let error = check_program_matches_expected(
+            &request_program_from_ops(&ops).expect("rewritten result still builds"),
+            &expected,
+        )
+        .expect_err("rewritten popeq result must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
+    }
+
+    #[test]
+    fn ledger_layout_binding_requires_exact_enrollment_order() {
+        let enrollment = synthetic_enrollment();
+        check_ledger_layout_binding(&synthetic_request(), &enrollment)
+            .expect("exact layout binds");
+        let mut renamed = synthetic_request();
+        renamed.ledger_layout[0].descriptor = "d9".to_string();
+        assert_eq!(
+            check_ledger_layout_binding(&renamed, &enrollment)
+                .expect_err("renamed descriptor must refuse")
+                .code,
+            "map-ledger-layout-mismatch"
+        );
+        let mut truncated = synthetic_request();
+        truncated.ledger_layout.clear();
+        assert_eq!(
+            check_ledger_layout_binding(&truncated, &enrollment)
+                .expect_err("truncated layout must refuse")
+                .code,
+            "map-ledger-layout-mismatch"
+        );
+    }
+
+    #[test]
+    fn replay_accepts_present_read_against_public_state() {
+        // Genuine verify-mode VM execution of the request program against the
+        // request-carried public state: the honest read accepts.
+        replay_verified_request(&synthetic_request()).expect("honest present read replays");
+    }
+
+    #[test]
+    fn replay_accepts_insert_and_read_with_threaded_state() {
+        // The insert threads state into the read through the real VM: an empty
+        // initial state plus the exact 9-op row accepts with the claim.
+        let mut request = synthetic_request();
+        request.circuit = MAP_CIRCUIT_INSERT_AND_READ.to_string();
+        request.transcript_ops = insert_and_read_ops();
+        request.initial_state.clear();
+        request.new_balance = Some(10);
+        replay_verified_request(&request).expect("honest insert+read replays");
+    }
+
+    #[test]
+    fn replay_refuses_absent_key_read() {
+        // Honest program, empty public state: the VM finds no entry and the
+        // replay fails closed without any proof claim.
+        let mut request = synthetic_request();
+        request.initial_state.clear();
+        let error = replay_verified_request(&request)
+            .expect_err("absent-key read must refuse");
+        assert_eq!(error.code, "map-replay-failed");
+    }
+
+    #[test]
+    fn replay_refuses_wrong_claim_before_execution() {
+        // The popeq result no longer equals the code-owned row for the claimed
+        // value: the comparison refuses before the VM ever runs.
+        let mut request = synthetic_request();
+        request.transcript_ops = present_read_ops();
+        request.transcript_ops[3] = json!({ "op": "popeq", "cached": false,
+            "result": { "bytes": ELEVEN_LE_HEX, "width": 8 } });
+        let error = replay_verified_request(&request)
+            .expect_err("wrong-claim program must refuse");
+        assert_eq!(error.code, "map-program-mismatch");
     }
 
     #[test]
