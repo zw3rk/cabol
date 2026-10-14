@@ -540,9 +540,9 @@ No funding/registration transaction was needed. Private profiles, wallet
 material and raw SDK output remain outside Git. The owned local services have
 bounded lifetimes; private chain data and transaction journals survive cleanup.
 
-R5 remains pending a usable public Preprod connection. No replacement
-Blockfrost token file was found or supplied, and no self-hosted Preprod stack
-is synced. Our Docker indexer follows local devnet only. The user proposed
+R5 now uses the user's chosen self-hosted public Preprod stack. No Blockfrost
+token is required by its three core indexer services; the SPO component is
+omitted. The earlier local Docker indexer followed devnet only. The user proposed
 NightForge; actual bounded, read-only HTTP queries of its Preprod API returned
 block 951464 dated May 26, 2026, and `/api/network` still names the retired
 `wss://rpc.preprod.midnight.network` endpoint and ledger 7. Its published API
@@ -556,6 +556,57 @@ a working Preprod provider: Blockfrost credentials, an independently synced
 node/indexer, or another compatible RPC/GraphQL pair. Do not silently switch
 to Preview or reuse local balances as Preprod funds. Current Preprod balances
 and a new map deployment remain unverified.
+
+The persistent stack is implemented on `midnight/preprod-selfhost-20261014`,
+outside master. Actual Luna authored the mainchain preparation and Make/usage
+commands in an isolated worktree; actual Astra's scoped
+[source acceptance](critical-review/midnight-native-integration-2026-10-14/preprod-selfhost-source-astra-review.txt)
+is preserved verbatim. The
+[startup receipt](critical-review/midnight-native-integration-2026-10-14/preprod-selfhost-startup.json)
+binds the manager source, image pins and actual service observations. It is
+startup evidence, not current-chain or deployment qualification.
+
+All eight services run: Cardano node 11.1.3, db-sync 13.7.2.1, PostgreSQL 17,
+Midnight node 1.0.400, NATS 2.12.3 and the three indexer 4.3.800-rc.1 services.
+The indexer is the security release candidate on the v8 maintenance line;
+db-sync uses amd64 emulation on this arm64 host. The official node image's
+Preprod specification is retained, and archive state/block pruning is disabled
+from first startup. Image digests and official Cardano JSON provenance are
+recorded in the private preparation and public startup receipt. No mainchain
+follower validation is mocked or disabled.
+
+The first PostgreSQL init failed on ownership of the macOS bind root, then
+restart skipped application database creation. The partial cluster was fully
+backed up while stopped, repaired in place, and moved intact into its persistent
+`pgdata` subdirectory. Correct-password TCP SQL passes; wrong-password TCP SQL
+rejects with exit 2. Both application databases survive restart. Fresh init now
+requires SCRAM on TCP, and health executes a real authenticated database query.
+NATS's shell-less image uses its actual server binary with a private auth file
+and explicit storage limits. RPC's forwarded host initially returned 403;
+Safe RPC with unrestricted CORS and loopback-only publication now passes HTTP
+and WebSocket genesis reads. The nine focused Python controls pass; repeated
+preparation validates Compose without rotating secrets or replacing edits.
+
+The captured sample has Cardano at 2.25% sync, db-sync block 68808 dated
+July 6, 2022, Midnight best 0, and indexer block 0 with matching expected
+Preprod genesis. GraphQL HTTP reads and WebSocket acknowledgement pass.
+Mainchain catch-up, a positive current Midnight tip, peers, and node/indexer
+height/hash parity remain required before `providerReady` can become true.
+Genesis parity alone fails that gate. Current-tip runtime compatibility with
+the installed v8 SDK/proof stack must then be exercised; the observed genesis
+runtime is not a current-chain acceptance result. No wallet is mounted in
+these services, and no wallet sync, funding transaction or submission has run.
+
+Private persistent state is `~/.local/share/cabol-midnight-preprod`, outside Git.
+Docker Desktop now reserves 16 GiB; its previous settings are backed up privately.
+Service ceilings total 14.5 GiB. These are resource bounds, not a measured
+performance claim. The stack has `restart: unless-stopped` and remains running
+at handoff; it is separate from the stopped temporary local qualification
+services. `make midnight-preprod-stop` retains data. Use
+`MIDNIGHT_PREPROD_WS_NODE=/absolute/node make midnight-preprod-status` for live
+readiness, then resume R5 with the recovered Preprod wallet in fresh private
+state after provider qualification. Do not treat local-devnet funding as
+Preprod funding or change networks to bypass catch-up.
 
 Final scoped [GPT-6 Astra source acceptance](critical-review/midnight-native-integration-2026-10-14/remaining-source-astra-review.txt)
 is preserved verbatim. It covers the consequential compiler/frontend/service

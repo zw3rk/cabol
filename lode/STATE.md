@@ -173,8 +173,13 @@ The installed CABOL C1 map completes a fresh local-devnet cycle with three
 confirmed transactions and actual indexer readback. Current installed
 Boolean checks and board/scalar offline/SDK/replay compatibility gates pass.
 Generic DATA, member source syntax and multiple-cell promotion remain future
-slices. A current public-Preprod map run still needs provider access and wallet
-readiness; the local Docker indexer has local-devnet data only.
+slices. The separate persistent self-hosted public-Preprod stack is running
+on `midnight/preprod-selfhost-20261014`: all eight services, authenticated
+PostgreSQL, matching node/indexer genesis, HTTP and WebSocket connectivity.
+Cardano/db-sync is still replaying history (captured 2.25% sync); Midnight best 0
+is not current-chain readiness. The public-Preprod map run still needs full
+provider catch-up, current-runtime acceptance and recovered-wallet readiness.
+The local qualification indexer remains a distinct local-devnet service.
 All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,
 commands, public evidence and remaining gates live in `lode/MIDNIGHT_NEXT.md`.

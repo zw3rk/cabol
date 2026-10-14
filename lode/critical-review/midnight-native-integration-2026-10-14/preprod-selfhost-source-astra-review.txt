@@ -1,0 +1,11 @@
+Reviewer: GPT-6 Astra (remaining_plan_astra)
+Scope: persistent self-hosted Preprod infrastructure source through 45757df20.
+The final scoped verdict below is preserved verbatim.
+
+Actual Astra scoped self-host review verdict: **SOURCE ACCEPT**.
+
+The final hash comparison correctly accepts bare or `0x`-prefixed 64-digit hexadecimal hashes, normalizes hexadecimal case, and rejects malformed or missing values. Height comparison excludes booleans. Genesis parity can be reported truthfully while `providerReady` separately requires a positive block height and every prior readiness condition.
+
+The accepted self-host scope includes private persistent storage, pinned service configuration, separate databases, mounted stable secrets, archive settings, derived configuration integrity checks, collision-preserving writes, bounded NATS storage, PostgreSQL SCRAM initialization, authenticated health checks, Compose escaping, loopback-published Safe RPC, and fail-closed readiness reporting.
+
+No remaining source blockers in this scope. Root reports working HTTP/WebSocket connectivity and matching genesis, but synchronization is incomplete. **Provider readiness, wallet readiness, and deployment remain unqualified.** Existing compiler and proof evidence is unchanged.

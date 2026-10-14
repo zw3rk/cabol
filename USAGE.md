@@ -1617,10 +1617,12 @@ chain specification is not cached. Startup reuses available pinned images by
 default; set `MIDNIGHT_PREPROD_PULL=1` on the `up` command to pull them. Set
 `MIDNIGHT_PREPROD_WS_NODE` to a Node.js 22+ binary to include the bounded
 GraphQL WebSocket acknowledgement check. The private API endpoints bind only
-to loopback: Midnight RPC at `http://127.0.0.1:29444`, GraphQL at
+to loopback: Midnight RPC at `http://127.0.0.1:29444` or
+`ws://127.0.0.1:29444`, GraphQL at
 `http://127.0.0.1:28088/api/v4/graphql`, and WebSocket at
 `ws://127.0.0.1:28088/api/v4/graphql/ws`. PostgreSQL has no host-published
-port.
+port. The follower exposes Safe RPC methods with unrestricted CORS so Docker's
+forwarded host works; loopback binding does not restrict browser origins.
 
 The stack restarts unless explicitly stopped. Cardano, PostgreSQL, db-sync,
 Midnight archive state, and NATS data persist under the private base directory;
