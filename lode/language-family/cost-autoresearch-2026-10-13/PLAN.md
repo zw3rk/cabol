@@ -411,6 +411,16 @@ after the evaluator defect was found, rulings 15 to 17 later the same day):
    The four example sources that still wrote the forced 8 drop it: AdaBasic
    FC05 claim and the recovery vault (`UP TO 8`), PasCard
    `canonical_threshold_v2` and `shared_signer_count` (`bounded 8`).
+24. **CardaLog entry clauses run in source order, made safe.** Found while
+   making CardaLog's validity closure fatal (lane 10k): entry clauses used
+   to run last clause first. They now run in source order (ordinary Prolog,
+   as CLG-08 words it); helper clauses keep their order. So that no valid
+   input turns from accept into reject because of the order, constructor
+   reads inside library predicates (for example `tx_redeemer_constr/1` on
+   an integer redeemer) fail instead of faulting. Cost moves between
+   clauses (review measurement: each clause miss about 19.6M CPU and 77k
+   memory; CU-214 RewardVote 42.1M to 22.5M CPU, CU-031 Withdraw 39.1M to
+   58.7M).
 
 Consequences:
 - "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
