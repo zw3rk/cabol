@@ -53,8 +53,9 @@ let signers program id =
   check (id ^ " last signer is necessary") false program
     (set (List.filteri (fun i _ -> i < List.length required - 1) required));
   check (id ^ " S8 needed last") true program (set (late 8));
-  check (id ^ " S9 needed last") false program (set (late 9));
-  check (id ^ " S9 early success") false program
+  (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
+  check (id ^ " S9 needed last") true program (set (late 9));
+  check (id ^ " S9 early success") true program
     (set (required @ List.init (9 - List.length required) (fun _ -> filler)))
 
 let check_outputs program =
@@ -67,8 +68,9 @@ let check_outputs program =
   let set data values = with_tx_field Layout.TxInfo.outputs (DataList values) data in
   let late n = List.init (n - List.length required) (fun _ -> filler) @ required in
   check "Claim O8 needed last" true program (set claim (late 8));
-  check "Claim O9 needed last" false program (set claim (late 9));
-  check "Claim O9 early success" false program
+  (* Limit removal, 2026-10-14: nine outputs are not a length reject. *)
+  check "Claim O9 needed last" true program (set claim (late 9));
+  check "Claim O9 early success" true program
     (set claim (required @ List.init (9 - List.length required) (fun _ -> filler)));
   check "Cancel nine outputs are not inspected" true program
     (set (input "fc05-cancel-accept") (List.init 9 (fun _ -> filler)))
@@ -82,8 +84,9 @@ let mint program =
     | _ -> assert_failure "canonical input" in
   let set_inputs values = with_tx_field Layout.TxInfo.inputs (DataList values) data in
   check "I64 authority last" true program (set_inputs (List.init 63 unrelated @ [needed]));
-  check "I65 authority last" false program (set_inputs (List.init 64 unrelated @ [needed]));
-  check "I65 early authority" false program (set_inputs (needed :: List.init 64 unrelated));
+  (* Limit removal, 2026-10-14: 65 inputs are not a length reject. *)
+  check "I65 authority last" true program (set_inputs (List.init 64 unrelated @ [needed]));
+  check "I65 early authority" true program (set_inputs (needed :: List.init 64 unrelated));
   let policy = match data with
     | Constr (_, [_; _; Constr (_, [policy])]) -> policy
     | _ -> assert_failure "canonical Minting purpose" in
@@ -92,8 +95,9 @@ let mint program =
   let unrelated i = B (Bytes.make 28 (Char.chr (i+2))), Map [B (Bytes.of_string "other"), I Z.one] in
   let set_policies values = with_tx_field Layout.TxInfo.mint (Map values) data in
   check "P64 policy last" true program (set_policies (List.init 63 unrelated @ [needed]));
-  check "P65 policy last" false program (set_policies (List.init 64 unrelated @ [needed]));
-  check "P65 early policy" false program (set_policies (needed :: List.init 64 unrelated))
+  (* Limit removal, 2026-10-14: 65 policies are not a length reject. *)
+  check "P65 policy last" true program (set_policies (List.init 64 unrelated @ [needed]));
+  check "P65 early policy" true program (set_policies (needed :: List.init 64 unrelated))
 
 let evidence_root = match Sys.getenv_opt "CARDALOG_RB01_EVIDENCE" with
   | Some path -> path

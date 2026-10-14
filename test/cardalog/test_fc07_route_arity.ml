@@ -195,7 +195,8 @@ let test_one_artifact_enforces_gift_datum_shape_purpose_and_max8 _ =
   in
   let nine = eight @ [ "overflow" ] in
   assert_accept artifact "MAX8 boundary" (spending_context ~signatories:eight correct);
-  assert_reject artifact "MAX8 overflow"
+  (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
+  assert_accept artifact "nine signers"
     (spending_context ~signatories:nine correct)
 
 let suite =
