@@ -7,10 +7,10 @@
    spent reference and the Maybe wrapper are checked before any builtin
    unwrap. A miss is the script error term.
 
-   This evaluator's chooseData treats constructor tag 2 as a constructor.
-   A closure whose tag is 2 therefore adjusts like any other non-closed
-   tag. The guard's pluc classifies that tag as a list, and the matrix
-   covers that rejection. These tests do not assert it. *)
+   A finite bound's closure is Constr 0 [] (open) or Constr 1 []
+   (closed). Any other tag is the script error. Tags 2 and 7 are not
+   asserted here: the pinned evaluator misclassifies tag 2 and tags
+   7 to 126, so those rows are probes. *)
 
 open OUnit2
 open Cabol_backend
@@ -227,13 +227,6 @@ let positive =
     ("lower_neginf_open", Explicit, with_interval (interval (point NegInf Open) upper_pos));
     ("lower_posinf_closed", Explicit, with_interval (interval (point PosInf Closed) upper_pos));
     ("lower_posinf_open", Explicit, with_interval (interval (point PosInf Open) upper_pos));
-    (* Tag 2 is a constructor here, so it adjusts by one and accepts. *)
-    ("lower_closure_tag_2", Accept,
-     with_interval (interval (point (Finite 999) (Tag 2)) upper_pos));
-    ("lower_closure_tag_3", Accept,
-     with_interval (interval (point (Finite 999) (Tag 3)) upper_pos));
-    ("lower_closure_tag_4", Accept,
-     with_interval (interval (point (Finite 999) (Tag 4)) upper_pos));
     ("upper_neginf_closed", Accept,
      with_interval (interval (finite_closed 2000) (point NegInf Closed)));
     ("upper_neginf_open", Accept,
@@ -362,6 +355,18 @@ let malformed =
     ("scriptinfo_wrong_kind",
      context ~tx_fields:good_tx_fields ~redeemer:(i 0) ~script_info:(i 0)) ]
 
+(* Tags other than 0 and 1 are the error term on the fixture and on the
+   second program. Tag 0 and tag 1 stay in the agreement list above. *)
+let test_strict_closure _ =
+  List.iter
+    (fun (name, tag) ->
+      let ctx =
+        with_interval (interval (point (Finite 999) (Tag tag)) upper_pos)
+      in
+      assert_kind ~label:("fixture-" ^ name) fixture_arts ctx Explicit;
+      assert_kind ~label:("second-" ^ name) second_arts ctx Explicit)
+    [ ("tag3", 3); ("tag200", 200) ]
+
 let test_positive_agree _ =
   List.iter
     (fun (name, expected, ctx) ->
@@ -381,6 +386,7 @@ let test_malformed_explicit _ =
 let suite =
   "karda-boundary-strict"
   >::: [ "positive-agree" >:: test_positive_agree;
+         "strict-closure" >:: test_strict_closure;
          "malformed-explicit" >:: test_malformed_explicit ]
 
 let () = run_test_tt_main suite

@@ -239,15 +239,24 @@ let expect_int ~(cell : C.var) ~(reject : string) (k : C.var -> C.term) : C.term
   expect_data_kind ~cell ~want:3 ~reject
     (H.bind_primop C.PUnIData [ C.TVar cell ] n (k n))
 
-(** Any constructor with exactly zero fields. The closed tag keeps [raw];
-    every other tag adjusts by one (lower +1, upper −1). *)
+(** Closure of a finite bound. Constr 0 [] is open: the lower bound adds
+    one and the upper bound subtracts one. Constr 1 [] is closed and keeps
+    [raw]. The constructor has no fields. Any other tag is [reject]. *)
 let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
     ~(reject : string) ~(k_eff : C.cont) : C.term =
   let pair = H.fresh_var "lk_cl_pair" in
   let tag = H.fresh_var "lk_cl_tag" in
   let flds = H.fresh_var "lk_cl_flds" in
   let closed = H.fresh_var "lk_closed" in
+  let is_open = H.fresh_var "lk_open" in
   let adjusted = H.fresh_var "lk_adjusted" in
+  let open_adjust =
+    H.bind_primop
+      (if upper then C.PSub else C.PAdd)
+      [ C.TVar raw; C.TValue (C.VInt 1) ]
+      adjusted
+      (C.TContApp (k_eff, [ C.TVar adjusted ]))
+  in
   expect_data_kind ~cell:clos ~want:0 ~reject
     (H.bind_primop C.PUnConstrData [ C.TVar clos ] pair
        (H.bind_primop C.PFstPair [ C.TVar pair ] tag
@@ -261,10 +270,10 @@ let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
                      ( C.TVar closed,
                        C.TContApp (k_eff, [ C.TVar raw ]),
                        H.bind_primop
-                         (if upper then C.PSub else C.PAdd)
-                         [ C.TVar raw; C.TValue (C.VInt 1) ]
-                         adjusted
-                         (C.TContApp (k_eff, [ C.TVar adjusted ])))))))))
+                         C.PEq
+                         [ C.TVar tag; C.TValue (C.VInt 0) ]
+                         is_open
+                         (C.TIf (C.TVar is_open, open_adjust, C.TError reject)))))))))
 
 (** The effective validity endpoint (KRD-06/KRD-09/T-K).
 
@@ -277,8 +286,9 @@ let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
     constructor 2 are infinite: the fence is false, and a bare read
     rejects. Their fields and closure are not checked. Any other tag
     rejects. A non-constructor is the script error. The closure of a
-    finite point is a constructor with no fields: the closed tag keeps
-    the time, and every other tag adjusts by one.
+    finite point is Constr 0 [] (open) or Constr 1 [] (closed), with no
+    fields. Open adds one on a lower bound and subtracts one on an upper
+    bound. Closed keeps the time. Any other tag is the script error.
 
     The interval and the bound are opened inside the walk. Those
     variables do not dominate the continuation body, so the walk's
