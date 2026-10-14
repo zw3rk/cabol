@@ -57,8 +57,11 @@ let test_M38_failing_pluc_bounded _ctx =
     | Error message -> (
         assert_bool "names the tool phase"
           (contains_sub ~sub:"pluc --costs-stdout failed" message);
+        (* pluc exits 2 for the parse/scope/format class (USAGE.md of
+           pluc, "Exit Codes"); it exited 1 for every failure before the
+           pin of 2026-10-14. *)
         assert_bool "carries the bounded exit"
-          (contains_sub ~sub:"(exit 1)" message);
+          (contains_sub ~sub:"(exit 2)" message);
         match Core.pluc_cost_of_uplc "" with
         | Ok _ -> assert_failure "empty input must not yield costs"
         | Error _ -> ())
