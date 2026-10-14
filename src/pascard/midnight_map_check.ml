@@ -125,6 +125,10 @@ let check_source ~filename ~source =
         let entry_span = to_map_span circuit.S.span in
         let entry_id = fresh_id () in
         let scope = ref [] in
+        (* Source declaration order: entry arguments preserve the order
+           params are declared in, never effect-use order, so the shared
+           boundary refuses unsupported shapes. *)
+        let param_order = ref [] in
         let resolve_param p =
           match resolve_type_name fail p.S.param_type with
           | None -> ()
@@ -158,6 +162,7 @@ let check_source ~filename ~source =
                       ("Map parameter " ^ p.S.param_name
                      ^ " cannot shadow the ledger map");
                   scope := (upper p.S.param_name, (id, value_type)) :: !scope;
+                  param_order := id :: !param_order;
                   note_declaration
                     {
                       M.id;
@@ -345,8 +350,8 @@ let check_source ~filename ~source =
           | [ S.Call insert; S.Return (value, span) ] -> (
               let return_span = to_map_span span in
               match check_insert_stmt insert, check_read_call value with
-              | ( Some (insert_key, value_id, key_expr, value_expr, insert_span),
-                  Some (_, Some read_key, read_span) ) ->
+              | ( Some (insert_key, _value_id, key_expr, value_expr, insert_span),
+                  Some (read_key_expr, Some read_key, read_span) ) ->
                   if insert_key <> read_key then (
                     fail insert_span "PASCARD-MAP-KEY"
                       ("Insert and read in entry " ^ circuit.S.circuit_name
@@ -358,8 +363,12 @@ let check_source ~filename ~source =
                      ^ " accepts exactly its public key and Uint64 value arguments");
                     None)
                   else
+                    (* Arguments preserve source declaration order so the
+                       shared boundary refuses unsupported shapes; the
+                       returned read keeps its own occurrence span while
+                       same-key linkage is by declaration ID. *)
                     Some
-                      ( [ insert_key; value_id ],
+                      ( List.rev !param_order,
                         [
                           M.Insert_disclosed
                             {
@@ -374,7 +383,7 @@ let check_source ~filename ~source =
                                 M.Map_read
                                   {
                                     map = map_id;
-                                    key = key_expr;
+                                    key = read_key_expr;
                                     span = read_span;
                                   };
                               span = return_span;

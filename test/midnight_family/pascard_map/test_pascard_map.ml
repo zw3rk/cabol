@@ -129,6 +129,36 @@ let test_reference_and_spans () =
       | _ -> fail "read entry value is not a map read")
   | _ -> fail "read entry did not remain a single map read")
 
+let test_reversed_params_refused_and_read_span () =
+  (* Source declaration order is preserved: value-first params no longer
+     silently reorder to [key; value], so the shared boundary refuses the
+     unsupported shape through the real parse/check route. *)
+  let reversed =
+    replace_once base_source "params accountKey: Bytes32; newBalance: Uint64;"
+      "params newBalance: Uint64; accountKey: Bytes32;" in
+  let codes = check_codes reversed in
+  assert_true (List.mem "MIDNIGHT-MAP-KEY" codes)
+    ("reversed params lacked shared-boundary refusal (got: " ^ String.concat "," codes ^ ")");
+  (* The returned read keeps its own occurrence span: distinct from the
+     insert key span while resolving to the same declaration ID. *)
+  let contract = Map.contract (check_source base_source) in
+  let insert = List.find (fun (e : Map.entry) -> e.name = "insertAndRead") contract.entries in
+  (match insert.effects with
+  | [ Map.Insert_disclosed disclosed; Map.Return_uint64 ret ] -> (
+      match disclosed.key, ret.value with
+      | Map.Reference (insert_key, insert_span), Map.Map_read read_back -> (
+          match read_back.key with
+          | Map.Reference (read_key, read_span) ->
+              assert_true (insert_key = read_key)
+                "insert and read keys resolve to different declaration IDs";
+              assert_true (insert_span <> read_span)
+                "returned read lost its own occurrence span"
+          | _ -> fail "read key was not a reference")
+      | _ -> fail "insert entry keys are not public parameter references")
+  | _ -> fail "insert entry did not retain disclosed-insert then same-key read");
+  assert_true (insert.arguments <> [])
+    "insert entry arguments were lost"
+
 let test_prepare_and_native_eligibility () =
   let prepared = prepare (check_source base_source) in
   (match Cabol_midnight.Product_service.map_capability prepared with
@@ -387,6 +417,7 @@ end.
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_reference_and_spans ();
+  test_reversed_params_refused_and_read_span ();
   test_prepare_and_native_eligibility ();
   test_renamed_contract_entries_and_cell ();
   test_args_repeated_across_scopes ();
