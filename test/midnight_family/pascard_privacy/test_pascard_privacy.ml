@@ -105,6 +105,24 @@ let find_decl contract name =
     (fun (d : Privacy.declaration) -> d.name = name)
     (Privacy.contract contract).declarations
 
+let replace_all text old replacement =
+  let old_length = String.length old in
+  let rec find current index =
+    if index + old_length > String.length current then None
+    else if String.sub current index old_length = old then Some index
+    else find current (index + 1)
+  in
+  let rec loop current =
+    match find current 0 with
+    | None -> current
+    | Some index ->
+        loop
+          (String.sub current 0 index ^ replacement
+          ^ String.sub current (index + old_length)
+              (String.length current - index - old_length))
+  in
+  if old_length = 0 then text else loop text
+
 let strip_all_disclosures text =
   let marker = " with disclosure" in
   let rec loop current =
@@ -191,16 +209,18 @@ let test_reference_and_spans () =
 
 let test_renamed_general_subset () =
   (* No board names, guard codes or domain contents are admission rules:
-     a fully renamed source with a different domain still checks. *)
+     a fully renamed source with a different domain still checks.
+     Declaration renames move every occurrence; a first-occurrence swap
+     would leave uses dangling and fail resolution. *)
   let renamed =
     source
     |> fun text -> replace_once text "PrivacyBulletinBoard" "NoticeBoard"
     |> fun text -> replace_once text "circuit post;" "circuit publish;"
     |> fun text -> replace_once text "circuit clear;" "circuit retract;"
-    |> fun text -> replace_once text "BoardDomain" "KeyDomain"
+    |> fun text -> replace_all text "BoardDomain" "KeyDomain"
     |> fun text -> replace_once text "\"bboard:pk:\"" "\"other:dm:12\""
-    |> fun text -> replace_once text "boardStatus" "openFlag"
-    |> fun text -> replace_once text "passingMessage" "noteText"
+    |> fun text -> replace_all text "boardStatus" "openFlag"
+    |> fun text -> replace_all text "passingMessage" "noteText"
   in
   let checked = check_source renamed in
   let contract = Privacy.contract checked in

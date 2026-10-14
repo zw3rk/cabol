@@ -353,7 +353,7 @@ let parse ~filename source =
         let last = expect Ep_lex.K_semi in
         name, value_type, initial_value, join first last
       in
-      let parse_statement () =
+      let rec parse_statement () =
         match (current ()).Ep_lex.kind with
         | Ep_lex.K_require ->
             let first = take () in
