@@ -13,7 +13,8 @@ if (![bundleArg, runtimeArg, privateArg, checkedArg, profileArg].every(Boolean))
   process.stderr.write('usage: midnight_c1_public_runtime.mjs BUNDLE RUNTIME PRIVATE-DIR CHECKED-JSON PROFILE\n');
   process.exit(2);
 }
-const bundle = path.resolve(bundleArg), runtimeRoot = path.resolve(runtimeArg);
+// Atomic publication exposes a symlink; the validator binds its physical generation.
+const bundle = fs.realpathSync(bundleArg), runtimeRoot = path.resolve(runtimeArg);
 const privateDir = path.resolve(privateArg);
 const checked = JSON.parse(fs.readFileSync(checkedArg, 'utf8'));
 const profile = JSON.parse(fs.readFileSync(profileArg, 'utf8'));
