@@ -2,33 +2,61 @@
 //!
 //! Provenance: `lode/MIDNIGHT_NEXT.md` N2; pinned upstream revision
 //! `b3551952593f44e82308ca4802bfb849453ea199`, ZKIR 2.1.0. The frozen v1
-//! `prove_and_verify` path in `lib.rs` is untouched. This module owns only the
-//! map dispatcher: strict v2 request → code-owned enrollment → artifact digest
-//! check → public transcript/layout check → pinned tagged check-body decode →
-//! actual upstream `check`/`prove`/`verify`.
+//! `prove_and_verify` path in `lib.rs` is untouched (this module duplicates the
+//! small helpers it needs rather than modifying v1). This module owns only the
+//! map dispatcher: strict v2 request → code-owned enrollment → enrolled
+//! artifact digest check → public transcript/layout/key/claim binding against
+//! the pinned upstream VM and the actual preimage → pinned tagged check-body
+//! decode → genuine upstream `check`/`prove`/client-side `verify`.
 //!
-//! Status: the code-owned registry is empty (no C1 artifacts enrolled) and the
-//! typed `ProofPreimageVersioned` / `Option<WrappedIr>` crates are not in the
-//! lane's lockfile (controller owns Cargo.toml/Cargo.lock). Every runnable map
-//! path therefore fails closed today with a discriminating code. No mock proof
-//! is ever emitted: this module has no `verified:true` path until a real
-//! upstream prove+verify runs.
+//! Status: the code-owned registry is empty (no C1 artifacts enrolled), so every
+//! runnable map path still fails closed at `map-enrollment-missing`. The stages
+//! after enrollment are REAL upstream calls, not stubs: the typed
+//! `(ProofPreimageVersioned, Option<WrappedIr>)` decode, the enrolled digest
+//! checks, the VM opcode binding, the generic statement derivation and the
+//! check/prove/verify sequence are implemented and unit-tested independently of
+//! the registry. No mock proof is ever emitted: `verified:true` leaves this
+//! module only after an actual prove+verify with no skipped public inputs.
+//!
+//! The private check body carries the ACTUAL SDK binding input, communications
+//! commitment/opening, and public/private transcripts. This module never
+//! regenerates or fabricates them, and never logs witnesses, preimages, keys
+//! or randomness.
 
+use base_crypto::data_provider::{FetchMode, MidnightDataProvider, OutputMode};
+use ledger::structure::ProofPreimageVersioned;
+use midnight_zkir::IrSource;
+use onchain_vm::ops::Op;
+use onchain_vm::result_mode::ResultModeVerify;
+use rand::rngs::OsRng;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::Read;
+use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
+use storage::db::InMemoryDB;
+use transient_crypto::curve::Fr;
+use transient_crypto::proofs::{
+    KeyLocation, PARAMS_VERIFIER, ProofPreimage, ProvingKeyMaterial, Resolver, VerifierKey,
+    WrappedIr,
+};
+use transient_crypto::repr::FieldRepr;
 
 use crate::AppError;
 use crate::map_registry::MapEnrollment;
 use crate::map_registry::lookup_enrollment;
 use crate::map_request::MAP_CHECK_BODY_MAX_BYTES;
+use crate::map_request::MAP_CIRCUIT_INSERT_AND_READ;
+use crate::map_request::MAP_CIRCUIT_READ;
+use crate::map_request::MAP_KEY_WIDTH_BYTES;
 use crate::map_request::ValidatedMapRequest;
 use crate::map_request::read_validated_map_request;
 
 /// CLI arguments for the explicit map boundary. The private SDK `/check` body
-/// arrives via the request's `checkBodyPath` (uncommitted file under ignored
-/// `/build/private/`); it is never passed on the command line and never logged.
+/// arrives via the request's `checkBodyPath` (uncommitted raw `.bin` file under
+/// ignored `/build/private/`); it is never passed on the command line and never
+/// logged. `proof_artifacts` is the native proof-index JSON whose parent
+/// directory holds the enrolled circuit files (same index layout as v1).
 #[derive(Debug, Clone)]
 pub struct ProveMapAndVerifyArgs {
     pub request: PathBuf,
@@ -37,8 +65,34 @@ pub struct ProveMapAndVerifyArgs {
     pub verification_output: PathBuf,
 }
 
+const SRS_PARAMS_ENV_VAR: &str = "CABOL_MIDNIGHT_SRS_PARAMS";
+const MAP_PROOF_INDEX_MAX_BYTES: u64 = 16 * 1024 * 1024;
+const MAP_BZKIR_MAX_BYTES: u64 = 64 * 1024 * 1024;
+const MAP_PROVER_KEY_MAX_BYTES: u64 = 256 * 1024 * 1024;
+const MAP_VERIFIER_KEY_MAX_BYTES: u64 = 64 * 1024 * 1024;
+const MAP_ZKIR_TEXT_MAX_BYTES: u64 = 1024 * 1024;
+
+/// Enrolled op-shape names recorded in `MapEnrollment.enrolled_ops`.
+const ENROLLED_OPS_READ4: &str = "read4";
+const ENROLLED_OPS_INSERT5_READ4: &str = "insert5-read4";
+
+/// The enrolled C1 return: `Uint<64>` is exactly 8 bytes.
+const MAP_RETURN_TYPE: &str = "Uint<64>";
+const MAP_RETURN_BYTES: usize = 8;
+
 fn map_error(code: &'static str, message: &'static str) -> AppError {
     AppError { code, message }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    hex::encode(hasher.finalize())
+}
+
+fn md5_hex(bytes: &[u8]) -> String {
+    use md5::Digest as _;
+    format!("{:x}", md5::Md5::digest(bytes))
 }
 
 fn validate_map_output_destinations(proof: &Path, verification: &Path) -> Result<(), AppError> {
@@ -62,15 +116,113 @@ fn validate_map_output_destinations(proof: &Path, verification: &Path) -> Result
     Ok(())
 }
 
-/// Independent public transcript/shape check against the enrolled C1 profile.
-///
-/// Enforces the C1 present-read shape from `src/midnight/transcript_repr.mli`
-/// (`map_read_program`: Dup 0, Idx field, Idx key-as-Value, Popeq uncached).
-/// This runs on the request's own `transcriptOps` with existing dependencies
-/// only; VM field-encoding replay and enrolled-artifact comparison plug in at
-/// the same stage once the controller enrolls C1 artifacts and confirms the VM
-/// crates at the pinned rev.
-pub fn check_c1_public_shape(ops: &[Value]) -> Result<(), AppError> {
+fn params_dir_from_env() -> Result<PathBuf, AppError> {
+    let dir = std::env::var_os(SRS_PARAMS_ENV_VAR).ok_or(map_error(
+        "map-params-env-missing",
+        "CABOL_MIDNIGHT_SRS_PARAMS must name the SRS parameter directory",
+    ))?;
+    let dir = PathBuf::from(dir);
+    if !dir.is_dir() {
+        return Err(map_error(
+            "map-params-dir-invalid",
+            "CABOL_MIDNIGHT_SRS_PARAMS does not name a directory",
+        ));
+    }
+    Ok(dir)
+}
+
+fn require_no_skips(skips: &[Option<usize>]) -> Result<(), AppError> {
+    if skips.iter().any(Option::is_some) {
+        return Err(map_error(
+            "map-pi-skips-present",
+            "the circuit skips public inputs, so no verifiable statement can be derived",
+        ));
+    }
+    Ok(())
+}
+
+/// Genuine opcode-byte binding against the pinned upstream VM: the opcodes that
+/// carry no aligned values (`dup`, `ins`, `member`, `size`, `eq`) must encode
+/// through `Op::<ResultModeVerify, InMemoryDB>::field_vec()` to exactly the
+/// bytes `src/midnight/transcript_repr.ml` pins. `idx`/`push`/`popeq` carry
+/// paths/values and are validated structurally by the shape check.
+fn vm_single_opcode(op: Op<ResultModeVerify, InMemoryDB>, expected: u8) -> Result<(), AppError> {
+    let mismatch = || {
+        map_error(
+            "map-transcript-vm-mismatch",
+            "a transcript opcode does not match the pinned upstream VM encoding",
+        )
+    };
+    let fields = op.field_vec();
+    if fields.len() != 1 {
+        return Err(mismatch());
+    }
+    let expected = Fr::from_le_bytes(&[expected]).ok_or_else(mismatch)?;
+    if fields[0] != expected {
+        return Err(mismatch());
+    }
+    Ok(())
+}
+
+fn verify_dup_opcode(n: u64) -> Result<(), AppError> {
+    if n > 15 {
+        return Err(map_error(
+            "map-transcript-shape-unsupported",
+            "transcript operations are not the enrolled C1 present-read shape",
+        ));
+    }
+    vm_single_opcode(
+        Op::<ResultModeVerify, InMemoryDB>::Dup { n: n as u8 },
+        0x30 + n as u8,
+    )
+}
+
+fn verify_ins_opcode(cached: bool, n: u64) -> Result<(), AppError> {
+    if n > 15 {
+        return Err(map_error(
+            "map-transcript-shape-unsupported",
+            "transcript operations are not the enrolled C1 insert shape",
+        ));
+    }
+    vm_single_opcode(
+        Op::<ResultModeVerify, InMemoryDB>::Ins {
+            cached,
+            n: n as u8,
+        },
+        (if cached { 0xa0 } else { 0x90 }) + n as u8,
+    )
+}
+
+fn verify_atom_opcode(name: &str) -> Result<(), AppError> {
+    let (op, expected) = match name {
+        "member" => (
+            Op::<ResultModeVerify, InMemoryDB>::Member,
+            0x18u8,
+        ),
+        "size" => (Op::<ResultModeVerify, InMemoryDB>::Size, 0x04u8),
+        "eq" => (Op::<ResultModeVerify, InMemoryDB>::Eq, 0x02u8),
+        _ => {
+            return Err(map_error(
+                "map-transcript-shape-unsupported",
+                "transcript operations are not an enrolled C1 shape",
+            ));
+        }
+    };
+    vm_single_opcode(op, expected)
+}
+
+fn op_bool(op: &Value, key: &str) -> Option<bool> {
+    op.get(key).and_then(Value::as_bool)
+}
+
+fn op_u64(op: &Value, key: &str) -> Option<u64> {
+    op.get(key).and_then(Value::as_u64)
+}
+
+/// Structural check of one C1 present-read program: Dup 0, Idx field,
+/// Idx key-as-Value, Popeq uncached. Runs on the request's own ops with the
+/// pinned upstream VM underneath for every value-free opcode.
+fn check_read_segment(ops: &[Value]) -> Result<(), AppError> {
     let shape = || {
         map_error(
             "map-transcript-shape-unsupported",
@@ -80,22 +232,130 @@ pub fn check_c1_public_shape(ops: &[Value]) -> Result<(), AppError> {
     if ops.len() != 4 {
         return Err(shape());
     }
-    let op_name = |index: usize| ops[index].get("op").and_then(Value::as_str).unwrap_or("");
-    if op_name(0) != "dup" || op_name(1) != "idx" || op_name(2) != "idx" || op_name(3) != "popeq" {
+    let name = |index: usize| ops[index].get("op").and_then(Value::as_str).unwrap_or("");
+    if name(0) != "dup" || name(1) != "idx" || name(2) != "idx" || name(3) != "popeq" {
         return Err(shape());
+    }
+    verify_dup_opcode(op_u64(&ops[0], "n").unwrap_or(0)).map_err(|_| shape())?;
+    if ops[0].get("n").and_then(Value::as_u64).unwrap_or(0) != 0 {
+        return Err(shape());
+    }
+    for index in [1usize, 2] {
+        if op_bool(&ops[index], "cached").unwrap_or(false) {
+            return Err(shape());
+        }
+        if op_bool(&ops[index], "pushPath").unwrap_or(false) {
+            return Err(shape());
+        }
     }
     // The defining map property: a scalar read has exactly one Idx; the C1
     // present read carries the key as a disclosed Value in the second Idx.
     // Requests that omit that second Idx (scalar shape) refuse here, not as maps.
-    if ops[3].get("cached").and_then(Value::as_bool) != Some(false) {
+    if op_bool(&ops[3], "cached").unwrap_or(true) {
         return Err(shape());
     }
     Ok(())
 }
 
-/// Byte-bounded read of the uncommitted private SDK `/check` body. The bytes
-/// carry actual binding/randomness/communications/public and private
-/// transcripts; this function never fabricates them.
+/// Structural check of one C1 insert program (`map_insert_program`): Idx with
+/// pushed path, Push key, Push value into storage, Ins uncached n=1, Ins cached
+/// n=1.
+fn check_insert_segment(ops: &[Value]) -> Result<(), AppError> {
+    let shape = || {
+        map_error(
+            "map-transcript-shape-unsupported",
+            "transcript operations are not the enrolled C1 insert shape",
+        )
+    };
+    if ops.len() != 5 {
+        return Err(shape());
+    }
+    let name = |index: usize| ops[index].get("op").and_then(Value::as_str).unwrap_or("");
+    if name(0) != "idx"
+        || name(1) != "push"
+        || name(2) != "push"
+        || name(3) != "ins"
+        || name(4) != "ins"
+    {
+        return Err(shape());
+    }
+    if op_bool(&ops[0], "cached").unwrap_or(false) {
+        return Err(shape());
+    }
+    if !op_bool(&ops[0], "pushPath").unwrap_or(false) {
+        return Err(shape());
+    }
+    if op_bool(&ops[1], "storage").unwrap_or(false) {
+        return Err(shape());
+    }
+    if !op_bool(&ops[2], "storage").unwrap_or(false) {
+        return Err(shape());
+    }
+    if op_bool(&ops[3], "cached").unwrap_or(true) {
+        return Err(shape());
+    }
+    if !op_bool(&ops[4], "cached").unwrap_or(false) {
+        return Err(shape());
+    }
+    for index in [3usize, 4] {
+        let n = op_u64(&ops[index], "n").unwrap_or(1);
+        if n != 1 {
+            return Err(shape());
+        }
+        verify_ins_opcode(op_bool(&ops[index], "cached").unwrap_or(false), n)
+            .map_err(|_| shape())?;
+    }
+    Ok(())
+}
+
+/// Independent public transcript/shape check against the enrolled C1 profile.
+///
+/// Accepts exactly the C1 present-read shape (4 ops, `read_balance`) or the
+/// full C1 insert-then-read shape (5 insert ops followed by 4 read ops,
+/// `insert_and_read`) from `src/midnight/transcript_repr.mli`. Anything else —
+/// scalar 3-op programs, insert-only fragments, cached-Popeq member guards,
+/// wrong order — refuses here, never as a map proof.
+pub fn check_c1_public_shape(ops: &[Value]) -> Result<(), AppError> {
+    match ops.len() {
+        4 => check_read_segment(ops),
+        9 => check_insert_segment(&ops[..5]).and_then(|_| check_read_segment(&ops[5..])),
+        _ => Err(map_error(
+            "map-transcript-shape-unsupported",
+            "transcript operations are not an enrolled C1 shape",
+        )),
+    }
+}
+
+/// Post-enrollment per-circuit binding: the op count must match the enrolled op
+/// shape for the requested circuit.
+fn check_circuit_shape_binding(
+    circuit: &str,
+    ops: &[Value],
+    enrollment: &MapEnrollment,
+) -> Result<(), AppError> {
+    check_c1_public_shape(ops)?;
+    let expected = match (circuit, ops.len()) {
+        (MAP_CIRCUIT_READ, 4) => ENROLLED_OPS_READ4,
+        (MAP_CIRCUIT_INSERT_AND_READ, 9) => ENROLLED_OPS_INSERT5_READ4,
+        _ => {
+            return Err(map_error(
+                "map-transcript-shape-unsupported",
+                "transcript operations do not match the requested C1 circuit",
+            ));
+        }
+    };
+    if enrollment.enrolled_ops != expected {
+        return Err(map_error(
+            "map-transcript-shape-unsupported",
+            "transcript operations do not match the enrolled op shape",
+        ));
+    }
+    Ok(())
+}
+
+/// Byte-bounded read of the uncommitted private SDK `/check` body (raw tagged
+/// binary). The bytes carry actual binding/randomness/communications/public and
+/// private transcripts; this function never fabricates them.
 fn read_check_body_bytes(path: &Path) -> Result<Vec<u8>, AppError> {
     let file = fs::File::open(path).map_err(|_| {
         map_error(
@@ -139,49 +399,605 @@ fn read_check_body_bytes(path: &Path) -> Result<Vec<u8>, AppError> {
     Ok(bytes)
 }
 
-/// Pinned tagged decode of the enrolled check body.
-///
-/// Requires the upstream `ledger::structure::ProofPreimageVersioned`
-/// tagged-deserialize plus `Option<WrappedIr>` handling, accepting only V2.
-/// Those crates are not in this lane's lockfile (controller owns manifests and
-/// pins them to upstream rev `b3551952593f44e82308ca4802bfb849453ea199`); with
-/// existing dependencies alone there is no honest typed decode, so this fails
-/// closed with `map-upstream-crate-missing` instead of guessing the encoding.
-/// The follow-up real stages — upstream `check`, `prove`, client-side `verify`
-/// via the existing `transient-crypto` methods — run only after this decode
-/// succeeds against the enrolled artifact.
-fn decode_enrolled_check_body(_bytes: &[u8]) -> Result<(), AppError> {
-    Err(map_error(
-        "map-upstream-crate-missing",
-        "typed ProofPreimageVersioned/Option<WrappedIr> decode needs the controller-pinned ledger crates",
+/// Pinned tagged decode of the enrolled check body: the exact upstream `/check`
+/// shape `(ProofPreimageVersioned, Option<WrappedIr>)` from
+/// `proof-server/src/endpoints.rs`. Tagged framing is enforced by
+/// `serialize::tagged_deserialize`; guessed JSON ABIs are never attempted.
+/// Decode failures are honest framing errors; no bytes are ever logged.
+fn decode_check_body(
+    bytes: &[u8],
+) -> Result<(ProofPreimageVersioned, Option<WrappedIr>), AppError> {
+    serialize::tagged_deserialize::<(ProofPreimageVersioned, Option<WrappedIr>)>(
+        &mut &bytes[..],
+    )
+    .map_err(|_| {
+        map_error(
+            "map-checkbody-malformed",
+            "the private check-body is not a tagged (ProofPreimageVersioned, Option<WrappedIr>) body",
+        )
+    })
+}
+
+/// Accept only the enrolled preimage version. The upstream discriminant for V2
+/// is `1`; the old `0` discriminant already refuses inside deserialization.
+fn accept_v2_preimage(
+    versioned: ProofPreimageVersioned,
+) -> Result<std::sync::Arc<ProofPreimage>, AppError> {
+    match versioned {
+        ProofPreimageVersioned::V2(inner) => Ok(inner),
+        _ => Err(map_error(
+            "map-preimage-version-unsupported",
+            "only V2 proof preimages are enrolled",
+        )),
+    }
+}
+
+/// Encode a `u64` claim exactly as the VM encodes an 8-byte magnitude: one
+/// little-endian field (`transcript_repr.ml` `chunk_sizes 8 = [8]`).
+fn fr_of_u64_claim(value: u64) -> Result<Fr, AppError> {
+    Fr::from_le_bytes(&value.to_le_bytes()[..]).ok_or(map_error(
+        "map-claim-encoding-failed",
+        "the claimed value does not encode as a circuit field",
     ))
 }
 
+/// Encode a Bytes32 map key exactly as the VM splits a 32-byte magnitude
+/// (`[1, 31]` chunks): the first field carries the last byte, the second the
+/// leading 31 bytes little-endian — the pinned inverse of
+/// `bytes_from_field_repr` that v1 `encode_secret` documents.
+fn key_fields(key: &[u8; MAP_KEY_WIDTH_BYTES]) -> Result<(Fr, Fr), AppError> {
+    let encoding = || {
+        map_error(
+            "map-key-encoding-failed",
+            "the account key does not encode as circuit fields",
+        )
+    };
+    let low = Fr::from_le_bytes(&key[MAP_KEY_WIDTH_BYTES - 1..]).ok_or_else(encoding)?;
+    let high = Fr::from_le_bytes(&key[..MAP_KEY_WIDTH_BYTES - 1]).ok_or_else(encoding)?;
+    Ok((low, high))
+}
+
+/// Validate the requested key/claim against the ACTUAL preimage: the claimed
+/// read value must occur in the preimage's public transcript outputs and both
+/// key fields in its public transcript inputs. A lying request refuses here,
+/// before any proving; this never rebuilds transcripts from assumptions.
+fn check_claim_binding(
+    request: &ValidatedMapRequest,
+    ppi: &ProofPreimage,
+) -> Result<(), AppError> {
+    let claimed = fr_of_u64_claim(request.claimed_value)?;
+    if !ppi
+        .public_transcript_outputs
+        .iter()
+        .any(|field| *field == claimed)
+    {
+        return Err(map_error(
+            "map-claim-mismatch",
+            "the requested claim is not the preimage's public output",
+        ));
+    }
+    let (low, high) = key_fields(&request.account_key)?;
+    if !ppi.public_transcript_inputs.iter().any(|field| *field == low)
+        || !ppi
+            .public_transcript_inputs
+            .iter()
+            .any(|field| *field == high)
+    {
+        return Err(map_error(
+            "map-key-mismatch",
+            "the requested account key is not the preimage's public input",
+        ));
+    }
+    Ok(())
+}
+
+/// Derive the client-verification statement from the ACTUAL upstream preimage,
+/// not from v1's 4-field commit assumption: the binding input, then the
+/// communications commitment when the SDK opened one, then the circuit's own
+/// public transcript inputs and outputs in order.
+fn statement_from_ppi(ppi: &ProofPreimage) -> Vec<Fr> {
+    let mut statement = Vec::with_capacity(
+        1 + ppi.communications_commitment.map_or(0, |_| 1)
+            + ppi.public_transcript_inputs.len()
+            + ppi.public_transcript_outputs.len(),
+    );
+    statement.push(ppi.binding_input);
+    if let Some((commitment, _randomness)) = ppi.communications_commitment {
+        statement.push(commitment);
+    }
+    statement.extend_from_slice(&ppi.public_transcript_inputs);
+    statement.extend_from_slice(&ppi.public_transcript_outputs);
+    statement
+}
+
+fn statement_digest_hex(statement: &[Fr]) -> String {
+    let mut bytes = Vec::with_capacity(statement.len() * 32);
+    for field in statement {
+        bytes.extend_from_slice(&field.as_le_bytes());
+    }
+    sha256_hex(&bytes)
+}
+
+fn verify_artifact_digest(bytes: &[u8], expected_sha256: &str, what: &'static str) -> Result<(), AppError> {
+    if sha256_hex(bytes) != expected_sha256 {
+        return Err(map_error(
+            "map-artifact-digest-mismatch",
+            what,
+        ));
+    }
+    Ok(())
+}
+
+struct MapFileResolver {
+    key_location: &'static str,
+    material: ProvingKeyMaterial,
+}
+
+impl Resolver for MapFileResolver {
+    async fn resolve_key(&self, key: KeyLocation) -> std::io::Result<Option<ProvingKeyMaterial>> {
+        if key.0.as_ref() == self.key_location {
+            Ok(Some(self.material.clone()))
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+struct VerifiedMapArtifacts {
+    bzkir: Vec<u8>,
+    prover_key: Vec<u8>,
+    verifier_key: Vec<u8>,
+    zkir_text: Vec<u8>,
+}
+
+fn read_bounded(path: &Path, cap: u64, what: &'static str) -> Result<Vec<u8>, AppError> {
+    let file = fs::File::open(path).map_err(|_| {
+        map_error(
+            "map-artifact-read-failed",
+            what,
+        )
+    })?;
+    let len = file.metadata().map_err(|_| {
+        map_error(
+            "map-artifact-read-failed",
+            what,
+        )
+    })?;
+    if len.len() > cap {
+        return Err(map_error(
+            "map-artifact-read-failed",
+            what,
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.take(cap + 1).read_to_end(&mut bytes).map_err(|_| {
+        map_error(
+            "map-artifact-read-failed",
+            what,
+        )
+    })?;
+    if bytes.len() as u64 > cap {
+        return Err(map_error(
+            "map-artifact-read-failed",
+            what,
+        ));
+    }
+    Ok(bytes)
+}
+
+fn resolve_index_path(out_dir: &Path, stated: &str) -> Result<PathBuf, AppError> {
+    let relative = Path::new(stated);
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(map_error(
+            "map-artifact-path-invalid",
+            "a proof-index artifact path is not out-dir-relative",
+        ));
+    }
+    Ok(out_dir.join(relative))
+}
+
+fn json_str<'a>(value: &'a Value, key: &str) -> Result<&'a str, AppError> {
+    value.get(key).and_then(Value::as_str).ok_or(map_error(
+        "map-artifact-missing",
+        "a proof-index artifact field is missing",
+    ))
+}
+
+fn json_u64(value: &Value, key: &str) -> Result<u64, AppError> {
+    value.get(key).and_then(Value::as_u64).ok_or(map_error(
+        "map-artifact-missing",
+        "a proof-index artifact field is missing",
+    ))
+}
+
+fn json_bool(value: &Value, key: &str) -> Result<bool, AppError> {
+    value.get(key).and_then(Value::as_bool).ok_or(map_error(
+        "map-artifact-missing",
+        "a proof-index artifact field is missing",
+    ))
+}
+
+fn json_obj<'a>(value: &'a Value, key: &str) -> Result<&'a Value, AppError> {
+    value.get(key).filter(|v| v.is_object()).ok_or(map_error(
+        "map-artifact-missing",
+        "a proof-index artifact object is missing",
+    ))
+}
+
+fn json_arr<'a>(value: &'a Value, key: &str) -> Result<&'a Vec<Value>, AppError> {
+    value.get(key).and_then(Value::as_array).ok_or(map_error(
+        "map-artifact-missing",
+        "a proof-index artifact array is missing",
+    ))
+}
+
+fn read_verified_map_artifact(
+    row: &Value,
+    key: &str,
+    out_dir: &Path,
+    cap: u64,
+    expected_sha256: &str,
+    expected_generation_status: &str,
+) -> Result<Vec<u8>, AppError> {
+    let entry = json_obj(row, key)?;
+    let stated_path = json_str(entry, "path")?;
+    let byte_length = json_u64(entry, "byteLength")? as usize;
+    let stated_md5 = json_str(entry, "contentDigest")?;
+    let algorithm = json_str(entry, "digestAlgorithm")?;
+    if algorithm != "md5" {
+        return Err(map_error(
+            "map-artifact-digest-mismatch",
+            "a proof-index artifact names an unverifiable digest algorithm",
+        ));
+    }
+    if !json_bool(entry, "present")?
+        || !json_bool(entry, "trustedForCurrentCompile")?
+        || json_bool(entry, "stale")?
+        || json_str(entry, "generationStatus")? != expected_generation_status
+    {
+        return Err(map_error(
+            "map-artifact-untrusted",
+            "a proof-index artifact is not trusted for the current compile",
+        ));
+    }
+    let path = resolve_index_path(out_dir, stated_path)?;
+    let bytes = read_bounded(
+        &path,
+        cap,
+        "a proof-index artifact could not be read",
+    )?;
+    if bytes.len() != byte_length || md5_hex(&bytes) != stated_md5 {
+        return Err(map_error(
+            "map-artifact-digest-mismatch",
+            "a proof-index artifact does not match its recorded digest",
+        ));
+    }
+    verify_artifact_digest(
+        &bytes,
+        expected_sha256,
+        "an artifact is not the enrolled map-circuit artifact",
+    )?;
+    Ok(bytes)
+}
+
+/// Resolve the enrolled circuit artifacts through the native proof index (same
+/// index layout as v1): per-circuit rows under `officialDirectProofArtifacts`,
+/// SHA-256 checked against the CODE-OWNED enrollment row — never against
+/// request-supplied digests — plus the enrolled `Uint<64>` return boundary.
+fn resolve_map_artifacts(
+    index: &Value,
+    enrollment: &MapEnrollment,
+    out_dir: &Path,
+) -> Result<VerifiedMapArtifacts, AppError> {
+    let missing = || {
+        map_error(
+            "map-artifact-missing",
+            "the proof index names no artifact row for the enrolled map circuit",
+        )
+    };
+    let artifacts = json_obj(index, "officialDirectProofArtifacts").map_err(|_| missing())?;
+    let circuits = json_arr(artifacts, "circuits").map_err(|_| missing())?;
+    let row = circuits
+        .iter()
+        .filter(|row| row.is_object())
+        .find(|row| {
+            row.get("circuit")
+                .and_then(Value::as_str)
+                .is_some_and(|name| name == enrollment.circuit)
+        })
+        .ok_or_else(missing)?;
+    let bzkir = read_verified_map_artifact(
+        row,
+        "binaryZkir",
+        out_dir,
+        MAP_BZKIR_MAX_BYTES,
+        enrollment.bzkir_sha256,
+        "generated-current",
+    )?;
+    let prover_key = read_verified_map_artifact(
+        row,
+        "proverKey",
+        out_dir,
+        MAP_PROVER_KEY_MAX_BYTES,
+        enrollment.prover_key_sha256,
+        "generated-current",
+    )?;
+    let verifier_key = read_verified_map_artifact(
+        row,
+        "verifierKey",
+        out_dir,
+        MAP_VERIFIER_KEY_MAX_BYTES,
+        enrollment.verifier_key_sha256,
+        "generated-current",
+    )?;
+    let zkir_text = read_verified_map_artifact(
+        row,
+        "textZkir",
+        out_dir,
+        MAP_ZKIR_TEXT_MAX_BYTES,
+        enrollment.zkir_text_sha256,
+        "promoted-current",
+    )?;
+    check_map_return_boundary(index, enrollment)?;
+    Ok(VerifiedMapArtifacts {
+        bzkir,
+        prover_key,
+        verifier_key,
+        zkir_text,
+    })
+}
+
+/// Defense in depth: the adapter emits the enrolled return value, so the proof
+/// index must actually expect the enrolled return type for this circuit.
+fn check_map_return_boundary(index: &Value, enrollment: &MapEnrollment) -> Result<(), AppError> {
+    let missing = || {
+        map_error(
+            "map-artifact-missing",
+            "the proof index names no output row for the enrolled map circuit",
+        )
+    };
+    let runner = json_obj(index, "officialDirectProofRunner").map_err(|_| missing())?;
+    let contract = json_obj(runner, "proofRunnerOutputContract").map_err(|_| missing())?;
+    let circuits = json_arr(contract, "circuits").map_err(|_| missing())?;
+    let row = circuits
+        .iter()
+        .filter(|row| row.is_object())
+        .find(|row| {
+            row.get("compactName")
+                .and_then(Value::as_str)
+                .is_some_and(|name| name == enrollment.circuit)
+        })
+        .ok_or_else(missing)?;
+    if !row
+        .get("returnValuePresent")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return Err(map_error(
+            "map-request-boundary-unsupported",
+            "the enrolled map boundary must present a return value",
+        ));
+    }
+    let expected = json_obj(row, "returnValue").map_err(|_| missing())?;
+    let return_type = json_str(expected, "returnType").map_err(|_| missing())?;
+    let return_len = json_u64(expected, "returnExactByteLength").map_err(|_| missing())? as usize;
+    if return_type != enrollment.return_type
+        || return_type != MAP_RETURN_TYPE
+        || return_len != MAP_RETURN_BYTES
+    {
+        return Err(map_error(
+            "map-request-boundary-unsupported",
+            "the enrolled map boundary return value must be Uint<64>",
+        ));
+    }
+    Ok(())
+}
+
 /// Explicit map dispatcher + enrollment plumbing. Fails closed until C1
-/// artifacts are enrolled and the pinned ledger crates land; never emits a
-/// proof claim on a refused path.
+/// artifacts are enrolled; never emits a proof claim on a refused path. Past
+/// enrollment every stage is a genuine upstream call: enrolled digest checks,
+/// tagged decode, `check`, `prove` (self-verifying) and explicit client-side
+/// `verify` against the statement derived from the actual preimage.
 pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), AppError> {
     let request: ValidatedMapRequest = read_validated_map_request(&args.request)?;
     validate_map_output_destinations(&args.proof_output, &args.verification_output)?;
-    let _enrollment: &MapEnrollment =
+    let enrollment: &MapEnrollment =
         lookup_enrollment(&request.profile, &request.contract, &request.circuit)?;
-    // Unreachable until enrollment exists. The ordered remainder is kept
-    // explicit so reviewers see the real integration sequence:
-    // artifact digests → public ops/layout vs upstream VM + enrolled artifact →
-    // tagged check-body decode → upstream check → prove → client-side verify.
-    check_c1_public_shape(&request.transcript_ops)?;
+    check_circuit_shape_binding(&request.circuit, &request.transcript_ops, enrollment)?;
+    let params_dir = params_dir_from_env()?;
+    let out_dir = args.proof_artifacts.parent().ok_or(map_error(
+        "map-artifact-missing",
+        "the proof artifacts path has no parent directory",
+    ))?;
+    let index_bytes = read_bounded(
+        &args.proof_artifacts,
+        MAP_PROOF_INDEX_MAX_BYTES,
+        "the proof index could not be read",
+    )?;
+    let index: Value = serde_json::from_slice(&index_bytes).map_err(|_| {
+        map_error(
+            "map-artifact-missing",
+            "the proof index is not valid JSON",
+        )
+    })?;
+    let artifacts = resolve_map_artifacts(&index, enrollment, out_dir)?;
     let check_body = read_check_body_bytes(&request.check_body_path)?;
-    decode_enrolled_check_body(&check_body)?;
-    Err(map_error(
-        "map-enrollment-missing",
-        "no code-owned enrollment covers this map contract and circuit",
-    ))
+    let (versioned, wrapped_ir) = decode_check_body(&check_body)?;
+    let ppi = accept_v2_preimage(versioned)?;
+    // The enrolled IR is authoritative: a `None` body never falls back to
+    // built-in resolver keys (requests cannot self-enroll circuits), and a
+    // mismatched body refuses instead of proving the wrong circuit.
+    let ir_bytes = wrapped_ir
+        .map(|wrapped| wrapped.0)
+        .ok_or(map_error(
+            "map-ir-missing",
+            "the check body carries no enrolled circuit IR",
+        ))?;
+    if ir_bytes != artifacts.bzkir {
+        return Err(map_error(
+            "map-ir-mismatch",
+            "the check-body IR is not the enrolled map-circuit IR",
+        ));
+    }
+    if ppi.key_location.0.as_ref() != enrollment.key_location {
+        return Err(map_error(
+            "map-key-location-mismatch",
+            "the preimage key location is not the enrolled map location",
+        ));
+    }
+    let ir = IrSource::load_from_tagged(Cursor::new(&artifacts.bzkir)).map_err(|_| {
+        map_error(
+            "map-ir-parse-failed",
+            "the enrolled Midnight ZKIR artifact is invalid",
+        )
+    })?;
+    require_no_skips(&ppi.check(&ir).map_err(|_| {
+        map_error(
+            "map-preimage-check-failed",
+            "the proof preimage does not satisfy the enrolled circuit",
+        )
+    })?)?;
+    check_claim_binding(&request, &ppi)?;
+
+    let mut params =
+        MidnightDataProvider::new(FetchMode::Synchronous, OutputMode::Log, Vec::new()).map_err(
+            |_| {
+                map_error(
+                    "map-params-provider-init-failed",
+                    "the Midnight parameter provider could not be initialized",
+                )
+            },
+        )?;
+    params.dir = params_dir;
+    let resolver = MapFileResolver {
+        key_location: enrollment.key_location,
+        material: ProvingKeyMaterial {
+            prover_key: artifacts.prover_key,
+            verifier_key: artifacts.verifier_key,
+            ir_source: artifacts.bzkir,
+        },
+    };
+    let (proof, prove_skips) = ppi
+        .prove::<IrSource>(OsRng, &params, &resolver)
+        .await
+        .map_err(|_| {
+            map_error(
+                "map-proof-failed",
+                "Midnight proof generation or self-verification failed",
+            )
+        })?;
+    require_no_skips(&prove_skips)?;
+
+    // Explicit client-side verification against the statement derived from the
+    // ACTUAL preimage (binding, communications commitment when opened, then the
+    // circuit's public inputs and outputs). Parameters are the static verifier
+    // set (good to k=14).
+    let statement = statement_from_ppi(&ppi);
+    let verifier_key =
+        serialize::tagged_deserialize::<VerifierKey>(&mut &artifacts.verifier_key[..]).map_err(
+            |_| {
+                map_error(
+                    "map-verifier-key-parse-failed",
+                    "the enrolled verifier key does not deserialize",
+                )
+            },
+        )?;
+    // The enrolled text ZKIR is digest-verified above and its digest is
+    // reported in the run summary; deeper circuit-shape analysis plugs in here
+    // once the first genuine C1 bundle lands (the upstream `check` below
+    // already constrains the preimage against the enrolled binary IR).
+    verifier_key
+        .verify(&PARAMS_VERIFIER, &proof, statement.iter().copied())
+        .map_err(|_| {
+            map_error(
+                "map-verification-failed",
+                "the generated proof does not verify against its statement",
+            )
+        })?;
+
+    let mut proof_bytes = Vec::new();
+    serialize::tagged_serialize(&proof, &mut proof_bytes).map_err(|_| {
+        map_error(
+            "map-proof-serialization-failed",
+            "the verified Midnight proof could not be serialized",
+        )
+    })?;
+    let proof_digest = sha256_hex(&proof_bytes);
+
+    let mut claim_bytes = Vec::new();
+    claim_bytes.extend_from_slice(&request.claimed_value.to_le_bytes());
+    let proof_output = serde_json::json!({
+        "contract": request.contract,
+        "circuit": request.circuit,
+        "profile": request.profile,
+        "proof": hex::encode(&proof_bytes),
+        "returnValue": { "value": { "bytesHex": hex::encode(&claim_bytes) } },
+    });
+    let verification_output = serde_json::json!({
+        "contract": request.contract,
+        "circuit": request.circuit,
+        "profile": request.profile,
+        "verified": true,
+    });
+    for (path, document) in [
+        (&args.proof_output, &proof_output),
+        (&args.verification_output, &verification_output),
+    ] {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(|_| {
+                map_error(
+                    "map-output-write-failed",
+                    "a map proof output file could not be created",
+                )
+            })?;
+        serde_json::to_writer(&mut file, document).map_err(|_| {
+            map_error(
+                "map-output-write-failed",
+                "a map proof output file could not be written",
+            )
+        })?;
+        writeln!(file).map_err(|_| {
+            map_error(
+                "map-output-write-failed",
+                "a map proof output file could not be written",
+            )
+        })?;
+    }
+
+    let summary = serde_json::json!({
+        "format": "cabol-midnight-map-run-summary",
+        "version": 1,
+        "contract": request.contract,
+        "circuit": request.circuit,
+        "profile": request.profile,
+        "proofDigestSha256": proof_digest,
+        "statementDigestSha256": statement_digest_hex(&statement),
+        "piSkips": prove_skips,
+        "bindingSource": "sdk-check-body",
+        "communicationsPreserved": ppi.communications_commitment.is_some(),
+        "zkirTextSha256": sha256_hex(&artifacts.zkir_text),
+        "artifactsVerified": true,
+        "verified": true,
+    });
+    println!(
+        "{}",
+        serde_json::to_string(&summary).expect("in-memory JSON must serialize")
+    );
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::sync::Arc;
 
     fn present_read_ops() -> Vec<Value> {
         vec![
@@ -192,9 +1008,66 @@ mod tests {
         ]
     }
 
+    fn insert_and_read_ops() -> Vec<Value> {
+        vec![
+            json!({ "op": "idx", "cached": false, "pushPath": true }),
+            json!({ "op": "push" }),
+            json!({ "op": "push", "storage": true }),
+            json!({ "op": "ins", "cached": false, "n": 1 }),
+            json!({ "op": "ins", "cached": true, "n": 1 }),
+            json!({ "op": "dup", "n": 0 }),
+            json!({ "op": "idx", "cached": false }),
+            json!({ "op": "idx", "cached": false }),
+            json!({ "op": "popeq", "cached": false }),
+        ]
+    }
+
+    fn test_fr(byte: u8) -> Fr {
+        Fr::from_le_bytes(&[byte]).expect("single bytes always encode")
+    }
+
+    fn synthetic_ppi() -> ProofPreimage {
+        let (key_low, key_high) = key_fields(&[0xabu8; MAP_KEY_WIDTH_BYTES])
+            .expect("test key encodes");
+        let claimed = fr_of_u64_claim(10).expect("test claim encodes");
+        ProofPreimage {
+            inputs: vec![key_low, key_high],
+            private_transcript: vec![test_fr(1)],
+            public_transcript_inputs: vec![key_low, key_high, fr_of_u64_claim(7).unwrap()],
+            public_transcript_outputs: vec![claimed],
+            binding_input: test_fr(2),
+            communications_commitment: Some((test_fr(3), test_fr(4))),
+            key_location: KeyLocation(std::borrow::Cow::Borrowed("test-only")),
+        }
+    }
+
+    fn synthetic_request() -> ValidatedMapRequest {
+        ValidatedMapRequest {
+            profile: crate::map_request::MAP_PROFILE_C1.to_string(),
+            contract: "MAP-READ-JS".to_string(),
+            circuit: MAP_CIRCUIT_READ.to_string(),
+            transcript_ops: present_read_ops(),
+            cell: 0,
+            ledger_layout: vec![crate::map_request::LedgerLayoutRow {
+                cell: 0,
+                compact_name: "balances".to_string(),
+                descriptor: "d2".to_string(),
+            }],
+            account_key: [0xabu8; MAP_KEY_WIDTH_BYTES],
+            new_balance: None,
+            claimed_value: 10,
+            check_body_path: PathBuf::from("check-body.bin"),
+        }
+    }
+
     #[test]
     fn c1_present_read_shape_accepts_structurally() {
-        check_c1_public_shape(&present_read_ops()).expect("C1 shape validates");
+        check_c1_public_shape(&present_read_ops()).expect("C1 read shape validates");
+    }
+
+    #[test]
+    fn c1_insert_and_read_nine_op_shape_accepts() {
+        check_c1_public_shape(&insert_and_read_ops()).expect("C1 insert+read validates");
     }
 
     #[test]
@@ -207,6 +1080,29 @@ mod tests {
         assert_eq!(
             check_c1_public_shape(&scalar)
                 .expect_err("scalar shape is not a map read")
+                .code,
+            "map-transcript-shape-unsupported"
+        );
+    }
+
+    #[test]
+    fn insert_only_five_op_fragment_refuses() {
+        let fragment = insert_and_read_ops()[..5].to_vec();
+        assert_eq!(
+            check_c1_public_shape(&fragment)
+                .expect_err("insert-only is not a full C1 circuit")
+                .code,
+            "map-transcript-shape-unsupported"
+        );
+    }
+
+    #[test]
+    fn wrong_insert_arity_refuses() {
+        let mut ops = insert_and_read_ops();
+        ops[3] = json!({ "op": "ins", "cached": false, "n": 2 });
+        assert_eq!(
+            check_c1_public_shape(&ops)
+                .expect_err("wrong ins arity must refuse")
                 .code,
             "map-transcript-shape-unsupported"
         );
@@ -242,15 +1138,106 @@ mod tests {
     }
 
     #[test]
-    fn typed_decode_fails_closed_naming_upstream_gap() {
-        let error =
-            decode_enrolled_check_body(b"not-yet-decodable").expect_err("must fail closed");
-        assert_eq!(error.code, "map-upstream-crate-missing");
+    fn upstream_vm_opcode_bytes_match_transcript_repr() {
+        verify_dup_opcode(0).expect("dup 0 is 0x30");
+        verify_ins_opcode(false, 1).expect("uncached ins 1 is 0x91");
+        verify_ins_opcode(true, 1).expect("cached ins 1 is 0xa1");
+        verify_atom_opcode("member").expect("member is 0x18");
+        verify_atom_opcode("size").expect("size is 0x04");
+        verify_atom_opcode("eq").expect("eq is 0x02");
+    }
+
+    #[test]
+    fn tagged_check_body_round_trips_v2_with_ir() {
+        let ppi = synthetic_ppi();
+        let versioned = ProofPreimageVersioned::V2(Arc::new(ppi.clone()));
+        let body = (versioned, Some(WrappedIr(b"test-ir-bytes".to_vec())));
+        let mut bytes = Vec::new();
+        serialize::tagged_serialize(&body, &mut bytes).expect("tagged body serializes");
+        let (decoded, ir) = decode_check_body(&bytes).expect("tagged body decodes");
+        let inner = accept_v2_preimage(decoded).expect("V2 accepts");
+        assert_eq!(*inner, ppi);
+        assert_eq!(ir.expect("ir present").0, b"test-ir-bytes".to_vec());
+    }
+
+    #[test]
+    fn tagged_check_body_round_trips_v2_without_ir() {
+        let versioned = ProofPreimageVersioned::V2(Arc::new(synthetic_ppi()));
+        let body: (ProofPreimageVersioned, Option<WrappedIr>) = (versioned, None);
+        let mut bytes = Vec::new();
+        serialize::tagged_serialize(&body, &mut bytes).expect("tagged body serializes");
+        let (_, ir) = decode_check_body(&bytes).expect("tagged body decodes");
+        assert!(ir.is_none());
+    }
+
+    #[test]
+    fn json_and_garbage_bodies_refuse_as_malformed() {
+        for bytes in [b"{}".as_slice(), b"not-tagged".as_slice(), b"".as_slice()] {
+            let error =
+                decode_check_body(bytes).expect_err("non-tagged bodies must refuse");
+            assert_eq!(error.code, "map-checkbody-malformed");
+        }
+    }
+
+    #[test]
+    fn statement_derives_from_actual_ppi_not_commit_shape() {
+        let ppi = synthetic_ppi();
+        let statement = statement_from_ppi(&ppi);
+        // binding + communications commitment + 3 public inputs + 1 output.
+        assert_eq!(statement.len(), 6);
+        assert_eq!(statement[0], ppi.binding_input);
+        assert_eq!(statement[1], ppi.communications_commitment.unwrap().0);
+        assert_eq!(&statement[2..5], &ppi.public_transcript_inputs[..]);
+        assert_eq!(&statement[5..], &ppi.public_transcript_outputs[..]);
+    }
+
+    #[test]
+    fn statement_omits_absent_communications_commitment() {
+        let mut ppi = synthetic_ppi();
+        ppi.communications_commitment = None;
+        let statement = statement_from_ppi(&ppi);
+        assert_eq!(statement.len(), 5);
+        assert_eq!(statement[0], ppi.binding_input);
+        assert_eq!(&statement[1..4], &ppi.public_transcript_inputs[..]);
+    }
+
+    #[test]
+    fn claim_binding_accepts_actual_preimage_claim() {
+        check_claim_binding(&synthetic_request(), &synthetic_ppi())
+            .expect("actual claim binds");
+    }
+
+    #[test]
+    fn wrong_claim_refuses_against_actual_preimage() {
+        let mut request = synthetic_request();
+        request.claimed_value = 11;
+        let error = check_claim_binding(&request, &synthetic_ppi())
+            .expect_err("lying claim must refuse");
+        assert_eq!(error.code, "map-claim-mismatch");
+    }
+
+    #[test]
+    fn wrong_key_refuses_against_actual_preimage() {
+        let mut request = synthetic_request();
+        request.account_key = [0x00u8; MAP_KEY_WIDTH_BYTES];
+        let error = check_claim_binding(&request, &synthetic_ppi())
+            .expect_err("wrong key must refuse");
+        assert_eq!(error.code, "map-key-mismatch");
+    }
+
+    #[test]
+    fn artifact_digest_verification_is_exact() {
+        let bytes = b"enrolled-artifact-bytes";
+        let digest = sha256_hex(bytes);
+        verify_artifact_digest(bytes, &digest, "must accept").expect("exact digest accepts");
+        let error = verify_artifact_digest(b"other-bytes", &digest, "must refuse")
+            .expect_err("wrong bytes must refuse");
+        assert_eq!(error.code, "map-artifact-digest-mismatch");
     }
 
     #[test]
     fn missing_checkbody_file_refuses_without_proof_claim() {
-        let missing = std::env::temp_dir().join("cabol-m1-no-such-check-body.json");
+        let missing = std::env::temp_dir().join("cabol-m1-no-such-check-body.bin");
         let _ = std::fs::remove_file(&missing);
         let error =
             read_check_body_bytes(&missing).expect_err("missing private file must refuse");

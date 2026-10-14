@@ -6,6 +6,14 @@
 //! in `lib.rs` is unchanged. Actual C1 artifacts are not enrolled yet, so every
 //! validated request still fails closed downstream in `map_registry` /
 //! `map_adapter`. No artifact hashes are invented here.
+//!
+//! C1 actual source: `test/golden/midnight/map_read_js/map_read_js.cabol`
+//! (`MAP-READ-JS`), circuits `insert_and_read` (5 insert ops + 4 read ops) and
+//! `read_balance` (4 read ops). The request retains the complete ordered ledger
+//! layout and the required call arguments (key/value + claimed read value) so
+//! the adapter can validate the requested claim against the actual preimage.
+//! The private check body is a RAW tagged-binary `/check` file (`.bin`), never
+//! JSON and never committed.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -25,12 +33,16 @@ pub const MAP_PROFILE_C1: &str = "c1-bytes32-uint64-v1";
 
 /// Bound on the map request document itself.
 pub const MAP_REQUEST_MAX_BYTES: u64 = 1024 * 1024;
-/// Bound on the uncommitted private SDK `/check` body file.
+/// Bound on the uncommitted private SDK `/check` body file (raw tagged binary).
 pub const MAP_CHECK_BODY_MAX_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Key/value widths of the exact C1 profile.
 pub const MAP_KEY_WIDTH_BYTES: usize = 32;
 pub const MAP_VALUE_WIDTH_BYTES: usize = 8;
+
+/// The two C1 circuits of `MAP-READ-JS`.
+pub const MAP_CIRCUIT_READ: &str = "read_balance";
+pub const MAP_CIRCUIT_INSERT_AND_READ: &str = "insert_and_read";
 
 /// Transcript-VM op vocabulary admitted by `src/midnight/transcript_repr.mli`.
 const MAP_OP_VOCABULARY: &[&str] = &[
@@ -48,7 +60,18 @@ struct MapRequestDocument {
     circuit: String,
     transcript_ops: Vec<Value>,
     ledger_cell_layout: Value,
+    ledger_layout: Vec<Value>,
+    call_arguments: Value,
     check_body_path: String,
+}
+
+/// One ordered ledger-layout row: the complete cell order is retained, never
+/// inferred from an untrusted replay name.
+#[derive(Debug, Clone)]
+pub struct LedgerLayoutRow {
+    pub cell: u64,
+    pub compact_name: String,
+    pub descriptor: String,
 }
 
 /// The validated map request: every string/structural invariant holds, but
@@ -60,6 +83,12 @@ pub struct ValidatedMapRequest {
     pub circuit: String,
     pub transcript_ops: Vec<Value>,
     pub cell: u64,
+    pub ledger_layout: Vec<LedgerLayoutRow>,
+    pub account_key: [u8; MAP_KEY_WIDTH_BYTES],
+    /// Present exactly for `insert_and_read`; must equal `claimed_value`.
+    pub new_balance: Option<u64>,
+    /// The requested read claim, validated against the actual preimage.
+    pub claimed_value: u64,
     pub check_body_path: PathBuf,
 }
 
@@ -106,26 +135,27 @@ fn read_bounded(path: &Path, cap: u64) -> Result<Vec<u8>, AppError> {
 }
 
 /// Resolve the private check-body reference strictly inside the request
-/// directory: no absolute paths, no parent escapes. The file itself stays
-/// uncommitted under git-ignored `/build/private/`; only the reference travels
-/// in the request.
+/// directory: no absolute paths, no parent escapes, and a `.bin` suffix (raw
+/// tagged-binary `/check` body, never JSON). The file itself stays uncommitted
+/// under git-ignored `/build/private/`; only the reference travels in the
+/// request.
 fn resolve_check_body_path(request_file: &Path, stated: &str) -> Result<PathBuf, AppError> {
+    let invalid = || {
+        map_error(
+            "map-checkbody-path-invalid",
+            "the check-body path is not a request-dir-relative .bin path",
+        )
+    };
     let relative = Path::new(stated);
     if relative.is_absolute()
         || relative
             .components()
             .any(|c| matches!(c, Component::ParentDir))
     {
-        return Err(map_error(
-            "map-checkbody-path-invalid",
-            "the check-body path is not request-dir-relative",
-        ));
+        return Err(invalid());
     }
-    if stated.is_empty() {
-        return Err(map_error(
-            "map-checkbody-path-invalid",
-            "the check-body path is empty",
-        ));
+    if stated.is_empty() || !stated.ends_with(".bin") {
+        return Err(invalid());
     }
     let dir = request_file.parent().ok_or(map_error(
         "map-request-read-failed",
@@ -184,6 +214,106 @@ fn check_cell_layout(layout: &Value) -> Result<u64, AppError> {
     Ok(cell)
 }
 
+/// Retain the complete ordered ledger layout: strictly ascending cells, each
+/// naming its compact name and descriptor, covering the request cell.
+fn check_ledger_layout(rows: &[Value], cell: u64) -> Result<Vec<LedgerLayoutRow>, AppError> {
+    let malformed = || {
+        map_error(
+            "map-layout-malformed",
+            "the ordered ledger layout is not a complete ascending cell order",
+        )
+    };
+    if rows.is_empty() {
+        return Err(malformed());
+    }
+    let mut out = Vec::with_capacity(rows.len());
+    let mut previous: Option<u64> = None;
+    for row in rows {
+        let obj = row.as_object().ok_or_else(malformed)?;
+        let row_cell = obj.get("cell").and_then(Value::as_u64).ok_or_else(malformed)?;
+        let compact_name = obj
+            .get("compactName")
+            .and_then(Value::as_str)
+            .ok_or_else(malformed)?;
+        let descriptor = obj
+            .get("descriptor")
+            .and_then(Value::as_str)
+            .ok_or_else(malformed)?;
+        if compact_name.is_empty() || descriptor.is_empty() {
+            return Err(malformed());
+        }
+        if let Some(prev) = previous {
+            if row_cell <= prev {
+                return Err(malformed());
+            }
+        }
+        previous = Some(row_cell);
+        out.push(LedgerLayoutRow {
+            cell: row_cell,
+            compact_name: compact_name.to_string(),
+            descriptor: descriptor.to_string(),
+        });
+    }
+    if !out.iter().any(|row| row.cell == cell) {
+        return Err(malformed());
+    }
+    Ok(out)
+}
+
+fn parse_u64_field(value: &Value) -> Option<u64> {
+    match value {
+        Value::Number(number) => number.as_u64(),
+        Value::String(text) => text.parse::<u64>().ok(),
+        _ => None,
+    }
+}
+
+fn parse_key_hex(value: &Value) -> Option<[u8; MAP_KEY_WIDTH_BYTES]> {
+    let text = value.as_str()?;
+    let bytes = hex::decode(text.trim()).ok()?;
+    if bytes.len() != MAP_KEY_WIDTH_BYTES {
+        return None;
+    }
+    let mut key = [0u8; MAP_KEY_WIDTH_BYTES];
+    key.copy_from_slice(&bytes);
+    Some(key)
+}
+
+/// Retain the required call arguments: the 32-byte account key plus the claimed
+/// read value; `newBalance` is present exactly for `insert_and_read` and must
+/// equal the claim (the insert writes what the read returns).
+fn check_call_arguments(
+    arguments: &Value,
+    circuit: &str,
+) -> Result<([u8; MAP_KEY_WIDTH_BYTES], Option<u64>, u64), AppError> {
+    let malformed = || {
+        map_error(
+            "map-callargs-malformed",
+            "the call arguments are not the exact C1 key/value/claim shape",
+        )
+    };
+    let obj = arguments.as_object().ok_or_else(malformed)?;
+    let account_key = obj
+        .get("accountKey")
+        .and_then(parse_key_hex)
+        .ok_or_else(malformed)?;
+    let claimed_value = obj
+        .get("claimedValue")
+        .and_then(parse_u64_field)
+        .ok_or_else(malformed)?;
+    let new_balance = match obj.get("newBalance") {
+        None => None,
+        Some(value) => Some(parse_u64_field(value).ok_or_else(malformed)?),
+    };
+    let wants_insert = circuit == MAP_CIRCUIT_INSERT_AND_READ;
+    match (wants_insert, new_balance) {
+        (true, Some(written)) if written == claimed_value => {}
+        (false, None) => {}
+        _ => return Err(malformed()),
+    }
+    Ok((account_key, new_balance, claimed_value))
+}
+
 /// Read and strictly validate a v2 map request. Enrollment, artifact digests,
 /// and the typed check-body decode happen downstream in `map_adapter` and fail
 /// closed until real C1 artifacts are enrolled.
@@ -227,6 +357,9 @@ pub fn read_validated_map_request(path: &Path) -> Result<ValidatedMapRequest, Ap
     }
     check_op_vocabulary(&document.transcript_ops)?;
     let cell = check_cell_layout(&document.ledger_cell_layout)?;
+    let ledger_layout = check_ledger_layout(&document.ledger_layout, cell)?;
+    let (account_key, new_balance, claimed_value) =
+        check_call_arguments(&document.call_arguments, &document.circuit)?;
     let check_body_path = resolve_check_body_path(path, &document.check_body_path)?;
     Ok(ValidatedMapRequest {
         profile: document.profile,
@@ -234,6 +367,10 @@ pub fn read_validated_map_request(path: &Path) -> Result<ValidatedMapRequest, Ap
         circuit: document.circuit,
         transcript_ops: document.transcript_ops,
         cell,
+        ledger_layout,
+        account_key,
+        new_balance,
+        claimed_value,
         check_body_path,
     })
 }
@@ -248,16 +385,23 @@ mod tests {
             "version": MAP_REQUEST_VERSION,
             "target": MAP_TARGET,
             "profile": MAP_PROFILE_C1,
-            "contract": "LEDGER-MAP-LOOKUP",
-            "circuit": "lookup",
+            "contract": "MAP-READ-JS",
+            "circuit": MAP_CIRCUIT_READ,
             "transcriptOps": [
                 { "op": "dup", "n": 0 },
                 { "op": "idx", "cached": false },
                 { "op": "idx", "cached": false },
                 { "op": "popeq", "cached": false },
             ],
-            "ledgerCellLayout": { "cell": 1, "keyWidth": 32, "valueWidth": 8 },
-            "checkBodyPath": "check-body.json",
+            "ledgerCellLayout": { "cell": 0, "keyWidth": 32, "valueWidth": 8 },
+            "ledgerLayout": [
+                { "cell": 0, "compactName": "balances", "descriptor": "d2" }
+            ],
+            "callArguments": {
+                "accountKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+                "claimedValue": "10"
+            },
+            "checkBodyPath": "check-body.bin",
         });
         if let (Some(map), Some(extra)) = (
             base.as_object_mut(),
@@ -268,6 +412,28 @@ mod tests {
             }
         }
         base
+    }
+
+    fn insert_and_read_request() -> serde_json::Value {
+        minimal_request(serde_json::json!({
+            "circuit": MAP_CIRCUIT_INSERT_AND_READ,
+            "transcriptOps": [
+                { "op": "idx", "cached": false, "pushPath": true },
+                { "op": "push" },
+                { "op": "push", "storage": true },
+                { "op": "ins", "cached": false, "n": 1 },
+                { "op": "ins", "cached": true, "n": 1 },
+                { "op": "dup", "n": 0 },
+                { "op": "idx", "cached": false },
+                { "op": "idx", "cached": false },
+                { "op": "popeq", "cached": false },
+            ],
+            "callArguments": {
+                "accountKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+                "newBalance": "10",
+                "claimedValue": "10"
+            },
+        }))
     }
 
     fn write_request(dir: &Path, name: &str, document: serde_json::Value) -> PathBuf {
@@ -288,17 +454,33 @@ mod tests {
     }
 
     #[test]
-    fn minimal_v2_request_validates structurally() {
+    fn minimal_v2_request_validates_structurally() {
         let dir = temp_dir("accept");
         let path = write_request(&dir, "request.json", minimal_request(serde_json::json!({})));
         let validated = read_validated_map_request(&path).expect("minimal v2 validates");
         assert_eq!(validated.profile, MAP_PROFILE_C1);
-        assert_eq!(validated.cell, 1);
+        assert_eq!(validated.cell, 0);
         assert_eq!(validated.transcript_ops.len(), 4);
+        assert_eq!(validated.ledger_layout.len(), 1);
+        assert_eq!(validated.ledger_layout[0].compact_name, "balances");
+        assert_eq!(validated.claimed_value, 10);
+        assert!(validated.new_balance.is_none());
         assert_eq!(
             validated.check_body_path,
-            dir.join("check-body.json")
+            dir.join("check-body.bin")
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn insert_and_read_request_validates_with_nine_ops() {
+        let dir = temp_dir("insert-read");
+        let path = write_request(&dir, "request.json", insert_and_read_request());
+        let validated = read_validated_map_request(&path).expect("insert_and_read validates");
+        assert_eq!(validated.circuit, MAP_CIRCUIT_INSERT_AND_READ);
+        assert_eq!(validated.transcript_ops.len(), 9);
+        assert_eq!(validated.new_balance, Some(10));
+        assert_eq!(validated.claimed_value, 10);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -365,9 +547,9 @@ mod tests {
     }
 
     #[test]
-    fn absolute_and_parent_checkbody_paths_refuse() {
+    fn absolute_parent_and_non_bin_checkbody_paths_refuse() {
         let dir = temp_dir("checkbody");
-        for stated in ["/tmp/evil.json", "../evil.json", "sub/../../evil.json"] {
+        for stated in ["/tmp/evil.bin", "../evil.bin", "sub/../../evil.bin", "check-body.json", "check-body"] {
             let path = write_request(
                 &dir,
                 "request.json",
@@ -386,7 +568,7 @@ mod tests {
             &dir,
             "request.json",
             minimal_request(
-                serde_json::json!({ "ledgerCellLayout": { "cell": 1, "keyWidth": 16, "valueWidth": 8 } }),
+                serde_json::json!({ "ledgerCellLayout": { "cell": 0, "keyWidth": 16, "valueWidth": 8 } }),
             ),
         );
         assert_eq!(
@@ -394,6 +576,95 @@ mod tests {
                 .expect_err("width must refuse")
                 .code,
             "map-layout-malformed"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unordered_or_coverless_ledger_layout_refuses() {
+        let dir = temp_dir("layout-order");
+        let unordered = write_request(
+            &dir,
+            "unordered.json",
+            minimal_request(serde_json::json!({ "ledgerLayout": [
+                { "cell": 1, "compactName": "other", "descriptor": "d9" },
+                { "cell": 0, "compactName": "balances", "descriptor": "d2" },
+            ] })),
+        );
+        assert_eq!(
+            read_validated_map_request(&unordered)
+                .expect_err("order matters")
+                .code,
+            "map-layout-malformed"
+        );
+        let coverless = write_request(
+            &dir,
+            "coverless.json",
+            minimal_request(serde_json::json!({ "ledgerLayout": [
+                { "cell": 1, "compactName": "other", "descriptor": "d9" },
+            ] })),
+        );
+        assert_eq!(
+            read_validated_map_request(&coverless)
+                .expect_err("layout must cover the cell")
+                .code,
+            "map-layout-malformed"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn malformed_call_arguments_refuse() {
+        let dir = temp_dir("callargs");
+        // Short key.
+        let short_key = write_request(
+            &dir,
+            "short.json",
+            minimal_request(serde_json::json!({ "callArguments": {
+                "accountKey": "00ff",
+                "claimedValue": "10"
+            } })),
+        );
+        assert_eq!(
+            read_validated_map_request(&short_key)
+                .expect_err("short key must refuse")
+                .code,
+            "map-callargs-malformed"
+        );
+        // newBalance on a read circuit.
+        let stray_write = write_request(
+            &dir,
+            "stray.json",
+            minimal_request(serde_json::json!({ "callArguments": {
+                "accountKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+                "newBalance": "10",
+                "claimedValue": "10"
+            } })),
+        );
+        assert_eq!(
+            read_validated_map_request(&stray_write)
+                .expect_err("stray newBalance must refuse")
+                .code,
+            "map-callargs-malformed"
+        );
+        // Claim/write mismatch on insert_and_read.
+        let mismatch = write_request(
+            &dir,
+            "mismatch.json",
+            minimal_request(serde_json::json!({
+                "circuit": MAP_CIRCUIT_INSERT_AND_READ,
+                "callArguments": {
+                    "accountKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+                    "newBalance": "10",
+                    "claimedValue": "11"
+                }
+            })),
+        );
+        assert_eq!(
+            read_validated_map_request(&mismatch)
+                .expect_err("mismatched claim must refuse")
+                .code,
+            "map-callargs-malformed"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
