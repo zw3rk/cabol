@@ -999,7 +999,7 @@ let parse_routines c =
   loop ();
   !routines
 
-let parse_program_tokens ~file:_ (tokens : token list) :
+let parse_program_tokens ~file:_ ~checks (tokens : token list) :
     (program, error) result =
   let c = cursor_of tokens in
   try
@@ -1070,16 +1070,19 @@ let parse_program_tokens ~file:_ (tokens : token list) :
         vars;
         routines;
         body = !stmts;
+        checks;
         at =
           span prog_tok.span.file prog_tok.span.start_p end_tok.span.end_p;
       }
   with Parse_failure err -> Error err
 
 let parse_program ~file (src : string) : (program, error) result =
-  match Ep_lex.tokenize ~file src with
-  | Error lex ->
-      Error { message = lex.message; at = lex.at }
-  | Ok tokens -> parse_program_tokens ~file tokens
+  match Ep_lex.compiler_switches ~file src with
+  | Error lex -> Error { message = lex.message; at = lex.at }
+  | Ok checks -> (
+      match Ep_lex.tokenize ~file src with
+      | Error lex -> Error { message = lex.message; at = lex.at }
+      | Ok tokens -> parse_program_tokens ~checks ~file tokens)
 
 
 let rec parse_unit ~file (src : string) : (unit_source, error) result =

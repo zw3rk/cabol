@@ -906,6 +906,18 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Check-class directives on the locked route.
+(test
+ (name test_check_policy)
+ (modules test_check_policy)
+ (libraries cabol.pascard cabol.common cabol.backend ounit2)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; -O LEVEL / --no-optimize on `pascard compile` (CLI option test).
 (test
  (name test_optflag_cli)

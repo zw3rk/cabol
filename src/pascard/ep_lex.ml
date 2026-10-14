@@ -193,3 +193,161 @@ let tokenize ~file (src : string) : (token list, error) result =
   try Ok (loop 0 []) with
   | Lex_failure (message, p) ->
       Error { message; at = span file p { line = p.line; col = p.col + 1 } }
+
+let known_switch_names = "LEDGERCHECKS, FAULTGUARDS, PURPOSECHECKS"
+
+let switch_class name =
+  match String.uppercase_ascii name with
+  | "LEDGERCHECKS" -> Ok Cabol_common.Check_policy.Ledger_context
+  | "FAULTGUARDS" -> Ok Cabol_common.Check_policy.Fault_guards
+  | "PURPOSECHECKS" -> Ok Cabol_common.Check_policy.Purpose
+  | other ->
+      Error
+        (Printf.sprintf "unknown check class %S (known: %s)" other
+           known_switch_names)
+
+(** [{$NAME ON|OFF}] where a [{…}] comment would start. ON is ignored.
+    OFF is a source directive located at the '{'. An unknown name is an
+    error that lists the three switches. The tokenizer still treats the
+    braces as a comment, so the token stream is unchanged. *)
+let compiler_switches ~file src =
+  let n = String.length src in
+  let line = ref 1 and col = ref 1 in
+  let advance c = if c = '\n' then (incr line; col := 1) else incr col in
+  let here () = { line = !line; col = !col } in
+  let fail p message =
+    Error { message; at = span file p { line = p.line; col = p.col + 1 } }
+  in
+  let rec skip_line i =
+    if i >= n then i
+    else if src.[i] = '\n' then (advance '\n'; i + 1)
+    else (advance src.[i]; skip_line (i + 1))
+  in
+  (* An unclosed comment or string hides the rest of the file from
+     switch scanning. That is not a compile error: the real tokenizer
+     reports its own lex errors, and a switch-free source must keep
+     compiling. *)
+  let rec skip_brace i =
+    if i >= n then Ok n
+    else if src.[i] = '}' then (advance '}'; Ok (i + 1))
+    else (advance src.[i]; skip_brace (i + 1))
+  in
+  let rec skip_paren i =
+    if i >= n then Ok n
+    else if src.[i] = '*' && i + 1 < n && src.[i + 1] = ')' then (
+      advance '*';
+      advance ')';
+      Ok (i + 2))
+    else (advance src.[i]; skip_paren (i + 1))
+  in
+  let rec skip_string quote i =
+    if i >= n then Ok n
+    else if src.[i] = quote then
+      if quote = '\'' && i + 1 < n && src.[i + 1] = '\'' then (
+        advance '\'';
+        advance '\'';
+        skip_string quote (i + 2))
+      else (advance quote; Ok (i + 1))
+    else (advance src.[i]; skip_string quote (i + 1))
+  in
+  let skip_ws i =
+    let rec go i =
+      if
+        i < n
+        && (src.[i] = ' ' || src.[i] = '\t' || src.[i] = '\r' || src.[i] = '\n')
+      then (
+        advance src.[i];
+        go (i + 1))
+      else i
+    in
+    go i
+  in
+  let read_word i =
+    let start = i in
+    let rec go i =
+      if i < n && is_alnum src.[i] then (
+        advance src.[i];
+        go (i + 1))
+      else i
+    in
+    let j = go i in
+    if j = start then None else Some (String.sub src start (j - start), j)
+  in
+  let read_switch i start_pos =
+    advance '$';
+    let i = skip_ws (i + 1) in
+    match read_word i with
+    | None -> fail start_pos "compiler switch needs a name"
+    | Some (name, i) -> (
+        let i = skip_ws i in
+        match read_word i with
+        | None -> fail start_pos "compiler switch needs ON or OFF"
+        | Some (state, i) -> (
+            let i = skip_ws i in
+            if i >= n || src.[i] <> '}' then
+              fail start_pos "compiler switch must end with '}'"
+            else (
+              advance '}';
+              match String.uppercase_ascii state with
+              | "ON" -> Ok (None, i + 1)
+              | "OFF" -> (
+                  match switch_class name with
+                  | Error message -> fail start_pos message
+                  | Ok klass ->
+                      Ok
+                        ( Some
+                            {
+                              Cabol_common.Check_policy.klass;
+                              file;
+                              line = start_pos.line;
+                              column = start_pos.col;
+                            },
+                          i + 1 ))
+              | other ->
+                  fail start_pos
+                    (Printf.sprintf
+                       "compiler switch state must be ON or OFF, got %s" other)
+              )))
+  in
+  let rec go i acc =
+    if i >= n then Ok (List.rev acc)
+    else
+      match src.[i] with
+      | ' ' | '\t' | '\r' | '\n' ->
+          advance src.[i];
+          go (i + 1) acc
+      | '/' when i + 1 < n && src.[i + 1] = '/' ->
+          advance '/';
+          advance '/';
+          go (skip_line (i + 2)) acc
+      | '#' ->
+          advance '#';
+          go (skip_line (i + 1)) acc
+      | '{' when i + 1 < n && src.[i + 1] = '$' -> (
+          let start_pos = here () in
+          advance '{';
+          match read_switch (i + 1) start_pos with
+          | Error _ as err -> err
+          | Ok (None, next) -> go next acc
+          | Ok (Some directive, next) -> go next (directive :: acc))
+      | '{' -> (
+          advance '{';
+          match skip_brace (i + 1) with
+          | Error _ as err -> err
+          | Ok next -> go next acc)
+      | '(' when i + 1 < n && src.[i + 1] = '*' -> (
+          advance '(';
+          advance '*';
+          match skip_paren (i + 2) with
+          | Error _ as err -> err
+          | Ok next -> go next acc)
+      | ('\'' | '"') as quote -> (
+          advance quote;
+          match skip_string quote (i + 1) with
+          | Error _ as err -> err
+          | Ok next -> go next acc)
+      | _ ->
+          advance src.[i];
+          go (i + 1) acc
+  in
+  go 0 []

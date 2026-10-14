@@ -739,9 +739,76 @@ let select_current_route ~(filename : string) (src : string) :
          then Route_script_record
          else Route_canonical_current)
 
+(** A route other than the locked surface. [None] means the locked
+    compiler owns [src] and may apply unchecked classes. *)
+let non_locked_route ~filename src =
+  if looks_like_legacy_surface src then Some "legacy"
+  else if Ep_compile.is_locked_surface src then None
+  else
+    match select_current_route ~filename src with
+    | Error _ -> Some "nongoal"
+    | Ok Route_script_record -> Some "menhir"
+    | Ok Route_canonical_current -> Some "canonical"
+
+let switch_diagnostic (err : Ep_lex.error) =
+  Diagnostic.error ~code:"PASC-CHECK-CLASS" ~message:err.message
+    ~origin:Diagnostic.Parser ~language_id
+    ~primary:(Ep_syntax.to_loc err.at) ()
+
+let refusal_diagnostic ~filename message =
+  Diagnostic.error ~code:"PASC-CHECK-ROUTE" ~message ~origin:Diagnostic.Lowering
+    ~language_id
+    ~primary:
+      {
+        Diagnostic.filename;
+        line_start = 1;
+        line_end = 1;
+        col_start = 1;
+        col_end = 2;
+      }
+    ()
+
+let resolve_check_policy ~filename src cli =
+  match Ep_lex.compiler_switches ~file:filename src with
+  | Error lex -> Error (switch_diagnostic lex)
+  | Ok source ->
+      let policy = Cabol_common.Check_policy.merge ~cli ~source in
+      let refusal =
+        match non_locked_route ~filename src with
+        | None -> None
+        | Some route -> Cabol_common.Check_policy.refusal ~route policy
+      in
+      Ok (policy, refusal)
+
 let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename = "<input>") ?output_file
-    ?(params_sidecar : (string * string) option)
+    ?(params_sidecar : (string * string) option) ?check_policy
     (src : string) : Compile.compile_outcome =
+  let stop_or_policy =
+    match check_policy with
+    | Some policy -> (
+        match non_locked_route ~filename src with
+        | None -> Ok policy
+        | Some route -> (
+            match Cabol_common.Check_policy.refusal ~route policy with
+            | None -> Ok policy
+            | Some message -> Error (refusal_diagnostic ~filename message)))
+    | None -> (
+        match
+          resolve_check_policy ~filename src Cabol_common.Check_policy.empty_cli
+        with
+        | Error diag -> Error diag
+        | Ok (policy, Some message) ->
+            Cabol_common.Check_policy.report policy;
+            Error (refusal_diagnostic ~filename message)
+        | Ok (policy, None) ->
+            Cabol_common.Check_policy.report policy;
+            Ok policy)
+  in
+  match stop_or_policy with
+  | Error diag -> { artifacts = None; diagnostics = [ diag ] }
+  | Ok policy ->
+  (* Singular v2 owner continues below. [policy] is the merged check
+     policy. The locked compiler is the only route that lowers it. *)
   (* Singular v2 owner (OX-E03/E09): [select_current_route], then exactly
      one parser. The chosen owner's error is final — no residual, RD,
      recovery-vault, or Menhir-after-canonical fallback. RT-P1: retired
@@ -792,7 +859,7 @@ let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename =
          BE-PARAM-ARITY refusal. *)
       if Ep_compile.is_locked_surface src then
         Ep_compile.compile_source_with ?requested_optimization ?config ?purpose ?params_sidecar ~filename
-          ?output_file src
+          ?output_file ~check_policy:policy src
       else
         (* No Menhir-route surface declares script parameters. *)
         with_no_declared_params
@@ -816,19 +883,23 @@ let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename =
           Canonical_v2.compile_source_with ?requested_optimization ?config ?purpose ~filename ?output_file
             src)
 
-let compile_source_v2 ?config ?purpose ?filename ?output_file ?params_sidecar __p1 =
-  compile_source_v2_with ?config ?purpose ?filename ?output_file ?params_sidecar __p1
+let compile_source_v2 ?config ?purpose ?filename ?output_file ?params_sidecar
+    ?check_policy __p1 =
+  compile_source_v2_with ?config ?purpose ?filename ?output_file ?params_sidecar
+    ?check_policy __p1
 
-let compile_source_with ?requested_optimization ?config ?purpose ?params_sidecar (src : string) =
-  compile_source_v2_with ?requested_optimization ?config ?purpose ?params_sidecar src
+let compile_source_with ?requested_optimization ?config ?purpose ?params_sidecar
+    ?check_policy (src : string) =
+  compile_source_v2_with ?requested_optimization ?config ?purpose ?params_sidecar
+    ?check_policy src
 
 (** Static admission check — no backend compile / no UPLC emit.
 
     Script-argument: structured Menhir [Parse_diag] + Typing + (when applicable)
     [Script_record.check_with_source]. Non-script: [Canonical_v2.check_source]
     admit seam (not bare parse→[]). Never scans formatted parse-exception text. *)
-let compile_source ?config ?purpose ?params_sidecar __p1 =
-  compile_source_with ?config ?purpose ?params_sidecar __p1
+let compile_source ?config ?purpose ?params_sidecar ?check_policy __p1 =
+  compile_source_with ?config ?purpose ?params_sidecar ?check_policy __p1
 
 let diagnostics_of_bridge_error ~(filename : string)
     (error : Surface_bridge.error) : Diagnostic.t list =
@@ -919,12 +990,18 @@ let menhir_check_source ~filename src =
             ())
 
 let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
-  if looks_like_legacy_surface src then legacy_retire_diagnostics ~filename
-  else
-    match select_current_route ~filename src with
-    | Error hit -> (nongoal_outcome hit).diagnostics
-    | Ok Route_script_record -> menhir_check_source ~filename src
-    | Ok Route_canonical_current -> Canonical_v2.check_source ~filename src
+  match
+    resolve_check_policy ~filename src Cabol_common.Check_policy.empty_cli
+  with
+  | Error diag -> [ diag ]
+  | Ok (_, Some message) -> [ refusal_diagnostic ~filename message ]
+  | Ok _ -> (
+      if looks_like_legacy_surface src then legacy_retire_diagnostics ~filename
+      else
+        match select_current_route ~filename src with
+        | Error hit -> (nongoal_outcome hit).diagnostics
+        | Ok Route_script_record -> menhir_check_source ~filename src
+        | Ok Route_canonical_current -> Canonical_v2.check_source ~filename src)
 
 (** Syntax-only parse result for either supported current family. Private to
     the product unit: the public facade ([Pascard]) does not re-export it, and
@@ -943,6 +1020,12 @@ type parsed_current =
     and no typing, lowering, or backend compile runs here. *)
 let parse_source ?(filename = "<input>") (src : string) :
     (parsed_current, Diagnostic.t list) result =
+  match
+    resolve_check_policy ~filename src Cabol_common.Check_policy.empty_cli
+  with
+  | Error diag -> Error [ diag ]
+  | Ok (_, Some message) -> Error [ refusal_diagnostic ~filename message ]
+  | Ok _ -> (
   if looks_like_legacy_surface src then
     Error (legacy_retire_diagnostics ~filename)
   else
@@ -962,7 +1045,7 @@ let parse_source ?(filename = "<input>") (src : string) :
     | Ok Route_canonical_current -> (
         match Canonical_v2.parse ~filename src with
         | Ok parsed -> Ok (Parsed_canonical_current parsed)
-        | Error err -> Error (diagnostics_of_bridge_error ~filename err))
+        | Error err -> Error (diagnostics_of_bridge_error ~filename err)))
 
 let check_file (path : string) : Diagnostic.t list =
   match
@@ -977,7 +1060,7 @@ let check_file (path : string) : Diagnostic.t list =
   | Ok src -> check_source ~filename:path src
 
 let compile_file_with ?requested_optimization ?config ?purpose ?output_file
-    ?(params_sidecar : (string * string) option)
+    ?(params_sidecar : (string * string) option) ?check_policy
     (path : string) : Compile.compile_outcome =
   match
     try Ok (In_channel.with_open_text path In_channel.input_all) with
@@ -1003,10 +1086,10 @@ let compile_file_with ?requested_optimization ?config ?purpose ?output_file
       }
   | Ok src ->
       compile_source_v2_with ?requested_optimization ?config ?purpose ~filename:path ?output_file
-        ?params_sidecar src
+        ?params_sidecar ?check_policy src
 
-let compile_file ?config ?purpose ?output_file ?params_sidecar __p1 =
-  compile_file_with ?config ?purpose ?output_file ?params_sidecar __p1
+let compile_file ?config ?purpose ?output_file ?params_sidecar ?check_policy __p1 =
+  compile_file_with ?config ?purpose ?output_file ?params_sidecar ?check_policy __p1
 
 let program_backend_input ?purpose (prog : Ast.program) :
     (Backend_input.t, string) result =

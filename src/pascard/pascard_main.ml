@@ -184,10 +184,31 @@ let cmd_parse path =
 let cmd_compile ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
     ~cost_report ~blueprint ~family_diagnostic ~params_sidecar =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
+  let fail_check_diag diag =
+    if family_diagnostic then (
+      emit_machine_diagnostic [ diag ];
+      1)
+    else (
+      print_diagnostics [ diag ];
+      1)
   in
-  Cabol_common.Check_policy.report check_policy;
+  let early, check_policy =
+    match read_file path with
+    | Error _ -> (None, Cabol_common.Check_policy.all_on)
+    | Ok src -> (
+        match Pascard.resolve_check_policy ~filename:path src check_cli with
+        | Error diag -> (Some (fail_check_diag diag), Cabol_common.Check_policy.all_on)
+        | Ok (policy, Some msg) ->
+            Cabol_common.Check_policy.report policy;
+            prerr_endline ("error: " ^ msg);
+            (Some 1, policy)
+        | Ok (policy, None) ->
+            Cabol_common.Check_policy.report policy;
+            (None, policy))
+  in
+  match early with
+  | Some code -> code
+  | None ->
   let output_file =
     match out_opt with
     | Some output -> Some output
@@ -195,7 +216,9 @@ let cmd_compile ?requested_optimization
   in
   let out =
     match params_sidecar with
-    | None -> Pascard.compile_file_with ?requested_optimization ?output_file path
+    | None ->
+        Pascard.compile_file_with ?requested_optimization ?output_file
+          ~check_policy path
     | Some sidecar_path -> (
         match
           ( try
@@ -219,7 +242,7 @@ let cmd_compile ?requested_optimization
             }
         | Ok text ->
             Pascard.compile_file_with ?requested_optimization ?output_file
-              ~params_sidecar:(sidecar_path, text) path)
+              ~check_policy ~params_sidecar:(sidecar_path, text) path)
   in
   let emit_stubs () =
     if cost_report then print_endline (Pascard.cost_report_json out);
@@ -485,19 +508,36 @@ let with_silenced_stderr f =
 let cmd_compile_public_profile ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (profile : public_compile_profile) =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
       2
   | Ok () -> (
+  let early, check_policy =
+    match read_file profile.source with
+    | Error _ -> (None, Cabol_common.Check_policy.all_on)
+    | Ok src -> (
+        match
+          Pascard.resolve_check_policy ~filename:profile.source src check_cli
+        with
+        | Error diag ->
+            emit_machine_diagnostic [ diag ];
+            (Some 1, Cabol_common.Check_policy.all_on)
+        | Ok (policy, Some msg) ->
+            Cabol_common.Check_policy.report policy;
+            prerr_endline ("error: " ^ msg);
+            (Some 1, policy)
+        | Ok (policy, None) ->
+            Cabol_common.Check_policy.report policy;
+            (None, policy))
+  in
+  match early with
+  | Some code -> code
+  | None -> (
   let outcome =
     with_silenced_stderr (fun () ->
-        Pascard.compile_file_with ?requested_optimization ~output_file:profile.pretty
-          profile.source)
+        Pascard.compile_file_with ?requested_optimization
+          ~output_file:profile.pretty ~check_policy profile.source)
   in
   if Diagnostic.has_error outcome.diagnostics then (
     emit_machine_diagnostic outcome.diagnostics;
@@ -555,7 +595,7 @@ let cmd_compile_public_profile ?requested_optimization
               | Ok () -> 0
               | Error message ->
                   prerr_endline message;
-                  2))
+                  2)))
 
 (** Parse + type-check only (no backend compile / no UPLC emit). *)
 let cmd_check path ~family_diagnostic =
