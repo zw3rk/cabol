@@ -1,27 +1,38 @@
 #!/usr/bin/env python3
 """Read-only installed qualification probe for the five native family CLIs.
 
-Uses only installed binaries under --install-root (a Nix .#cabol out-link, an
-extended family package out-link, or a dune _build/install/default tree) and
-the installed runtime under --runtime-root. No compilation output, no proof
-server, no network, no private material: each CLI runs read-only
-`<cli> check <Boolean fixture> --json` with a scrubbed environment.
+Uses only installed binaries under --install-root (a Nix package out-link
+holding bin/{cabol,adabasic,pascard,karda,cardalog} or a dune
+_build/install/default tree) and the installed runtime under --runtime-root
+(the package out directory holding share/cabol/midnight). No compilation
+output, no proof server, no network, no private material: each CLI runs only
+read-only `<cli> version` and `<cli> check <Boolean fixture> --json` with a
+PATH-only environment. Proof/service flags (--prove, --profile, --state-dir)
+are never passed.
 
-Every report row comes from a real subprocess invocation. Missing binaries or
-unexpected check behavior are recorded in the report and yield exit 1; nothing
-is synthesized to fill a gap.
+Boolean fixtures are the only valid installed-identity slice in this lane. An
+optional future-compatible --map-cases input is accepted but never executed
+here: even with the exact opt-in flag CABOL_MIDNIGHT_MAP_READS=1, map cases
+are only recorded as deferred to Root qualification; without the exact flag
+the file is refused before any map work.
+
+Every report row comes from a real subprocess invocation in its own process
+group (killed on timeout). Missing binaries, failed versions, or unexpected
+check behavior are recorded in the report and yield exit 1; usage errors yield
+exit 2; nothing is synthesized to fill a gap.
 """
 import argparse
+import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORT_FORMAT = "cabol-midnight-family-installed"
-REPORT_VERSION = 1
+REPORT_VERSION = 2
 
 CASES = [
     ("cabol", "test/midnight_product/boolean/boolean_transition.cabol"),
@@ -32,6 +43,14 @@ CASES = [
 ]
 
 EXPECTED_TARGET = "MIDNIGHT-ZKIR-V1"
+MAP_FLAG = "CABOL_MIDNIGHT_MAP_READS"
+MIN_TIMEOUT = 1
+MAX_TIMEOUT = 120
+TOTAL_BUDGET = 900
+VERSION_LINE_LIMIT = 120
+MAP_CASES_LIMIT = 65536
+MAP_CASES_MAX_ENTRIES = 64
+RUNTIME_ENTRIES_LIMIT = 128
 
 
 def clean_env():
@@ -40,90 +59,214 @@ def clean_env():
     return {"PATH": path}
 
 
-def run(argv, timeout):
+def kill_process_group(proc):
+    """Kill the owned child group created by run(); never touches others."""
     try:
-        result = subprocess.run(
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def run(argv, timeout):
+    """Run argv with a PATH-only env in its own session; kill group on timeout.
+
+    Returns (returncode, stdout, stderr). returncode is None on timeout and
+    the string "spawn-failed" when the executable cannot start.
+    """
+    try:
+        proc = subprocess.Popen(
             list(map(str, argv)),
             cwd=ROOT,
             env=clean_env(),
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=timeout,
+            start_new_session=True,
         )
-        return result.returncode, result.stdout, result.stderr
+    except OSError:
+        return "spawn-failed", "", "spawn-failed"
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+        return proc.returncode, stdout or "", stderr or ""
     except subprocess.TimeoutExpired:
-        return None, "", "timeout"
+        kill_process_group(proc)
+        try:
+            stdout, stderr = proc.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            kill_process_group(proc)
+            stdout, stderr = proc.communicate()
+        return None, stdout or "", "timeout"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--install-root", type=Path, required=True,
-                        help="Installed prefix holding bin/{cabol,adabasic,pascard,karda,cardalog}")
-    parser.add_argument("--runtime-root", type=Path, required=True,
-                        help="Installed runtime root holding share/cabol/midnight")
-    parser.add_argument("--report", type=Path, required=True)
-    parser.add_argument("--timeout", type=int, default=60,
-                        help="Per-invocation timeout in seconds")
-    options = parser.parse_args()
-    install_root = options.install_root.resolve()
-    runtime_root = options.runtime_root.resolve()
+def sha256_file(path):
+    """Hex SHA-256 of actual file bytes, streamed; None when unreadable."""
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(65536), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
 
-    # Never leak inherited configuration or secrets into checks or output.
-    for key in list(os.environ):
-        if key.startswith("CABOL_MIDNIGHT_"):
-            del os.environ[key]
 
-    runtime_share = runtime_root / "share/cabol/midnight"
-    runtime = {
+def summarize_runtime(runtime_root):
+    """Read-only summary of the installed runtime package directory."""
+    real = Path(os.path.realpath(runtime_root))
+    share = runtime_root / "share/cabol/midnight"
+    entries = []
+    truncated = False
+    if share.is_dir():
+        try:
+            children = sorted(share.iterdir(), key=lambda item: item.name)
+        except OSError:
+            children = []
+        for child in children:
+            if len(entries) >= RUNTIME_ENTRIES_LIMIT:
+                truncated = True
+                break
+            if child.is_symlink():
+                entries.append({"name": child.name, "kind": "symlink"})
+            elif child.is_file():
+                try:
+                    size = child.stat().st_size
+                except OSError:
+                    continue
+                entries.append({"name": child.name, "kind": "file",
+                                "size": size, "sha256": sha256_file(child)})
+            elif child.is_dir():
+                entries.append({"name": child.name, "kind": "dir"})
+    summary = hashlib.sha256(
+        json.dumps(entries, sort_keys=True).encode()).hexdigest()
+    return {
         "root": str(runtime_root),
-        "nodePresent": (runtime_share / "node").exists(),
-        "runnerPresent": (runtime_share / "runner.mjs").exists(),
+        "realRoot": str(real),
+        "inNixStore": str(real).startswith("/nix/store/"),
+        "sharePresent": share.is_dir(),
+        "nodePresent": (share / "node").exists(),
+        "runnerPresent": (share / "runner.mjs").exists(),
         "runtimeBinaryPresent": (runtime_root / "bin/cabol-midnight-runtime").exists(),
+        "entries": entries,
+        "truncatedEntries": truncated,
+        "summarySha256": summary,
     }
 
+
+def version_argv(cli):
+    return [cli, "version"]
+
+
+def check_argv(cli, source):
+    return [cli, "check", source, "--json"]
+
+
+def probe_cli(name, cli, source_rel, timeout):
+    """Probe one installed CLI; only read-only version/check invocations."""
+    source = ROOT / source_rel
+    row = {"frontend": name, "cli": str(cli), "source": source_rel,
+           "present": cli.is_file() and os.access(cli, os.X_OK)}
+    row["cliSha256"] = sha256_file(cli) if cli.is_file() else None
+    row["sourceSha256"] = sha256_file(source) if source.is_file() else None
+    if not row["present"]:
+        row["status"] = "missing-cli"
+        return row, False
+    if not source.is_file():
+        row["status"] = "fixture-missing"
+        return row, False
+    version_code, version_out, _ = run(version_argv(cli), timeout)
+    row["versionReturncode"] = version_code
+    if version_code != 0:
+        row["status"] = ("version-timeout" if version_code is None
+                         else "version-failed")
+        return row, False
+    first_line = version_out.splitlines()[0] if version_out.splitlines() else ""
+    if not first_line.strip():
+        row["status"] = "version-failed"
+        return row, False
+    row["versionLine"] = first_line[:VERSION_LINE_LIMIT]
+    check_code, check_out, _ = run(check_argv(cli, source), timeout)
+    row["checkReturncode"] = check_code
+    row["checkStdoutBytes"] = len(check_out.encode())
+    if check_code is None:
+        row["status"] = "check-timeout"
+        return row, False
+    if check_code != 0:
+        try:
+            payload = json.loads(check_out) if check_out else None
+        except (json.JSONDecodeError, ValueError):
+            payload = None
+        error = (payload or {}).get("error") or {}
+        if isinstance(error.get("code"), str):
+            row["errorCode"] = error["code"][:VERSION_LINE_LIMIT]
+        row["status"] = "check-nonzero"
+        return row, False
+    try:
+        checked = json.loads(check_out) if check_out else None
+    except (json.JSONDecodeError, ValueError):
+        checked = None
+    if not isinstance(checked, dict):
+        row["status"] = "unparseable-check"
+        return row, False
+    row["sourceChecked"] = bool(checked.get("sourceChecked"))
+    target = checked.get("target")
+    row["target"] = target if isinstance(target, str) else None
+    proof = checked.get("proofVerified")
+    row["proofVerified"] = proof if isinstance(proof, str) else None
+    if (row["sourceChecked"] and row["target"] == EXPECTED_TARGET
+            and row["proofVerified"] == "not-requested"):
+        row["status"] = "pass"
+        return row, True
+    row["status"] = "unexpected-check"
+    return row, False
+
+
+def probe_map_cases(map_cases_path, map_flag_exact):
+    """Future-compatible map input: recorded, never executed in this lane."""
+    if map_cases_path is None:
+        return {"requested": False, "status": "not-requested", "invocations": 0}
+    if not map_flag_exact:
+        return {"requested": True, "status": "refused-without-exact-map-flag",
+                "invocations": 0}
+    try:
+        if map_cases_path.stat().st_size > MAP_CASES_LIMIT:
+            raise ValueError("map-cases file too large")
+        entries = json.loads(map_cases_path.read_text())
+    except (OSError, ValueError):
+        return {"requested": True, "status": "map-cases-invalid",
+                "invocations": 0}
+    if not isinstance(entries, list) or len(entries) > MAP_CASES_MAX_ENTRIES:
+        return {"requested": True, "status": "map-cases-invalid",
+                "invocations": 0}
+    return {"requested": True, "status": "deferred-pending-root-qualification",
+            "cases": len(entries),
+            "sha256": sha256_file(map_cases_path), "invocations": 0}
+
+
+def probe(install_root, runtime_root, timeout, map_cases=None,
+          map_flag_exact=False):
+    """Run the read-only installed probe; returns (report, ok)."""
+    install_root = Path(install_root).resolve()
+    runtime_root = Path(runtime_root).resolve()
+    runtime = summarize_runtime(runtime_root)
     rows = []
     ok = True
-    with tempfile.TemporaryDirectory(prefix="cabol-midnight-family-installed-") as temporary:
-        _ = Path(temporary)
-        for name, fixture_rel in CASES:
-            cli = install_root / "bin" / name
-            source = ROOT / fixture_rel
-            row = {"frontend": name, "cli": str(cli),
-                   "source": fixture_rel,
-                   "present": cli.is_file() and os.access(cli, os.X_OK)}
-            if not row["present"]:
-                row["status"] = "missing-cli"
-                ok = False
-                rows.append(row)
-                continue
-            version_code, version_out, _ = run([cli, "version"], options.timeout)
-            row["versionReturncode"] = version_code
-            row["versionLine"] = version_out.splitlines()[0] if version_out else ""
-            check_code, check_out, _ = run(
-                [cli, "check", source, "--json"], options.timeout)
-            row["checkReturncode"] = check_code
-            try:
-                checked = json.loads(check_out) if check_out else None
-            except json.JSONDecodeError:
-                checked = None
-            row["sourceChecked"] = bool(checked and checked.get("sourceChecked"))
-            row["target"] = (checked or {}).get("target")
-            row["proofVerified"] = (checked or {}).get("proofVerified")
-            if (check_code == 0 and row["sourceChecked"]
-                    and row["target"] == EXPECTED_TARGET
-                    and row["proofVerified"] == "not-requested"):
-                row["status"] = "pass"
-            else:
-                row["status"] = "unexpected-check"
-                ok = False
-            rows.append(row)
+    for name, fixture_rel in CASES:
+        row, passed = probe_cli(name, install_root / "bin" / name,
+                                fixture_rel, timeout)
+        if not passed:
+            ok = False
+        rows.append(row)
     if not (runtime["nodePresent"] and runtime["runnerPresent"]):
         ok = False
-
+    map_info = probe_map_cases(
+        Path(map_cases).resolve() if map_cases is not None else None,
+        map_flag_exact)
+    if map_info["status"] == "map-cases-invalid":
+        ok = False
     try:
         candidate = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
-            timeout=options.timeout).strip()
+            env=clean_env(), timeout=10).strip()
     except (subprocess.SubprocessError, OSError):
         candidate = "unknown"
     report = {
@@ -131,15 +274,59 @@ def main():
         "version": REPORT_VERSION,
         "candidate": candidate,
         "installRoot": str(install_root),
+        "installRootReal": str(Path(os.path.realpath(install_root))),
+        "inNixStore": str(Path(os.path.realpath(install_root))).startswith(
+            "/nix/store/"),
         "runtime": runtime,
         "languages": rows,
+        "mapCases": map_info,
         "limits": {
             "compilation": "not-requested",
             "proof": "not-requested",
             "network": "not-contacted",
             "privateDir": "none",
+            "perInvocationTimeout": timeout,
+            "invocations": sum(1 for row in rows
+                               if row.get("status") not in
+                               ("missing-cli", "fixture-missing")) * 2,
         },
     }
+    return report, ok
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--install-root", type=Path, required=True,
+                        help="Installed prefix holding bin/{cabol,adabasic,pascard,karda,cardalog}")
+    parser.add_argument("--runtime-root", type=Path, required=True,
+                        help="Installed runtime package directory holding share/cabol/midnight")
+    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--timeout", type=int, default=60,
+                        help="Per-invocation timeout in seconds (1..120, total<=900)")
+    parser.add_argument("--map-cases", type=Path, default=None,
+                        help="Optional future map-case file; recorded only, never executed here")
+    options = parser.parse_args(argv)
+    if not (MIN_TIMEOUT <= options.timeout <= MAX_TIMEOUT):
+        parser.error("timeout must be between %d and %d seconds"
+                     % (MIN_TIMEOUT, MAX_TIMEOUT))
+    planned = 2 * len(CASES) + 1
+    if options.timeout * planned > TOTAL_BUDGET:
+        parser.error("timeout x %d planned invocations exceeds total %d seconds"
+                     % (planned, TOTAL_BUDGET))
+    return options
+
+
+def main(argv=None):
+    options = parse_args(sys.argv[1:] if argv is None else argv)
+    # The exact opt-in map flag is the only CABOL_MIDNIGHT_* value ever read;
+    # it is compared, never printed. Everything else is scrubbed unseen.
+    map_flag_exact = os.environ.get(MAP_FLAG) == "1"
+    for key in list(os.environ):
+        if key.startswith("CABOL_MIDNIGHT_"):
+            del os.environ[key]
+    report, ok = probe(options.install_root, options.runtime_root,
+                       options.timeout, map_cases=options.map_cases,
+                       map_flag_exact=map_flag_exact)
     options.report.parent.mkdir(parents=True, exist_ok=True)
     options.report.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({"format": REPORT_FORMAT, "version": REPORT_VERSION,
