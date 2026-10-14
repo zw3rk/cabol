@@ -1,7 +1,11 @@
 """Focused parser/ledger/result checks for the live map-cycle driver."""
 import importlib.util
 import json
+import os
 from pathlib import Path
+import signal
+import sys
+import subprocess
 import tempfile
 import time
 import unittest
@@ -96,13 +100,50 @@ class MapCycleDriverTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             child = root / "slow-cli"
-            child.write_text("#!/bin/sh\nsleep 20\nprintf '{}\\n'\n")
+            child.write_text("#!/usr/bin/env python3\nimport time\ntime.sleep(20)\n")
             child.chmod(0o700)
             started = time.monotonic()
             with self.assertRaisesRegex(DRIVER.DriverError, "deadline"):
                 DRIVER.run_cli("slow", [str(child)], env={"PATH": "/usr/bin:/bin"},
                                cwd=root, deadline=time.monotonic() + 5, timeout=1)
             self.assertLess(time.monotonic() - started, 5)
+
+    def test_group_cleanup_kills_term_ignoring_child_after_leader_exits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ready = root / "child-ready"
+            leader = root / "leader.py"
+            leader.write_text(
+                "import os, subprocess, sys, time\n"
+                f"ready = {str(ready)!r}\n"
+                "child_code = \"import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); open(\" + repr(ready) + \",'w').close(); time.sleep(30)\"\n"
+                "child = subprocess.Popen([sys.executable, '-c', child_code], "
+                "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "deadline = time.monotonic() + 3\n"
+                "while not os.path.exists(ready) and time.monotonic() < deadline: time.sleep(.01)\n"
+                "print(child.pid, flush=True)\n"
+            )
+            process = subprocess.Popen([sys.executable, str(leader)], stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE, start_new_session=True)
+            try:
+                stdout, _ = process.communicate(timeout=5)
+                child_pid = int(stdout.decode().strip())
+                self.assertIsNotNone(process.poll(), "leader should exit before group cleanup")
+                self.assertTrue(DRIVER.stop_group(process, grace=0.05))
+                deadline = time.monotonic() + 2
+                while time.monotonic() < deadline:
+                    status = subprocess.run(["ps", "-o", "stat=", "-p", str(child_pid)],
+                                            capture_output=True, text=True, check=False).stdout.strip()
+                    if not status or status.startswith("Z"):
+                        break
+                    time.sleep(0.02)
+                self.assertTrue(not status or status.startswith("Z"),
+                                "TERM-ignoring descendant must be dead after group cleanup")
+            finally:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
 
     def test_width_and_uint64_input_validation(self):
         self.assertEqual(DRIVER.parse_key(self.key, "key"), self.key)
@@ -126,7 +167,15 @@ class MapCycleDriverTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(manifest))
             abi = {"format": "cabol-midnight-abi", "abiSchemaVersion": 3, "declarationAbi": {"version": 3,
                 "storage": [{"sourceName": "CASHBOOK", "compactName": "cashbook", "storage": "ledger",
-                              "compactType": "Map<Bytes<32>, Uint<64>>"}],
+                              "compactType": "Map<Bytes<32>, Uint<64>>", "boundaryKind": "map",
+                              "mapOf": {"key_type": "BYTESTRING", "value_type": "INTEGER"},
+                              "mapBoundary": {
+                                  "key": {"mapType": "BYTESTRING", "compactType": "Bytes<32>",
+                                          "exactByteLength": 32, "boundaryKind": "bytes",
+                                          "byteLengthPolicy": "exact"},
+                                  "value": {"mapType": "INTEGER", "compactType": "Uint<64>",
+                                            "boundaryKind": "uint", "minimumInteger": 0},
+                              }}],
                 "entries": [{"sourceName": "PUT-BALANCE", "compactName": "store_value"},
                             {"sourceName": "GET-BALANCE", "compactName": "lookup_value"}],
             }}
@@ -142,6 +191,13 @@ class MapCycleDriverTests(unittest.TestCase):
             self.assertEqual(selected["cell"]["sourceName"], "CASHBOOK")
             self.assertEqual(selected["insert"]["sourceName"], "PUT-BALANCE")
             self.assertEqual(selected["read"]["sourceName"], "GET-BALANCE")
+
+            bad = json.loads((bundle / "contract.midnight-abi.json").read_text())
+            bad["declarationAbi"]["storage"][0]["mapBoundary"]["value"]["compactType"] = "Uint<32>"
+            (bundle / "contract.midnight-abi.json").write_text(json.dumps(bad))
+            with patch.object(DRIVER, "run_cli", return_value=(package, 0)):
+                with self.assertRaisesRegex(DRIVER.DriverError, "c1-map"):
+                    DRIVER.validate_bundle(args, {}, time.monotonic() + 5)
 
 
 if __name__ == "__main__":

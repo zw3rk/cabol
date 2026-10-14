@@ -117,29 +117,50 @@ def fresh_directory(raw: str, label: str) -> Path:
     return path
 
 
-def stop_group(process: subprocess.Popen[bytes], grace: float = 5.0) -> bool:
+def stop_group(process: subprocess.Popen[bytes], grace: float = 1.0) -> bool:
+    # The process may have exited while a child still owns this session.  Do
+    # not use communicate() as the grace-period wait: it can return as soon as
+    # the leader exits (or hang on inherited pipes), neither of which says the
+    # process group has stopped.
+    if getattr(process, "_cabol_group_stopped", False):
+        return True
+    pgid = process.pid
     try:
-        os.killpg(process.pid, signal.SIGTERM)
+        os.killpg(pgid, signal.SIGTERM)
     except ProcessLookupError:
-        pass
-    try:
-        process.communicate(timeout=grace)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        try:
-            process.communicate(timeout=2)
-        except subprocess.TimeoutExpired:
-            return False
-    try:
-        os.killpg(process.pid, 0)
-        return False
-    except ProcessLookupError:
+        process._cabol_group_stopped = True
         return True
     except PermissionError:
         return False
+
+    deadline = time.monotonic() + max(0.0, grace)
+    while time.monotonic() < deadline:
+        process.poll()  # reap the leader; never wait on pipes held by descendants
+        time.sleep(min(0.02, max(0.0, deadline - time.monotonic())))
+
+    # Signal the group unconditionally after grace. Some platforms report
+    # EPERM for signal 0 against an exited group leader, so do not probe first.
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except ProcessLookupError:
+        process._cabol_group_stopped = True
+    except PermissionError:
+        return False
+
+    try:
+        process.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        return False
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        return False
+    else:
+        return False
+    process._cabol_group_stopped = True
+    return True
 
 
 def signal_handler(signum, _frame):
@@ -228,6 +249,36 @@ def common_args(args) -> list[str]:
             "--state-dir", str(args.state_path), "--timeout", str(args.command_timeout), "--json"]
 
 
+def is_c1_map_row(row: dict) -> bool:
+    """Check the emitted declaration ABI boundary, not just a capability label."""
+    if (row.get("storage") != "ledger" or
+            row.get("compactType") != "Map<Bytes<32>, Uint<64>>" or
+            row.get("boundaryKind") != "map" or
+            row.get("mapOf") != {"key_type": "BYTESTRING", "value_type": "INTEGER"}):
+        return False
+    if any(row.get(name) is not None for name in (
+            "occursCount", "exactByteLength", "byteLengthPolicy", "minimumInteger",
+            "vectorElementType", "vectorElementKind")):
+        return False
+    if (row.get("usage") == "DATA" or row.get("returnUsage") == "DATA" or
+            row.get("fieldPayloadKind") == "raw-data" or
+            row.get("returnFieldPayloadKind") == "raw-data"):
+        return False
+    boundary = row.get("mapBoundary")
+    if not isinstance(boundary, dict) or set(boundary) != {"key", "value"}:
+        return False
+    key, value = boundary["key"], boundary["value"]
+    return (
+        isinstance(key, dict) and key.get("mapType") == "BYTESTRING" and
+        key.get("compactType") == "Bytes<32>" and key.get("exactByteLength") == 32 and
+        key.get("boundaryKind") == "bytes" and key.get("byteLengthPolicy") == "exact" and
+        isinstance(value, dict) and value.get("mapType") == "INTEGER" and
+        value.get("compactType") == "Uint<64>" and value.get("boundaryKind") == "uint" and
+        value.get("minimumInteger") == 0 and value.get("exactByteLength") is None and
+        value.get("byteLengthPolicy") is None
+    )
+
+
 def validate_bundle(args, env, deadline) -> tuple[dict, dict, dict]:
     package, _ = run_cli("bundle-check", [str(args.cli), "check", str(args.bundle), "--json"],
                          env=env, cwd=args.private_path, deadline=deadline)
@@ -255,7 +306,8 @@ def validate_bundle(args, env, deadline) -> tuple[dict, dict, dict]:
     entries = declaration.get("entries")
     require(isinstance(storage, list) and isinstance(entries, list), "SETUP", "bundle-abi-rows-missing")
     map_rows = [row for row in storage if isinstance(row, dict) and
-                (row.get("compactType") == "Map<Bytes<32>, Uint<64>>" or row.get("mapOf") is not None)]
+                (row.get("boundaryKind") == "map" or row.get("mapOf") is not None or
+                 isinstance(row.get("compactType"), str) and row["compactType"].startswith("Map<"))]
     ledger_rows = [row for row in storage if isinstance(row, dict) and row.get("storage") == "ledger"]
     require(len(map_rows) == len(ledger_rows) == 1 and ledger_rows[0] == map_rows[0],
             "SETUP", "bundle-must-have-exactly-one-map-cell")
@@ -265,7 +317,7 @@ def validate_bundle(args, env, deadline) -> tuple[dict, dict, dict]:
     require(len(cells) == len(insert) == len(read) == 1 and insert[0] != read[0],
             "INPUT", "mapping-does-not-identify-unique-abi-rows")
     cell = cells[0]
-    require(cell.get("storage") == "ledger" and cell.get("compactType") == "Map<Bytes<32>, Uint<64>>",
+    require(is_c1_map_row(cell),
             "SETUP", "mapped-cell-is-not-c1-map")
     shapes = {row["compactName"]: row["queryShape"] for row in capability["circuits"]}
     require(shapes.get(insert[0].get("compactName")) == "insert-present-read" and
