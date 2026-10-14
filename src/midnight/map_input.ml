@@ -119,12 +119,27 @@ let check c =
         if expected <> Uint64 then fail s "MIDNIGHT-TYPE" "Map reads return Uint<64>"
   in
   let key_ref = function Reference (i, _) -> Some i | _ -> None in
+  let rec argument_names_unique = function
+    | [] -> true
+    | id :: rest ->
+        (match find id with
+         | None -> argument_names_unique rest
+         | Some declaration ->
+             let name = compact_name declaration.name in
+             not (List.exists (fun other ->
+               match find other with
+               | Some other_decl -> compact_name other_decl.name = name
+               | None -> false) rest)
+             && argument_names_unique rest)
+  in
   if c.entries = [] then fail c.span "MIDNIGHT-ENTRY" "At least one map entry is required";
   List.iter (fun (e : entry) ->
     check_span e.span;
     List.iter (fun i -> check_id e.span i;
       match find i with Some d when d.storage = Public_argument -> ()
       | _ -> fail e.span "MIDNIGHT-ARGUMENT" "Entry arguments must be public inputs") e.arguments;
+    if not (argument_names_unique e.arguments) then
+      fail e.span "MIDNIGHT-ARGUMENT-NAME" "Entry arguments must have distinct normalized source names";
     if e.result_type <> Uint64 then fail e.span "MIDNIGHT-RESULT" "Map entries return Uint<64>";
     match e.effects with
     | [Return_uint64 { value = Map_read { map; key; span = read_span }; span = return_span }] ->
@@ -160,10 +175,26 @@ let native_name (Checked c) wanted =
   let target = List.find_opt (fun (d : declaration) -> d.id = wanted) declarations in
   match target with
   | None -> invalid_arg "Map_input.native_name: unresolved public declaration ID"
-  | Some d ->
-      let compact = compact_name d.name in
-      let duplicates = List.filter (fun (other : declaration) -> compact_name other.name = compact) declarations in
-      if List.length duplicates > 1 then compact ^ "__p" ^ string_of_int d.id.ordinal else compact
+  | Some _ ->
+      let ledgers = List.filter (fun (d : declaration) -> d.storage = Public_ledger) c.declarations in
+      let reserved = List.map (fun (d : declaration) -> compact_name d.name) c.declarations in
+      let assigned = ref (List.map (fun (d : declaration) -> compact_name d.name) ledgers) in
+      let allocate (d : declaration) =
+        let base = compact_name d.name in
+        let duplicates = List.filter (fun (other : declaration) -> compact_name other.name = base) declarations in
+        let rec fresh attempt =
+          let candidate = base ^ "__p" ^ string_of_int d.id.ordinal
+            ^ (if attempt = 0 then "" else "_" ^ string_of_int attempt) in
+          if List.mem candidate reserved || List.mem candidate !assigned then fresh (attempt + 1)
+          else candidate
+        in
+        let native = if List.length duplicates = 1 && not (List.mem base !assigned) then base
+          else fresh 0 in
+        assigned := native :: !assigned;
+        d.id, native
+      in
+      let names = List.map allocate declarations in
+      List.assoc wanted names
 
 let provenance (Checked c) =
   let id (i : declaration_id) = `Assoc ["frontend", `String i.frontend; "ordinal", `Int i.ordinal] in

@@ -135,6 +135,29 @@ let test_target_and_return_shape_are_refused () =
   | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
   | _ -> fail "incompatible circuit return type was silently normalized"
 
+let test_cabol_adapter_refuses_inconsistent_projection () =
+  let module M = Cabol_midnight.Midnight_ir in
+  let ir = parse_ir () in
+  let circuit = List.find (fun (c : M.circuit) -> c.public_args <> []) ir.circuits in
+  let argument = List.find (fun (d : M.declaration) -> d.value_type.compact_type = "Uint<64>") circuit.public_args in
+  let altered_argument = { argument with value_type = {
+    M.picture = Some "X(32)"; usage = Some Cabol_common.Ast.OctetVector; compact_type = "Bytes<32>" } } in
+  let altered_circuit = { circuit with public_args = altered_argument :: List.tl circuit.public_args } in
+  let altered_ir = { ir with circuits = List.map (fun (c : M.circuit) ->
+    if c.compact_name = circuit.compact_name then altered_circuit else c) ir.circuits } in
+  (match Cabol_midnight.Cabol_map_adapter.of_ir
+      ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 altered_ir with
+   | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
+   | _ -> fail "public argument projection with inconsistent type was accepted");
+  let byte_arg = List.find (fun (d : M.declaration) -> d.storage = M.Linkage) ir.declarations in
+  let unsupported = { byte_arg with value_type = { byte_arg.value_type with usage = None } } in
+  let malformed_ir = { ir with declarations = List.map (fun (d : M.declaration) ->
+    if d.compact_name = byte_arg.compact_name then unsupported else d) ir.declarations } in
+  match Cabol_midnight.Cabol_map_adapter.of_ir
+      ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 malformed_ir with
+  | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
+  | _ -> fail "unsupported CABOL declaration metadata escaped subset refusal"
+
 let test_entry_scoped_source_names_get_distinct_native_names () =
   let module I = Cabol_midnight.Map_input in
   let span line = { I.filename = "scoped.cabol"; line_start = line; col_start = 0; line_end = line; col_end = 20 } in
@@ -148,13 +171,16 @@ let test_entry_scoped_source_names_get_distinct_native_names () =
   let key2 = { I.id = id 2; name = "KEY"; value_type = I.Bytes32; storage = I.Public_argument;
     initial_value = I.No_initial_value;
     source_metadata = Some { I.group_path = []; picture = Some "X(32)"; usage = Some "OCTET-VECTOR" }; span = span 3 } in
+  let key3 = { I.id = id 5; name = "KEY__P1"; value_type = I.Bytes32; storage = I.Public_argument;
+    initial_value = I.No_initial_value; source_metadata = None; span = span 4 } in
   let entry (key : I.declaration) ordinal line = {
     I.id = id ordinal; name = "READ-" ^ string_of_int ordinal; arguments = [key.I.id];
     effects = [I.Return_uint64 { value = I.Map_read { map = map.I.id;
       key = I.Reference (key.I.id, span line); span = span line }; span = span line }];
     result_type = I.Uint64; span = span line } in
-  let source = { I.frontend = "test"; name = "scoped"; target = I.Midnight_zkir_v1;
-    map = map.I.id; declarations = [map; key1; key2]; entries = [entry key1 3 4; entry key2 4 5]; span = span 1 } in
+  let source = { I.frontend = "test"; name = "SCOPED"; target = I.Midnight_zkir_v1;
+    map = map.I.id; declarations = [map; key1; key2; key3];
+    entries = [entry key1 3 4; entry key2 4 5; entry key3 6 6]; span = span 1 } in
   match I.check source with
   | Error _ -> fail "scoped public argument names were rejected"
   | Ok checked ->
@@ -163,10 +189,15 @@ let test_entry_scoped_source_names_get_distinct_native_names () =
         | Error _ -> fail "scoped input did not survive public map preparation" in
       let lowered = Cabol_midnight.Product_service.ir prepared in
       let names = List.map (fun c -> (List.hd c.Cabol_midnight.Midnight_ir.public_args).compact_name) lowered.circuits in
-      check (List.length (List.sort_uniq String.compare names) = 2)
+      check (List.length (List.sort_uniq String.compare names) = 3)
         "entry-scoped references were lowered to one colliding native name";
       check ((List.hd (List.hd lowered.circuits).public_args).source_name = "KEY")
-        "original public argument name was not retained"
+        "original public argument name was not retained";
+      let same_entry = { source with entries = [{ (entry key1 7 7) with arguments = [key1.I.id; key2.I.id] }] } in
+      match I.check same_entry with
+      | Error diagnostics -> check (List.exists (fun (d : I.diagnostic) -> d.code = "MIDNIGHT-ARGUMENT-NAME") diagnostics)
+          "same-entry duplicate normalized arguments lacked a targeted diagnostic"
+      | Ok _ -> fail "same-entry duplicate normalized argument names were admitted"
 
 let test_default_metadata_keeps_full_uint64_native_eligibility () =
   let module I = Cabol_midnight.Map_input in
@@ -206,5 +237,6 @@ let () =
   test_invalid_nested_expression_span_is_reported ();
   test_refuses_discarded_legacy_metadata ();
   test_target_and_return_shape_are_refused ();
+  test_cabol_adapter_refuses_inconsistent_projection ();
   test_entry_scoped_source_names_get_distinct_native_names ();
   test_default_metadata_keeps_full_uint64_native_eligibility ()

@@ -27,6 +27,7 @@ let ir_errors (ir : M.t) =
     else None) ir.diagnostics
 
 let of_ir ~target (ir : M.t) =
+  try
   let errors = ir_errors ir in
   if errors <> [] then Invalid errors else
   let outside () = Outside_subset in
@@ -40,14 +41,26 @@ let of_ir ~target (ir : M.t) =
     let map_id =
       let rec find i = function
         | [] -> None
-        | d :: rest -> if d == map then Some (id i) else find (i + 1) rest
+        | (d : M.declaration) :: rest -> if d.compact_name = map.compact_name then Some (id i) else find (i + 1) rest
       in find 0 ir.declarations
     in
     (match map_id with None -> outside () | Some map_id ->
       let indexed_decls = List.mapi (fun i (d : M.declaration) -> i, d) ir.declarations in
       let id_for (d : M.declaration) =
-        match List.find_opt (fun (_, (candidate : M.declaration)) -> candidate.compact_name = d.compact_name) indexed_decls with
-        | Some (ordinal, _) -> id ordinal | None -> raise Not_found
+        let same_declaration (candidate : M.declaration) =
+          candidate.compact_name = d.compact_name
+          && candidate.source_name = d.source_name
+          && candidate.storage = d.storage
+          && candidate.value_type = d.value_type
+          && candidate.map_of = d.map_of
+          && candidate.value = d.value
+          && candidate.occurs = d.occurs
+          && candidate.group_path = d.group_path
+          && candidate.loc = d.loc
+        in
+        match List.find_opt (fun (_, candidate) -> same_declaration candidate) indexed_decls with
+        | Some (ordinal, _) -> id ordinal
+        | None -> raise Not_found
       in
       let decls = List.map (fun (d : M.declaration) ->
         match type_of_decl d, d.storage, d.map_of, d.value, d.occurs, d.group_path with
@@ -85,7 +98,6 @@ let of_ir ~target (ir : M.t) =
         | Some d when d.map_of = None -> Reference (id_for d, span where)
         | _ -> parse_map_read where e
       in
-      try
         let entries = List.mapi (fun index (c : M.circuit) ->
           if c.return_type <> "Uint<64>" then raise Not_found;
           let arguments = List.map id_for c.public_args in
@@ -101,6 +113,6 @@ let of_ir ~target (ir : M.t) =
             effects; result_type = Uint64; span = span c.loc }) ir.circuits in
         let contract = { frontend; name = ir.contract_name; target; map = map_id;
           declarations = decls; entries; span = span (List.hd ir.circuits).loc } in
-        (match check contract with Ok checked -> Checked checked | Error diagnostics -> Invalid diagnostics)
-      with Not_found -> outside ())
+        (match check contract with Ok checked -> Checked checked | Error diagnostics -> Invalid diagnostics))
   | _ -> outside ()
+  with Not_found -> Outside_subset
