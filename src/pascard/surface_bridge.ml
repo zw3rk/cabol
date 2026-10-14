@@ -994,23 +994,30 @@ let v2_requirement ~filename cursor start_token =
   | "countunique" ->
       let* _, cursor = v2_take ~filename ~what:"'('" (fun t -> t.token = Parser.LPAREN) cursor in
       let* (context, tx, signatories), cursor = v2_path3 ~filename cursor ~a:"context" ~b:"tx" ~c:"signatories" in
-      let* bounded, cursor = v2_take_ident ~filename ~what:"bounded" cursor in
-      if not (String.equal (String.lowercase_ascii bounded.S.spelling) "bounded") then
-        Error (v2_error ~code:"PASC-P5-E010" bounded.S.span "expected bounded runtime signatory clause")
-      else
-        let* runtime_bound, runtime_bound_span, cursor = v2_signed_integer ~filename cursor in
-        let* in_name, cursor = v2_take_ident ~filename ~what:"in" cursor in
-        if not (String.equal (String.lowercase_ascii in_name.S.spelling) "in") then
-          Error (v2_error ~code:"PASC-P5-E010" in_name.S.span "expected 'in' before the configured set")
+      (* `bounded N` is an author cap. Omitting it reads the whole list. *)
+      let* marker, cursor = v2_take_ident ~filename ~what:"bounded or in" cursor in
+      let marker_spelling = String.lowercase_ascii marker.S.spelling in
+      let* runtime_bound, runtime_bound_span, cursor =
+        if String.equal marker_spelling "bounded" then
+          let* n, n_span, cursor = v2_signed_integer ~filename cursor in
+          let* in_name, cursor = v2_take_ident ~filename ~what:"in" cursor in
+          if not (String.equal (String.lowercase_ascii in_name.S.spelling) "in") then
+            Error (v2_error ~code:"PASC-P5-E010" in_name.S.span "expected 'in' before the configured set")
+          else Ok (Some n, Some n_span, cursor)
+        else if String.equal marker_spelling "in" then Ok (None, None, cursor)
         else
-          let* set_name, cursor = v2_take_ident ~filename ~what:"a configured set name" cursor in
-          let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
-          let* _, cursor = v2_take ~filename ~what:"'>='" (fun t -> t.token = Parser.GE_OP) cursor in
-          let* threshold, threshold_span, cursor = v2_signed_integer ~filename cursor in
-          Ok (S.V2_unique_count_at_least
-                { context; tx; signatories; runtime_bound; runtime_bound_span;
-                  set_name; threshold; threshold_span;
-                  span = v2_span start_token close }, cursor)
+          Error
+            (v2_error ~code:"PASC-P5-E010" marker.S.span
+               "expected bounded or in before the configured set")
+      in
+      let* set_name, cursor = v2_take_ident ~filename ~what:"a configured set name" cursor in
+      let* close, cursor = v2_take ~filename ~what:"')'" (fun t -> t.token = Parser.RPAREN) cursor in
+      let* _, cursor = v2_take ~filename ~what:"'>='" (fun t -> t.token = Parser.GE_OP) cursor in
+      let* threshold, threshold_span, cursor = v2_signed_integer ~filename cursor in
+      Ok (S.V2_unique_count_at_least
+            { context; tx; signatories; runtime_bound; runtime_bound_span;
+              set_name; threshold; threshold_span;
+              span = v2_span start_token close }, cursor)
   | "context" -> v2_context_requirement ~filename first cursor start_token
   | _ -> Error (v2_error ~code:"PASC-P5-E010" first.S.span (Printf.sprintf "unknown v2 requirement %S" first.S.spelling))
 

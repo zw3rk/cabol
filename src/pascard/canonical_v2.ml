@@ -101,8 +101,13 @@ let requirement_text = function
       ^ ", " ^ expr_text amount ^ ")"
   | S.V2_unique_count_at_least
       { context; tx; signatories; runtime_bound; set_name; threshold; _ } ->
-      Printf.sprintf "CountUnique(%s bounded %s in %s) >= %s"
-        (path3 context tx signatories) (Z.to_string runtime_bound)
+      let bound_text =
+        match runtime_bound with
+        | None -> ""
+        | Some n -> " bounded " ^ Z.to_string n
+      in
+      Printf.sprintf "CountUnique(%s%s in %s) >= %s"
+        (path3 context tx signatories) bound_text
         set_name.S.spelling (Z.to_string threshold)
   | S.V2_validity_datum_deadline { context; validity; _ } ->
       context.S.spelling ^ "." ^ validity.S.spelling ^ ".StartsAtOrAfter(Datum.deadline)"
@@ -886,8 +891,9 @@ let v2_predicate_spans = function
   | P.V2_unique_count_at_least
       { context; set_value; span; runtime_bound_span; threshold_span; _ } ->
       binding_spans context
-      @ [ set_value.P.span; set_value.P.typ.P.span; span; runtime_bound_span;
-          threshold_span ]
+      @ [ set_value.P.span; set_value.P.typ.P.span; span ]
+      @ Option.to_list runtime_bound_span
+      @ [ threshold_span ]
   | P.V2_validity_datum_deadline { context; span; _ }
   | P.V2_redeemer_message { context; span; _ }
   | P.V2_redeemer_sha256 { context; span; _ }
@@ -1758,14 +1764,20 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
   let bound_error =
     List.find_map
       (function
-        | P.V2_require (P.V2_unique_count_at_least p, _)
-          when not (Z.equal p.runtime_bound (Z.of_int E.bounds.max_signatories)) ->
-            Some
-              (B.Diagnostic.error ~code:"PASC-P5-E010"
-                 ~message:(Printf.sprintf "runtime signatory bound must equal the enrolled bound %d"
-                   E.bounds.max_signatories)
-                 ~primary:(diagnostic_loc_of_span p.runtime_bound_span)
-                 ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ())
+        | P.V2_require (P.V2_unique_count_at_least p, clause_span) -> (
+            match p.runtime_bound with
+            | None -> None
+            | Some n when Z.fits_int n && Z.compare n Z.one >= 0 -> None
+            | Some _ ->
+                let bound_span =
+                  Option.value p.runtime_bound_span ~default:clause_span
+                in
+                Some
+                  (B.Diagnostic.error ~code:"PASC-P5-E010"
+                     ~message:
+                       "runtime signatory bound must be a positive finite integer"
+                     ~primary:(diagnostic_loc_of_span bound_span)
+                     ~origin:B.Diagnostic.Lowering ~language_id:"pascard" ()))
         | _ -> None)
       program.P.body
   in
@@ -1809,7 +1821,13 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                      ~reject:"pascard-v2: malformed context"
                      ~body:(fun context ->
                        let membership_span = p.set_value.P.span in
-                       E.bounded_authorized_signer_count_at_least_in_context ~bounds:E.bounds
+                       let author_cap =
+                         Option.map Z.to_int p.runtime_bound
+                       in
+                       let overflow_span =
+                         Option.value p.runtime_bound_span ~default:clause_span
+                       in
+                       F.bounded_authorized_signer_count_at_least_in_context
                          ~context
                          ~authorized:
                            (List.map
@@ -1817,6 +1835,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                                 Bytes.of_string m.P.value)
                               p.set_value.P.elements)
                          ~threshold
+                         ?max_signatories:author_cap
                          ~loop_site:
                            (site "pascard.v2.fc03.signatories" clause_span)
                          ~membership_site:
@@ -1825,7 +1844,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                          ~threshold_site:
                            (site "pascard.v2.fc03.threshold" p.threshold_span)
                          ~overflow_site:
-                           (site "pascard.v2.fc03.overflow" p.runtime_bound_span)
+                           (site "pascard.v2.fc03.overflow" overflow_span)
                          ~reject:
                            "pascard-v2: authorized signer threshold not met"
                          ~overflow_reject:

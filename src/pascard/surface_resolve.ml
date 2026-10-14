@@ -1855,15 +1855,19 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                         element = P.PaymentKeyHash; capacity = Z.one; span = set_name.S.span };
                 elements = []; span = set_name.S.span }
         in
-        if not (Z.fits_int runtime_bound) then
-          add "PASC-P5-E010" runtime_bound_span
-            "runtime signatory bound is outside the finite backend integer range";
+        (match runtime_bound, runtime_bound_span with
+        | None, _ -> ()
+        | Some n, n_span ->
+            let n_span = Option.value n_span ~default:span in
+            if not (Z.fits_int n) then
+              add "PASC-P5-E010" n_span
+                "runtime signatory bound is outside the finite backend integer range";
+            if Z.compare n Z.one < 0 then
+              add "PASC-P5-E010" n_span
+                "runtime signatory bound must be a positive finite integer");
         if not (Z.fits_int threshold) then
           add "PASC-P5-E009" threshold_span
             "threshold is outside the finite backend integer range";
-        if Z.compare runtime_bound Z.one < 0 then
-          add "PASC-P5-E010" runtime_bound_span
-            "runtime signatory bound must be a positive finite integer";
         if Z.compare threshold Z.one < 0
            || Z.compare threshold (Z.of_int (List.length set_value.P.elements)) > 0 then
           add "PASC-P5-E009" threshold_span

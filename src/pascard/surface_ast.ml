@@ -322,8 +322,9 @@ type v2_requirement =
       context : ident;
       tx : ident;
       signatories : ident;
-      runtime_bound : Z.t;
-      runtime_bound_span : span;
+      (* [None] reads the whole signatory list. [Some n] is the author's cap. *)
+      runtime_bound : Z.t option;
+      runtime_bound_span : span option;
       set_name : ident;
       threshold : Z.t;
       threshold_span : span;
