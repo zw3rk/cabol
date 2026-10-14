@@ -274,7 +274,7 @@ let preflight_expr ?(allow_tx_output = false) declarations functions environment
         let written_bound_rejected =
           match max_outputs with
           | None -> false
-          | Some cap -> Z.sign cap <= 0 || not (Z.fits_int cap)
+          | Some cap -> Z.sign cap <= 0
         in
         if written_bound_rejected then
           bad bound_span "transaction output bound must be a positive supported integer"
@@ -830,7 +830,7 @@ let preflight_live_reduction declarations functions environment
   else if
     (match max_outputs with
      | None -> false
-     | Some cap -> Z.sign cap <= 0 || not (Z.fits_int cap))
+     | Some cap -> Z.sign cap <= 0)
   then
     bad bound_span "live reduction bound must be a positive supported integer"
   else

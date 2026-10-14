@@ -404,13 +404,6 @@ let lower plan =
   | Claim, Some policy, None, Some sites, None ->
       let* deadline = checked_int sites.validity "Deadline" policy.deadline in
       let* minimum = checked_int sites.threshold "MinimumPaid" policy.minimum in
-      let* max_outputs =
-        match sites.bound with
-        | None -> Ok None
-        | Some bound ->
-            let* value = checked_int sites.overflow "UP TO" bound in
-            Ok (Some value)
-      in
       let* fragment = fragment_result sites.signer
         (Fragment.with_decoded_context ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx"
            ~decoder_use_site:(fragment_site "signer" sites.signer)
@@ -419,7 +412,8 @@ let lower plan =
            ~body:(fun context ->
              let* paid =
                Fragment.bounded_value_paid_to_at_least_in_context ~context
-                 ~beneficiary_credential:policy.beneficiary ~minimum ?max_outputs
+                 ~beneficiary_credential:policy.beneficiary ~minimum
+                 ?max_outputs:sites.bound
                  ~loop_site:(fragment_site "loop" sites.loop)
                  ~projection_site:(fragment_site "projection" sites.projection)
                  ~filter_site:(fragment_site "filter" sites.filter)

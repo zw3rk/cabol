@@ -2307,7 +2307,7 @@ let decoded_paid_fragment () =
         get
           (F.bounded_value_paid_to_at_least_in_context ~context
              ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:5
-             ~max_outputs:8 ~loop_site:(site "3b-paid-loop" 301)
+             ~max_outputs:(Z.of_int 8) ~loop_site:(site "3b-paid-loop" 301)
              ~projection_site:(site "3b-paid-projection" 302)
              ~filter_site:(site "3b-paid-filter" 303)
              ~sum_site:(site "3b-paid-sum" 304)
@@ -2337,7 +2337,8 @@ let decoded_count_dispatch_fragment () =
         get
           (F.bounded_authorized_signer_count_at_least_in_context ~context
              ~authorized:(List.map Bytes.of_string authorized) ~threshold
-             ~max_signatories:8 ~loop_site:(site (prefix ^ "-loop") (base + 1))
+             ~max_signatories:(Z.of_int 8)
+             ~loop_site:(site (prefix ^ "-loop") (base + 1))
              ~membership_site:(site (prefix ^ "-membership") (base + 2))
              ~sum_site:(site (prefix ^ "-sum") (base + 3))
              ~threshold_site:(site (prefix ^ "-threshold") (base + 4))
@@ -3426,7 +3427,7 @@ let test_decoded_context_3b_owner_adapters _ =
              get
                (F.bounded_value_paid_to_at_least_in_context ~context
                   ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
-                  ~max_outputs:0 ~loop_site:(site "3b-owner-identical-loop" 362)
+                  ~max_outputs:Z.zero ~loop_site:(site "3b-owner-identical-loop" 362)
                   ~projection_site:(site "3b-owner-identical-projection" 363)
                   ~filter_site:(site "3b-owner-identical-filter" 364)
                   ~sum_site:(site "3b-owner-identical-sum" 365)
@@ -3450,7 +3451,8 @@ let test_decoded_context_3b_owner_adapters _ =
          ~body:(fun context ->
            F.bounded_authorized_signer_count_at_least_in_context ~context
              ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
-             ~max_signatories:8 ~loop_site:(site "3b-owner-count-none-loop" 386)
+             ~max_signatories:(Z.of_int 8)
+             ~loop_site:(site "3b-owner-count-none-loop" 386)
              ~membership_site:(site "3b-owner-count-none-membership" 387)
              ~sum_site:(site "3b-owner-count-none-sum" 388)
              ~threshold_site:(site "3b-owner-count-none-threshold" 389)
@@ -3461,7 +3463,8 @@ let test_decoded_context_3b_owner_adapters _ =
     get
       (F.bounded_authorized_signer_count_at_least_in_context ~context:context_a
          ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
-         ~max_signatories:8 ~loop_site:(site "3b-owner-count-owned-loop" 391)
+         ~max_signatories:(Z.of_int 8)
+         ~loop_site:(site "3b-owner-count-owned-loop" 391)
          ~membership_site:(site "3b-owner-count-owned-membership" 392)
          ~sum_site:(site "3b-owner-count-owned-sum" 393)
          ~threshold_site:(site "3b-owner-count-owned-threshold" 394)
@@ -3472,7 +3475,8 @@ let test_decoded_context_3b_owner_adapters _ =
     (get
        (F.bounded_authorized_signer_count_at_least_in_context ~context:context_a
           ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
-          ~max_signatories:8 ~loop_site:(site "3b-owner-count-chain-loop" 407)
+          ~max_signatories:(Z.of_int 8)
+          ~loop_site:(site "3b-owner-count-chain-loop" 407)
           ~membership_site:(site "3b-owner-count-chain-membership" 408)
           ~sum_site:(site "3b-owner-count-chain-sum" 409)
           ~threshold_site:(site "3b-owner-count-chain-threshold" 410)
@@ -3488,7 +3492,7 @@ let test_decoded_context_3b_owner_adapters _ =
     (get
        (F.bounded_value_paid_to_at_least_in_context ~context:context_a
           ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
-          ~max_outputs:0 ~loop_site:(site "3b-owner-none-loop" 368)
+          ~max_outputs:Z.zero ~loop_site:(site "3b-owner-none-loop" 368)
           ~projection_site:(site "3b-owner-none-projection" 369)
           ~filter_site:(site "3b-owner-none-filter" 370)
           ~sum_site:(site "3b-owner-none-sum" 371)
@@ -3499,7 +3503,7 @@ let test_decoded_context_3b_owner_adapters _ =
     (get
        (F.bounded_value_paid_to_at_least_in_context ~context:context_a
           ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
-          ~max_outputs:0 ~loop_site:(site "3b-owner-same-loop" 374)
+          ~max_outputs:Z.zero ~loop_site:(site "3b-owner-same-loop" 374)
           ~projection_site:(site "3b-owner-same-projection" 375)
           ~filter_site:(site "3b-owner-same-filter" 376)
           ~sum_site:(site "3b-owner-same-sum" 377)
@@ -3509,7 +3513,7 @@ let test_decoded_context_3b_owner_adapters _ =
   expect_ownership
     (F.bounded_value_paid_to_at_least_in_context ~context:context_b
        ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
-       ~max_outputs:0 ~loop_site:(site "3b-owner-foreign-loop" 374)
+       ~max_outputs:Z.zero ~loop_site:(site "3b-owner-foreign-loop" 374)
        ~projection_site:(site "3b-owner-foreign-projection" 375)
        ~filter_site:(site "3b-owner-foreign-filter" 376)
        ~sum_site:(site "3b-owner-foreign-sum" 377)
@@ -3519,7 +3523,8 @@ let test_decoded_context_3b_owner_adapters _ =
        ~success:owned_a);
   expect_ownership
     (F.bounded_authorized_signer_count_at_least_in_context ~context:context_b
-       ~authorized:[ Bytes.of_string "alice" ] ~threshold:1 ~max_signatories:8
+       ~authorized:[ Bytes.of_string "alice" ] ~threshold:1
+       ~max_signatories:(Z.of_int 8)
        ~loop_site:(site "3b-owner-count-loop" 380)
        ~membership_site:(site "3b-owner-count-membership" 381)
        ~sum_site:(site "3b-owner-count-sum" 382)
@@ -3577,7 +3582,8 @@ let test_decoded_context_3b_validation _ =
              get
                (F.bounded_value_paid_to_at_least_in_context ~context
                   ~beneficiary_credential:(Bytes.of_string "ben") ~minimum:0
-                  ~max_outputs:0 ~loop_site:(site "3b-validation-foreign-loop" 392)
+                  ~max_outputs:Z.zero
+                  ~loop_site:(site "3b-validation-foreign-loop" 392)
                   ~projection_site:(site "3b-validation-foreign-projection" 393)
                   ~filter_site:(site "3b-validation-foreign-filter" 394)
                   ~sum_site:(site "3b-validation-foreign-sum" 395)
@@ -3596,7 +3602,8 @@ let test_decoded_context_3b_validation _ =
       ~stable_projection_site:None ~reject:"bad context"
       ~body:(fun context ->
         F.bounded_value_paid_to_at_least_in_context ~context
-          ~beneficiary_credential:(Bytes.of_string "ben") ~minimum ~max_outputs
+          ~beneficiary_credential:(Bytes.of_string "ben") ~minimum
+          ~max_outputs:(Z.of_int max_outputs)
           ~loop_site:(site "3b-validation-loop" 392)
           ~projection_site:(site "3b-validation-projection" 393)
           ~filter_site:(site "3b-validation-filter" 394)
@@ -3628,7 +3635,7 @@ let test_decoded_context_3b_validation _ =
       ~stable_projection_site:None ~reject:"bad context"
       ~body:(fun context ->
         F.bounded_authorized_signer_count_at_least_in_context ~context
-          ~authorized ~threshold ~max_signatories
+          ~authorized ~threshold ~max_signatories:(Z.of_int max_signatories)
           ~loop_site:(site "3b-validation-count-loop" 399)
           ~membership_site:(site "3b-validation-count-membership" 400)
           ~sum_site:(site "3b-validation-count-sum" 401)
@@ -5477,7 +5484,7 @@ let decoded_datum_bound_vesting () =
                         get
                           (F.bounded_value_paid_to_at_least_bound_in_context
                              ~context ~beneficiary_var:beneficiary
-                             ~minimum_var:minimum ~max_outputs:8
+                             ~minimum_var:minimum ~max_outputs:(Z.of_int 8)
                              ~loop_site:(site "decoded-bound-paid-loop" 536)
                              ~projection_site:
                                (site "decoded-bound-paid-project" 537)

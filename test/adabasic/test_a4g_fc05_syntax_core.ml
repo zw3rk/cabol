@@ -218,6 +218,16 @@ let test_exact_live_diagnostics _ =
          ("UP TO 9 must not be a teaching cap of 8: "
           ^ A.Syntax.error_to_string error)
    | Ok _ -> ());
+  (match
+     A.Syntax_parser.parse ~filename:"huge.abas"
+       ("PROGRAM P\nFOR EACH Output IN TRANSACTION OUTPUTS UP TO \
+         4611686018427387904\nREQUIRE TRUE\nNEXT Output\nACCEPT\n")
+   with
+   | Error error ->
+       assert_failure
+         ("UP TO 4611686018427387904 must parse: "
+          ^ A.Syntax.error_to_string error)
+   | Ok _ -> ());
   assert_parse_code "TRANSACTION OUTPUTS UP TO Nope" "ABAS-A4G-BOUND-INTEGER";
   assert_parse_code "TRANSACTION OUTPUTS UP TO 8 EXTRA"
     "ABAS-A4G-EXTRA-ITERABLE";

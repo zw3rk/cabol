@@ -1767,7 +1767,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
         | P.V2_require (P.V2_unique_count_at_least p, clause_span) -> (
             match p.runtime_bound with
             | None -> None
-            | Some n when Z.fits_int n && Z.compare n Z.one >= 0 -> None
+            | Some n when Z.compare n Z.one >= 0 -> None
             | Some _ ->
                 let bound_span =
                   Option.value p.runtime_bound_span ~default:clause_span
@@ -1821,9 +1821,6 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                      ~reject:"pascard-v2: malformed context"
                      ~body:(fun context ->
                        let membership_span = p.set_value.P.span in
-                       let author_cap =
-                         Option.map Z.to_int p.runtime_bound
-                       in
                        let overflow_span =
                          Option.value p.runtime_bound_span ~default:clause_span
                        in
@@ -1835,7 +1832,7 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                                 Bytes.of_string m.P.value)
                               p.set_value.P.elements)
                          ~threshold
-                         ?max_signatories:author_cap
+                         ?max_signatories:p.runtime_bound
                          ~loop_site:
                            (site "pascard.v2.fc03.signatories" clause_span)
                          ~membership_site:

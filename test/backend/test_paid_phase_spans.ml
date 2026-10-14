@@ -21,11 +21,13 @@ let build ?(prefix="") ?(max_outputs=Some 2) ?success kind coords =
   let at = site ~prefix coords in
   let success = match success with Some s -> s | None ->
     get (F.unit_success ~scope ~site:(site ~prefix (fun _ -> loc 90) "success")) in
-  let apply make = make ?max_outputs ~loop_site:(at "loop")
+  let apply_cap cap make = make ?max_outputs:cap ~loop_site:(at "loop")
       ~projection_site:(at "projection") ~filter_site:(at "filter")
       ~sum_site:(at "sum") ~threshold_site:(at "threshold")
       ~overflow_site:(at "overflow") ~reject:"underpaid"
       ~overflow_reject:"overflow" ~success in
+  let apply make = apply_cap max_outputs make in
+  let apply_z make = apply_cap (Option.map Z.of_int max_outputs) make in
   let constant make = make ~beneficiary_credential:(Bytes.of_string "beneficiary") ~minimum:7 in
   let bound make = make ~beneficiary_var:"beneficiary" ~minimum_var:"minimum" in
   get (match kind with
@@ -35,8 +37,8 @@ let build ?(prefix="") ?(max_outputs=Some 2) ?success kind coords =
         ~decoder_use_site:(site ~prefix (fun _ -> loc 80) "decoder")
         ~stable_projection_site:None ~reject:"context" ~body:(fun context ->
           if kind = "constant-context" then
-            apply (constant (F.bounded_value_paid_to_at_least_in_context ~context))
-          else apply (bound (F.bounded_value_paid_to_at_least_bound_in_context ~context))))
+            apply_z (constant (F.bounded_value_paid_to_at_least_in_context ~context))
+          else apply_z (bound (F.bounded_value_paid_to_at_least_bound_in_context ~context))))
 
 (* Read exact construction origins; never recover them from the declaration table. *)
 let nodes term =

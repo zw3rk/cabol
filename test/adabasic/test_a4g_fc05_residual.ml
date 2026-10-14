@@ -1462,11 +1462,28 @@ let test_omitted_up_to_reads_every_output _ =
   assert_bool "UP TO 12 rejects 13 outputs when #2 already pays"
     (fails capped (output_rows (paid_at 13 1)))
 
+let test_up_to_above_host_int _ =
+  (* 2^62 does not fit a host int. It is still an author cap. A short
+     accepting context accepts. Zero, non-integer, and malformed clauses
+     stay on their existing codes. *)
+  let huge = "4611686018427387904" in
+  let compiled =
+    compile_named ~filename:"claim-up-to-huge.abas"
+      (Str.global_replace (Str.regexp_string " UP TO 8") (" UP TO " ^ huge) source)
+  in
+  assert_equal ~printer:print_bound (Some (Z.of_string huge))
+    (F.artifact_evidence compiled).source_bound;
+  assert_bool "huge cap accepts one paid output"
+    (succeeds compiled (output_rows (paid_at 1 0)));
+  assert_bool "huge cap accepts three outputs paid last"
+    (succeeds compiled (output_rows (paid_at 3 2)))
+
 let suite = "a4g-fc05-residual" >::: [
   "require-order-near-miss-message" >:: test_require_order_near_miss_message;
   "claim same artifact" >:: test_claim_same_artifact;
   "source bound" >:: test_bound_is_source_bound;
   "omitted UP TO reads every output" >:: test_omitted_up_to_reads_every_output;
+  "UP TO above host int" >:: test_up_to_above_host_int;
   "cancel separate" >:: test_cancel_is_separate;
   "authorized first malformed signer tail" >::
     test_authorized_first_malformed_signer_tail;

@@ -482,6 +482,19 @@ let test_fc03_author_bound_twelve _ =
   assert_eval "bounded 12 rejects 13 signers" "reject" arts (data (signers 13));
   assert_eval "bounded 12 one authorized rejects" "reject" arts (data ["a1"])
 
+let test_fc03_author_bound_above_host_int _ =
+  (* 2^62 does not fit a host int. It is still an author cap: the source
+     compiles, and a short accepting context accepts. *)
+  let huge = "4611686018427387904" in
+  let source =
+    source_with ~needle:"bounded 8" ~replacement:("bounded " ^ huge) fc03_source
+  in
+  let arts = artifact "FC03 bounded above host int"
+      (V2.compile_source ~filename:"fc03-bound-huge.pascard" source) in
+  assert_eval "huge cap accepts two authorized signers" "accept" arts
+    (data ["a1"; "a2"]);
+  assert_eval "huge cap one authorized rejects" "reject" arts (data ["a1"])
+
 let test_fc03_source_map _ =
   let arts = artifact "FC03 map" (V2.compile_source
       ~filename:"maps/canonical_threshold_v2.pascard"
@@ -1166,6 +1179,7 @@ let () =
        "configured and runtime duplicates" >:: test_configured_and_runtime_duplicates;
        "FC03 bound and unauthorized" >:: test_fc03_bound_and_unauthorized;
        "FC03 author bound 12" >:: test_fc03_author_bound_twelve;
+       "FC03 author bound above host int" >:: test_fc03_author_bound_above_host_int;
        "example sources read nine signers" >:: test_example_sources_read_nine_signers;
        "FC03 runtime differentials" >:: test_fc03_runtime_differentials;
        "FC03 source map" >:: test_fc03_source_map;

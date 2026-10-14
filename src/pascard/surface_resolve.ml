@@ -1859,9 +1859,6 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
         | None, _ -> ()
         | Some n, n_span ->
             let n_span = Option.value n_span ~default:span in
-            if not (Z.fits_int n) then
-              add "PASC-P5-E010" n_span
-                "runtime signatory bound is outside the finite backend integer range";
             if Z.compare n Z.one < 0 then
               add "PASC-P5-E010" n_span
                 "runtime signatory bound must be a positive finite integer");
