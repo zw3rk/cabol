@@ -57,10 +57,10 @@ let two_map_abi ~reordered =
   assert_equal ~msg:"two-map fixture lowers cleanly" [] ir.diagnostics;
   B.midnight_abi_json ~backend_mode:B.Official_direct_zkir ir
 
-let metadata ?selected_key_hex ?claimed_integer ?cell ~contract_name
-    ~circuit_name ~map_name abi =
+let metadata ?selected_key_hex ?claimed_integer ?cell ?transcript_ops
+    ~contract_name ~circuit_name ~map_name abi =
   Rf.map_read_public_metadata_for ?selected_key_hex ?claimed_integer ?cell
-    ~contract_name ~circuit_name ~map_name abi
+    ?transcript_ops ~contract_name ~circuit_name ~map_name abi
 
 let require_ok label = function
   | Ok value -> value
@@ -300,6 +300,34 @@ let test_public_only_json _ =
          with Not_found -> true))
     [ "witness"; "private"; "preimage"; "secret" ]
 
+let test_gathered_ops_seam _ =
+  let abi = map_read_js_abi () in
+  let golden =
+    Yojson.Safe.from_file "test/golden/midnight/map_read_js/replay.valid.json"
+  in
+  let golden_program = path golden [ "transcriptOps"; "0" ] in
+  let plain =
+    require_ok "plain metadata" (metadata ~contract_name:"MAP-READ-JS"
+      ~circuit_name:"read_balance" ~map_name:"balances" abi)
+  in
+  (* The actual pinned op array binds against the live ABI derivation. *)
+  let bound =
+    require_ok "golden ops bind" (metadata ~contract_name:"MAP-READ-JS"
+      ~circuit_name:"read_balance" ~map_name:"balances"
+      ~transcript_ops:golden_program abi)
+  in
+  assert_equal ~msg:"bound transcript fields equal derived fields"
+    ~printer:(String.concat ",")
+    plain.Rf.transcript_fields bound.Rf.transcript_fields;
+  (* An empty program does not match the live derivation. *)
+  require_error_substring "empty ops refused" "do not match"
+    (metadata ~contract_name:"MAP-READ-JS" ~circuit_name:"read_balance"
+       ~map_name:"balances" ~transcript_ops:(`List []) abi);
+  (* ckpt is rejected by the op parser, never bound. *)
+  require_error_substring "ckpt ops refused" "rejected"
+    (metadata ~contract_name:"MAP-READ-JS" ~circuit_name:"read_balance"
+       ~map_name:"balances" ~transcript_ops:(`List [ `String "ckpt" ]) abi)
+
 let () =
   run_test_tt_main
     ("midnight map replay public metadata" >:::
@@ -308,4 +336,5 @@ let () =
        "strict layout cell" >:: test_strict_cell;
        "strict widths and claims" >:: test_strict_widths_and_claims;
        "public-only json" >:: test_public_only_json;
+       "gathered ops seam" >:: test_gathered_ops_seam;
      ])

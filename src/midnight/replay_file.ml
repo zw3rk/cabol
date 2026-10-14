@@ -1479,19 +1479,26 @@ let map_lookup_transcript_replay_input_for
                             (Yojson.Safe.pretty_to_string replay_json ^ "\n")))))))
 
 (* ------------------------------------------------------------------ *)
-(* Lane M2/transcript: strict map replay public metadata. This is the  *)
-(* code-owned public side of the prove-map-and-verify enrollment: it  *)
-(* consumes the live ABI full ledger order (the same layout            *)
-(* Backend.replay_ledger_map_cell_index binds), the actual op program  *)
-(* (Transcript_repr.map_read_program over the SAME wire data the       *)
-(* positive builder binds, field-encoded here), and the live claim    *)
-(* widths (transcript_boundary_atom_width). It enrolls exactly the C1  *)
-(* shape — Bytes32 key, Uint64 value — and refuses everything else,   *)
-(* so requests cannot self-enroll arbitrary cells, circuits or widths. *)
-(* Public-only by construction: no witnessReturns, witnesses,         *)
-(* preimages or secrets appear anywhere in the record or its JSON.    *)
-(* The SDK binary file stays authoritative for private material; no   *)
-(* private preimage JSON ABI is designed here.                        *)
+(* Lane M2/transcript: strict map replay public metadata. This pure   *)
+(* helper derives the caller-visible structural side of a              *)
+(* prove-map-and-verify request: it consumes the live ABI full ledger  *)
+(* order (the same ledger-only layout                                 *)
+(* Backend.replay_ledger_map_cell_index binds), the actual read-op     *)
+(* program (Transcript_repr.map_read_program over the SAME wire data   *)
+(* the positive builder binds, field-encoded here), and the live claim *)
+(* widths (transcript_boundary_atom_width). Read-op subset only: the   *)
+(* 4-op map-read program (dup/idx/idx/popeq); the 5-op insert leg of a *)
+(* full insert_and_read transcript is not represented here — full-op   *)
+(* metadata follows once the SDK fixture emits. An optional actual     *)
+(* gathered op array binds against the same derivation. It enrolls     *)
+(* exactly the C1 shape — Bytes32 key, Uint64 value — and refuses      *)
+(* everything else, so requests cannot self-enroll arbitrary cells,    *)
+(* circuits or widths. Actual code-owned digest/circuit enrollment     *)
+(* lives in the M1 registry: valid metadata alone never enrolls a     *)
+(* circuit or promotes a proof. Public-only by construction: no        *)
+(* witnessReturns, witnesses, preimages or secrets appear anywhere in  *)
+(* the record or its JSON. The SDK binary file stays authoritative for *)
+(* private material; no private preimage JSON ABI is designed here.    *)
 (* ------------------------------------------------------------------ *)
 
 type map_read_public_metadata = {
@@ -1515,9 +1522,14 @@ let map_read_public_metadata_enrollment_key ~contract_name ~circuit_name
     ~map_name =
   contract_name ^ "/" ^ circuit_name ^ "/" ^ map_name
 
-(* The full ordered declaration layout from the live ABI: every      *)
-(* declaration in source order as (compactName, storage, boundaryKind, *)
-(* compactType). Selected snapshots and replay order are not layouts. *)
+(* The full ordered ledger declaration layout from the live ABI:      *)
+(* all-and-only ledger declarations in ABI order as (compactName,      *)
+(* storage, boundaryKind, compactType), including unused scalar/map    *)
+(* cells. Working/linkage/witness declarations do not occupy ledger    *)
+(* cells and are excluded (never filtered to maps alone). This matches *)
+(* Backend.replay_ledger_map_cell_index, which indexes the same        *)
+(* ledger-only order. Selected snapshots and replay order are not      *)
+(* layouts.                                                            *)
 let map_read_public_ledger_layout label abi =
   match list_path abi [ "declarationAbi"; "storage" ] with
   | None ->
@@ -1532,22 +1544,63 @@ let map_read_public_ledger_layout label abi =
                 string_path declaration [ "boundaryKind" ],
                 string_path declaration [ "compactType" ] )
             with
-            | Some name, Some storage, Some kind, Some compact ->
+            | Some name, Some storage, Some kind, Some compact
+              when String.equal storage "ledger" ->
                 collect ((name, storage, kind, compact) :: acc) rest
+            | _, Some storage, _, _
+              when (match storage with
+                   | "working" | "witness" | "linkage" -> true
+                   | _ -> false) ->
+                collect acc rest
             | _ ->
                 Error
                   [
                     label
                     ^ " ABI declarationAbi.storage row is missing \
-                       compactName/storage/boundaryKind/compactType";
+                       compactName/storage/boundaryKind/compactType or has \
+                       unexpected storage";
                   ])
       in
       collect [] declarations
 
+(* Bind an actual gathered op array for this read (the existing public   *)
+(* transcriptOps program shape, as emitted by the builder or SDK gather) *)
+(* against the live-ABI-derived field encoding. No private ABI is        *)
+(* invented: the input is parsed by Transcript_repr.of_json.              *)
+let map_read_public_check_gathered_ops label transcript_ops encoded =
+  let expected = List.map Z.to_string encoded in
+  match Transcript_repr.of_json transcript_ops with
+  | Error error ->
+      Error [ label ^ " actual gathered transcript ops rejected: " ^ error ]
+  | Ok actual_ops -> (
+      match
+        (try Ok (Transcript_repr.encode actual_ops) with
+         | Invalid_argument message -> Error message)
+      with
+      | Error message ->
+          Error
+            [
+              label
+              ^ " actual gathered transcript ops are not field-encodable: "
+              ^ message;
+            ]
+      | Ok actual_encoded ->
+          if
+            List.equal String.equal expected
+              (List.map Z.to_string actual_encoded)
+          then Ok ()
+          else
+            Error
+              [
+                label
+                ^ " actual gathered transcript ops do not match the live ABI \
+                   cell/order/key/claim derivation";
+              ])
+
 let map_read_public_metadata_for
     ?(selected_key_hex = map_lookup_selected_key_hex)
-    ?(claimed_integer = "10") ?cell ~contract_name ~circuit_name ~map_name
-    abi =
+    ?(claimed_integer = "10") ?cell ?transcript_ops ~contract_name
+    ~circuit_name ~map_name abi =
   let label = "map read public metadata " ^ circuit_name in
   match map_read_public_ledger_layout label abi with
   | Error errors -> Error errors
@@ -1734,9 +1787,23 @@ let map_read_public_metadata_for
                                                           with
                                                           | Error errors ->
                                                               Error errors
-                                                          | Ok encoded ->
-                                                              Ok
-                                                                {
+                                                          | Ok encoded -> (
+                                                              match
+                                                                (match
+                                                                   transcript_ops
+                                                                 with
+                                                                | None -> Ok ()
+                                                                | Some ops_json ->
+                                                                    map_read_public_check_gathered_ops
+                                                                      label
+                                                                      ops_json
+                                                                      encoded)
+                                                              with
+                                                              | Error errors ->
+                                                                  Error errors
+                                                              | Ok () ->
+                                                                  Ok
+                                                                    {
                                                                   contract_name;
                                                                   circuit_name;
                                                                   map_name;
@@ -1767,7 +1834,7 @@ let map_read_public_metadata_for
                                                                     List.map
                                                                       Z.to_string
                                                                       encoded;
-                                                                })
+                                                                }))
                                                       | _ ->
                                                           Error
                                                             [
