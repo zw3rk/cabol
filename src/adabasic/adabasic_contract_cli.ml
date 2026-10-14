@@ -1414,8 +1414,14 @@ let summary_source request validator (artifacts : Arts.t) =
 let run_with ?requested_optimization
     ?(check_policy = Cabol_common.Check_policy.all_on) ?(operation = Compile)
     args =
-  if operation = Compile then Cabol_common.Check_policy.report check_policy;
-  if operation = Format then run_format args
+  if operation = Compile || Cabol_common.Check_policy.any_off check_policy then
+    Cabol_common.Check_policy.report check_policy;
+  if Cabol_common.Check_policy.any_off check_policy then (
+    (match Cabol_common.Check_policy.refusal ~route:"contract" check_policy with
+     | Some message -> prerr_endline ("error: " ^ message)
+     | None -> ());
+    1)
+  else if operation = Format then run_format args
   else if operation = Explain then run_explain ?requested_optimization args
   else match parse_args operation args with
   | Error message -> prerr_endline message; 1

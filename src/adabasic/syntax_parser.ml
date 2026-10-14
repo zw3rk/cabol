@@ -1558,31 +1558,96 @@ let parse_uses_line (line : Syntax.logical_line) :
         (eof_span (filename_of_lines [ line ]) [ line ])
         malformed "expected USES, TYPE, VALIDATOR, or END CONTRACT"
 
+let ident_word (token : Syntax.token) =
+  match token.kind with
+  | Identifier spelling -> Some (String.uppercase_ascii spelling)
+  | _ -> None
+
+let is_word word token =
+  match ident_word token with
+  | Some spelling -> String.equal spelling word
+  | None -> false
+
+let check_class_names =
+  "LEDGER_CONTEXT_CHECK, FAULT_GUARD_CHECK, PURPOSE_CHECK"
+
+let klass_of_check_name = function
+  | "LEDGER_CONTEXT_CHECK" -> Some Cabol_common.Check_policy.Ledger_context
+  | "FAULT_GUARD_CHECK" -> Some Cabol_common.Check_policy.Fault_guards
+  | "PURPOSE_CHECK" -> Some Cabol_common.Check_policy.Purpose
+  | _ -> None
+
+let is_check_pragma token = is_word "PRAGMA" token
+
+(* A header line after TARGET: exactly [PRAGMA SUPPRESS <class>_CHECK]. *)
+let parse_check_pragma (line : Syntax.logical_line) =
+  match line_tokens line with
+  | pragma :: suppress :: name :: []
+    when is_word "PRAGMA" pragma && is_word "SUPPRESS" suppress -> (
+      let at = name.span in
+      match ident_word name with
+      | Some spelling -> (
+          match klass_of_check_name spelling with
+          | Some klass ->
+              Ok
+                {
+                  Cabol_common.Check_policy.klass;
+                  file = pragma.span.start.filename;
+                  line = pragma.span.start.line;
+                  column = pragma.span.start.column;
+                }
+          | None ->
+              error_at at malformed
+                ("unknown check class " ^ spelling ^ "; expected "
+               ^ check_class_names))
+      | None ->
+          error_at at malformed
+            ("unknown check class; expected " ^ check_class_names))
+  | pragma :: _ when is_word "PRAGMA" pragma ->
+      error_at pragma.span malformed
+        ("expected PRAGMA SUPPRESS " ^ check_class_names)
+  | token :: _ ->
+      error_at token.span malformed
+        ("expected PRAGMA SUPPRESS " ^ check_class_names)
+  | [] ->
+      error_at
+        (eof_span (filename_of_lines [ line ]) [ line ])
+        malformed
+        ("expected PRAGMA SUPPRESS " ^ check_class_names)
+
 let parse_canonical_contract lines header_token name =
   let filename = filename_of_lines (Array.to_list lines) in
  let array = lines in
  let parse_after_target target =
-   let rec declarations cursor reversed_uses reversed_types =
+   let rec declarations cursor reversed_uses reversed_types checks =
      if cursor >= Array.length array then
        error_at (eof_span filename (Array.to_list array)) malformed
          "CONTRACT requires VALIDATOR and END CONTRACT"
      else
        let current = line_tokens array.(cursor) in
        match first_token current with
+       | Some token when is_check_pragma token -> (
+           match parse_check_pragma array.(cursor) with
+           | Error error -> Error error
+           | Ok directive ->
+               declarations (cursor + 1) reversed_uses reversed_types
+                 (directive :: checks))
        | Some token when is_keyword Syntax.Type token ->
            (match Syntax_type_parser.parse array cursor with
             | Error error -> Error error
             | Ok (declaration, next) ->
-                declarations next reversed_uses (declaration :: reversed_types))
+                declarations next reversed_uses (declaration :: reversed_types)
+                  checks)
        | Some token when is_uses_head token ->
            (match parse_uses_line array.(cursor) with
             | Error error -> Error error
             | Ok module_name ->
                 declarations (cursor + 1) (module_name :: reversed_uses)
-                  reversed_types)
-       | _ -> functions cursor [] (List.rev reversed_types)
-                (List.rev reversed_uses)
-   and functions cursor reversed type_declarations uses =
+                  reversed_types checks)
+       | _ ->
+           functions cursor [] (List.rev reversed_types)
+             (List.rev reversed_uses) (List.rev checks)
+   and functions cursor reversed type_declarations uses checks =
      if cursor >= Array.length array then
        error_at (eof_span filename (Array.to_list array)) malformed
          "CONTRACT requires VALIDATOR and END CONTRACT"
@@ -1597,9 +1662,11 @@ let parse_canonical_contract lines header_token name =
             | Error error -> Error error
             | Ok (function_declaration, next) ->
                 functions next (function_declaration :: reversed)
-                  type_declarations uses)
-       | _ -> validators cursor [] type_declarations (List.rev reversed) uses
-   and validators cursor reversed type_declarations functions uses =
+                  type_declarations uses checks)
+       | _ ->
+           validators cursor [] type_declarations (List.rev reversed) uses
+             checks
+   and validators cursor reversed type_declarations functions uses checks =
      if cursor >= Array.length array then
        error_at (eof_span filename (Array.to_list array)) malformed
          "CONTRACT requires END CONTRACT"
@@ -1616,8 +1683,8 @@ let parse_canonical_contract lines header_token name =
              | None -> header_token
            in
            Ok
-             ( List.rev reversed, type_declarations, functions, uses, cursor,
-               end_token )
+             ( List.rev reversed, type_declarations, functions, uses, checks,
+               cursor, end_token )
        else
          match first_token current with
          | Some token when is_keyword Syntax.Validator token ->
@@ -1625,7 +1692,7 @@ let parse_canonical_contract lines header_token name =
               | Error error -> Error error
               | Ok (validator, next) ->
                   validators next (validator :: reversed) type_declarations
-                    functions uses)
+                    functions uses checks)
          | Some token ->
              error_at token.span malformed
                "expected VALIDATOR or END CONTRACT"
@@ -1633,9 +1700,10 @@ let parse_canonical_contract lines header_token name =
              error_at (eof_span filename [ array.(cursor) ]) malformed
                "expected VALIDATOR or END CONTRACT"
    in
-   match declarations 2 [] [] with
+   match declarations 2 [] [] [] with
    | Error error -> Error error
-   | Ok (validators, type_declarations, functions, uses, end_index, end_token)
+   | Ok
+       (validators, type_declarations, functions, uses, checks, end_index, end_token)
      ->
        if end_index <> Array.length array - 1 then
          error_at
@@ -1651,7 +1719,7 @@ let parse_canonical_contract lines header_token name =
            { envelope; items = [];
              span = { start = header_token.span.start; stop = end_token.span.stop };
              target = Some target; uses; type_declarations; functions;
-             validators; trivia = Syntax_ast.no_trivia }
+             validators; checks; trivia = Syntax_ast.no_trivia }
  in
  if Array.length array < 2 then
    error_at (eof_span filename (Array.to_list array)) malformed
@@ -1719,7 +1787,8 @@ let parse_lines ~filename lines =
                         span =
                           { start = envelope_token.span.start; stop = last.stop };
                         target = None; uses = []; type_declarations = [];
-                        functions = []; validators = []; trivia = Syntax_ast.no_trivia }
+                        functions = []; validators = []; checks = [];
+                        trivia = Syntax_ast.no_trivia }
                     in
                     (match Syntax_validation.validate program with
                      | Error error -> Error error

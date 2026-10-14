@@ -362,19 +362,23 @@ let cmd_format path =
     [mode=residual], while a constant [REQUIRE x > 0] host-fold reports
     [mode=host-fold]. When [--mode=host|residual] is set, a program whose
     stamped mode does not match is rejected with exit 1. *)
+let merged_policy ~filename source cli =
+  match Syntax_parser.parse ~filename source with
+  | Ok program ->
+      Cabol_common.Check_policy.merge ~cli ~source:program.Syntax_ast.checks
+  | Error _ -> Cabol_common.Check_policy.merge ~cli ~source:[]
+
 let cmd_compile ?requested_optimization ?(command = "compile")
     ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
     ~blueprint ~mode ~family_diagnostic ~params_path =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
   match read_file path with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok src when reject_legacy_program ~command ~filename:path src -> 1
   | Ok src ->
+      let check_policy = merged_policy ~filename:path src check_cli in
+      Cabol_common.Check_policy.report check_policy;
       (* Select the published UPLC path once: explicit [-o], else
          [default_uplc_path] when [--source-map], else stdout-only. Reuse for
          source-map stamping and artifact publication. *)
@@ -388,11 +392,11 @@ let cmd_compile ?requested_optimization ?(command = "compile")
         match uplc_path with
         | Some output ->
             Adabasic_canonical_cli.compile_source_for_output_with ?requested_optimization
-              ~output_file:output
+              ~check_policy ~output_file:output
               ~filename:path ?script_params_path:params_path src
         | None ->
             Adabasic_canonical_cli.compile_source_with ?requested_optimization
-              ~filename:path ?script_params_path:params_path src
+              ~check_policy ~filename:path ?script_params_path:params_path src
       in
       Backend_config.warn_if_not_applied ~tool:"adabasic compile"
         ~requested:requested_optimization out.artifacts;
@@ -570,10 +574,12 @@ let without_compiler_chatter action =
       Unix.dup2 null_stderr Unix.stderr;
       action ())
 
-let compile_public_source ?requested_optimization (profile : public_compile_profile) source =
+let compile_public_source ?requested_optimization ?check_policy
+    (profile : public_compile_profile) source =
   without_compiler_chatter (fun () ->
       Adabasic_canonical_cli.compile_source_for_output_with ?requested_optimization
-        ~output_file:profile.pretty ~filename:profile.source source)
+        ?check_policy ~output_file:profile.pretty ~filename:profile.source
+        source)
 
 let public_blueprint ~title artifacts compiled_code =
   Printf.sprintf
@@ -589,10 +595,6 @@ let public_blueprint ~title artifacts compiled_code =
 let cmd_compile_public_profile ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (profile : public_compile_profile) =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
@@ -602,7 +604,12 @@ let cmd_compile_public_profile ?requested_optimization
       prerr_endline message;
       2
   | Ok source ->
-      let outcome = compile_public_source ?requested_optimization profile source in
+      let check_policy = merged_policy ~filename:profile.source source check_cli in
+      Cabol_common.Check_policy.report check_policy;
+      let outcome =
+        compile_public_source ?requested_optimization ~check_policy profile
+          source
+      in
       if Diagnostic.has_error outcome.diagnostics then (
         emit_machine_diagnostic outcome.diagnostics;
         2)

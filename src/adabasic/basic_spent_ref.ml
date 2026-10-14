@@ -52,8 +52,8 @@ let term_names (t : Cps.term) : (string, unit) Hashtbl.t =
    decoder's own purpose check). Run [body] when its first field is a
    well-formed TxOutRef, else reject explicitly. [fresh] yields binder names
    unused in [body]. *)
-let with_reference ~(fresh : unit -> string) ~(si_fields : Cps.var)
-    (body : Cps.term) : Cps.term =
+let with_reference ?(fault = true) ~(fresh : unit -> string)
+    ~(si_fields : Cps.var) (body : Cps.term) : Cps.term =
   let sp = Builder.synthetic_span ~filename:"spent-ref-guard" () in
   let v = Builder.var sp in
   let int = Builder.int sp in
@@ -87,28 +87,34 @@ let with_reference ~(fresh : unit -> string) ~(si_fields : Cps.var)
     bind Cps.PNullList [ v xs ] (fun n ->
         Builder.if_ sp (v n) reject (then_ ()))
   in
-  (* TxOutRef = Constr 0 [id: bytes; idx: integer], exactly two fields. *)
-  bind Cps.PHeadList [ v si_fields ] (fun r ->
-      when_data_kind r 0 (fun () ->
-          bind Cps.PUnConstrData [ v r ] (fun pair ->
-              bind Cps.PFstPair [ v pair ] (fun tag ->
-                  when_eq tag 0 (fun () ->
-                      bind Cps.PSndPair [ v pair ] (fun fields ->
-                          when_not_null fields (fun () ->
-                              bind Cps.PTailList [ v fields ] (fun t1 ->
-                                  when_not_null t1 (fun () ->
-                                      bind Cps.PTailList [ v t1 ] (fun t2 ->
-                                          when_null t2 (fun () ->
-                                              bind Cps.PHeadList [ v fields ]
-                                                (fun id ->
-                                                  when_data_kind id 4
-                                                    (fun () ->
-                                                      bind Cps.PHeadList
-                                                        [ v t1 ]
-                                                        (fun idx ->
-                                                          when_data_kind idx
-                                                            3 (fun () ->
-                                                              body)))))))))))))))
+  (* TxOutRef = Constr 0 [id: bytes; idx: integer], exactly two fields.
+     The kind test on the reference itself is a fault guard (it sits
+     immediately before unConstrData). The id and idx kind tests are not:
+     nothing unwraps those fields, so dropping them would accept a bad
+     reference. Tag 0 and the exact length stay either way. *)
+  let from_pair pair =
+    bind Cps.PFstPair [ v pair ] (fun tag ->
+        when_eq tag 0 (fun () ->
+            bind Cps.PSndPair [ v pair ] (fun fields ->
+                when_not_null fields (fun () ->
+                    bind Cps.PTailList [ v fields ] (fun t1 ->
+                        when_not_null t1 (fun () ->
+                            bind Cps.PTailList [ v t1 ] (fun t2 ->
+                                when_null t2 (fun () ->
+                                    bind Cps.PHeadList [ v fields ] (fun id ->
+                                        when_data_kind id 4 (fun () ->
+                                            bind Cps.PHeadList [ v t1 ]
+                                              (fun idx ->
+                                                when_data_kind idx 3
+                                                  (fun () -> body))))))))))))
+  in
+  if fault then
+    bind Cps.PHeadList [ v si_fields ] (fun r ->
+        when_data_kind r 0 (fun () ->
+            bind Cps.PUnConstrData [ v r ] from_pair))
+  else
+    bind Cps.PHeadList [ v si_fields ] (fun r ->
+        bind Cps.PUnConstrData [ v r ] from_pair)
 
 (* A name supply whose names occur nowhere in [taken]. *)
 let supply_avoiding (taken : (string, unit) Hashtbl.t) : unit -> string =

@@ -241,6 +241,8 @@ type program = {
   type_declarations : type_declaration list;
   functions : function_declaration list;
   validators : validator list;
+  (** [PRAGMA SUPPRESS] lines after TARGET, in source order. *)
+  checks : Cabol_common.Check_policy.source_directive list;
   trivia : trivia;
 }
 
