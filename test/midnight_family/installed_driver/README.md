@@ -49,7 +49,16 @@ leader exit still reaps TERM-ignoring grandchildren, and outer interruption
 re-raises only after the owned group is terminated. Because default OS
 SIGTERM delivery bypasses `BaseException` handling, `run()` additionally
 installs a bounded SIGTERM handler for the call duration (preserved/restored
-in `finally`) that cleans the actually ACTIVE owned group with killpg/poll
-discipline, then restores the default disposition and lets the process die
-by signal. Report format version is
+in `finally`). The handler never acquires the non-reentrant register lock:
+it records `_SIGTERM_PENDING` and applies killpg/poll TERM-grace/KILL to
+the lock-free `_ACTIVE_PGID` snapshot only (never `Popen.wait`). Ownership
+is published to `_ACTIVE_PGID` before the locked bookkeeping set, pending
+is checked immediately after spawn/registration so a SIGTERM inside `Popen`
+or while the register lock is held cannot orphan the new child, and the
+outer `finally` reaps, unregisters, restores the prior disposition, then
+lets the process die by signal. No signal mask is installed, so children
+inherit default TERM/INT handling. Boundary controls cover the ordinary
+active child, the `Popen`-to-register spawn window (self-SIGTERM inside a
+patched `Popen`), and SIGTERM while the register lock is held (must return,
+not deadlock). Report format version is
 3 (added per-row `invocations`, strict `sourceChecked`, actual-run counts).

@@ -684,5 +684,175 @@ class SigtermLifecycleTests(unittest.TestCase):
                         pass
 
 
+SPAWN_WINDOW_VICTIM = """#!/usr/bin/env python3
+import importlib.util
+import os
+import signal
+import sys
+import time
+from pathlib import Path
+spec = importlib.util.spec_from_file_location(
+    "midnight_family_installed", sys.argv[1])
+victim_driver = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(victim_driver)
+real_popen = victim_driver.subprocess.Popen
+target = Path(sys.argv[2])
+grandchild_marker = target.with_name("sigterm-grandchild.pid")
+
+class SelfTermPopen(real_popen):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Still inside Popen: run() has not published ownership yet. Wait
+        # for the TERM-ignoring grandchild to be fully started so the
+        # cleanup assertion is meaningful, then deliver a real OS SIGTERM
+        # to self while still in the Popen-to-register orphan window.
+        deadline = time.monotonic() + 20
+        while not grandchild_marker.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        try:
+            os.kill(os.getpid(), signal.SIGTERM)
+        except OSError:
+            pass
+
+victim_driver.subprocess.Popen = SelfTermPopen
+victim_driver.run([sys.argv[2]], timeout=60)
+"""
+
+LOCK_HOLD_VICTIM = """#!/usr/bin/env python3
+import importlib.util
+import os
+import signal
+import sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location(
+    "midnight_family_installed", sys.argv[1])
+victim_driver = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(victim_driver)
+marker = Path(sys.argv[2])
+victim_driver._SIGTERM_PENDING = False
+victim_driver._ACTIVE_PGID = None
+signal.signal(signal.SIGTERM, victim_driver._sigterm_cleanup_handler)
+victim_driver._ACTIVE_LOCK.acquire()
+try:
+    os.kill(os.getpid(), signal.SIGTERM)
+    marker.write_text("survived-handler-returned")
+finally:
+    try:
+        victim_driver._ACTIVE_LOCK.release()
+    except Exception:
+        pass
+sys.exit(0 if victim_driver._SIGTERM_PENDING else 2)
+"""
+
+
+class SpawnWindowLifecycleTests(unittest.TestCase):
+    def test_sigterm_inside_spawn_window_no_orphan(self):
+        """Real SIGTERM between Popen return and registration must not orphan.
+
+        The victim patches Popen to SIGTERM itself immediately after the
+        child is spawned but before run() publishes ownership. A handler
+        that kills itself synchronously (or that only snapshots pre-spawn
+        state) dies before registration and orphans the TERM-ignoring
+        grandchild. The pending-flag discipline must reap the new child in
+        run()'s finally and still die by signal.
+        """
+        with tempfile.TemporaryDirectory(prefix="installed-driver-spawnwin-") as tmp:
+            place = Path(tmp)
+            spawner = write_executable(place / "spawner", SIGTERM_SPAWNER)
+            victim = write_executable(place / "spawn_victim", SPAWN_WINDOW_VICTIM)
+            driver_path = str(ROOT / "scripts/test/midnight_family_installed.py")
+            proc = subprocess.Popen(
+                [sys.executable, str(victim), driver_path, str(spawner)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True,
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+            pgid = None
+            try:
+                pid_file = place / "sigterm-grandchild.pid"
+                deadline = time.monotonic() + 20
+                while not pid_file.exists() and time.monotonic() < deadline:
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(pid_file.exists(),
+                                "mock grandchild never started under victim")
+                grandchild_pid = int(pid_file.read_text().strip())
+                try:
+                    pgid = os.getpgid(grandchild_pid)
+                except ProcessLookupError:
+                    self.fail("mock grandchild died before spawn-window SIGTERM")
+                try:
+                    proc.communicate(timeout=30)
+                except subprocess.TimeoutExpired:
+                    self.fail("spawn-window victim survived self-SIGTERM")
+                self.assertEqual(proc.returncode, -signal.SIGTERM,
+                                 "spawn-window victim did not die by SIGTERM")
+                self.assertTrue(wait_group_dead(pgid, seconds=10),
+                                "grandchild orphaned by SIGTERM in spawn window")
+            finally:
+                if proc.poll() is None:
+                    try:
+                        os.kill(proc.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                    try:
+                        proc.communicate(timeout=10)
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        proc.communicate(timeout=10)
+                    except Exception:
+                        pass
+                if pgid is not None and driver.group_alive(pgid):
+                    try:
+                        os.killpg(pgid, signal.SIGKILL)
+                    except OSError:
+                        pass
+
+
+class LockHeldLifecycleTests(unittest.TestCase):
+    def test_sigterm_while_register_lock_held_no_deadlock(self):
+        """Real SIGTERM while _ACTIVE_LOCK is held must not deadlock.
+
+        The victim holds the non-reentrant register lock and delivers a
+        real OS SIGTERM to itself with the production handler installed. A
+        handler that acquires the same lock deadlocks (victim waits for the
+        handler, handler waits for the lock); the lock-free handler records
+        pending and returns so the victim exits promptly.
+        """
+        with tempfile.TemporaryDirectory(prefix="installed-driver-lockheld-") as tmp:
+            place = Path(tmp)
+            victim = write_executable(place / "lock_victim", LOCK_HOLD_VICTIM)
+            marker = place / "lock-survived"
+            driver_path = str(ROOT / "scripts/test/midnight_family_installed.py")
+            proc = subprocess.Popen(
+                [sys.executable, str(victim), driver_path, str(marker)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True,
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+            try:
+                try:
+                    _, _ = proc.communicate(timeout=15)
+                except subprocess.TimeoutExpired:
+                    self.fail("handler deadlocked while register lock held")
+                self.assertEqual(proc.returncode, 0,
+                                 "lock-held victim did not record pending SIGTERM")
+                self.assertTrue(marker.exists(),
+                                "handler did not return while lock held")
+            finally:
+                if proc.poll() is None:
+                    try:
+                        os.kill(proc.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                    try:
+                        proc.communicate(timeout=10)
+                    except Exception:
+                        pass
+
+
 if __name__ == "__main__":
     unittest.main()

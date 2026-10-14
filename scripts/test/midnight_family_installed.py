@@ -117,6 +117,13 @@ def kill_process_group(proc):
 
 _ACTIVE_GROUPS = set()
 _ACTIVE_LOCK = threading.Lock()
+# Lock-free signal state: the handler below never acquires _ACTIVE_LOCK
+# (a non-reentrant lock held by the main thread during register/unregister
+# would deadlock a SIGTERM delivered in that window). The main thread
+# publishes the current owned pgid here before touching the locked set, so
+# the handler always sees the newest child without locking.
+_ACTIVE_PGID = None
+_SIGTERM_PENDING = False
 
 
 def _register_group(pgid):
@@ -130,36 +137,44 @@ def _unregister_group(pgid):
 
 
 def _sigterm_cleanup_handler(signum, frame):
-    """Bounded OS-SIGTERM cleanup for actually ACTIVE owned child groups.
+    """Bounded OS-SIGTERM cleanup without acquiring locks.
 
     Default SIGTERM disposition terminates this process immediately without
     running run()'s BaseException path (which only sees KeyboardInterrupt
-    style delivery), orphaning live owned groups. This handler applies the
-    same bounded TERM-grace/KILL discipline as terminate_group to every
-    ACTIVE owned group, then restores the default disposition and
-    re-delivers SIGTERM to this process so the exit status still reflects
-    signal termination. It uses killpg/poll only (never Popen.wait, which
-    can deadlock against communicate()'s internal lock from inside a
-    signal handler) and touches no group outside _ACTIVE_GROUPS.
+    style delivery), orphaning live owned groups. This handler records
+    cancellation in _SIGTERM_PENDING and applies bounded TERM-grace/KILL
+    (killpg/poll only, never Popen.wait which can deadlock against
+    communicate()'s internal lock) to the lock-free _ACTIVE_PGID snapshot.
+    It never acquires _ACTIVE_LOCK, never restores dispositions, never
+    re-delivers signals, and never raises: run()'s finally observes the
+    pending flag immediately after spawn/registration (closing the
+    Popen-to-register orphan window), reaps any new child, restores the
+    prior disposition, and lets this process die by signal. No signal mask
+    is installed, so spawned children inherit default TERM/INT handling.
     """
-    with _ACTIVE_LOCK:
-        pgids = sorted(_ACTIVE_GROUPS)
-    for pgid in pgids:
-        try:
-            os.killpg(pgid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError, OSError):
-            continue
+    global _SIGTERM_PENDING
+    _SIGTERM_PENDING = True
+    pgid = _ACTIVE_PGID
+    if pgid is None:
+        return
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError, OSError):
+        return
     deadline = time.monotonic() + TERMINATE_GRACE
     while time.monotonic() < deadline:
-        if not any(group_alive(pgid) for pgid in pgids):
+        if not group_alive(pgid):
             break
         time.sleep(0.05)
-    for pgid in pgids:
-        if group_alive(pgid):
-            try:
-                os.killpg(pgid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError, OSError):
-                pass
+    if group_alive(pgid):
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+
+
+def _die_by_sigterm():
+    """Restore default SIGTERM and terminate this process by signal."""
     try:
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
     except (ValueError, OSError, RuntimeError):
@@ -167,6 +182,11 @@ def _sigterm_cleanup_handler(signum, frame):
     try:
         os.kill(os.getpid(), signal.SIGTERM)
     except OSError:
+        pass
+    time.sleep(0.5)
+    try:
+        os._exit(128 + signal.SIGTERM)
+    except Exception:
         pass
     raise SystemExit(128 + signal.SIGTERM)
 
@@ -180,10 +200,15 @@ def run(argv, timeout):
     grandchildren, and on any outer interruption. SIGINT/KeyboardInterrupt
     reaches the BaseException path below, which terminates then re-raises;
     default OS SIGTERM delivery would bypass that path, so run() installs
-    a bounded SIGTERM handler for the call duration (preserved/restored in
-    finally) that cleans the actually ACTIVE owned group before letting
-    this process die by signal. No owned job is orphaned either way.
+    _sigterm_cleanup_handler for the call duration (preserved/restored in
+    finally). The handler never takes _ACTIVE_LOCK; it records _SIGTERM_PENDING
+    and cleans the lock-free _ACTIVE_PGID. Ownership is published to
+    _ACTIVE_PGID before the locked set, and pending is checked immediately
+    after spawn/registration so a SIGTERM inside Popen or while the register
+    lock is held cannot orphan the new child; the outer finally then dies by
+    signal. Nothing is raised out of Popen before ownership is established.
     """
+    global _ACTIVE_PGID, _SIGTERM_PENDING
     old_sigterm = None
     sigterm_installed = False
     if threading.current_thread() is threading.main_thread():
@@ -194,6 +219,10 @@ def run(argv, timeout):
         except (ValueError, OSError, RuntimeError):
             old_sigterm = None
             sigterm_installed = False
+    _SIGTERM_PENDING = False
+    _ACTIVE_PGID = None
+    proc = None
+    registered = False
     try:
         try:
             proc = subprocess.Popen(
@@ -207,36 +236,71 @@ def run(argv, timeout):
             )
         except OSError:
             return "spawn-failed", "", "spawn-failed"
+        # Publish ownership lock-free first so a concurrent SIGTERM sees the
+        # new child even while the register lock below is held; the locked
+        # set stays as bookkeeping only and is never read by the handler.
+        _ACTIVE_PGID = proc.pid
         _register_group(proc.pid)
-        try:
-            try:
-                stdout, stderr = proc.communicate(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                terminate_group(proc)
-                try:
-                    stdout, stderr = proc.communicate(timeout=REAP_TIMEOUT)
-                except subprocess.TimeoutExpired:
-                    terminate_group(proc)
-                    stdout, stderr = proc.communicate()
-                return None, stdout or "", "timeout"
-            if group_alive(proc.pid):
-                terminate_group(proc)
-            return proc.returncode, stdout or "", stderr or ""
-        except BaseException:
+        registered = True
+        if _SIGTERM_PENDING:
             terminate_group(proc)
             try:
                 proc.communicate(timeout=5)
             except Exception:
                 pass
-            raise
-        finally:
-            _unregister_group(proc.pid)
+        else:
+            try:
+                try:
+                    stdout, stderr = proc.communicate(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    terminate_group(proc)
+                    try:
+                        stdout, stderr = proc.communicate(timeout=REAP_TIMEOUT)
+                    except subprocess.TimeoutExpired:
+                        terminate_group(proc)
+                        stdout, stderr = proc.communicate()
+                    if _SIGTERM_PENDING:
+                        pass
+                    else:
+                        return None, stdout or "", "timeout"
+                else:
+                    if group_alive(proc.pid):
+                        terminate_group(proc)
+                    if _SIGTERM_PENDING:
+                        pass
+                    else:
+                        return proc.returncode, stdout or "", stderr or ""
+            except BaseException:
+                terminate_group(proc)
+                try:
+                    proc.communicate(timeout=5)
+                except Exception:
+                    pass
+                raise
+        return proc.returncode if proc.returncode is not None else "", "", ""
     finally:
+        if proc is not None and registered:
+            try:
+                if group_alive(proc.pid):
+                    terminate_group(proc)
+                try:
+                    proc.communicate(timeout=5)
+                except Exception:
+                    pass
+            except Exception:
+                pass
+            _unregister_group(proc.pid)
+        if proc is not None and _ACTIVE_PGID == proc.pid:
+            _ACTIVE_PGID = None
+        elif proc is None:
+            _ACTIVE_PGID = None
         if sigterm_installed:
             try:
                 signal.signal(signal.SIGTERM, old_sigterm)
             except (ValueError, OSError, RuntimeError):
                 pass
+        if _SIGTERM_PENDING and threading.current_thread() is threading.main_thread():
+            _die_by_sigterm()
 
 
 def sha256_file(path):
