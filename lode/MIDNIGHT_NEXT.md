@@ -248,7 +248,8 @@ The user authorized creating and driving this workflow on 2026-10-14.
 `scripts/midnight/workflow_lanes.py` prepares thirteen concrete lane briefs;
 `scripts/midnight/workflow.py` creates isolated named branches/worktrees,
 runs bounded Muse sessions, retains per-run logs/status, and serializes heavy
-commands. Run configuration and private captures remain under ignored `build/`.
+commands. Run configuration and public reports remain under ignored `build/`;
+raw private request captures stay in mode-600 files outside every checkout.
 The canonical integration branch remains `midnight/native-zkir-next`.
 
 Muse's configured `muse-spark-1.3-contributor` passed a real model preflight.
@@ -302,7 +303,8 @@ generation and substantial proof matrices use the single shared `heavy` lock,
 one build job and bounded commands. Independent edits, reads and review continue.
 Run focused checks while authoring; run broad relevant gates once on the
 integrated promotion candidate. Actual results and blockers are recorded here
-as they land. Public syntax proposals remain pending until user agreement.
+as they land. The user approved all four complete privacy proposals on
+2026-10-14; their syntax agreement is complete.
 
 ### Executed results and remaining work (2026-10-14)
 
@@ -321,19 +323,26 @@ as they land. Public syntax proposals remain pending until user agreement.
   semantic rejection variants and measured/tiny gas controls. Four checker
   regression probes pass. Actual gpt-6-astra accepted the executed capture
   and provenance; this does not establish native proof or preimage parity.
-- The Rust map registry remains empty. Astra requires exact ordered preimage
-  transcript equality and all-and-only ledger extraction before enrollment.
-  The SDK capture author's first live attempt failed during setup before a
-  request/proof verdict; the actual SDK API/transport corrections are underway.
+- The actual pinned SDK now captures the exact `insert_and_read` `/check`
+  request, generates a native proof and passes strict local ledger verification.
+  The code-owned Rust registry enrolls only that exact source/ABI/exec/layout
+  and four native artifact hashes. Exact ordered upstream transcript equality,
+  all-and-only ledger extraction and verify-mode VM replay are implemented;
+  direct Rust proof qualification is still pending. `read_balance` remains
+  unenrolled pending its own authentic SDK proof. Neither enrollment enables
+  ordinary product map admission.
 - Fifteen proof-service harness controls pass offline. An actual endpoint
   probe observes 8.1.0 against profile 8.0.3 and records mismatch-unqualified.
   Matching a caller-supplied version never qualifies the service.
 - The user approved all four privacy proposals below. Four isolated Muse
   frontend parser/checker writers proceed in parallel. Astra accepted the
   corrected shared privacy semantics (bounded Uint public arguments refuse;
-  byte equality preserves exact widths); Luna is compiling the CABOL bridge
-  and shared product route. Actual CABOL SDK/proof qualification comes before
-  family adapter promotion.
+  byte equality preserves exact widths). The CABOL bridge and public CLI
+  compile both circuits and generate native keys. The actual SDK cycle passes
+  two accepted calls and three expected contract refusals, with fresh witness
+  calls and unchanged public state on refusal. Local native proof qualification
+  is pending. Four frontend adapters are in real-dependency compilation and
+  focused review; they are not yet promoted as qualified public capability.
 
 ## Native map completion
 
