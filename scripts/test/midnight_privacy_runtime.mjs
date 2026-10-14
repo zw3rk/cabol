@@ -97,7 +97,9 @@ try {
   assert.equal(authorCell.boundaryKind, 'bytes'); assert.equal(authorCell.exactByteLength, 32);
   assert(['uint', 'boolean'].includes(statusCell.boundaryKind), 'status must be ABI-declared Uint or Boolean');
   const guardReason = (entry, code) => {
-    const rows = abi.contractInterface?.machineDiagnostics?.filter((row) =>
+    const circuit = abi.contractInterface?.circuits?.find((row) => row.sourceName === entry.sourceName);
+    assert(circuit, `ABI must identify contract interface circuit ${entry.sourceName}`);
+    const rows = circuit.machineDiagnostics?.filter((row) =>
       row.contractRejectCode === code && row.sourceName === entry.sourceName && row.phase === 'contract-reject') ?? [];
     assert.equal(rows.length, 1, `ABI must identify one rejection guard for ${entry.sourceName}/${code}`);
     assert.equal(rows[0].diagnosticKind, 'declared-contract-reject-point');
