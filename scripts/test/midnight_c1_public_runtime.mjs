@@ -18,18 +18,8 @@ const privateDir = path.resolve(privateArg);
 const checked = JSON.parse(fs.readFileSync(checkedArg, 'utf8'));
 const profile = JSON.parse(fs.readFileSync(profileArg, 'utf8'));
 const runtime = (name) => import(pathToFileURL(path.join(runtimeRoot, name)).href);
-const sdkImporterPath = path.join(privateDir, 'sdk-importer.mjs');
-if (!fs.existsSync(path.join(privateDir, 'node_modules')))
-  fs.symlinkSync(path.join(runtimeRoot, 'node_modules'), path.join(privateDir, 'node_modules'), 'dir');
-fs.writeFileSync(sdkImporterPath, 'export const sdkImport = (specifier) => import(specifier);\n', { flag: 'wx', mode: 0o600 });
-const { sdkImport } = await import(pathToFileURL(sdkImporterPath).href);
 const { loadCheckedContract } = await runtime('loader.mjs');
-const { checkedCall, compileContract } = await runtime('call.mjs');
-const { prepareWitnesses } = await runtime('witnesses.mjs');
-const { createSdkProviders } = await runtime('wallet.mjs');
-const { read } = await runtime('read.mjs');
 const { sdkNetworkId, RuntimeError, localTransactionError } = await runtime('config.mjs');
-const { assertProofConstructor } = await runtime('prove.mjs');
 
 const fail = (kind) => { const e = new Error(kind); e.kind = kind; throw e; };
 const safeWrite = (name, data) => {
@@ -63,6 +53,16 @@ try {
   }
   if (mode !== undefined) fail('unknown-mode');
   const loaded = await loadCheckedContract({ validatedBundle });
+  const sdkImporterPath = path.join(privateDir, 'sdk-importer.mjs');
+  if (!fs.existsSync(path.join(privateDir, 'node_modules')))
+    fs.symlinkSync(path.join(runtimeRoot, 'node_modules'), path.join(privateDir, 'node_modules'), 'dir');
+  fs.writeFileSync(sdkImporterPath, 'export const sdkImport = (specifier) => import(specifier);\n', { flag: 'wx', mode: 0o600 });
+  const { sdkImport } = await import(pathToFileURL(sdkImporterPath).href);
+  const { checkedCall, compileContract } = await runtime('call.mjs');
+  const { prepareWitnesses } = await runtime('witnesses.mjs');
+  const { createSdkProviders } = await runtime('wallet.mjs');
+  const { read } = await runtime('read.mjs');
+  const { assertProofConstructor } = await runtime('prove.mjs');
   const capability = validatedBundle.manifest?.mapCapability;
   const expected = { id: 'c1-map-bytes32-uint64-v1', cell: 0, keyWidth: 32, valueWidth: 8,
     circuits: [{ compactName: 'insert_and_read', queryShape: 'insert-present-read' },
