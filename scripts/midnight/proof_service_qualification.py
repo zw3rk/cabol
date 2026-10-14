@@ -414,46 +414,37 @@ def run_self_test():
                   and report["observedVersion"] == "8.1.0"
                   and report["profilePin"] == "8.0.3"))
 
-    bad_lock = {"cargoPackageVersion": "8.0.3",
-                "sourceRevision": SOURCE_REVISION,
-                "cargoLockSha256": "0" * 64}
+    bad_lock = dict(release_build, cargoLockSha256="0" * 64)
     report = qualify("8.0.3", base, build_info=bad_lock,
                      observed_provenance="endpoint-probe")
     cases.append(("wrong-build-info-lock-refuses-identity",
                   report["status"] == "profile-incompatible"
                   and not report["serviceIdentityMatched"]))
 
-    bad_source = {"cargoPackageVersion": "8.0.3",
-                  "sourceRevision": "0" * 40,
-                  "cargoLockSha256": CARGO_LOCK_SHA256}
+    bad_source = dict(release_build, sourceRevision="0" * 40)
     report = qualify("8.0.3", base, build_info=bad_source,
                      observed_provenance="endpoint-probe")
     cases.append(("wrong-build-info-source-refuses-identity",
                   report["status"] == "profile-incompatible"
                   and not report["serviceIdentityMatched"]))
 
-    swapped_crate = {"cargoPackageVersion": "8.1.0",
-                     "sourceRevision": SOURCE_REVISION,
-                     "cargoLockSha256": CARGO_LOCK_SHA256}
+    swapped_crate = dict(probe_build)
     report = qualify("8.0.3", base, build_info=swapped_crate,
                      observed_provenance="endpoint-probe")
     cases.append(("cargo-version-mismatch-refuses-identity",
                   report["status"] == "profile-incompatible"
                   and not report["serviceIdentityMatched"]))
 
-    lineage = {"cargoPackageVersion": "8.0.3",
-               "sourceRevision": SOURCE_REVISION,
-               "cargoLockSha256": CARGO_LOCK_SHA256}
+    lineage = dict(release_build, sourceRevision=SOURCE_REVISION,
+                   cargoLockSha256=CARGO_LOCK_SHA256)
     report = qualify("8.0.3", base, build_info=lineage,
                      observed_provenance="endpoint-probe")
     cases.append(("8.0.3-claiming-8.1-probe-source-refused",
                   report["status"] == "profile-incompatible"
                   and not report["serviceIdentityMatched"]
-                  and any("not enrolled" in n for n in report["notes"])))
+                  and any(f["check"] == "build-info.sourceRevision"
+                          and not f["ok"] for f in report["checks"])))
 
-    probe_build = {"cargoPackageVersion": "8.1.0",
-                   "sourceRevision": SOURCE_REVISION,
-                   "cargoLockSha256": CARGO_LOCK_SHA256}
     report = qualify("8.1.0", base, build_info=probe_build,
                      observed_provenance="endpoint-probe")
     cases.append(("source-built-8.1.0-build-info-stays-mismatch",
