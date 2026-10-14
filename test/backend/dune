@@ -206,3 +206,10 @@
  (deps audit_request_forwarding.py (source_tree ../../src))
  (action
   (run python3 %{dep:audit_request_forwarding.py})))
+
+; Evaluator regression: chooseData / unConstrData over all constructor tags
+; through the real pluc (catches a pin regression such as aff38dcc).
+(test
+ (name test_pluc_data_kinds)
+ (modules test_pluc_data_kinds)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
