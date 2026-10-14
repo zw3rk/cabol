@@ -359,6 +359,32 @@ after the evaluator defect was found, rulings 15 to 17 later the same day):
    gets a second profile in which only the rows a transaction can reach
    (datum, redeemer) must be identical across the five. Lands after the
    strictness batch; measured before and after.
+18. **Three check classes get an opt-out.** From a survey of the five
+   compilers (no compiler has a check switch today): `ledger-context` (shape
+   checks of what the ledger builds: TxInfo, ScriptInfo fields, validity
+   range and closure, signatories, spent reference), `fault-guards` (an
+   explicit check in front of a builtin that fails anyway; the reject stays
+   and only its kind changes from the error term to an evaluator fault) and
+   `purpose` (the check that the script runs under its declared purpose; the
+   user asked for it against the controller's advice, which was that the
+   ledger builds a correct ScriptInfo for whatever purpose the script really
+   runs under, so a wrong-purpose context can reach the script). The datum,
+   the redeemer, the parameters and the program's own checks (REQUIRE,
+   VALIDATE, clauses) always stay. CardaLog's clause-selection tests stay
+   (a failed test there picks the next clause).
+19. **Spelling: `--unchecked=CLASS[,CLASS...]`**, the same in all five
+   compilers, independent of `-O`; an unknown class is an error that lists
+   the known ones.
+20. **Also an in-source form**, in each language's idiom (proposed
+   spellings: CardaLog `:- unchecked(ledger_context).`, CABOL a
+   CONFIGURATION SECTION clause, PasCard `{$UNCHECKED ...}`, new syntax in
+   AdaBasic and Karda). Exact spellings and the precedence between the
+   source and the command line are ruled with examples when the lane starts.
+21. **Remove all four list limits on the older routes**: signers (8, ruling
+   14), outputs (8), inputs (64) and minting policies (64), the shared
+   profile in `src/backend/enrolled_sc_fragment.ml`. A transaction with a
+   ninth output or a 65th input is no longer rejected for its length. Same
+   lanes as ruling 14.
 
 Consequences:
 - "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
