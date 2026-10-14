@@ -1377,10 +1377,96 @@ let test_require_order_near_miss_message _ =
     (includes "TRANSACTION_SIGNED_BY(Beneficiary),");
   assert_bool "says reordering is unsupported" (includes "reordering")
 
+let print_bound = function
+  | None -> "none"
+  | Some bound -> Z.to_string bound
+
+let compile_named ~filename source =
+  match F.compile_claim_source ~filename ~source
+          ~beneficiary:(Bytes.of_string "beneficiary")
+          ~deadline:(Z.of_int 100) ~minimum:(Z.of_int 10) with
+  | Ok value -> value
+  | Error error -> assert_failure (F.error_to_string error)
+
+let output_rows rows =
+  let addresses = List.map fst rows in
+  let lovelaces = List.map snd rows in
+  spending_context ~addresses lovelaces
+
+let paid_at count index =
+  List.init count (fun i ->
+      if i = index then ("beneficiary", 10) else ("other", i + 1))
+
+let unpaid count = List.init count (fun i -> ("other", i + 1))
+
+let assert_reads_every_output label compiled =
+  assert_equal ~printer:print_bound ~msg:(label ^ " source bound") None
+    (F.artifact_evidence compiled).source_bound;
+  assert_bool (label ^ " 3 outputs paid in #2 accept")
+    (succeeds compiled (output_rows (paid_at 3 1)));
+  assert_bool (label ^ " 9 outputs paid in #9 accept")
+    (succeeds compiled (output_rows (paid_at 9 8)));
+  assert_bool (label ^ " 9 unpaid outputs reject")
+    (fails compiled (output_rows (unpaid 9)))
+
+let repo_file relative =
+  let rec search directory =
+    let marker = Filename.concat directory "dune-project" in
+    if Sys.file_exists marker
+       && Sys.file_exists (Filename.concat directory ".git") then
+      Filename.concat directory relative
+    else
+      let parent = Filename.dirname directory in
+      if String.equal parent directory then
+        assert_failure "could not find the source root"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+let read_text path = In_channel.with_open_bin path In_channel.input_all
+
+let contains text needle =
+  let length = String.length needle in
+  let rec has index =
+    index + length <= String.length text
+    && (String.sub text index length = needle || has (index + 1))
+  in
+  has 0
+
+let test_omitted_up_to_reads_every_output _ =
+  (* Ruling 23, 2026-10-14: omitted UP TO reads the whole list. A written
+     UP TO 12 still rejects a longer list, including when output #2 already
+     pays the minimum. *)
+  let omitted =
+    Str.global_replace (Str.regexp_string " UP TO 8") "" source
+  in
+  assert_reads_every_output "inline"
+    (compile_named ~filename:"claim-omitted.abas" omitted);
+  List.iter
+    (fun relative ->
+       let path = repo_file relative in
+       let text = read_text path in
+       assert_bool (relative ^ " drops UP TO") (not (contains text "UP TO"));
+       assert_reads_every_output relative
+         (compile_named ~filename:relative text))
+    [ "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas";
+      "examples/adabasic/identity/recovery_vault_fc05.abas" ];
+  let capped =
+    compile_named ~filename:"claim-up-to-12.abas"
+      (Str.global_replace (Str.regexp_string " UP TO 8") " UP TO 12" source)
+  in
+  assert_equal ~printer:print_bound (Some (Z.of_int 12))
+    (F.artifact_evidence capped).source_bound;
+  assert_bool "UP TO 12 accepts 12 outputs when the payment is last"
+    (succeeds capped (output_rows (paid_at 12 11)));
+  assert_bool "UP TO 12 rejects 13 outputs when #2 already pays"
+    (fails capped (output_rows (paid_at 13 1)))
+
 let suite = "a4g-fc05-residual" >::: [
   "require-order-near-miss-message" >:: test_require_order_near_miss_message;
   "claim same artifact" >:: test_claim_same_artifact;
   "source bound" >:: test_bound_is_source_bound;
+  "omitted UP TO reads every output" >:: test_omitted_up_to_reads_every_output;
   "cancel separate" >:: test_cancel_is_separate;
   "authorized first malformed signer tail" >::
     test_authorized_first_malformed_signer_tail;

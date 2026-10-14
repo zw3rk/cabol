@@ -1129,6 +1129,34 @@ let test_defect_r1_compile_source_flag_position _ =
       assert_equal ~msg:"public profile --source still routed" 0
         (result_exit_code public))
 
+let test_example_sources_read_nine_signers _ =
+  (* Ruling 23, 2026-10-14: the two product examples omit bounded.
+     Nine signers accept when the two authorized keys are last.
+     One authorized key still rejects. The inline fc03_source keeps
+     bounded 8 and still rejects a ninth signer. *)
+  let root = v2_project_root () in
+  let nine_two =
+    List.init 7 (fun index -> "x" ^ string_of_int index) @ [ "a1"; "a2" ]
+  in
+  let nine_one =
+    List.init 8 (fun index -> "x" ^ string_of_int index) @ [ "a1" ]
+  in
+  List.iter
+    (fun relative ->
+       let path = Filename.concat root relative in
+       let source = read_text path in
+       assert_bool (relative ^ " drops bounded")
+         (not (contains_substring source "bounded"));
+       let arts =
+         artifact relative (V2.compile_source ~filename:relative source)
+       in
+       assert_eval (relative ^ " nine signers, two authorized last") "accept"
+         arts (data nine_two);
+       assert_eval (relative ^ " nine signers, one authorized") "reject" arts
+         (data nine_one))
+    [ "examples/pascard/canonical_threshold_v2.pascard";
+      "examples/pascard/shared_signer_count.pascard" ]
+
 let () =
   run_test_tt_main
     ("threshold-v2" >:::
@@ -1138,6 +1166,7 @@ let () =
        "configured and runtime duplicates" >:: test_configured_and_runtime_duplicates;
        "FC03 bound and unauthorized" >:: test_fc03_bound_and_unauthorized;
        "FC03 author bound 12" >:: test_fc03_author_bound_twelve;
+       "example sources read nine signers" >:: test_example_sources_read_nine_signers;
        "FC03 runtime differentials" >:: test_fc03_runtime_differentials;
        "FC03 source map" >:: test_fc03_source_map;
        "FC01 public/direct parity" >:: test_fc01_and_public_direct_parity;
