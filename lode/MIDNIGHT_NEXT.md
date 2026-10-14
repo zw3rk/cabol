@@ -619,8 +619,9 @@ Reuse the verified preparation/lifecycle code with an explicit network choice.
 Give Mainnet its own Compose project, container names, private data root,
 databases, secrets and host ports. Load official Cardano Mainnet JSON and the
 bundled Midnight Mainnet specification; verify the expected genesis before
-wallet work. Run Cardano Mainnet node/db-sync plus Midnight archive node and
-the three core indexer services. Preserve the existing Preprod data and service
+wallet work. Reuse an existing Cardano Mainnet node after qualifying its db-sync
+interface, then add db-sync, Midnight archive node and the three core indexer
+services. Preserve the existing Preprod data and service
 configuration. Select versions against the actual Mainnet runtime; the Preprod
 startup receipt does not qualify Mainnet binaries or SDK transactions.
 
@@ -635,8 +636,58 @@ uses a 16 GB PostgreSQL shared-buffer example and a 4 GB maintenance-work-memory
 example; the 48 GB effective-cache-size value is a planner estimate, not an
 allocation. Do not copy these into the current 1 GiB PostgreSQL service cap.
 Choose host/storage capacity and record actual footprint before running both
-networks together. A separate Linux host is a candidate; no remote host or
-paid resource has been selected or provisioned.
+networks together. Existing Linux infrastructure is now the preferred reuse
+candidate, based on the read-only inspection below; no new remote service or
+paid resource has been provisioned.
+
+**Existing infrastructure inspected on October 14.** The Bean producer checkout
+is `~/Projects/iohk/cardano-bean`; Kalxas is
+`~/Projects/bitgongjakso/kalxas`. Deployment source also lives in
+`~/Projects/zw3rk/nixops-bean`. Use public service interfaces and pinned owner
+artifacts; do not couple CABOL or Kalxas builds to sibling source checkouts.
+Live SSH probes used existing access, strict host-key verification and bounded
+read-only commands. No services, keys or data were changed.
+
+| Existing host | Current services/observations | RAM available in this sample | Storage available in this sample |
+| --- | --- | --- | --- |
+| `node` (`node-1`) | `zw3rk-bean` active; actual `cardano-cli latest query tip --mainnet --socket-path /run/pool/zw3rk.socket` reports block 14067051, epoch 661, Conway, sync 100.00% | 17.8 GiB of 62.7 GiB | 76.3 GiB in its shared pool; not additive across mounted datasets |
+| `idx` (`159.69.57.53`) | All three `bean-index-{mainnet,preprod,preview}` services active; Mainnet `/api/v1/health` returns `status: ok` | 15.4 GiB of 62.6 GiB | 141.3 GiB on root; 4.58 TiB on `/srv/bean-index` |
+| `x86_64-linux-1.zw3rk.com` | PostgreSQL 16.10 active; relay/forwarding services also active | 42.5 GiB of 62.7 GiB | 4.79 TiB; `lsblk` identifies two rotating 5.5 TiB disks |
+
+The x86 host is a credible database/compute candidate, rather than buying a
+new machine by default. These are point-in-time availability measurements,
+not peak-load or I/O qualification. In particular, the rotating disks are not
+the NVMe storage in the published setup guidance; actual database footprint,
+I/O demand and concurrent build loads still need checking before placement.
+Keep the active Bean producer and existing Kalxas workloads intact.
+
+PostgreSQL catalog checks covered all eight connectable non-template databases
+on x86; each had zero of the ten required public db-sync table names. Thus the
+existing server is useful infrastructure, but no compatible mainchain database
+was found there. Qualify its PostgreSQL 16.10 against the selected db-sync
+release before reusing that server, or use an isolated qualified database
+service without upgrading or repurposing existing databases.
+
+Actual Astra source inspection of Midnight `node-1.0.400` confirms the required
+seam is PostgreSQL db-sync SQL: `block`, `tx`, `tx_out`, `tx_in`, `datum`,
+`ma_tx_out`, `multi_asset`, `epoch_stake`, `pool_hash`, and `epoch_param`.
+The [cNIGHT queries](https://github.com/midnightntwrk/midnight-node/blob/node-1.0.400/primitives/mainchain-follower/src/db/queries/cnight_observation.rs)
+require input links and spent-output history; the
+[candidate queries](https://github.com/midnightntwrk/midnight-node/blob/node-1.0.400/primitives/mainchain-follower/src/data_source/candidates_data_source/db_model.rs)
+add stake/nonce data. Kalxas's Cardano RocksDB/ClickHouse/index APIs do not
+already implement that database interface or Midnight's GraphQL indexer.
+
+Bean exposes whole-block LocalChainSync and LocalStateQuery over a Unix socket.
+Its live Mainnet query above establishes an operational query seam; its source
+integration test exercises stream/intersection/rollback using Bean's own client
+and fixture chain. Neither proves actual db-sync 13.7.2.1 interoperability or
+retained historical coverage. The next smallest check is a separate disposable
+db-sync/database run against an existing Bean socket, through controlled access
+that exposes no producer keys. Require real negotiation, historical blocks,
+reconnect/rollback and correct standard SQL rows before committing to that
+reuse. If it fails, diagnose the specific protocol/history gap; do not infer
+that all existing infrastructure must be replaced. No such integration run or
+Mainnet deployment has occurred yet.
 
 Use authenticated official Cardano bootstrap data where compatible. A Mithril
 Cardano-node snapshot does not itself populate the db-sync database. Preserve
