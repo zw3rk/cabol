@@ -32,6 +32,33 @@ async fn main() {
         Some("--version") | Some("-V") => {
             print!("{}", version_text());
         }
+        Some("prove-map-and-verify") => {
+            if argv.len() != 6 {
+                emit_error(&AppError::invalid_cli());
+                std::process::exit(2);
+            }
+            let args = cabol_midnight_proof_adapter::map_adapter::ProveMapAndVerifyArgs {
+                request: PathBuf::from(&argv[2]),
+                proof_artifacts: PathBuf::from(&argv[3]),
+                proof_output: PathBuf::from(&argv[4]),
+                verification_output: PathBuf::from(&argv[5]),
+            };
+            match tokio::spawn(cabol_midnight_proof_adapter::map_adapter::prove_map_and_verify(
+                args,
+            ))
+            .await
+            {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => {
+                    emit_error(&error);
+                    std::process::exit(1);
+                }
+                Err(_) => {
+                    emit_error(&AppError::internal_panic());
+                    std::process::exit(1);
+                }
+            }
+        }
         Some("prove-and-verify") => {
             if argv.len() != 7 {
                 emit_error(&AppError::invalid_cli());
