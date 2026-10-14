@@ -140,8 +140,8 @@ let parse_lines ~filename lines =
                (match values with
                 | [] -> fail (at line) "expected INITIAL value"
                 | _ ->
-                    { name = cell; value_type; initial = parse_expression line values;
-                      span = at line })
+                    ({ name = cell; value_type; initial = parse_expression line values;
+                       span = at line } : ledger_decl))
            | token :: _ -> fail token.span "expected INITIAL"
            | [] -> fail (at line) "expected INITIAL")
       | token :: _ -> fail token.span "expected LEDGER declaration"
@@ -158,8 +158,8 @@ let parse_lines ~filename lines =
                (match values with
                 | [] -> fail (at line) "expected constant value after ="
                 | _ ->
-                    { name; value_type; initial = parse_expression line values;
-                      span = at line })
+                    ({ name; value_type; initial = parse_expression line values;
+                       span = at line } : const_decl))
            | token :: _ -> fail token.span "expected = after constant type"
            | [] -> fail (at line) "expected = after constant type")
       | token :: _ -> fail token.span "expected CONST declaration"

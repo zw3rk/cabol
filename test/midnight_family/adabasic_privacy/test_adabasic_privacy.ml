@@ -206,8 +206,8 @@ let test_fixture_complete _ =
   (* Post fetches, derives, writes three cells, then returns; the
      rejecting occupancy arm carries the source message. *)
   (match post.P.effects with
-   | [P.If { condition = _; then_body = [P.Reject reject]; else_body; span = _ }] ->
-       assert_equal "BOARD IS OCCUPIED" reject.P.message;
+   | [P.If { condition = _; then_body = [P.Reject { message; _ }]; else_body; span = _ }] ->
+       assert_equal "BOARD IS OCCUPIED" message;
        (match else_body with
         | [P.Fetch_witness _; P.Assign_local _;
            P.Write_public _; P.Write_public _; P.Write_public _;
@@ -216,12 +216,12 @@ let test_fixture_complete _ =
    | _ -> assert_failure "post must be a top-level IF with a rejecting arm");
   (* Clear adds the rejecting author-equality guard before its writes. *)
   (match clear.P.effects with
-   | [P.If { then_body = [P.Reject _]; else_body; span = _ }] ->
+   | [P.If { then_body = [P.Reject _]; else_body; span = _; _ }] ->
        (match else_body with
-        | [P.Fetch_witness _; P.Assign_local _; P.Reject_if guard;
+        | [P.Fetch_witness _; P.Assign_local _; P.Reject_if { message = guard_message; _ };
            P.Write_public _; P.Write_public _; P.Write_public _;
            P.Return_unit _] ->
-            assert_equal "NOT THE AUTHOR" guard.P.message
+            assert_equal "NOT THE AUTHOR" guard_message
         | _ -> assert_failure "clear else arm must fetch, derive, guard, write x3, return")
    | _ -> assert_failure "clear must be a top-level IF with a rejecting arm");
   (* One enrolled callback; every span identifies the fixture file. *)

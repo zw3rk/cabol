@@ -61,7 +61,9 @@
   flagship_process
   route_capability
   midnight_syntax
-  midnight_check)
+  midnight_check
+  midnight_privacy_syntax
+  midnight_privacy_check)
  (private_modules
   flagship_process
   measurement_tools
