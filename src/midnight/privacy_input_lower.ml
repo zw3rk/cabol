@@ -11,7 +11,7 @@ let loc (s:span) : Cabol_common.Ast.loc = {
 
 let escaped = Midnight_ir.compact_string_escaped
 
-let mdecl (d:declaration) : M.declaration =
+let mdecl native_name (d:declaration) : M.declaration =
   let value_type : M.value_type = match d.value_type with
     | Boolean -> {picture=Some "BOOLEAN";usage=None;compact_type="Boolean"}
     (* Admission pins Uint<64> with a picture-expressible bound (a run of
@@ -34,7 +34,7 @@ let mdecl (d:declaration) : M.declaration =
        literal would pad it a second time. *)
     | Bytes_lit text -> Some (Cabol_common.Ast.OpLiteral text) in
   {
-    source_name=d.name; compact_name=compact_name d.name; group_path=[];
+    source_name=d.name; compact_name=native_name; group_path=[];
     storage=(match d.storage with Public_ledger->M.Ledger | Public_argument->M.Linkage
       | Local->M.Working | Witness->M.Witness);
     value_type; map_of=None;occurs=None;value;
@@ -43,6 +43,12 @@ let mdecl (d:declaration) : M.declaration =
 let lower checked =
   let c = contract checked in
   let generated = ref [] in
+  let native_by_id = List.map (fun (d:declaration) -> d.id, Privacy_input.native_name checked d.id) c.declarations in
+  let native_name id = match List.assoc_opt id native_by_id with
+    | Some name -> name
+    | None ->
+        let d = List.find (fun (d:declaration) -> d.id=id) (c.declarations @ !generated) in
+        compact_name d.name in
   let declaration id = List.find (fun (d:declaration) -> d.id=id) (c.declarations @ !generated) in
   let compact_type_of = function
     | Boolean -> "Boolean" | Uint _ -> "Uint<64>"
@@ -54,7 +60,7 @@ let lower checked =
     | Bool_lit (b,_) -> let s=string_of_bool b in s,s
     | Uint_lit (n,_) -> let s=string_of_int n in s,s
     | Bytes_lit (text,_) -> ("\""^escaped text^"\"", "\""^escaped text^"\"")
-    | Reference (id,_) -> let d=declaration id in d.name,compact_name d.name
+    | Reference (id,_) -> let d=declaration id in d.name,native_name id
     (* Equality operands are exact-width by admission (short literals are
        refused there), so bare rendering is width-correct; padded
        assignment instead goes through expr_at_width. *)
@@ -126,7 +132,9 @@ let lower checked =
       let ordinal = !next_ordinal in incr next_ordinal;
       let name = "PRIVACY-SNAPSHOT-" ^ string_of_int ordinal in
       let native = compact_name name in
-      if List.exists (fun (d:declaration) -> compact_name d.name=native) (c.declarations @ !generated)
+      if List.exists (fun (d:declaration) ->
+        (match List.assoc_opt d.id native_by_id with Some name -> name | None -> compact_name d.name)=native)
+          (c.declarations @ !generated)
          || List.exists (fun (entry:entry) -> compact_name entry.name=native) c.entries
       then fresh () else ordinal,name in
     (* The fold threads the typed privacy expression through each cell
@@ -148,7 +156,7 @@ let lower checked =
         | e -> e in
       let substituted = substitute substituted in
       (reads @ [M.Assign {target=M.expression name (compact_name name);
-        source=M.expression cell.name (compact_name cell.name);
+        source=M.expression cell.name (native_name cell.id);
         disclosure=false;loc=loc span}], substituted)) ([], e) overused in
     let rendered = expr substituted in
     reads, { rendered with source = original_source }
@@ -178,27 +186,29 @@ let lower checked =
     | Fetch_witness e ->
         let d=declaration e.target in
         [M.HostCall {target=e.callback;compact_target=compact_name e.callback;
-          args=[];arg_types=[];returning=Some (M.expression d.name (compact_name d.name));
+        args=[];arg_types=[];returning=Some (M.expression d.name (native_name d.id));
           loc=loc e.span}]
     | Assign_local e ->
         let d=declaration e.target in
         let width = match d.value_type with Bytes {width; _} -> width | _ -> 0 in
         let reads,source=snapshot e.value e.span in
-        reads @ [M.Assign {target=M.expression d.name (compact_name d.name);
+        reads @ [M.Assign {target=M.expression d.name (native_name d.id);
           source=(if width > 0 then expr_at_width width e.value else source);
           disclosure=false;loc=loc e.span}]
     | Write_public e ->
         let d=declaration e.target in
         let width = match d.value_type with Bytes {width; _} -> width | _ -> 0 in
         let reads,source=snapshot e.value e.span in
-        reads @ [M.Assign {target=M.expression d.name (compact_name d.name);
+        reads @ [M.Assign {target=M.expression d.name (native_name d.id);
           source=(if width > 0 then expr_at_width width e.value else source);
           disclosure=true;loc=loc e.span}]
     | Return_unit span -> [M.ExitCircuit (loc span)] in
   let circuits = List.map (fun (entry:entry) -> {
       M.source_name=entry.name;compact_name=compact_name entry.name;
-      public_args=List.map (fun id->mdecl(declaration id)) entry.arguments;
+      public_args=List.map (fun id->mdecl (native_name id) (declaration id)) entry.arguments;
       return_type="[]";body=body entry.effects;loc=loc entry.span }) c.entries in
   { M.contract_name=c.name;compact_name=compact_name c.name;
-    declarations=List.map mdecl (c.declarations @ !generated);synthetic_values=[];conditions=[];
+    declarations=List.map (fun (d:declaration) ->
+      let native = Option.value (List.assoc_opt d.id native_by_id) ~default:(compact_name d.name) in
+      mdecl native d) (c.declarations @ !generated);synthetic_values=[];conditions=[];
     diagnostics=[];circuits }

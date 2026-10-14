@@ -137,8 +137,12 @@ val contract : checked -> contract
 (** Immutable checked source metadata. References remain declaration IDs. *)
 
 val compact_name : string -> string
-(** The shared native name convention. Admission rejects collisions rather
-    than silently identifying two source declarations. *)
+(** The shared source-to-native base name convention. *)
+
+val native_name : checked -> declaration_id -> string
+(** Stable native name for a checked declaration. Source names remain
+    unchanged; colliding non-ledger declarations receive an ID suffix while
+    ledger names remain unchanged. *)
 
 val provenance : checked -> Yojson.Safe.t
 (** Declaration IDs, original names, value types and

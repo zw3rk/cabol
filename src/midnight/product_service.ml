@@ -69,7 +69,7 @@ let prepare_privacy checked =
   | Ok prepared ->
       let abi = Yojson.Safe.from_string prepared.abi_text in
       let original_names = List.map (fun (d : Privacy_input.declaration) ->
-        Privacy_input.compact_name d.name) (Privacy_input.contract checked).declarations in
+        Privacy_input.native_name checked d.id) (Privacy_input.contract checked).declarations in
       let captures = List.filter (fun (d : Midnight_ir.declaration) ->
         d.storage = Midnight_ir.Working && not (List.mem d.compact_name original_names))
         prepared.ir.declarations in

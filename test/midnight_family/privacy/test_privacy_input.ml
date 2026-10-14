@@ -91,6 +91,93 @@ let test_reference _ =
   let writes = List.filter (function P.Write_public _ -> true | _ -> false) post.effects in
   assert_equal 3 (List.length writes)
 
+let test_scoped_private_native_names _ =
+  let second_span = {span with P.line_start=12;line_end=12} in
+  let local_secret_1 : P.declaration = {id=id 20;name="LocalSecret";
+    value_type=P.Bytes{width=32;policy=P.Exact};storage=P.Local;
+    initial_value=P.Absent;span} in
+  let derived_key_1 : P.declaration = {id=id 21;name="DerivedKey";
+    value_type=P.Bytes{width=32;policy=P.Exact};storage=P.Local;
+    initial_value=P.Absent;span} in
+  let local_secret_2 : P.declaration = {local_secret_1 with id=id 22;span=second_span} in
+  let derived_key_2 : P.declaration = {derived_key_1 with id=id 23;span=second_span} in
+  let mk_entry ordinal name (local_secret:P.declaration) (derived_key:P.declaration) at : P.entry = {
+    id=id ordinal;name;arguments=[];result_type=P.Unit;span=at;
+    effects=[
+      P.Fetch_witness{callback="GET-LOCAL-WITNESS";target=secret.id;span=at};
+      P.Assign_local{target=local_secret.P.id;value=P.Reference(secret.id,at);span=at};
+      P.Assign_local{target=derived_key.P.id;
+        value=P.Hash{args=[P.Reference(domain.id,at);P.Reference(local_secret.P.id,at)];span=at};span=at};
+      P.Write_public{target=author.id;value=P.Reference(derived_key.P.id,at);span=at};
+      P.Return_unit at]
+  } in
+  let contract = {reference with
+    declarations=[status;author;domain;secret;local_secret_1;derived_key_1;local_secret_2;derived_key_2];
+    entries=[mk_entry 30 "FirstEntry" local_secret_1 derived_key_1 span;
+      mk_entry 31 "SecondEntry" local_secret_2 derived_key_2 second_span]} in
+  let ok = checked contract in
+  let native_local_1 = P.native_name ok local_secret_1.id in
+  let native_local_2 = P.native_name ok local_secret_2.id in
+  let native_derived_1 = P.native_name ok derived_key_1.id in
+  let native_derived_2 = P.native_name ok derived_key_2.id in
+  assert_equal (P.compact_name status.name) (P.native_name ok status.id);
+  assert_bool "reused LocalSecret names resolve to distinct native bindings"
+    (native_local_1 <> native_local_2);
+  assert_bool "reused DerivedKey names resolve to distinct native bindings"
+    (native_derived_1 <> native_derived_2);
+  assert_equal (P.compact_name "LocalSecret" ^ "__p20") native_local_1;
+  assert_equal (P.compact_name "LocalSecret" ^ "__p22") native_local_2;
+  let provenance = P.provenance ok in
+  let decls = Yojson.Safe.Util.(provenance |> member "declarations" |> to_list) in
+  let local_rows = List.filter (fun row -> Yojson.Safe.Util.member "name" row = `String "LocalSecret") decls in
+  assert_equal 2 (List.length local_rows);
+  assert_equal [`String native_local_1;`String native_local_2]
+    (List.map (fun row -> Yojson.Safe.Util.member "compactName" row) local_rows);
+  assert_equal [`String "LocalSecret";`String "LocalSecret"]
+    (List.map (fun row -> Yojson.Safe.Util.member "name" row) local_rows);
+  assert_equal [span.line_start;second_span.line_start]
+    (List.map (fun row -> Yojson.Safe.Util.(member "span" row |> member "lineStart" |> to_int)) local_rows);
+  let prepared = match Cabol_midnight.Product_service.prepare_privacy ok with
+    | Ok prepared -> prepared
+    | Error errors -> assert_failure (String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code) errors)) in
+  let lowered = Cabol_midnight.Product_service.ir prepared in
+  let lowered_local_rows = List.filter (fun (d:Cabol_midnight.Midnight_ir.declaration) ->
+    d.source_name="LocalSecret") lowered.declarations in
+  assert_equal 2 (List.length lowered_local_rows);
+  assert_equal [native_local_1;native_local_2]
+    (List.map (fun (d:Cabol_midnight.Midnight_ir.declaration) -> d.compact_name) lowered_local_rows);
+  assert_equal [span.line_start;second_span.line_start]
+    (List.map (fun (d:Cabol_midnight.Midnight_ir.declaration) -> d.loc.line_start) lowered_local_rows);
+  let first = List.find (fun (entry:Cabol_midnight.Midnight_ir.circuit) -> entry.source_name="FirstEntry") lowered.circuits in
+  let hash_assignment = List.find_map (function
+    | Cabol_midnight.Midnight_ir.Assign {target;source;_} when target.compact=native_derived_1 -> Some source.compact
+    | _ -> None) first.body |> Option.get in
+  let contains ~needle text =
+    let n=String.length needle and m=String.length text in
+    let rec loop i = i+n<=m && (String.sub text i n=needle || loop (i+1)) in
+    loop 0 in
+  assert_bool "hash operand contains first entry's local binding"
+    (contains ~needle:native_local_1 hash_assignment);
+  let second = List.find (fun (entry:Cabol_midnight.Midnight_ir.circuit) -> entry.source_name="SecondEntry") lowered.circuits in
+  let second_hash = List.find_map (function
+    | Cabol_midnight.Midnight_ir.Assign {target;source;_} when target.compact=native_derived_2 -> Some source.compact
+    | _ -> None) second.body |> Option.get in
+  assert_bool "second entry hash uses its own resolved LocalSecret binding"
+    (contains ~needle:native_local_2 second_hash)
+
+let test_native_name_collision_refusals _ =
+  ignore (rejects "MIDNIGHT-DECLARATION-ID"
+    (with_decls (declarations @ [{domain with id=status.id;name="AnotherCell"}])));
+  let duplicate_ledger = {message with id=id 40;name=status.name;storage=P.Public_ledger;
+    value_type=status.value_type;initial_value=status.initial_value} in
+  ignore (rejects "MIDNIGHT-NAME-COLLISION" (with_decls (declarations @ [duplicate_ledger])));
+  let base : P.declaration = {id=id 41;name="PrivateValue";
+    value_type=P.Boolean;storage=P.Local;initial_value=P.Absent;span} in
+  let duplicate_base : P.declaration = {base with id=id 44} in
+  let generated_collision : P.declaration = {base with id=id 42;name="PrivateValue__p41"} in
+  ignore (rejects "MIDNIGHT-NAME-COLLISION"
+    (with_decls (declarations @ [base;duplicate_base;generated_collision])))
+
 let test_private_control _ =
   (* A tainted condition enclosing a public write is refused ... *)
   let guarded = with_effects [fetch; derive;
@@ -347,6 +434,8 @@ let test_exact_bytes _ =
 
 let ()=run_test_tt_main("typed privacy boundary" >::: [
   "reference bulletin-board shape with ordered disclosure writes" >:: test_reference;
+  "entry-scoped private names lower without losing provenance" >:: test_scoped_private_native_names;
+  "duplicate ledger and generated native names are refused" >:: test_native_name_collision_refusals;
   "rejecting private guards versus enclosing private control" >:: test_private_control;
   "enrolled callbacks, witness types and signatures" >:: test_witness_laws;
   "exact/padded, scalar, hash, read-order and termination bounds" >:: test_boundaries;

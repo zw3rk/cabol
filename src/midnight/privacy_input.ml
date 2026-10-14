@@ -55,6 +55,24 @@ let enrolled_callbacks = [ "GET-LOCAL-WITNESS" ]
 let contract (Checked contract) = contract
 let compact_name = Midnight_ir.compact_name_of_identifier
 
+let native_names (c : contract) =
+  let base_counts = Hashtbl.create (List.length c.declarations) in
+  List.iter (fun (d : declaration) ->
+    let base = compact_name d.name in
+    Hashtbl.replace base_counts base
+      (1 + Option.value (Hashtbl.find_opt base_counts base) ~default:0)) c.declarations;
+  List.map (fun (d : declaration) ->
+    let base = compact_name d.name in
+    let count = Option.value (Hashtbl.find_opt base_counts base) ~default:0 in
+    let name = if count > 1 && d.storage <> Public_ledger
+      then base ^ "__p" ^ string_of_int d.id.ordinal else base in
+    d.id, name) c.declarations
+
+let native_name (Checked c) id =
+  match List.find_opt (fun (declaration_id, _) -> declaration_id = id) (native_names c) with
+  | Some (_, name) -> name
+  | None -> invalid_arg "Privacy_input.native_name: unresolved declaration ID"
+
 (* Enrollment compares resolved callback IDs: case and hyphen/underscore
    spelling are resolved, so circuits cannot smuggle a new ID past the set
    with an alternate spelling. *)
@@ -90,7 +108,17 @@ let check (c : contract) =
   (match c.target with Midnight_zkir_v1 -> () | Unsupported_target _ ->
     fail c.span "MIDNIGHT-TARGET" "This boundary requires MIDNIGHT-ZKIR-V1");
   unique c.span "MIDNIGHT-DECLARATION-ID" (List.map (fun (d:declaration) -> d.id) c.declarations @ List.map (fun (e:entry) -> e.id) c.entries);
-  unique c.span "MIDNIGHT-NAME-COLLISION" (List.map (fun (d:declaration) -> compact_name d.name) c.declarations);
+  let native_declaration_names = native_names c in
+  let ledger_names = List.filter_map (fun (d:declaration) ->
+    if d.storage = Public_ledger then Some (compact_name d.name, d.span) else None) c.declarations in
+  List.iter (fun (name, span) ->
+    if List.length (List.filter (fun (other, _) -> other = name) ledger_names) > 1 then
+      fail span "MIDNIGHT-NAME-COLLISION" "Public ledger names must remain unique in the native ABI") ledger_names;
+  unique c.span "MIDNIGHT-NAME-COLLISION" (List.map snd native_declaration_names);
+  let entry_names = List.map (fun (e:entry) -> compact_name e.name) c.entries in
+  List.iter (fun (d:declaration) ->
+    if List.mem (List.assoc d.id native_declaration_names) entry_names then
+      fail d.span "MIDNIGHT-NAME-COLLISION" "Native declaration name collides with an entry name") c.declarations;
   unique c.span "MIDNIGHT-NAME-COLLISION" (List.map (fun (e:entry) -> compact_name e.name) c.entries);
   unique c.span "MIDNIGHT-ENTRY-NAME" (List.map (fun (e:entry) -> String.uppercase_ascii e.name) c.entries);
   let ledger = List.filter (fun (d:declaration) -> d.storage = Public_ledger) c.declarations in
@@ -488,7 +516,7 @@ let provenance checked =
   `Assoc["version",`Int 1;"frontend",`String c.frontend;"span",span c.span;
     "callbacks",`List(List.map (fun callback -> `String callback) enrolled_callbacks);
     "declarations",`List(List.map(fun(d:declaration)->`Assoc["id",id d.id;"name",`String d.name;
-      "compactName",`String(compact_name d.name);"valueType",`String(value_type d.value_type);
+      "compactName",`String(native_name checked d.id);"valueType",`String(value_type d.value_type);
       "storage",`String(storage d.storage);"span",span d.span])c.declarations);
     "entries",`List(List.map(fun(e:entry)->`Assoc["id",id e.id;"name",`String e.name;
       "span",span e.span;"arguments",`List(List.map id e.arguments);"body",`List(List.map statement e.effects)])c.entries)]
