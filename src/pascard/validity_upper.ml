@@ -15,7 +15,8 @@
    - Bound     = Constr 0 [Extended, Closure];
    - Extended  = NegInf (Constr 0 []) | Finite (Constr 1 [POSIXTime])
                | PosInf (Constr 2 []);
-   - Closure   = False (Constr 0 []) | True (Constr 1 []) — tag 1 is CLOSED.
+   - Closure   = False (Constr 0 []) | True (Constr 1 []). Tag 0 is open
+                 and tag 1 is closed; any other tag is the explicit reject.
 
    Only a FINITE upper bound is decodable. The infinite-upper-bound corner
    is fail-closed BY THE FENCE: a PosInf upper bound (the default open-ended
@@ -295,21 +296,34 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
       ~index:P3.Interval.Extended.finite_value_idx (fun posix_d ->
         Vp.un_int b ~d:posix_d (fun upper_val ->
                Vp.un_constr b ~scrut:closure_data (fun closure_tag _cfields ->
+                   (* Closure is Constr 0 [] (open: effective [t - 1]) or
+                      Constr 1 [] (closed: effective [t]). Any other tag
+                      is the explicit reject. A negative constructor tag
+                      cannot occur in Plutus Data (constrData refuses it),
+                      so a comparison [tag < 2] is complete. *)
+                   let rng_k = Vp.fresh b "vu_rng" in
+                   let in_range = Vp.fresh b "vu_in" in
                    let cl_k = Vp.fresh b "vu_cl" in
                    let closed = Vp.fresh b "vu_closed" in
                    let sub_k = Vp.fresh b "vu_sub" in
                    let eff = Vp.fresh b "vu_eff" in
-                   Vp.lc b cl_k [ closed ]
-                     (C.TIf
-                        ( Vp.v b closed,
-                          compare_eff upper_val,
-                          Vp.lc b sub_k [ eff ] (compare_eff eff)
-                            (C.TPrimApp
-                               ( C.PSub,
-                                 [ Vp.v b upper_val; Vp.i b 1 ],
-                                 sub_k )) ))
+                   let closed_or_open =
+                     Vp.lc b cl_k [ closed ]
+                       (C.TIf
+                          ( Vp.v b closed,
+                            compare_eff upper_val,
+                            Vp.lc b sub_k [ eff ] (compare_eff eff)
+                              (C.TPrimApp
+                                 ( C.PSub,
+                                   [ Vp.v b upper_val; Vp.i b 1 ],
+                                   sub_k )) ))
+                       (C.TPrimApp
+                          ( C.PEq, [ Vp.v b closure_tag; Vp.i b 1 ], cl_k ))
+                   in
+                   Vp.lc b rng_k [ in_range ]
+                     (C.TIf (Vp.v b in_range, closed_or_open, reject))
                      (C.TPrimApp
-                        ( C.PEq, [ Vp.v b closure_tag; Vp.i b 1 ], cl_k )))))
+                        ( C.PLt, [ Vp.v b closure_tag; Vp.i b 2 ], rng_k )))))
   in
   (* UpperBound = Constr 0 [Extended, Closure]: decode both sides and
      demand the Extended side be FINITE (tag 1). PosInf (2) — the infinite

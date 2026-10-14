@@ -531,6 +531,48 @@ let test_additivity _ =
       assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
 
 (* ------------------------------------------------------------------ *)
+(* 12. Closure is a Bool on this lane. Constr 0 [] stays open          *)
+(*     (effective endpoint t - 1) and Constr 1 [] stays closed         *)
+(*     (effective endpoint t). Any other tag is the script error       *)
+(*     term. Tags 2 and 7 to 126 stay out of this suite: the pinned    *)
+(*     pluc misclassifies them in chooseData.                          *)
+(* ------------------------------------------------------------------ *)
+
+let test_closure_tag_is_bool _ =
+  let arts =
+    compile_ok ~msg:"closure tag fence" (ends_at_or_before_lit 4999)
+  in
+  let ctx ~time ~tag =
+    let closure = U.Constr (Z.of_int tag, []) in
+    let finite_ext t = U.Constr (Z.one, [ U.I (Z.of_int t) ]) in
+    let bound ext cl = U.Constr (Z.zero, [ ext; cl ]) in
+    let lower = bound (finite_ext 0) (U.Constr (Z.one, [])) in
+    let upper_data = bound (finite_ext time) closure in
+    set_valid_range (U.Constr (Z.zero, [ lower; upper_data ])) (base_ctx ())
+  in
+  let error_term ~msg data =
+    match eval arts data with
+    | Eval.Failure "error term" -> ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s: expected the error term; got %s" msg
+             (Eval.string_of_outcome other))
+  in
+  (* Open 5000 → eff 4999, which meets EndsAtOrBefore(4999). *)
+  assert_unit ~msg:"tag 0 open 5000 (eff 4999) meets EndsAtOrBefore(4999)"
+    (eval arts (ctx ~time:5000 ~tag:0));
+  (* Closed 5000 → eff 5000, which misses the same fence. *)
+  error_term ~msg:"tag 1 closed 5000 (eff 5000) misses EndsAtOrBefore(4999)"
+    (ctx ~time:5000 ~tag:1);
+  assert_unit ~msg:"tag 1 closed 4999 (eff 4999) meets EndsAtOrBefore(4999)"
+    (eval arts (ctx ~time:4999 ~tag:1));
+  error_term ~msg:"tag 0 open 5001 (eff 5000) misses EndsAtOrBefore(4999)"
+    (ctx ~time:5001 ~tag:0);
+  (* These two were read as open before the check, so the fence accepted. *)
+  error_term ~msg:"tag 3 is not a Bool" (ctx ~time:5000 ~tag:3);
+  error_term ~msg:"tag 200 is not a Bool" (ctx ~time:5000 ~tag:200)
+
+(* ------------------------------------------------------------------ *)
 (* Suites                                                              *)
 (* ------------------------------------------------------------------ *)
 
@@ -555,6 +597,8 @@ let suite =
          "purpose: default + declared Spending admit"
          >:: test_purpose_default;
          "additive: legacy routes unchanged" >:: test_additivity;
+         "closure tag is a bool (0 open, 1 closed, other tags reject)"
+         >:: test_closure_tag_is_bool;
        ]
 
 let () = run_test_tt_main suite
