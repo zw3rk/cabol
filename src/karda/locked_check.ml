@@ -115,7 +115,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               | NFRaw -> (LNominalField (se, index), TUnknown)
               | NFNominal m -> (LNominalField (se, index), TNominal m)
               | NFOpaque -> (LNominalField (se, index), TScriptInfo)
-              | NFShape Shape_bytes -> (LNominalField (se, index), TBytes)
+              | NFShape (Shape_bytes | Shape_bytes28) ->
+                  (LNominalField (se, index), TBytes)
               | NFShape Shape_int -> (LNominalField (se, index), TInt)))
       | TScriptInfo ->
           refuse code_unnarrowed span
@@ -803,6 +804,8 @@ and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
   in
   let shape_of = function
     | NFShape kind -> Some kind
+    (* POSIXTime projects as TPosix. The cast still checks the integer. *)
+    | NFChecked TPosix -> Some Shape_int
     | NFChecked _ | NFTx _ | NFRaw | NFNominal _ | NFOpaque -> None
   in
   ( LCast

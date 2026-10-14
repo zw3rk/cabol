@@ -218,11 +218,14 @@ type program = {
 (* Checker IR (moved from the Checking section for the M2 split)      *)
 (* ------------------------------------------------------------------ *)
 
-(** Data kind of one TxOutRef-shaped field. The cast checks this kind and
-    nothing else: bytes is any length, an integer is any integer. This is
-    not a datum scalar — those stay [NFChecked] and are not kind-checked
-    at the cast. *)
-type shape_kind = Shape_bytes | Shape_int
+(** Data kind checked when a declared field is cast.
+
+    [Shape_bytes] is any length. [Shape_int] is any integer. [Shape_bytes28]
+    is a declared [PubKeyHash]: bytes whose length is
+    [Locked_prim.pub_key_hash_bytes]. A [POSIXTime] field stays
+    [NFChecked TPosix] so comparisons keep that type, and the cast checks
+    it as [Shape_int]. *)
+type shape_kind = Shape_bytes | Shape_int | Shape_bytes28
 
 (** M4 nominal values: a checked Constr cell of a declared type — either an
     imported datum-module constructor or a PlutusV3 library nominal with
@@ -353,17 +356,28 @@ let ty_of_ftype (ftype : FD.plutus_type) : ty =
   | FD.T_bool | FD.T_data | FD.T_unrecorded | FD.T_value
   | FD.T_list _ | FD.T_map _ | FD.T_pair _ | FD.T_option _ -> TUnknown
 
-(** A datum-module constructor as a nominal cast target: scalar fields keep
-    their lattice types (unpinned widths stay unchecked). *)
+(** Boundary field of a declared datum scalar.
+
+    [PubKeyHash] is checked as 28 bytes and still projects as bytes, so
+    membership keeps its type. [POSIXTime] still projects as PosixTime;
+    the cast's shape map checks it as an integer. Every other scalar
+    keeps [ty_of_ftype] and is not given a new kind check: a plain byte
+    string is not a payment key, and an integer's sign is not part of
+    the boundary. *)
+let field_of_ftype (ftype : FD.plutus_type) : nominal_field =
+  match ftype with
+  | FD.T_pub_key_hash -> NFShape Shape_bytes28
+  | FD.T_posix_time -> NFChecked TPosix
+  | other -> NFChecked (ty_of_ftype other)
+
+(** A datum-module constructor as a nominal cast target. *)
 let nominal_of_fields ~(tag : int) (fields : FD.field list) (spelling : string)
     : nominal =
   { nspelling = spelling;
     ntag = tag;
     nnoun = None;
     nfields =
-      List.map
-        (fun (f : FD.field) -> (f.FD.fname, NFChecked (ty_of_ftype f.FD.ftype)))
-        fields }
+      List.map (fun (f : FD.field) -> (f.FD.fname, field_of_ftype f.FD.ftype)) fields }
 
 let nominal_of_ctor (ctor : FD.constructor) (spelling : string) : nominal =
   nominal_of_fields ~tag:ctor.FD.ctag ctor.FD.cfields spelling

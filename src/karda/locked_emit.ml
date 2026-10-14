@@ -8,10 +8,115 @@ module Schema = Locked_prim.Schema
 (* CPS lowering: the validity endpoints and the membership walks       *)
 (* ------------------------------------------------------------------ *)
 
-(** The effective validity endpoint (KRD-06/KRD-09/T-K): valid_range →
-    Interval → Bound → Extended Finite, with the closure adjustment
-    (closed t→t, open t→t+1 lower / t−1 upper). Lower bad bounds reject;
-    upper infinite bounds fence. Mirrors value_view.ml. *)
+(** [chooseData] reports 0 constructor, 1 map, 2 list, 3 integer, 4 bytes.
+    The sixth branch is the backend's unreachable string case. A miss is
+    the script error, never a builtin fault.
+
+    A constructor whose tag is 2 is still a constructor to [unConstrData].
+    The pluc that runs the guard classifies that tag as the list branch of
+    [chooseData]. Positive infinity is that constructor, so a path that
+    must accept it stays on [unConstrData]. *)
+let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
+    (body : C.term) : C.term =
+  let got = H.fresh_var "lk_dk" in
+  let ok = H.fresh_var "lk_dk_ok" in
+  H.bind_primop
+    C.PChooseData
+    [ C.TVar cell;
+      C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
+      C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
+    got
+    (H.bind_primop C.PEq [ C.TVar got; C.TValue (C.VInt want) ] ok
+       (C.TIf (C.TVar ok, body, C.TError reject)))
+
+(** One walk of a list that must have exactly [arity] cells. Null is
+    tested before every tail, so a short list is the script error. Cells
+    whose indexes are in [needed] are headed during that walk and passed
+    to [k] in [needed] order. *)
+let project_exact ~(fields : C.var) ~(arity : int) ~(reject : string)
+    ~(needed : int list) (k : C.var list -> C.term) : C.term =
+  let slots = List.map (fun i -> (i, H.fresh_var "lk_slot")) needed in
+  let rec walk current index =
+    let is_null = H.fresh_var "lk_ex_null" in
+    if index = arity then
+      H.bind_primop C.PNullList [ C.TVar current ] is_null
+        (C.TIf (C.TVar is_null, k (List.map snd slots), C.TError reject))
+    else
+      let tail = H.fresh_var "lk_ex_tail" in
+      let rest =
+        H.bind_primop C.PTailList [ C.TVar current ] tail (walk tail (index + 1))
+      in
+      let step =
+        match List.assoc_opt index slots with
+        | None -> rest
+        | Some var -> H.bind_primop C.PHeadList [ C.TVar current ] var rest
+      in
+      H.bind_primop C.PNullList [ C.TVar current ] is_null
+        (C.TIf (C.TVar is_null, C.TError reject, step))
+  in
+  walk fields 0
+
+(** Constructor of [tag] with exactly [arity] fields, after [chooseData]. *)
+let expect_constr ~(cell : C.var) ~(tag : int) ~(arity : int) ~(reject : string)
+    ~(needed : int list) (k : C.var list -> C.term) : C.term =
+  let pair = H.fresh_var "lk_ec_pair" in
+  let got = H.fresh_var "lk_ec_tag" in
+  let ok = H.fresh_var "lk_ec_ok" in
+  let flds = H.fresh_var "lk_ec_flds" in
+  expect_data_kind ~cell ~want:0 ~reject
+    (H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
+       (H.bind_primop C.PFstPair [ C.TVar pair ] got
+          (H.bind_primop C.PEq [ C.TVar got; C.TValue (C.VInt tag) ] ok
+             (C.TIf
+                ( C.TVar ok,
+                  H.bind_primop C.PSndPair [ C.TVar pair ] flds
+                    (project_exact ~fields:flds ~arity ~reject ~needed k),
+                  C.TError reject )))))
+
+(** Integer Data, after [chooseData]. *)
+let expect_int ~(cell : C.var) ~(reject : string) (k : C.var -> C.term) : C.term =
+  let n = H.fresh_var "lk_iv" in
+  expect_data_kind ~cell ~want:3 ~reject
+    (H.bind_primop C.PUnIData [ C.TVar cell ] n (k n))
+
+(** Any constructor with exactly zero fields. The closed tag keeps [raw];
+    every other tag adjusts by one (lower +1, upper −1). *)
+let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
+    ~(reject : string) ~(k_eff : C.cont) : C.term =
+  let pair = H.fresh_var "lk_cl_pair" in
+  let tag = H.fresh_var "lk_cl_tag" in
+  let flds = H.fresh_var "lk_cl_flds" in
+  let closed = H.fresh_var "lk_closed" in
+  let adjusted = H.fresh_var "lk_adjusted" in
+  expect_data_kind ~cell:clos ~want:0 ~reject
+    (H.bind_primop C.PUnConstrData [ C.TVar clos ] pair
+       (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+          (H.bind_primop C.PSndPair [ C.TVar pair ] flds
+             (project_exact ~fields:flds ~arity:0 ~reject ~needed:[] (fun _ ->
+                H.bind_primop
+                  C.PEq
+                  [ C.TVar tag; C.TValue (C.VInt Locked_prim.data_true_tag) ]
+                  closed
+                  (C.TIf
+                     ( C.TVar closed,
+                       C.TContApp (k_eff, [ C.TVar raw ]),
+                       H.bind_primop
+                         (if upper then C.PSub else C.PAdd)
+                         [ C.TVar raw; C.TValue (C.VInt 1) ]
+                         adjusted
+                         (C.TContApp (k_eff, [ C.TVar adjusted ])))))))))
+
+(** The effective validity endpoint (KRD-06/KRD-09/T-K).
+
+    The view reads one bound. The interval is a constructor of tag 0 with
+    exactly two fields; the other bound is counted and not decoded.
+    That bound is a constructor of tag 0 with exactly two fields. A lower
+    extended point must be Finite with one integer; negative infinity,
+    positive infinity and any other tag reject. An upper extended point
+    stays on [unConstrData] so positive infinity (constructor tag 2) still
+    fences on the guard's pluc. The closure is a constructor with no
+    fields: the closed tag keeps the time, and every other tag adjusts
+    by one. *)
 let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : C.term) : C.term =
   let malformed_msg =
@@ -24,135 +129,95 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     else
       "karda locked surface: the validity lower bound is infinite"
   in
-  let range_d = H.fresh_var "lk_range_d" in
-  let iv_pair = H.fresh_var "lk_iv_pair" in
-  let iv_tag = H.fresh_var "lk_iv_tag" in
-  let iv_tag_ok = H.fresh_var "lk_iv_ok" in
-  let iv_fields = H.fresh_var "lk_iv_fields" in
-  let arity_tail1 = H.fresh_var "lk_iv_ar1" in
-  let arity_tail2 = H.fresh_var "lk_iv_ar2" in
-  let arity_exact = H.fresh_var "lk_iv_exact" in
-  let bound_d = H.fresh_var "lk_bound_d" in
-  let bound_pair = H.fresh_var "lk_bound_pair" in
-  let bound_tag = H.fresh_var "lk_bound_tag" in
-  let bound_tag_ok = H.fresh_var "lk_bound_ok" in
-  let k_bound = H.fresh_cont "lk_k_bound" in
-  let bound_fields = H.fresh_var "lk_bound_flds" in
-  let ext_d = H.fresh_var "lk_ext_d" in
-  let ext_pair = H.fresh_var "lk_ext_pair" in
-  let ext_tag = H.fresh_var "lk_ext_tag" in
-  let is_finite = H.fresh_var "lk_is_finite" in
-  let is_posinf = H.fresh_var "lk_is_posinf" in
-  let k_ext = H.fresh_cont "lk_k_ext" in
-  let ext_fields = H.fresh_var "lk_ext_flds" in
-  let raw_d = H.fresh_var "lk_raw_d" in
-  let raw = H.fresh_var "lk_raw" in
-  let closure_d = H.fresh_var "lk_cl_d" in
-  let closure_pair = H.fresh_var "lk_cl_pair" in
-  let closure_tag = H.fresh_var "lk_cl_tag" in
-  let closed = H.fresh_var "lk_closed" in
-  let adjusted = H.fresh_var "lk_adjusted" in
   let endpoint = H.fresh_var "lk_endpoint" in
   let k_eff = H.fresh_cont "lk_k_eff" in
-  (* Closure decode: closed keeps the raw endpoint, open adjusts by one
-     (lower +1, upper −1). *)
-  let closure_then_effective =
-    H.access_field_at bound_fields Schema.Interval.Bound.closure_idx closure_d
-      (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
-         (H.bind_primop C.PFstPair [ C.TVar closure_pair ] closure_tag
-            (H.bind_primop
-               C.PEq
-                 [ C.TVar closure_tag;
-                   C.TValue (C.VInt Locked_prim.data_true_tag) ]
-                 closed
-               (C.TIf (C.TVar closed,
-                  C.TContApp (k_eff, [ C.TVar raw ]),
-                  H.bind_primop
-                    (if upper then C.PSub else C.PAdd)
-                    [ C.TVar raw; C.TValue (C.VInt 1) ]
-                    adjusted
-                    (C.TContApp (k_eff, [ C.TVar adjusted ])))))))
+  let range_d = H.fresh_var "lk_range_d" in
+  (* [flds] is the field list of an extended point already known to be Finite. *)
+  let finite_fields ~(flds : C.var) ~(clos : C.var) : C.term =
+    project_exact ~fields:flds ~arity:1 ~reject:malformed_msg
+      ~needed:[ Schema.Interval.Extended.finite_value_idx ]
+      (function
+        | [ raw_d ] ->
+            expect_int ~cell:raw_d ~reject:malformed_msg (fun raw ->
+                with_closure ~upper ~clos ~raw ~reject:malformed_msg ~k_eff)
+        | _ -> assert false)
   in
-  let ext_dispatch =
-    H.bind_primop C.PSndPair [ C.TVar ext_pair ] ext_fields
-      (H.bind_primop C.PHeadList [ C.TVar ext_fields ] raw_d
-         (H.bind_primop C.PUnIData [ C.TVar raw_d ] raw closure_then_effective))
+  let upper_extended ~(ext : C.var) ~(clos : C.var) : C.term =
+    let pair = H.fresh_var "lk_ext_pair" in
+    let tag = H.fresh_var "lk_ext_tag" in
+    let flds = H.fresh_var "lk_ext_flds" in
+    let is_finite = H.fresh_var "lk_is_finite" in
+    let is_posinf = H.fresh_var "lk_is_posinf" in
+    let is_neginf = H.fresh_var "lk_is_neginf" in
+    (* [unConstrData], not [chooseData]: positive infinity is Constr 2. *)
+    H.bind_primop C.PUnConstrData [ C.TVar ext ] pair
+      (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+         (H.bind_primop
+            C.PEq
+            [ C.TVar tag; C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
+            is_finite
+            (C.TIf
+               ( C.TVar is_finite,
+                 H.bind_primop C.PSndPair [ C.TVar pair ] flds
+                   (finite_fields ~flds ~clos),
+                 H.bind_primop
+                   C.PEq
+                   [ C.TVar tag;
+                     C.TValue (C.VInt Schema.Interval.Extended.pos_inf_tag) ]
+                   is_posinf
+                   (C.TIf
+                      ( C.TVar is_posinf,
+                        infinite,
+                        H.bind_primop
+                          C.PEq
+                          [ C.TVar tag;
+                            C.TValue
+                              (C.VInt Schema.Interval.Extended.neg_inf_tag) ]
+                          is_neginf
+                          (C.TIf (C.TVar is_neginf, infinite, C.TError infinite_msg)) ))))))
   in
-  let ext_tag_test =
-    H.bind_primop
-      C.PEq [ C.TVar ext_tag; C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
-      is_finite
-      (C.TIf (C.TVar is_finite, ext_dispatch,
-         H.bind_primop
-           C.PEq
-           [ C.TVar ext_tag; C.TValue (C.VInt Schema.Interval.Extended.pos_inf_tag) ]
-           is_posinf
-           (C.TIf (C.TVar is_posinf, infinite,
-              if upper then
-                (* Degenerate NegInf upper bound: also infinite (the T-K
-                   empty-interval law: every fence is FALSE). *)
-                let is_neginf = H.fresh_var "lk_is_neginf" in
-                H.bind_primop
-                  C.PEq
-                  [ C.TVar ext_tag;
-                    C.TValue (C.VInt Schema.Interval.Extended.neg_inf_tag) ]
-                  is_neginf
-                  (C.TIf (C.TVar is_neginf, infinite, C.TError infinite_msg))
-              else
-                (* `from` rejects every infinite/malformed bound on access
-                   (KRD-06). *)
-                C.TError infinite_msg))))
-  in
-  let ext_tag_read =
-    H.bind_primop C.PFstPair [ C.TVar ext_pair ] ext_tag
-      (C.TContApp (k_ext, [ C.TVar ext_tag ]))
-  in
-  let ext_unpack =
-    C.TLetCont (k_ext, [ ext_tag ], ext_tag_test, ext_tag_read)
-  in
-  let ext_unpack =
-    H.bind_primop C.PUnConstrData [ C.TVar ext_d ] ext_pair ext_unpack
-  in
-  let bound_dispatch =
-    H.bind_primop
-      C.PEq
-      [ C.TVar bound_tag; C.TValue (C.VInt Schema.Interval.Bound.constr_tag) ]
-      bound_tag_ok
-      (C.TIf (C.TVar bound_tag_ok,
-         H.bind_primop C.PSndPair [ C.TVar bound_pair ] bound_fields
-           (H.bind_primop C.PHeadList [ C.TVar bound_fields ] ext_d ext_unpack),
-         C.TError malformed_msg))
-  in
-  let bound_tag_read =
-    H.bind_primop C.PFstPair [ C.TVar bound_pair ] bound_tag
-      (C.TContApp (k_bound, [ C.TVar bound_tag ]))
-  in
-  let bound_unpack =
-    H.bind_primop C.PUnConstrData [ C.TVar bound_d ] bound_pair
-      (C.TLetCont (k_bound, [ bound_tag ], bound_dispatch, bound_tag_read))
+  let decode_bound (bound_d : C.var) : C.term =
+    expect_constr ~cell:bound_d ~tag:Schema.Interval.Bound.constr_tag ~arity:2
+      ~reject:malformed_msg
+      ~needed:
+        [ Schema.Interval.Bound.extended_idx; Schema.Interval.Bound.closure_idx ]
+      (function
+        | [ ext; clos ] ->
+            if upper then upper_extended ~ext ~clos
+            else
+              (* A lower point that is not Finite rejects. [chooseData]
+                 does that for a non-constructor and for positive infinity
+                 on the guard's pluc; the tag test does it for every
+                 other evaluator. *)
+              expect_data_kind ~cell:ext ~want:0 ~reject:malformed_msg
+                (let pair = H.fresh_var "lk_lo_pair" in
+                 let tag = H.fresh_var "lk_lo_tag" in
+                 let flds = H.fresh_var "lk_lo_flds" in
+                 let ok = H.fresh_var "lk_lo_ok" in
+                 H.bind_primop C.PUnConstrData [ C.TVar ext ] pair
+                   (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+                      (H.bind_primop
+                         C.PEq
+                         [ C.TVar tag;
+                           C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
+                         ok
+                         (C.TIf
+                            ( C.TVar ok,
+                              H.bind_primop C.PSndPair [ C.TVar pair ] flds
+                                (finite_fields ~flds ~clos),
+                              C.TError infinite_msg )))))
+        | _ -> assert false)
   in
   let bound_idx =
-    if upper then Schema.Interval.upper_bound_idx else Schema.Interval.lower_bound_idx
-  in
-  let interval_fields =
-    H.bind_primop C.PSndPair [ C.TVar iv_pair ] iv_fields
-      (H.bind_primop C.PTailList [ C.TVar iv_fields ] arity_tail1
-         (H.bind_primop C.PTailList [ C.TVar arity_tail1 ] arity_tail2
-            (H.bind_primop C.PNullList [ C.TVar arity_tail2 ] arity_exact
-               (C.TIf (C.TVar arity_exact,
-                  H.access_field_at iv_fields bound_idx bound_d bound_unpack,
-                  C.TError malformed_msg)))))
-  in
-  let interval_tag_check =
-    H.bind_primop
-      C.PEq [ C.TVar iv_tag; C.TValue (C.VInt Schema.Interval.constr_tag) ]
-      iv_tag_ok
-      (C.TIf (C.TVar iv_tag_ok, interval_fields, C.TError malformed_msg))
+    if upper then Schema.Interval.upper_bound_idx
+    else Schema.Interval.lower_bound_idx
   in
   let interval_walk =
     H.extract_txinfo_field txinfo Schema.TxInfo.valid_range range_d
-      (H.bind_primop C.PUnConstrData [ C.TVar range_d ] iv_pair
-         (H.bind_primop C.PFstPair [ C.TVar iv_pair ] iv_tag interval_tag_check))
+      (expect_constr ~cell:range_d ~tag:Schema.Interval.constr_tag ~arity:2
+         ~reject:malformed_msg ~needed:[ bound_idx ] (function
+         | [ bound_d ] -> decode_bound bound_d
+         | _ -> assert false))
   in
   C.TLetCont (k_eff, [ endpoint ], finite endpoint, interval_walk)
 
@@ -160,9 +225,11 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     oring the needle match into the accumulator.  The recursion always
     continues to the tail (no early exit), so the accumulator is only used
     after the whole list has been validated — a malformed later signer
-    fails the walk (PUnBData) even when an earlier element matched (KRD-10:
-    the complete no-cap walk; authority: "every element is validated before
-    the membership result is used").  Shape: value_view.ml's fold_list fix
+    fails the walk even when an earlier element matched (KRD-10: the
+    complete no-cap walk; authority: "every element is validated before
+    the membership result is used"). Each element must be a 28-byte key
+    hash ([chooseData] bytes, then the length). The comparison stays
+    [equalsData] on the Data cells. Shape: value_view.ml's fold_list fix
     chain — the null check lives INSIDE the walker body (the outermost
     lambda parameter is consumed by `fix`, so the walker applies with
     [list; accumulator]). *)
@@ -175,16 +242,32 @@ let signatory_match_term ~(needle : C.term) ~(k_out : C.cont) ~(lst : C.var)
   let is_empty = H.fresh_var "lk_in_empty" in
   let k_empty = H.fresh_cont "lk_in_k_empty" in
   let head = H.fresh_var "lk_in_head" in
-  let validated = H.fresh_var "lk_in_valid" in
+  let raw = H.fresh_var "lk_in_raw" in
+  let len = H.fresh_var "lk_in_len" in
+  let len_ok = H.fresh_var "lk_in_len_ok" in
   let matched = H.fresh_var "lk_in_match" in
   let k_match = H.fresh_cont "lk_in_k_match" in
   let tail = H.fresh_var "lk_in_tail" in
   let yes = H.fresh_var "lk_in_yes" in
+  let signer_msg =
+    "karda locked surface: a signatory is not a 28-byte key hash"
+  in
   let body =
+    let compare =
+      H.bind_primop C.PUnBData [ C.TVar head ] raw
+        (H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
+           (H.bind_primop
+              C.PEq
+              [ C.TVar len; C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
+              len_ok
+              (C.TIf
+                 ( C.TVar len_ok,
+                   C.TPrimApp (C.PEqualsData, [ needle; C.TVar head ], k_match),
+                   C.TError signer_msg ))))
+    in
     let inspect =
       H.bind_primop C.PHeadList [ C.TVar walk_lst ] head
-        (H.bind_primop C.PUnBData [ C.TVar head ] validated
-           (C.TPrimApp (C.PEqualsData, [ needle; C.TVar head ], k_match)))
+        (expect_data_kind ~cell:head ~want:4 ~reject:signer_msg compare)
     in
     let on_match =
       C.TIf (C.TVar matched,
@@ -221,13 +304,15 @@ let scalar_membership ~(needle : C.term) ~(lst : C.var)
   C.TLetCont (k_out, [ found ], k_found found,
     signatory_match_term ~needle ~k_out ~lst)
 
-(** The complete signatories extraction: TxInfo.signatories (field 8), an
-    untagged Data list. *)
+(** The complete signatories extraction: TxInfo.signatories (field 8).
+    [chooseData] must say the field is a list before [unListData]. *)
 let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
   let fld_d = H.fresh_var "lk_sign_fld" in
   let lst = H.fresh_var "lk_sign_lst" in
   H.extract_txinfo_field txinfo Schema.TxInfo.signatories fld_d
-    (H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst))
+    (expect_data_kind ~cell:fld_d ~want:2
+       ~reject:"karda locked surface: tx signatories are not a list of key hashes"
+       (H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst)))
 
 (** The membership VECTOR fold (list-left membership, KRD-08/KRD-10): for
     every element of [needle_list] — which ARRIVES as the untagged list,
@@ -419,8 +504,15 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
       "karda cast: the cell is not a %s (expected exactly %d fields)"
       cspelling arity
   in
-  let kind_tag = function Shape_bytes -> 4 | Shape_int -> 3 in
-  let kind_word = function Shape_bytes -> "bytes" | Shape_int -> "an integer" in
+  let kind_tag = function
+    | Shape_bytes | Shape_bytes28 -> 4
+    | Shape_int -> 3
+  in
+  let kind_word = function
+    | Shape_bytes -> "bytes"
+    | Shape_int -> "an integer"
+    | Shape_bytes28 -> "a 28-byte key hash"
+  in
   let expect_tag ~(cell : C.var) ~(want : int) ~(reject : string)
       (body : C.term) : C.term =
     prim_k C.PChooseData
@@ -448,13 +540,31 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
           | None -> after
           | Some sk ->
               let head = H.fresh_var "lk_shape_head" in
+              let reject =
+                Printf.sprintf
+                  "karda cast: the cell is not a %s (field %d expected %s)"
+                  cspelling index (kind_word sk)
+              in
+              (* Bytes are proven before the length read. A key hash is
+                 that proof plus the declared width, in this same step. *)
+              let proven =
+                match sk with
+                | Shape_bytes | Shape_int -> after
+                | Shape_bytes28 ->
+                    let raw = H.fresh_var "lk_b28" in
+                    let len = H.fresh_var "lk_b28n" in
+                    let fit = H.fresh_var "lk_b28ok" in
+                    H.bind_primop C.PUnBData [ C.TVar head ] raw
+                      (H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
+                         (H.bind_primop
+                            C.PEq
+                            [ C.TVar len;
+                              C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
+                            fit
+                            (C.TIf (C.TVar fit, after, C.TError reject))))
+              in
               H.bind_primop C.PHeadList [ C.TVar current ] head
-                (expect_tag ~cell:head ~want:(kind_tag sk)
-                   ~reject:
-                     (Printf.sprintf
-                        "karda cast: the cell is not a %s (field %d expected %s)"
-                        cspelling index (kind_word sk))
-                   after)
+                (expect_tag ~cell:head ~want:(kind_tag sk) ~reject proven)
         in
         H.bind_primop C.PNullList [ C.TVar current ] is_null
           (C.TIf (C.TVar is_null, C.TError arity_message, continue))
@@ -618,17 +728,21 @@ let rec emit_expr ~(path : string) ~(env : lenv)
   | LConstrTag subject ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->
-          let pair = H.fresh_var "lk_tag_pair" in
-          let tag = H.fresh_var "lk_tag" in
-          H.bind_primop C.PUnConstrData [ C.TVar d ] pair
-            (H.bind_primop C.PFstPair [ C.TVar pair ] tag (k tag)))
+          expect_data_kind ~cell:d ~want:0
+            ~reject:"karda locked surface: constrTag expects a constructor"
+            (let pair = H.fresh_var "lk_tag_pair" in
+             let tag = H.fresh_var "lk_tag" in
+             H.bind_primop C.PUnConstrData [ C.TVar d ] pair
+               (H.bind_primop C.PFstPair [ C.TVar pair ] tag (k tag))))
   | LConstrFields subject ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->
-          let pair = H.fresh_var "lk_flds_pair" in
-          let flds = H.fresh_var "lk_flds" in
-          H.bind_primop C.PUnConstrData [ C.TVar d ] pair
-            (H.bind_primop C.PSndPair [ C.TVar pair ] flds (k flds)))
+          expect_data_kind ~cell:d ~want:0
+            ~reject:"karda locked surface: constrFields expects a constructor"
+            (let pair = H.fresh_var "lk_flds_pair" in
+             let flds = H.fresh_var "lk_flds" in
+             H.bind_primop C.PUnConstrData [ C.TVar d ] pair
+               (H.bind_primop C.PSndPair [ C.TVar pair ] flds (k flds))))
   | LCount subject ->
       emit_as_list ~path ~env ~txinfo ~own_policy subject
         ~k:(fun lst -> list_length ~lst ~k)
@@ -637,37 +751,10 @@ let rec emit_expr ~(path : string) ~(env : lenv)
         ~k:(fun lst ->
           let head = H.fresh_var "lk_first" in
           H.bind_primop C.PHeadList [ C.TVar lst ] head (k head))
-  | LCast { ctag; carity; cspelling; csubject; cctx = _; cshapes }
-      when List.for_all Option.is_none cshapes ->
-      (* Historical cast: tag and exact arity only. Field kinds are not
-         part of this path, so programs that do not cast a shaped nominal
-         keep the previous term. *)
-      emit_as_data ~path ~env ~txinfo ~own_policy csubject
-        ~k:(fun d ->
-          let pair = H.fresh_var "lk_cast_pair" in
-          let tag = H.fresh_var "lk_cast_tag" in
-          let flds = H.fresh_var "lk_cast_flds" in
-          let tag_message =
-            Printf.sprintf
-              "karda cast: the cell is not a %s (expected Constr tag %d)"
-              cspelling ctag
-          in
-          let arity_message =
-            Printf.sprintf
-              "karda cast: the cell is not a %s (expected exactly %d fields)"
-              cspelling carity
-          in
-          H.bind_primop C.PUnConstrData [ C.TVar d ] pair
-            (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-               (prim_k C.PEq
-                  [ C.TVar tag; C.TValue (C.VInt ctag) ]
-                  ~k:(fun ok_result ->
-                    C.TIf (C.TVar ok_result,
-                      H.bind_primop C.PSndPair [ C.TVar pair ] flds
-                        (H.validate_exact_list ~from_var:flds ~expected:carity
-                           ~reject:arity_message (k d)),
-                      C.TError tag_message)))))
   | LCast { ctag; carity; cspelling; csubject; cctx = _; cshapes } ->
+      (* Every cast is the total walk: [chooseData], the constructor tag,
+         and a null-proven field count. [None] counts a field and does not
+         check its kind. A declared kind is checked in that same walk. *)
       if List.length cshapes <> carity then
         invalid_arg "locked_surface: cast shape list does not match the arity";
       emit_as_data ~path ~env ~txinfo ~own_policy csubject
@@ -1105,28 +1192,17 @@ and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
 (* ------------------------------------------------------------------ *)
 
 (** The TxInfo cell's shape (Constr [tag] with exactly [arity] fields) is
-    checked eagerly; the body keeps reading the TxInfo Data cell (never the
-    field list). *)
+    checked eagerly, after [chooseData] and with null before every tail.
+    The body keeps reading the TxInfo Data cell. Field kinds are not
+    checked here: a view checks the field it reads. *)
 let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
     (continue : C.term) : C.term =
-  let tx_pair = H.fresh_var "lk_tx_pair" in
-  let tx_tag = H.fresh_var "lk_tx_tag" in
-  let tx_tag_ok = H.fresh_var "lk_tx_tag_ok" in
-  let tx_fields = H.fresh_var "lk_tx_fields" in
-  H.bind_primop C.PUnConstrData [ C.TVar txinfo ] tx_pair
-    (H.bind_primop C.PFstPair [ C.TVar tx_pair ] tx_tag
-       (H.bind_primop C.PEq [ C.TVar tx_tag; C.TValue (C.VInt tag) ] tx_tag_ok
-          (C.TIf (C.TVar tx_tag_ok,
-             H.bind_primop C.PSndPair [ C.TVar tx_pair ] tx_fields
-               (H.validate_exact_list ~from_var:tx_fields ~expected:arity
-                  ~reject:
-                    (Printf.sprintf
-                       "karda locked surface: the TxInfo does not have \
-                        exactly %d fields" arity)
-                  continue),
-             C.TError
-               (Printf.sprintf "karda locked surface: the TxInfo is not Constr %d"
-                  tag)))))
+  let reject =
+    Printf.sprintf
+      "karda locked surface: the TxInfo is not Constr %d with exactly %d fields"
+      tag arity
+  in
+  expect_constr ~cell:txinfo ~tag ~arity ~reject ~needed:[] (fun _ -> continue)
 
 (** Emit the checked statements in order, then the Boolean result through
     the policy boundary: require aborts on false with its own message

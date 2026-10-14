@@ -36,7 +36,7 @@ let rec nominal_of_typedef ~(lib : Locked_lib.library) ~(stack : string list)
   let field (fname, ftype) =
     let meaning =
       match ftype with
-      | Locked_lib.FScalar ft -> NFChecked (ty_of_ftype ft)
+      | Locked_lib.FScalar ft -> field_of_ftype ft
       | Locked_lib.FData -> NFRaw
       | Locked_lib.FOpaque _ -> NFOpaque
       | Locked_lib.FShape kind -> NFShape kind
