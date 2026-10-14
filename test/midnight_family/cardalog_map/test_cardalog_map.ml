@@ -1,0 +1,644 @@
+module S = Cabol_cardalog.Midnight_map_syntax
+module K = Cabol_cardalog.Midnight_map_check
+module B = Cabol_cardalog.Midnight_check
+module P = Cabol_cardalog.Midnight_privacy_check
+module M = Cabol_midnight.Map_input
+module C = Cabol_midnight.Checked_input
+module F = Cabol_midnight_frontend.Frontend_cli
+
+let fail message = failwith message
+let assert_true condition message = if not condition then fail message
+
+let read_file path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+    really_input_string channel (in_channel_length channel))
+
+let map_fixture = "test/midnight_family/fixtures/map_balance.clog"
+let boolean_fixture = "test/midnight_family/fixtures/boolean_transition.clog"
+let privacy_fixture = "test/midnight_family/fixtures/privacy_bulletin_board.clog"
+let filename = "map_balance.clog"
+
+let source () = read_file map_fixture
+
+let replace_once text before after =
+  let rec locate index =
+    if index + String.length before > String.length text then None
+    else if String.sub text index (String.length before) = before then
+      Some index
+    else locate (index + 1)
+  in
+  match locate 0 with
+  | None -> fail ("fixture fragment not found: " ^ before)
+  | Some index ->
+      String.sub text 0 index ^ after
+      ^ String.sub text
+          (index + String.length before)
+          (String.length text - index - String.length before)
+
+let replace_all text before after =
+  let rec loop acc rest =
+    match
+      (let rec locate index =
+         if index + String.length before > String.length rest then None
+         else if String.sub rest index (String.length before) = before then
+           Some index
+         else locate (index + 1)
+       in
+       locate 0)
+    with
+    | None -> acc ^ rest
+    | Some index ->
+        loop
+          (acc ^ String.sub rest 0 index ^ after)
+          (String.sub rest
+             (index + String.length before)
+             (String.length rest - index - String.length before))
+  in
+  loop "" text
+
+let checked text =
+  match K.check_source ~filename ~source:text with
+  | Ok checked -> checked
+  | Error errors ->
+      fail
+        (String.concat "; "
+           (List.map (fun d -> d.C.code ^ ": " ^ d.C.message) errors))
+
+let first_code text =
+  match K.check_source ~filename ~source:text with
+  | Error (first :: _) -> first.C.code
+  | Error [] -> fail "empty diagnostic list"
+  | Ok _ -> fail "mutated source was accepted"
+
+let assert_code expected text label =
+  let got = first_code text in
+  assert_true
+    (String.equal got expected)
+    (label ^ ": expected rejection " ^ expected ^ " but got " ^ got)
+
+let first_span text =
+  match K.check_source ~filename ~source:text with
+  | Error (first :: _) -> first.C.span
+  | Error [] -> fail "empty diagnostic list"
+  | Ok _ -> fail "mutated source was accepted"
+
+let prepared text =
+  match Cabol_midnight.Product_service.prepare_map (checked text) with
+  | Ok prepared -> prepared
+  | Error diagnostics ->
+      fail
+        ("public map preparation failed: " ^ String.concat "; "
+           (List.map
+              (fun d -> d.C.code ^ ":" ^ d.C.message)
+              diagnostics))
+
+let member key = function
+  | `Assoc fields -> List.assoc_opt key fields
+  | _ -> None
+let list = function `List xs -> xs | _ -> []
+let str = function `String s -> s | _ -> ""
+let circuits exec = member "circuits" exec |> Option.fold ~none:[] ~some:list
+let body circuit = member "body" circuit |> Option.fold ~none:[] ~some:list
+let step row = member "step" row |> Option.fold ~none:"" ~some:str
+
+let test_claims () =
+  let map_source = source () in
+  assert_true
+    (S.claims_source ~filename ~source:map_source)
+    "the map selector missed the approved balance-map source";
+  assert_true
+    (K.claims_source ~filename ~source:map_source)
+    "the map checker entry point does not claim its own fixture";
+  let boolean_source = read_file boolean_fixture in
+  assert_true
+    (not
+       (S.claims_source ~filename:"boolean_transition.clog"
+          ~source:boolean_source))
+    "the map selector claimed the finite Boolean source";
+  let privacy_source = read_file privacy_fixture in
+  assert_true
+    (not
+       (S.claims_source ~filename:"privacy_bulletin_board.clog"
+          ~source:privacy_source))
+    "the map selector claimed the privacy source";
+  assert_true
+    (not
+       (S.claims_source ~filename:"cardano.clog"
+          ~source:"parent(a, b).\nchild(b, c).\n"))
+    "the map selector claimed a Cardano source"
+
+let test_no_fallback () =
+  (match B.check_source ~filename ~source:(source ()) with
+  | Error _ -> ()
+  | Ok _ -> fail "the Boolean route admitted the map source");
+  (match P.check_source ~filename ~source:(source ()) with
+  | Error _ -> ()
+  | Ok _ -> fail "the privacy route admitted the map source");
+  (match K.check_source ~filename ~source:(read_file boolean_fixture) with
+  | Error _ -> ()
+  | Ok _ -> fail "the map route admitted the Boolean source");
+  match K.check_source ~filename ~source:(read_file privacy_fixture) with
+  | Error _ -> ()
+  | Ok _ -> fail "the map route admitted the privacy source"
+
+let test_admission () =
+  let contract = M.contract (checked (source ())) in
+  assert_true (contract.M.frontend = "cardalog") "frontend identity changed";
+  assert_true
+    (contract.M.target = M.Midnight_zkir_v1)
+    "target was not checked/preserved";
+  assert_true
+    (contract.M.name = "balances_map")
+    "contract name was not retained";
+  let ledger =
+    List.find
+      (fun (d : M.declaration) -> d.M.storage = M.Public_ledger)
+      contract.M.declarations
+  in
+  assert_true
+    (ledger.M.value_type = M.Map_bytes32_uint64)
+    "ledger cell is not Map<Bytes32,Uint64>";
+  assert_true
+    (ledger.M.initial_value = M.Empty_map)
+    "ledger cell is not initially empty";
+  assert_true
+    (ledger.M.source_metadata = None)
+    "generic map cell acquired source metadata";
+  assert_true
+    (contract.M.map = ledger.M.id)
+    "contract map does not resolve to the ledger cell";
+  assert_true
+    (List.length contract.M.entries = 2)
+    "fixture entries were not retained";
+  let read =
+    List.find (fun (e : M.entry) -> e.M.name = "read_balance")
+      contract.M.entries
+  in
+  let insert =
+    List.find (fun (e : M.entry) -> e.M.name = "insert_and_read")
+      contract.M.entries
+  in
+  assert_true (read.M.result_type = M.Uint64) "read entry result narrowed";
+  assert_true
+    (insert.M.result_type = M.Uint64)
+    "insert entry result narrowed";
+  assert_true
+    (List.length read.M.arguments = 1)
+    "read entry does not take exactly its key";
+  assert_true
+    (List.length insert.M.arguments = 2)
+    "insert entry does not take exactly key and value";
+  (* Independently scoped spellings resolve to distinct declaration IDs:
+     both entries alias their key [key], yet share no declaration. *)
+  let read_key = List.hd read.M.arguments in
+  let insert_key = List.hd insert.M.arguments in
+  assert_true
+    (read_key <> insert_key)
+    "cross-entry key aliases were not independently scoped";
+  let declaration id =
+    List.find
+      (fun (d : M.declaration) -> d.M.id = id)
+      contract.M.declarations
+  in
+  assert_true
+    ((declaration read_key).M.name = "key"
+    && (declaration insert_key).M.name = "key")
+    "key aliases were not retained";
+  assert_true
+    ((declaration read_key).M.source_metadata = None
+    && (declaration insert_key).M.source_metadata = None)
+    "generic public inputs acquired source metadata";
+  let key_of = function
+    | M.Reference (id, _) -> id
+    | _ -> fail "key source is not a resolved reference"
+  in
+  (match read.M.effects with
+  | [
+   M.Return_uint64
+     { value = M.Map_read { map = read_map; key = read_key_expr; span = _ };
+       span = _ };
+  ] ->
+      assert_true
+        (read_map = ledger.M.id)
+        "read does not target the ledger cell";
+      assert_true
+        (key_of read_key_expr = read_key)
+        "read key resolves by name instead of declaration ID"
+  | _ -> fail "read entry is not a single present lookup");
+  (match insert.M.effects with
+  | [
+   M.Insert_disclosed
+     { map = insert_map; key = insert_key_expr; value = insert_value_expr;
+       span = _ };
+   M.Return_uint64
+     { value = M.Map_read { map = reread_map; key = reread_key_expr; span = _ };
+       span = _ };
+  ] ->
+      assert_true
+        (insert_map = ledger.M.id && reread_map = ledger.M.id)
+        "insert/read does not target the ledger cell";
+      assert_true
+        (key_of insert_key_expr = insert_key
+        && key_of reread_key_expr = insert_key)
+        "insert and read keys do not resolve to one declaration ID";
+      assert_true
+        (key_of insert_value_expr = List.nth insert.M.arguments 1)
+        "inserted value is not the entry value argument"
+  | _ -> fail "insert entry is not insert-then-same-key-read");
+  List.iter
+    (fun (d : M.declaration) ->
+      assert_true
+        (d.M.span.M.filename = filename)
+        "declaration span lost its source file")
+    contract.M.declarations
+
+let test_prepare_map () =
+  let prepared = prepared (source ()) in
+  (match Cabol_midnight.Product_service.map_capability prepared with
+  | Some cap ->
+      assert_true
+        (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+        "C1 map capability did not survive the public product route"
+  | None -> fail "public product route omitted its admitted C1 map capability");
+  let exec =
+    Cabol_midnight.Exec_ir_emit.to_yojson
+      (Cabol_midnight.Product_service.ir prepared)
+  in
+  let found = circuits exec in
+  assert_true (List.length found = 2) "lowering lost a map circuit";
+  let insert =
+    List.find
+      (fun c ->
+        List.exists (fun row -> step row = "query-map-insert") (body c))
+      found
+  in
+  let read =
+    List.find
+      (fun c ->
+        not
+          (List.exists (fun row -> step row = "query-map-insert") (body c)))
+      found
+  in
+  let insert_steps = List.map step (body insert) in
+  assert_true
+    (List.filter (fun s -> s = "query-map-insert") insert_steps |> List.length
+     = 1)
+    "disclosed insertion did not lower exactly once";
+  assert_true
+    (List.filter (fun s -> s = "query-map-read") insert_steps |> List.length
+     = 1)
+    "insert circuit did not read back the inserted value exactly once";
+  let read_steps = List.map step (body read) in
+  assert_true
+    (List.filter (fun s -> s = "query-map-read") read_steps |> List.length = 1)
+    "read-only circuit did not remain a single map read";
+  let descriptors =
+    member "descriptors" exec |> Option.fold ~none:[] ~some:list
+  in
+  assert_true
+    (List.exists
+       (fun d -> member "max" d = Some (`String "18446744073709551615"))
+       descriptors)
+    "public Uint64 range was narrowed below the full unsigned64 maximum";
+  let abi =
+    Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text prepared)
+  in
+  let provenance =
+    member "frontendProvenance" abi |> Option.value ~default:`Null
+  in
+  assert_true
+    (member "format" provenance
+     = Some (`String "cabol-midnight-map-input-v1"))
+    "typed format ID is absent from provenance";
+  assert_true
+    (member "frontend" provenance = Some (`String "cardalog"))
+    "frontend provenance was lost";
+  let rec has_expression_spans = function
+    | `Assoc fields ->
+        let node = List.mem_assoc "kind" fields in
+        (not node || List.mem_assoc "span" fields)
+        && List.for_all (fun (_, value) -> has_expression_spans value) fields
+    | `List values -> List.for_all has_expression_spans values
+    | _ -> true
+  in
+  assert_true
+    (has_expression_spans provenance)
+    "typed provenance omitted source spans on nested expressions"
+
+let test_renamed_contract () =
+  let text = source () in
+  let text = replace_once text "balances_map" "vault_map" in
+  let text = replace_all text "read_balance" "get" in
+  let text = replace_all text "insert_and_read" "put" in
+  let text = replace_all text "balances" "vault" in
+  let text = replace_all text "1, key, bytes32" "1, k, bytes32" in
+  let text = replace_once text "2, amount, uint64" "2, v, uint64" in
+  let contract = M.contract (checked text) in
+  assert_true
+    (contract.M.name = "vault_map")
+    "renamed contract was not retained";
+  assert_true
+    (List.length contract.M.entries = 2)
+    "renamed entries were not retained";
+  let key_ids =
+    List.concat_map
+      (fun (e : M.entry) -> [ List.hd e.M.arguments ])
+      contract.M.entries
+  in
+  assert_true
+    (List.length key_ids = 2 && List.hd key_ids <> List.nth key_ids 1)
+    "repeated cross-entry aliases were not independently scoped";
+  let first = M.native_name (checked text) (List.hd key_ids) in
+  let second = M.native_name (checked text) (List.nth key_ids 1) in
+  assert_true
+    (first <> second)
+    "repeated cross-entry aliases lowered to one native name";
+  let _ = prepared text in
+  ()
+
+let readonly_source =
+  ":- module(ledger_view, [fetch/1]).\n\
+   :- use_module(midnight_zkir_v1).\n\
+   :- target(midnight_zkir_v1).\n\
+   :- new_ledger(store, map(bytes32, uint64), empty_map).\n\
+   :- predicate(fetch/1).\n\
+   :- argument(fetch/1, 1, bytes32, in).\n\
+   :- determinism(fetch/1, det).\n\
+   :- public_input(fetch/1, 1, k, bytes32).\n\
+   :- read_after_success(fetch/1, store, key(argument(1)), once).\n\
+   :- entry(fetch/1, uint64).\n\
+   fetch(K).\n"
+
+let test_readonly_single_entry () =
+  let contract = M.contract (checked readonly_source) in
+  (match contract.M.entries with
+  | [ entry ] ->
+      assert_true
+        (entry.M.name = "fetch")
+        "single read-only entry was not retained";
+      (match entry.M.effects with
+      | [ M.Return_uint64 _ ] -> ()
+      | _ -> fail "single read-only entry gained an effect");
+      let _ = prepared readonly_source in
+      ()
+  | _ -> fail "single read-only entry set was not admitted")
+
+let two_read_source =
+  ":- module(viewer, [fetch/1, lookup/1]).\n\
+   :- use_module(midnight_zkir_v1).\n\
+   :- target(midnight_zkir_v1).\n\
+   :- new_ledger(store, map(bytes32, uint64), empty_map).\n\
+   :- predicate(fetch/1).\n\
+   :- argument(fetch/1, 1, bytes32, in).\n\
+   :- determinism(fetch/1, det).\n\
+   :- public_input(fetch/1, 1, k, bytes32).\n\
+   :- read_after_success(fetch/1, store, key(argument(1)), once).\n\
+   :- entry(fetch/1, uint64).\n\
+   :- predicate(lookup/1).\n\
+   :- argument(lookup/1, 1, bytes32, in).\n\
+   :- determinism(lookup/1, det).\n\
+   :- public_input(lookup/1, 1, k, bytes32).\n\
+   :- read_after_success(lookup/1, store, key(argument(1)), once).\n\
+   :- entry(lookup/1, uint64).\n\
+   fetch(K).\n\
+   lookup(J).\n"
+
+let test_repeated_read_shapes () =
+  let contract = M.contract (checked two_read_source) in
+  assert_true
+    (List.length contract.M.entries = 2)
+    "repeated read shapes were not admitted";
+  List.iter
+    (fun (e : M.entry) ->
+      match e.M.effects with
+      | [ M.Return_uint64 _ ] -> ()
+      | _ -> fail ("entry " ^ e.M.name ^ " is not read-only"))
+    contract.M.entries;
+  let _ = prepared two_read_source in
+  ()
+
+let test_duplicate_effects_collapse () =
+  let write =
+    ":- write_after_success(insert_and_read/2, balances, \
+     insert(argument(1), argument(2)), once, disclosed).\n"
+  in
+  let text = source () ^ write in
+  let contract = M.contract (checked text) in
+  let insert =
+    List.find (fun (e : M.entry) -> e.M.name = "insert_and_read")
+      contract.M.entries
+  in
+  assert_true
+    (List.length insert.M.effects = 2)
+    "duplicate identical inserts multiplied effects";
+  let read_fact = "read_balance(Key).\n" in
+  let renamed = replace_once text read_fact "read_balance(Other).\n" in
+  let _ = checked renamed in
+  ()
+
+let test_rejections () =
+  let text = source () in
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+    (replace_once text ":- target(midnight_zkir_v1)."
+       ":- target(midnight_zkir_v2).")
+    "wrong target";
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+    (replace_once text ":- target(midnight_zkir_v1).\n" "")
+    "missing target";
+  assert_code "CARDALOG-MIDNIGHT-MAP-TYPE"
+    (replace_once text
+       ":- new_ledger(balances, map(bytes32, uint64), empty_map)."
+       ":- new_ledger(balances, boolean, false).")
+    "boolean ledger cell";
+  assert_code "CARDALOG-MIDNIGHT-MAP-TYPE"
+    (replace_once text "map(bytes32, uint64)" "map(bytes32, bytes32)")
+    "wrong map value width";
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+    (replace_once text "empty_map" "sealed")
+    "non-empty map initial";
+  assert_code "CARDALOG-MIDNIGHT-MAP-TYPE"
+    (replace_once text "argument(read_balance/1, 1, bytes32, in)"
+       "argument(read_balance/1, 1, bytes16, in)")
+    "narrow key width";
+  assert_code "CARDALOG-MIDNIGHT-MAP-TYPE"
+    (replace_once text "argument(insert_and_read/2, 2, uint64, in)"
+       "argument(insert_and_read/2, 2, uint32, in)")
+    "narrow value width";
+  assert_code "CARDALOG-MIDNIGHT-MAP-ARITY"
+    (replace_once text "argument(2)), once, disclosed)." "argument(2)), once).")
+    "missing disclosure";
+  assert_code "CARDALOG-MIDNIGHT-MAP-KEY"
+    (replace_once text
+       ":- read_after_success(insert_and_read/2, balances, \
+        key(argument(1)), once)."
+       ":- read_after_success(insert_and_read/2, balances, \
+        key(argument(2)), once).")
+    "read key differs from insert key";
+  assert_code "CARDALOG-MIDNIGHT-MAP-KEY"
+    (replace_once text "insert(argument(1), argument(2))"
+       "insert(argument(2), argument(1))")
+    "swapped insert positions";
+  assert_code "CARDALOG-MIDNIGHT-MAP-REFERENCE"
+    (replace_once text "insert(argument(1), argument(2))"
+       "insert(argument(1), 5)")
+    "constant insert value";
+  assert_code "CARDALOG-MIDNIGHT-MAP-REFERENCE"
+    (replace_once text "insert(argument(1), argument(2))"
+       "insert(argument(1), witness('GET'))")
+    "witness insert value";
+  assert_code "CARDALOG-MIDNIGHT-MAP-REFERENCE"
+    (replace_all text "key(argument(1))" "key(head(argument(1)))")
+    "computed read key";
+  assert_code "CARDALOG-MIDNIGHT-MAP-FACT"
+    (replace_once text "read_balance(Key)." "read_balance(0).")
+    "constant fact";
+  assert_code "CARDALOG-MIDNIGHT-MAP-FACT"
+    (replace_once text "insert_and_read(Key, Value)."
+       "insert_and_read(Key, Key).")
+    "repeated fact variable";
+  assert_code "CARDALOG-MIDNIGHT-MAP-RULE-BODY"
+    (replace_once text "read_balance(Key)." "read_balance(Key) :- true.")
+    "fact with body";
+  assert_code "CARDALOG-MIDNIGHT-MAP-FACT"
+    (replace_once text "read_balance(Key).\ninsert_and_read(Key, Value).\n" "")
+    "empty clause set";
+  assert_code "CARDALOG-MIDNIGHT-MAP-CLAUSE"
+    (text ^ "helper(Q).\n")
+    "fact on unexported predicate";
+  assert_code "CARDALOG-MIDNIGHT-MAP-QUERY"
+    (text ^ "?- read_balance(K).\n")
+    "extra query";
+  assert_code "CARDALOG-MIDNIGHT-MAP-ORDER"
+    (replace_once text
+       ":- write_after_success(insert_and_read/2, balances, \
+        insert(argument(1), argument(2)), once, disclosed).\n\
+        :- read_after_success(insert_and_read/2, balances, key(argument(1)), \
+        once)."
+       ":- read_after_success(insert_and_read/2, balances, key(argument(1)), \
+        once).\n\
+        :- write_after_success(insert_and_read/2, balances, \
+        insert(argument(1), argument(2)), once, disclosed).")
+    "reversed insert/read order";
+  assert_code "CARDALOG-MIDNIGHT-MAP-ALIAS"
+    (replace_once text
+       ":- public_input(insert_and_read/2, 2, amount, uint64)."
+       ":- public_input(insert_and_read/2, 2, key, uint64).")
+    "duplicate scoped alias";
+  assert_code "CARDALOG-MIDNIGHT-MAP-ALIAS"
+    (replace_once text
+       ":- public_input(read_balance/1, 1, key, bytes32)."
+       ":- public_input(read_balance/1, 1, balances, bytes32).")
+    "alias shadowing the ledger cell";
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+    (replace_once text ":- determinism(read_balance/1, det)."
+       ":- determinism(read_balance/1, semidet).")
+    "semidet read determinism";
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+    (text ^ ":- ledger_argument(read_balance/1, 1, balances).\n")
+    "ledger_argument on a map entry";
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+    (text ^ ":- host_callback('GET-LOCAL-WITNESS', 0, bytes32).\n")
+    "privacy callback on a map contract";
+  assert_code "CARDALOG-MIDNIGHT-MAP-ENTRY"
+    (text ^ ":- predicate(missing/1).\n")
+    "directive on an unexported entry";
+  assert_code "CARDALOG-MIDNIGHT-MAP-DUPLICATE"
+    (replace_once text "[read_balance/1, insert_and_read/2]"
+       "[read_balance/1, read_balance/1]")
+    "duplicate export";
+  assert_code "CARDALOG-MIDNIGHT-MAP-EXPORT"
+    (replace_once text "[read_balance/1, insert_and_read/2]" "[]")
+    "empty export set";
+  assert_code "CARDALOG-MIDNIGHT-MAP-ARITY"
+    (replace_once text "[read_balance/1, insert_and_read/2]"
+       "[read_balance/1, insert_and_read/3]")
+    "ternary export";
+  assert_code "CARDALOG-MIDNIGHT-MAP-KEY"
+    (text
+     ^ ":- read_after_success(read_balance/1, balances, key(argument(2)), \
+        once).\n")
+    "contradictory second read";
+  assert_code "CARDALOG-MIDNIGHT-MAP-VALUE"
+    (text
+     ^ ":- write_after_success(insert_and_read/2, balances, \
+        insert(argument(1), argument(1)), once, disclosed).\n")
+    "contradictory second insert";
+  assert_code "CARDALOG-MIDNIGHT-MAP-WRITE"
+    (text
+     ^ ":- write_after_success(read_balance/1, balances, \
+        insert(argument(1), argument(2)), once, disclosed).\n")
+    "insert on a read-only entry";
+  assert_code "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+    (replace_once text ":- entry(read_balance/1, uint64)."
+       ":- entry(read_balance/1, unit).")
+    "unit entry result"
+
+let test_original_spans () =
+  let span =
+    first_span
+      (replace_once (source ()) ":- target(midnight_zkir_v1)."
+         ":- target(midnight_zkir_v2).")
+  in
+  assert_true
+    (span.C.filename = filename)
+    "rejection span lost its source file";
+  assert_true
+    (span.C.line_start >= 1 && span.C.line_end >= span.C.line_start)
+    "rejection span is not an ordered source range"
+
+let cli_sources () : F.map_source =
+  {
+    F.claims_source = K.claims_source;
+    check_source = K.check_source;
+  }
+
+let test_cli_check_routes_map () =
+  let privacy : F.privacy_source =
+    {
+      F.claims_source = P.claims_source;
+      check_source = P.check_source;
+    }
+  in
+  let run args =
+    F.run ~map_source:(cli_sources ()) ~privacy_source:privacy
+      ~check_source:B.check_source args
+  in
+  assert_true
+    (run [ "check"; map_fixture ] = 0)
+    "public CLI check did not admit the map fixture through the map route";
+  assert_true
+    (run [ "check"; boolean_fixture ] = 0)
+    "public CLI check did not preserve the Boolean route";
+  let bad =
+    replace_once (source ()) ":- target(midnight_zkir_v1)."
+      ":- target(midnight_zkir_v2)."
+  in
+  let path = Filename.temp_file "cardalog_map_bad" ".clog" in
+  let channel = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr channel)
+    (fun () -> output_string channel bad);
+  let status = run [ "check"; path ] in
+  (try Sys.remove path with Sys_error _ -> ());
+  assert_true
+    (status = 2)
+    "a claimed-but-bad map source did not fail closed instead of falling back"
+
+let () =
+  Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  test_claims ();
+  test_no_fallback ();
+  test_admission ();
+  test_prepare_map ();
+  test_renamed_contract ();
+  test_readonly_single_entry ();
+  test_repeated_read_shapes ();
+  test_duplicate_effects_collapse ();
+  test_rejections ();
+  test_original_spans ();
+  test_cli_check_routes_map ();
+  print_endline
+    "CardaLog Midnight map source: claims, admission, scoped names, \
+     prepare_map eligibility, renamed/readonly/repeated shapes, dedup, \
+     rejections, spans and CLI routing passed"
