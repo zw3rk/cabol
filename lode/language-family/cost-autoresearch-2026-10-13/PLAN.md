@@ -245,7 +245,8 @@ Consequences for the sections above:
 
 The user ruled in session (asked by the controller in two batches of four
 questions: rulings 5 to 8 after the first equalization round was measured,
-rulings 9 to 12 after the first identical-matrix review):
+rulings 9 to 12 after the first identical-matrix review, rulings 13 and 14
+after the evaluator defect was found):
 
 5. **Strictness: identical matrices.** "Equal" means more than the 13 named
    shapes: on the guard's contexts of the locked vesting fixture (118 rows:
@@ -309,6 +310,28 @@ rulings 9 to 12 after the first identical-matrix review):
    DEBT-RC-GLM-LANE-TESTS).
 12. **Register numbers: renumber the five colliding ones by script**
    (`lode/DEBT.md`, DEBT-RC-REGISTER-COLLISIONS).
+13. **Evaluator: fix pluc first; round 2 does not land before.** The
+   evaluator `pluc` 0.2.0 as pinned in `flake.lock` (zw3rk/pluc-private at
+   `aff38dcc`, 2025-10-30) decides the kind of a Data value in `chooseData`
+   from its first CBOR bytes with a wrong rule: constructor tag 2 selects
+   the list branch and tags 7 to 126 the integer branch; `unConstrData`
+   faults on tags 7 to 126. Found by the reviewer of the CardaLog round and
+   confirmed by the controller with a three-line program. The kind checks
+   of round 2 are right by the Plutus specification, but under this
+   evaluator a well-formed REWARDING context (script info tag 2) is
+   rejected: `test/contracts/blaster_stake_credential_current_stake_accepts_theorem_test.cabol`
+   accepts with the base compiler and rejects with the round-2 compiler;
+   PasCard's rewarding cast rejects on the base already. Ruling: round 1
+   (it kind-tests only tag-0 records) and the optimization flag land now;
+   round 2 goes on through review and lands only when pluc is fixed, the pin
+   is moved and every matrix is rerun with a rewarding accept test per
+   language. Found while applying it: pluc-private already has the fix
+   (`54557eb8`, 2026-08-19); the work is a pin move over about 1,000
+   commits and its fallout on cost numbers and pins.
+14. **Signer limit: remove it everywhere.** Extends ruling 10 to the older
+   routes of AdaBasic, PasCard, Karda and CardaLog (the family contracts
+   FC03, FC05 and FC06 use them). One lane per language after the strictness
+   batch; the code and the pins of the family contracts change.
 
 Consequences:
 - "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
