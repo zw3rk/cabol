@@ -1423,6 +1423,45 @@ The target writes public validation results to
 `build/midnight-family-native/results.json` and leaves private proof evidence in
 the configured runtime state directory.
 
+### Concurrent Midnight implementation workflow
+
+The current lane ownership, dependencies and qualification limits are in
+[MIDNIGHT_NEXT](lode/MIDNIGHT_NEXT.md). Seed the reviewed thirteen-lane workflow
+from the intended integration candidate, then create and run its isolated
+branches/worktrees:
+
+```bash
+python3 scripts/midnight/workflow_lanes.py --base HEAD --stamp 20261014
+python3 scripts/midnight/workflow.py prepare --control-dir build/midnight-workflow-20261014
+python3 scripts/midnight/workflow.py run --control-dir build/midnight-workflow-20261014 --workers 13
+python3 scripts/midnight/workflow.py status --control-dir build/midnight-workflow-20261014
+```
+
+Choose a fresh stamp/control directory for a new workflow. Seeding refuses to
+overwrite an existing configuration. `--model` selects the actual configured
+Muse provider model; the current author preflight used
+`muse-spark-1.3-contributor`. Luna and Astra native-agent roles are recorded
+separately. The driver retains bounded per-run JSONL/stderr/status under ignored
+`build/`, reports failure/incomplete terminal events, and never merges or removes
+worktrees. Select a subset with repeated `--lane <id>` arguments. Root reviews
+and integrates commits serially; private proof captures are never committed.
+
+All heavyweight commands from every task checkout use the same absolute
+controller directory and lock:
+
+```bash
+python3 /absolute/integration/scripts/midnight/workflow.py heavy \
+  --control-dir /absolute/integration/build/midnight-workflow-20261014 \
+  --seconds 1200 --wait-seconds 1200 -- \
+  nix develop -c make test-midnight-map-transcripts
+```
+
+Keep Dune/Cargo at one build job and OUnit sequential. The helper bounds both
+lock waiting and execution; it forwards live output and stops only its own
+child process group on timeout. Ordinary public map admission remains refused
+until the map qualification/promotion milestone; an audit artifact is not an
+installable product bundle.
+
 ### Midnight product commands
 
 These commands use a source with `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`.

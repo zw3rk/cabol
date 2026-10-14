@@ -1,6 +1,6 @@
 # Midnight native backend and language family plan
 
-**Updated:** 2026-10-13. CABOL’s native direct-ZKIR backend is the default.
+**Updated:** 2026-10-14. CABOL’s native direct-ZKIR backend is the default.
 The route is CABOL source → Midnight contract IR → execution IR plus native
 ZKIR → official serialization and key generation → CABOL executor → Midnight
 proving and transaction SDKs. Execution IR and native ZKIR are generated from
@@ -14,12 +14,11 @@ should exercise a Boolean ledger transition; privacy and maps follow as
 separate increments. The existing Cardano CPS-to-UPLC route remains the
 Cardano route.
 
-The implementation order is native map completion, a narrow shared Midnight
-interface, AdaBasic, PasCard, Karda, then CardaLog. Language design can proceed
-alongside native map work. A scalar family contract does not depend on map
-qualification; it depends on the shared interface and an established scalar
-native execution path. This is the forward implementation plan. New syntax,
-proof results and network deployments are milestones below.
+The checked interface and Boolean adapters for all five languages are complete.
+Current work is N2/N3 map qualification alongside the F4 shared privacy reference.
+After one authentic shared privacy contract and agreement on the new surfaces,
+the four frontend adapters can proceed concurrently. Family maps also require
+N4 promotion. New proof and network outcomes remain separate milestones.
 
 ## Established deployments and qualification
 
@@ -242,6 +241,68 @@ with native build artifacts, the pinned proof-server checkout/graph for N2, and
 the frozen-boundary adapter toolchain checkout. The owned proof server is stopped.
 `master` remains at `28c6b5421d066f9419ed4e34abd4227421991e1c`; unrelated worktrees
 and shared-checkout edits were preserved. Nothing was pushed or deployed.
+
+## Active Muse execution workflow (2026-10-14)
+
+The user authorized creating and driving this workflow on 2026-10-14.
+`scripts/midnight/workflow_lanes.py` prepares thirteen concrete lane briefs;
+`scripts/midnight/workflow.py` creates isolated named branches/worktrees,
+runs bounded Muse sessions, retains per-run logs/status, and serializes heavy
+commands. Run configuration and private captures remain under ignored `build/`.
+The canonical integration branch remains `midnight/native-zkir-next`.
+
+Muse's configured `muse-spark-1.3-contributor` passed a real model preflight.
+Its API refused the `gpt-6-luna` model name; actual native gpt-6-luna authors
+the driver/mechanical work and native gpt-6-astra supplies independent reviews.
+These identities are distinct, not substituted reviewer labels.
+
+| Lane | Exclusive outcome |
+| --- | --- |
+| m1-audit | Strict new Rust map request/enrollment/check/prove/verify; frozen v1 unchanged |
+| m2-transcript | OCaml replay/public preimage metadata and full layout binding |
+| m3-oracle | Independent pinned upstream VM execution/replay and negative controls |
+| m4-native | Native map execution/ZKIR emission and state sequencing |
+| m5-sdk | Workspace-private map validator/runtime qualification and actual SDK request capture |
+| m6-admission | Fail-closed admission/promotion design and bypass controls; public enablement waits for N3 |
+| p1-privacy | Separate checked privacy input, existing-syntax CABOL adapter and authentic reference |
+| f-adabasic, f-pascard, f-karda, f-cardalog | Four complete privacy proposals, then adapters after reference and syntax agreement |
+| t1-profile | Exact 8.0.3 service identity/qualification, separate from 8.1.0 compatibility |
+| x1-negatives | Independent malformed request/artifact/state/cell/path/order tests |
+
+Branches use `midnight/workflow-<lane>-20261014`; writers have distinct
+`cabol-midnight-<lane>-20261014` worktrees. Root owns shared Dune/Make,
+dependency locks, schemas/digests and serial integration. Authors keep ownership
+through fixes. Luna documentation/fixture work and one or two Astra reviews
+activate as concrete results become available. Sixteen roles is a staffing
+ceiling, not a measured provider or host capacity. Completed short briefs do
+not stay running as idle workers.
+
+Astra's initial interface review selected two bounded internal contracts:
+
+- Preserve Rust `prove-and-verify` v1. Enroll a separate exact C1 native map
+  boundary (`Bytes<32>` key, `Uint<64>` value) in a code-owned registry with
+  actual source/layout/artifact identities. Requests cannot self-enroll.
+  Capture the SDK's exact private `/check` request and decode the pinned
+  upstream tagged `(ProofPreimageVersioned, Option<WrappedIr>)`, admitting
+  enrolled V2 only. Bind public operations/results to replay and independent
+  upstream VM execution. Do not reconstruct commitment-specific randomness.
+- Add a separate checked privacy input alongside Boolean input. Preserve the
+  Boolean one-cell/one-write laws; model the bulletin board's three public
+  cells, witness callback, bytes, hash, explicit disclosure and ordered writes.
+  Hashing does not remove witness taint. Rejecting private guards remain
+  distinct from private control enclosing public effects. No new post-write
+  reads are needed for this reference.
+
+N3 uses an explicitly named workspace-private audit artifact/entry point;
+ordinary product map refusal remains until N4. Proof-server logs stay at INFO
+because the pinned upstream DEBUG path prints private request bytes.
+
+Each Muse run has a wall-clock and model-step bound. All Cargo, Dune, key/proof
+generation and substantial proof matrices use the single shared `heavy` lock,
+one build job and bounded commands. Independent edits, reads and review continue.
+Run focused checks while authoring; run broad relevant gates once on the
+integrated promotion candidate. Actual results and blockers are recorded here
+as they land. Public syntax proposals remain pending until user agreement.
 
 ## Native map completion
 
@@ -497,8 +558,8 @@ target and entry spellings already present in shipped CABOL fixtures; establish
 this exact state transition through the public CABOL route before claiming it
 qualified.
 
-The other four examples are explicitly **future syntax proposals**. They are
-not implemented today; the user approved them on 2026-10-13 for frontend changes.
+The other four examples were public syntax proposals approved on 2026-10-13.
+Their Boolean subset is now implemented and qualified as recorded above.
 Their outer structures follow each language's locked contract idiom: AdaBasic's
 `CONTRACT`/`TARGET`/`VALIDATOR`; PasCard's `program`/`params`/`begin`/`end.`;
 Karda's q-style named bindings, lambda, module call and explicit export; and
