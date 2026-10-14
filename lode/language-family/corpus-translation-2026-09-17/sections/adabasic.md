@@ -1649,3 +1649,36 @@ signatory that is an integer (also after the beneficiary matched); a
 `Box` datum with a 27-byte `owner` (`PaymentKeyHash`) that the program never
 reads. A key hash of 27 bytes was accepted before this entry when nothing
 compared it; it is rejected now.
+
+---
+
+residual-closure strictness work, closure lane (ruling 16 of 2026-10-14), lane family/pascard-strict-closure, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/pascard-closure/REVIEW.md`: REVISE, shared decoders and full Bool shape; `REVIEW-R2.md`: REVISE, two narrow items, checked by the controller), merged; applied from the lane's proposal. Application-time correction: the proposal's sentence that `with_bound_parts` still accepts fielded closures described the lane's older base; ABA-41 had already made it strict, and the controller's probe on the merged head confirms it.
+
+**ABA-42 — The shared lower walks require a Bool closure (shared routes; extends ABA-41).** Endpoint law unchanged: on a lower
+bound tag 0 is open (`t + 1`) and tag 1 is closed (`t`); a malformed kind,
+a non-empty field list or any other tag is the script's error term
+(PAS-31 states the common rule).
+
+The shared routes became strict. `REQUIRE TX_LOWER_BOUND >= n`
+(`surface.ml`, `compile_cardano_policy_with`; the public legacy library
+route) and the datum-record leg compiler (`residual_sc_legs.ml`) reach
+`validity_lower_core`. The enrolled `Validity` leg
+(`basic_core_residual.ml`), the in-context walks
+(`basic_context_residual.ml`, `basic_fc01_residual.ml`,
+`basic_fc05_residual.ml`), the FC06 walk (`basic_fc06_residual.ml`), the
+record walks (`residual_sc_record.ml`), and the narrowing walks
+(`residual_sc_narrowing.ml`) reach `validity_starts_core` through
+`validity_starts_at_or_after`, `validity_starts_at_or_after_bound`, and
+`validity_starts_at_or_after_in_context`. The public legacy library route
+`REQUIRE TX_LOWER_BOUND >= 1000` now rejects tag 3, `Constr 0 [I 5]`,
+`Constr 1 [I 5]`, and an integer closure with the error term. Closed 1000
+and open 999 still accept. `basic_ctx_decode.with_bound_parts` (general `ANY CONTEXT` and named CONTEXT validators,
+`Ctx.ValidityStart` and `Ctx.ValidityEnd`) is already strict since ABA-41:
+on the merged head tags 3 and 7, `Constr 0 [I 5]`, `Constr 1 [I 5]` and an
+integer closure reject by the error term, and closed 1000 and open 999
+accept (controller probe, fixed evaluator). Not yet strict: the closure
+body of `basic_validity_end_residual.validity_end_leg` (the enrolled
+spending and datum `Ctx.ValidityEnd <= Close` lane) still accepts
+`Constr 0 [I 5]` and `Constr 1 [I 5]`; an integer closure there ends in an
+evaluator fault; tags 3 and 7 reject by the error term. Ruling 16 is not
+complete for AdaBasic until that lane is strict; a follow-up lane does it.

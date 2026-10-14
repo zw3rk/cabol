@@ -1513,3 +1513,79 @@ located in the sidecar file:
 `[BE-PARAM-TYPE] parameter 'fee' is declared PaymentKeyHash (28 bytes), but the sidecar value is a byte string of 3 bytes`
 and
 `[BE-PARAM-TYPE] parameter 'deadline' is declared Integer, but the sidecar value is a byte string`.
+
+---
+
+residual-closure strictness work, closure lane (ruling 16 of 2026-10-14), lane family/pascard-strict-closure, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/pascard-closure/REVIEW.md`: REVISE, shared decoders and full Bool shape; `REVIEW-R2.md`: REVISE, two narrow items, checked by the controller), merged; PAS-31 as proposed. Worked examples run with the fixed evaluator (pluc-private `d35af1cc`).
+
+**PAS-31 — A validity-bound closure is a Bool.**
+
+A closure flag is a Bool: Data of constructor kind, tag 0 (open, false)
+or tag 1 (closed, true), and zero fields. A malformed kind, a non-empty
+field list, or any other tag is the script's error term. On a lower
+bound, open `t` has effective endpoint `t + 1` and closed `t` has
+effective endpoint `t`. On the canonical upper-bound lane, open `t` has
+effective endpoint `t - 1` and closed `t` has effective endpoint `t`.
+The locked vesting fixture is
+`require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));`.
+The canonical upper fence below is
+`require Context.Validity.EndsAtOrBefore(4999);`.
+
+**DO** — deadline 1000, signer present. Both programs accept:
+
+- Finite 1000, `Constr 1 []` (closed). Effective endpoint 1000.
+- Finite 999, `Constr 0 []` (open). Effective endpoint 999 + 1 = 1000.
+
+**DON'T** — the same programs reject with the error term:
+
+- Finite 999, `Constr 1 []` (closed). Effective endpoint 999, too early.
+- Finite 1000 with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, or
+  `Constr 200 []`. These tags are not a Bool. Reading them as open is
+  rejected.
+
+**DO** — canonical upper bound, `EndsAtOrBefore(4999)`:
+
+- Finite 5000, `Constr 0 []` (open). Effective endpoint 4999. Accept.
+- Finite 4999, `Constr 1 []` (closed). Effective endpoint 4999. Accept.
+
+**DON'T** — the same upper fence rejects with the error term:
+
+- Finite 5000, `Constr 1 []` (closed). Effective endpoint 5000, too late.
+- Finite 5001, `Constr 0 []` (open). Effective endpoint 5000, too late.
+- Finite 5000 with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, or
+  `Constr 200 []`. These tags are not a Bool. Reading them as open is
+  rejected.
+
+PasCard decodes a closure in these places. Each one requires a Bool: Data of constructor kind, tag 0 (open) or 1 (closed),
+with zero fields. Anything else is the script error term.
+
+- Locked lower bound: `src/pascard/ep_decode.ml`, `with_closure`.
+  Kind, zero fields, and tag (already checked before PAS-31).
+- Canonical upper-bound lane (`EndsBefore` / `EndsAtOrBefore`):
+  `src/pascard/validity_upper.ml`, `decode_upper_value`. Kind test, then
+  one `unConstrData` pair, then zero fields, then the existing
+  `tag < 2` and `tag = 1` tests. Open stays `t - 1`. Closed stays `t`.
+- Output-datum reader: `src/pascard/output_datum.ml`, `closure_join`.
+  Same shape, then the existing tag equalities (1 closed, then 0 open).
+  Open stays `t + 1`. Closed stays `t`.
+- Shared fragment lower walk, `src/backend/residual_sc_fragment.ml`,
+  `validity_starts_core`. PasCard reaches it from `canonical_v2.ml`
+  (`StartsAtOrAfter`, `StartsAfter`, and the datum-deadline forms),
+  `v2_teaching_core.ml` (the teaching `Validity` leg and
+  `validity_lower_at_least_datum_deadline`), `script_record.ml` (a
+  datum or redeemer deadline), plus `datum_bound.ml`,
+  `datum_bound_core.ml`, and `family_fc_residual.ml`.
+- Shared predicate lower walk, `src/backend/residual_sc_pred.ml`,
+  `validity_lower_core`. PasCard reaches it from the legacy
+  `require-tx-lower-bound` plan in `product_compile.ml`
+  (`compile_residual_sc_legs_with`) and from the public aliases
+  `eval_validity_lower_ok` and `eval_tx_lower_bound` in
+  `src/pascard/residual_sc.ml`.
+
+Both shared walks keep their endpoint law: tag 0 is open (`t + 1`) and
+tag 1 is closed (`t`). A malformed kind, a non-empty field list, or any
+other tag is the error term. The `tag < 2` test is the check for a
+closure taken from a CBOR-decoded ledger context, where the alternative
+is unsigned. It is not a claim about every Data value.
+
+The shared walks are also used by AdaBasic, CardaLog and Karda; their registers record that result (ABA-42, CLG-36, KRD-37).

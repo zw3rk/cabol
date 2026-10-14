@@ -1741,3 +1741,26 @@ Surfaces and paths that do not have this law:
 DO: give the fixture a context whose key hashes are 28 bytes, whose validity lower bound is finite and closed or opened, and whose signatories are a list of those hashes. The locked vesting fixture on the accepting context prints `(program 1.1.0 (con unit ()))`. The same program accepts an empty transaction id with index -1, a closed finite bound at the deadline, an opened finite bound one millisecond before the deadline, and three signatories with the beneficiary last. `go(script_context(_Tx, _R, spending_script(_Ref, _D))).` accepts empty bytes with index -1, and 32-byte bytes with index 0. A vesting program that imports `:- scalar(tx_info, integer).`, `:- scalar(tx_out_ref, integer).`, or `:- scalar(validity_range, integer).`, before or after the library, accepts the same well-formed context. A named unused context, transaction, or reference under those scalars accepts it too. `fixed_datum("short", _)` with `fixed_blob` declared `bytes(5)` accepts a 5-byte field.
 
 DON'T: pass a malformed value and expect a fault. These contexts all stop with `Evaluation error: Encountered error term`: a 27-byte beneficiary, a signatory list that is an integer, an extra integer after a valid signatory, a transaction that is an integer on the fixture (the fixture matches the transaction), a validity closure with a field, a negative-infinity lower bound, a positive-infinity lower bound, and a finite lower bound whose closure tag is 3. Closure tag -1 is a historical pinned EP input (`/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin/pluc`, SHA256 `3e9abb12f8c881f26a7b81e861958710078a6a01118fc8c18dbbc7b7a04d968f`): EP stops with that error term. Fixed evaluator E (SHA256 `83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8`) refuses the same argument while parsing (`Parse error: Constr tag must be non-negative`) and does not produce a script verdict. On the `go` program, constructor tag 1, a third field, and an integer in place of the spent reference are the same error term. `fixed_datum("x", _)` and `fixed_datum(_, "bad")` do not compile: each is a located `CLOG-E3103`. A 27-byte key hash was accepted before the width check; it is rejected now, as PasCard rejects it on this fixture.
+
+---
+
+residual-closure strictness work, closure lane (ruling 16 of 2026-10-14), lane family/pascard-strict-closure, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/pascard-closure/REVIEW.md`: REVISE, shared decoders and full Bool shape; `REVIEW-R2.md`: REVISE, two narrow items, checked by the controller), merged; applied from the lane's proposal.
+
+**CLG-36 — The shared lower walks require a Bool closure (extends CLG-35).** Endpoint law unchanged: on a lower
+bound tag 0 is open (`t + 1`) and tag 1 is closed (`t`); a malformed kind,
+a non-empty field list or any other tag is the script's error term
+(PAS-31 states the common rule).
+
+`tx_lower_bound(N)` (`surface.ml`,
+`compile_cardano_policy_with`) and `residual_sc_surface.ml`'s residual
+plan reach `validity_lower_core`. The fragment walks in
+`residual_sc_surface.ml`, `residual_sc_narrowing.ml`,
+`constr_redeemer_head.ml`, `family_ports.ml` (including an extra
+validity goal on the sha256-signer fragment), `fc01_live_cps.ml`,
+`fc05_claim_cps.ml`, `fc05_dispatch_family.ml`, and
+`fc06_dispatch_family.ml` reach `validity_starts_core` through
+`validity_starts_at_or_after`, `validity_starts_at_or_after_bound`,
+`validity_starts_after_bound`, and
+`validity_starts_at_or_after_in_context`. `tx_lower_bound(1000).`
+now rejects tag 3, `Constr 0 [I 5]`, `Constr 1 [I 5]`, and an integer
+closure with the error term. Closed 1000 and open 999 still accept.

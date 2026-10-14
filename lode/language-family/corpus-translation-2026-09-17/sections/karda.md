@@ -1593,3 +1593,32 @@ Surfaces that do not have these laws:
 - The fields and the closure of an infinite upper bound.
 
 No new call was added in `src/karda/lib/PlutusV3.karda`. Calls already written there still resolve in the library's own scope (KRD-35). A callback passed to the combinator still runs, and a call the program itself writes still uses the program's lambda of that name.
+
+---
+
+residual-closure strictness work, closure lane (ruling 16 of 2026-10-14), lane family/pascard-strict-closure, author grok-4.7, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/pascard-closure/REVIEW.md`: REVISE, shared decoders and full Bool shape; `REVIEW-R2.md`: REVISE, two narrow items, checked by the controller), merged; applied from the lane's proposal.
+
+**KRD-37 — The shared lower walks require a Bool closure (shared routes; extends KRD-36).** Endpoint law unchanged: on a lower
+bound tag 0 is open (`t + 1`) and tag 1 is closed (`t`); a malformed kind,
+a non-empty field list or any other tag is the script's error term
+(PAS-31 states the common rule).
+
+The shared routes became strict. `VALID-LOWER >= n`
+(`surface.ml`, `compile_validity_lower_ok`) and a deadline on
+`compile_residual_sc_legs_with` reach `validity_lower_core`. The FC02
+redeemer walk, the other surface fragment legs, `constr_dispatch.ml`
+(`Validity_ge` / `Validity_gt`), `fc01_live_core.ml`,
+`fc05_live_core.ml`, `narrowing_impl.ml`, and `script_argument_impl.ml`
+reach `validity_starts_core` through `validity_starts_at_or_after`,
+`validity_starts_at_or_after_bound`, `validity_starts_after_bound`,
+`validity_starts_at_or_after_in_context`, and
+`validity_lower_at_least_datum_deadline`. `VALID-LOWER >= 1000` now
+rejects tag 3, `Constr 0 [I 5]`, `Constr 1 [I 5]`, and an integer
+closure with the error term. Closed 1000 and open 999 still accept.
+This lane did not change `value_view.validity_endpoint`, because it is
+outside this lane's assigned files, and Karda's own locked lane did not
+touch its value view. On `purpose: spending` policies that use
+`` tx[`validity;`from] `` or `` tx[`validity;`to] ``, tags 3 and 7 and
+both fielded closures still accept. An integer closure there is
+reject/evaluator. Ruling 16 is not fully shipped for Karda. A follow-up
+lane makes that decoder strict.
