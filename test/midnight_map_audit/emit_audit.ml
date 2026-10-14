@@ -61,7 +61,7 @@ let parse_and_check ~filename source =
       located_error warning.w_loc warning.w_code warning.w_message
 
 let lower_and_render program =
-  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let ir : Cabol_midnight.Midnight_ir.t = Cabol_midnight.Midnight_ir.lower_program program in
   (match List.find_opt (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
       diag.severity = Cabol_midnight.Midnight_ir.Error) ir.diagnostics with
    | Some diag -> located_error diag.loc diag.code diag.message
@@ -94,7 +94,11 @@ let lower_and_render program =
 let artifact path content = `Assoc [
   "path", `String path; "bytes", `Int (String.length content); "sha256", `String (sha256 content)]
 
-let emit ~source_path ~out source_bytes (ir, abi, exec, js, circuits, serialized) =
+let emit ~source_path ~out source_bytes
+    ((ir, abi, exec, js, circuits, serialized) :
+      Cabol_midnight.Midnight_ir.t * string * string * string *
+      Cabol_midnight.Direct_executor_template.circuit list *
+      (string * string * string * string) list) =
   let parent = Filename.dirname out in
   if not (is_directory parent) then fail ("output parent must be an existing real directory: " ^ parent);
   if (try ignore (Unix.lstat out); true with Unix.Unix_error (Unix.ENOENT, _, _) -> false) then
