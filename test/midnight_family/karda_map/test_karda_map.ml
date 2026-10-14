@@ -1,0 +1,446 @@
+module S = Cabol_karda.Midnight_map_syntax
+module K = Cabol_karda.Midnight_map_check
+module M = Cabol_midnight.Map_input
+module C = Cabol_midnight.Checked_input
+
+let fail message = failwith message
+let assert_true condition message = if not condition then fail message
+
+let fixture_path = "test/midnight_family/fixtures/map_balance.karda"
+let boolean_path = "test/midnight_family/karda/boolean_transition.karda"
+let privacy_path = "test/midnight_family/fixtures/privacy_bulletin_board.karda"
+
+let read path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+    really_input_string channel (in_channel_length channel))
+
+let replace_once text before after =
+  let before_length = String.length before in
+  let text_length = String.length text in
+  let rec locate index =
+    if index + before_length > text_length then None
+    else if String.sub text index before_length = before then Some index
+    else locate (index + 1)
+  in
+  match locate 0 with
+  | None -> fail ("fixture fragment not found: " ^ before)
+  | Some index ->
+      String.sub text 0 index ^ after
+      ^ String.sub text (index + before_length)
+          (text_length - index - before_length)
+
+let checked_of filename text =
+  match K.check_source ~filename ~source:text with
+  | Ok checked -> checked
+  | Error errors ->
+      fail ("expected checked map input, got: "
+            ^ String.concat "; "
+                (List.map (fun (d : C.diagnostic) ->
+                   d.C.code ^ ": " ^ d.C.message) errors))
+
+let rejected filename text =
+  match K.check_source ~filename ~source:text with
+  | Ok _ -> false
+  | Error _ -> true
+
+let rejected_with code filename text =
+  match K.check_source ~filename ~source:text with
+  | Ok _ -> fail ("expected rejection with " ^ code ^ ", got checked")
+  | Error errors ->
+      assert_true
+        (List.exists (fun (d : C.diagnostic) -> d.C.code = code) errors)
+        ("expected diagnostic " ^ code ^ ", got: "
+         ^ String.concat "; "
+             (List.map (fun (d : C.diagnostic) ->
+                d.C.code ^ ": " ^ d.C.message) errors))
+
+(* The exact shared opt-in flag enforced by prepare_map before
+   tools/providers. Set in-test only; no new flag, no default on. *)
+let with_map_flag value action =
+  let flag = "CABOL_MIDNIGHT_MAP_READS" in
+  let previous = Sys.getenv_opt flag in
+  Unix.putenv flag value;
+  Fun.protect
+    ~finally:(fun () ->
+      match previous with
+      | Some v -> Unix.putenv flag v
+      | None -> Unix.putenv flag "")
+    action
+
+let diagnostic_lines code filename text =
+  match K.check_source ~filename ~source:text with
+  | Ok _ -> fail ("expected rejection with " ^ code ^ ", got checked")
+  | Error errors ->
+      List.filter_map (fun (d : C.diagnostic) ->
+        if d.C.code = code then Some d.C.span else None) errors
+
+let test_claims_source () =
+  let source = read fixture_path in
+  assert_true
+    (K.claims_source ~filename:"map_balance.karda" ~source)
+    "the map selector missed the approved Karda source";
+  let boolean_source = read boolean_path in
+  assert_true
+    (not (K.claims_source ~filename:"boolean_transition.karda"
+            ~source:boolean_source))
+    "the map selector claimed the Boolean transition source";
+  let privacy_source = read privacy_path in
+  assert_true
+    (not (K.claims_source ~filename:"privacy_bulletin_board.karda"
+            ~source:privacy_source))
+    "the map selector claimed the privacy source";
+  assert_true
+    (not (K.claims_source ~filename:"cardano.karda"
+            ~source:"imports:`PlutusV3;"))
+    "the map selector claimed a Cardano source";
+  (* The Boolean selector keys on the MidnightV1 import and the privacy
+     selector keys on publicBytesN binders, so both stay silent about
+     admission on map sources but may claim them lexically. That overlap
+     is harmless: the shared CLI tries the map selector first, and a
+     refused map source never falls back (see
+     test_cli_never_falls_back). *)
+  (* Lexical selection survives an invalid body: admission, not
+     selection, refuses it. *)
+  let bad_body = replace_once source "disclosedInsert" "insert" in
+  assert_true
+    (K.claims_source ~filename:"map_balance.karda" ~source:bad_body)
+    "the selector let an invalid claimed body fall through";
+  assert_true (rejected "map_balance.karda" bad_body)
+    "an undisclosed insert was admitted"
+
+let test_reference_contract () =
+  let source = read fixture_path in
+  let checked = checked_of fixture_path source in
+  let contract = M.contract checked in
+  assert_true (contract.M.frontend = "karda") "frontend identity changed";
+  assert_true (contract.M.target = M.Midnight_zkir_v1) "target changed";
+  assert_true (contract.M.name = "map_balance") "contract name changed";
+  assert_true (contract.M.span.M.filename = fixture_path)
+    "contract source filename was not preserved";
+  assert_true (contract.M.span.M.line_start = 1
+               && contract.M.span.M.line_end = 17)
+    "contract source span does not cover the reference fixture";
+  assert_true (List.length contract.M.declarations = 4)
+    ("declaration count changed: "
+     ^ string_of_int (List.length contract.M.declarations));
+  (match contract.M.declarations with
+   | [map; store_key; store_value; read_key] ->
+       assert_true (map.M.id = contract.M.map) "map id changed";
+       assert_true (map.M.name = "balances") "ledger cell name changed";
+       assert_true (map.M.value_type = M.Map_bytes32_uint64)
+         "ledger cell type changed";
+       assert_true (map.M.storage = M.Public_ledger) "ledger storage changed";
+       assert_true (map.M.initial_value = M.Empty_map)
+         "the map must start empty";
+       assert_true (map.M.source_metadata = None)
+         "generic frontend declarations carry no source metadata";
+       assert_true (store_key.M.value_type = M.Bytes32
+                    && store_value.M.value_type = M.Uint64
+                    && read_key.M.value_type = M.Bytes32)
+         "argument types changed";
+       (* Same spellings across entries keep distinct declaration IDs:
+          scope is per entry, never global. *)
+       assert_true (store_key.M.id <> read_key.M.id)
+         "cross-entry key spellings shared one declaration ID";
+       assert_true (store_key.M.name = "k" && read_key.M.name = "k")
+         "argument names were not preserved"
+   | _ -> fail "declaration shape changed");
+  assert_true (List.length contract.M.entries = 2) "entry count changed";
+  (match contract.M.entries with
+   | [store; read] ->
+       assert_true (store.M.name = "store" && read.M.name = "read")
+         "export order or entry names changed";
+       assert_true (store.M.result_type = M.Uint64
+                    && read.M.result_type = M.Uint64)
+         "map entries must return Uint64";
+       (match store.M.effects with
+        | [M.Insert_disclosed { map = insert_map; key = insert_key;
+                                value = insert_value; span = _ };
+           M.Return_uint64 { value = ret_value; span = _ }] ->
+            assert_true (insert_map = contract.M.map)
+              "insert targeted the wrong cell";
+            (match insert_key, insert_value with
+             | M.Reference (key_id, _), M.Reference (value_id, _) ->
+                 assert_true (store.M.arguments = [key_id; value_id])
+                   "store arguments are not the insert key and value";
+                 (match ret_value with
+                  | M.Map_read { map = read_map; key = read_key; span = _ } ->
+                      assert_true (read_map = contract.M.map)
+                        "readback targeted the wrong cell";
+                      (match read_key with
+                       | M.Reference (read_id, _) ->
+                           (* Same insert key and read key resolve by
+                              declaration ID, not by spelling. *)
+                           assert_true (read_id = key_id)
+                             "insert and readback keys resolved to different IDs"
+                       | _ -> fail "readback key is not a reference")
+                  | _ -> fail "store tail is not a map read")
+             | _ -> fail "insert key/value are not references")
+        | _ -> fail "store entry is not insert-then-same-key-read");
+       (match read.M.effects with
+        | [M.Return_uint64 { value = ret_value; span = _ }] ->
+            (match ret_value with
+             | M.Map_read { map = read_map; key = read_key; span = _ } ->
+                 assert_true (read_map = contract.M.map)
+                   "readonly read targeted the wrong cell";
+                 (match read_key, read.M.arguments with
+                  | M.Reference (key_id, _), [arg_id] ->
+                      assert_true (key_id = arg_id)
+                        "readonly read does not use its key argument"
+                  | _ -> fail "readonly read shape changed")
+             | _ -> fail "readonly tail is not a map read")
+        | _ -> fail "readonly entry holds more than one map read")
+   | _ -> fail "entry shape changed")
+
+let test_renamed_contract () =
+  let source = read fixture_path in
+  let renamed =
+    source
+    |> fun s -> replace_once s "balances" "vault"
+    |> fun s -> replace_once s "`balances" "`vault"
+    |> fun s -> replace_once s "`balances" "`vault"
+    |> fun s -> replace_once s "`balances" "`vault"
+    |> fun s -> replace_once s "`balances" "`vault"
+    |> fun s -> replace_once s "storeAndRead" "putAndGet"
+    |> fun s -> replace_once s "storeAndRead" "putAndGet"
+    |> fun s -> replace_once s "readBalance" "get"
+    |> fun s -> replace_once s "readBalance" "get"
+    |> fun s -> replace_once s "storeEntry" "putEntry"
+    |> fun s -> replace_once s "storeEntry" "putEntry"
+    |> fun s -> replace_once s "readEntry" "getEntry"
+    |> fun s -> replace_once s "readEntry" "getEntry"
+    |> fun s -> replace_once s "`store;putEntry" "`put;putEntry"
+    |> fun s -> replace_once s "`read;getEntry" "`get;getEntry"
+    |> fun s -> replace_once s "mapEntry[`store;" "mapEntry[`put;"
+    |> fun s -> replace_once s "mapEntry[`read;" "mapEntry[`get;" in
+  let checked = checked_of "vault.karda" renamed in
+  let contract = M.contract checked in
+  assert_true ((List.hd contract.M.declarations).M.name = "vault")
+    "renamed ledger cell was not retained";
+  assert_true (List.map (fun (e : M.entry) -> e.M.name) contract.M.entries
+               = ["put"; "get"])
+    "renamed entries were not retained"
+
+let test_readonly_single_entry () =
+  let source = read fixture_path in
+  let lines = String.split_on_char '\n' source in
+  let drop_once line lines =
+    let rec loop acc = function
+      | [] -> List.rev acc
+      | head :: tail ->
+          if head = line then List.rev_append acc tail
+          else loop (head :: acc) tail in
+    loop [] lines in
+  let without_store =
+    List.fold_right drop_once [
+        "storeAndRead:{[k;v]";
+        "  ins:MidnightV1.disclosedInsert[`balances;k;v];";
+        "  MidnightV1.insertThenRead[ins;`balances;k]";
+        "};";
+        "storeEntry:MidnightV1.mapEntry[`store;storeAndRead;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];";
+        "MidnightV1.export[`store;storeEntry];";
+      ] lines
+    |> String.concat "\n" in
+  let checked = checked_of "readonly.karda" without_store in
+  let contract = M.contract checked in
+  assert_true (List.length contract.M.entries = 1)
+    "readonly contract must hold exactly one entry";
+  assert_true ((List.hd contract.M.entries).M.name = "read")
+    "readonly entry name changed";
+  (match (M.contract checked).M.entries with
+   | [{ M.effects = [_]; _ }] -> ()
+   | _ -> fail "readonly entry is not a single map read");
+  with_map_flag "1" (fun () ->
+    match Cabol_midnight.Product_service.prepare_map checked with
+    | Ok _ -> ()
+    | Error _ -> fail "readonly map contract failed shared preparation")
+
+let test_repeated_shapes () =
+  let source = read fixture_path in
+  let repeated =
+    source
+    ^ "storeEntry2:MidnightV1.mapEntry[`store2;storeAndRead;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];\n"
+    ^ "readEntry2:MidnightV1.mapEntry[`read2;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`k]]];\n"
+    ^ "MidnightV1.export[`store2;storeEntry2];\n"
+    ^ "MidnightV1.export[`read2;readEntry2];\n" in
+  let checked = checked_of "repeated.karda" repeated in
+  let contract = M.contract checked in
+  assert_true (List.length contract.M.entries = 4)
+    "repeated shapes were not all admitted";
+  assert_true (List.map (fun (e : M.entry) -> e.M.name) contract.M.entries
+               = ["store"; "read"; "store2"; "read2"])
+    "repeated entry order changed";
+  let ids = List.concat_map (fun (d : M.declaration) -> [d.M.id])
+      contract.M.declarations in
+  assert_true (List.length (List.sort_uniq compare ids) = List.length ids)
+    "repeated entries shared declaration IDs"
+
+let member key = function
+  | `Assoc fields -> List.assoc_opt key fields
+  | _ -> None
+
+let list = function `List xs -> xs | _ -> []
+let str = function `String s -> s | _ -> ""
+
+let test_shared_preparation () =
+  let source = read fixture_path in
+  let checked = checked_of fixture_path source in
+  let prepared = with_map_flag "1" (fun () ->
+    match Cabol_midnight.Product_service.prepare_map checked with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("shared map preparation failed: "
+        ^ String.concat "; "
+            (List.map (fun d -> d.C.code ^ ":" ^ d.message) diagnostics))) in
+  (match Cabol_midnight.Product_service.map_capability prepared with
+   | Some cap ->
+       assert_true (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+         "C1 map capability did not survive the public product route"
+   | None -> fail "public product route omitted its admitted C1 map capability");
+  let exec = Cabol_midnight.Exec_ir_emit.to_yojson
+      (Cabol_midnight.Product_service.ir prepared) in
+  let descriptors = member "descriptors" exec |> Option.fold ~none:[] ~some:list in
+  let uint64 = List.find
+      (fun d -> member "compactType" d = Some (`String "Uint<64>")) descriptors in
+  (* The public Uint64 keeps the full unsigned64 range, not an OCaml
+     host integer. *)
+  assert_true (member "max" uint64 = Some (`String "18446744073709551615"))
+    "native public Uint<64> descriptor was narrowed";
+  let circuits = member "circuits" exec |> Option.fold ~none:[] ~some:list in
+  assert_true (List.length circuits = 2) "lowering lost a map circuit";
+  let steps circuit =
+    List.map (fun row -> member "step" row |> Option.fold ~none:"" ~some:str)
+      (member "body" circuit |> Option.fold ~none:[] ~some:list) in
+  (* Exec rows wrap queries in eval/return scaffolding; the admitted
+     query subsequence is one disclosed insert then a same-key read,
+     or a single readonly read. *)
+  let queries circuit =
+    List.filter (fun step ->
+      String.length step >= 6 && String.sub step 0 6 = "query-")
+      (steps circuit) in
+  let sorted = List.sort compare (List.map queries circuits) in
+  assert_true (sorted = [["query-map-insert"; "query-map-read"]; ["query-map-read"]])
+    "lowered circuits are not insert-then-read plus readonly read";
+  let without_flag = with_map_flag "" (fun () ->
+    match Cabol_midnight.Product_service.prepare_map checked with
+    | Ok _ -> false
+    | Error _ -> true) in
+  assert_true without_flag
+    "map preparation without the exact opt-in flag was admitted";
+  let abi = Yojson.Safe.from_string
+      (Cabol_midnight.Product_service.abi_text prepared) in
+  assert_true (member "format" abi <> None || abi <> `Null)
+    "shared ABI text is not JSON"
+
+let test_rejections () =
+  let source = read fixture_path in
+  let cases = [
+    ("no disclosure", "KARDA-MIDNIGHT-MAP-DISCLOSURE",
+     replace_once source "disclosedInsert" "insert");
+    ("wrong same-key", "KARDA-MIDNIGHT-MAP-KEY",
+     replace_once source "insertThenRead[ins;`balances;k]" "insertThenRead[ins;`balances;v]");
+    ("unused action", "KARDA-MIDNIGHT-MAP-ACTION",
+     replace_once source "insertThenRead[ins;`balances;k]" "insertThenRead[other;`balances;k]");
+    ("wrong cell", "KARDA-MIDNIGHT-MAP-CELL",
+     replace_once source "insertThenRead[ins;`balances;k]" "insertThenRead[ins;`other;k]");
+    ("small constant value", "KARDA-MIDNIGHT-MAP-CONSTANT",
+     replace_once source "disclosedInsert[`balances;k;v]" "disclosedInsert[`balances;k;5]");
+    ("full-u64-max constant value", "KARDA-MIDNIGHT-MAP-CONSTANT",
+     replace_once source "disclosedInsert[`balances;k;v]"
+       "disclosedInsert[`balances;k;18446744073709551615]");
+    ("computed read key", "KARDA-MIDNIGHT-MAP-COMPUTED",
+     replace_once source "mapRead[`balances;k]" "mapRead[`balances;MidnightV1.emptyMap[]]");
+    ("private tail", "KARDA-MIDNIGHT-MAP-PRIVATE",
+     replace_once source "mapRead[`balances;k]" "fetchWitness[`balances;k]");
+    ("extra action", "KARDA-MIDNIGHT-MAP-EXTRA",
+     replace_once source "  ins:MidnightV1.disclosedInsert[`balances;k;v];"
+       "  ins:MidnightV1.disclosedInsert[`balances;k;v];\n  ins2:MidnightV1.disclosedInsert[`balances;k;v];");
+    ("duplicate scoped alias", "KARDA-MIDNIGHT-MAP-DUPLICATE",
+     replace_once source "storeAndRead:{[k;v]" "storeAndRead:{[k;k]");
+    ("narrow key width", "KARDA-MIDNIGHT-MAP-WIDTH",
+     replace_once source "publicBytes32[`k]" "publicBytes16[`k]");
+    ("narrow value width", "KARDA-MIDNIGHT-MAP-WIDTH",
+     replace_once source "publicUint64[`v]" "publicUint32[`v]");
+    ("foreign boolean binder", "KARDA-MIDNIGHT-MAP-TYPE",
+     replace_once source "publicBytes32[`k]" "publicBoolean[`k]");
+    ("wrong read key type", "KARDA-MIDNIGHT-MAP-ARITY",
+     replace_once source "publicBytes32[`k]]" "publicUint64[`k]]");
+    ("binder lambda mismatch", "KARDA-MIDNIGHT-MAP-REFERENCE",
+     replace_once source "mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`k]]]"
+       "mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`other]]]");
+    ("unexported entry", "KARDA-MIDNIGHT-MAP-EXPORT",
+     replace_once source "MidnightV1.export[`read;readEntry];\n" "");
+    ("unknown export", "KARDA-MIDNIGHT-MAP-EXPORT",
+     replace_once source "export[`read;readEntry]" "export[`read;missing]");
+    ("second cell", "KARDA-MIDNIGHT-MAP-LEDGER",
+     source ^ "vault:MidnightV1.ledgerMap[`vault;MidnightV1.emptyMap[]];\n");
+    ("entry shadows cell", "KARDA-MIDNIGHT-MAP-DUPLICATE",
+     replace_once source "mapEntry[`store;" "mapEntry[`balances;");
+    ("non-empty initializer", "KARDA-MIDNIGHT-MAP-LEDGER",
+     replace_once source "MidnightV1.emptyMap[]" "MidnightV1.emptyMap[`balances]");
+  ] in
+  List.iter (fun (label, code, text) ->
+    rejected_with code "map_balance.karda" text;
+    assert_true (rejected "map_balance.karda" text) (label ^ " was accepted"))
+    cases;
+  (* A bad map source never falls back: the Boolean and privacy
+     selectors stay silent on it. *)
+  let bad = replace_once source "disclosedInsert" "insert" in
+  assert_true (K.claims_source ~filename:"map_balance.karda" ~source:bad)
+    "a bad map source lost its map claim";
+  rejected_with "KARDA-MIDNIGHT-MAP-DISCLOSURE" "map_balance.karda" bad
+
+let test_outside_subset_and_spans () =
+  let source = read fixture_path in
+  let other_import = replace_once source "imports:`MidnightV1;" "imports:`OtherV1;" in
+  assert_true
+    (not (K.claims_source ~filename:"map.karda" ~source:other_import))
+    "the map selector claimed a foreign import";
+  rejected_with "KARDA-MIDNIGHT-MAP-OUTSIDE-SUBSET" "map.karda" other_import;
+  (* Diagnostics keep original, actionable spans. *)
+  let constant = replace_once source "disclosedInsert[`balances;k;v]"
+      "disclosedInsert[`balances;k;5]" in
+  (match diagnostic_lines "KARDA-MIDNIGHT-MAP-CONSTANT" fixture_path constant with
+   | [span] ->
+       assert_true (span.C.filename = fixture_path)
+         "diagnostic filename was not preserved";
+       assert_true (span.C.line_start = 6 && span.C.line_end = 6)
+         "diagnostic line does not point at the refused constant"
+   | _ -> fail "constant refusal did not carry exactly one span");
+  assert_true (rejected "map.karda" (source ^ "trailing-junk"))
+    "trailing q tokens were silently ignored"
+
+let test_cli_never_falls_back () =
+  let path = Filename.temp_file "karda-map-no-fallback" ".karda" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    let source = replace_once (read fixture_path) "disclosedInsert" "insert" in
+    let channel = open_out_bin path in
+    output_string channel source;
+    close_out channel;
+    let boolean_called = ref false and map_called = ref false in
+    let map_source = {
+      Cabol_midnight_frontend.Frontend_cli.claims_source =
+        K.claims_source;
+      check_source = (fun ~filename ~source ->
+        map_called := true;
+        K.check_source ~filename ~source);
+    } in
+    let status = Cabol_midnight_frontend.Frontend_cli.run ~map_source
+        ~check_source:(fun ~filename:_ ~source:_ ->
+          boolean_called := true; Error []) ["check"; path] in
+    assert_true (status = 2 && !map_called)
+      "map rejection did not reach the CLI";
+    assert_true (not !boolean_called)
+      "an invalid map source fell back to Boolean admission")
+
+let () =
+  test_claims_source ();
+  test_reference_contract ();
+  test_renamed_contract ();
+  test_readonly_single_entry ();
+  test_repeated_shapes ();
+  test_shared_preparation ();
+  test_rejections ();
+  test_outside_subset_and_spans ();
+  test_cli_never_falls_back ();
+  print_endline "Karda Midnight map syntax/checker: typed ledger map and rejection controls passed"

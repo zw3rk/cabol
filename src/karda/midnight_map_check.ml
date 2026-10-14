@@ -1,0 +1,533 @@
+module M = Cabol_midnight.Map_input
+module C = Cabol_midnight.Checked_input
+module S = Midnight_map_syntax
+
+(* Native-name normalization shared with the typed boundaries, so
+   shadow/collision checks agree with Map_input.check. *)
+let compact_name = Cabol_midnight.Checked_input.compact_name
+
+type result =
+  | Outside_subset
+  | Invalid of M.diagnostic list
+  | Checked of M.checked
+
+let claims_source = S.claims_source
+
+let convert_span (span : S.span) : M.span =
+  { filename = span.filename; line_start = span.line_start;
+    col_start = span.col_start; line_end = span.line_end;
+    col_end = span.col_end }
+
+let to_common_diagnostic (diagnostic : M.diagnostic) : C.diagnostic =
+  let span = diagnostic.M.span in
+  { C.code = diagnostic.M.code; message = diagnostic.M.message;
+    span =
+      { C.filename = span.M.filename; line_start = span.M.line_start;
+        col_start = span.M.col_start; line_end = span.M.line_end;
+        col_end = span.M.col_end } }
+
+let expr_span = function
+  | S.Int (_, span) | S.Backtick (_, span) | S.Name (_, span)
+  | S.Apply { span; _ } -> span
+
+type lambda_kind = Store | Read
+
+(* Structurally resolved lambda: parameter names, the disclosed-insert
+   action (store only), and the key/value parameter names. IDs are
+   assigned per entry later, so a lambda may serve repeated entries. *)
+type resolved_lambda = {
+  lambda : S.lambda;
+  kind : lambda_kind;
+  key_param : string;
+  value_param : string option;
+  action : string option;
+}
+
+let check (program : S.program) =
+  if program.S.import_symbol <> "MidnightV1" then Outside_subset
+  else
+    let errors = ref [] in
+    let fail span code message =
+      errors := { M.code; message; span = convert_span span } :: !errors
+    in
+    let counter = ref 0 in
+    let fresh_id () =
+      let ordinal = !counter in
+      incr counter;
+      { M.frontend = "karda"; ordinal }
+    in
+    (* One source namespace for top-level declarations and lambdas:
+       a mapEntry names its lambda, so collisions would resolve
+       ambiguously. *)
+    let seen_names = Hashtbl.create 32 in
+    let claim_name name span what =
+      if Hashtbl.mem seen_names name then
+        fail span "KARDA-MIDNIGHT-MAP-DUPLICATE"
+          ("Duplicate " ^ what ^ " " ^ name)
+      else Hashtbl.add seen_names name ()
+    in
+    List.iter (fun (decl : S.top_declaration) ->
+      claim_name decl.S.name decl.S.name_span "declaration") program.S.declarations;
+    List.iter (fun (lambda : S.lambda) ->
+      claim_name lambda.S.name lambda.S.name_span "lambda") program.S.lambdas;
+    let find_lambda name =
+      List.find_opt (fun (lambda : S.lambda) -> lambda.S.name = name) program.S.lambdas
+    in
+    (* Exactly one initially empty public ledger map. *)
+    let ledger_decls = List.filter (fun (decl : S.top_declaration) ->
+      decl.S.combinator = "ledgerMap") program.S.declarations in
+    let ledger_symbol = ref None in
+    let ledger_span = ref program.S.span in
+    (match ledger_decls with
+     | [decl] ->
+         ledger_span := decl.S.span;
+         if decl.S.module_name <> "MidnightV1" then
+           fail decl.S.span "KARDA-MIDNIGHT-MAP-LEDGER"
+             "The ledger map must use MidnightV1.ledgerMap";
+         (match decl.S.args with
+          | [S.Backtick (cell, _); S.Apply { module_name; combinator; args; span = _ }]
+            when module_name = "MidnightV1" && combinator = "emptyMap" && args = [] ->
+              if decl.S.name <> cell then
+                fail decl.S.span "KARDA-MIDNIGHT-MAP-CELL"
+                  "The ledgerMap binding name must match its ledger cell symbol";
+              ledger_symbol := Some cell
+          | [S.Backtick _; _] ->
+              fail decl.S.span "KARDA-MIDNIGHT-MAP-LEDGER"
+                "The ledger map must start from MidnightV1.emptyMap[]"
+          | _ ->
+              fail decl.S.span "KARDA-MIDNIGHT-MAP-LEDGER"
+                "The ledger map needs exactly a cell symbol and an emptyMap initializer")
+     | [] ->
+         fail program.S.span "KARDA-MIDNIGHT-MAP-LEDGER"
+           "Exactly one MidnightV1.ledgerMap cell is required"
+     | _ :: _ ->
+         fail program.S.span "KARDA-MIDNIGHT-MAP-LEDGER"
+           "Only one public ledger map cell is admitted");
+    let cell = match !ledger_symbol with Some cell -> cell | None -> "" in
+    (* Every other top-level combinator is classified here; only
+       mapEntry survives to entry resolution. *)
+    List.iter (fun (decl : S.top_declaration) ->
+      if decl.S.combinator <> "ledgerMap" && decl.S.combinator <> "mapEntry" then begin
+        if decl.S.module_name <> "MidnightV1" then
+          fail decl.S.span "KARDA-MIDNIGHT-MAP-COMBINATOR"
+            ("Declaration " ^ decl.S.name ^ " must use a MidnightV1 combinator")
+        else
+          fail decl.S.span "KARDA-MIDNIGHT-MAP-COMBINATOR"
+            ("Combinator " ^ decl.S.combinator ^ " is outside the admitted map subset")
+      end) program.S.declarations;
+    let entry_decls = List.filter (fun (decl : S.top_declaration) ->
+      decl.S.combinator = "mapEntry") program.S.declarations in
+    (* Resolve one lambda structurally: effect ordering, aliasing,
+       disclosure, and same-cell/same-key shape. IDs come later. *)
+    let resolve_lambda (lambda : S.lambda) : resolved_lambda option =
+      let params = lambda.S.parameters in
+      let param_names = List.map fst params in
+      let distinct = List.sort_uniq String.compare param_names in
+      if List.length distinct <> List.length param_names then begin
+        fail lambda.S.span "KARDA-MIDNIGHT-MAP-DUPLICATE"
+          ("Lambda " ^ lambda.S.name ^ " repeats a parameter alias");
+        None
+      end else begin
+        let check_cell symbol span =
+          if symbol <> cell then
+            fail span "KARDA-MIDNIGHT-MAP-CELL"
+              "Map effects must target the declared ledger cell"
+        in
+        let reject_non_reference what = function
+          | S.Name _ -> false
+          | S.Int (_, span) ->
+              fail span "KARDA-MIDNIGHT-MAP-CONSTANT"
+                (what ^ " must be a public input reference, not a constant");
+              true
+          | S.Backtick (_, span) | S.Apply { span; _ } ->
+              fail span "KARDA-MIDNIGHT-MAP-COMPUTED"
+                (what ^ " must be a plain public input reference");
+              true
+        in
+        match lambda.S.tail with
+        | S.Apply { module_name; combinator; args; span = tail_span }
+          when module_name = "MidnightV1" && combinator = "insertThenRead" ->
+            if List.length params <> 2 then begin
+              fail lambda.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                ("Lambda " ^ lambda.S.name ^ " must take exactly a key and a value parameter");
+              None
+            end else begin
+              let key_name = fst (List.nth params 0) in
+              let value_name = fst (List.nth params 1) in
+              match lambda.S.statements with
+              | [{ name = action; value = S.Apply insert; span = bind_span; _ }] ->
+                  if List.mem action param_names then
+                    fail bind_span "KARDA-MIDNIGHT-MAP-DUPLICATE"
+                      ("Action " ^ action ^ " shadows a lambda parameter");
+                  if insert.module_name <> "MidnightV1" then begin
+                    fail bind_span "KARDA-MIDNIGHT-MAP-COMBINATOR"
+                      "The insert action must use a MidnightV1 combinator";
+                    None
+                  end else if insert.combinator <> "disclosedInsert" then begin
+                    fail bind_span "KARDA-MIDNIGHT-MAP-DISCLOSURE"
+                      "The store binding must be MidnightV1.disclosedInsert";
+                    None
+                  end else begin
+                    (match insert.args with
+                     | [S.Backtick (target, target_span); key; value] ->
+                         check_cell target target_span;
+                         let bad = ref false in
+                         if reject_non_reference "The insert key" key then bad := true;
+                         if reject_non_reference "The insert value" value then bad := true;
+                         let key_ok = match key with
+                           | S.Name (name, span) ->
+                               if name <> key_name then begin
+                                 fail span "KARDA-MIDNIGHT-MAP-KEY"
+                                   "The insert key must be the lambda key parameter";
+                                 false
+                               end else true
+                           | _ -> false in
+                         let value_ok = match value with
+                           | S.Name (name, span) ->
+                               if name <> value_name then begin
+                                 fail span "KARDA-MIDNIGHT-MAP-VALUE"
+                                   "The insert value must be the lambda value parameter";
+                                 false
+                               end else true
+                           | _ -> false in
+                         if !bad || not key_ok || not value_ok then None
+                         else begin
+                           match args with
+                           | [S.Name (used, used_span); S.Backtick (read_cell, read_span); read_key] ->
+                               check_cell read_cell read_span;
+                               if used <> action then begin
+                                 fail used_span "KARDA-MIDNIGHT-MAP-ACTION"
+                                   "insertThenRead must consume the disclosed insert action";
+                                 None
+                               end else if reject_non_reference "The read key" read_key then None
+                               else begin
+                                 match read_key with
+                                 | S.Name (name, span) ->
+                                     if name <> key_name then begin
+                                       fail span "KARDA-MIDNIGHT-MAP-KEY"
+                                         "insertThenRead must read back the inserted key";
+                                       None
+                                     end else
+                                       Some { lambda; kind = Store; key_param = key_name;
+                                              value_param = Some value_name; action = Some action }
+                                 | _ -> None
+                               end
+                           | _ ->
+                               fail tail_span "KARDA-MIDNIGHT-MAP-ARITY"
+                                 "insertThenRead needs exactly the insert action, the cell, and the key";
+                               None
+                         end
+                     | _ ->
+                         fail bind_span "KARDA-MIDNIGHT-MAP-ARITY"
+                           "disclosedInsert needs exactly the cell, the key, and the value";
+                         None)
+                  end
+              | _ ->
+                  fail lambda.S.span "KARDA-MIDNIGHT-MAP-EXTRA"
+                    ("Lambda " ^ lambda.S.name ^
+                     " must hold exactly one disclosed insert action before its tail read");
+                  None
+            end
+        | S.Apply { module_name; combinator; args; span = tail_span }
+          when module_name = "MidnightV1" && combinator = "mapRead" ->
+            if List.length params <> 1 then begin
+              fail lambda.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                ("Lambda " ^ lambda.S.name ^ " must take exactly a key parameter");
+              None
+            end else if lambda.S.statements <> [] then begin
+              fail lambda.S.span "KARDA-MIDNIGHT-MAP-EXTRA"
+                ("Lambda " ^ lambda.S.name ^ " is a readonly read and takes no actions");
+              None
+            end else begin
+              let key_name = fst (List.hd params) in
+              match args with
+              | [S.Backtick (target, target_span); key] ->
+                  check_cell target target_span;
+                  if reject_non_reference "The read key" key then None
+                  else begin
+                    match key with
+                    | S.Name (name, span) ->
+                        if name <> key_name then begin
+                          fail span "KARDA-MIDNIGHT-MAP-KEY"
+                            "The map read must use the lambda key parameter";
+                          None
+                        end else
+                          Some { lambda; kind = Read; key_param = key_name;
+                                 value_param = None; action = None }
+                    | _ -> None
+                  end
+              | _ ->
+                  fail tail_span "KARDA-MIDNIGHT-MAP-ARITY"
+                    "mapRead needs exactly the cell and the key";
+                  None
+            end
+        | S.Apply { module_name; combinator; span = tail_span; _ } ->
+            if module_name <> "MidnightV1" then
+              fail tail_span "KARDA-MIDNIGHT-MAP-COMBINATOR"
+                ("Lambda " ^ lambda.S.name ^ " must end in a MidnightV1 map combinator")
+            else if combinator = "fetchWitness" || combinator = "persistentHash"
+                    || combinator = "disclosedWrite" || combinator = "seq3" then
+              fail tail_span "KARDA-MIDNIGHT-MAP-PRIVATE"
+                ("Combinator " ^ combinator ^ " belongs to another frontend slice")
+            else
+              fail tail_span "KARDA-MIDNIGHT-MAP-READ"
+                ("Lambda " ^ lambda.S.name ^
+                 " must end in MidnightV1.insertThenRead or MidnightV1.mapRead");
+            None
+        | other ->
+            fail (expr_span other) "KARDA-MIDNIGHT-MAP-READ"
+              ("Lambda " ^ lambda.S.name ^ " must end in a map read");
+            None
+      end
+    in
+    (* Lambdas referenced by entries resolve structurally here; a
+       lambda no entry uses is dead source. *)
+    let resolved = Hashtbl.create 8 in
+    List.iter (fun (lambda : S.lambda) ->
+      match resolve_lambda lambda with
+      | Some entry -> Hashtbl.add resolved lambda.S.name entry
+      | None -> ()) program.S.lambdas;
+    (* Entry binders: typed public inputs scoped to one entry. *)
+    let resolve_binders entry_span (params_expr : S.expression) =
+      match params_expr with
+      | S.Apply { module_name; combinator; args; span } ->
+          if module_name <> "MidnightV1" || combinator <> "params" then begin
+            fail span "KARDA-MIDNIGHT-MAP-PARAMS"
+              "The entry must list its inputs in MidnightV1.params";
+            None
+          end else begin
+            let binders = ref [] in
+            let ok = ref true in
+            List.iter (function
+              | S.Apply { module_name; combinator; args = [S.Backtick (name, name_span)]; span = binder_span } ->
+                  if module_name <> "MidnightV1" then begin
+                    fail binder_span "KARDA-MIDNIGHT-MAP-COMBINATOR"
+                      "Entry inputs must use MidnightV1 input binders";
+                    ok := false
+                  end else if combinator = "publicBytes32" then
+                    binders := (name, M.Bytes32, name_span) :: !binders
+                  else if combinator = "publicUint64" then
+                    binders := (name, M.Uint64, name_span) :: !binders
+                  else if (String.length combinator > 11
+                           && String.sub combinator 0 11 = "publicBytes")
+                          || (String.length combinator > 10
+                              && String.sub combinator 0 10 = "publicUint") then begin
+                    fail binder_span "KARDA-MIDNIGHT-MAP-WIDTH"
+                      ("Only publicBytes32 keys and publicUint64 values are admitted, got "
+                       ^ combinator);
+                    ok := false
+                  end else if combinator = "ledgerParam" || combinator = "publicBoolean" then begin
+                    fail binder_span "KARDA-MIDNIGHT-MAP-TYPE"
+                      ("Combinator " ^ combinator ^ " belongs to another frontend slice");
+                    ok := false
+                  end else begin
+                    fail binder_span "KARDA-MIDNIGHT-MAP-TYPE"
+                      ("Unknown entry input binder " ^ combinator);
+                    ok := false
+                  end
+              | S.Apply { span = binder_span; _ } ->
+                  fail binder_span "KARDA-MIDNIGHT-MAP-PARAMS"
+                    "Each entry input names exactly one backtick parameter";
+                  ok := false
+              | other ->
+                  fail (expr_span other) "KARDA-MIDNIGHT-MAP-PARAMS"
+                    "Each entry input must apply a MidnightV1 input binder";
+                  ok := false) args;
+            if not !ok then None
+            else begin
+              let binders = List.rev !binders in
+              let names = List.map (fun (name, _, _) -> name) binders in
+              if List.length (List.sort_uniq String.compare names) <> List.length names then begin
+                fail entry_span "KARDA-MIDNIGHT-MAP-DUPLICATE"
+                  "Entry inputs must have distinct aliases";
+                None
+              end else if List.exists (fun name ->
+                  compact_name name = compact_name cell) names then begin
+                fail entry_span "KARDA-MIDNIGHT-MAP-DUPLICATE"
+                  "Entry inputs cannot shadow the ledger map";
+                None
+              end else Some binders
+            end
+          end
+      | other ->
+          fail (expr_span other) "KARDA-MIDNIGHT-MAP-PARAMS"
+            "The entry must list its inputs in MidnightV1.params";
+          None
+    in
+    let map_id = fresh_id () in
+    let declarations = ref [] in
+    let exported = Hashtbl.create 8 in
+    let export_symbols = Hashtbl.create 8 in
+    List.iter (fun (decl : S.top_declaration) ->
+      if decl.S.module_name <> "MidnightV1" then
+        fail decl.S.span "KARDA-MIDNIGHT-MAP-COMBINATOR"
+          ("Entry binder " ^ decl.S.name ^ " must use MidnightV1.mapEntry")
+      else begin
+        match decl.S.args with
+        | [S.Backtick (symbol, symbol_span); S.Name (lambda_name, lambda_span); params_expr] ->
+            if compact_name symbol = compact_name cell && cell <> "" then
+              fail symbol_span "KARDA-MIDNIGHT-MAP-DUPLICATE"
+                "The entry symbol cannot shadow the ledger map";
+            (match find_lambda lambda_name with
+             | None ->
+                 fail lambda_span "KARDA-MIDNIGHT-MAP-REFERENCE"
+                   ("Entry binder " ^ decl.S.name ^ " names an unknown lambda " ^ lambda_name)
+             | Some _ -> ());
+            (match Hashtbl.find_opt resolved lambda_name with
+             | None -> ()
+             | Some resolved_lambda ->
+                 (match resolve_binders decl.S.span params_expr with
+                  | None -> ()
+                  | Some binders ->
+                      let want = match resolved_lambda.kind with
+                        | Store -> [M.Bytes32; M.Uint64]
+                        | Read -> [M.Bytes32] in
+                      let got = List.map (fun (_, typ, _) -> typ) binders in
+                      if got <> want then
+                        fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                          (match resolved_lambda.kind with
+                           | Store -> "A store entry takes exactly a Bytes32 key and a Uint64 value"
+                           | Read -> "A read entry takes exactly a Bytes32 key")
+                      else begin
+                        let binder_ids = List.map (fun (name, typ, name_span) ->
+                          let id = fresh_id () in
+                          let declaration = { M.id; name; value_type = typ;
+                            storage = M.Public_argument; initial_value = M.No_initial_value;
+                            source_metadata = None; span = convert_span name_span } in
+                          declarations := declaration :: !declarations;
+                          (name, id)) binders in
+                        let lookup name =
+                          match List.assoc_opt name binder_ids with
+                          | Some id -> Some id
+                          | None ->
+                              fail decl.S.span "KARDA-MIDNIGHT-MAP-REFERENCE"
+                                ("Lambda parameter " ^ name ^ " has no matching entry input");
+                              None in
+                        (match lookup resolved_lambda.key_param,
+                               (match resolved_lambda.value_param with
+                                | None -> Some None
+                                | Some value_name ->
+                                    (match lookup value_name with
+                                     | Some id -> Some (Some id)
+                                     | None -> None)) with
+                         | Some key_id, Some value_id ->
+                             let key_expr span = M.Reference (key_id, convert_span span) in
+                             let entry_arguments = match value_id with
+                               | None -> [key_id] | Some id -> [key_id; id] in
+                             let entry_id = fresh_id () in
+                             (* Keys and values resolve by declaration ID,
+                                never by spelling. *)
+                             let effects = match resolved_lambda.kind, value_id with
+                               | Store, Some value_arg ->
+                                   let insert_span = convert_span resolved_lambda.lambda.S.span in
+                                   let tail_span = convert_span (expr_span resolved_lambda.lambda.S.tail) in
+                                   [ M.Insert_disclosed { map = map_id;
+                                         key = key_expr resolved_lambda.lambda.S.span;
+                                         value = M.Reference (value_arg, insert_span);
+                                         span = insert_span };
+                                     M.Return_uint64 { value = M.Map_read { map = map_id;
+                                       key = key_expr resolved_lambda.lambda.S.span; span = tail_span };
+                                       span = tail_span } ]
+                               | Read, None ->
+                                   let tail_span = convert_span (expr_span resolved_lambda.lambda.S.tail) in
+                                   [ M.Return_uint64 { value = M.Map_read { map = map_id;
+                                       key = key_expr resolved_lambda.lambda.S.span; span = tail_span };
+                                       span = tail_span } ]
+                               | _ ->
+                                   fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
+                                     "Entry inputs do not match the lambda shape";
+                                   [] in
+                             (match effects with
+                              | [] -> ()
+                              | _ ->
+                                  let entry = { M.id = entry_id; name = symbol;
+                                    arguments = entry_arguments; effects;
+                                    result_type = M.Uint64;
+                                    span = convert_span decl.S.span } in
+                                  Hashtbl.add exported decl.S.name
+                                    (decl, symbol, entry))
+                         | _ -> ())
+                      end))
+        | _ ->
+            fail decl.S.span "KARDA-MIDNIGHT-MAP-ENTRY"
+              "mapEntry needs exactly an entry symbol, a lambda, and MidnightV1.params"
+      end) entry_decls;
+    (* Exports order entries; every binder exports exactly once. *)
+    let ordered_entries = ref [] in
+    List.iter (fun (export : S.export_decl) ->
+      if Hashtbl.mem export_symbols export.S.symbol then
+        fail export.S.span "KARDA-MIDNIGHT-MAP-EXPORT"
+          ("Export symbol " ^ export.S.symbol ^ " is exported twice")
+      else Hashtbl.add export_symbols export.S.symbol ();
+      match Hashtbl.find_opt exported export.S.entry_name with
+      | None ->
+          fail export.S.entry_span "KARDA-MIDNIGHT-MAP-EXPORT"
+            ("Export names an unknown map entry " ^ export.S.entry_name)
+      | Some (_, symbol, entry) ->
+          if export.S.symbol <> symbol then
+            fail export.S.symbol_span "KARDA-MIDNIGHT-MAP-EXPORT"
+              "The export symbol must match the entry binder symbol";
+          if List.exists (fun (entry_name, _) -> entry_name = export.S.entry_name)
+              !ordered_entries then
+            fail export.S.span "KARDA-MIDNIGHT-MAP-EXPORT"
+              ("Map entry " ^ export.S.entry_name ^ " is exported twice")
+          else ordered_entries := (export.S.entry_name, entry) :: !ordered_entries)
+      program.S.exports;
+    List.iter (fun (decl : S.top_declaration) ->
+      if not (List.exists (fun (entry_name, _) -> entry_name = decl.S.name)
+          !ordered_entries) then
+        fail decl.S.span "KARDA-MIDNIGHT-MAP-EXPORT"
+          ("Entry binder " ^ decl.S.name ^ " is never exported"))
+      entry_decls;
+    List.iter (fun (lambda : S.lambda) ->
+      let used = List.exists (fun (decl : S.top_declaration) ->
+        match decl.S.args with
+        | [_; S.Name (name, _); _] -> name = lambda.S.name
+        | _ -> false) entry_decls in
+      if not used then
+        fail lambda.S.span "KARDA-MIDNIGHT-MAP-EXPORT"
+          ("Lambda " ^ lambda.S.name ^ " is never used by a map entry"))
+      program.S.lambdas;
+    (match List.rev !errors with
+     | _ :: _ as diagnostics -> Invalid diagnostics
+     | [] ->
+         if cell = "" then
+           Invalid [{ M.code = "KARDA-MIDNIGHT-MAP-LEDGER";
+                      message = "Exactly one MidnightV1.ledgerMap cell is required";
+                      span = convert_span program.S.span }]
+         else begin
+           let map_declaration = { M.id = map_id; name = cell;
+             value_type = M.Map_bytes32_uint64; storage = M.Public_ledger;
+             initial_value = M.Empty_map; source_metadata = None;
+             span = convert_span !ledger_span } in
+           let stem =
+             let base = Filename.basename program.S.filename in
+             try Filename.chop_extension base with Invalid_argument _ -> base
+           in
+           let contract = { M.frontend = "karda"; name = stem;
+             target = M.Midnight_zkir_v1; map = map_id;
+             declarations = map_declaration :: List.rev !declarations;
+             entries = List.map snd (List.rev !ordered_entries);
+             span = convert_span program.S.span } in
+           (match M.check contract with
+            | Ok checked -> Checked checked
+            | Error diagnostics -> Invalid diagnostics)
+         end)
+
+let check_source ~filename ~source =
+  match S.parse ~filename source with
+  | Error diagnostics ->
+      Error (List.map (fun (diagnostic : S.diagnostic) ->
+        to_common_diagnostic
+          { M.code = diagnostic.code; message = diagnostic.message;
+            span = convert_span diagnostic.span }) diagnostics)
+  | Ok program ->
+      (match check program with
+       | Checked checked -> Ok checked
+       | Invalid diagnostics -> Error (List.map to_common_diagnostic diagnostics)
+       | Outside_subset ->
+           let span = convert_span program.S.span in
+           Error [ to_common_diagnostic
+                     { M.code = "KARDA-MIDNIGHT-MAP-OUTSIDE-SUBSET";
+                       message = "Karda source is outside the supported Midnight map subset";
+                       span } ])
