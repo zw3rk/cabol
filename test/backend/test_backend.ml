@@ -1560,9 +1560,10 @@ let test_w11_cost_envelope _ =
      decodes the REAL Interval (Bound/Extended/Closure with closure
      honoring), which roughly doubles the rendered text (measured
      11,183). New cap = measurement + ~10%.
-     Strict Bool closure (kind, empty fields, tag 0 or 1) on the shared
-     lower walk: measured 15,990. Cap = measurement + ~10%. *)
-  let cap_vesting_claim = 17_600 in
+     Strict Bool closure check (kind, empty fields, tag 0 or 1) on the
+     shared lower walk: measured 15,990. The cap is that measured value.
+     The growth comes from the strict Bool closure check. *)
+  let cap_vesting_claim = 15_990 in
   let cap_vesting_refund = 3_000 in
   (* Global binder uniques are now retained in textual UPLC. This changes
      rendered character count only; measured 6,416, cap = +10%. *)
@@ -1575,9 +1576,10 @@ let test_w11_cost_envelope _ =
      accumulator) and fails closed on wrong-tag TxOut/Address/Credential
      Constrs (tag equality checks before any field is projected);
      measured 48,115 across both changes. New cap = measurement + ~10%.
-     Strict Bool closure on the shared lower walk: measured 54,482.
-     Cap = measurement + ~10%. *)
-  let cap_vault_s3_claim = 60_000 in
+     Strict Bool closure check on the shared lower walk: measured 54,482.
+     The cap is that measured value. The growth comes from the strict
+     Bool closure check. *)
+  let cap_vault_s3_claim = 54_482 in
   let measure name cap (out : Compile.compile_outcome) =
     match out.artifacts with
     | None -> assert_failure (name ^ ": expected compile artifacts")

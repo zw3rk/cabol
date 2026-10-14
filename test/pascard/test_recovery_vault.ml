@@ -572,10 +572,12 @@ let test_compile_one_retained_artifact _ =
    (* S1 ABI migration: the real-shape paid walk (Address/credential
       layers, Map Value decode, byte-identical-output dedup) takes the
       compact artifact to a measured 123,535.
-      Strict Bool closure on the shared lower walk: measured 136,296.
-      The gate stays measurement + ~10%. *)
+      Strict Bool closure check on the shared lower walk: measured
+      136,296. The gate is that measurement plus one, because the
+      comparison is strict. The growth comes from the strict Bool
+      closure check. *)
    | Some bytes ->
-       assert_bool "FC05 compact UPLC is below product gate" (bytes < 149930)
+       assert_bool "FC05 compact UPLC is below product gate" (bytes < 136_297)
    | None -> assert_failure "FC05 compact UPLC was not emitted");
   let mapped_count, retained_count =
     List.fold_left

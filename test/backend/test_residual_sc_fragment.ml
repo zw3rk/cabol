@@ -1243,11 +1243,12 @@ let test_composed_evaluation _ =
   (* S1 ABI migration: the real-shape walks (Address/credential layers,
      nested Map Value decode, byte-identical-output dedup) grew the composed
      artifact from ~50k to a measured 344,491/113,549/50,455
-     (pretty/compact/map). Caps = measurement + ~10%.
-     Strict Bool closure on the shared lower walk: measured
-     380,394/125,452/52,759. Pretty and compact caps = measurement + ~10%.
-     The map cap still covers 52,759. *)
-  assert_bool "composed M8 pretty size is deployable" (pretty_size <= 418_500);
+     (pretty/compact/map).
+     Strict Bool closure check on the shared lower walk: measured
+     380,394/125,452/52,759. The pretty and compact caps are those
+     measured values. The growth comes from the strict Bool closure
+     check. The map cap still covers 52,759. *)
+  assert_bool "composed M8 pretty size is deployable" (pretty_size <= 380_394);
   (* S-02 raised the frozen Checkpoint-C compact budget from 50,000 to 50,400.
      The Spending ScriptInfo gate costs 690 compact bytes, taking composed M8
      from 49,473 to 50,163. The budget counts characters of textual UPLC, a
@@ -1255,7 +1256,7 @@ let test_composed_evaluation _ =
      limit, and 0.33% buys purpose separation: without the gate a Minting
      ScriptContext is accepted by a Spending validator. Approved by the user
      on 2026-08-17; see the S-02 evidence dossier. *)
-  assert_bool "composed M8 compact size is deployable" (compact_size <= 138_000);
+  assert_bool "composed M8 compact size is deployable" (compact_size <= 125_452);
   assert_bool "composed M8 map size is deployable" (map_size <= 56_000);
   List.iter
     (fun (name, line) ->
@@ -2177,9 +2178,11 @@ let test_sizes_attribution_and_determinism _ =
   Printf.printf "A4g-S1 sizes: M0=%d/%d/%d M1=%d/%d/%d M4=%d/%d/%d M8=%d/%d/%d\n%!"
     p0 c0 m0 p1 c1 m1 p4 c4 m4 p8 c8 m8;
   (* S1 rebased caps; see the composed-evaluation note.
-     Strict Bool closure: measured M8 380,394/125,452/52,754.
-     Pretty and compact caps = measurement + ~10%. *)
-  assert_bool "pretty size is bounded" (p8 <= 418_500);
+     Strict Bool closure check on the shared lower walk: measured M8
+     380,394/125,452/52,754. The pretty and compact caps are those
+     measured values. The growth comes from the strict Bool closure
+     check. *)
+  assert_bool "pretty size is bounded" (p8 <= 380_394);
   (* S-02 raised the frozen Checkpoint-C compact budget from 50,000 to 50,400.
      The Spending ScriptInfo gate costs 690 compact bytes, taking composed M8
      from 49,473 to 50,163. The budget counts characters of textual UPLC, a
@@ -2187,7 +2190,7 @@ let test_sizes_attribution_and_determinism _ =
      limit, and 0.33% buys purpose separation: without the gate a Minting
      ScriptContext is accepted by a Spending validator. Approved by the user
      on 2026-08-17; see the S-02 evidence dossier. *)
-  assert_bool "compact size is bounded" (c8 <= 138_000);
+  assert_bool "compact size is bounded" (c8 <= 125_452);
   assert_bool "map size is bounded" (m8 <= 56_000);
   assert_bool "pretty scaling is bounded" (p8 <= p0 + 2_000);
   assert_bool "compact scaling is bounded" (c8 <= c0 + 2_000);
@@ -3125,10 +3128,11 @@ let test_decoded_context_3b_paid _ =
   (* S1 rebased: measured 200,207/86,957/35,782; caps = +10%.
      Binder-identity hardening retains uniques in textual names. The compact
      artifact now measures 96,937 characters; its re-pinned cap is +10%.
-     Strict Bool closure: measured 229,888/98,120/38,525. Pretty cap =
-     measurement + ~10%. Compact and source-map caps still cover the
-     measurement. *)
-  assert_size_triple_le "3B paid decode-once" arts 252_900 106_700 45_000;
+     Strict Bool closure check on the shared lower walk: measured
+     229,888/98,120/38,525. The pretty cap is that measured value. The
+     growth comes from the strict Bool closure check. Compact and
+     source-map caps still cover the measurement. *)
+  assert_size_triple_le "3B paid decode-once" arts 229_888 106_700 45_000;
   let expected_generated = expected_decoded_3b_paid_generated () in
   assert_exact_names expected_generated locs.use_site_names;
   assert_exact_names expected_generated (List.map fst locs.use_locs);
