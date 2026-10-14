@@ -151,16 +151,21 @@ def stop_group(process: subprocess.Popen[bytes], grace: float = 1.0) -> bool:
         process.wait(timeout=2)
     except subprocess.TimeoutExpired:
         return False
-    try:
-        os.killpg(pgid, 0)
-    except ProcessLookupError:
-        pass
-    except PermissionError:
-        return False
-    else:
-        return False
-    process._cabol_group_stopped = True
-    return True
+    # A successful group SIGKILL can precede descendant exit/reaping. Keep
+    # checking the owned group for a bounded interval; EPERM is inconclusive,
+    # never evidence that cleanup completed.
+    reap_deadline = time.monotonic() + 2.0
+    while True:
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            process._cabol_group_stopped = True
+            return True
+        except PermissionError:
+            pass
+        if time.monotonic() >= reap_deadline:
+            return False
+        time.sleep(0.02)
 
 
 def signal_handler(signum, _frame):
