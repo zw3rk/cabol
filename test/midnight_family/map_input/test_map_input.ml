@@ -1,0 +1,174 @@
+let fail message = failwith message
+let check condition message = if not condition then fail message
+let fixture = "test/golden/midnight/map_read_js/map_read_js.cabol"
+let read_file path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+    really_input_string channel (in_channel_length channel))
+let parse_ir ?(source = read_file fixture) () =
+  match Cabol_parser.Parse.parse_string ~filename:fixture source with
+  | Error error -> fail (Cabol_parser.Parse.format_error error)
+  | Ok program -> Cabol_midnight.Midnight_ir.lower_program program
+let checked ir =
+  match Cabol_midnight.Cabol_map_adapter.of_ir
+      ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+  | Cabol_midnight.Cabol_map_adapter.Checked checked -> checked
+  | Cabol_midnight.Cabol_map_adapter.Invalid diagnostics ->
+      fail ("map input rejected: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Map_input.code) diagnostics))
+  | Cabol_midnight.Cabol_map_adapter.Outside_subset -> fail "fixture fell outside map input slice"
+
+let member key = function
+  | `Assoc fields -> List.assoc_opt key fields
+  | _ -> None
+let list = function `List xs -> xs | _ -> []
+let str = function `String s -> s | _ -> ""
+let circuits exec = member "circuits" exec |> Option.fold ~none:[] ~some:list
+let body circuit = member "body" circuit |> Option.fold ~none:[] ~some:list
+let step row = member "step" row |> Option.fold ~none:"" ~some:str
+
+let test_authentic_cabol_roundtrip () =
+  let original_ir = parse_ir () in
+  let input = checked original_ir in
+  let contract = Cabol_midnight.Map_input.contract input in
+  check (contract.frontend = "cabol") "CABOL frontend provenance was lost";
+  check (contract.target = Cabol_midnight.Map_input.Midnight_zkir_v1) "target was not checked/preserved";
+  check (List.length contract.entries = 2) "fixture entries were not retained";
+  let prepared = match Cabol_midnight.Product_service.prepare_map input with
+    | Ok prepared -> prepared
+    | Error diagnostics -> fail ("public map preparation failed: " ^ String.concat "; "
+        (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
+  let exec = Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared) in
+  (match Cabol_midnight.Product_service.map_capability prepared with
+   | Some cap -> check (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
+       "C1 map capability did not survive the public product route"
+   | None -> fail "public product route omitted its admitted C1 map capability");
+  let expected_exec = Yojson.Safe.from_file "test/golden/midnight/map_read_js/contract.midnight-exec.json.golden" in
+  check (exec = expected_exec)
+    "typed CABOL route changed the established C1 execution/native shape";
+  let descriptors = member "descriptors" exec |> Option.fold ~none:[] ~some:list in
+  let uint64 = List.find (fun d -> member "compactType" d = Some (`String "Uint<64>")) descriptors in
+  check (member "max" uint64 = Some (`String "18446744073709551615"))
+    "native public Uint<64> descriptor was narrowed to the CABOL picture";
+  let cs = circuits exec in
+  check (List.length cs = 2) "legacy lowering lost a map circuit";
+  let insert = List.find (fun c -> member "sourceName" c = Some (`String "INSERT-AND-READ")) cs in
+  let read = List.find (fun c -> member "sourceName" c = Some (`String "READ-BALANCE")) cs in
+  let inserted_steps = List.map step (body insert) in
+  check (List.filter (fun s -> s = "query-map-insert") inserted_steps |> List.length = 1)
+    ("disclosed insertion did not lower through the authentic legacy path: " ^ String.concat "," inserted_steps ^ "
+" ^ Yojson.Safe.pretty_to_string exec);
+  check (List.filter (fun row -> step row = "query-map-read") (body insert) |> List.length = 1)
+    "insert circuit did not read back the inserted value";
+  check (List.filter (fun row -> step row = "query-map-read") (body read) |> List.length = 1)
+    "read-only circuit did not remain a single map read";
+  let abi = Yojson.Safe.from_string (Cabol_midnight.Product_service.abi_text prepared) in
+  let legacy_abi = Yojson.Safe.from_string (Cabol_midnight.Backend.product_abi original_ir) in
+  let abi_without_provenance = match abi with
+    | `Assoc fields -> `Assoc (List.remove_assoc "frontendProvenance" fields)
+    | _ -> `Null in
+  check (abi_without_provenance = legacy_abi)
+    "typed lowering changed source-derived ABI metadata beyond added provenance";
+  let provenance = member "frontendProvenance" abi |> Option.value ~default:`Null in
+  check (member "format" provenance = Some (`String "cabol-midnight-map-input-v1"))
+    "typed format ID is absent from provenance";
+  let entries = member "entries" provenance |> Option.fold ~none:[] ~some:list in
+  check (List.map (fun e -> member "body" e |> Option.fold ~none:[] ~some:list |> List.length) entries = [2; 1]
+         || List.map (fun e -> member "body" e |> Option.fold ~none:[] ~some:list |> List.length) entries = [1; 2])
+    "typed provenance omitted operation trees";
+  let rec has_expression_spans = function
+    | `Assoc fields ->
+        let node = List.mem_assoc "kind" fields in
+        (not node || List.mem_assoc "span" fields)
+        && List.for_all (fun (_, value) -> has_expression_spans value) fields
+    | `List values -> List.for_all has_expression_spans values
+    | _ -> true
+  in
+  check (has_expression_spans provenance) "typed provenance omitted source spans on nested expressions"
+
+let test_invalid_nested_expression_span_is_reported () =
+  let module I = Cabol_midnight.Map_input in
+  let original = I.contract (checked (parse_ir ())) in
+  let bad_span = { I.filename = ""; line_start = 0; col_start = 4; line_end = 0; col_end = 10 } in
+  let entries = List.map (fun (entry : I.entry) ->
+    if entry.name <> "READ-BALANCE" then entry else
+      let effects = List.map (function
+        | I.Return_uint64 { value = I.Map_read read; span } ->
+            I.Return_uint64 { value = I.Map_read { read with span = bad_span }; span }
+        | statement -> statement) entry.effects in
+      { entry with effects }) original.entries in
+  let malformed = { original with entries } in
+  match I.check malformed with
+  | Ok _ -> fail "invalid nested map-read span was admitted"
+  | Error diagnostics ->
+      let error = List.find (fun (d : I.diagnostic) -> d.code = "MIDNIGHT-SPAN") diagnostics in
+      check (error.span = bad_span) "nested expression span diagnostic lost its original location"
+
+let test_refuses_discarded_legacy_metadata () =
+  let ir = parse_ir () in
+  let map = List.find (fun (d : Cabol_midnight.Midnight_ir.declaration) -> d.map_of <> None) ir.declarations in
+  let changed = { map with value = Some (Cabol_common.Ast.OpInteger 1) } in
+  let ir = { ir with declarations = List.map (fun (d : Cabol_midnight.Midnight_ir.declaration) -> if d.compact_name = map.compact_name then changed else d) ir.declarations } in
+  match Cabol_midnight.Cabol_map_adapter.of_ir ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+  | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
+  | _ -> fail "map initializer was silently discarded"
+
+let test_target_and_return_shape_are_refused () =
+  let ir = parse_ir () in
+  let map = List.find (fun (d : Cabol_midnight.Midnight_ir.declaration) -> d.map_of <> None) ir.declarations in
+  let repeated = { map with occurs = Some (1, None) } in
+  let ir_occurs = { ir with declarations = List.map (fun (d : Cabol_midnight.Midnight_ir.declaration) ->
+    if d.compact_name = map.compact_name then repeated else d) ir.declarations } in
+  (match Cabol_midnight.Cabol_map_adapter.of_ir ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir_occurs with
+   | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
+   | _ -> fail "map OCCURS metadata was silently discarded");
+  (match Cabol_midnight.Cabol_map_adapter.of_ir
+      ~target:(Cabol_midnight.Map_input.Unsupported_target "unknown") ir with
+   | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
+   | _ -> fail "unsupported target was accepted");
+  let first = List.hd ir.circuits in
+  let ir = { ir with circuits = { first with return_type = "[]" } :: List.tl ir.circuits } in
+  match Cabol_midnight.Cabol_map_adapter.of_ir ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+  | Cabol_midnight.Cabol_map_adapter.Outside_subset -> ()
+  | _ -> fail "incompatible circuit return type was silently normalized"
+
+let test_entry_scoped_source_names_get_distinct_native_names () =
+  let module I = Cabol_midnight.Map_input in
+  let span line = { I.filename = "scoped.cabol"; line_start = line; col_start = 0; line_end = line; col_end = 20 } in
+  let id ordinal = { I.frontend = "test"; ordinal } in
+  let map = { I.id = id 0; name = "BALANCES"; value_type = I.Map_bytes32_uint64;
+    storage = I.Public_ledger; initial_value = I.Empty_map;
+    source_metadata = { I.group_path = []; picture = None; usage = None }; span = span 1 } in
+  let key1 = { I.id = id 1; name = "KEY"; value_type = I.Bytes32; storage = I.Public_argument;
+    initial_value = I.No_initial_value;
+    source_metadata = { I.group_path = []; picture = Some "X(32)"; usage = Some "OCTET-VECTOR" }; span = span 2 } in
+  let key2 = { I.id = id 2; name = "KEY"; value_type = I.Bytes32; storage = I.Public_argument;
+    initial_value = I.No_initial_value;
+    source_metadata = { I.group_path = []; picture = Some "X(32)"; usage = Some "OCTET-VECTOR" }; span = span 3 } in
+  let entry (key : I.declaration) ordinal line = {
+    I.id = id ordinal; name = "READ-" ^ string_of_int ordinal; arguments = [key.I.id];
+    effects = [I.Return_uint64 { value = I.Map_read { map = map.I.id;
+      key = I.Reference (key.I.id, span line); span = span line }; span = span line }];
+    result_type = I.Uint64; span = span line } in
+  let source = { I.frontend = "test"; name = "scoped"; target = I.Midnight_zkir_v1;
+    map = map.I.id; declarations = [map; key1; key2]; entries = [entry key1 3 4; entry key2 4 5]; span = span 1 } in
+  match I.check source with
+  | Error _ -> fail "scoped public argument names were rejected"
+  | Ok checked ->
+      let prepared = match Cabol_midnight.Product_service.prepare_map checked with
+        | Ok prepared -> prepared
+        | Error _ -> fail "scoped input did not survive public map preparation" in
+      let lowered = Cabol_midnight.Product_service.ir prepared in
+      let names = List.map (fun c -> (List.hd c.Cabol_midnight.Midnight_ir.public_args).compact_name) lowered.circuits in
+      check (List.length (List.sort_uniq String.compare names) = 2)
+        "entry-scoped references were lowered to one colliding native name";
+      check ((List.hd (List.hd lowered.circuits).public_args).source_name = "KEY")
+        "original public argument name was not retained"
+
+let () =
+  Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  test_authentic_cabol_roundtrip ();
+  test_invalid_nested_expression_span_is_reported ();
+  test_refuses_discarded_legacy_metadata ();
+  test_target_and_return_shape_are_refused ();
+  test_entry_scoped_source_names_get_distinct_native_names ()
