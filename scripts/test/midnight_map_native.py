@@ -30,15 +30,18 @@ INFO, never DEBUG.
 Phase D (only with --profile/--capture-metadata alongside the Phase C trio):
 runs scripts/test/midnight_map_native_capture.mjs, the standalone bounded
 capture+proof harness. It drives the enrolled C1 insert_and_read call through
-the actual pinned SDK serializer and proof provider, intercepts the exact SDK
-/check request body without reconstruction (raw bytes land only in the
-private directory, atomic write, mode 600), then runs the actual /prove and a
-local ledger verification with contract/native proofs enforced. The harness
-writes a public metadata file (source/artifact identities, shape, bounded
-public initial-state size/digest, call-argument metadata, observed
-check/prove/verify outcome); this driver embeds that public metadata only.
-A nonzero harness exit propagates as a nonzero driver exit with sanitized
-failure metadata (no stderr text, no payloads).
+the actual pinned SDK serializer and proof provider, captures the exact SDK
+/check request body off the wire through a bounded ephemeral localhost proxy
+(raw bytes are saved only in the private directory, atomic write, mode 600,
+BEFORE forwarding exact unchanged bytes upstream), runs the actual SDK
+check (same preimage bytes as prove) then /prove, and finishes with a local
+ledger verification with contract/native proofs enforced. The harness writes
+a public metadata file (source/artifact identities, key hashes, ledger
+layout, full-contract-state digest, publicInitialState entries, call-argument
+strings, sanitized stage, observed check/prove/verify outcome); this driver
+embeds that public metadata only. A nonzero harness exit propagates as a
+nonzero driver exit with sanitized failure metadata (no stderr text, no
+payloads).
 
 Heavy commands (dune build/test, bundle build, proof-server runs) are not
 executed here; the controller schedules them through the shared heavy gate.
@@ -409,9 +412,11 @@ def phase_d(bundle, runtime_root, private_dir, profile, metadata_out):
     # construction; drop anything unexpected rather than propagating it.
     if isinstance(metadata, dict):
         allowed = {"format", "version", "enrolled", "circuit", "bundleExecSha256",
-                   "bzkir", "keySizes", "sourceSha256", "initialState", "call",
-                   "checkObserved", "checkCount", "check", "proveOk", "verifyOk",
-                   "outcome", "proofServerHost", "endpoints"}
+                   "bzkir", "keySizes", "keyHashes", "sourceSha256", "initialState",
+                   "stateValueType", "bundleCircuits", "bundleOperations",
+                   "ledgerLayout", "publicInitialState", "call", "callArguments",
+                   "callInputs", "checkObserved", "checkCount", "check", "proveOk",
+                   "verifyOk", "outcome", "stage", "proofServerHost", "endpoints"}
         metadata = {key: metadata[key] for key in allowed if key in metadata}
     return {"returncode": completed.returncode, "metadata": metadata,
             "failure": None if completed.returncode == 0 else {

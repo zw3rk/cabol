@@ -1,0 +1,182 @@
+// Offline unit tests for the M5 map-native capture harness helpers.
+//
+// Covers only logic that runs without the audit bundle, pinned SDK closure,
+// keys or proof server: deadline settlement/cleanup, enrolled call-argument
+// derivation against the committed C1 golden, value rendering, the ephemeral
+// capture proxy (save-before-forward exact bytes, mode 600, route/body
+// bounds, no payload logging) against a loopback stub upstream, and the
+// sanitized error classifier. The gated end-to-end capture still runs only
+// through the controller heavy gate; nothing here claims a proof result.
+//
+// Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  CALL_KEY_HEX,
+  CHECK_BODY_SIZE_LIMIT,
+  assertEnrolledC1,
+  atomicWrite,
+  classifyProxyError,
+  deriveCallActuals,
+  startCaptureProxy,
+  valueToString,
+  withDeadline,
+} from './midnight_map_native_capture.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const c1Exec = JSON.parse(fs.readFileSync(
+  path.join(here, '../../test/golden/midnight/map_read_js/contract.midnight-exec.json.golden'), 'utf8'));
+
+// The managed sandbox denies loopback bind (listen EPERM). Proxy tests skip
+// explicitly there — a skipped claim, never a passing one — and execute at
+// the controller gate or any checkout where loopback is permitted.
+async function bindLoopback(t, server) {
+  try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+    return server.address().port;
+  } catch (error) {
+    if (error?.code === 'EPERM' || error?.code === 'EACCES') {
+      t.skip(`loopback bind denied by sandbox (${error.code}); run outside the sandbox`);
+      return null;
+    }
+    throw error;
+  }
+}
+
+test('withDeadline settles values and clears timers', async () => {
+  assert.equal(await withDeadline(Date.now() + 5000, () => 42, 'deadline-kind'), 42);
+  await assert.rejects(
+    withDeadline(Date.now() + 20, () => new Promise(() => {}), 'deadline-kind'),
+    (error) => error.harnessKind === 'deadline-kind' && error.harnessExit === 4);
+});
+
+test('deriveCallActuals pins the enrolled C1 call and refuses shape drift', () => {
+  const actuals = deriveCallActuals(c1Exec, 'insert_and_read');
+  assert.equal(actuals.length, 2);
+  assert.equal(actuals[0].input.compactName, 'account_key');
+  assert.deepEqual(Buffer.from(actuals[0].value).toString('hex'), CALL_KEY_HEX);
+  assert.equal(actuals[1].input.compactName, 'new_balance');
+  assert.equal(actuals[1].value, 10n);
+  assert.throws(() => deriveCallActuals(c1Exec, 'missing_circuit'),
+    (error) => error.harnessKind === 'call-arity-unexpected' && error.harnessExit === 2);
+  const drifted = JSON.parse(JSON.stringify(c1Exec));
+  drifted.descriptors.find((d) => d.id === 'd1').compactType = 'Uint<32>';
+  assert.throws(() => deriveCallActuals(drifted, 'insert_and_read'),
+    (error) => error.harnessKind === 'call-arity-unexpected' && error.harnessExit === 2);
+  assert.throws(() => assertEnrolledC1(drifted, 'insert_and_read'));
+});
+
+test('valueToString renders public call strings without payloads', () => {
+  assert.equal(valueToString(new Uint8Array([0, 255])), '00ff');
+  assert.equal(valueToString(10n), '10');
+});
+
+test('capture proxy saves exact /check bytes mode 600 before forwarding', async (t) => {
+  const upstreamReceived = [];
+  const upstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      upstreamReceived.push({ url: req.url, body: Buffer.concat(chunks) });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.end(Buffer.from([9, 9, 9]));
+    });
+  });
+  const upstreamPort = await bindLoopback(t, upstream);
+  if (upstreamPort === null) return;
+  t.after(() => new Promise((resolve) => upstream.close(() => resolve())));
+  const privateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-proxy-test-'));
+  t.after(() => fs.rmSync(privateDir, { recursive: true, force: true }));
+  const proxy = await startCaptureProxy({
+    upstream: new URL(`http://127.0.0.1:${upstreamPort}/`),
+    headerAuth: null,
+    queryAuth: null,
+    privateResolved: privateDir,
+    fileName: 'check-insert_and_read.bin',
+    sizeLimit: CHECK_BODY_SIZE_LIMIT,
+  });
+  t.after(() => proxy.close());
+  const sent = Buffer.from([1, 2, 3, 4]);
+  const checkRes = await fetch(`${proxy.url}check`, {
+    method: 'POST', body: sent, headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(checkRes.status, 200);
+  assert.deepEqual(Buffer.from(await checkRes.arrayBuffer()), Buffer.from([9, 9, 9]));
+  assert.equal(proxy.checkCount, 1);
+  assert.equal(proxy.checkSaved, true);
+  const saved = path.join(privateDir, 'check-insert_and_read.bin');
+  assert.deepEqual(fs.readFileSync(saved), sent);
+  assert.equal(fs.statSync(saved).mode & 0o777, 0o600);
+  assert.equal(upstreamReceived.length, 1);
+  assert.deepEqual(upstreamReceived[0].body, sent);
+  assert.deepEqual(proxy.endpointStatus, [{ endpoint: '/check', status: 200 }]);
+  const missing = await fetch(`${proxy.url}status`, { method: 'GET' });
+  assert.equal(missing.status, 404);
+  await missing.arrayBuffer();
+});
+
+test('capture proxy bounds bodies and routes', async (t) => {
+  const upstream = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => { res.statusCode = 200; res.end(Buffer.from([0])); });
+  });
+  const boundPort = await bindLoopback(t, upstream);
+  if (boundPort === null) return;
+  t.after(() => new Promise((resolve) => upstream.close(() => resolve())));
+  const privateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-proxy-test-'));
+  t.after(() => fs.rmSync(privateDir, { recursive: true, force: true }));
+  const proxy = await startCaptureProxy({
+    upstream: new URL(`http://127.0.0.1:${boundPort}/`),
+    headerAuth: null,
+    queryAuth: null,
+    privateResolved: privateDir,
+    fileName: 'check-insert_and_read.bin',
+    sizeLimit: 4,
+  });
+  t.after(() => proxy.close());
+  const oversize = await fetch(`${proxy.url}check`, {
+    method: 'POST', body: Buffer.from([1, 2, 3, 4, 5]),
+    headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(oversize.status, 413);
+  await oversize.arrayBuffer();
+  assert.equal(proxy.checkSaved, false);
+});
+
+test('classifyProxyError keeps transport, verdicts and unknowns distinct', () => {
+  const transport = { endpointStatus: [{ endpoint: '/check', status: 'upstream-transport-error' }] };
+  const rejected = { endpointStatus: [{ endpoint: '/check', status: 500 }] };
+  const quiet = { endpointStatus: [] };
+  assert.equal(classifyProxyError(new TypeError('fetch failed'), quiet, 'check').harnessKind,
+    'check-transport-failure');
+  assert.equal(classifyProxyError(new TypeError('fetch failed'), quiet, 'check').harnessExit, 4);
+  assert.equal(classifyProxyError(new Error('boom'), transport, 'check').harnessKind,
+    'check-transport-failure');
+  assert.equal(classifyProxyError(new Error('boom'), rejected, 'check').harnessKind, 'check-rejected');
+  assert.equal(classifyProxyError(new Error('boom'), rejected, 'check').harnessExit, 5);
+  assert.equal(classifyProxyError(new Error('boom'), quiet, 'check').harnessKind, 'check-failed');
+  assert.equal(classifyProxyError(new Error('boom'), quiet, 'prove').harnessKind, 'prove-failed');
+  const through = Object.assign(new Error('x'), { harnessKind: 'kept', harnessExit: 2 });
+  assert.equal(classifyProxyError(through, quiet, 'prove'), through);
+});
+
+test('atomicWrite lands mode 600', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-atomic-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'check.bin');
+  atomicWrite(file, Buffer.from([7]), 0o600);
+  assert.deepEqual(fs.readFileSync(file), Buffer.from([7]));
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+});
