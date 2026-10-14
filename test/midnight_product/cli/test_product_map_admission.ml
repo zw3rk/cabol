@@ -127,6 +127,25 @@ ENTRY-POINT READ-BALANCE USING ACCOUNT-KEY.
 END CONTRACT MAP-READ-ONLY.
 |}
 
+let map_read_unused_value = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-READ-UNUSED-VALUE.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+PROCEDURE DIVISION.
+ENTRY-POINT READ-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+END CONTRACT MAP-READ-UNUSED-VALUE.
+|}
+
 let map_raw_data = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. MAP-DATA-INSERT.
@@ -409,6 +428,12 @@ let tests =
         with_map_flag "" (fun () -> assert_refused map_read_only);
         with_map_flag "0" (fun () -> assert_refused map_read_only);
         with_map_flag "1" (fun () -> assert_admitted map_read_only));
+    "present-read refuses an unused value argument" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_read_unused_value in
+            assert_audit_admits "unused read value" abi exec;
+            assert_policy_refuses "unused read value" abi exec;
+            assert_refused map_read_unused_value));
     "insert-only still refuses with flag off and on" >:: (fun _ ->
         List.iter
           (fun value -> with_map_flag value (fun () -> assert_refused map_insert_only))

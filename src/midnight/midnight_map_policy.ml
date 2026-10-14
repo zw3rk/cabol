@@ -283,6 +283,12 @@ let classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
     | [ "query-map-insert"; "query-map-read" ] -> "insert-present-read"
     | _ -> fail "Promoted map circuits hold one read or one insert then one read"
   in
+  let expected_inputs =
+    if query_shape = "present-read" then [ enrolled_map_key ]
+    else [ enrolled_map_key; enrolled_map_value ]
+  in
+  if input_compacts <> expected_inputs then
+    fail "Promoted map query shape requires exactly its consumed public inputs";
   let read_key, read_into =
     match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-read") !queries with
     | Some (_, _, _, key, _, Some into) -> (key, into)
