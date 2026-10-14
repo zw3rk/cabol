@@ -30,7 +30,7 @@ type fk = mode -> bound -> (C.term, error) result
 (* A bounded list walk threading the seen-list: [row] sees each
    decoded element, the current seen term, and a recurse-with function
    taking the updated seen-list. *)
-let walk_list_fold scope (span : Builder.span) elem_rep list_data ~init row =
+let walk_list_fold scope (span : Builder.span) mode elem_rep list_data ~init row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let pairs = fresh scope "rows" in
@@ -40,7 +40,7 @@ let walk_list_fold scope (span : Builder.span) elem_rep list_data ~init row =
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span pairs ] (fun head ->
               with_prim scope span C.PTailList [ Builder.var span pairs ] (fun tail ->
-                  decode_to scope span elem_rep head (fun element ->
+                  decode_to scope ~mode span elem_rep head (fun element ->
                       row element (Builder.var span acc) (fun seen' ->
                           Builder.app span (C.TVar self) [ tail; seen' ]))))
         in
@@ -53,7 +53,7 @@ let walk_list_fold scope (span : Builder.span) elem_rep list_data ~init row =
            (Builder.app span (Builder.var span loop) [ converted; init ])))
 
 (* A bounded map walk threading the seen-list. *)
-let walk_map_fold scope (span : Builder.span) key_rep val_rep map_data ~init row =
+let walk_map_fold scope (span : Builder.span) mode key_rep val_rep map_data ~init row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let pairs = fresh scope "pairs" in
@@ -65,8 +65,8 @@ let walk_map_fold scope (span : Builder.span) key_rep val_rep map_data ~init row
               with_prim scope span C.PTailList [ Builder.var span pairs ] (fun tail ->
                   with_prim scope span C.PFstPair [ head ] (fun key_data ->
                       with_prim scope span C.PSndPair [ head ] (fun val_data ->
-                          decode_to scope span key_rep key_data (fun key ->
-                              decode_to scope span val_rep val_data (fun value ->
+                          decode_to scope ~mode span key_rep key_data (fun key ->
+                              decode_to scope ~mode span val_rep val_data (fun value ->
                                   row key value (Builder.var span acc)
                                     (fun seen' ->
                                       Builder.app span (C.TVar self)
@@ -92,7 +92,7 @@ let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
         lower_error loc (Printf.sprintf "cannot lower: `%s` walks a Data list" name)
       else
         let elem_rep = rep_of_typ scope.env elem_typ in
-        walk_list_fold scope span elem_rep list_term ~init:acc0
+        walk_list_fold scope span mode elem_rep list_term ~init:acc0
           (fun element acc_in recurse_with ->
             bind_or_test_member scope span loc bound elem_arg elem_rep element
               ~fail:(recurse_with acc_in) (fun bound1 ->
@@ -119,7 +119,7 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
       else
         let key_rep = rep_of_typ scope.env key_typ in
         let val_rep = rep_of_typ scope.env val_typ in
-        walk_map_fold scope span key_rep val_rep map_term ~init:acc0
+        walk_map_fold scope span mode key_rep val_rep map_term ~init:acc0
           (fun key_term val_term acc_in recurse_with ->
             bind_or_test_member scope span loc bound key_arg key_rep key_term
               ~fail:(recurse_with acc_in) (fun bound1 ->
@@ -142,7 +142,7 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
   let* map_term, key_rep, key_term, val_rep, val_arg =
     map_lookup_args scope span loc bound name args signature
   in
-  walk_map_fold scope span key_rep val_rep map_term ~init:acc0
+  walk_map_fold scope span mode key_rep val_rep map_term ~init:acc0
     (fun key_value val_value acc_in recurse_with ->
       let* row_mode = with_acc loc mode acc_in in
       let* then_ =

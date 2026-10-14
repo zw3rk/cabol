@@ -12,8 +12,11 @@
 % substitute at the use site.
 
 % Named types with no on-chain wrapper (provisional spelling, M1):
-% a scalar is plain bytes or a plain integer on chain.
-:- scalar(payment_key_hash, bytes).
+% a scalar is plain bytes or a plain integer on chain. `bytes(N)` is a
+% byte string of exactly N bytes. The locked boundary checks that width
+% when it decodes the scalar. A bare `bytes` scalar, such as a
+% transaction id, accepts any length.
+:- scalar(payment_key_hash, bytes(28)).
 :- scalar(currency_symbol, bytes).
 :- scalar(token_name, bytes).
 :- scalar(script_hash, bytes).
@@ -201,6 +204,9 @@
 % then defines the imported relations.
 
 % Signers: tx_signer/2 is membership in the TxInfo signatories list.
+% The element is payment_key_hash, a bytes(28) scalar. The locked
+% boundary checks every element of that list, including elements after
+% a match: a wrong kind or a wrong length is the script reject.
 :- predicate(signatories_member/2).
 :- argument(signatories_member/2, 1, list(payment_key_hash), in).
 :- argument(signatories_member/2, 2, payment_key_hash, out).

@@ -99,12 +99,28 @@ let test_maybe_declaration _ =
 let test_scalars _ =
   let file = expect_schema_ok ~module_name:"cardano_plutus_v3"
       (Option.get (Schema.embedded_text "cardano_plutus_v3")) in
+  (match Schema.find_scalar_in file "payment_key_hash" with
+  | Some (Schema.Scalar_bytes_width 28) -> ()
+  | _ -> assert_failure "payment_key_hash must be bytes(28)");
   List.iter
     (fun name ->
       match Schema.find_scalar_in file name with
       | Some Schema.Scalar_bytes -> ()
       | _ -> assert_failure (Printf.sprintf "missing bytes scalar %s" name))
-    [ "payment_key_hash"; "currency_symbol"; "token_name"; "script_hash" ]
+    [ "currency_symbol"; "token_name"; "script_hash" ];
+  let zero =
+    expect_schema_refusal "CLOG-E3100" ~module_name:"width_zero"
+      ":- scalar(payment_key_hash, bytes(0)).\n"
+  in
+  assert_bool "a zero byte width is refused"
+    (let needle = "a byte width must be positive" in
+     let message = zero.Schema.message in
+     let rec contains from =
+       let n = String.length needle in
+       from + n <= String.length message
+       && (String.sub message from n = needle || contains (from + 1))
+     in
+     contains 0)
 
 let imported_arities =
   [ ("tx_signer", 2); ("tx_validity_start", 2); ("tx_validity_end", 2);

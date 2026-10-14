@@ -1,0 +1,10 @@
+:- module(shadow_tx_info_before, [go/1]).
+:- use_module(foreign_tx_info).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(go/1).
+go(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, just(vesting_datum(Beneficiary, Deadline))))) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
+    From >= Deadline.

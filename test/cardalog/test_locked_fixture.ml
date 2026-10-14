@@ -233,27 +233,44 @@ let fin ?(closed = true) t = constr 0 [ constr 1 [ i t ]; constr (if closed then
 let neg_inf = constr 0 [ constr 0 []; constr 1 [] ]
 let pos_inf = constr 0 [ constr 2 []; constr 1 [] ]
 
-let wide_txinfo ?(extra = []) ~signers ~lower ~upper () =
+let wide_txinfo ?(extra = []) ?range ?signatories ?sigs ~signers ~lower ~upper () =
   let out =
     constr 0
       [ constr 0 [ constr 0 [ b beneficiary ]; constr 1 [] ];
         U.Map [ (b (by ""), U.Map [ (b (by ""), i 1000) ]) ]; constr 0 []; constr 1 [] ]
   in
+  let validity =
+    match range with Some term -> term | None -> constr 0 [ lower; upper ]
+  in
+  let sigs =
+    match sigs with
+    | Some term -> term
+    | None -> (
+        match signatories with
+        | Some items -> list items
+        | None -> list (List.map (fun s -> b (by s)) signers))
+  in
   constr 0
     ([ list [ constr 0 [ txoutref; out ] ]; list []; list [ out ]; i 200; U.Map []; list [];
-       U.Map []; constr 0 [ lower; upper ]; list (List.map (fun s -> b (by s)) signers);
-       U.Map []; U.Map []; b (by "synthetic-current-tx"); U.Map []; list []; constr 1 []; constr 1 [] ]
+       U.Map []; validity; sigs; U.Map []; U.Map []; b (by "synthetic-current-tx"); U.Map [];
+       list []; constr 1 []; constr 1 [] ]
      @ extra)
 
 let default_datum = vesting_datum beneficiary deadline
 
 let wide ?(tx_extra = []) ?(ctx_extra = []) ?(signers = [ ben_s ]) ?(lower = fin 1000)
-    ?(upper = fin 2000000) ?(info = spending_info (just default_datum)) () =
-  constr 0 ([ wide_txinfo ~extra:tx_extra ~signers ~lower ~upper (); i 0; info ] @ ctx_extra)
+    ?(upper = fin 2000000) ?(info = spending_info (just default_datum)) ?range ?signatories
+    ?sigs () =
+  constr 0
+    ([ wide_txinfo ~extra:tx_extra ~signers ~lower ~upper ?range ?signatories ?sigs (); i 0; info ]
+     @ ctx_extra)
 
 let datum_info fields = spending_info (just (constr 0 fields))
 
-let b27 = "012345678901234567890123456"
+(* A second 28-byte key. The previous case used 27 bytes and expected
+   acceptance; a payment_key_hash is 28 bytes, so that context was
+   malformed against the declaration. Both ports still accept this one. *)
+let other_key = "abcdefghijklmnopqrstuvwxyz01"
 
 let wide_cases =
   [ ("signed at the deadline", wide (), Accept);
@@ -263,8 +280,8 @@ let wide_cases =
      wide ~signers:[ other_s; "yyyyyyyyyyyyyyyyyyyyyyyyyyyy"; ben_s ] (), Accept);
     ("open lower bound at deadline - 1", wide ~lower:(fin ~closed:false 999) (), Accept);
     ("upper bound +inf", wide ~upper:pos_inf (), Accept);
-    ("beneficiary of 27 bytes, signed by it",
-     wide ~signers:[ b27 ] ~info:(datum_info [ b (by b27); i deadline ]) (), Accept);
+    ("second 28-byte beneficiary, signed by it",
+     wide ~signers:[ other_key ] ~info:(datum_info [ b (by other_key); i deadline ]) (), Accept);
     ("open lower bound at deadline - 2", wide ~lower:(fin ~closed:false 998) (), Reject);
     ("closed lower bound at deadline - 1", wide ~lower:(fin 999) (), Reject);
     ("lower bound -inf", wide ~lower:neg_inf (), Reject);
@@ -481,6 +498,382 @@ let test_unresolved_record_refused _ =
         [ "record `tx_out_ref`"; "schema `boundary_spending`"; "cardano_plutus_v3";
           "extra_record"; "does not lower unchecked" ]
 
+(* {1 Boundary laws}
+
+   The locked route checks every Data value it unwraps, and checks a
+   declared byte width at that unwrap. These contexts are the locked
+   artifact and a second program with the same head. The older port does
+   not decode them, so the verdict is not compared with it. PasCard's
+   fixture sees the same contexts. *)
+
+let short_key = "012345678901234567890123456"
+
+let same_route_source =
+  ":- module(boundary_same, [claim/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- use_module(vesting_datum_v1).\n\
+   :- plutus(v3).\n\
+   :- export_validator(claim/1).\n\
+   claim(script_context(TxInfo, _Redeemer,\n\
+       spending_script(_TxOutRef, just(vesting_datum(Beneficiary, Deadline))))) :-\n\
+       tx_signer(TxInfo, Beneficiary),\n\
+       tx_validity_start(TxInfo, From),\n\
+       From >= Deadline.\n"
+
+let compile_locked ~filename source =
+  match Cabol_cardalog.Locked_lower.compile ~filename source with
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "%s must lower: %s: %s" filename error.Cabol_cardalog.Locked_lower.code
+           error.Cabol_cardalog.Locked_lower.message)
+  | Ok compiled -> (
+      match compiled.Cabol_cardalog.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (filename ^ ": compile returned no artifacts"))
+
+let same_route_artifacts = lazy (compile_locked ~filename:"boundary_same.clog" same_route_source)
+
+let pascard_fixture_path =
+  Filename.concat project_root "test/family/locked_fc01/family_vesting_claim.pascard"
+
+let pascard_artifacts =
+  lazy
+    (let source = read_file pascard_fixture_path in
+     let outcome = Cabol_pascard.Pascard.compile_source source in
+     match outcome.Cabol_backend.Compile.artifacts with
+     | Some arts -> arts
+     | None ->
+         let codes =
+           String.concat ";"
+             (List.map
+                (fun (diagnostic : Cabol_backend.Diagnostic.t) -> diagnostic.code)
+                outcome.Cabol_backend.Compile.diagnostics)
+         in
+         assert_failure ("pascard fixture must compile: " ^ codes))
+
+let datum_of key = datum_info [ b (by key); i deadline ]
+
+let opened t = fin ~closed:false t
+
+let boundary_cases =
+  let key28 = ben_s in
+  let accept_info = datum_of key28 in
+  [ ("finite closed at the deadline", wide ~lower:(fin 1000) ~info:accept_info (), true);
+    ("finite opened at deadline - 1", wide ~lower:(opened 999) ~info:accept_info (), true);
+    ("finite opened at the deadline", wide ~lower:(opened 1000) ~info:accept_info (), true);
+    ("finite closed one millisecond early", wide ~lower:(fin 999) ~info:accept_info (), false);
+    ("finite opened two milliseconds early", wide ~lower:(opened 998) ~info:accept_info (), false);
+    ("lower bound negative infinity, closed", wide ~lower:neg_inf (), false);
+    ("lower bound negative infinity, opened",
+     wide ~lower:(constr 0 [ constr 0 []; constr 0 [] ]) (), false);
+    ("lower bound positive infinity, closed", wide ~lower:pos_inf (), false);
+    ("lower bound positive infinity, opened",
+     wide ~lower:(constr 0 [ constr 2 []; constr 0 [] ]) (), false);
+    ("upper bound negative infinity", wide ~upper:neg_inf (), true);
+    ("upper bound positive infinity", wide ~upper:pos_inf (), true);
+    ("upper bound opened finite", wide ~upper:(opened 2000000) (), true);
+    ("one signatory", wide ~signers:[ key28 ] (), true);
+    ("two signatories, key second", wide ~signers:[ other_s; key28 ] (), true);
+    ("three signatories",
+     wide ~signers:[ other_s; "yyyyyyyyyyyyyyyyyyyyyyyyyyyy"; key28 ] (), true);
+    ("empty transaction id and index 0",
+     wide ~info:(constr 1 [ constr 0 [ b Bytes.empty; i 0 ]; just (vesting_datum beneficiary deadline) ])
+       (),
+     true);
+    ("empty transaction id and negative index",
+     wide
+       ~info:
+         (constr 1
+            [ constr 0 [ b Bytes.empty; i (-1) ]; just (vesting_datum beneficiary deadline) ])
+       (),
+     true);
+    ("datum is an integer", wide ~info:(spending_info (just (i 0))) (), false);
+    ("datum missing a field", wide ~info:(datum_info [ b beneficiary ]) (), false);
+    ("datum beneficiary is an integer", wide ~info:(datum_info [ i 0; i deadline ]) (), false);
+    ("datum deadline is bytes", wide ~info:(datum_info [ b beneficiary; b (by "x") ]) (), false);
+    ("maybe is an integer", wide ~info:(spending_info (i 0)) (), false);
+    ("maybe just is empty", wide ~info:(spending_info (constr 0 [])) (), false);
+    ("validity range is an integer", wide ~range:(i 0) (), false);
+    ("validity range missing a field", wide ~range:(constr 0 [ fin 1000 ]) (), false);
+    ("lower bound is an integer", wide ~lower:(i 0) (), false);
+    ("lower bound missing a field", wide ~lower:(constr 0 [ constr 1 [ i 1000 ] ]) (), false);
+    ("extended point is an integer", wide ~lower:(constr 0 [ i 0; constr 1 [] ]) (), false);
+    ("finite point missing a field", wide ~lower:(constr 0 [ constr 1 []; constr 1 [] ]) (), false);
+    ("finite time is bytes", wide ~lower:(constr 0 [ constr 1 [ b beneficiary ]; constr 1 [] ]) (),
+     false);
+    ("closure is an integer", wide ~lower:(constr 0 [ constr 1 [ i 1000 ]; i 0 ]) (), false);
+    ("signatory list is an integer", wide ~sigs:(i 0) (), false);
+    ("signatory element is an integer", wide ~signatories:[ i 0 ] (), false);
+    ("extra integer after the signatory", wide ~signatories:[ b beneficiary; i 0 ] (), false);
+    ("signatory is 27 bytes",
+     wide ~signers:[ short_key ] ~info:(datum_of short_key) (), false);
+    ("27-byte element after the signatory",
+     wide ~signatories:[ b beneficiary; b (by short_key) ] (), false);
+    ("transaction is an integer", constr 0 [ i 0; i 0; spending_info (just default_datum) ], false);
+    ("transaction missing a field",
+     constr 0
+       [ constr 0
+           [ list []; list []; list []; i 200; U.Map []; list []; U.Map []; fin 1000;
+             list [ b beneficiary ]; U.Map []; U.Map []; b (by "synthetic-current-tx"); U.Map [];
+             list []; constr 1 [] ];
+         i 0; spending_info (just default_datum) ],
+     false);
+    ("script info is an integer", wide ~info:(i 0) (), false);
+    ("script info missing a field", wide ~info:(constr 1 [ txoutref ]) (), false);
+    ("script context is an integer", i 0, false);
+    ("script context missing a field",
+     constr 0 [ wide_txinfo ~signers:[ ben_s ] ~lower:(fin 1000) ~upper:(fin 2000000) (); i 0 ],
+     false) ]
+
+let test_boundary_agrees_with_pascard _ =
+  let locked = Lazy.force locked_artifacts in
+  let pascard = Lazy.force pascard_artifacts in
+  let same = Lazy.force same_route_artifacts in
+  List.iter
+    (fun (label, ctx, accept) ->
+      if accept then (
+        assert_unit ("locked / " ^ label) locked ctx;
+        assert_unit ("pascard / " ^ label) pascard ctx;
+        assert_unit ("same route / " ^ label) same ctx)
+      else (
+        assert_error_term ("locked / " ^ label) locked ctx;
+        assert_error_term ("pascard / " ^ label) pascard ctx;
+        assert_error_term ("same route / " ^ label) same ctx))
+    boundary_cases
+
+let boundary_probe name =
+  Filename.concat project_root (Filename.concat "test/cardalog/boundary_id" name)
+
+let compile_boundary filename =
+  let path = boundary_probe filename in
+  let source = read_file path in
+  match Cabol_cardalog.Locked_lower.compile ~filename:path source with
+  | Error error -> Error error
+  | Ok compiled -> (
+      match compiled.Cabol_cardalog.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+      | None -> assert_failure (filename ^ ": compile returned no artifacts")
+      | Some arts -> Ok arts)
+
+let boundary_ok filename =
+  match compile_boundary filename with
+  | Ok arts -> arts
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "%s must lower: %s: %s" filename error.Cabol_cardalog.Locked_lower.code
+           error.Cabol_cardalog.Locked_lower.message)
+
+let test_owner_wins_over_foreign_scalar _ =
+  let arts = boundary_ok "owner_wins.clog" in
+  let claim fields = datum_info fields in
+  assert_unit "owner bytes(28) accepts"
+    arts
+    (wide ~info:(claim [ b beneficiary; i deadline ]) ());
+  assert_error_term "owner rejects 27 bytes"
+    arts
+    (wide ~signers:[ short_key ] ~info:(claim [ b (by short_key); i deadline ]) ());
+  assert_error_term "owner rejects an integer beneficiary"
+    arts
+    (wide ~info:(claim [ i 0; i deadline ]) ());
+  assert_error_term "owner rejects an integer signatory after the key"
+    arts
+    (wide ~signatories:[ b beneficiary; i 0 ] ~info:(claim [ b beneficiary; i deadline ]) ())
+
+let test_list_owner_ignores_foreign_scalar _ =
+  let arts = boundary_ok "list_shadow.clog" in
+  assert_unit "library width accepts a 28-byte signatory" arts (wide ());
+  assert_error_term "library width rejects an integer signatory" arts
+    (wide ~signatories:[ i 0 ] ());
+  assert_error_term "library width rejects an integer after a match" arts
+    (wide ~signatories:[ b beneficiary; i 0 ] ());
+  assert_error_term "library width rejects 27 bytes" arts (wide ~signers:[ short_key ] ())
+
+let test_unresolved_borrowed_scalar_refused _ =
+  let filename = "unresolved_scalar.clog" in
+  let path = boundary_probe filename in
+  match compile_boundary filename with
+  | Ok _ -> assert_failure "an unresolved borrowed scalar must be refused"
+  | Error error ->
+      let start = error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax.start_pos in
+      assert_equal ~msg:"refusal code" "CLOG-E3103" error.Cabol_cardalog.Locked_lower.code;
+      assert_equal ~msg:"refusal file" path start.Cabol_cardalog.Syntax.filename;
+      assert_equal ~msg:"refusal line" 8 start.Cabol_cardalog.Syntax.line;
+      let message = error.Cabol_cardalog.Locked_lower.message in
+      List.iter
+        (fun needle ->
+          assert_bool
+            (Printf.sprintf "diagnostic must mention %s; got %s" needle message)
+            (let rec contains from =
+               let n = String.length needle in
+               from + n <= String.length message
+               && (String.sub message from n = needle || contains (from + 1))
+             in
+             contains 0))
+        [ "`payment_key_hash`"; "schema `open_datum`"; "borrowed_pkh_bytes";
+          "borrowed_pkh_integer"; "does not lower unchecked" ]
+
+(* {1 Structural ownership}
+
+   A foreign scalar does not replace a record the owning schema
+   declares. Both import orders of the three vesting programs accept a
+   well-formed context and still reject an early closed bound. A named
+   unused context, transaction, or reference does the same. *)
+
+let owner_record_programs =
+  [ "shadow_tx_info_before.clog"; "shadow_tx_info_after.clog";
+    "shadow_tx_out_ref_before.clog"; "shadow_tx_out_ref_after.clog";
+    "shadow_validity_range_before.clog"; "shadow_validity_range_after.clog" ]
+
+let test_owner_record_beats_foreign_scalar _ =
+  let good = wide () in
+  let early = wide ~lower:(fin 999) () in
+  List.iter
+    (fun filename ->
+      let arts = boundary_ok filename in
+      assert_unit (filename ^ " accepts a well-formed context") arts good;
+      assert_error_term (filename ^ " rejects a closed bound one millisecond early") arts early)
+    owner_record_programs
+
+let unused_structural_programs =
+  [ "unused_tx_before.clog"; "unused_tx_after.clog"; "unused_ref_before.clog";
+    "unused_ref_after.clog"; "unused_ctx_before.clog"; "unused_ctx_after.clog" ]
+
+let test_named_unused_structural_accepts _ =
+  let good = wide () in
+  let bad_ref = wide ~info:(constr 1 [ i 7; just default_datum ]) () in
+  List.iter
+    (fun filename ->
+      let arts = boundary_ok filename in
+      assert_unit (filename ^ " accepts a well-formed context") arts good;
+      if filename <> "unused_ctx_before.clog" && filename <> "unused_ctx_after.clog" then
+        assert_error_term (filename ^ " rejects an integer reference") arts bad_ref)
+    unused_structural_programs
+
+(* {1 Literal scalar patterns}
+
+   A literal uses the field's scalar kind and width. A short bytes(5)
+   literal and a string at an integer field are located refusals. A
+   literal of the declared width accepts that value. *)
+
+let assert_literal_refused filename needles =
+  let path = boundary_probe filename in
+  match compile_boundary filename with
+  | Ok _ -> assert_failure (filename ^ " must be refused")
+  | Error error ->
+      let start = error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax.start_pos in
+      assert_equal ~msg:"refusal code" "CLOG-E3103" error.Cabol_cardalog.Locked_lower.code;
+      assert_equal ~msg:"refusal file" path start.Cabol_cardalog.Syntax.filename;
+      let message = error.Cabol_cardalog.Locked_lower.message in
+      List.iter
+        (fun needle ->
+          assert_bool
+            (Printf.sprintf "diagnostic must mention %s; got %s" needle message)
+            (let rec contains from =
+               let n = String.length needle in
+               from + n <= String.length message
+               && (String.sub message from n = needle || contains (from + 1))
+             in
+             contains 0))
+        needles
+
+let test_short_bytes_literal_refused _ =
+  assert_literal_refused "fixed_short_literal.clog"
+    [ "1 bytes"; "bytes(5)" ]
+
+let test_string_at_integer_literal_refused _ =
+  assert_literal_refused "integer_string_literal.clog" [ "bytes"; "integer" ]
+
+let fixed_info fields = datum_info fields
+
+let test_width_literal_accepts _ =
+  let arts = boundary_ok "fixed_valid_literal.clog" in
+  assert_unit "five-byte literal accepts" arts (wide ~info:(fixed_info [ b (by "short"); i 0 ]) ());
+  assert_error_term "one-byte value rejects" arts (wide ~info:(fixed_info [ b (by "x"); i 0 ]) ());
+  assert_error_term "other five bytes reject" arts
+    (wide ~info:(fixed_info [ b (by "other"); i 0 ]) ())
+
+let test_well_typed_literals_accept _ =
+  let arts = boundary_ok "fixed_both_literal.clog" in
+  assert_unit "width and integer literal accept" arts
+    (wide ~info:(fixed_info [ b (by "short"); i 0 ]) ());
+  assert_error_term "wrong integer rejects" arts
+    (wide ~info:(fixed_info [ b (by "short"); i 1 ]) ());
+  assert_error_term "bytes at the integer literal reject" arts
+    (wide ~info:(fixed_info [ b (by "short"); b (by "bad") ]) ())
+
+(* The opened and closed tags are the only closures. Tag 3 and tag -1
+   are not opened, so a finite point at the deadline does not succeed. *)
+let test_declared_closure_tags _ =
+  let arts = Lazy.force locked_artifacts in
+  assert_unit "closed at the deadline" arts (wide ~lower:(fin 1000) ());
+  assert_unit "opened one millisecond early" arts (wide ~lower:(fin ~closed:false 999) ());
+  assert_error_term "closure tag 3" arts
+    (wide ~lower:(constr 0 [ constr 1 [ i 1000 ]; constr 3 [] ]) ());
+  assert_error_term "closure tag -1" arts
+    (wide ~lower:(constr 0 [ constr 1 [ i 1000 ]; constr (-1) [] ]) ())
+
+(* A literal output used to be copied from the first alternative onto
+   the others, and the opened alternative's variable disappeared.
+   `tx_validity_start(Tx, 1000)` compiles. Closed 1000 and opened 999
+   accept; closed 999, opened 1000, an integer bound, and closure tag
+   3 reject. Tag 3 is the unknown closure in this suite. *)
+let test_literal_endpoint_thresholds _ =
+  let arts = boundary_ok "literal_endpoint.clog" in
+  let unknown = constr 0 [ constr 1 [ i 1000 ]; constr 3 [] ] in
+  assert_unit "closed 1000" arts (wide ~lower:(fin 1000) ());
+  assert_unit "opened 999" arts (wide ~lower:(fin ~closed:false 999) ());
+  assert_error_term "closed 999" arts (wide ~lower:(fin 999) ());
+  assert_error_term "opened 1000" arts (wide ~lower:(fin ~closed:false 1000) ());
+  assert_error_term "integer bound" arts (wide ~lower:(i 9) ());
+  assert_error_term "closure tag 3" arts (wide ~lower:unknown ())
+
+(* `pick(Box, 5)` rewrites the closed clause's repeated `X` to the
+   literal 5 and leaves the opened clause's first field a variable.
+   The opened datum accepts either integer in that field. *)
+let attack_box a b tag = constr 0 [ i a; i b; constr tag [] ]
+
+let attack_info a b tag = datum_info [ attack_box a b tag ]
+
+let test_opened_alternative_keeps_its_variable _ =
+  let arts = boundary_ok "share_bindings.clog" in
+  let check label accept a b tag =
+    let ctx = wide ~info:(attack_info a b tag) () in
+    if accept then assert_unit label arts ctx else assert_error_term label arts ctx
+  in
+  check "opened 1 5" true 1 5 0;
+  check "opened 4 5" true 4 5 0;
+  check "closed 5 5" true 5 5 1;
+  check "closed 1 5" false 1 5 1;
+  check "opened 5 1" false 5 1 0;
+  check "closure tag 3" false 1 5 3
+
+(* Both outputs are the record's first field, so the second field does
+   not decide `N <= M`. Opened and closed datums accept, including a
+   first field larger than the second. An unknown closure tag and a
+   non-record datum reject by the error term. *)
+let test_cross_alias_keeps_both_outputs _ =
+  let filename = "cross_alias.clog" in
+  let path = boundary_probe filename in
+  let source = read_file path in
+  (match Cabol_cardalog.Locked_surface.check_program ~filename:path source with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("cross_alias must check: " ^ Cabol_cardalog.Locked_surface.string_of_error error));
+  let arts = boundary_ok filename in
+  let check label accept a b tag =
+    let ctx = wide ~info:(attack_info a b tag) () in
+    if accept then assert_unit label arts ctx else assert_error_term label arts ctx
+  in
+  List.iter
+    (fun (a, b) ->
+      check (Printf.sprintf "opened %d %d" a b) true a b 0;
+      check (Printf.sprintf "closed %d %d" a b) true a b 1)
+    [ (1, 5); (4, 5); (5, 5); (5, 1); (2, 3) ];
+  check "closure tag 3" false 1 5 3;
+  assert_error_term "integer datum" arts (wide ~info:(datum_info [ i 9 ]) ());
+  assert_error_term "bytes in an integer field" arts
+    (wide ~info:(datum_info [ constr 0 [ b (by "bad"); i 5; constr 0 [] ] ]) ())
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -508,6 +901,20 @@ let suite =
       "extra constructor after the standard library" >:: test_constructor_after_library;
       "extra constructor before the standard library" >:: test_constructor_before_library;
       "unresolved record ownership is a located refusal" >:: test_unresolved_record_refused;
+      "boundary agrees with pascard" >:: test_boundary_agrees_with_pascard;
+      "owning schema wins over a foreign scalar" >:: test_owner_wins_over_foreign_scalar;
+      "signatory width ignores a foreign scalar" >:: test_list_owner_ignores_foreign_scalar;
+      "unresolved borrowed scalar is a located refusal" >:: test_unresolved_borrowed_scalar_refused;
+      "owner record beats a foreign scalar" >:: test_owner_record_beats_foreign_scalar;
+      "named unused structural value accepts" >:: test_named_unused_structural_accepts;
+      "short bytes literal is a located refusal" >:: test_short_bytes_literal_refused;
+      "string literal at an integer field is a located refusal" >:: test_string_at_integer_literal_refused;
+      "literal of the declared width accepts" >:: test_width_literal_accepts;
+      "well-typed literals accept" >:: test_well_typed_literals_accept;
+      "only declared closure tags succeed" >:: test_declared_closure_tags;
+      "literal validity endpoint keeps both alternatives" >:: test_literal_endpoint_thresholds;
+      "opened alternative keeps its own variable" >:: test_opened_alternative_keeps_its_variable;
+      "repeated output keeps the head alias" >:: test_cross_alias_keeps_both_outputs;
     ]
 
 let () = run_test_tt_main suite

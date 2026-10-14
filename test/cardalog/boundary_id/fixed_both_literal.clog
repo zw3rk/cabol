@@ -1,0 +1,6 @@
+:- module(fixed_both_literal, [go/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(fixed_datum).
+:- plutus(v3).
+:- export_validator(go/1).
+go(script_context(_, _, spending_script(_, just(fixed_datum("short", 0))))).
