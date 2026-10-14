@@ -820,7 +820,7 @@ extension, not a claim that this eleven-table subset is all of db-sync.
 | `get_governance_body_utxo`: council (N-G) | Latest output at council address with configured **policy**, at or before the reference block. Selects datum and position/reference; orders block DESC, tx index DESC, LIMIT 1. No name, quantity or spentness predicate. |
 | `get_governance_body_utxo`: technical committee (N-G) | Same SQL, independently bound to technical-committee address/policy. Spending is assumed to be replacement, not removal; retain the actual latest created row even when spent. |
 | `get_latest_block_for_epoch` (N-A) | Highest slot with `epoch_no <= data_epoch`, requiring non-null slot and block numbers. This is a historical address-state cutoff, not the present UTxO set. |
-| `get_latest_stable_epoch` (N-A cache) | Highest numbered block joined to the block numbered `latest−k`; returns that stable block's epoch **minus one**. Missing joined block gives no result, not a fabricated stable epoch. |
+| `get_latest_stable_epoch` (N-A cache) | Highest numbered **qualifying pair** `(block,stable_block)` satisfying `block.block_no−k=stable_block.block_no`; returns the stable block's epoch **minus one**. If the highest block has no k-behind match, SQL can select an older qualifying pair; only absence of all qualifying pairs gives no result. |
 | `get_stake_distribution` (N-A) | `SUM(epoch_stake.amount)` grouped by raw 28-byte pool hash for the exact data epoch. No ordering. Empty map and a missing pool in a nonempty map have different upstream meanings. |
 | `get_token_utxo_for_epoch` (N-A) | Latest output containing permissioned-candidate `ident` at `origin_epoch <= data_epoch`; returns origin reference/epoch/block/slot/tx index and optional datum. Orders block DESC, tx index DESC, LIMIT 1; intentionally does not test spentness. |
 | `get_epoch_nonce` (N-A) | `SELECT nonce FROM epoch_param WHERE epoch_no=$1`; absent row returns `None`; a present SQL NULL cannot decode into its non-optional byte vector. Preserve the reference behavior and readiness distinction. |
@@ -1007,6 +1007,22 @@ selection margin is not applied in that by-hash condition. Mainnet N-N pins
 k=2160, f=0.05, margin=10 and one-second slots: minimum age 43200 seconds,
 maximum age 129600 seconds. Retain exact preset clock anchors and genesis hashes.
 
+N-A's `CandidateDataSourceCacheConfig::from_env` separately reads raw
+`CARDANO_SECURITY_PARAMETER` using `Env::raw()`; `CFG_PRESET` does not supply
+that raw value. Require it explicitly and verify equality with the effective
+`MidnightCfg.cardano_security_parameter` after all preset, CLI and environment
+overrides. Missing raw configuration can fail construction; a mismatched value
+changes candidate cache stability even if block selection uses the intended k.
+For these pinned Mainnet and Preprod presets the matching value is 2160. The
+default preset has k=432 and Preview-like era-clock anchors; never infer effective
+settings from a network label. Capture each actual invocation's redacted
+`SHOW_CONFIG=true`, `SHOW_SECRETS=false` output and compare k, f, margin, all five
+`mc__` epoch/slot clock fields, selected chain/resources and network/genesis
+identity with the pinned network configuration and both databases; require
+effective `use_main_chain_follower_mock=false`. Compare the raw candidate-cache
+environment independently. Reject conflicts before activation;
+do not silently override intentional user configuration or mix network clocks.
+
 Publishing only S when S is already H−k makes latest selection approximately
 H−2k−margin and changes freshness/liveness. This specification therefore does
 **not** recommend a settled-only tip for the unchanged normal follower, nor
@@ -1131,10 +1147,10 @@ Conway/Byron fixtures are codec inputs, not proof that they contain these events
 
 | Lane | Concrete executable work and acceptance |
 | --- | --- |
-| A0 — immutable seams and schema | Verify Kalxas/Bean artifact tuple/checksums and needed facade methods; record actual export source identity, genesis/floor/head and real fixture byte hashes. Initialize disposable standard db-sync 13.7.2.1 from authenticated history, introspect relation columns/domains/indexes and capture actual row decodes. Report unavailable APIs/coverage as blocking gaps. |
+| A0 — immutable seams and schema | Verify effective preset/CLI/env configuration and raw candidate-cache k equality, network/genesis/clock identity, Kalxas/Bean artifact tuple/checksums and needed facade methods; record actual export source identity, genesis/floor/head and real fixture byte hashes. Initialize disposable standard db-sync 13.7.2.1 from authenticated history, introspect relation columns/domains/indexes and capture actual row decodes. Report unavailable APIs/coverage as blocking gaps. |
 | A1 — first authentic vertical | Project the real frozen window/dependencies and source-head context; execute every N-CN event/bounds query through the pinned sqlx types and public cNIGHT genesis command on both databases. Compare Plutus data, references, quantities, timestamps, event order and resulting genesis state/cursor. Require nonempty intended create/spend/registration/deregistration events. |
 | A2 — complete six-consumer contract | Add real council and technical-committee changes, permissioned/registered candidates, complete E−2 pool snapshot and consensus nonce, bridge metadata/transfers and block/RPC queries. Execute every inventory row and actual normal cold/warm follower paths under intended SELECT-only runtime role. Missing legitimate events need a separate real fixture, not invented rows or disabled checks. |
-| A3 — recovery and rejection | Replay authentic alternate-fork block captures through actual ingress/staging, rollback/reconnect and restart at forced precommit/postcommit points. Test duplicate delivery, wrong genesis/magic, wrong hashes/parent, stale cursor, before-floor/gap, truncated/invalid CBOR, missing datum/input/dependency, partial epoch slice/nonce, reassigned asset ID and startup index/schema failures. Published readers must retain one generation and errors must stay observable. |
+| A3 — recovery and rejection | Replay authentic alternate-fork block captures through actual ingress/staging, rollback/reconnect and restart at forced precommit/postcommit points. Test duplicate delivery, wrong genesis/magic, wrong hashes/parent, stale cursor, before-floor/gap, truncated/invalid CBOR, missing datum/input/dependency, partial epoch slice/nonce, reassigned asset ID, missing/mismatched raw `CARDANO_SECURITY_PARAMETER`, wrong/default/CLI-overridden effective network configuration and startup index/schema failures. Published readers must retain one generation and errors must stay observable. |
 | A4 — actual historical node replay | Run a disposable unmodified Midnight 1.0.400 archive node, no mainchain mocks or skipped inherent checks, against the adapter generation and independently against standard db-sync with equal chain preset/fixture/pins. Compare imported mainchain references, candidate/governance/bridge/cNIGHT state and accepted/rejected Midnight blocks, including the historical issue-2229 boundary. A1/A2 SQL equality alone does not pass A4. |
 | A5 — live protocol and generation turnover | In separately authorized disposable infrastructure, use the actual Bean/Kalxas public protocol/export seam and standard db-sync reference; prove negotiation, retained historical bytes, intersection, reconnect and rollback, then cold generation activation with no surviving old sessions/caches. Measure full catch-up/freshness/outage at real scale; require current stable hash/height agreement and sustained unmodified node imports. Only this can qualify continuous service. |
 
@@ -1143,6 +1159,8 @@ node binary/resources and protected PostgreSQL service profiles (commands are a
 recipe, **not executed evidence**):
 
 ```sh
+export CFG_PRESET=mainnet CARDANO_SECURITY_PARAMETER=2160
+export SHOW_CONFIG=true SHOW_SECRETS=false
 psql service=midnight_adapter_fixture -v ON_ERROR_STOP=1 -f query_inventory.sql
 psql service=midnight_dbsync_reference -v ON_ERROR_STOP=1 -f query_inventory.sql
 CFG_PRESET=mainnet midnight-node generate-c-night-genesis \
@@ -1156,6 +1174,12 @@ CFG_PRESET=mainnet midnight-node generate-ics-genesis \
   --cardano-tip "$fixture_reference_hash" --output "$adapter_ics_result"
 ```
 
+For Preprod, select `CFG_PRESET=preprod` and the same pinned raw
+`CARDANO_SECURITY_PARAMETER=2160`, with Preprod's own genesis/resources/clocks.
+For each command above and the normal-node route, verify the captured effective
+configuration and separately read raw k satisfy the equality checks above before
+accepting results. These exports are recipe requirements, not executed checks.
+
 `query_inventory.sql` is a proposed implementation test fixture, not a file
 currently shipped here: mechanically retain the exact pinned SQL/bind parameters
 above, with reference hashes/addresses/epochs supplied by authentic fixture
@@ -1165,6 +1189,12 @@ separate output paths. Confirm names/options with that actual binary's `--help`;
 never expose connection strings in logs. Bound each run with the existing timeout
 wrapper and preserve live progress. Then run the actual normal archive-node route
 for A4/A5; CLI genesis output is not substitute evidence for block import.
+
+Add an exact-source stable-epoch control with the latest block's k-behind row
+missing but an older qualifying pair retained, and a second control with no
+qualifying pairs. Expect the respective older-pair result and `None` from SQL;
+independent coverage/readiness must reject the intentional history gap in both
+cases rather than treating fallback as proof of complete projection.
 
 Use existing Make/integration drivers and status notes when these lanes land;
 add small discoverable targets then, not a new workflow/ledger now. Unit controls
