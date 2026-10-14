@@ -200,10 +200,14 @@ def main() -> int:
         raise QualificationError("validated descriptor is not the exact ordinary checked package")
     if descriptor_value.get("manifest", {}).get("mapCapability") != CAPABILITY:
         raise QualificationError("validated descriptor omitted the enrolled map capability")
+    descriptor = private / "production-descriptor-check.stdout.log"
 
     node = runtime / "node"
     if not node.is_file() or not os.access(node, os.X_OK):
         raise QualificationError("runtime root has no pinned node executable")
+    run("runtime-flag-off-refusal", [str(node), str(ROOT / "scripts/test/midnight_c1_public_runtime.mjs"),
+        str(output_bundle), str(runtime), str(private), str(descriptor), str(profile), "--runtime-flag-off"],
+        env=flag_off_env, cwd=ROOT, private=private, expected=3, timeout=args.timeout)
     result = run("ordinary-sdk-cycle", [str(node), str(ROOT / "scripts/test/midnight_c1_public_runtime.mjs"),
         str(output_bundle), str(runtime), str(private), str(descriptor), str(profile)],
         env=env, cwd=ROOT, private=private, timeout=args.timeout)

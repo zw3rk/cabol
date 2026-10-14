@@ -8,7 +8,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
-const [bundleArg, runtimeArg, privateArg, checkedArg, profileArg] = process.argv.slice(2);
+const [bundleArg, runtimeArg, privateArg, checkedArg, profileArg, mode] = process.argv.slice(2);
 if (![bundleArg, runtimeArg, privateArg, checkedArg, profileArg].every(Boolean)) {
   process.stderr.write('usage: midnight_c1_public_runtime.mjs BUNDLE RUNTIME PRIVATE-DIR CHECKED-JSON PROFILE\n');
   process.exit(2);
@@ -28,7 +28,8 @@ const { checkedCall, compileContract } = await runtime('call.mjs');
 const { prepareWitnesses } = await runtime('witnesses.mjs');
 const { createSdkProviders } = await runtime('wallet.mjs');
 const { read } = await runtime('read.mjs');
-const { sdkNetworkId } = await runtime('config.mjs');
+const { sdkNetworkId, RuntimeError, localTransactionError } = await runtime('config.mjs');
+const { assertProofConstructor } = await runtime('prove.mjs');
 
 const fail = (kind) => { const e = new Error(kind); e.kind = kind; throw e; };
 const safeWrite = (name, data) => {
@@ -51,6 +52,16 @@ try {
   const validatedBundle = checked;
   if (validatedBundle?.format !== 'cabol-midnight-validated-bundle' ||
       path.resolve(validatedBundle.root) !== bundle) fail('missing-validated-package');
+  if (mode === '--runtime-flag-off') {
+    if (process.env.CABOL_MIDNIGHT_MAP_READS === '1') fail('runtime-flag-control-enabled');
+    try { await loadCheckedContract({ validatedBundle }); }
+    catch (error) {
+      if (error instanceof RuntimeError && error.code === 'MIDNIGHT-PRODUCT-PACKAGE') process.exit(3);
+      fail('runtime-flag-control-wrong-refusal');
+    }
+    fail('runtime-flag-control-not-refused');
+  }
+  if (mode !== undefined) fail('unknown-mode');
   const loaded = await loadCheckedContract({ validatedBundle });
   const capability = validatedBundle.manifest?.mapCapability;
   const expected = { id: 'c1-map-bytes32-uint64-v1', cell: 0, keyWidth: 32, valueWidth: 8,
@@ -58,16 +69,24 @@ try {
       { compactName: 'read_balance', queryShape: 'present-read' }] };
   if (!isDeepStrictEqual(capability, expected)) fail('map-capability-mismatch');
   const abi = loaded.abi;
+  const insertRows = abi.entries.filter((row) => row.compactName === 'insert_and_read');
+  const readRows = abi.entries.filter((row) => row.compactName === 'read_balance');
+  const mapCells = abi.storage.filter((row) => row.storage === 'ledger' && row.boundaryKind === 'map');
+  if (insertRows.length !== 1 || readRows.length !== 1 || mapCells.length !== 1 ||
+      insertRows[0].sourceName !== 'INSERT-AND-READ' || readRows[0].sourceName !== 'READ-BALANCE' ||
+      mapCells[0].compactType !== 'Map<Bytes<32>, Uint<64>>') fail('c1-abi-mapping-mismatch');
+  const [insertEntry, readEntry] = [insertRows[0], readRows[0]];
+  const mapCell = mapCells[0];
   const circuitNames = loaded.circuits.filter((row) => row.class === 'provable').map((row) => row.compactName);
   if (!expected.circuits.every((row) => circuitNames.includes(row.compactName))) fail('missing-enrolled-circuit');
 
   const keyHex = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
   const keyValue = { kind: 'bytes', hex: keyHex };
   const balanceValue = { kind: 'uint', decimal: '171205' };
-  const insert = checkedCall({ loaded, entrypoint: 'insert_and_read', arguments: [keyValue, balanceValue] });
-  const readCall = checkedCall({ loaded, entrypoint: 'read_balance', arguments: [keyValue] });
-  assertInputRefusal(loaded, 'insert_and_read', [{ kind: 'bytes', hex: '00' }, balanceValue]);
-  assertInputRefusal(loaded, 'insert_and_read', [keyValue,
+  const insert = checkedCall({ loaded, entrypoint: insertEntry.sourceName, arguments: [keyValue, balanceValue] });
+  const readCall = checkedCall({ loaded, entrypoint: readEntry.sourceName, arguments: [keyValue] });
+  assertInputRefusal(loaded, insertEntry.sourceName, [{ kind: 'bytes', hex: '00' }, balanceValue]);
+  assertInputRefusal(loaded, insertEntry.sourceName, [keyValue,
     { kind: 'uint', decimal: '18446744073709551616' }]);
 
   const witnessSetup = await prepareWitnesses({ abi, initialPrivateState: {} });
@@ -77,9 +96,6 @@ try {
     sdkImport('@midnight-ntwrk/compact-runtime'),
   ]);
   const networkId = sdkNetworkId({ profile });
-  const providers = await createSdkProviders({ profile, bundleRoot: loaded.root,
-    zkConfigProvider: loaded.zkConfigProvider,
-    walletContext: { walletProvider: {}, midnightProvider: {} }, deadlineEpochMs: Date.now() + 600000 });
   const zeroKey = '00'.repeat(32);
   let chain = ledger.LedgerState.blank(networkId);
   const strictness = new ledger.WellFormedStrictness();
@@ -100,6 +116,7 @@ try {
   stage = 'constructor';
   const deployment = await sdk.createUnprovenDeployTxFromVerifierKeys(loaded.zkConfigProvider, zeroKey,
     { compiledContract, initialPrivateState: {} }, zeroKey);
+  assertProofConstructor({ transaction: deployment.private.unprovenTx, ContractDeploy: ledger.ContractDeploy });
   verifyAndApply(deployment.private.unprovenTx.eraseProofs());
   const address = deployment.public.contractAddress;
   let state = chain.index(address);
@@ -110,8 +127,33 @@ try {
     } });
   stage = 'empty-read';
   const empty = await readCurrent(compactRuntime.ContractState.deserialize(state.serialize()));
-  if (!Array.isArray(empty.ledger) || empty.ledger.some((cell) => cell.value?.kind === 'map' &&
-      Array.isArray(cell.value.entries) && cell.value.entries.length)) fail('initial-map-not-empty');
+  if (!Array.isArray(empty.ledger) || empty.ledger.length !== 1 ||
+      empty.ledger[0].sourceName !== mapCell.sourceName || empty.ledger[0].value?.kind !== 'map' ||
+      !Array.isArray(empty.ledger[0].value.entries) || empty.ledger[0].value.entries.length !== 0)
+    fail('initial-map-not-exactly-empty');
+
+  const beforeAbsentRead = Buffer.from(chain.serialize());
+  stage = 'absent-read-control';
+  try {
+    await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
+      compiledContract, contractAddress: address, coinPublicKey: zeroKey,
+      circuitId: readCall.entry.compactName, args: readCall.args,
+      initialContractState: compactRuntime.ContractState.deserialize(state.serialize()),
+      initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
+      ledgerParameters: chain.parameters, initialPrivateState: structuredClone(witnessSetup.initialPrivateState),
+    }, zeroKey);
+    fail('absent-read-not-refused');
+  } catch (error) {
+    if (error?.kind === 'absent-read-not-refused') throw error;
+    const classified = await localTransactionError(error, { preparing: true });
+    if (!(classified instanceof RuntimeError) || classified.code !== 'MIDNIGHT-PRODUCT-REJECT')
+      fail('absent-read-not-compact-rejection');
+  }
+  if (!beforeAbsentRead.equals(Buffer.from(chain.serialize()))) fail('absent-read-mutated-state');
+
+  const providers = await createSdkProviders({ profile, bundleRoot: loaded.root,
+    zkConfigProvider: loaded.zkConfigProvider,
+    walletContext: { walletProvider: {}, midnightProvider: {} }, deadlineEpochMs: Date.now() + 600000 });
 
   const accepted = [];
   for (const invocation of [insert, readCall]) {
@@ -123,6 +165,8 @@ try {
       initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
       ledgerParameters: chain.parameters, initialPrivateState: structuredClone(witnessSetup.initialPrivateState),
     }, zeroKey);
+    if (typeof prepared.private.output !== 'bigint' || prepared.private.output !== 171205n)
+      fail(`unexpected-sdk-result-${invocation.entry.compactName}`);
     stage = `prove-${invocation.entry.compactName}`;
     const tx = await providers.proofProvider.proveTx(prepared.private.unprovenTx);
     const calls = [...(tx.intents?.values() ?? [])].flatMap((intent) => intent.actions)
@@ -139,7 +183,8 @@ try {
   stage = 'public-readback';
   const final = await readCurrent(compactRuntime.ContractState.deserialize(state.serialize()));
   const finalCells = final.ledger;
-  if (!Array.isArray(finalCells) || finalCells.length !== 1) fail('unexpected-public-ledger-shape');
+  if (!Array.isArray(finalCells) || finalCells.length !== 1 || finalCells[0].sourceName !== mapCell.sourceName)
+    fail('unexpected-public-ledger-shape');
   const publicMap = finalCells[0].value;
   const entryCount = Array.isArray(publicMap?.entries) ? publicMap.entries.length : null;
   if (entryCount !== 1 || !publicMap.entries.some((row) => row.key?.hex === keyHex && row.value?.decimal === '171205'))
