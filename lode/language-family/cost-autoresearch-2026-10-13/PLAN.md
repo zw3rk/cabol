@@ -405,6 +405,12 @@ after the evaluator defect was found, rulings 15 to 17 later the same day):
    more) stays as a cap the author chooses, and more than N signers
    rejects. The FC03 port drops its forced `bounded 8`. Karda already takes
    an author-chosen maximum the same way.
+23. **AdaBasic `UP TO n` on transaction-list loops becomes optional too**
+   (the same rule as ruling 22). Omitted, `FOR EACH Output IN TRANSACTION
+   OUTPUTS` reads the whole list; written, `UP TO n` is the author's cap.
+   The four example sources that still wrote the forced 8 drop it: AdaBasic
+   FC05 claim and the recovery vault (`UP TO 8`), PasCard
+   `canonical_threshold_v2` and `shared_signer_count` (`bounded 8`).
 
 Consequences:
 - "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
