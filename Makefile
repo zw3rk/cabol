@@ -69,6 +69,33 @@ define run_midnight_acceptance
 endef
 
 ##@ Midnight product
+.PHONY: midnight-preprod-prepare midnight-preprod-up midnight-preprod-status midnight-preprod-stop
+
+midnight-preprod-prepare: ## Prepare private persistent self-hosted Preprod configuration
+	@base="$${MIDNIGHT_PREPROD_BASE:-$$HOME/.local/share/cabol-midnight-preprod}"; \
+	python3 scripts/midnight/preprod_stack.py prepare --base "$$base"
+
+midnight-preprod-up: ## Start the prepared Preprod stack; set MIDNIGHT_PREPROD_PULL=1 to pull pinned images
+	@base="$${MIDNIGHT_PREPROD_BASE:-$$HOME/.local/share/cabol-midnight-preprod}"; \
+	set --; \
+	if [ -n "$${MIDNIGHT_PREPROD_WS_NODE:-}" ]; then set -- "$$@" --ws-node "$$MIDNIGHT_PREPROD_WS_NODE"; fi; \
+	case "$${MIDNIGHT_PREPROD_PULL:-0}" in \
+	  1|true|yes) set -- "$$@" --pull ;; \
+	  0|false|no|'') ;; \
+	  *) echo "MIDNIGHT_PREPROD_PULL must be 0 or 1." >&2; exit 2 ;; \
+	esac; \
+	python3 scripts/midnight/preprod_stack.py up --base "$$base" "$$@"
+
+midnight-preprod-status: ## Query live Preprod chain/indexer parity and optional GraphQL WebSocket status
+	@base="$${MIDNIGHT_PREPROD_BASE:-$$HOME/.local/share/cabol-midnight-preprod}"; \
+	set --; \
+	if [ -n "$${MIDNIGHT_PREPROD_WS_NODE:-}" ]; then set -- --ws-node "$$MIDNIGHT_PREPROD_WS_NODE"; fi; \
+	python3 scripts/midnight/preprod_stack.py status --base "$$base" "$$@"
+
+midnight-preprod-stop: ## Stop only the owned Preprod stack; keep its persistent data
+	@base="$${MIDNIGHT_PREPROD_BASE:-$$HOME/.local/share/cabol-midnight-preprod}"; \
+	python3 scripts/midnight/preprod_stack.py stop --base "$$base"
+
 build-midnight-runtime: ## Build the pinned SDK and native runtime closure
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#midnight-runtime --out-link "$(MIDNIGHT_RUNTIME_OUTPUT)"
 

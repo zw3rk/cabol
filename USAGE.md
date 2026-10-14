@@ -1593,6 +1593,45 @@ NightForge RPC/GraphQL provider was established. Explorer REST endpoints
 cannot be placed directly in the SDK's GraphQL indexer configuration. The
 current connection findings and execution limits are in `lode/MIDNIGHT_NEXT.md`.
 
+#### Self-hosted Preprod stack
+
+The private self-hosted stack runs the Midnight Preprod follower and its three
+indexer services alongside Cardano node 11.1.3, db-sync 13.7.2.1, PostgreSQL
+17, and NATS 2.12.3. It uses Midnight node 1.0.400 and indexer 4.3.800-rc.1
+(the security release candidate on the v8 line). Cardano db-sync runs as
+`linux/amd64`; on Apple Silicon it uses Docker's amd64 emulation. No wallet is
+mounted, and the stack does not require Blockfrost or an SPO/block-producing
+component.
+
+The default private data directory is
+`$HOME/.local/share/cabol-midnight-preprod`; set `MIDNIGHT_PREPROD_BASE` to use
+another location outside Git. Prepare the stack, then start it:
+
+```sh
+make midnight-preprod-prepare
+MIDNIGHT_PREPROD_WS_NODE=/absolute/path/to/node make midnight-preprod-up
+```
+
+Preparation may pull the pinned Midnight node image if its bundled Preprod
+chain specification is not cached. Startup reuses available pinned images by
+default; set `MIDNIGHT_PREPROD_PULL=1` on the `up` command to pull them. Set
+`MIDNIGHT_PREPROD_WS_NODE` to a Node.js 22+ binary to include the bounded
+GraphQL WebSocket acknowledgement check. The private API endpoints bind only
+to loopback: Midnight RPC at `http://127.0.0.1:29444`, GraphQL at
+`http://127.0.0.1:28088/api/v4/graphql`, and WebSocket at
+`ws://127.0.0.1:28088/api/v4/graphql/ws`. PostgreSQL has no host-published
+port.
+
+The stack restarts unless explicitly stopped. Cardano, PostgreSQL, db-sync,
+Midnight archive state, and NATS data persist under the private base directory;
+`make midnight-preprod-stop` stops the owned services and keeps those files.
+Reserve 16 GiB for Docker Desktop. Service memory limits total about 14.5 GiB.
+`make midnight-preprod-status` checks the current Cardano tip, Midnight
+node/indexer best-block parity, container state, and (when `--ws-node` is
+provided) WebSocket acknowledgement. Starting the services alone does not
+establish current-chain readiness, wallet balances, or installed-SDK runtime
+acceptance; wallet and SDK acceptance remain separate checks.
+
 ### Midnight product commands
 
 These commands use a source with `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`.
