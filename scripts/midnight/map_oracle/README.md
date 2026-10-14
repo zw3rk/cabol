@@ -49,11 +49,16 @@ evidence, not map proof/preimage parity and not public admission.
 - Measurement runs use `gas_limit = None` and record the resulting
   `RunningCost` (`readTime`/`computeTime` picoseconds, `bytesWritten`,
   `bytesDeleted`).
-- Determinism re-run (proposed, post-gate): same program with
-  `gas_limit = Some(measured)` must accept identically.
+- Determinism control (implemented in-harness): the same present-read
+  program re-run with `gas_limit = Some(measured)` must accept identically
+  (`gas-reread-measured-limit`, `gasControl: measured-limit`).
+- Tiny-limit control (implemented in-harness): the same program with
+  `gas_limit = Some(RunningCost::ZERO)` must fail distinctly with
+  `OutOfGas` (`gas-tiny-limit-out-of-gas`, `gasControl: tiny-limit`).
 - Resource/semantic separation: `OutOfGas` in an unbounded run is a harness
   defect, never a semantic verdict; `ReadMismatch`/`TypeError`/etc. are the
-  semantic verdicts. The checker enforces this distinction.
+  semantic verdicts. The checker enforces this distinction (only the
+  flagged tiny-limit row may report `OutOfGas`).
 
 ## 5. Case matrix
 
@@ -73,6 +78,8 @@ public vectors). Programs are built with exact upstream constructors
 | c1-read-vs-absent-key-state | err (absent key → Null ≠ claim) |
 | c1-read-wrong-cell-index-1 | err (expect TypeError-class, never Ok) |
 | c1-read-wrong-op-order | err (never Ok) |
+| gas-reread-measured-limit | ok (`gasControl: measured-limit`) |
+| gas-tiny-limit-out-of-gas | err:OutOfGas (`gasControl: tiny-limit`) |
 
 State model: one-field `Array([Map])`; the empty-bytes width-1 key addresses
 array index 0, the 32-byte key addresses the map entry. Logged error detail

@@ -51,18 +51,27 @@ def main():
         if name in by_name:
             return fail(f"duplicate case {name}")
         by_name[name] = c
+        # Every emitted row is an executed program: the second-insert row
+        # carries its own program/fields/outcome from THAT execution.
         if not isinstance(c.get("fieldsHex"), list) or not c["fieldsHex"]:
-            # The bookkeeping second-insert row carries no program; all
-            # executed rows must carry non-empty field vectors.
-            if "operations" in c:
-                return fail(f"case {name}: fieldsHex must be a non-empty list")
-        if "operations" in c and not isinstance(c["operations"], list):
-            return fail(f"case {name}: operations must be a list")
+            return fail(f"case {name}: fieldsHex must be a non-empty list")
+        if (
+            "operations" not in c
+            or not isinstance(c["operations"], list)
+            or not c["operations"]
+        ):
+            return fail(f"case {name}: operations must be a non-empty list")
         outcome = c.get("outcome", "")
         if outcome != "ok" and not outcome.startswith("err:"):
             return fail(f"case {name}: outcome {outcome!r} not in ok/err:<Variant>")
         if outcome == "err:OutOfGas":
-            return fail(f"case {name}: OutOfGas in an unbounded run is a defect, not a verdict")
+            # Only the distinctly flagged tiny-limit resource control may
+            # report OutOfGas. Unbounded runs must never report it.
+            if c.get("gasControl") != "tiny-limit" or c.get("expectOk") is not False:
+                return fail(
+                    f"case {name}: OutOfGas outside the flagged tiny-limit "
+                    "control is a defect, not a verdict"
+                )
         if c.get("passed") is not True:
             return fail(f"case {name}: passed is not true")
     if cases_path:

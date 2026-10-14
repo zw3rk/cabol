@@ -29,6 +29,7 @@
 // runtime_state, storage) plus the blst native library. No new crates beyond
 // the executed field_vec oracle. See README.md for the exact proposed
 // command (heavy gate: do not run without controller scheduling).
+use base_crypto::cost_model::RunningCost;
 use base_crypto::fab::{
     AlignedValue, Alignment, AlignmentAtom, AlignmentSegment, Value, ValueAtom,
 };
@@ -154,12 +155,16 @@ fn err_variant<E: std::fmt::Debug>(e: &E) -> String {
         .to_string()
 }
 
-/// Run `program` against `state` with no gas limit; return (ok, detail).
+/// Run `program` against `state` with the given gas limit; return (ok, detail).
 /// `ok` carries the final stack top (threaded state) and measured gas;
 /// `err` carries the upstream error variant name only.
-fn exec(state: &State, program: &[Operation]) -> Result<(State, Json), String> {
+fn exec_limited(
+    state: &State,
+    program: &[Operation],
+    gas_limit: Option<RunningCost>,
+) -> Result<(State, Json), String> {
     let initial = vec![strong(state.clone())];
-    match run_program(&initial, program, None, &INITIAL_COST_MODEL) {
+    match run_program(&initial, program, gas_limit, &INITIAL_COST_MODEL) {
         Ok(res) => {
             let top = res
                 .stack
@@ -171,6 +176,11 @@ fn exec(state: &State, program: &[Operation]) -> Result<(State, Json), String> {
         }
         Err(e) => Err(err_variant(&e)),
     }
+}
+
+/// Unbounded measurement run (`gas_limit = None`); records `RunningCost`.
+fn exec(state: &State, program: &[Operation]) -> Result<(State, Json), String> {
+    exec_limited(state, program, None)
 }
 
 /// State-free case runner: no captured `cases`/`pass`, so later direct
@@ -259,19 +269,40 @@ fn main() {
         cases.push(case);
         pass = pass && passed;
     }
-    let s2 = match exec(&s1, &insert_prog(desc.clone(), v171205.clone())) {
-        Ok((s, _)) => s,
-        Err(_) => {
+    // Second insert keeps its OWN program, field vector, and actual exec
+    // outcome/detail from THAT execution (never global pass state or a
+    // later read's reconstructed expectation).
+    let second_insert = insert_prog(desc.clone(), v171205.clone());
+    let second_fields = fields_hex(&second_insert);
+    let s2 = match exec(&s1, &second_insert) {
+        Ok((s, d)) => {
+            cases.push(json!({
+                "name": "c1-second-insert-descending-171205",
+                "operations": second_insert,
+                "fieldsHex": second_fields,
+                "outcome": "ok",
+                "expectOk": true,
+                "passed": true,
+                "detail": d,
+                "note": "second pair populates S2; outcome asserted by following read",
+            }));
+            s
+        }
+        Err(v) => {
             pass = false;
+            cases.push(json!({
+                "name": "c1-second-insert-descending-171205",
+                "operations": second_insert,
+                "fieldsHex": second_fields,
+                "outcome": format!("err:{v}"),
+                "expectOk": true,
+                "passed": false,
+                "detail": Json::Null,
+                "note": "SECOND INSERT failed: harness or state model wrong",
+            }));
             s1.clone()
         }
     };
-    cases.push(json!({
-        "name": "c1-second-insert-descending-171205",
-        "outcome": if pass { "ok" } else { "see-exec" },
-        "expectOk": true,
-        "note": "second pair populates S2; outcome asserted by following read",
-    }));
     {
         let (case, passed) = run_case(
             "c1-read-descending-171205",
@@ -294,6 +325,112 @@ fn main() {
         );
         cases.push(case);
         pass = pass && passed;
+    }
+
+    // Bounded gas-convention control on the SAME positive present-read
+    // program: re-running it with `Some(measured RunningCost)` must accept
+    // identically (determinism); a tiny limit must fail distinctly with
+    // `OutOfGas` (resource control, never a semantic verdict). Direct
+    // `cases.push` / `pass` writes only; no captured closures.
+    {
+        let gas_prog = read_prog(asc.clone(), vmax.clone());
+        let gas_fields = fields_hex(&gas_prog);
+        let measured: Option<RunningCost> = match exec(&s1, &gas_prog) {
+            Ok((_, d)) => {
+                serde_json::from_value(d.get("gasCost").cloned().unwrap_or(Json::Null)).ok()
+            }
+            Err(_) => None,
+        };
+        match measured {
+            Some(limit) => {
+                match exec_limited(&s1, &gas_prog, Some(limit)) {
+                    Ok((_, d)) => {
+                        cases.push(json!({
+                            "name": "gas-reread-measured-limit",
+                            "operations": gas_prog.clone(),
+                            "fieldsHex": gas_fields.clone(),
+                            "outcome": "ok",
+                            "expectOk": true,
+                            "passed": true,
+                            "detail": d,
+                            "gasControl": "measured-limit",
+                            "note": "same present-read program with gas_limit Some(measured) accepts identically",
+                        }));
+                    }
+                    Err(v) => {
+                        pass = false;
+                        cases.push(json!({
+                            "name": "gas-reread-measured-limit",
+                            "operations": gas_prog.clone(),
+                            "fieldsHex": gas_fields.clone(),
+                            "outcome": format!("err:{v}"),
+                            "expectOk": true,
+                            "passed": false,
+                            "detail": Json::Null,
+                            "gasControl": "measured-limit",
+                            "note": "DEFECT: exact measured limit must accept (determinism)",
+                        }));
+                    }
+                }
+                match exec_limited(&s1, &gas_prog, Some(RunningCost::ZERO)) {
+                    Err(v) if v == "OutOfGas" => {
+                        cases.push(json!({
+                            "name": "gas-tiny-limit-out-of-gas",
+                            "operations": gas_prog,
+                            "fieldsHex": gas_fields,
+                            "outcome": "err:OutOfGas",
+                            "expectOk": false,
+                            "passed": true,
+                            "detail": Json::Null,
+                            "gasControl": "tiny-limit",
+                            "note": "resource control: tiny limit yields OutOfGas, distinct from semantic rejections",
+                        }));
+                    }
+                    Ok((_, d)) => {
+                        pass = false;
+                        cases.push(json!({
+                            "name": "gas-tiny-limit-out-of-gas",
+                            "operations": gas_prog,
+                            "fieldsHex": gas_fields,
+                            "outcome": "ok",
+                            "expectOk": false,
+                            "passed": false,
+                            "detail": d,
+                            "gasControl": "tiny-limit",
+                            "note": "DEFECT: tiny limit must not accept; OutOfGas expected",
+                        }));
+                    }
+                    Err(v) => {
+                        pass = false;
+                        cases.push(json!({
+                            "name": "gas-tiny-limit-out-of-gas",
+                            "operations": gas_prog,
+                            "fieldsHex": gas_fields,
+                            "outcome": format!("err:{v}"),
+                            "expectOk": false,
+                            "passed": false,
+                            "detail": Json::Null,
+                            "gasControl": "tiny-limit",
+                            "note": "DEFECT: tiny limit must yield OutOfGas, not another variant",
+                        }));
+                    }
+                }
+            }
+            None => {
+                pass = false;
+                cases.push(json!({
+                    "name": "gas-reread-measured-limit",
+                    "operations": gas_prog,
+                    "fieldsHex": gas_fields,
+                    "outcome": "err:MeasureFailed",
+                    "expectOk": true,
+                    "passed": false,
+                    "detail": Json::Null,
+                    "gasControl": "measured-limit",
+                    "note": "DEFECT: unbounded measure run or gasCost round-trip failed",
+                }));
+            }
+        }
     }
 
     // Wrong-claim control: popeq lie (claim 43, state holds 42).
@@ -388,7 +525,7 @@ fn main() {
             "oracle": "upstream run_program<ResultModeVerify,InMemoryDB> with INITIAL_COST_MODEL (verify-mode VM execution, not field_vec)",
             "ledgerRevision": "b3551952593f44e82308ca4802bfb849453ea199",
             "onchainVm": "midnight-onchain-vm 3.1.0",
-            "gasConvention": "onchain_vm::cost_model::INITIAL_COST_MODEL, gas_limit None (measured); bounded re-runs proposed in README",
+            "gasConvention": "onchain_vm::cost_model::INITIAL_COST_MODEL, gas_limit None (measured); gasControl rows re-run Some(measured) and tiny-limit",
             "fieldEncoding": "canonical hexadecimal unsigned field elements",
             "cabolEncoder": "not imported; no CABOL-expected outputs used",
             "allPassed": pass,
