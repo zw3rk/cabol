@@ -5657,10 +5657,10 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
    ScriptContext rather than the declared fields. *)
 let test_v3_preamble_primop_baseline _ =
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble equality checks" 4
+    ~msg:"V3 preamble equality checks" 8
     (v3_preamble_primop_count Cps_ast.PEq);
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble null checks" 4
+    ~msg:"V3 preamble null checks" 26
     (v3_preamble_primop_count Cps_ast.PNullList);
   let bounded_shape =
     Str.global_replace
@@ -5679,7 +5679,7 @@ let test_v3_preamble_primop_baseline _ =
   | Ok prog ->
       let body = (Transform.transform_program prog).body in
       assert_equal ~printer:string_of_int
-        ~msg:"V3 preamble is independent of the declared context shape" 4
+        ~msg:"V3 preamble is independent of the declared context shape" 26
         (count_primop Cps_ast.PNullList body)
   | Error err ->
       assert_failure
@@ -13256,8 +13256,8 @@ LINKAGE SECTION.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
-      03 FILLER         USAGE DATA.
       03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+      03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
@@ -13305,8 +13305,8 @@ LINKAGE SECTION.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
-      03 FILLER         USAGE DATA.
       03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+      03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
@@ -13358,8 +13358,8 @@ LINKAGE SECTION.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
-      03 FILLER         USAGE DATA.
       03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+      03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
       03 FILLER         USAGE DATA.
@@ -13506,9 +13506,11 @@ let sp_constr_100 = {|{"params": [{"name": "CONFIG-RECORD", "data": "d879811864"
 let sp_constr_99  = {|{"params": [{"name": "CONFIG-RECORD", "data": "d879811863"}]}|}
 
 (* The spending context of the SP programs: their VESTING-DATUM declares
-   one child (BENEFICIARY), so the datum is a one-field Just payload.
-   (xr_spending_ctx carries a two-field datum; a declared TAG group is an
-   exact record, so that context is malformed for these programs.) *)
+   one child (BENEFICIARY, a PAYMENT-KEY-HASH), so the datum is a one-field
+   Just payload holding a 28-byte hash. (xr_spending_ctx carries a
+   two-field datum of integers; a declared TAG group is an exact record
+   and a declared type is checked, so that context is malformed for these
+   programs.) *)
 let sp_spending_ctx =
   xr_ctx_data ~redeemer:(xr_lovelace 0)
     ~scriptinfo:
@@ -13517,7 +13519,9 @@ let sp_spending_ctx =
           [ xr_lovelace 0;
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
-               [ Cabol_uplc.Uplc_ast.Constr (Z.zero, [ xr_lovelace 0 ]) ]) ]))
+               [ Cabol_uplc.Uplc_ast.Constr
+                   (Z.zero,
+                    [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 'b') ]) ]) ]))
     ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
 
 (* (a) The sidecar VALUE decides the verdict through the applied
