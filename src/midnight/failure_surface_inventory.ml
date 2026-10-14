@@ -548,20 +548,35 @@ let entries =
     {
       id = "emitter-map-blocked";
       surface = Emitter_unsupported;
-      failure = "in-circuit map membership/binding (R4 blocked state)";
+      failure =
+        "map source forms outside the explicitly enrolled one-cell C1 subset";
       codes =
         [
-          "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound";
-          "official-selected-value-membership-binding-constraints-not-lowered";
-          "membershipProofBound=false";
-          "selectedValueMembershipBindingBound=false";
+          "MIDNIGHT-PRODUCT-INPUT (public typed-product admission)";
+          "executor-invalid (executor metadata validation)";
+          "map-transcript-shape-unsupported";
+          "map-enrollment-missing";
+          "map-program-mismatch";
+          "map-claim-mismatch";
         ];
       json_path =
-        "emitter JSON ir_source_ready=false + blockers[] + bound flags";
+        "product diagnostics; private audit response status/error code; "
+        ^ "source readiness, artifact readiness, proof status, and chain "
+        ^ "outcome remain distinct";
       status = Covered;
-      pin = Some "R4 MZK-K pins (5 tests, 15-surface table)";
+      pin =
+        Some
+          "Current exact-opt-in C1 admission/refusal controls; historical R4 pins retained";
       gap_owner = None;
-      evidence = "R4 report: full blocked-state audit table + pins green.";
+      evidence =
+        "The supported native C1 shape is one enrolled Bytes32-key/Uint64-value "
+        ^ "cell with public read, or same-key insert then read, and requires "
+        ^ "CABOL_MIDNIGHT_MAP_READS=1. Unsupported source/shape, multiple "
+        ^ "cells, and raw Data remain refused. This row does not claim public "
+        ^ "proof qualification or chain execution. The former R4 blocked-state "
+        ^ "description is historical (introduced at "
+        ^ "2d732d6a44b0ea6512bed8c0f0f61fc3f577453c); its sealed report and "
+        ^ "pins are unchanged.";
     };
     {
       id = "emitter-wire-blockers";

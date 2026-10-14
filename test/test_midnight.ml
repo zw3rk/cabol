@@ -67390,6 +67390,40 @@ let test_midnight_failure_surface_inventory_closed _ =
     (List.map
        (fun (entry : Inventory.entry) -> entry.id)
        Inventory.pin_added_without_pin);
+  let map_row =
+    match Inventory.find "emitter-map-blocked" with
+    | Some entry -> entry
+    | None -> assert_failure "failure inventory covers emitter-map-blocked"
+  in
+  assert_equal
+    ~msg:"map inventory names only current fail-closed gates"
+    [
+      "MIDNIGHT-PRODUCT-INPUT (public typed-product admission)";
+      "executor-invalid (executor metadata validation)";
+      "map-transcript-shape-unsupported";
+      "map-enrollment-missing";
+      "map-program-mismatch";
+      "map-claim-mismatch";
+    ]
+    map_row.codes;
+  assert_equal "map source forms outside the explicitly enrolled one-cell C1 subset"
+    map_row.failure;
+  assert_equal
+    ~msg:"map inventory labels the former R4 state historical"
+    (Some
+       "Current exact-opt-in C1 admission/refusal controls; historical R4 pins retained")
+    map_row.pin;
+  assert_equal
+    ~msg:"map inventory separates the current subset from its historical blocked state"
+    ("The supported native C1 shape is one enrolled Bytes32-key/Uint64-value "
+    ^ "cell with public read, or same-key insert then read, and requires "
+    ^ "CABOL_MIDNIGHT_MAP_READS=1. Unsupported source/shape, multiple "
+    ^ "cells, and raw Data remain refused. This row does not claim public "
+    ^ "proof qualification or chain execution. The former R4 blocked-state "
+    ^ "description is historical (introduced at "
+    ^ "2d732d6a44b0ea6512bed8c0f0f61fc3f577453c); its sealed report and "
+    ^ "pins are unchanged.")
+    map_row.evidence;
   List.iter
     (fun id ->
       assert_bool
