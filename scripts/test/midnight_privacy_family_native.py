@@ -248,6 +248,9 @@ def main() -> int:
     runtime_root = args.runtime_root.expanduser().resolve(strict=True)
     if not runtime_root.is_dir():
         raise DriverError("Runtime root must be a directory")
+    runtime_runner = runtime_root.parents[2] / "bin/cabol-midnight-runtime"
+    if not runtime_runner.is_file() or not os.access(runtime_runner, os.X_OK):
+        raise DriverError("Runtime root must belong to an installed executable runtime")
     private_dir = prepare_private_dir(args.private_dir)
     report_path = args.report.expanduser().resolve()
     if report_path == private_dir or private_dir in report_path.parents:
@@ -264,6 +267,7 @@ def main() -> int:
         raise DriverError("Could not read the configured local proof-server version") from None
     rows = []
     env = os.environ.copy()
+    env["CABOL_MIDNIGHT_RUNTIME_RUNNER"] = str(runtime_runner)
     try:
         for language in selected:
             author_secret = secrets.token_bytes(32)
