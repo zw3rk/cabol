@@ -30,8 +30,9 @@ let walk_name = function
 let maximum = function Signer | Threshold | Outputs -> 8 | Inputs | Policies -> 64
 let purpose = function Inputs | Policies -> K.Minting | _ -> K.Spending
 
-(* The weakened route is an executable mutation control using the actual old
-   unbounded public constructors. It is never substituted for the strict SUT. *)
+(* Limit removal, 2026-10-14: the enrolled constructors apply no list
+   maximum. The fragment call with the maximum omitted is the same walk.
+   A missing match still rejects. *)
 let fragment ~strict walk =
   let scope = get (F.make_scope "enrolled-bound-test") in
   let success = get (F.unit_success ~scope ~site:(site "finish")) in
@@ -134,9 +135,11 @@ let accepts artifact context =
 
 let boundary_cases walk =
   let n = maximum walk in
+  (* The old profile lengths stay as the probe sizes. Past that length the
+     walk still accepts when the checked element is present. *)
   [ "at-bound-last", n, n - 1, true;
-    "over-bound-last", n + 1, n, false;
-    "early-success-over-bound-tail", n + 1, 0, false;
+    "over-bound-last", n + 1, n, true;
+    "early-success-over-bound-tail", n + 1, 0, true;
     "at-bound-no-match", n, -1, false ]
 
 let boundary_tests walk =
@@ -147,16 +150,20 @@ let boundary_tests walk =
         (accepts artifact (context walk count matched))) (boundary_cases walk)]
 
 let mutation_test walk =
-  walk_name walk ^ "/unbounded-mutant-is-detected" >:: fun _ ->
-    let strict = compile ~strict:true walk and weakened = compile ~strict:false walk in
+  walk_name walk ^ "/enrolled-reads-the-whole-list" >:: fun _ ->
+    let enrolled = compile ~strict:true walk and omitted = compile ~strict:false walk in
     let n = maximum walk in
-    (* Both the late match and early-success suffix must distinguish the exact
-       same contexts. A reject caused by a malformed fixture cannot pass. *)
+    (* Limit removal, 2026-10-14: enrolled and the omitted maximum agree.
+       A long list with the checked element accepts. A list with no match
+       rejects. *)
     List.iter (fun matched ->
       let context = context walk (n + 1) matched in
-      assert_bool "the unbounded mutant must accept this valid fixture" (accepts weakened context);
-      assert_bool "the strict route must kill the mutant observation" (not (accepts strict context)))
-      [n; 0]
+      assert_bool "omitted maximum accepts this valid fixture" (accepts omitted context);
+      assert_bool "enrolled reads the whole list" (accepts enrolled context))
+      [n; 0];
+    let absent = context walk n (-1) in
+    assert_bool "omitted maximum rejects a missing match" (not (accepts omitted absent));
+    assert_bool "enrolled rejects a missing match" (not (accepts enrolled absent))
 
 (* Exercise every strict overload, including live datum operands and contexts
    owned by the shared decoder. A wrapper that forgets its bound must fail the
