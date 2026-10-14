@@ -304,6 +304,37 @@ Run focused checks while authoring; run broad relevant gates once on the
 integrated promotion candidate. Actual results and blockers are recorded here
 as they land. Public syntax proposals remain pending until user agreement.
 
+### Executed results and remaining work (2026-10-14)
+
+- The authentic MAP-READ-JS source passes parsing, validation, lowering,
+  structural audit and native serialization. Both native circuits have real
+  ZKIR-generated keys in the ignored audit bundle. This is artifact evidence.
+- The integrated transcript/negative checks pass 45 OCaml cases. Eight
+  additional public/internal admission controls pass with the map flag off,
+  on, and malformed; public maps continue to refuse. No no-op flag reader
+  is treated as admission policy.
+- The pinned SDK executes six map runtime cases: empty-map initialization,
+  insert/read, repeated distinct inserts, absence in empty/nonempty state,
+  and wide/asymmetric values with overflow/width rejection. Wrong-claim,
+  changed-state, exact request capture and multicell legs remain pending.
+- The independent upstream VM executes twelve cases, including exact
+  semantic rejection variants and measured/tiny gas controls. Four checker
+  regression probes pass. Actual gpt-6-astra accepted the executed capture
+  and provenance; this does not establish native proof or preimage parity.
+- The Rust map registry remains empty. Astra requires exact ordered preimage
+  transcript equality and all-and-only ledger extraction before enrollment.
+  The SDK capture author's first live attempt failed during setup before a
+  request/proof verdict; the actual SDK API/transport corrections are underway.
+- Fifteen proof-service harness controls pass offline. An actual endpoint
+  probe observes 8.1.0 against profile 8.0.3 and records mismatch-unqualified.
+  Matching a caller-supplied version never qualifies the service.
+- The user approved all four privacy proposals below. Four isolated Muse
+  frontend parser/checker writers proceed in parallel. Astra accepted the
+  corrected shared privacy semantics (bounded Uint public arguments refuse;
+  byte equality preserves exact widths); Luna is compiling the CABOL bridge
+  and shared product route. Actual CABOL SDK/proof qualification comes before
+  family adapter promotion.
+
 ## Native map completion
 
 ### N0 Establish the reproducible native baseline
