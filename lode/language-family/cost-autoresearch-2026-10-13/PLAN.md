@@ -380,6 +380,17 @@ after the evaluator defect was found, rulings 15 to 17 later the same day):
    CONFIGURATION SECTION clause, PasCard `{$UNCHECKED ...}`, new syntax in
    AdaBasic and Karda). Exact spellings and the precedence between the
    source and the command line are ruled with examples when the lane starts.
+   Ruled the same day: each spelling follows its language's idiom; CABOL
+   uses a CONFIGURATION SECTION clause (for example `CHECKING
+   LEDGER-CONTEXT IS OFF.`); the others as proposed (PasCard a Free Pascal
+   long switch `{$LEDGERCHECKS OFF}`, AdaBasic `PRAGMA SUPPRESS
+   LEDGER_CONTEXT_CHECK`, a Karda header line ``unchecked:`ledgerContext;``,
+   CardaLog `:- unchecked(ledger_context).`); each register states the final
+   grammar. Precedence: a class is off when the source or `--unchecked`
+   says so; `--checked=CLASS|all` turns classes back on and beats the
+   source (an audit build is always possible). Visibility: one compiler
+   warning per class that is off, with the location of the directive, and
+   the list in the uplc.map and blueprint; the UPLC carries no marker.
 21. **Remove all four list limits on the older routes**: signers (8, ruling
    14), outputs (8), inputs (64) and minting policies (64), the shared
    profile in `src/backend/enrolled_sc_fragment.ml`. A transaction with a
