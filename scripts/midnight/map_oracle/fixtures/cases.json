@@ -1,0 +1,18 @@
+{
+  "format": "map-oracle-case-matrix",
+  "note": "Outcome classes only. fieldsHex/operation vectors are filled by real harness execution; this file pins WHICH cases must exist and which outcome class each must produce, never the byte values.",
+  "requiredCases": [
+    { "name": "c1-insert-ascending-max", "expectOk": true, "note": "positive insert; threads state S0 -> S1" },
+    { "name": "c1-read-ascending-max", "expectOk": true, "note": "positive present read vs S1" },
+    { "name": "c1-second-insert-descending-171205", "expectOk": true, "note": "second pair populates S2" },
+    { "name": "c1-read-descending-171205", "expectOk": true, "note": "positive present read of second pair" },
+    { "name": "c1-reread-ascending-max", "expectOk": true, "note": "repeated-insert coexistence" },
+    { "name": "c1-read-wrong-claim-43-for-42", "expectOk": false, "note": "popeq lie; expect ReadMismatch" },
+    { "name": "c1-read-vs-wrong-value-state", "expectOk": false, "note": "honest claim vs k=43 state" },
+    { "name": "c1-read-vs-absent-key-state", "expectOk": false, "note": "absent key yields Null, never claimed cell" },
+    { "name": "c1-read-wrong-cell-index-1", "expectOk": false, "note": "out-of-range cell; expect TypeError-class, never Ok" },
+    { "name": "c1-read-wrong-op-order", "expectOk": false, "note": "swapped index order; expect Err, never Ok" }
+  ],
+  "errorTaxonomy": ["ReadMismatch", "TypeError", "CacheMiss", "OutOfGas", "MissingKey"],
+  "rule": "OutOfGas in an unbounded (gas_limit None) run is a harness defect, not a semantic verdict; resource failure and semantic rejection must stay distinct."
+}
