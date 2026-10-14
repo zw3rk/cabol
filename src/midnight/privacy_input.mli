@@ -22,13 +22,20 @@ type span = {
 type bytes_policy = Exact | Padded
 (** [Exact]: OCTET-VECTOR semantics — the value must fill the whole width
     (keys, hashes). [Padded]: PIC X(N) message semantics — the value may be
-    shorter than the width and is space-padded at lowering. The policy is
-    part of the type so the message boundary is explicit, never inferred. *)
+    shorter than the width and is zero-right-padded at lowering (the native
+    [pad] fills with zero bytes, matching the zero-initialized runtime; the
+    canonical SPACES reset of a message cell is 64 zero bytes, not spaces).
+    The policy is part of the type so the message boundary is explicit,
+    never inferred. *)
 
 type value_type =
   | Boolean
   | Uint of { bits : int; max : int }
-  (** Bounded unsigned scalar: [0, max] with [max < 2^bits]. *)
+  (** Bounded unsigned scalar on this boundary: exactly [Uint<64>] with a
+      picture-expressible bound (a run of 9s, e.g. [max = 9] for PIC 9, so
+      the lowering renders the original picture). Other widths or bounds
+      stay on the existing route rather than being silently narrowed to a
+      single native shape; no host integer truncation is performed. *)
   | Bytes of { width : int; policy : bytes_policy }
   | Unit
 
@@ -71,8 +78,10 @@ type statement =
   | Fetch_witness of { callback : string; target : declaration_id; span : span }
   (** Ordered witness callback invocation. [callback] must be enrolled
       (initially exactly ["GET-LOCAL-WITNESS"]); circuits cannot enroll new
-      IDs. The callback returns into [target], whose type is the checked
-      signature. Repeating a callback with an incompatible signature fails. *)
+      IDs. The enrolled signature is pinned: GET-LOCAL-WITNESS takes zero
+      arguments and returns exactly [Bytes<32>] with [Exact] policy, so a
+      single call with any other width is refused rather than learned.
+      Repeating a callback with an incompatible signature fails. *)
   | Assign_local of { target : declaration_id; value : expression; span : span }
   (** Private working/witness assignment. Never targets ledger storage. *)
   | Write_public of { target : declaration_id; value : expression; span : span }
@@ -95,17 +104,23 @@ val enrolled_callbacks : string list
 (** The exact callback IDs this boundary admits. Circuits cannot extend it. *)
 
 val check : contract -> (checked, diagnostic list) result
-(** Typed privacy admission: Boolean/bounded-scalar/fixed-bytes/Unit only;
+(** Typed privacy admission: Boolean/bounded-scalar/fixed-bytes/Unit only
+    (scalars are exactly [Uint<64>] with a picture-expressible bound);
     witness declarations are uninitialized fixed bytes; ledger cells and
     constant locals carry initializers; entry arguments are Boolean/scalar/
-    bytes public inputs; definite assignment dominates every private read;
-    taint propagates through assignment, equality and hashing without
-    hash declassification; rejecting private guards are admitted while a
-    private condition enclosing a public write or return is refused; public
-    reads after a public write on one path are refused; entries return unit.
-    Unlike the Boolean boundary, several ordered public writes may appear on
-    one successful path. No equality or guard policy is imposed beyond the
-    privacy laws above. *)
+    bytes public inputs; inferred kinds retain exact bytes widths/policies
+    and scalar bounds, so unlike widths never compare or assign; guard,
+    branch and logical conditions must be Boolean; definite assignment
+    dominates every private read; taint propagates through assignment,
+    equality and hashing without hash declassification; program-counter
+    taint marks every assignment under a private condition, so secret
+    control cannot launder a public literal into a later public write;
+    rejecting private guards are admitted while a private condition
+    enclosing a public write is refused and a private early unit return is
+    refused as secret control over the continuation; public reads after a
+    public write on one path are refused; entries return unit. Unlike the
+    Boolean boundary, several ordered public writes may appear on one
+    successful path. *)
 
 val contract : checked -> contract
 (** Immutable checked source metadata. References remain declaration IDs. *)

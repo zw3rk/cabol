@@ -14,7 +14,11 @@ let escaped = Midnight_ir.compact_string_escaped
 let mdecl (d:declaration) : M.declaration =
   let value_type : M.value_type = match d.value_type with
     | Boolean -> {picture=Some "BOOLEAN";usage=None;compact_type="Boolean"}
-    | Uint _ -> {picture=Some "9";usage=None;compact_type="Uint<64>"}
+    (* Admission pins Uint<64> with a picture-expressible bound (a run of
+       9s), so rendering the bound's own digit run as the picture preserves
+       the original declaration instead of erasing every range to PIC 9. *)
+    | Uint {max; _} -> {picture=Some (String.make (String.length (string_of_int max)) '9');
+        usage=None;compact_type="Uint<64>"}
     | Bytes {width; policy} -> {picture=Some (Printf.sprintf "X(%d)" width);
         usage=(match policy with Exact -> Some Cabol_common.Ast.OctetVector | Padded -> None);
         compact_type=Printf.sprintf "Bytes<%d>" width}
@@ -109,7 +113,11 @@ let lower checked =
       if List.exists (fun (d:declaration) -> compact_name d.name=native) (c.declarations @ !generated)
          || List.exists (fun (entry:entry) -> compact_name entry.name=native) c.entries
       then fresh () else ordinal,name in
-    let reads, substituted = List.fold_left (fun (reads, e) (cell:declaration) ->
+    (* The fold threads the typed privacy expression through each cell
+       substitution; only the final substituted expression is rendered to
+       the legacy Midnight IR. The accumulator never changes
+       representation mid-fold. *)
+    let reads, substituted = List.fold_left (fun (reads, substituted) (cell:declaration) ->
       let ordinal,name = fresh () in
       let d : declaration = {id={frontend=c.frontend;ordinal};name;
         value_type=cell.value_type;storage=Local;initial_value=Absent;span} in
@@ -122,13 +130,12 @@ let lower checked =
         | Not(e,at) -> Not(substitute e,at)
         | Hash {args; span=at} -> Hash {args=List.map substitute args; span=at}
         | e -> e in
-      let e = substitute e in
-      let captured = expr e in
-      let captured = { captured with M.source=original_source } in
+      let substituted = substitute substituted in
       (reads @ [M.Assign {target=M.expression name (compact_name name);
         source=M.expression cell.name (compact_name cell.name);
-        disclosure=false;loc=loc span}], captured)) ([], e) overused in
-    reads,substituted
+        disclosure=false;loc=loc span}], substituted)) ([], e) overused in
+    let rendered = expr substituted in
+    reads, { rendered with source = original_source }
   in
   let reject code message span = M.Reject {code;reason=Some message;loc=loc span} in
   let rec body = function

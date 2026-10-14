@@ -85,7 +85,7 @@ let test_reference _ =
     Yojson.Safe.Util.(decl |> member "name") = `String "AuthorKey") decls in
   assert_equal (`String "Bytes<32>[exact]")
     (Yojson.Safe.Util.member "valueType" author_json);
-  assert_equal (`String "witness") (Yojson.Safe.Util.member "storage" author_json);
+  assert_equal (`String "ledger") (Yojson.Safe.Util.member "storage" author_json);
   (* Three ordered public writes on one successful path are legal here;
      the Boolean one-write law lives in Checked_input, untouched. *)
   let writes = List.filter (function P.Write_public _ -> true | _ -> false) post.effects in
@@ -164,8 +164,150 @@ let test_boundaries _ =
     P.Return_unit span;
     P.Write_public{target=status.id;value=P.Uint_lit 1;span}]))
 
+let test_pc_taint _ =
+  (* Secret control selects public literals into a local; the local stays
+     tainted, so a later public write under its control is refused ... *)
+  let laundered = with_effects [fetch; derive;
+    P.If{condition=auth_guard;
+      then_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'a');span}];
+      else_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'b');span}];span};
+    P.If{condition=P.Equal(ref_domain,P.Bytes_lit (String.make 10 'a'),span);
+      then_body=[P.Write_public{target=status.id;value=P.Uint_lit 0;span}];
+      else_body=[];span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-PRIVATE-CONTROL" laundered);
+  (* ... while the same shape under a public condition is admitted. *)
+  let public_select = with_effects [
+    P.If{condition=P.Equal(ref_status,P.Uint_lit 0,span);
+      then_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'a');span}];
+      else_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'b');span}];span};
+    P.If{condition=P.Equal(ref_domain,P.Bytes_lit (String.make 10 'a'),span);
+      then_body=[P.Write_public{target=status.id;value=P.Uint_lit 0;span}];
+      else_body=[];span};
+    P.Return_unit span] in
+  ignore (checked public_select)
+
+let test_private_early_return _ =
+  (* A unit return under private control decides whether later public
+     writes run, so it is refused as a public boundary effect ... *)
+  let early = with_effects [fetch; derive;
+    P.If{condition=auth_guard;then_body=[P.Return_unit span];else_body=[];span};
+    P.Write_public{target=status.id;value=P.Uint_lit 0;span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-PRIVATE-CONTROL" early);
+  (* ... while the rejecting guard idiom with later writes stays admitted. *)
+  let rejecting = with_effects [fetch; derive;
+    P.If{condition=auth_guard;then_body=[P.Reject{code="BB-AUTH-001";message="NOT THE AUTHOR";span}];
+      else_body=[];span};
+    P.Write_public{target=status.id;value=P.Uint_lit 0;span};
+    P.Return_unit span] in
+  ignore (checked rejecting)
+
+let test_byte_widths _ =
+  (* A Bytes<64> reference cannot flow into a Bytes<32> cell ... *)
+  let narrow = with_effects [fetch;
+    P.Assign_local{target=derived.id;value=ref_message;span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-TYPE" narrow);
+  (* ... nor compare against one. *)
+  let unlike = with_effects [fetch; derive;
+    P.Require{condition=P.Equal(ref_message,ref_derived,span);
+      code="BB-WIDTH-001";message="WIDTH MISMATCH";span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-TYPE" unlike)
+
+let test_nonboolean_conditions _ =
+  let guard = with_effects [
+    P.Require{condition=P.Uint_lit 1;code="BB-TYPE-001";message="NOT BOOLEAN";span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-TYPE" guard);
+  let branch = with_effects [
+    P.If{condition=ref_status;
+      then_body=[P.Reject{code="BB-TYPE-002";message="NOT BOOLEAN";span}];
+      else_body=[];span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-TYPE" branch);
+  let logic = with_effects [
+    P.Require{condition=P.Not(ref_status,span);code="BB-TYPE-003";message="NOT BOOLEAN";span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-TYPE" logic)
+
+let test_single_wrong_callback_width _ =
+  (* The enrolled signature is pinned: the first call with the wrong width
+     is refused rather than learned. *)
+  let narrow_witness = {secret with id=id 9; name="NarrowSecret";
+    value_type=P.Bytes{width=16;policy=P.Exact}} in
+  let contract = {reference with
+    declarations=reference.declarations @ [narrow_witness];
+    entries=[{post with effects=[
+      P.Fetch_witness{callback="GET-LOCAL-WITNESS";target=narrow_witness.id;span};
+      P.Return_unit span]}]} in
+  ignore (rejects "MIDNIGHT-WITNESS-SIGNATURE" contract)
+
+let test_unsigned_boundary _ =
+  (* Widths other than Uint<64> stay on the existing route ... *)
+  let wide = with_decls [{status with value_type=P.Uint{bits=65;max=9}}] in
+  ignore (rejects "MIDNIGHT-TYPE" wide);
+  (* ... as do bounds no picture can name: no silent narrowing and no host
+     shift that could overflow. *)
+  let unpictured = with_decls [{status with value_type=P.Uint{bits=64;max=10}}] in
+  ignore (rejects "MIDNIGHT-TYPE" unpictured);
+  let huge = with_decls [{status with value_type=P.Uint{bits=64;max=max_int}}] in
+  ignore (rejects "MIDNIGHT-TYPE" huge);
+  let negative = with_decls [{status with value_type=P.Uint{bits=64;max=0 - 1}}] in
+  ignore (rejects "MIDNIGHT-UINT-BOUND" negative)
+
+let test_exact_bytes _ =
+  let ok = checked reference in
+  let c = P.contract ok in
+  let find name = List.find (fun (d:P.declaration) -> d.name = name) c.declarations in
+  let initializer_text name = match (find name).initial_value with
+    | P.Bytes_lit text -> text
+    | _ -> assert_failure ("declaration " ^ name ^ " lost its bytes initializer") in
+  (* Exact initializers: 32 zero bytes of author key, the domain tag, and
+     the empty (zero-fillable) message. *)
+  assert_equal (zeros 32) (initializer_text "AuthorKey");
+  assert_equal "bboard:pk:" (initializer_text "DomainSeparator");
+  assert_equal "" (initializer_text "CurrentMessage");
+  (* CLEAR resets to the same exact bytes: SPACES means 64 zero bytes and
+     LOW-VALUES means 32 zero bytes. *)
+  let clear = List.nth c.entries 1 in
+  let writes = List.filter_map (function
+    | P.Write_public {target; value; span=_} -> Some (target, value)
+    | _ -> None) clear.effects in
+  assert_equal 3 (List.length writes);
+  let value_of target = List.assoc target writes in
+  let is_uint_zero = function P.Uint_lit (0, _) -> true | _ -> false in
+  let is_empty_message = function P.Bytes_lit ("", _) -> true | _ -> false in
+  let is_zero_key = function P.Bytes_lit (text, _) -> text = zeros 32 | _ -> false in
+  assert_bool "status reset writes 0" (is_uint_zero (value_of status.id));
+  assert_bool "message reset writes empty" (is_empty_message (value_of message.id));
+  assert_bool "author reset writes 32 zero bytes" (is_zero_key (value_of author.id));
+  (* The lowering discloses all three writes and renders the native
+     zero-right-padding for the byte resets. *)
+  let lowered = Cabol_midnight.Privacy_input_lower.lower ok in
+  let open Cabol_midnight.Midnight_ir in
+  let clear_circuit = List.find (fun circuit -> circuit.source_name = "ClearMessage") lowered.circuits in
+  let disclosed = List.filter_map (function
+    | Assign {target=_; source; disclosure=true; loc=_} -> Some source
+    | _ -> None) clear_circuit.body in
+  assert_equal 3 (List.length disclosed);
+  let compacts = List.map (fun source -> source.compact) disclosed in
+  assert_bool "status reset renders 0" (List.mem "0" compacts);
+  assert_bool "message reset renders pad(64, zero fill)" (List.mem "pad(64, \"\")" compacts);
+  assert_bool "author reset renders pad(32, zero fill)"
+    (List.exists (fun compact ->
+      String.length compact > 9 && String.sub compact 0 9 = "pad(32, \"") compacts)
+
 let ()=run_test_tt_main("typed privacy boundary" >::: [
   "reference bulletin-board shape with ordered disclosure writes" >:: test_reference;
   "rejecting private guards versus enclosing private control" >:: test_private_control;
   "enrolled callbacks, witness types and signatures" >:: test_witness_laws;
-  "exact/padded, scalar, hash, read-order and termination bounds" >:: test_boundaries])
+  "exact/padded, scalar, hash, read-order and termination bounds" >:: test_boundaries;
+  "program-counter taint survives laundering through public literals" >:: test_pc_taint;
+  "private early return is refused, rejecting guards stay admitted" >:: test_private_early_return;
+  "byte widths never cross on assignment or comparison" >:: test_byte_widths;
+  "guard, branch and logical conditions must be Boolean" >:: test_nonboolean_conditions;
+  "a single wrong-width callback is refused, not learned" >:: test_single_wrong_callback_width;
+  "unsigned bounds stay picture-expressible Uint<64>" >:: test_unsigned_boundary;
+  "exact init, post and clear bytes with zero-right-padding" >:: test_exact_bytes])

@@ -286,6 +286,12 @@ let is_valid_compact_identifier text =
   String.length text > 0 && valid_first text.[0]
   && String.for_all valid_rest text
 
+(* Trusted CABOL compatibility bridge only: this re-reads the legacy
+   compact_checked strings produced by CABOL's own checked lowering (the
+   same established seam as Cabol_boolean_adapter), never a family adapter.
+   Sub-expressions carry the enclosing statement's span: that is the only
+   original provenance available on this bridge, and family routes must
+   directly construct typed input instead. *)
 let parse_expression ~loc ids compact =
   let rec parse compact =
     let compact = Direct_zkir_plan.strip_balanced_outer_parens (String.trim compact) in
@@ -424,9 +430,12 @@ let supported_statements statements =
 let supported_host_calls statements =
   let rec check = function
     | [] -> true
-    | Midnight_ir.HostCall { target; args; arg_types; returning; _ } :: rest ->
-        is_fetch_callback target && args = [] && arg_types = []
-        && returning <> None && check rest
+    | Midnight_ir.HostCall { target; _ } :: rest ->
+        (* Enrolled callbacks stay inside the subset so a malformed shape
+           (arguments supplied, RETURNING missing or mistargeted) fails as
+           Invalid during translation. Unenrolled callbacks stay on the
+           existing CABOL route. *)
+        if is_fetch_callback target then check rest else false
     | Midnight_ir.If { then_body; else_body; _ } :: rest ->
         check then_body && check else_body && check rest
     | _ :: rest -> check rest
@@ -449,8 +458,19 @@ let circuit_supported (circuit : Midnight_ir.circuit) =
   && supported_statements circuit.body
   && supported_host_calls circuit.body
 
+(* Existing IR Error diagnostics are preserved, never erased: a lowering
+   that already failed keeps failing here as Invalid. *)
+let ir_errors (ir : Midnight_ir.t) : Privacy_input.diagnostic list =
+  List.filter_map (fun (d : Midnight_ir.diagnostic) ->
+    match d.severity with
+    | Midnight_ir.Error ->
+        Some (({ code = d.code; message = d.message; span = span d.loc } : Privacy_input.diagnostic))
+    | Midnight_ir.Info | Midnight_ir.Warning -> None) ir.diagnostics
+
 let of_ir (ir : Midnight_ir.t) =
-  match ir.circuits with
+  match ir_errors ir with
+  | errors when errors <> [] -> Invalid errors
+  | _ -> (match ir.circuits with
   | [] -> Outside_subset
   | circuits
     when ir.Midnight_ir.synthetic_values = []
@@ -503,4 +523,4 @@ let of_ir (ir : Midnight_ir.t) =
        with
       | Outside -> Outside_subset
       | Invalid_source diagnostics -> Invalid diagnostics)
-  | _ -> Outside_subset
+  | _ -> Outside_subset)

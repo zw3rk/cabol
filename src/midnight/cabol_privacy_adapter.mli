@@ -1,7 +1,15 @@
 (** Narrow adapter from CABOL's checked Midnight lowering into the typed
-    privacy input. Unsupported CABOL shapes (maps, arithmetic, loops,
-    private valued returns, unenrolled host calls, non-scalar types) stay on
-    the existing CABOL route; malformed references inside this subset fail. *)
+    privacy input. This is a trusted CABOL compatibility bridge only: it
+    re-reads the legacy [compact_checked] strings produced by CABOL's own
+    checked lowering (the same established seam as [Cabol_boolean_adapter]),
+    never a family adapter. Sub-expressions carry the enclosing statement's
+    span — that is the only original provenance available on this bridge,
+    and no new AST frontend provenance is claimed; family routes must
+    directly construct typed input. Unsupported CABOL shapes (maps,
+    arithmetic, loops, private valued returns, unenrolled host calls,
+    non-scalar types) stay on the existing CABOL route; malformed enrolled
+    shapes (callback arguments, missing or mistargeted RETURNING, bad
+    references) and existing IR Error diagnostics fail as [Invalid]. *)
 
 type result =
   | Outside_subset

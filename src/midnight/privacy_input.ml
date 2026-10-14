@@ -33,6 +33,23 @@ type contract = { frontend : string; name : string; target : target;
 type diagnostic = { code : string; message : string; span : span }
 type checked = Checked of contract
 
+(* Inferred expression kinds keep the exact contract: bytes widths and
+   policies and scalar bounds survive inference, so a Bytes<64> reference
+   can never flow into a Bytes<32> cell or comparison, and a literal is
+   always range-checked against the declaration it flows into. *)
+type inferred =
+  | KBoolean
+  | KUint of { bits : int; max : int }
+  | KUint_lit of int
+  | KBytes of { width : int; policy : bytes_policy }
+  | KBytes_lit of int
+  | KHash32
+
+(* A live path through an entry: declarations assigned on every path so
+   far, declarations tainted on any path so far, and whether a public
+   write already happened on this path. *)
+type path = { assigned : declaration_id list; tainted : declaration_id list; wrote : bool }
+
 let enrolled_callbacks = [ "GET-LOCAL-WITNESS" ]
 
 let contract (Checked contract) = contract
@@ -94,8 +111,20 @@ let check (c : contract) =
     check_span d.span; check_name d.span d.name; check_id d.span d.id;
     (match d.value_type with
     | Unit -> fail d.span "MIDNIGHT-TYPE" "Only Boolean, bounded scalar and fixed-bytes declarations are admitted"
-    | Uint {bits; max} when bits < 1 || bits > 64 || max < 0 || (bits < 63 && max >= (1 lsl bits)) ->
-        fail d.span "MIDNIGHT-TYPE" "Bounded scalar declarations need 1-64 bits and a maximum below 2^bits"
+    | Uint {bits; _} when bits <> 64 ->
+        fail d.span "MIDNIGHT-TYPE"
+          "Bounded scalars on this boundary are exactly Uint<64>. Other widths stay on the existing route"
+    | Uint {max; _} when max < 0 ->
+        fail d.span "MIDNIGHT-UINT-BOUND" "Unsigned bound cannot be negative"
+    | Uint {max; _} when
+        let digits = string_of_int max in
+        digits = "" || not (String.for_all (fun ch -> ch = '9') digits) ->
+        (* The bound must be picture-expressible (a run of 9s, e.g. 9 for
+           PIC 9): the lowering renders the original picture, so a bound no
+           picture can name would widen the contract. max < 2^64 holds for
+           every int with no host shift to overflow. *)
+        fail d.span "MIDNIGHT-TYPE"
+          (Printf.sprintf "Unsigned bound %d is not picture-expressible (a run of 9s, e.g. 9 for PIC 9). Other bounds stay on the existing route" max)
     | Uint _ | Boolean -> ()
     | Bytes {width; _} when width < 1 ->
         fail d.span "MIDNIGHT-TYPE" "Fixed-bytes declarations need a positive width"
@@ -133,19 +162,21 @@ let check (c : contract) =
       | _ -> fail entry.span "MIDNIGHT-ARGUMENT" "Entry argument must resolve to a Boolean, scalar or bytes public argument") entry.arguments;
     (* Live paths carry their own assigned/tainted sets. Branches are checked
        independently and concatenated; a Fetch or Assign on one arm never
-       leaks onto the sibling arm. Rejecting and returning paths die. *)
-    type path = { assigned : declaration_id list; tainted : declaration_id list; wrote : bool } in
+       leaks onto the sibling arm. Rejecting and returning paths die.
+       Program-counter taint [pc] records whether the current position sits
+       under a witness-tainted condition: assignments there stay tainted
+       even for public literals, and an early unit return there is refused
+       as secret control over the continuation. *)
     let initial = { assigned = List.filter_map (fun (d:declaration) ->
       match d.initial_value with Absent -> None | _ -> Some d.id)
       c.declarations @ entry.arguments; tainted = []; wrote = false } in
-    type kind = KBoolean | KUint of int | KBytes | KHash32 in
     let rec expression assigned tainted = function
       | Bool_lit (_, span) -> check_span span; (KBoolean, false)
       | Uint_lit (n, span) ->
           check_span span;
           if n < 0 then fail span "MIDNIGHT-UINT-BOUND" "Unsigned literals cannot be negative";
-          (KUint n, false)
-      | Bytes_lit (_, span) -> check_span span; (KBytes, false)
+          (KUint_lit n, false)
+      | Bytes_lit (text, span) -> check_span span; (KBytes_lit (String.length text), false)
       | Reference (id, span) ->
           check_span span;
           (match find id with
@@ -160,42 +191,66 @@ let check (c : contract) =
               fail span "MIDNIGHT-ARGUMENT-SCOPE" "Argument belongs to another entry"; (KBoolean, false)
           | Some d ->
               let kind = match d.value_type with
-                | Boolean -> KBoolean | Uint {max; _} -> KUint max | Bytes _ -> KBytes | Unit -> KBoolean in
+                | Boolean -> KBoolean
+                | Uint {bits; max} -> KUint {bits; max}
+                | Bytes {width; policy} -> KBytes {width; policy}
+                | Unit -> KBoolean in
               (kind, List.mem id tainted))
       | Equal (a,b,span) ->
           check_span span;
           let ka, ta = expression assigned tainted a in
           let kb, tb = expression assigned tainted b in
-          (match ka, kb with
-          | KBoolean, KBoolean | KUint _, KUint _ | KBytes, KBytes
-          | KHash32, KBytes | KBytes, KHash32 | KHash32, KHash32 -> ()
-          | _ -> fail span "MIDNIGHT-TYPE" "Equality needs two Boolean, two scalar or two fixed-bytes operands");
+          check_equal_operands span ka kb;
           (KBoolean, ta || tb)
       | Not (a,span) ->
           check_span span;
           let ka, ta = expression assigned tainted a in
-          (match ka with KBoolean -> () | _ ->
-            fail span "MIDNIGHT-TYPE" "Logical negation needs a Boolean operand");
+          require_boolean span ka "Logical negation";
           (KBoolean, ta)
       | And (a,b,span) | Or (a,b,span) ->
           check_span span;
           let ka, ta = expression assigned tainted a in
           let kb, tb = expression assigned tainted b in
-          (match ka, kb with KBoolean, KBoolean -> () | _ ->
-            fail span "MIDNIGHT-TYPE" "Logical combination needs Boolean operands");
+          require_boolean span ka "Logical combination";
+          require_boolean span kb "Logical combination";
           (KBoolean, ta || tb)
       | Hash {args; span} ->
           check_span span;
           if args = [] then fail span "MIDNIGHT-HASH-TYPE" "Persistent hashing requires at least one bytes argument";
-          let tainted_arg = List.fold_left (fun tainted arg ->
+          let tainted_any = List.fold_left (fun acc arg ->
             match expression assigned tainted arg with
-            | (KBytes | KHash32), tainted_arg -> tainted || tainted_arg
-            | _ -> fail span "MIDNIGHT-HASH-TYPE" "Persistent hashing takes fixed-bytes arguments"; tainted)
+            | (KBytes _ | KHash32 | KBytes_lit _), arg_tainted -> acc || arg_tainted
+            | _ -> fail span "MIDNIGHT-HASH-TYPE" "Persistent hashing takes fixed-bytes arguments"; acc)
             false args in
           (* The result stays tainted when any input is tainted: hashing
              alone never declassifies a private value. *)
-          (KHash32, tainted_arg)
-    in
+          (KHash32, tainted_any)
+    and check_equal_operands span ka kb =
+      let ok = match ka, kb with
+        | KBoolean, KBoolean -> true
+        | KUint a, KUint b -> a.bits = b.bits && a.max = b.max
+        | KUint_lit _, KUint_lit _ -> true
+        | KUint t, KUint_lit n | KUint_lit n, KUint t -> 0 <= n && n <= t.max
+        | KBytes a, KBytes b -> a.width = b.width
+        | KBytes v, KHash32 | KHash32, KBytes v -> v.width = 32
+        | KBytes_lit len, KHash32 | KHash32, KBytes_lit len -> len = 32
+        | KBytes v, KBytes_lit len | KBytes_lit len, KBytes v -> (
+            match v.policy with Padded -> len <= v.width | Exact -> len = v.width)
+        | KBytes_lit a, KBytes_lit b -> a = b
+        | _ -> false in
+      if not ok then
+        fail span "MIDNIGHT-TYPE"
+          "Equality needs two Boolean, two matching scalar or two same-width fixed-bytes operands";
+      (* A literal outside a named scalar bound is a bound error, not a shape error. *)
+      (match ka, kb with
+      | KUint t, KUint_lit n | KUint_lit n, KUint t when n < 0 || n > t.max ->
+          fail span "MIDNIGHT-UINT-BOUND"
+            (Printf.sprintf "Unsigned value %d is outside the declared bound" n)
+      | _ -> ())
+    and require_boolean span kind owner =
+      match kind with
+      | KBoolean -> ()
+      | _ -> fail span "MIDNIGHT-TYPE" (owner ^ " condition must be Boolean") in
     (* Checks run against the meet of the live paths (assigned everywhere,
        tainted anywhere): a private read must be dominated on every path
        reaching it, and taint anywhere poisons the use. *)
@@ -212,11 +267,17 @@ let check (c : contract) =
       let kind, _ = expression assigned tainted value in
       (match d.value_type, kind, value with
       | Boolean, KBoolean, _ -> ()
-      | Uint {max; _}, KUint n, _ when 0 <= n && n <= max -> ()
-      | Uint _, KUint n, _ ->
+      | Uint {max; _}, KUint_lit n, _ when 0 <= n && n <= max -> ()
+      | Uint {bits; max}, KUint t, _ when t.bits = bits && t.max = max -> ()
+      | Uint _, KUint_lit n, _ ->
           fail span "MIDNIGHT-UINT-BOUND" (Printf.sprintf "Unsigned value %d is outside the declared bound" n)
-      | Bytes {width; policy}, KBytes, Bytes_lit (text, _) -> check_bytes span width policy text
-      | Bytes _, KBytes, _ -> ()
+      | Uint _, KUint _, _ ->
+          fail span "MIDNIGHT-TYPE" "Scalar value does not match the declared bound"
+      | Bytes {width; policy}, KBytes_lit _, Bytes_lit (text, _) -> check_bytes span width policy text
+      | Bytes {width; _}, KBytes v, _ when v.width = width -> ()
+      | Bytes {width; _}, KBytes v, _ ->
+          fail span "MIDNIGHT-TYPE"
+            (Printf.sprintf "Fixed-bytes value of width %d cannot flow into Bytes<%d>" v.width width)
       | Bytes {width; _}, KHash32, _ when width = 32 -> ()
       | Bytes _, KHash32, _ ->
           fail span "MIDNIGHT-HASH-TYPE" "Persistent hashing produces exactly Bytes<32>"
@@ -227,19 +288,29 @@ let check (c : contract) =
       | Hash {args; _} -> List.exists (fun arg ->
           snd (expression assigned tainted arg)) args
       | e -> snd (expression assigned tainted e) in
-    (* A public boundary effect follows the central shape: ledger writes are
-       public effects; unit returns and rejections are not. *)
+    (* A public boundary effect follows the central shape: ledger writes and
+       unit returns are public effects; rejections are not, so a rejecting
+       private guard stays admissible while private control over a write or
+       an early return is refused. *)
     let rec has_public_effect = function
       | [] -> false
-      | Write_public _ :: _ -> true
+      | Write_public _ :: _ | Return_unit _ :: _ -> true
       | If {then_body; else_body; _} :: rest ->
           has_public_effect then_body || has_public_effect else_body || has_public_effect rest
       | _ :: rest -> has_public_effect rest in
+    (* Ledger writes alone, for the read-order law: a unit return is not a
+       write, so an early public return must not poison later reads. *)
+    let rec has_write = function
+      | [] -> false
+      | Write_public _ :: _ -> true
+      | If {then_body; else_body; _} :: rest ->
+          has_write then_body || has_write else_body || has_write rest
+      | _ :: rest -> has_write rest in
     let span_of = function Require e -> e.span | Reject_if e -> e.span
       | Reject e -> e.span | If e -> e.span | Fetch_witness e -> e.span
       | Assign_local e -> e.span | Write_public e -> e.span
       | Return_unit span -> span in
-    let rec flow paths = function
+    let rec flow pc paths = function
       | [] -> paths
       | statement :: rest ->
           let span = span_of statement in
@@ -249,25 +320,44 @@ let check (c : contract) =
           else match statement with
           | Require e ->
               let assigned, tainted = meet paths in
-              ignore (expression assigned tainted e.condition); flow paths rest
+              let kind, _ = expression assigned tainted e.condition in
+              require_boolean e.span kind "Guard";
+              flow pc paths rest
           | Reject_if e ->
               let assigned, tainted = meet paths in
-              ignore (expression assigned tainted e.condition); flow paths rest
-          | Reject _ -> flow [] rest
-          | Return_unit _ -> flow [] rest
+              let kind, _ = expression assigned tainted e.condition in
+              require_boolean e.span kind "Guard";
+              flow pc paths rest
+          | Reject _ -> flow pc [] rest
+          | Return_unit return_span ->
+              if pc then
+                fail return_span "MIDNIGHT-PRIVATE-CONTROL"
+                  "Private control flow returns early, deciding whether later public writes run. Guard with a rejecting check instead.";
+              flow pc [] rest
           | If e ->
               let assigned, tainted = meet paths in
-              let _, condition_tainted = expression assigned tainted e.condition in
+              let kind, condition_tainted = expression assigned tainted e.condition in
+              require_boolean e.span kind "Branch";
               if condition_tainted && (has_public_effect e.then_body || has_public_effect e.else_body) then
                 fail e.span "MIDNIGHT-PRIVATE-CONTROL"
-                  "Witness-tainted control flow controls a public write. Keep the public write outside private control flow or disclose an explicit public value.";
-              flow (flow paths e.then_body @ flow paths e.else_body) rest
+                  "Witness-tainted control flow controls a public write or return. Keep the public write outside private control flow or disclose an explicit public value.";
+              let branch_pc = pc || condition_tainted in
+              flow pc (flow branch_pc paths e.then_body @ flow branch_pc paths e.else_body) rest
           | Fetch_witness e ->
               if not (callback_enrolled e.callback) then
                 fail e.span "MIDNIGHT-WITNESS-CALLBACK"
                   "Witness callback is not enrolled. Requests cannot self-enroll arbitrary circuits.";
               (match find e.target with
               | Some d when d.storage = Witness && d.value_type <> Unit ->
+                  (* The enrolled GET-LOCAL-WITNESS signature is pinned to
+                     exactly Bytes<32> with Exact policy: a single call with
+                     any other width is refused rather than learned. *)
+                  (match d.value_type with
+                  | Bytes {width = 32; policy = Exact} -> ()
+                  | _ ->
+                      fail e.span "MIDNIGHT-WITNESS-SIGNATURE"
+                        (Printf.sprintf "Witness callback %s returns exactly Bytes<32> with Exact policy. A single call with any other width is refused"
+                          (resolve_callback e.callback)));
                   let signature = match d.value_type with
                     | Bytes {width; _} -> Printf.sprintf "Bytes<%d>" width
                     | Boolean -> "Boolean" | Uint _ -> "Uint<64>" | Unit -> "[]" in
@@ -277,35 +367,39 @@ let check (c : contract) =
                   | Some _ ->
                       fail e.span "MIDNIGHT-WITNESS-SIGNATURE"
                         "Witness callback is called with an incompatible signature");
-                  flow (List.map (fun p -> { p with
+                  flow pc (List.map (fun p -> { p with
                     assigned = List.sort_uniq compare (e.target :: p.assigned);
                     tainted = List.sort_uniq compare (e.target :: p.tainted) }) paths) rest
               | _ ->
                   fail e.span "MIDNIGHT-WITNESS-CALLBACK"
                     "Witness callbacks return into a fixed-bytes witness declaration";
-                  flow paths rest)
+                  flow pc paths rest)
           | Assign_local e ->
               (match find e.target with
               | Some d when d.storage = Local || d.storage = Witness ->
                   let assigned, tainted = meet paths in
                   check_value e.span d assigned tainted e.value;
-                  let value_tainted = taint_of assigned tainted e.value in
-                  flow (List.map (fun p -> { p with
+                  (* Program-counter taint: an assignment under private
+                     control stays tainted even when the value itself is a
+                     public literal, so secret control cannot launder a
+                     public value into a later public write. *)
+                  let value_tainted = taint_of assigned tainted e.value || pc in
+                  flow pc (List.map (fun p -> { p with
                     assigned = List.sort_uniq compare (e.target :: p.assigned);
                     tainted = if value_tainted then List.sort_uniq compare (e.target :: p.tainted)
                       else List.filter (fun id -> id <> e.target) p.tainted }) paths) rest
               | _ ->
                   fail e.span "MIDNIGHT-WRITE-TARGET" "Local assignment must target working or witness storage";
-                  flow paths rest)
+                  flow pc paths rest)
           | Write_public e ->
               (match find e.target with
               | Some d when d.storage = Public_ledger ->
                   let assigned, tainted = meet paths in
                   check_value e.span d assigned tainted e.value;
-                  flow (List.map (fun p -> { p with wrote = true }) paths) rest
+                  flow pc (List.map (fun p -> { p with wrote = true }) paths) rest
               | _ ->
                   fail e.span "MIDNIGHT-WRITE-TARGET" "Public writes must target a declared ledger cell";
-                  flow paths rest)
+                  flow pc paths rest)
     in
     (* Reads of public ledger cells after a public write on the same syntactic
        path keep the existing query-order law: guards precede writes. A write
@@ -330,7 +424,7 @@ let check (c : contract) =
                 if reads e.condition then refuse e.span;
                 forbid_post_write_read wrote e.then_body;
                 forbid_post_write_read wrote e.else_body;
-                wrote || has_public_effect e.then_body || has_public_effect e.else_body
+                wrote || has_write e.then_body || has_write e.else_body
             | Assign_local e ->
                 if reads e.value then refuse e.span; wrote
             | Write_public e ->
@@ -338,7 +432,7 @@ let check (c : contract) =
             | Fetch_witness _ | Reject _ | Return_unit _ -> wrote in
           forbid_post_write_read wrote rest in
     forbid_post_write_read false entry.effects;
-    if flow [initial] entry.effects <> [] then
+    if flow false [initial] entry.effects <> [] then
       fail entry.span "MIDNIGHT-FALLTHROUGH" "Entry can end without unit return or rejection") c.entries;
   match List.rev !errors with [] -> Ok (Checked c) | errors -> Error errors
 

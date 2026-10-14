@@ -149,6 +149,108 @@ let test_wrong_reference_is_invalid () =
   | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
       fail "unresolved reference fell back as an unsupported feature"
 
+let witness_call = "           CALL \"GET-LOCAL-WITNESS\"\n               RETURNING SECRET-KEY."
+
+let test_enrolled_callback_args_are_invalid () =
+  (* CALL ... USING ... reaches the enrolled callback with arguments: the
+     bridge claims it and fails it instead of falling back as unsupported. *)
+  let source =
+    replace_once reference witness_call
+      "           CALL \"GET-LOCAL-WITNESS\" USING BOARD-STATUS\n               RETURNING SECRET-KEY."
+  in
+  match adapter source with
+  | Cabol_midnight.Cabol_privacy_adapter.Invalid diagnostics ->
+      check (diagnostics <> []) "malformed enrolled callback omitted diagnostics"
+  | Cabol_midnight.Cabol_privacy_adapter.Checked _ ->
+      fail "enrolled callback with arguments was admitted"
+  | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
+      fail "enrolled callback with arguments fell back as an unsupported feature"
+
+let test_enrolled_callback_missing_return_is_invalid () =
+  let source =
+    replace_once reference witness_call "           CALL \"GET-LOCAL-WITNESS\"."
+  in
+  match adapter source with
+  | Cabol_midnight.Cabol_privacy_adapter.Invalid diagnostics ->
+      check (diagnostics <> []) "callback without RETURNING omitted diagnostics"
+  | Cabol_midnight.Cabol_privacy_adapter.Checked _ ->
+      fail "callback without RETURNING was admitted"
+  | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
+      fail "callback without RETURNING fell back as an unsupported feature"
+
+let test_ir_errors_are_invalid () =
+  (* Existing IR Error diagnostics are preserved, never erased. *)
+  let open Cabol_midnight.Midnight_ir in
+  let ir = lower reference reference_path in
+  match ir.circuits with
+  | [] -> fail "reference lowered to no circuits"
+  | circuit :: _ ->
+      let error : Cabol_midnight.Midnight_ir.diagnostic =
+        { severity = Cabol_midnight.Midnight_ir.Error; code = "MIDNIGHT-TEST-ERROR";
+          message = "injected lowering error"; loc = circuit.loc } in
+      (match Cabol_midnight.Cabol_privacy_adapter.of_ir { ir with diagnostics = [ error ] } with
+      | Cabol_midnight.Cabol_privacy_adapter.Invalid diagnostics ->
+          check
+            (List.exists
+               (fun (d : Cabol_midnight.Privacy_input.diagnostic) ->
+                 d.code = "MIDNIGHT-TEST-ERROR")
+               diagnostics)
+            "existing IR error was not preserved"
+      | Cabol_midnight.Cabol_privacy_adapter.Checked _ ->
+          fail "IR carrying errors was admitted"
+      | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
+          fail "IR carrying errors fell back as an unsupported feature")
+
+let test_exact_bytes_end_to_end () =
+  (* Exact init and clear bytes survive the bridge: SPACES arrives as the
+     empty message (native zero fill) and LOW-VALUES as 32 zero bytes. *)
+  let contract = checked_contract reference in
+  let find name =
+    List.find
+      (fun (declaration : Cabol_midnight.Privacy_input.declaration) ->
+        declaration.name = name)
+      contract.Cabol_midnight.Privacy_input.declarations
+  in
+  let initializer_text name =
+    match (find name).Cabol_midnight.Privacy_input.initial_value with
+    | Cabol_midnight.Privacy_input.Bytes_lit text -> text
+    | _ -> fail ("declaration " ^ name ^ " lost its bytes initializer")
+  in
+  check
+    (initializer_text "AUTHOR-PUBLIC-KEY" = String.make 32 '\000')
+    "author key init is not 32 zero bytes";
+  check (initializer_text "DOMAIN-SEPARATOR" = "bboard:pk:") "domain separator init changed";
+  check (initializer_text "CURRENT-MESSAGE" = "") "message init is not the empty SPACES value";
+  let clear = List.nth contract.Cabol_midnight.Privacy_input.entries 1 in
+  let writes =
+    List.filter_map
+      (function
+        | Cabol_midnight.Privacy_input.Write_public r -> Some (r.target, r.value)
+        | _ -> None)
+      clear.Cabol_midnight.Privacy_input.effects
+  in
+  check (List.length writes = 3) "CLEAR-MESSAGE lost an ordered disclosure write";
+  let is_uint_zero = function
+    | Cabol_midnight.Privacy_input.Uint_lit (0, _) -> true
+    | _ -> false
+  in
+  let is_empty_message = function
+    | Cabol_midnight.Privacy_input.Bytes_lit ("", _) -> true
+    | _ -> false
+  in
+  let is_zero_key = function
+    | Cabol_midnight.Privacy_input.Bytes_lit (text, _) -> text = String.make 32 '\000'
+    | _ -> false
+  in
+  let value_of name =
+    match List.assoc_opt (find name).Cabol_midnight.Privacy_input.id writes with
+    | Some value -> value
+    | None -> fail ("CLEAR-MESSAGE lost its write to " ^ name)
+  in
+  check (is_uint_zero (value_of "BOARD-STATUS")) "status reset is not 0";
+  check (is_empty_message (value_of "CURRENT-MESSAGE")) "message reset is not the empty SPACES value";
+  check (is_zero_key (value_of "AUTHOR-PUBLIC-KEY")) "author reset is not 32 zero bytes"
+
 let () =
   test_reference ();
   test_renamed_reference ();
@@ -157,4 +259,8 @@ let () =
   test_tainted_display_is_outside ();
   test_initialized_witness_is_outside ();
   test_wrong_reference_is_invalid ();
-  print_endline "CABOL privacy adapter: checked reference, renamed reference, invalid writes/references and outside-subset cases passed"
+  test_enrolled_callback_args_are_invalid ();
+  test_enrolled_callback_missing_return_is_invalid ();
+  test_ir_errors_are_invalid ();
+  test_exact_bytes_end_to_end ();
+  print_endline "CABOL privacy adapter: checked reference, renamed reference, invalid writes/references/callbacks, preserved IR errors and exact bytes passed"
