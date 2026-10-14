@@ -29,7 +29,8 @@ type error = Locked_lower_common.error = {
    and the recurse term; the walk is false past the end. A match
    returns without looking at later elements: a declared byte width
    uses [walk_width_list], which does not. *)
-let walk_list scope (span : Builder.span) elem_rep list_data row =
+let walk_list scope ?(check_kind = true) ?(checked_elem = true) (span : Builder.span)
+    elem_rep list_data row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let lst = fresh scope "rows" in
@@ -38,17 +39,26 @@ let walk_list scope (span : Builder.span) elem_rep list_data row =
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span lst ] (fun head ->
               with_prim scope span C.PTailList [ Builder.var span lst ] (fun tail ->
-                  decode_to scope span elem_rep head (fun element ->
+                  let decode head k =
+                    if checked_elem then decode_to scope span elem_rep head k
+                    else decode_unchecked scope span elem_rep head k
+                  in
+                  decode head (fun element ->
                       row element (Builder.app span (C.TVar self) [ tail ]))))
         in
         Ok (Builder.if_ span is_null (false_term span) nonempty))
   in
-  expect_data_tag scope span Bool list_data data_tag_list (fun () ->
-      with_prim scope span C.PUnListData [ list_data ] (fun converted ->
-          Ok
-            (Builder.let_ span loop
-               (fix_app span (lambda self (lambda lst body)))
-               (Builder.app span (Builder.var span loop) [ converted ]))))
+  let enter () =
+    with_prim scope span C.PUnListData [ list_data ] (fun converted ->
+        Ok
+          (Builder.let_ span loop
+             (fix_app span (lambda self (lambda lst body)))
+             (Builder.app span (Builder.var span loop) [ converted ])))
+  in
+  if check_kind then
+    expect_data_tag scope ~fault:true span Bool list_data data_tag_list (fun () ->
+        enter ())
+  else enter ()
 
 (* Membership in a list of a declared-width byte scalar. Every element
    is decoded once, including elements after a match: a wrong kind or
@@ -87,7 +97,7 @@ let walk_width_list scope (span : Builder.span) (loc : Syntax.span) bound
         in
         Ok (Builder.if_ span is_null (Builder.var span sat) nonempty))
   in
-  expect_data_tag scope span Bool list_data data_tag_list (fun () ->
+  expect_data_tag scope ~fault:true span Bool list_data data_tag_list (fun () ->
       with_prim scope span C.PUnListData [ list_data ] (fun converted ->
           Ok
             (Builder.let_ span loop
@@ -114,8 +124,21 @@ let lower_list_member scope (span : Builder.span) (loc : Syntax.span) bound
           | Error message -> lower_error loc message
         in
         (match width with
-        | Some n ->
+        | Some n
+          when checks_ledger scope || not (String.equal name "signatories_member")
+          ->
             walk_width_list scope span loc bound elem_arg n list_term k
+        | Some _ ->
+            (* Ledger-built signatories: still unwrap each hash so a
+               well-formed list compares, and drop the list kind, the
+               element kind, and the width. The null terminator stays,
+               so membership still ends. *)
+            walk_list scope ~check_kind:false ~checked_elem:false span RBytes
+              list_term (fun element recurse ->
+                bind_or_test_member scope span loc bound elem_arg RBytes element
+                  ~fail:recurse (fun bound' ->
+                    let* rest = k bound' in
+                    Ok (Builder.if_ span rest (true_term span) recurse)))
         | None ->
             let elem_rep = rep_of_typ scope.env elem_typ in
             walk_list scope span elem_rep list_term (fun element recurse ->
@@ -421,22 +444,29 @@ let prefix_adds_binding bound (prefix : inline_prefix) =
    the boolean failure, not a second unwrap. *)
 let branch_zero_ctor scope (span : Builder.span) scrutinee alts =
   let fail = fail_term Bool span in
-  expect_data_tag scope span Bool scrutinee data_tag_constr (fun () ->
-      with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
-          with_prim scope span C.PFstPair [ pair ] (fun tag ->
-              with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                  with_prim scope span C.PNullList [ fields ] (fun is_null ->
-                      let rec choose = function
-                        | [] -> Ok fail
-                        | (index, build) :: rest ->
-                            let* no = choose rest in
-                            with_prim scope span C.PEq [ tag; Builder.int span index ]
-                              (fun ok ->
-                                let* yes = build () in
-                                Ok (Builder.if_ span ok yes no))
-                      in
-                      let* body = choose alts in
-                      Ok (Builder.if_ span is_null body fail))))))
+  let enter () =
+    with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+        with_prim scope span C.PFstPair [ pair ] (fun tag ->
+            with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                with_prim scope span C.PNullList [ fields ] (fun is_null ->
+                    let rec choose = function
+                      | [] -> Ok fail
+                      | (index, build) :: rest ->
+                          let* no = choose rest in
+                          with_prim scope span C.PEq [ tag; Builder.int span index ]
+                            (fun ok ->
+                              let* yes = build () in
+                              Ok (Builder.if_ span ok yes no))
+                    in
+                    let* body = choose alts in
+                    Ok (Builder.if_ span is_null body fail)))))
+  in
+  (* The tag tests are clause selection and stay. The kind test is a
+     ledger shape check and a fault guard: either class off drops it. *)
+  if checks_ledger scope then
+    expect_data_tag scope ~fault:true span Bool scrutinee data_tag_constr (fun () ->
+        enter ())
+  else enter ()
 
 let rec lower_goals scope (goals : T.goal list) bound k =
   match goals with
@@ -710,7 +740,22 @@ let backend_purpose (program : T.program) =
           None)
   | _ -> None
 
-let compile_program ~filename (program : T.program) =
+(* The product compile sets this after it has warned, so lowering does
+   not warn a second time. Library compiles leave it unset and warn
+   here from the source directives. *)
+let offered_policy : Cabol_common.Check_policy.t option ref = ref None
+
+let with_policy policy f =
+  let previous = !offered_policy in
+  offered_policy := Some policy;
+  Fun.protect ~finally:(fun () -> offered_policy := previous) f
+
+let policy_of_program ~filename (program : T.program) =
+  let source = Locked_surface.unchecked_directives ~filename program in
+  Cabol_common.Check_policy.merge
+    ~cli:Cabol_common.Check_policy.empty_cli ~source
+
+let compile_program ~policy ~filename (program : T.program) =
   match program.T.missing_imports with
   | (name, span) :: _ ->
       Error
@@ -741,6 +786,7 @@ let compile_program ~filename (program : T.program) =
           libraries = program.T.libraries;
           filename;
           decoded = Hashtbl.create 16;
+          policy;
         }
       in
       let* clauses =
@@ -766,6 +812,7 @@ let compile_program ~filename (program : T.program) =
 type compiled = {
   program : C.program;
   outcome : Backend.Compile.compile_outcome;
+  policy : Cabol_common.Check_policy.t;
 }
 
 let compile_with ?requested_optimization ~filename (source : string) =
@@ -779,7 +826,15 @@ let compile_with ?requested_optimization ~filename (source : string) =
             message = error.Locked_core.message;
           }
   in
-  let* program = compile_program ~filename typed in
+  let policy =
+    match !offered_policy with
+    | Some policy -> policy
+    | None ->
+        let policy = policy_of_program ~filename typed in
+        Cabol_common.Check_policy.report policy;
+        policy
+  in
+  let* program = compile_program ~policy ~filename typed in
   let open Backend in
   let config =
     { (Backend_config.default ()) with
@@ -803,7 +858,7 @@ let compile_with ?requested_optimization ~filename (source : string) =
   in
   let outcome = Compile.compile_from_cps ?requested_optimization config input in
   match outcome with
-  | { Compile.artifacts = Some _; _ } -> Ok { program; outcome }
+  | { Compile.artifacts = Some _; _ } -> Ok { program; outcome; policy }
   | { Compile.artifacts = None; diagnostics } ->
       let message =
         match diagnostics with

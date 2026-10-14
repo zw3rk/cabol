@@ -117,6 +117,16 @@ val compile_public_structured_with :
   input_file:string -> output_file:string ->
   (compile_artifact, compile_failure) result
 
+(** Merge [--unchecked]/[--checked] with in-source [:- unchecked] directives.
+    [refusal] is set when [where] is not the locked product route and a
+    class stays off. The caller prints the warning; this does not. *)
+val prepare_check_policy :
+  where:[ `Product | `Public ] ->
+  filename:string ->
+  source:string ->
+  Cabol_common.Check_policy.cli ->
+  (Cabol_common.Check_policy.t * compile_failure option, compile_failure) result
+
 (** L53 / LD-D2 bounded first step: the ONE canonical general-route plan
     builder. [plan] renders its full evidence; [compile] prints its stamp
     from the same builder — the plan prints exactly what compile lowers,

@@ -472,13 +472,35 @@ let validate_public_profile_artifact artifact =
                       (Cabol_backend.Source_map_v3_reader.error_to_string
                          error)))
 
+let run_with_check_policy ~where ~input_file ~family_diagnostic check_cli k =
+  let status = match where with `Public -> 2 | `Product -> 1 in
+  match Cardalog_tooling.read_file input_file with
+  | Error message ->
+      prerr_endline
+        (Printf.sprintf "cardalog compile: cannot read %S: %s" input_file message);
+      status
+  | Ok source -> (
+      match
+        Cardalog_tooling.prepare_check_policy ~where ~filename:input_file
+          ~source check_cli
+      with
+      | Error failure ->
+          emit_structured_failure ~command:"compile" failure ~family_diagnostic;
+          status
+      | Ok (policy, refusal) ->
+          Cabol_common.Check_policy.report policy;
+          match refusal with
+          | Some failure ->
+              emit_structured_failure ~command:"compile" failure ~family_diagnostic;
+              status
+          | None ->
+              Cabol_cardalog.Locked_lower.with_policy policy (fun () -> k policy))
+
 let cmd_compile_public_profile ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (profile : public_compile_profile) =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
+  run_with_check_policy ~where:`Public ~input_file:profile.source
+    ~family_diagnostic:true check_cli (fun check_policy ->
   match public_profile_preflight profile with
   | Error message ->
       prerr_endline ("cardalog compile: " ^ message);
@@ -539,7 +561,7 @@ let cmd_compile_public_profile ?requested_optimization
                   prerr_endline
                     ("cardalog compile: cannot publish public artifacts atomically: "
                    ^ message);
-                  2)))
+                  2))))
 
 let emit_compile_artifact ~uplc_path_opt ~source_map ~input_file
     ?(check_policy = Cabol_common.Check_policy.all_on) artifact =
@@ -586,10 +608,8 @@ let cmd_compile_native ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli) (path : string)
     (out_opt : string option) ~(source_map : bool) ~(params_sidecar : string option)
     ~family_diagnostic : int =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
+  run_with_check_policy ~where:`Product ~input_file:path ~family_diagnostic
+    check_cli (fun check_policy ->
   match
     Cardalog_tooling.compile_bounded_auth_structured_with
       ~requested_optimization ~params_sidecar ~input_file:path
@@ -626,7 +646,7 @@ let cmd_compile_native ?requested_optimization
         | None -> None
       in
       emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map
-        ~input_file:path ~check_policy artifact
+        ~input_file:path ~check_policy artifact)
 
 let flagship_name = function
   | Cardalog_tooling.Fc01 -> "fc01"

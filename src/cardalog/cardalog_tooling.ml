@@ -1594,6 +1594,12 @@ let compile_locked_structured ~requested_optimization ~input_file ~source =
       | Some artifacts -> (
           match (artifacts.uplc_compact_text, artifacts.source_map_v3) with
           | Some compact, Some source_map ->
+              let source_map =
+                if !Locked_lower.offered_policy = None then
+                  Cabol_common.Check_policy.annotate_json source_map
+                    compiled.policy
+                else source_map
+              in
               Ok
                 { uplc_text = artifacts.uplc_text;
                   compact_uplc = compact;
@@ -1647,6 +1653,12 @@ let prepare_locked_if_module ~input_file =
           | Some artifacts -> (
               match (artifacts.uplc_compact_text, artifacts.source_map_v3) with
               | Some compact, Some source_map ->
+                  let source_map =
+                    if !Locked_lower.offered_policy = None then
+                      Cabol_common.Check_policy.annotate_json source_map
+                        compiled.policy
+                    else source_map
+                  in
                   let artifact =
                     { uplc_text = artifacts.uplc_text;
                       compact_uplc = compact;
@@ -2099,6 +2111,109 @@ let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Back
                       residual_mode = arts.residual_mode;
                     })))
 
+let code_check_route = "CLOG-E2840"
+
+let failure_of_checked (error : Locked_core.locked_error) =
+  {
+    phase = Phase_surface;
+    code = error.code;
+    span = error.span;
+    message = error.message;
+  }
+
+let span_of_policy ~filename (policy : Cabol_common.Check_policy.t) =
+  let point file line column =
+    let pos = { Syntax.filename = file; line; column } in
+    { Syntax.start_pos = pos; end_pos = pos }
+  in
+  match
+    List.find_map
+      (fun (_, origin) ->
+        match origin with
+        | Cabol_common.Check_policy.Source { file; line; column } ->
+            Some (point file line column)
+        | Cabol_common.Check_policy.Command_line -> None)
+      policy.suppressed
+  with
+  | Some span -> span
+  | None -> default_failure_span filename
+
+let directives_of ~filename source =
+  if Locked_surface.has_module_skeleton source then
+    match Locked_surface.check_program_typed ~filename source with
+    | Error error -> Error (failure_of_checked error)
+    | Ok typed -> Ok (Locked_surface.unchecked_directives ~filename typed)
+  else
+    match Locked_surface.scan_unchecked ~filename source with
+    | Error error -> Error (failure_of_checked error)
+    | Ok directives -> Ok directives
+
+(* When the product compile already merged and warned, use that policy.
+   Otherwise merge the source directives and warn once. *)
+let policy_now ~filename source =
+  match !Locked_lower.offered_policy with
+  | Some policy -> Ok policy
+  | None -> (
+      match directives_of ~filename source with
+      | Error _ as error -> error
+      | Ok source_directives ->
+          let policy =
+            Cabol_common.Check_policy.merge
+              ~cli:Cabol_common.Check_policy.empty_cli ~source:source_directives
+          in
+          Cabol_common.Check_policy.report policy;
+          Ok policy)
+
+let product_route source =
+  if legacy_line_surface source then "legacy"
+  else if Locked_surface.has_module_skeleton source then "locked"
+  else if Surface.has_narrowing_header source then "narrowing"
+  else if Family_ports.typed_shape source then "typed"
+  else "surface"
+
+let public_route source =
+  if Family_ports.typed_shape source then "typed"
+  else if Surface.has_narrowing_header source then "narrowing"
+  else if legacy_line_surface source then "legacy"
+  else "line"
+
+let refusal_failure ~filename ~route policy =
+  match Cabol_common.Check_policy.refusal ~route policy with
+  | None -> None
+  | Some message ->
+      Some
+        {
+          phase = Phase_surface;
+          code = code_check_route;
+          span = span_of_policy ~filename policy;
+          message;
+        }
+
+let prepare_check_policy ~where ~filename ~source cli =
+  match directives_of ~filename source with
+  | Error _ as error -> error
+  | Ok source_directives ->
+      let policy =
+        Cabol_common.Check_policy.merge ~cli ~source:source_directives
+      in
+      let refusal =
+        match where with
+        | `Product when String.equal (product_route source) "locked" -> None
+        | `Product ->
+            refusal_failure ~filename ~route:(product_route source) policy
+        | `Public ->
+            refusal_failure ~filename ~route:(public_route source) policy
+      in
+      Ok (policy, refusal)
+
+let guard_route ~filename ~route source =
+  match policy_now ~filename source with
+  | Error _ as error -> error
+  | Ok policy -> (
+      match refusal_failure ~filename ~route policy with
+      | Some failure -> Error failure
+      | None -> Ok ())
+
 let compile_bounded_auth_structured_with ~requested_optimization ~(params_sidecar : string option)
     ~input_file =
   match read_file input_file with
@@ -2112,20 +2227,26 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
         }
   | Ok source ->
       if legacy_line_surface source then
-        Error
-          {
-            phase = Phase_bounded_auth;
-            code = "CLOG-LC2-E-LEGACY";
-            span = default_failure_span input_file;
-            message =
-              "legacy line-oriented surface is not reachable on the default \
-               route (use cardalog compile with --flagship or a typed/residual \
-               family port)";
-          }
+        match guard_route ~filename:input_file ~route:"legacy" source with
+        | Error _ as error -> error
+        | Ok () ->
+            Error
+              {
+                phase = Phase_bounded_auth;
+                code = "CLOG-LC2-E-LEGACY";
+                span = default_failure_span input_file;
+                message =
+                  "legacy line-oriented surface is not reachable on the default \
+                   route (use cardalog compile with --flagship or a typed/residual \
+                   family port)";
+              }
       else if Locked_surface.has_module_skeleton source then
         (* EP-F1 M2: locked modules lower on the default route. *)
         compile_locked_structured ~requested_optimization ~input_file ~source
       else
+        match guard_route ~filename:input_file ~route:(product_route source) source with
+        | Error _ as error -> error
+        | Ok () ->
         match prepare_bounded_auth_structured_with ~requested_optimization ~input_file with
         | Ok prepared -> (
             (* R4-P1: a bounded-auth (typed-surface) program declares no
@@ -2462,12 +2583,15 @@ let compile_public_structured_with ~requested_optimization ~input_file ~output_f
       Error
         (public_failure ~phase:Phase_io ~input_file "CLOG-E-IO"
            (Printf.sprintf "cannot read %S: %s" input_file message))
-  | Ok source ->
+  | Ok source -> (
+      match guard_route ~filename:input_file ~route:(public_route source) source with
+      | Error _ as error -> error
+      | Ok () ->
       if Family_ports.typed_shape source then
         public_typed_compile ~requested_optimization ~input_file ~source ~output_file
       else if Surface.has_narrowing_header source then
         public_narrowing_compile ~requested_optimization ~input_file ~source ~output_file
-      else public_line_compile ~requested_optimization ~input_file ~source ~output_file
+      else public_line_compile ~requested_optimization ~input_file ~source ~output_file)
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an

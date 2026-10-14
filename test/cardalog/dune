@@ -727,3 +727,15 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Check-class directives on the locked route.
+(test
+ (name test_check_policy)
+ (modules test_check_policy)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.clog)
+ (package cabol)
+ (action
+  (setenv CARDALOG_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
