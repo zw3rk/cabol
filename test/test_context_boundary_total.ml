@@ -299,10 +299,271 @@ let test_upper_bound_not_inspected _ =
        (ctx ~tx:(tx_info ~window:(interval (bound_of (finite_t 2000) true)
           (i 0)) ()) ()))
 
+
+(* ------------------------------------------------------------------ *)
+(* Physical layout: FILLER, REDEFINES, FIELD-INDEX, the 17th child      *)
+(* ------------------------------------------------------------------ *)
+
+let filler = "             03 FILLER         USAGE DATA.\n"
+
+(** A spending program whose TX-INFO group is [tx_children] (lines at
+    level 03) and whose script info declares two FILLER items; the
+    procedure accepts, so only the boundary decides. *)
+let layout_src tx_children =
+  "       IDENTIFICATION DIVISION.\n\
+  \       CONTRACT-ID. LAYOUT.\n\
+  \       SCRIPT-PURPOSE. SPENDING.\n\
+  \       ENVIRONMENT DIVISION.\n\
+  \       CONFIGURATION SECTION.\n\
+  \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+  \       DATA DIVISION.\n\
+  \       LINKAGE SECTION.\n\
+  \       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.\n\
+  \          02 TX-INFO           USAGE DATA TAG 0.\n"
+  ^ tx_children
+  ^ "          02 REDEEMER          USAGE DATA.\n\
+  \          02 SPENDING-INFO     USAGE DATA TAG SPENDING.\n\
+  \             03 FILLER         USAGE DATA.\n\
+  \             03 FILLER         USAGE DATA.\n\
+  \       PROCEDURE DIVISION USING SCRIPT-CONTEXT.\n\
+  \       GO-ON.\n\
+  \           ACCEPT.\n\
+  \       END CONTRACT LAYOUT.\n"
+
+let repeat n line = String.concat "" (List.init n (fun _ -> line))
+
+(* a ledger-shaped TxInfo: inputs list, integer fee, byte-string tx id *)
+let ledger_tx ?(fee = i 7) ?(inputs = l [ c 0 [ c 0 [ b "id"; i 0 ]; c 0 [] ] ]) () =
+  c 0
+    [ inputs; l []; l []; fee; m []; l []; m []; window_ok; l [ b owner ];
+      m []; m []; b (String.make 32 't'); m []; l []; c 1 []; c 1 [] ]
+
+let spend_ctx tx =
+  c 0 [ tx; i 0; c 1 [ ref_ok; c 0 [ datum_ok ] ] ]
+
+let test_filler_is_not_checked _ =
+  (* typed FILLER in TX-INFO: the ledger's input list under INTEGER, bytes
+     under INTEGER: positions count, nothing is checked *)
+  let src =
+    layout_src
+      ("             03 FILLER         USAGE INTEGER.\n" ^ repeat 2 filler
+       ^ "             03 FILLER         USAGE INTEGER.\n" ^ repeat 12 filler)
+  in
+  let artifact = compile_cli ~label:"typed-filler-tx" src in
+  assert_equal ~printer:show Accept
+    (verdict artifact (spend_ctx (ledger_tx ())));
+  assert_equal ~printer:show Accept
+    (verdict artifact (spend_ctx (ledger_tx ~fee:(b "bytes") ())));
+  (* ... but the count still holds *)
+  assert_equal ~printer:show Explicit_reject
+    (verdict artifact
+       (spend_ctx (c 0 [ l []; l []; l []; i 0; m [] ])));
+  (* typed FILLER inside a TAG group counts for the arity, carries no check *)
+  let src =
+    {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TAG-FILLER.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA.
+          02 REDEEMER          USAGE DATA.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 THE-REF        USAGE DATA TAG 0.
+                04 FILLER      USAGE PAYMENT-KEY-HASH.
+                04 IDX         USAGE INTEGER.
+             03 FILLER         USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       GO-ON.
+           ACCEPT.
+       END CONTRACT TAG-FILLER.
+|}
+  in
+  let artifact = compile_cli ~label:"typed-filler-tag" src in
+  let with_ref r = c 0 [ ledger_tx (); i 0; c 1 [ r; c 0 [ datum_ok ] ] ] in
+  assert_equal ~printer:show Accept
+    (verdict artifact (with_ref (c 0 [ i 0; i 3 ])));
+  assert_equal ~printer:show Accept
+    (verdict artifact (with_ref (c 0 [ b "short"; i 3 ])));
+  assert_equal ~printer:show Explicit_reject
+    (verdict artifact (with_ref (c 0 [ i 0; b "x" ])));
+  assert_equal ~printer:show Explicit_reject
+    (verdict artifact (with_ref (c 0 [ i 0 ])))
+
+let test_redefines_is_no_position _ =
+  (* FEE INTEGER at field 3 and FEE-ALIAS REDEFINES FEE: the alias names
+     the same field, it is not a seventeenth one *)
+  let src =
+    layout_src
+      (repeat 3 filler ^ "             03 FEE            USAGE INTEGER.\n\
+        \             03 FEE-ALIAS      REDEFINES FEE USAGE INTEGER.\n"
+       ^ repeat 12 filler)
+  in
+  let artifact = compile_cli ~label:"redefines" src in
+  assert_equal ~printer:show Accept
+    (verdict artifact (spend_ctx (ledger_tx ())));
+  (* the real child is still checked at its own index (3, not 4) *)
+  assert_equal ~printer:show Explicit_reject
+    (verdict artifact (spend_ctx (ledger_tx ~fee:(b "bytes") ())));
+  (* a REDEFINES alias does not move the children after it: a typed
+     child at the last field is still field 15 *)
+  let src =
+    layout_src
+      (repeat 3 filler ^ "             03 FEE            USAGE INTEGER.\n\
+        \             03 FEE-ALIAS      REDEFINES FEE USAGE INTEGER.\n"
+       ^ repeat 11 filler ^ "             03 DONATION       USAGE INTEGER.\n")
+  in
+  let artifact = compile_cli ~label:"redefines-last" src in
+  let tx donation =
+    match ledger_tx () with
+    | U.Constr (t, fs) ->
+        U.Constr (t, List.filteri (fun k _ -> k < 15) fs @ [ donation ])
+    | other -> other
+  in
+  assert_equal ~printer:show Accept (verdict artifact (spend_ctx (tx (i 5))));
+  assert_equal ~printer:show Explicit_reject
+    (verdict artifact (spend_ctx (tx (b "x"))))
+
+let test_field_index_is_kept _ =
+  let src =
+    layout_src
+      ("             03 FEE            FIELD-INDEX 3 USAGE INTEGER.\n")
+  in
+  let artifact = compile_cli ~label:"field-index" src in
+  assert_equal ~printer:show Accept
+    (verdict artifact (spend_ctx (ledger_tx ())));
+  assert_equal ~printer:show Explicit_reject
+    (verdict artifact (spend_ctx (ledger_tx ~fee:(b "bytes") ())))
+
+let test_seventeenth_child_is_refused _ =
+  let src =
+    layout_src
+      (repeat 16 filler ^ "             03 EXTRA          USAGE INTEGER.\n")
+  in
+  (match compile_cli ~label:"seventeenth" src with
+   | _ -> assert_failure "a typed seventeenth child must be refused"
+   | exception Cabol_cps.Transform_error.Error e ->
+       let text = Cabol_cps.Transform_error.to_string e in
+       assert_bool ("located diagnostic names the child: " ^ text)
+         (Str.string_match (Str.regexp ".*EXTRA.*position 16") text 0
+          || (try ignore (Str.search_forward (Str.regexp "EXTRA") text 0); true
+              with Not_found -> false)));
+  (* a FILLER seventeenth child is a position without a check: no refusal *)
+  ignore
+    (compile_cli ~label:"seventeenth-filler"
+       (layout_src (repeat 17 filler)))
+
+(* ------------------------------------------------------------------ *)
+(* The other purposes: kind before every unwrap                         *)
+(* ------------------------------------------------------------------ *)
+
+let purpose_src purpose =
+  Printf.sprintf
+    {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PURPOSE-KIND.
+       SCRIPT-PURPOSE. %s.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TEST-TRANSACTION.
+          10 FILLER PIC X(1).
+       05 TEST-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 TEST-PAYLOAD.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN.
+           ACCEPT.
+       END CONTRACT PURPOSE-KIND.
+|}
+    purpose
+
+let test_purpose_payload_kinds _ =
+  let tx = ledger_tx () in
+  let with_si si = c 0 [ tx; i 0; si ] in
+  let check label purpose si want =
+    let artifact = compile_cli ~label (purpose_src purpose) in
+    assert_equal ~msg:label ~printer:show want (verdict artifact (with_si si))
+  in
+  (* the payload name is unused in these programs *)
+  check "minting, integer for the symbol" "MINTING" (c 0 [ i 5 ])
+    Explicit_reject;
+  check "certifying, bytes for the index" "CERTIFYING"
+    (c 3 [ b "x"; c 0 [] ]) Explicit_reject;
+  check "proposing, bytes for the index" "PROPOSING"
+    (c 5 [ b "x"; c 0 [] ]) Explicit_reject;
+  check "ANY, integer for the script info" "ANY" (i 0) Explicit_reject;
+  (* the requirements that were there stay *)
+  check "ANY accepts any constructor, any tag, any count" "ANY"
+    (c 9 [ i 1; i 2; i 3; i 4 ]) Accept;
+  check "certifying with a well-formed index" "CERTIFYING"
+    (c 3 [ i 4; c 0 [] ]) Accept;
+  check "proposing with a well-formed index" "PROPOSING"
+    (c 5 [ i 4; c 0 [] ]) Accept;
+  check "minting with a well-formed symbol" "MINTING"
+    (c 0 [ b (String.make 28 'p') ]) Accept
+
+(* ------------------------------------------------------------------ *)
+(* Exact non-negative tags in the interval                              *)
+(* ------------------------------------------------------------------ *)
+
+let unused_range_src =
+  layout_src
+    (repeat 7 filler ^ "             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.\n"
+     ^ repeat 8 filler)
+
+let test_interval_tags_are_exact _ =
+  let in_range window = spend_ctx
+      (match ledger_tx () with
+       | U.Constr (t, fs) ->
+           U.Constr (t, List.mapi (fun k f -> if k = 7 then window else f) fs)
+       | other -> other)
+  in
+  List.iter
+    (fun (label, src) ->
+      let artifact = compile_cli ~label src in
+      let rej name window =
+        assert_equal ~msg:(label ^ ": " ^ name) ~printer:show Explicit_reject
+          (verdict artifact (in_range window))
+      in
+      let lower point clos = interval (c 0 [ point; clos ]) (bound_of (c 2 []) true) in
+      assert_equal ~msg:(label ^ ": well-formed") ~printer:show Accept
+        (verdict artifact (in_range window_ok));
+      rej "closure -1" (lower (finite_t 2000) (c (-1) []));
+      rej "closure -2" (lower (finite_t 2000) (c (-2) []));
+      rej "point -1, no field" (lower (c (-1) []) (c 1 []));
+      rej "point -1, one field" (lower (c (-1) [ i 2000 ]) (c 1 []));
+      rej "point -2" (lower (c (-2) []) (c 0 []));
+      (* the alternatives that are in the law *)
+      List.iter
+        (fun (name, window) ->
+          assert_bool (label ^ ": " ^ name)
+            (verdict artifact (in_range window) <> Fault ""
+             && (match verdict artifact (in_range window) with
+                 | Fault _ -> false | _ -> true)))
+        [ "NegInf", lower (c 0 []) (c 0 []);
+          "PosInf", lower (c 2 []) (c 1 []);
+          "open closure", lower (finite_t 2000) (c 0 []) ])
+    [ "second", second_src; "unused range", unused_range_src ]
+
 let suite =
   "context boundary"
   >::: [ "fixture-matches-pascard" >:: test_fixture_matches_pascard;
          "second-program" >:: test_second_program;
-         "upper-bound-not-inspected" >:: test_upper_bound_not_inspected ]
+         "upper-bound-not-inspected" >:: test_upper_bound_not_inspected;
+         "r1-filler-is-not-checked" >:: test_filler_is_not_checked;
+         "r1-redefines-is-no-position" >:: test_redefines_is_no_position;
+         "r1-field-index-is-kept" >:: test_field_index_is_kept;
+         "r1-seventeenth-child-refused" >:: test_seventeenth_child_is_refused;
+         "r2-purpose-payload-kinds" >:: test_purpose_payload_kinds;
+         "r3-interval-tags-exact" >:: test_interval_tags_are_exact ]
 
 let () = run_test_tt_main suite
