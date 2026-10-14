@@ -2406,8 +2406,10 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
   in
   let finish_owned_fc03 ~program checked =
     match
+      (* No author maximum: the signatory walk reads the whole list.
+         Limit removal, 2026-10-14. *)
       Fc03_live_core.lower_checked ~path ~guard_id:public_fc03_guard_id
-        ~maximum:(Z.of_int 8) ~source:src program checked
+        ~source:src program checked
     with
     | Error error -> refuse error
     | Ok plan ->
@@ -2470,7 +2472,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
       program =
     match
       Typed.fc03_schema ~guard_id:public_fc03_guard_id
-        ~source:"tx.signatories length" ~maximum:(Z.of_int 8) ()
+        ~source:"tx.signatories length" ()
     with
     | Error schema ->
         refuse
@@ -2530,7 +2532,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
   let attempt_hinted_fc03 program =
     match
       Typed.fc03_schema ~guard_id:public_fc03_guard_id
-        ~source:"tx.signatories length" ~maximum:(Z.of_int 8) ()
+        ~source:"tx.signatories length" ()
     with
     | Error _ -> None
     | Ok schema ->

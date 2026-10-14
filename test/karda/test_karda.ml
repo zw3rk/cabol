@@ -6372,10 +6372,13 @@ let test_k1c_public_fc03_matches_direct_live _ =
     public_fc03_artifact ~label:"K1C public/direct parity"
       (Surface.compile_auto ~path:public_fc03_path public_fc03_source)
   in
+  (* Limit removal, 2026-10-14: the public route passes no author
+     maximum, so the direct plan omits [maximum] too. An explicit
+     [public_fc03_maximum] remains a caller-chosen cap elsewhere. *)
   let direct_plan =
     match
       Fc03_live.lower_source ~path:public_fc03_path
-        ~guard_id:public_fc03_guard_id ~maximum:public_fc03_maximum
+        ~guard_id:public_fc03_guard_id
         public_fc03_source
     with
     | Ok plan -> plan
@@ -6459,11 +6462,11 @@ let test_k1c_public_fc03_live_context_and_evidence _ =
       ("one authorized signer", [ "alice" ], false);
       ("duplicate alice", [ "alice"; "alice" ], false);
       ("bob unrelated carol", [ "bob"; "unrelated"; "carol" ], true);
-      (* Public FC03 binds max_signatories=8; a ninth runtime signer fails
-         closed rather than accepting past the checked bound. *)
+      (* Limit removal, 2026-10-14: public FC03 has no author maximum,
+         so a ninth runtime signer accepts. *)
       ("ninth runtime signer",
        [ "alice"; "bob"; "carol"; "other-0"; "other-1"; "other-2";
-         "other-3"; "other-4"; "other-5" ], false) ]
+         "other-3"; "other-4"; "other-5" ], true) ]
   in
   List.iter
     (fun (label, signers, expected_accept) ->
