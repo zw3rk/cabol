@@ -96,12 +96,12 @@ test('pinned SDK distinguishes fresh-query transport, genuine contract assertion
     assert.equal((await localTransactionError(assertion, { preparing: true })).exitCode, 5);
     assert.equal((await localTransactionError(assertion, { preparing: false })).exitCode, 4);
 
-    const readEntry = { compactName: 'read_balance' };
-    const insertEntry = { compactName: 'insert_and_read' };
+    const readEntry = { compactName: 'lookup_registered_value' };
+    const insertEntry = { compactName: 'register_then_lookup' };
     const c1Loaded = { mapCapability: { id: 'c1-map-bytes32-uint64-v1', cell: 0,
       keyWidth: 32, valueWidth: 8, circuits: [
-        { compactName: 'insert_and_read', queryShape: 'insert-present-read' },
-        { compactName: 'read_balance', queryShape: 'present-read' },
+        { compactName: 'register_then_lookup', queryShape: 'insert-present-read' },
+        { compactName: 'lookup_registered_value', queryShape: 'present-read' },
       ] }, abi: { entries: [readEntry, insertEntry], storage: [{ storage: 'ledger',
         boundaryKind: 'map', compactType: 'Map<Bytes<32>, Uint<64>>', mapBoundary: {
           key: { exactByteLength: 32 }, value: { compactType: 'Uint<64>' },
@@ -110,6 +110,14 @@ test('pinned SDK distinguishes fresh-query transport, genuine contract assertion
     assert(absenceContext);
     const insertContext = mapAbsencePreparationContext({ loaded: c1Loaded, entry: insertEntry });
     assert.equal(insertContext, null);
+    const singleReadEntry = { compactName: 'renamed_read_only_circuit' };
+    const singleReadLoaded = { ...c1Loaded,
+      mapCapability: { ...c1Loaded.mapCapability, circuits: [
+        { compactName: singleReadEntry.compactName, queryShape: 'present-read' },
+      ] },
+      abi: { ...c1Loaded.abi, entries: [singleReadEntry] } };
+    const singleReadContext = mapAbsencePreparationContext({ loaded: singleReadLoaded, entry: singleReadEntry });
+    assert.equal(singleReadContext?.compactName, 'renamed_read_only_circuit');
     assert.equal(mapAbsencePreparationContext({ loaded: { ...c1Loaded, mapCapability: undefined },
       entry: readEntry }), null);
     const absentCell = new CompactError('Error: expected a cell, received null');
@@ -122,8 +130,12 @@ test('pinned SDK distinguishes fresh-query transport, genuine contract assertion
       [absentCell, { preparing: true }],
       [absentCell, { preparing: true, preparationErrorContext: insertContext }],
       [absentCell, { preparing: true, preparationErrorContext: insertAbsenceContext }],
+      [absentCell, { preparing: true, preparationErrorContext: {
+        ...absenceContext, compactName: 'other_scalar_circuit', capabilityId: 'none',
+      } }],
       [new CompactError('type error: PRIVATE'), { preparing: true, preparationErrorContext: absenceContext }],
       [Error('Error: expected a cell, received null'), { preparing: true, preparationErrorContext: absenceContext }],
+      [new ContractRuntimeError({ message: 'wrapped assertion', cause: assertion }), { preparing: true }],
       [sdkWrappedAbsence, { preparing: false, preparationErrorContext: absenceContext }],
     ]) assert.equal((await localTransactionError(error, options)).exitCode, 4);
 

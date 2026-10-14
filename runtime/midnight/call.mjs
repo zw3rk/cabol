@@ -34,14 +34,12 @@ export function mapAbsencePreparationContext({ loaded, entry }) {
   const capability = loaded?.mapCapability;
   if (!capability || capability.id !== 'c1-map-bytes32-uint64-v1' ||
       capability.cell !== 0 || capability.keyWidth !== 32 || capability.valueWidth !== 8 ||
-      !Array.isArray(capability.circuits) || capability.circuits.length !== 2 ||
+      !Array.isArray(capability.circuits) || capability.circuits.length === 0 ||
       !Array.isArray(loaded?.abi?.entries) || !loaded.abi.entries.includes(entry)) return null;
-  const enrolled = capability.circuits;
-  const insert = enrolled.find((row) => row?.compactName === 'insert_and_read');
-  const presentRead = enrolled.find((row) => row?.compactName === 'read_balance');
-  if (insert?.queryShape !== 'insert-present-read' || presentRead?.queryShape !== 'present-read' ||
-      entry.compactName !== presentRead.compactName) return null;
-  const mapRows = loaded.abi.storage.filter(isMapStorageRow);
+  const presentRead = capability.circuits.find((row) => row?.compactName === entry.compactName &&
+    row?.queryShape === 'present-read');
+  if (!presentRead) return null;
+  const mapRows = Array.isArray(loaded.abi.storage) ? loaded.abi.storage.filter(isMapStorageRow) : [];
   if (mapRows.length !== 1 || mapRows[0].storage !== 'ledger' ||
       mapRows[0].compactType !== 'Map<Bytes<32>, Uint<64>>' ||
       mapRows[0].mapBoundary?.key?.exactByteLength !== 32 ||

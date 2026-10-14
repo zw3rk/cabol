@@ -43,7 +43,8 @@ function c1MapAbsenceContext(context) {
   return context?.kind === 'c1-map-absence-read' &&
     context.capabilityId === 'c1-map-bytes32-uint64-v1' &&
     context.cell === 0 && context.keyWidth === 32 && context.valueWidth === 8 &&
-    context.compactName === 'read_balance' && context.queryShape === 'present-read';
+    typeof context.compactName === 'string' && context.compactName.length > 0 &&
+    context.queryShape === 'present-read';
 }
 export async function localTransactionError(error, { preparing = false,
   preparationErrorContext = null } = {}) {
@@ -61,11 +62,9 @@ export async function localTransactionError(error, { preparing = false,
       ]);
       const cause = error instanceof CompactError
         ? error
-        : error instanceof ContractRuntimeError
-          ? error.cause
-          : error instanceof Error && error.cause instanceof ContractRuntimeError
-            ? error.cause.cause
-            : null;
+        : error instanceof Error && error.cause instanceof ContractRuntimeError
+          ? error.cause.cause
+          : null;
       if (cause instanceof CompactError && cause.message === 'Error: expected a cell, received null' &&
           c1MapAbsenceContext(preparationErrorContext)) return new RuntimeError('REJECT');
       if (
