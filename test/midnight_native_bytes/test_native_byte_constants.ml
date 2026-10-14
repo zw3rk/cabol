@@ -253,6 +253,180 @@ let test_overlong_literal_refused _ =
          && contains_substring "does not silently truncate" message)
        messages)
 
+(* ---- Official native-ZKIR IrSource seam (Direct_zkir_emit) ----
+   Same authentic source; the working-constant wires carry pad(N, "...")
+   constantValue strings built by Compact_gen.compact_value_for_decl, and
+   initialize_constant_wire must resolve them to the exact bytes as
+   load_imm immediates (uppercase hex in this layer). *)
+let official_rows ir =
+  let json =
+    Yojson.Safe.from_string
+      (Cabol_midnight.Direct_zkir_emit.render_official_text ir)
+  in
+  list_field "circuits" json
+
+let official_blockers row =
+  List.filter_map
+    (function `String value -> Some value | _ -> None)
+    (list_field "officialIrSourceJsonCandidateBlockers" row)
+
+(* Wire-constant codec family: absence pins the parse_pad_literal decode.
+   Overall readiness is NOT asserted here (pure-circuit/transcript
+   blockers are out of scope for this lane). *)
+let wire_constant_codec_blockers =
+  [
+    "official-irsource-constant-literal-unsupported";
+    "official-irsource-constant-json-unsupported";
+    "official-irsource-constant-missing";
+    "official-irsource-constant-type-unsupported";
+    "official-irsource-constant-overwide";
+    "official-irsource-constant-width-mismatch";
+    "official-irsource-constant-escape-malformed";
+    "official-irsource-constant-escape-truncated";
+    "official-irsource-constant-escape-nonhex";
+    "official-irsource-pad-literal-malformed";
+    "official-irsource-pad-width-malformed";
+    "official-irsource-pad-width-mismatch";
+  ]
+
+let load_imm_values candidate =
+  List.filter_map
+    (fun instruction ->
+      match (string_field "op" instruction, string_field "imm" instruction) with
+      | Some "load_imm", Some imm -> Some imm
+      | _ -> None)
+    (list_field "instructions" candidate)
+
+let test_official_constant_bytes_exact _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let row =
+    find_row ~what:"official circuit" ~key:"compactName"
+      ~value:"run_hashes" (official_rows ir)
+  in
+  let blockers = official_blockers row in
+  List.iter
+    (fun code ->
+      assert_bool
+        ("unexpected official wire-constant codec blocker: " ^ code)
+        (not (List.mem code blockers)))
+    wire_constant_codec_blockers;
+  let candidate =
+    match field "officialIrSourceJsonCandidate" row with
+    | Some (`Assoc _ as candidate) -> candidate
+    | _ -> assert_failure "run_hashes lacks an official IR candidate"
+  in
+  let imms = load_imm_values candidate in
+  assert_bool "official candidate carries load_imm instructions"
+    (imms <> []);
+  List.iter
+    (fun expected ->
+      assert_bool
+        ("official load_imm missing exact constant bytes: " ^ expected)
+        (List.mem expected imms))
+    [
+      "00FF41C3A9ED7F22";
+      "4142000000000000";
+      "6122625C63";
+      "C3A94142";
+      "410A420943";
+    ]
+
+(* ---- Compact reference seam (Compact_gen) ----
+   Hand-computed single-escaped pad lines (escaper rule: bytes <32 or
+   >126 -> \xHH lowercase; backslash/quote escaped; else verbatim).
+   These pin the literal_to_compact paths as regression controls; the
+   rhs_for_target branch test below is the discriminating one. *)
+let compact_text ir = Cabol_midnight.Compact_gen.render ir
+
+let test_compact_constructor_single_escaped _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let compact = compact_text ir in
+  assert_bool "ledger constructor keeps single-escaped binary pad"
+    (contains_substring {|ledger_bin = pad(4, "\x00\xff\x00A");|} compact)
+
+let test_compact_local_constants_single_escaped _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let compact = compact_text ir in
+  List.iter
+    (fun expected ->
+      assert_bool
+        ("compact local constant not single-escaped: " ^ expected)
+        (contains_substring expected compact))
+    [
+      {|const bin_const: Bytes<8> = pad(8, "\x00\xffA\xc3\xa9\xed\x7f\"");|};
+      {|const pad_const: Bytes<8> = pad(8, "AB");|};
+      {|const quote_const: Bytes<5> = pad(5, "a\"b\\c");|};
+      {|const utf_const: Bytes<4> = pad(4, "\xc3\xa9AB");|};
+      {|const ctrl_const: Bytes<5> = pad(5, "A\x0aB\x09C");|};
+    ]
+
+(* The rhs_for_target quoted branch must splice the already-escaped
+   literal as-is instead of double-encoding it. Inputs are pipeline
+   artifacts, not hand-built fixtures: the target is the real
+   SINK-ONE declaration from authentic lowering, and the source
+   literal is BIN-CONST's own OpLiteral value rendered by the
+   production literal_to_compact (the same renderer the pipeline uses
+   for such sources). Expected output is hand-computed from the byte
+   table, never copied from encoder output: pre-fix code produces
+   pad(8, "\\x00\\xff...") here. *)
+let test_rhs_for_target_no_double_encode _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let find_decl name =
+    match
+      List.find_opt
+        (fun (decl : Cabol_midnight.Midnight_ir.declaration) ->
+          String.equal decl.Cabol_midnight.Midnight_ir.compact_name name)
+        ir.Cabol_midnight.Midnight_ir.declarations
+    with
+    | Some decl -> decl
+    | None -> assert_failure ("authentic IR lacks declaration " ^ name)
+  in
+  let target_decl = find_decl "sink_one" in
+  let target =
+    Cabol_midnight.Midnight_ir.expression
+      target_decl.Cabol_midnight.Midnight_ir.source_name
+      target_decl.Cabol_midnight.Midnight_ir.compact_name
+  in
+  let bin_decl = find_decl "bin_const" in
+  let literal =
+    match bin_decl.Cabol_midnight.Midnight_ir.value with
+    | Some (Cabol_common.Ast.OpLiteral literal) -> literal
+    | _ -> assert_failure "bin_const carries no OpLiteral value"
+  in
+  let source =
+    Cabol_midnight.Midnight_ir.expression "BIN-CONST"
+      (Cabol_midnight.Midnight_ir.literal_to_compact literal)
+  in
+  assert_equal
+    ~msg:"rhs_for_target must not double-encode the escaped literal"
+    {|pad(8, "\x00\xffA\xc3\xa9\xed\x7f\"")|}
+    (Cabol_midnight.Compact_gen.rhs_for_target ir target source)
+
+(* For this fixture's known bytes the trigram backslash-backslash-x
+   cannot legitimately occur (the only raw backslash byte sits in
+   quote_const, followed by 'c'), so its absence across the whole
+   rendered contract guards the seam against double-encoding through
+   any render path. *)
+let test_compact_no_double_escape_trigram _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  assert_bool "rendered compact must not contain a double-escaped \\\\x trigram"
+    (not (contains_substring {|\\x|} (compact_text ir)))
+
 let () =
   run_test_tt_main
     ("native byte constants" >:::
@@ -264,4 +438,13 @@ let () =
        "control escapes are bytes" >:: test_control_escapes_are_bytes;
        "ledger binary initial" >:: test_ledger_binary_initial;
        "overlong literal refused" >:: test_overlong_literal_refused;
+       "official constant bytes exact" >:: test_official_constant_bytes_exact;
+       "compact constructor single escaped"
+       >:: test_compact_constructor_single_escaped;
+       "compact local constants single escaped"
+       >:: test_compact_local_constants_single_escaped;
+       "rhs for target no double encode"
+       >:: test_rhs_for_target_no_double_encode;
+       "compact no double escape trigram"
+       >:: test_compact_no_double_escape_trigram;
      ])

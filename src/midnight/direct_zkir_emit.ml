@@ -3831,11 +3831,65 @@ let vector_public_input_supported_collection_only circuit wire_id =
 
 let trim_ascii text = String.trim text
 
+(* Decode one Compact string-literal body produced by
+   [Midnight_ir.compact_string_escaped] (midnight_ir.ml:907): the only escapes
+   the escaper emits are [\\], [\"], and [\xHH] (case-insensitive hex) for
+   control / non-ASCII bytes. Anything else after a backslash, a trailing
+   backslash, or [\x] not followed by two hex digits is malformed and fails
+   closed — never silently kept or dropped. This mirrors the
+   [Exec_ir_emit] decoder for the same escaper; the two copies are kept in
+   sync by hand because a shared module would need a controller-owned Dune
+   registration. Error codes follow this file's [official-irsource-*]
+   vocabulary. *)
+let decode_compact_literal_body body =
+  let len = String.length body in
+  let buf = Buffer.create len in
+  let hex_value ch =
+    match ch with
+    | '0' .. '9' -> Some (Char.code ch - Char.code '0')
+    | 'a' .. 'f' -> Some (Char.code ch - Char.code 'a' + 10)
+    | 'A' .. 'F' -> Some (Char.code ch - Char.code 'A' + 10)
+    | _ -> None
+  in
+  let rec loop index =
+    if index >= len then Ok (Buffer.contents buf)
+    else
+      match body.[index] with
+      | '\\' -> (
+          if index + 1 >= len then
+            Error "official-irsource-constant-escape-truncated"
+          else
+            match body.[index + 1] with
+            | '\\' ->
+                Buffer.add_char buf '\\';
+                loop (index + 2)
+            | '"' ->
+                Buffer.add_char buf '"';
+                loop (index + 2)
+            | 'x' -> (
+                if index + 3 >= len then
+                  Error "official-irsource-constant-escape-truncated"
+                else
+                  match
+                    ( hex_value body.[index + 2],
+                      hex_value body.[index + 3] )
+                  with
+                  | Some high, Some low ->
+                      Buffer.add_char buf (Char.chr ((high lsl 4) lor low));
+                      loop (index + 4)
+                  | _ -> Error "official-irsource-constant-escape-nonhex")
+            | _ -> Error "official-irsource-constant-escape-malformed")
+      | ch ->
+          Buffer.add_char buf ch;
+          loop (index + 1)
+  in
+  loop 0
+
 let parse_simple_quoted_literal text =
   let text = trim_ascii text in
   let len = String.length text in
   if len >= 2 && text.[0] = '"' && text.[len - 1] = '"' then
-    Ok (String.sub text 1 (len - 2))
+    decode_compact_literal_body (String.sub text 1 (len - 2))
   else Error "official-irsource-constant-literal-unsupported"
 
 let parse_pad_literal ~expected_width text =
