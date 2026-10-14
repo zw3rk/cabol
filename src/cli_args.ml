@@ -313,13 +313,8 @@ let parse_args ?(raise_errors=false) () =
   in
   
   let pluc_args = ref [] in
-  let collecting_pluc_args = ref false in
   let anon_fun arg =
-    if !collecting_pluc_args then
-      pluc_args := arg :: !pluc_args
-    else if arg = "--" then
-      collecting_pluc_args := true
-    else if !command = None then
+    if !command = None then
       set_command arg
     else if !input_file = "" then begin
       input_file := arg;
@@ -328,7 +323,13 @@ let parse_args ?(raise_errors=false) () =
     else
       raise (Arg.Bad ("Unexpected argument: " ^ arg))
   in
-  
+  (* [cabol run FILE -- ARGS...]: Arg treats "--" as an option, so it is
+     registered here; everything after it goes to pluc unchanged. *)
+  let specs =
+    specs
+    @ [ ("--", Arg.Rest (fun arg -> pluc_args := arg :: !pluc_args),
+         "ARGS Forward the remaining arguments to pluc (run only)") ]
+  in
   if raise_errors then Arg.parse_argv Sys.argv specs anon_fun usage_msg
   else Arg.parse specs anon_fun usage_msg;
   

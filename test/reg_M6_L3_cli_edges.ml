@@ -13,7 +13,12 @@
       work/report correctly;
     − the Invalid_argument crash is gone and the missing-path message
       names the path;
-    R the original repros, verbatim. *)
+    R the original repros, verbatim.
+
+    run separator (2026-10-14): `cabol run FILE -- ARGS` stopped with
+    "unknown option '--'" (exit 2) because Arg treats "--" as an option,
+    so no argument ever reached pluc. The separator must forward the rest
+    to pluc and the exit status must be pluc's. *)
 
 open OUnit2
 
@@ -129,6 +134,35 @@ let test_batch_empty_dir_keeps_pattern_message _ =
         (Printf.sprintf "existing dir keeps the pattern message, got: %s" err)
         (contains err "No .cabol files found"))
 
+let test_run_forwards_arguments_after_separator _ =
+  let dir = Filename.temp_file "cabol-run-sep-" "" in
+  Sys.remove dir;
+  Unix.mkdir dir 0o755;
+  let src = Filename.concat dir "contract.cabol" in
+  Out_channel.with_open_text src (fun oc ->
+      Out_channel.output_string oc extensionless_source);
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src with Sys_error _ -> ());
+      (try Unix.rmdir dir with Unix.Unix_error _ -> ()))
+    (fun () ->
+      let status, out, err =
+        run [ "run"; src; "--"; "(con data (Constr 0 []))" ]
+      in
+      let text = out ^ err in
+      assert_bool
+        (Printf.sprintf "the separator must be accepted, got: %s" text)
+        (not (contains text "unknown option"));
+      (* pluc evaluated the applied program: it printed a cost line or
+         an evaluation error, and the status is pluc's (0 or 6), never
+         the argument parser's 2. *)
+      assert_bool
+        (Printf.sprintf "pluc must evaluate the applied program, got: %s" text)
+        (contains text "cpu:" || contains text "Evaluation error");
+      assert_bool
+        (Printf.sprintf "status must be pluc's (0 or 6), got %d" status)
+        (status = 0 || status = 6))
+
 let () =
   run_test_tt_main
     ("reg-m6-l3-cli-edges"
@@ -138,4 +172,6 @@ let () =
            "L3: batch missing path is named" >:: test_batch_missing_path_message;
            "L3: batch empty dir keeps pattern message"
            >:: test_batch_empty_dir_keeps_pattern_message;
+           "run: arguments after -- reach pluc"
+           >:: test_run_forwards_arguments_after_separator;
          ])

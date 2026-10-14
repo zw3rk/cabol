@@ -331,8 +331,12 @@ verification or chain acceptance.
 ```bash
 cabol run contract.cabol -- '(con data (Constr 0 []))'
 # Compiles and immediately runs pluc with the given argument.
-# Args after -- are forwarded as the ScriptContext.
+# Args after -- are forwarded to pluc unchanged (a term is applied as the
+# ScriptContext; pluc options such as --costs-stdout also work).
 ```
+The exit status is pluc's: 0 when the program evaluates (accept), 6 on an
+evaluation error such as the script's error term (reject), 2 when pluc cannot
+parse the program or an argument.
 
 ### Generate a CIP-57 Plutus blueprint
 ```bash
