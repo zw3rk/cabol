@@ -1,0 +1,5 @@
+(test
+ (name test_cardalog_privacy)
+ (libraries cabol.cardalog cabol.midnight)
+ (deps ../fixtures/privacy_bulletin_board.clog ../fixtures/boolean_transition.clog)
+ (action (chdir %{workspace_root} (run %{test}))))

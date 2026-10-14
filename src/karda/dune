@@ -32,7 +32,7 @@
    typed_refusal_boundary typed_schema value_view locked_surface locked_ast
    locked_lex locked_parse locked_check locked_resolve locked_program
    locked_emit locked_decode locked_lib
-   locked_prim locked_lib_text midnight_check midnight_syntax midnight_frontend))
+   locked_prim locked_lib_text midnight_check midnight_syntax midnight_privacy_syntax midnight_privacy_check midnight_frontend))
 ; The embedded locked libraries are generated from src/karda/lib/*.karda
 ; (the files stay the source of truth; no hand copy to keep in sync).
 (rule

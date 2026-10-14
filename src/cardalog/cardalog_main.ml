@@ -1023,6 +1023,8 @@ let main () =
       0
   | _ :: "midnight" :: rest ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
         ~check_source:Cabol_cardalog.Midnight_check.check_source rest
   | _ :: "help" :: _ | _ :: "-h" :: _ | _ :: "--help" :: _ ->
       usage ();
@@ -1033,9 +1035,13 @@ let main () =
       cmd_bounded_auth "explain" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: "check" :: rest
     when Cabol_midnight_frontend.Frontend_cli.selected
-           ~claims_source:Cabol_cardalog.Midnight_syntax.claims_source
+           ~claims_source:(fun ~filename ~source ->
+             Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_syntax.claims_source ~filename ~source)
            ("check" :: rest) ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
         ~check_source:Cabol_cardalog.Midnight_check.check_source
         ("check" :: rest)
   (* L49 (defect campaign 2026-09-13): `check --family-diagnostic FILE` was
@@ -1056,9 +1062,13 @@ let main () =
       cmd_bounded_auth "map" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: "compile" :: rest
     when Cabol_midnight_frontend.Frontend_cli.selected
-           ~claims_source:Cabol_cardalog.Midnight_syntax.claims_source
+           ~claims_source:(fun ~filename ~source ->
+             Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_syntax.claims_source ~filename ~source)
            ("compile" :: rest) ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
         ~check_source:Cabol_cardalog.Midnight_check.check_source
         ("compile" :: rest)
   | _ :: "compile" :: rest -> (

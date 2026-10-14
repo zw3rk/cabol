@@ -1392,6 +1392,8 @@ let parse_compile_args (args : string list) :
 
 let run_midnight_cli args =
   Cabol_midnight_frontend.Frontend_cli.run
+    ~privacy_source:{ claims_source = Midnight_privacy_check.claims_source;
+                      check_source = Midnight_privacy_check.check_source }
     ~check_source:Midnight_frontend.check_source args
 
 let main () =
@@ -1406,7 +1408,9 @@ let main () =
       cmd_version ()
   | _ :: (("compile" | "check") as command) :: rest
     when Cabol_midnight_frontend.Frontend_cli.selected
-           ~claims_source:Midnight_frontend.claims_source (command :: rest) ->
+           ~claims_source:(fun ~filename ~source ->
+             Midnight_privacy_check.claims_source ~filename ~source
+             || Midnight_frontend.claims_source ~filename ~source) (command :: rest) ->
       run_midnight_cli (command :: rest)
   | _ :: "compile" :: rest -> (
       match

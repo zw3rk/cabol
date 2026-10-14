@@ -1121,8 +1121,12 @@ let contract_compile_with_flags ~tool rest =
 let main () =
   match Array.to_list Sys.argv with
   | _ :: args when Cabol_midnight_frontend.Frontend_cli.selected
-      ~claims_source:Midnight_syntax.claims_source args ->
+      ~claims_source:(fun ~filename ~source ->
+        Midnight_privacy_check.claims_source ~filename ~source
+        || Midnight_syntax.claims_source ~filename ~source) args ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~privacy_source:{ claims_source = Midnight_privacy_check.claims_source;
+                          check_source = Midnight_privacy_check.check_source }
         ~check_source:Midnight_check.check_source args
   | [] | [ _ ] ->
       usage ();
