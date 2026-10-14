@@ -63,7 +63,9 @@
   midnight_syntax
   midnight_check
   midnight_privacy_syntax
-  midnight_privacy_check)
+  midnight_privacy_check
+  midnight_map_syntax
+  midnight_map_check)
  (private_modules
   flagship_process
   measurement_tools

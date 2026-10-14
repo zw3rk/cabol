@@ -190,7 +190,7 @@ let test_privacy_rejection_never_falls_back () =
     output_string channel "invalid privacy source";
     close_out channel;
     let boolean_called = ref false and privacy_called = ref false in
-    let privacy_source = {
+    let privacy_source : Cabol_midnight_frontend.Frontend_cli.privacy_source = {
       Cabol_midnight_frontend.Frontend_cli.claims_source =
         (fun ~filename ~source ->
           filename = path && source = "invalid privacy source");
