@@ -24,15 +24,21 @@
 //
 // Usage:
 //   node scripts/test/midnight_devnet_wallet_ready.mjs \
-//     --runtime-root /absolute/nix-midnight-runtime-out \
+//     --runtime-root /absolute/nix-midnight-runtime-package-output \
 //     --profile /absolute/private/devnet.json \
 //     --private-dir /absolute/private/fresh-devnet-wallet \
 //     --report /absolute/private/fresh-devnet-wallet/readiness.json \
 //     [--register] [--sync-seconds 600] [--dust-seconds 180]
-import { execFileSync } from 'node:child_process';
-import { constants, openSync, closeSync, writeSync, lstatSync, statSync } from 'node:fs';
+//
+// --runtime-root is the Nix midnight-runtime PACKAGE OUTPUT directory, i.e.
+// the directory CONTAINING `share/cabol/midnight/` (loader, wallet, config).
+// It is NOT the `.../share/cabol/midnight` subdirectory itself (that spelling
+// belongs to a different `MIDNIGHT_RUNTIME_ROOT` convention in USAGE.md).
+// --private-dir must be new or empty: a pre-existing non-empty directory
+// refuses, so reruns take a fresh private dir. The report lands inside it.
+import { constants, openSync, closeSync, writeSync, lstatSync, statSync, realpathSync, readdirSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { isAbsolute, join, dirname, resolve } from 'node:path';
+import { isAbsolute, join, dirname, basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { registerHooks } from 'node:module';
 
@@ -71,14 +77,68 @@ function parseArguments(args) {
   return options;
 }
 
-/** Reject directories inside any Git checkout without reading secrets. */
+/**
+ * Reject directories inside any Git checkout without reading secrets.
+ *
+ * The old `git rev-parse --show-toplevel` probe ran with `cwd: dir`, so a
+ * not-yet-created private dir made git fail (or succeed against an unrelated
+ * cwd) and a `.git` ancestor could be missed. Instead, resolve the nearest
+ * existing ancestor through realpath, reattach any not-yet-created tail, and
+ * walk that real path and every ancestor for a `.git` entry before any mkdir.
+ */
 function rejectInsideCheckout(dir) {
-  try {
-    execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
-    return;
+  const abs = resolve(dir);
+  let existing = abs;
+  const missing = [];
+  while (true) {
+    try {
+      statSync(existing);
+      break;
+    } catch {
+      const parent = dirname(existing);
+      if (parent === existing) throw new Error('usage');
+      missing.unshift(basename(existing));
+      existing = parent;
+    }
   }
-  throw new Error('usage');
+  let realBase;
+  try {
+    realBase = realpathSync(existing);
+  } catch {
+    throw new Error('usage');
+  }
+  let cursor = missing.length > 0 ? join(realBase, ...missing) : realBase;
+  while (true) {
+    let dotgit = false;
+    try {
+      statSync(join(cursor, '.git'));
+      dotgit = true;
+    } catch (error) {
+      if (error instanceof Error && error.message === 'usage') throw error;
+    }
+    if (dotgit) throw new Error('usage');
+    const parent = dirname(cursor);
+    if (parent === cursor) return;
+    cursor = parent;
+  }
+}
+
+/**
+ * Encode the SDK coin public key without double-encoding.
+ *
+ * The pinned ledger SDK types `CoinPublicKey` as a hex string
+ * (`export type CoinPublicKey = string` in ledger-v8.d.ts), so
+ * `Buffer.from(hexString).toString('hex')` would hex-encode the ASCII bytes
+ * instead of the key. A string value is validated as exact hex and lowercased;
+ * a byte array (older shape) is hex-encoded. Anything else is ENVIRONMENT.
+ */
+function encodeCoinPublicKey(value) {
+  if (typeof value === 'string') {
+    if (!/^(?:[a-fA-F0-9]{2})+$/.test(value)) throw new Error('environment');
+    return value.toLowerCase();
+  }
+  if (value instanceof Uint8Array) return Buffer.from(value).toString('hex');
+  throw new Error('environment');
 }
 
 function assertPrivateFile(path, kind = 'usage') {
@@ -120,7 +180,8 @@ async function main(args) {
     stream.write = (_chunk, encoding, callback) => { (typeof encoding === 'function' ? encoding : callback)?.(); return true; };
   for (const key of ['log', 'info', 'warn', 'error', 'debug', 'dir', 'trace']) console[key] = () => {};
   const report = { format: FORMAT, version: VERSION, ok: false, code: CLASSES.ENVIRONMENT,
-    networkId: null, coinPublicKeyHex: null, nightUnshielded: null, nightShielded: null,
+    networkId: null, coinPublicKeyHex: null, nightAddressBech32: null,
+    nightUnshielded: null, nightShielded: null,
     dustBalance: null, dustCoins: null, synced: false, registered: 0, registerTxId: null,
     needsRegistration: null };
   let exitCode = 1, importer, wallet, signalAborted = false, reportFile = null;
@@ -131,10 +192,30 @@ async function main(args) {
     const options = parseArguments(args);
     reportFile = resolve(options.reportPath);
     report.code = CLASSES.INPUT;
+    let privateExisted = true;
+    try {
+      statSync(options.privateDir);
+    } catch {
+      privateExisted = false;
+    }
     rejectInsideCheckout(options.privateDir);
     await mkdir(options.privateDir, { recursive: true, mode: 0o700 });
     const dirStat = lstatSync(options.privateDir);
     if (!dirStat.isDirectory() || (dirStat.mode & 0o077) !== 0) throw new Error('usage');
+    // Canonicalize symlinks on BOTH sides (e.g. macOS /tmp -> /private/tmp):
+    // the private dir must be a real 0700 dir, the report must stay inside
+    // it, and a pre-existing dir must be empty so a run always starts fresh
+    // (reruns take a new private dir).
+    const realDir = realpathSync(options.privateDir);
+    let realReportParent;
+    try {
+      realReportParent = realpathSync(dirname(reportFile));
+    } catch {
+      throw new Error('usage');
+    }
+    reportFile = join(realReportParent, basename(reportFile));
+    if (reportFile !== realDir && !reportFile.startsWith(realDir + '/')) throw new Error('usage');
+    if (privateExisted && readdirSync(realDir).length > 0) throw new Error('usage');
     assertPrivateFile(options.profilePath);
     const base = pathToFileURL(join(options.runtimeRoot, 'share/cabol/midnight/')).href;
     const loader = await import(base + 'loader.mjs');
@@ -198,7 +279,12 @@ async function main(args) {
         costParameters: { ...sdkConfig.costParameters, ledgerParams: ledger.LedgerParameters.initialParameters() } })
         .startWithSeed(dustSeed, ledger.LedgerParameters.initialParameters().dust),
     });
-    report.coinPublicKeyHex = Buffer.from(shieldedSecretKeys.coinPublicKey).toString('hex');
+    // Shielded coin key is already SDK hex (`CoinPublicKey = string`); the
+    // public NIGHT bech32 address is a separate keystore identity field.
+    report.coinPublicKeyHex = encodeCoinPublicKey(shieldedSecretKeys.coinPublicKey);
+    const nightAddress = keystore.getBech32Address();
+    if (typeof nightAddress !== 'string' || nightAddress.length === 0) throw new Error('environment');
+    report.nightAddressBech32 = nightAddress;
     try {
       await wallet.start(shieldedSecretKeys, dustSecretKey);
     } catch { throw new Error('environment'); }
