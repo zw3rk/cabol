@@ -1,9 +1,10 @@
 # Cost auto-research: plan
 
-Status: PLAN with rulings. Nothing is built and no experiment has run. The
-user asked for this plan on 2026-10-13; six planning agents and the
-controller (Claude Opus 5.5) wrote it. The user ruled on four of the open
-decisions on 2026-10-13 (section "Rulings of 2026-10-13").
+Status: PLAN with rulings (2026-10-13 and 2026-10-14). The harness and the
+guard are built; no experiment has run. The user asked for this plan on
+2026-10-13; six planning agents and the controller (Claude Opus 5.5) wrote
+it. The user ruled on four of the open decisions on 2026-10-13 and on four
+more on 2026-10-14 (sections "Rulings of ...").
 
 Backlog entry: `DEBT-EP-PASCARD-COST` in `lode/DEBT.md`.
 
@@ -105,9 +106,15 @@ the compilers print applied Data constants in lower case, and
   an automatic mutation of every field of an accepting context.
 - The baseline compiler and the changed compiler must give the same matrix.
   A flip in either direction fails the experiment.
-- Negative control: the guard must flag the deleted PasCard route (compiler
-  at `287036620`, source `locked_declared_record` in
-  `test/pascard/test_qr_locked_route.ml` at that commit).
+- Negative control: on identical source bytes and identical guard inputs,
+  compare the baseline compiler with a deliberately faulty compiler that
+  drops checks; the guard must report the resulting verdict flips and exit
+  nonzero. The deleted PasCard route (compiler at `287036620`) and its
+  historical declared-record source (`locked_declared_record` in
+  `test/pascard/test_qr_locked_route.ml` at that commit) remain historical
+  strictness evidence; a cross-source pair must be refused, and the old
+  binary on the current locked source is not a negative control, because it
+  emits identical UPLC. (Wording from the harness review of 2026-10-13.)
 - One shared context library replaces about 20 private copies in the tests;
   `test/pascard/ep_test_context.ml` is the richest one today.
 - The behaviour suites still run for each accepted batch.
@@ -234,11 +241,109 @@ Consequences for the sections above:
 - "Order of work": step 2 gains "equalize strictness in CABOL, AdaBasic,
   Karda and CardaLog" before the baseline of step 3.
 
+## Rulings of 2026-10-14
+
+The user ruled in session (asked by the controller in two batches of four
+questions: rulings 5 to 8 after the first equalization round was measured,
+rulings 9 to 12 after the first identical-matrix review, rulings 13 and 14
+after the evaluator defect was found):
+
+5. **Strictness: identical matrices.** "Equal" means more than the 13 named
+   shapes: on the guard's contexts of the locked vesting fixture (118 rows:
+   the accepting context, the 13 malformed shapes, the generated mutations)
+   all five languages give the same verdict and the same kind of rejection.
+   The reference is PasCard's matrix: 48 rows accept, 70 reject, every
+   rejection by an explicit check (the script's own error term), none by a
+   builtin fault. No language rejects a row that PasCard accepts. After the
+   first round (the 13 shapes) the rows that still differ from PasCard are:
+   CABOL 34 (11 accepted, 23 builtin faults), AdaBasic 28 (1 and 27), Karda
+   28 (4 and 24), CardaLog 27 (1 and 26); 38 distinct rows in all: the
+   validity range (`root.0.7*`), the signatory list (`root.0.8*`), the kinds
+   of the context, the transaction, the script info, the `Maybe` wrapper,
+   the datum and its fields, and in CABOL the kinds of the reference's
+   fields. Each language closes its rows by general laws of its boundary
+   (the decode of context Data is total: a Data kind check before every
+   unwrap, tag and exact field count for every record, an explicit reject
+   for a malformed value), never by a special case for the fixture. The
+   controller's scope for this round: the route that the locked fixture
+   uses, for every program on it; older surfaces and the family contracts
+   are measured and reported, not required to match in this round.
+6. **Default level: O3 for all five compilers.** Measured fee of the vesting
+   fixture at O1 / O2 / O3 in lovelace, before the equalization: CABOL
+   40,805 / 30,144 / 28,180; AdaBasic 56,277 / 41,111 / 37,075; Karda 51,181
+   / 34,227 / 31,157; CardaLog 68,071 / 59,784 / 55,664; PasCard 106,304 /
+   87,880 / 83,048. No verdict changed at any level in 8,499 guard rows. Not
+   measured: the precision of source maps at the higher levels. The change
+   lands after the optimization flag (`-O LEVEL` on the four compilers);
+   every byte pin and golden file moves once with it.
+7. **Locked-surface migration ledger gate: retired.** The ledger and its
+   authority files stay as historical records; the checker leaves the make
+   targets (see `lode/DEBT.md`, DEBT-RC-MIGRATION-LEDGER-GATE).
+8. **Worktrees: remove the merged, clean ones.** A worktree goes when its
+   branch is fully merged into the integration branch and it has no
+   uncommitted tracked change. Branches stay.
+
+9. **Beyond the fixture: each language keeps its own law.** Asked after the
+   first identical-matrix review (AdaBasic) listed differences on other
+   programs: PasCard checks a datum field only when the policy reads it and
+   AdaBasic checks every declared field; PasCard accepts unknown closure
+   tags; AdaBasic checks the spent reference at every spending boundary and
+   PasCard only when a datum is opened; PasCard checks a minting policy id
+   and AdaBasic does not. Ruling: ruling 5 is met when the five fixture
+   matrices are one. Beyond the fixture each language keeps its own law,
+   stated in its register, with every known difference to PasCard recorded.
+   A common boundary law can be its own package later, written as one
+   document first.
+10. **AdaBasic: no limit of eight signatories.** AdaBasic's general lowering
+   rejected a signatory list longer than eight (the approved "MAX 8" of
+   decision LD-A3); PasCard's locked route has no limit, so the two vesting
+   fixtures differed on well-formed transactions with nine or more signers.
+   Ruling: remove the limit; AdaBasic walks a list of any length. Found
+   while applying it and NOT covered by the ruling: the same limit exists in
+   AdaBasic's older routes, in PasCard's older route
+   (`src/pascard/script_record.ml`) and in CardaLog's older surface
+   (`src/cardalog/residual_sc_narrowing.ml`). The controller limited the
+   change to AdaBasic's general lowering (the fixture's route), so that the
+   family contracts of the three languages do not get a new difference; the
+   older routes wait for a ruling.
+11. **GLM lane tests: retired with the tooling** (`lode/DEBT.md`,
+   DEBT-RC-GLM-LANE-TESTS).
+12. **Register numbers: renumber the five colliding ones by script**
+   (`lode/DEBT.md`, DEBT-RC-REGISTER-COLLISIONS).
+13. **Evaluator: fix pluc first; round 2 does not land before.** The
+   evaluator `pluc` 0.2.0 as pinned in `flake.lock` (zw3rk/pluc-private at
+   `aff38dcc`, 2025-10-30) decides the kind of a Data value in `chooseData`
+   from its first CBOR bytes with a wrong rule: constructor tag 2 selects
+   the list branch and tags 7 to 126 the integer branch; `unConstrData`
+   faults on tags 7 to 126. Found by the reviewer of the CardaLog round and
+   confirmed by the controller with a three-line program. The kind checks
+   of round 2 are right by the Plutus specification, but under this
+   evaluator a well-formed REWARDING context (script info tag 2) is
+   rejected: `test/contracts/blaster_stake_credential_current_stake_accepts_theorem_test.cabol`
+   accepts with the base compiler and rejects with the round-2 compiler;
+   PasCard's rewarding cast rejects on the base already. Ruling: round 1
+   (it kind-tests only tag-0 records) and the optimization flag land now;
+   round 2 goes on through review and lands only when pluc is fixed, the pin
+   is moved and every matrix is rerun with a rewarding accept test per
+   language. Found while applying it: pluc-private already has the fix
+   (`54557eb8`, 2026-08-19); the work is a pin move over about 1,000
+   commits and its fallout on cost numbers and pins.
+14. **Signer limit: remove it everywhere.** Extends ruling 10 to the older
+   routes of AdaBasic, PasCard, Karda and CardaLog (the family contracts
+   FC03, FC05 and FC06 use them). One lane per language after the strictness
+   batch; the code and the pins of the family contracts change.
+
+Consequences:
+- "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
+  From then on the five fixture matrices are one matrix, and an experiment
+  that changes any row of any language fails.
+- "Order of work": equalization round 1 (the 13 shapes) and the
+  optimization flag land first; then, in parallel, the default level (ruling
+  6) and equalization round 2 (ruling 5); then the baseline and the loop.
+
 ## Open decisions
 
-1. **Default level.** May the loop change the default optimization level of
-   the mapped routes? It changes what a source map refers to. Until ruled,
-   such a change is a proposal that waits for the user.
+1. **Default level.** Ruled on 2026-10-14 (ruling 6): O3 for all five.
 2. **Author and budget.** By the user's role assignment of 2026-10-13:
    `grok` as implementer where appropriate, `gpt-6.1-sol` through `codex`
    as reviewer. The budget per run is not ruled; the plan's proposal

@@ -648,3 +648,32 @@ Artifacts re-expressed with per-row provenance under lane-keyed
 `## R1 <SLUG> provenance` headings. Register tails: KRD-26, CBL-38,
 CLG-24, ABA-29, PAS-24 (PAS-11 amended). Boundary sweep at stage exit:
 770 HOLD / 0 IMPROVE / 0 REGRESS.
+
+## Residual-closure close (2026-10-13) — 775 rows in 155 units
+
+Close of `RESIDUAL-CLOSURE-2026-10-05.goal`; full record in
+`lode/language-family/residual-closure-2026-10-05/CLOSE-REPORT.md`.
+
+- **Ledger at close:** 775 rows, 720 `accepted`, 55 `recorded-gap`. All 775
+  `artifact_sha256` values match their files (H-3 updated 210, a digest
+  refresh the other 114 that were stale).
+- **R4 census-class wave:** six lanes merged with no state change. 24 karda
+  `recorded-gap` notes refreshed by script (`apply-dispositions.py
+  --only-recorded-gap --combine`); 187 lane entries on `accepted` rows were
+  not applied (an accepted row is never modified).
+- **Corpus closure:** the mechanical blocks of every `VERIFICATION.md`
+  re-baselined from real route runs (707 blocks in 154 units, then the new
+  unit); artifact header conventions applied to 210 artifacts in 67 units
+  (lane padding 146, purpose separator 73; header dates are authoring dates
+  and are not rewritten); two stale `catalogue-map.jsonl` wave fields
+  corrected; 129 draft register numbers in unit notes and ledger notes
+  rewritten to the final numbers; `CLG-20` in 11 ledger notes is `CLG-33`
+  now; the CU-128 PasCard and CardaLog fence notes corrected.
+- **New unit:** `CU-125-hydra-on-chain-scripts` (the Hydra `deposit.ak`
+  carve of CC-0125): cabol, cardalog, adabasic `accepted`; karda, pascard
+  `recorded-gap`. The CC-0125 catalogue row stays
+  `deferred-capability-gap-kzg-layer2` with a cross-reference note.
+- **Boundary sweep at close:** 775 HOLD / 0 IMPROVE / 0 REGRESS
+  (`sweep-final.jsonl`). Gap census at close: 8,472 bullets
+  (`census-final.json`); it rose from 7,882 at stage 0 because the lanes
+  appended census and posture records to the unit notes.

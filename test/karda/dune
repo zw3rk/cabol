@@ -571,6 +571,31 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Spending combinator: the spent output reference has TxOutRef's shape.
+(test
+ (name test_karda_txoutref_strict)
+ (modules test_karda_txoutref_strict)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Library calls resolve in the library's scope. A program helper whose
+; name is a primitive does not capture those calls. The program's own
+; call still may.
+(test
+ (name test_karda_lib_scope)
+ (modules test_karda_lib_scope)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2 unix)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; -O LEVEL / --no-optimize on `karda compile` (CLI option test).
 (test
  (name test_optflag_cli)

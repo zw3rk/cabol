@@ -400,7 +400,7 @@ let lower plan =
            ~pkh:policy.custodian ~site:(fragment_site "signer" signer_span)
            ~reject:"AdaBasic Cancel signer REQUIRE failed" ~success) in
       Ok (Builder.program ~name:"RecoveryVault-fc05-cancel" ~params:["ctx"]
-            ~body:(Fragment.term fragment) (), fragment)
+            ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
   | Claim, Some policy, None, Some sites, None ->
       let* deadline = checked_int sites.validity "Deadline" policy.deadline in
       let* minimum = checked_int sites.threshold "MinimumPaid" policy.minimum in
@@ -436,7 +436,7 @@ let lower plan =
                ~site:(fragment_site "signer" sites.signer)
                ~reject:"AdaBasic Claim signer REQUIRE failed" ~success:valid ())) in
       Ok (Builder.program ~name:"RecoveryVault-fc05-claim" ~params:["ctx"]
-            ~body:(Fragment.term fragment) (), fragment)
+            ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
   | _ -> error_at plan.selected.span malformed_core "FC05 plan association is incomplete"
 
 let backend_input plan program locs =

@@ -74,9 +74,16 @@ let compile_fragment_with ?requested_optimization ~output_file ~filename ~source
     fragment_result validator.span
       (Fragment.to_source_map_locs ~output_file fragment)
   in
+  let body = Fragment.term fragment in
+  (* Spending boundary: a SPENDING CONTEXT validator checks the spent
+     output reference explicitly (Basic_spent_ref). *)
+  let body =
+    if validator.purpose = Some Core.Spending && validator.context <> None
+    then Basic_spent_ref.guard ~context_var:"ctx" body
+    else body
+  in
   let program =
-    Builder.program ~name:contract.name ~params:[ "ctx" ]
-      ~body:(Fragment.term fragment) ()
+    Builder.program ~name:contract.name ~params:[ "ctx" ] ~body ()
   in
   let program, locs =
     Runtime.Cps_spans.attach_program
@@ -694,7 +701,8 @@ let compile_boolean_with ?requested_optimization ~output_file ~filename ~source 
     Cabol_backend.Purpose_gate.gate_term
       ~sp:(Runtime.builder_span validator.span) ~context_var
       ~reject:"AdaBasic validator purpose mismatch"
-      ~purpose:Cabol_backend.Purpose_gate.Spending ~body:decoded
+      ~purpose:Cabol_backend.Purpose_gate.Spending
+      ~body:(Basic_spent_ref.guard ~gated:true ~context_var decoded)
   in
   let program =
     Builder.program ~name:contract.name ~params:[ context_var ] ~body ()

@@ -282,6 +282,205 @@ let wide_cases =
 let test_wide_contexts _ =
   List.iter (fun (label, ctx, expected) -> check_case label ctx expected) wide_cases
 
+(* {1 Spent output reference}
+
+   The locked spending boundary checks the spent [TxOutRef] from the
+   library record: constructor tag 0, two fields, bytes then integer.
+   The byte length and the integer's sign are not part of the record.
+   These verdicts are the locked artifact alone: the older canonical
+   port does not decode the reference. *)
+
+let assert_unit label arts ctx =
+  match Eval.evaluate_validator_with_data arts ctx with
+  | Eval.Success (Eval.VConst U.Unit) -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected unit, got %s" label (Eval.string_of_outcome other))
+
+let assert_error_term label arts ctx =
+  match Eval.evaluate_validator_with_data arts ctx with
+  | Eval.Failure "error term" -> ()
+  | other ->
+      assert_failure
+        (Printf.sprintf "%s: expected Failure \"error term\", got %s" label
+           (Eval.string_of_outcome other))
+
+let ref_bytes = b (Bytes.of_string "txid-0123456789abcdef")
+
+let ctx_with_ref reference =
+  context ~signatories:[ beneficiary ] ~lower:1000 ~upper:2000000
+    (constr 1 [ reference; just (vesting_datum beneficiary deadline) ])
+
+let spent_ref_cases =
+  [ ("well-formed reference", txoutref, true);
+    ("empty id and negative index", constr 0 [ b Bytes.empty; i (-1) ], true);
+    ("reference tag 1", constr 1 [ ref_bytes; i 0 ], false);
+    ("reference extra field", constr 0 [ ref_bytes; i 0; i 1 ], false);
+    ("reference integer", i 7, false);
+    ("reference missing field", constr 0 [ ref_bytes ], false);
+    ("reference id is integer", constr 0 [ i 1; i 0 ], false);
+    ("reference index is bytes", constr 0 [ ref_bytes; b (Bytes.of_string "x") ], false) ]
+
+let check_spent_ref label arts =
+  List.iter
+    (fun (name, reference, accept) ->
+      let ctx = ctx_with_ref reference in
+      if accept then assert_unit (label ^ " / " ^ name) arts ctx
+      else assert_error_term (label ^ " / " ^ name) arts ctx)
+    spent_ref_cases
+
+let test_spent_ref_on_fixture _ =
+  check_spent_ref "fixture" (Lazy.force locked_artifacts)
+
+let second_program =
+  ":- module(spent_ref_probe, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   go(script_context(_Tx, _R, spending_script(_Ref, _D))).\n"
+
+let test_spent_ref_on_second_program _ =
+  match Cabol_cardalog.Locked_lower.compile ~filename:"spent_ref_probe.clog" second_program with
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "second program must lower: %s: %s" error.Cabol_cardalog.Locked_lower.code
+           error.Cabol_cardalog.Locked_lower.message)
+  | Ok compiled -> (
+      match compiled.Cabol_cardalog.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+      | None -> assert_failure "second program compile returned no artifacts"
+      | Some arts -> check_spent_ref "second program" arts)
+
+(* {1 Record ownership}
+
+   The reviewer's probe programs. A scalar of the same name in another
+   import, before or after the standard library, does not change the
+   library record's field kinds. A kind the owning schema does not
+   declare is a located refusal, not a different law. *)
+
+let probe_path name =
+  Filename.concat project_root (Filename.concat "test/cardalog/spent_ref" name)
+
+let compile_probe filename =
+  let path = probe_path filename in
+  let source = read_file path in
+  match Cabol_cardalog.Locked_lower.compile ~filename:path source with
+  | Error error -> Error (path, error)
+  | Ok compiled -> (
+      match compiled.Cabol_cardalog.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+      | None -> assert_failure (filename ^ ": compile returned no artifacts")
+      | Some arts -> Ok arts)
+
+let require_probe filename =
+  match compile_probe filename with
+  | Ok arts -> arts
+  | Error (_, error) ->
+      assert_failure
+        (Printf.sprintf "%s must lower: %s: %s" filename error.Cabol_cardalog.Locked_lower.code
+           error.Cabol_cardalog.Locked_lower.message)
+
+let bytes32 = Bytes.make 32 'x'
+
+let ownership_cases =
+  [ ("empty id and negative index", constr 0 [ b Bytes.empty; i (-1) ], true);
+    ("32-byte id and index 0", constr 0 [ b bytes32; i 0 ], true);
+    ("integer id", constr 0 [ i 7; i 0 ], false) ]
+
+let check_ownership label filename =
+  let arts = require_probe filename in
+  List.iter
+    (fun (name, reference, accept) ->
+      let ctx = ctx_with_ref reference in
+      if accept then assert_unit (label ^ " / " ^ name) arts ctx
+      else assert_error_term (label ^ " / " ^ name) arts ctx)
+    ownership_cases
+
+let test_scalar_before_library _ = check_ownership "scalar before library" "scalar_shadow.clog"
+
+let test_scalar_after_library _ =
+  check_ownership "scalar after library" "scalar_shadow_after.clog"
+
+let test_ambiguous_scalar_kind_refused _ =
+  let filename = "ambiguous_kind.clog" in
+  let path = probe_path filename in
+  match compile_probe filename with
+  | Ok _ -> assert_failure "ambiguous scalar kind must be refused"
+  | Error (_, error) ->
+      let start = error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax.start_pos in
+      assert_equal ~msg:"refusal code" "CLOG-E3103" error.Cabol_cardalog.Locked_lower.code;
+      assert_equal ~msg:"refusal file" path start.Cabol_cardalog.Syntax.filename;
+      assert_equal ~msg:"refusal line" 8 start.Cabol_cardalog.Syntax.line;
+      let message = error.Cabol_cardalog.Locked_lower.message in
+      List.iter
+        (fun needle ->
+          assert_bool
+            (Printf.sprintf "diagnostic must mention %s; got %s" needle message)
+            (let rec contains from =
+               let n = String.length needle in
+               from + n <= String.length message
+               && (String.sub message from n = needle || contains (from + 1))
+             in
+             contains 0))
+        [ "record `only_here`"; "schema `kind_boundary`"; "`borrowed_scalar`";
+          "`borrowed_integer` as integer"; "`borrowed_bytes` as bytes";
+          "does not take a field kind from another schema" ]
+
+(* A second imported constructor of the same type name does not remove
+   the check. The reviewer's extended program, and the same imports
+   reversed. Valid controls keep empty bytes and a negative index.
+   The three named reference failures and the wrong field kinds reject
+   on the explicit error term. *)
+
+let one_byte = b (Bytes.of_string "x")
+
+let constructor_cases =
+  [ ("empty id and negative index", constr 0 [ b Bytes.empty; i (-1) ], true);
+    ("32-byte id and index 0", constr 0 [ b bytes32; i 0 ], true);
+    ("reference tag 1", constr 1 [ b bytes32; i 0 ], false);
+    ("reference extra field", constr 0 [ b bytes32; i 0; i 0 ], false);
+    ("reference integer", i 7, false);
+    ("id is integer", constr 0 [ i 7; i 0 ], false);
+    ("index is bytes", constr 0 [ one_byte; b Bytes.empty ], false);
+    ("both fields the wrong kind", constr 0 [ i 0; b Bytes.empty ], false) ]
+
+let check_constructor label filename =
+  let arts = require_probe filename in
+  List.iter
+    (fun (name, reference, accept) ->
+      let ctx = ctx_with_ref reference in
+      if accept then assert_unit (label ^ " / " ^ name) arts ctx
+      else assert_error_term (label ^ " / " ^ name) arts ctx)
+    constructor_cases
+
+let test_constructor_after_library _ =
+  check_constructor "constructor after library" "extended.clog"
+
+let test_constructor_before_library _ =
+  check_constructor "constructor before library" "extended_reversed.clog"
+
+let test_unresolved_record_refused _ =
+  let filename = "unresolved_record.clog" in
+  let path = probe_path filename in
+  match compile_probe filename with
+  | Ok _ -> assert_failure "unresolved record ownership must be refused"
+  | Error (_, error) ->
+      let start = error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax.start_pos in
+      assert_equal ~msg:"refusal code" "CLOG-E3103" error.Cabol_cardalog.Locked_lower.code;
+      assert_equal ~msg:"refusal file" path start.Cabol_cardalog.Syntax.filename;
+      assert_equal ~msg:"refusal line" 7 start.Cabol_cardalog.Syntax.line;
+      let message = error.Cabol_cardalog.Locked_lower.message in
+      List.iter
+        (fun needle ->
+          assert_bool
+            (Printf.sprintf "diagnostic must mention %s; got %s" needle message)
+            (let rec contains from =
+               let n = String.length needle in
+               from + n <= String.length message
+               && (String.sub message from n = needle || contains (from + 1))
+             in
+             contains 0))
+        [ "record `tx_out_ref`"; "schema `boundary_spending`"; "cardano_plutus_v3";
+          "extra_record"; "does not lower unchecked" ]
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -301,6 +500,14 @@ let suite =
       "reject malformed script info" >:: test_reject_malformed_script_info;
       "reject other purposes" >:: test_reject_other_purposes;
       "wider contexts (18)" >:: test_wide_contexts;
+      "spent output reference on the fixture" >:: test_spent_ref_on_fixture;
+      "spent output reference on a second program" >:: test_spent_ref_on_second_program;
+      "scalar collision before the standard library" >:: test_scalar_before_library;
+      "scalar collision after the standard library" >:: test_scalar_after_library;
+      "ambiguous scalar kind is a located refusal" >:: test_ambiguous_scalar_kind_refused;
+      "extra constructor after the standard library" >:: test_constructor_after_library;
+      "extra constructor before the standard library" >:: test_constructor_before_library;
+      "unresolved record ownership is a located refusal" >:: test_unresolved_record_refused;
     ]
 
 let () = run_test_tt_main suite

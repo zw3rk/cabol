@@ -264,7 +264,7 @@ let lower plan =
       in
       Ok
         ( Builder.program ~name:"FamilyHashlock-fc06-claim" ~params:[ "ctx" ]
-            ~body:(Fragment.term fragment) (),
+            ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (),
           fragment )
   | Refund ->
       let { seller; deadline } = Option.get plan.refund_policy in
@@ -300,7 +300,7 @@ let lower plan =
       in
       Ok
         ( Builder.program ~name:"FamilyHashlockRefund-fc06-refund"
-            ~params:[ "ctx" ] ~body:(Fragment.term fragment) (),
+            ~params:[ "ctx" ] ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (),
           fragment )
 
 let backend_input plan program locs =

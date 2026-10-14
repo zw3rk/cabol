@@ -1,5 +1,55 @@
 # Language readiness matrix (living)
 
+> **RESIDUAL-CLOSURE R4 census classes and corpus closure (2026-10-13,
+> merged; close pending):** six census-class lanes merged; the 20 register
+> entries have final numbers (merge order). Gained per language:
+> cabol: CBL-42 `count-mint-assets-under-policy`; CBL-43 keyed datum-map
+> probes (`map-value-of-key`, `map-contains-key`, `map-entry-count`,
+> `data-as-integer`, `data-as-bytestring`); CBL-44 `count-tx-reference-inputs` and
+> `-at-script`; CBL-45 positional-I/O posture (runtime-indexed value reads
+> already carried); CBL-46 `count-tx-inputs` and `count-tx-outputs`; CBL-47
+> byte FUNCTION catalogue recorded (already carried).
+> pascard: PAS-27 `Context.Tx.MintsAssetExactly`; PAS-28 positional posture;
+> PAS-29 byte-op class named (amends PAS-15(11)).
+> adabasic: ABA-37 `MINTS_ASSET_EXACTLY`; ABA-38 positional posture; ABA-39
+> byte-op row (amends ABA-20).
+> karda: KRD-30 mint census views `tx[`mint;`count_at(..)]` and
+> `tx[`mint;`count]`; KRD-31 `reference_inputs` views and fold; KRD-32
+> positional posture; KRD-33 list length `count[...]`; KRD-34 byte views
+> `bytes[`len/at/slice/concat/int]`.
+> cardalog: CLG-29 `mint_policy_asset_count/2` (counts fixture rows; no
+> token-name deduplication); CLG-30 positional posture; CLG-31 byte-op class
+> named (amends CLG-15).
+> Two Karda compiler defects, found by review through evaluation of compiled
+> scripts, are fixed: `+/` and `&/` over an unchecked list (`f633e1d24`) and
+> `&/` over a membership vector (`2336d13d6`).
+> Stays recorded, not shipped: positional I/O in all five languages; map
+> operations in pascard, adabasic, karda and cardalog; reference inputs in
+> pascard, adabasic and cardalog; list traversal in pascard, adabasic and
+> cardalog; byte operations in pascard, adabasic and cardalog; the callback
+> class (CC-0238); cardalog `compile` on locked modules (CLG-25). No coverage
+> row changed state in R4 (717 accepted / 53 recorded-gap).
+> Corpus closure: N-1 re-baselined 707 of 770 VERIFICATION.md blocks
+> (`f3af38a33`); H-3 normalized 210 artifacts in 67 units (`74abda132`);
+> header dates are not rewritten; 114 stale ledger digests refreshed. PAS-23
+> stays with lane I-P (D-P is PAS-30); CLG-20 stays with lane RL (I-L is
+> CLG-32, T-L is CLG-33); five other collisions are recorded, not renumbered.
+> CU-128 notes corrected. New unit CU-125 (Hydra `deposit.ak`): cabol,
+> cardalog and adabasic accepted; karda and pascard recorded-gap (the catalogue
+> row stays deferred-capability-gap-kzg-layer2). Ledger: 775 rows, 720
+> accepted, 55 recorded-gap. Final sweep 775 HOLD. Base failure record: 14
+> signatures. The two explicit-purpose follow-up batches landed (`13d63031e`):
+> a sidecar value that does not fit its parameter is a compile error
+> (`BE-PARAM-TYPE`) in AdaBasic, Karda and CardaLog. Gap census at close
+> 8,472 bullets (stage 0: 7,882); it rose, against the goal's expectation,
+> because it counts the size of the recorded notes. Merge gate: until
+> `864d2141c` the test step did not read the full test output (see the close
+> report).
+> Next: cost research plan `cost-autoresearch-2026-10-13/PLAN.md` (equalize
+> strictness first, one fee score, Blaster postponed). Open: the final full
+> forced test run and the integration head, both tracked in the close report.
+
+
 > **RESIDUAL-CLOSURE R4-P3 (2026-10-13, landed):** the CC-0238
 > higher-order-callback class closed at terminal RECORDED POSTURE — 69
 > bullets / 21 units (round-2-corrected faithful derivation; the

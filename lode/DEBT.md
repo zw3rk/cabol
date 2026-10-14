@@ -918,6 +918,12 @@ Decide which meaning is intended and make the two agree.
 
 ### DEBT-RC-REGISTER-COLLISIONS: five register numbers are each used by several rules
 
+**Ruled 2026-10-14: renumber by script** (fresh numbers for the colliding
+entries; the 382 citations rewritten with the tool used for PAS-23 and
+CLG-20; undecidable citations reported, not guessed). Open until that lane
+lands; it runs when the strictness batch is in, because it touches
+citations in compiler comments and tests.
+
 `PAS-23` and `CLG-20` were renumbered on 2026-10-13 (goal item 0.6). Five
 more numbers collide in the same way and are only recorded by a controller
 note in their register file: `CBL-31` (six entries), `ABA-25` (four),
@@ -945,3 +951,55 @@ ABA-12 sample `SELECT CASE REDEEMER` parses and is refused by
   re-derived (the catalogue has `INTEGER-TO-BYTES`).
 - CU-008, CU-082, CU-128: accepted Karda artifacts stay byte-frozen although
   part of their byte-length leg is spellable since lane r4bs.
+
+### DEBT-RC-MIGRATION-LEDGER-GATE: the locked-surface migration ledger gate cannot pass without a decision
+
+**CLOSED 2026-10-14 by user ruling: the gate is retired.** The ledger
+(`lode/language-family/locked-surface-migration-2026-09-14/`) and its
+authority files stay as historical records. `make test` no longer runs
+`test-locked-surface-migration-ledger`; the four ledger targets stay in the
+Makefile, marked RETIRED, for the record. Lost with it: the machine check
+that every CardaLog consumer occurrence is linked. The finding as recorded:
+
+`make test-locked-surface-migration-ledger` fails before it compares a row:
+its pinned CardaLog occurrence authority
+(`cardalog-consumer-occurrences.json`, unchanged since `d8a068b1e`) does not
+have the shape the checker expects (no `registry_sha256`; 67 occurrences of
+kind `non-source` where the checker accepts `non-source-product`; 118
+`assembly` resolutions without an id). With that validation forced off in a
+probe, 1,446 errors remain, all CardaLog: the ledger has no occurrence links
+for the 866 authority occurrences, and 76 CardaLog rows have a differing
+link set. The rows of the other four languages validate. Older checker
+versions fail the same way. The gate needs a reissued and re-pinned CardaLog
+authority, or a checker adapter for the old authority shape. Found
+2026-10-13 during the family census re-baseline (which is green again).
+
+### DEBT-RC-GLM-LANE-TESTS: mock tests of the retired GLM lane dispatch fail
+
+**CLOSED 2026-10-14 by user ruling: tests and tooling are retired.** The
+GLM lane tests left `make test-family-contract-coverage-self-test` (and with
+it `make test`); their targets are marked RETIRED in `make help`; the
+scripts and the `.grok/skills/glm-lane` tooling stay for the record. The
+finding as recorded:
+
+`make test-family-contract-coverage-self-test` stops at
+`test_glm_lane_dispatch.sh` (`sync done lane=pascard exit=2`);
+`test-glm-four-launchers` and `test-fe-worktree-isolation` fail too (mock
+dispatch exits 2; `instruction_census` finds an unclassified shared-lane
+identity in `lode/language-family/m10/WO-GEN8.5-PROGRAMME.md`). They fail
+the same way on the base. They test the ZCode and GLM lane tooling, which
+is not in use since 2026-10-13. Decide: repair, or retire the tests with the
+tooling.
+
+### DEBT-RC-SOURCE-MAPS-LOCKED: source maps of the locked routes do not locate source lines
+
+Found by the reviewer of the optimization-flag change (2026-10-13), present
+with the base compilers and at every optimization level: the source map of
+the Karda locked fixture carries original positions that do not exist in
+the source, and the source map of the PasCard locked fixture has only one
+anchor at the program header. The maps are consistent with the emitted
+UPLC text (the backend validates that), so they do not break a build; they
+do not help a reader either. The project rule asks for a source map that
+is consistent with the generated code and for precise locations. Details:
+`lode/critical-review/cost-autoresearch/optflag/REVIEW.md` on the branch
+`family/cost-optflag` (section "Inherited observations").

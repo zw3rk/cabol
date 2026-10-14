@@ -86,7 +86,8 @@ let optional_size name text =
 
 let assert_under label ceiling value =
   assert_bool (label ^ " is positive") (value > 0);
-  assert_bool (label ^ " ceiling") (value <= ceiling)
+  assert_bool (Printf.sprintf "%s ceiling (%d > %d)" label value ceiling)
+    (value <= ceiling)
 
 let assert_optional_under label ceiling = function
   | None -> ()
@@ -96,14 +97,20 @@ let assert_accepting_sizes validator stdout =
   let pretty_ceiling, compact_ceiling, map_ceiling, flat_ceiling,
       double_ceiling =
     match validator with
-    | "Vesting" -> 60_000, 40_000, 100_000, 1_100, 1_100
+    (* EQ re-pin: the spending boundary checks the spent output reference
+       (Basic_spent_ref); pretty 45,184 -> 62,956, flat 658 -> 879. The
+       ceiling is the new measured value. *)
+    | "Vesting" -> 62_956, 40_000, 100_000, 1_100, 1_100
     (* Enrolled S=8 remaining-counter: measured pretty 61,291. *)
-    | "Authorize" -> 65_000, 40_000, 100_000, 1_100, 1_100
+    (* EQ re-pin: pretty 61,291 -> 80,727. *)
+    | "Authorize" -> 80_727, 40_000, 100_000, 1_100, 1_100
     (* S1 ABI migration: the FC05 Claim route carries the real-shape paid
        walk (Address/credential layers, Map Value decode, byte-identical
        dedup); measured 200,140/86,890/35,731/1,783/1,789, ceilings ~+10%. *)
     (* Enrolled S=8 remaining-counter: measured pretty 231,929 / compact 100,653. *)
-    | "Claim" -> 250_000, 110_000, 100_000, 2_000, 2_000
+    (* EQ re-pin: pretty 233,447 -> 275,996, flat 1,968 -> 2,189, double
+       1,974 -> 2,195. *)
+    | "Claim" -> 275_996, 110_000, 100_000, 2_189, 2_195
     (* S-02 re-pin (2026-08-17): the Spending ScriptInfo gate takes the Cancel
        route's pretty size from under 25,000 to 25,275. *)
     (* S-02 gate re-pin, corrected 2026-08-17 after independent review.
@@ -115,7 +122,9 @@ let assert_accepting_sizes validator stdout =
        is set just above the measured value rather than left at 700, which was
        loose enough to hide a real regression. *)
     (* Enrolled S=8 remaining-counter: measured pretty 29,472. *)
-    | "Cancel" -> 32_000, 20_000, 30_000, 450, 450
+    (* EQ re-pin: pretty 29,472 -> 43,148, compact 19,566 -> 22,366, flat
+       440 -> 660, double 446 -> 666. *)
+    | "Cancel" -> 43_148, 22_366, 30_000, 660, 666
     | _ -> assert_failure ("unknown size ceilings for " ^ validator)
   in
   assert_under "pretty" pretty_ceiling (int_of_string (field "pretty" stdout));
@@ -133,8 +142,10 @@ let assert_accepting_cost validator stdout =
       assert_bool "positive measured memory" (memory > 0);
       (match validator with
        | "Vesting" ->
-           assert_bool "Vesting CPU ceiling" (cpu <= 20_000_000);
-           assert_bool "Vesting memory ceiling" (memory <= 100_000)
+           (* EQ re-pin: CPU 19,203,043 -> 26,009,307, memory 73,701 ->
+              100,315. *)
+           assert_bool "Vesting CPU ceiling" (cpu <= 26_009_307);
+           assert_bool "Vesting memory ceiling" (memory <= 100_315)
        | "Authorize" ->
            assert_bool "Authorize CPU ceiling" (cpu <= 40_000_000);
            assert_bool "Authorize memory ceiling" (memory <= 200_000)

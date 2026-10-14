@@ -611,6 +611,13 @@ let backend_config ~(script_params : Config.script_param list) () =
     emit_source_map = true; residual_mode = Some Artifacts.Residual;
     script_params }
 
+(* Spending boundary: a SPENDING validator checks the spent output
+   reference explicitly (Basic_spent_ref); the context binder is [ctx]. *)
+let spent_ref_guard (validator : Core.validator) body =
+  if validator.purpose = Some Core.Spending then
+    Basic_spent_ref.guard ~context_var:"ctx" body
+  else body
+
 let compile_contract ?requested_optimization ~output_file ~filename ~source
     ~(script_params : Config.script_param list) (contract : Core.contract) =
   match contract.validators with
@@ -632,7 +639,8 @@ let compile_contract ?requested_optimization ~output_file ~filename ~source
         Builder.program ~name:(contract.name ^ "-context")
           ~params:(parameter_names @ [ "ctx" ])
           ~body:
-            (wrap_parameter_decodes parameter_decodes (Fragment.term fragment))
+            (wrap_parameter_decodes parameter_decodes
+               (spent_ref_guard validator (Fragment.term fragment)))
           ()
       in
       let* explicit =

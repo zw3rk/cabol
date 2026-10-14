@@ -86,7 +86,15 @@ class PreviewTests(unittest.TestCase):
                              law.derived_cell_gates(self.manifest, promotion=promotion))
 
     def test_stale_legacy_summary_is_not_requalified(self):
-        legacy = law.loads_strict_json(law.EVIDENCE.read_text(), "PREVIEW")
+        # Build the stale input here: a temporary copy of the live evidence in
+        # which one recorded source root no longer matches its source.  The
+        # live file itself may be (and normally is) fresh.
+        live = law.loads_strict_json(law.EVIDENCE.read_text(), "PREVIEW")
+        live["implementations"][0]["source_root"] = "0" * 64
+        with tempfile.TemporaryDirectory() as directory:
+            copy_path = Path(directory) / "cell_evidence.json"
+            copy_path.write_text(json.dumps(live))
+            legacy = law.loads_strict_json(copy_path.read_text(), "PREVIEW")
         with self.assertRaisesRegex(ValueError, "stale observed source"):
             preview.render(self.manifest, self.rows, legacy)
 

@@ -208,4 +208,78 @@ sweep sweep-r3-final.jsonl 770/770 HOLD. 22 recorded-gap notes refreshed
 from the XA reviewer's scratch base-check, 3d18h of standing load — the
 driver route-timeout flake class's persistent component).
 
-## Stages R4–RC, final gate — R4 next (parameterization design review FIRST)
+## Stage R4 (census classes) — parameterization CLOSED 2026-10-13, census-class wave MERGED 2026-10-13
+
+Close report: `residual-closure-2026-10-05/CLOSE-REPORT.md`.
+
+### R4 parameterization, P0 to P3
+
+Design review first (`3fcd4369f`, GLM-5.3, 2026-10-12): taxonomy of 593
+bullets (the goal says 583; the stage-0 census class holds 222). Decision:
+compile-time parameter application from a deployment sidecar (option i-a).
+
+| Part | Lanes | Reviews | Merge | Register | Result |
+|------|-------|---------|-------|----------|--------|
+| P0 substrate | `r4p0` | ACCEPT (`e252cf443`) | `34d75870d` | shared law SUB-PARAM-1 (`2f3660193`) | `Backend_config.script_params`, apply step, hash after apply (`f8fd322bf`) |
+| P1 spellings | `r4p1a` `r4p1c` `r4p1k` `r4p1l` `r4p1p` | 4 ACCEPT; `r4p1c` REVISE (`b8efd738c`) then ACCEPT (`49b9d6dc4`) | `b0c2e10c0` `ed6874f3f` `4b2d96ce0` `8b3ef6d38` `a9f0677dc` | ABA-35, CBL-41, KRD-29, CLG-28, PAS-26 (`cf3946747`, `605f2a7bc`) | five spellings; sweep 770/770 HOLD; close `4dc72497f` |
+| P2 re-expression | `r4p2a` `r4p2c` `r4p2k` `r4p2l` `r4p2p` | `a`, `l` ACCEPT; `c`, `k`, `p` REVISE then ACCEPT (`463b72323`, `507ad78ae`, `aaee41e2e`) | `128c7c424` `845e175f9` `3e3aba408` `4e2a84016` `f4f0a0655` | ABA-36 new; amendments to CBL-41, PAS-26, KRD-29, CLG-28 | 0 flips; 26 note refreshes (`5e5eafa67`, `d1bd32512`, `2f69eed17`); sweep 770/770 HOLD; close `47ab2c7a2` |
+| P3 posture | `r4p3` | REVISE (`606af5437`) then ACCEPT (`148c814c6`) | `8b9c5fddd` | none | 69 bullets / 21 units at recorded posture (round 1 counted 62 / 16); 3 karda note refreshes (`b7480bf7c`); close `e312a5250` |
+
+All reviews of P0 to P3 were by GLM-5.3 (dossier headers). Controller ruling
+`9a7f03162` (2026-10-13): `reg-c07-lexer-columns:15` enters the base record
+(18 signatures); it was introduced by the `r4p1c` merge and depends on a
+shared temp path.
+
+### R4 census-class wave (six lanes)
+
+| Item | Record |
+|------|--------|
+| Authoring | WO package and dispatch `9b3ff3834`, workflow `02758c5e8`, gate fixes `e582c2e00`; six lanes `r4mv`, `r4mo`, `r4ri`, `r4pi`, `r4cl`, `r4bs`, each ship-or-record per language |
+| Re-base | The explicit-purpose landing (`a0cb5da33`, `295f9c27e`) arrived while the lanes were open. Re-base wave `b2b6a2588`: one merge per lane. Text conflicts only in `r4cl` (`locked_surface.ml` module split) and `r4bs` (byte views ported, `f731d08c2`) |
+| First-round reviews | GLM-5.3, fresh context: `r4mv` ACCEPT (`2af3884b8`), `r4mo` ACCEPT (`453c972e4`), `r4ri` ACCEPT (`c52f209f3`), `r4pi` ACCEPT (`e1297326f`), `r4cl` REVISE (`7ba3f2a7a`), `r4bs` REVISE (`900b3a27d`). Review-gate fix `99ed75cd1` (full 40-character base sha) |
+| Provider stop | 2026-10-13 16:14 JST, in the serial merge. `r4mv` (`7c5ddcb9d`) and `r4mo` (`f38fb6570`) merged by the ZCode session; the `r4ri` merge was half done |
+| Takeover | Claude Opus 5.5 controller; reviewer gpt-6.1-sol (codex CLI); implementers grok-4.7 and Claude Sonnet 5.5 agents. `lane-merge.sh` test step repaired (`864d2141c`) and made to read the latest review round (`79ab6489a`) |
+| Merges after the takeover | `r4ri` `91fecb22b`; `r4pi` `47440c66d`; `r4cl` `8a40d44ae`, three rounds (REVISE, REVISE, ACCEPT `194906b66`); `r4bs` `1f6910765`, four rounds (REVISE, REVISE, REVISE, ACCEPT `5b193257e`), 135 rows / 36 units |
+| Karda fixes | `f633e1d24` and `2336d13d6`, author grok-4.7, both ACCEPT (`6a23b103e`, `44c45a2ef`); merged `43b329d4d` |
+| Register numbers | 20 entries, final numbers in merge order: `r4mv` CBL-42 PAS-27 ABA-37 KRD-30 CLG-29; `r4mo` CBL-43; `r4ri` CBL-44 KRD-31; `r4pi` CBL-45 PAS-28 ABA-38 KRD-32 CLG-30; `r4cl` CBL-46 KRD-33; `r4bs` CBL-47 PAS-29 ABA-39 KRD-34 CLG-31 (`lanes/R4-CENSUS-REGISTER-NUMBERS.md`). Applied `3d3a9956e` after review REVISE (`38acec7f1`), fix `39a69fc07`, ACCEPT (`27a3de9e0`); 129 draft-number citations rewritten |
+| Ledger notes | `304036d10`: 33 entries refresh the notes of 24 karda rows; 717 accepted / 53 recorded-gap unchanged. Five `r4mv` entries not applied (protection rule); 187 entries for accepted rows skipped |
+| Base record | `daecdb2e2`: PasCard interface digests re-pinned; `adabasic-installed-api:0/1/8` and `pascard-pc03-installed-api:0` leave the record; 14 signatures remain |
+| Full forced test run | Candidate tree (the two explicit-purpose follow-up batches merged onto `73214fc97`): 438 suites, 8,416 tests, 14 failing signatures, all in the base record |
+
+Process note: the merge-gate script read only the tail of the test output
+from its creation (`c28eeb4ee`) until `864d2141c`. Merges up to `r4ri` had no
+full test check from the script. See the close report, process record.
+
+Outcome per class: mint-field views shipped in five languages; map operations
+shipped in cabol; reference inputs shipped in cabol and karda; list traversal
+shipped in cabol and karda; byte operations shipped in karda; positional I/O
+at recorded posture in all five (cabol already holds the carrier). No
+coverage row changed state.
+
+## Stage RC (corpus closure) — COMPLETE 2026-10-13
+
+| Goal 0.6 / 0.5 item | State | Commit and numbers |
+|---------------------|-------|--------------------|
+| H-3 conventions | done | `74abda132`: 210 artifacts in 67 units; 146 lane-padding changes, 73 purpose-separator changes; route result unchanged for all 210; header dates not rewritten (no rule). Goal counts 118 / 76 / 103 differ from the tool's plan |
+| N-1 VERIFICATION.md re-baseline | done | `f3af38a33`: 707 of 770 blocks in 154 units; before it, 614 blocks said `parse-rejected-route-prelock` while 717 ledger rows are parsed-clean; 0 ledger mismatches; four cardalog `accepted-locked-check` blocks kept |
+| CU-045 and CU-057 baselines | done | inside `f3af38a33` (CU-045 cabol, CU-057 cardalog) |
+| Ledger digests | done | H-3 updated 210 rows; `14841e8f9` refreshed 114 more (cabol 96, karda 12, cardalog 3, adabasic 3); all digests match |
+| Tools | merged | N-1 tool (`8fee69545`) and H-3 tool (`077761a6f`): three review rounds, nine findings in round 1, ACCEPT `ccde214f9`; merge `ce7b594be`. Ledger tool (`f225fcaba`, `6e58b884b`): ACCEPT `ffff6fbb3`; merge `d65e16ae4`. Reviewer gpt-6.1-sol |
+| Register collisions and CU-128 (N-3) | done | merge `2b411b91f` (`9ab1e111f`, `26b2508d8`, `aa9adf033`). PAS-23 stays with lane I-P, lane D-P is PAS-30. CLG-20 stays with lane RL, I-L is CLG-32, T-L is CLG-33 (three entries). 11 ledger notes changed CLG-20 to CLG-33. CU-128 PasCard and CardaLog notes corrected (window ends strictly before the deadline). Review (gpt-6.1-sol, one dossier `residual-closure-rc/renumber/REVIEW.md`): Item A passes; Item B REVISE with one exact text, applied verbatim. Five collisions recorded, not renumbered (CBL-31, ABA-25, KRD-20, PAS-22, KRD-21; `DEBT-RC-REGISTER-COLLISIONS`) |
+| CC-0125 Hydra `deposit.ak` (goal 0.5) | done | unit `CU-125-hydra-on-chain-scripts`, merge `c3b7b2c00`, ledger rows `b6ba44a38`. Author grok-4.7; reviewer gpt-6.1-sol, three rounds (REJECT, REVISE, ACCEPT). cabol, cardalog, adabasic `accepted`; karda, pascard `recorded-gap`. The catalogue row stays `deferred-capability-gap-kzg-layer2` with a cross-reference note. Ledger: 775 rows, 720 accepted, 55 recorded-gap, 155 units |
+
+Backlog found during RC is in `lode/DEBT.md`, section "Residual-closure
+takeover: findings of 2026-10-13".
+
+## Final gate — CLOSED 2026-10-13
+
+| Item | Record |
+|------|--------|
+| Explicit-purpose follow-up batches | Landed on the integration branch 2026-10-13 with the user's word (register commit `13d63031e`): PasCard header-order and sidecar-type rulings; sidecar value type rule `BE-PARAM-TYPE` (AdaBasic, Karda, CardaLog, `Apply_params.check_types`); amendments to KRD-29, PAS-26, ABA-35, CLG-28 |
+| 775-row boundary sweep | `route_sweep.py` at `b6ba44a38`: 775 HOLD, 0 IMPROVE, 0 REGRESS (155 per language). Result file `sweep-final.jsonl` |
+| Gap census re-run | 8,472 bullets in 155 units (stage 0 7,882 in 154; R1 exit 7,972). Per language: adabasic 1,508, cabol 1,500, cardalog 1,854, karda 1,877, pascard 1,733. File `census-final.json`. The census rose in every class; the goal expected a drop. Reading of the controller: the script counts all bullets under unit notes, including the census and posture sections the R4 lanes appended and the new unit, so it measures the size of the recorded notes, not capability |
+| Fixture pins | 5 of 5 match the pins in `lane-merge.sh`; the cabol pin is the one changed by `612f1c1e0` |
+| Full forced test run | candidate merge `0c74910ab` (batches on `73214fc97`): 438 suites, 8,416 tests, 14 failing signatures, all in the base record |
+
+- Final full forced run on the gated head `39e8afc07` (2026-10-13, `dune build -j 1`, then `dune test -j 1 --force`): the build passes on the first try; 438 suites, 433 OK, 8,416 tests; 13 failing signatures, all in `base-test-failures.txt` (14 entries); no new signature. `reg-c07-lexer-columns:15` is in the record and passes.
+- Gated head: `39e8afc07` (integration branch `integration/corpus-idiomatic-translation-20260917`). The commit that adds this report and the two result files (`sweep-final.jsonl`, `census-final.json`) follows it and changes documents and result files only.

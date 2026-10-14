@@ -396,6 +396,83 @@ let list_length ~(lst : C.var) ~(k : C.var -> C.term) : C.term =
     C.TLet (walker, fix,
       C.TApp (C.TVar walker, [ C.TVar lst; C.TValue (C.VInt 0) ])))
 
+(** Explicit cast of a kind-checked cell (TxOutRef). [chooseData] must
+    say the cell is a constructor before [unConstrData]. One null-proven
+    walk then checks the constructor tag's field count and each field's
+    Data kind: a short list and a long list both end at [TError], and a
+    wrong field kind does too. [None] counts the field and does not
+    check its kind. Success continues with the original cell. *)
+let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
+    ~(cshapes : shape_kind option list) (k : C.var -> C.term) : C.term =
+  let not_constr =
+    Printf.sprintf
+      "karda cast: the cell is not a %s (expected a constructor)" cspelling
+  in
+  let tag_message =
+    Printf.sprintf
+      "karda cast: the cell is not a %s (expected Constr tag %d)"
+      cspelling ctag
+  in
+  let arity = List.length cshapes in
+  let arity_message =
+    Printf.sprintf
+      "karda cast: the cell is not a %s (expected exactly %d fields)"
+      cspelling arity
+  in
+  let kind_tag = function Shape_bytes -> 4 | Shape_int -> 3 in
+  let kind_word = function Shape_bytes -> "bytes" | Shape_int -> "an integer" in
+  let expect_tag ~(cell : C.var) ~(want : int) ~(reject : string)
+      (body : C.term) : C.term =
+    prim_k C.PChooseData
+      [ C.TVar cell;
+        C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
+        C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
+      ~k:(fun got ->
+        prim_k C.PEq [ C.TVar got; C.TValue (C.VInt want) ]
+          ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError reject)))
+  in
+  let rec walk current shapes index =
+    let is_null = H.fresh_var "lk_shape_null" in
+    match shapes with
+    | [] ->
+        H.bind_primop C.PNullList [ C.TVar current ] is_null
+          (C.TIf (C.TVar is_null, k d, C.TError arity_message))
+    | kind :: rest ->
+        let continue =
+          let tail = H.fresh_var "lk_shape_tail" in
+          let after =
+            H.bind_primop C.PTailList [ C.TVar current ] tail
+              (walk tail rest (index + 1))
+          in
+          match kind with
+          | None -> after
+          | Some sk ->
+              let head = H.fresh_var "lk_shape_head" in
+              H.bind_primop C.PHeadList [ C.TVar current ] head
+                (expect_tag ~cell:head ~want:(kind_tag sk)
+                   ~reject:
+                     (Printf.sprintf
+                        "karda cast: the cell is not a %s (field %d expected %s)"
+                        cspelling index (kind_word sk))
+                   after)
+        in
+        H.bind_primop C.PNullList [ C.TVar current ] is_null
+          (C.TIf (C.TVar is_null, C.TError arity_message, continue))
+  in
+  expect_tag ~cell:d ~want:0 ~reject:not_constr
+    (let pair = H.fresh_var "lk_cast_pair" in
+     let tag = H.fresh_var "lk_cast_tag" in
+     let flds = H.fresh_var "lk_cast_flds" in
+     H.bind_primop C.PUnConstrData [ C.TVar d ] pair
+       (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+          (prim_k C.PEq [ C.TVar tag; C.TValue (C.VInt ctag) ]
+             ~k:(fun ok ->
+               C.TIf
+                 ( C.TVar ok,
+                   H.bind_primop C.PSndPair [ C.TVar pair ] flds
+                     (walk flds cshapes 0),
+                   C.TError tag_message )))))
+
 (** Expression lowering (CPS): each node takes its value to [k]. The
     validity endpoints walk TxInfo.valid_range → Interval → Bound →
     Extended Finite with the closure adjustment (KRD-06/KRD-09/T-K);
@@ -560,7 +637,11 @@ let rec emit_expr ~(path : string) ~(env : lenv)
         ~k:(fun lst ->
           let head = H.fresh_var "lk_first" in
           H.bind_primop C.PHeadList [ C.TVar lst ] head (k head))
-  | LCast { ctag; carity; cspelling; csubject; cctx = _ } ->
+  | LCast { ctag; carity; cspelling; csubject; cctx = _; cshapes }
+      when List.for_all Option.is_none cshapes ->
+      (* Historical cast: tag and exact arity only. Field kinds are not
+         part of this path, so programs that do not cast a shaped nominal
+         keep the previous term. *)
       emit_as_data ~path ~env ~txinfo ~own_policy csubject
         ~k:(fun d ->
           let pair = H.fresh_var "lk_cast_pair" in
@@ -586,6 +667,11 @@ let rec emit_expr ~(path : string) ~(env : lenv)
                         (H.validate_exact_list ~from_var:flds ~expected:carity
                            ~reject:arity_message (k d)),
                       C.TError tag_message)))))
+  | LCast { ctag; carity; cspelling; csubject; cctx = _; cshapes } ->
+      if List.length cshapes <> carity then
+        invalid_arg "locked_surface: cast shape list does not match the arity";
+      emit_as_data ~path ~env ~txinfo ~own_policy csubject
+        ~k:(fun d -> emit_shaped_cast ~d ~ctag ~cspelling ~cshapes k)
   | LNominalField (subject, idx) ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d ->

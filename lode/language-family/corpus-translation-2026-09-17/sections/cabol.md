@@ -1921,3 +1921,48 @@ its face. DO: `COMPUTE WS-TAG = FUNCTION SLICE-BYTES(1, 4, WS-NAME)` /
 builtin the catalogue carries (record the real gap instead — CBL-26);
 expect a variable-length byte PIC or a substring-search (contains)
 intrinsic (neither exists — record per CBL-26).
+
+---
+
+cost research, strictness equalization (ruling 1 of 2026-10-13), lane family/eq-cabol (2026-10-14), author Claude Sonnet 5.5, reviewed ACCEPT by gpt-6.1-sol (`lode/critical-review/cost-autoresearch/eq-cabol/REVIEW.md`), merged; CBL-48 as proposed. Application-time correction: the proposal said "a declared TAG group of the script info"; the entry states the decoder's scope as the reviewer measured it (named immediate children only; the exclusions are listed). The DO and DON'T were run on the locked vesting fixture with the merged compiler and the guard (`scripts/cost/guard.py matrix --case locked-fc01-cabol`).
+
+**CBL-48 — A named `TAG n` child of the script-info group is an exact
+record.** A named immediate child of the tagged script-info group that
+carries `TAG n` and declares children (the spent reference; the Just
+payload of an `OPTIONAL` datum; the Credential, certificate, Voter or
+proposal group of the other purposes) is decoded as a constructor with
+tag `n` and exactly as many fields as the group declares child items.
+`FILLER` items inside the group count; 88-level condition names and
+`REDEFINES` overlays do not. A constructor with more or fewer fields ends
+in the script's own error term before the procedure runs, whether or not
+the procedure reads the fields (`src/cps/transform_si_walker.ml`:
+`declared_arity`, `exact_fields`; `src/cps/transform_v3_helpers.ml`:
+`validate_exact_list_explicit`, which tests for the end of the list before
+every step, so a short constructor is a reject and not a builtin fault).
+Not checked by this entry: the Data kind and the byte length of the
+fields (a reference whose id is not bytes, or whose index is not an
+integer, is still accepted when the procedure does not use the field; an
+integer where the constructor belongs ends in a builtin fault, not in the
+error term). Outside the rule, with the old behaviour: a child named
+`FILLER` (even with `TAG` and children), groups nested inside a checked
+group, a `TAG` group with no children (tag check only), untagged legacy
+script-info records, `SCRIPT-PURPOSE ANY`, the redeemer, the records
+inside `TX-INFO`, and Data that the procedure destructures later.
+DO: declare every field the ledger sends, and write `FILLER USAGE DATA.`
+for a field the procedure does not read:
+```cobol
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+```
+(the locked vesting fixture, `test/family/locked_fc01/family_vesting_claim.cabol`)
+— a reference `Constr 0 [id, index]` passes; `Constr 0 [id]` and
+`Constr 0 [id, index, extra]` reject by the error term; the same holds
+for the datum behind `OPTIONAL` (the locked vesting fixture declares two
+datum fields: one or three fields reject). DON'T: leave out a field the
+ledger sends and expect the context to pass (the count is the declared
+count); write a test context whose field count differs from the
+declaration (two such contexts passed before this rule only because the
+count was not checked); cite this entry for a field-kind or length
+check (there is none; record that gap per CBL-26).

@@ -1231,7 +1231,16 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
   in
   let raw_program =
     Cabol_backend.Cps_builder.program ~name:"adabasic-scriptcontext-narrowing"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+      ~params:[ "ctx" ]
+      ~body:
+        (* Spending boundary: the spent output reference is checked
+           explicitly before any body or REF.ID / REF.INDEX projection,
+           also when the program never reads it (Basic_spent_ref). *)
+        (let body = Fragment.term fragment in
+         if rs.rs_purpose = Cabol_kernel.Script_context.Spending then
+           Basic_spent_ref.guard ~context_var:"ctx" body
+         else body)
+      ()
   in
   let program, source_map_locs =
     match output_file with

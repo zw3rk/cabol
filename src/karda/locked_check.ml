@@ -33,7 +33,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       | None -> (
           (* M2: a lambda name in value position is a static lambda value
              (it can be passed and applied, never computed with). *)
-          match resolve_static ~lambdas ~statetbl name with
+          match resolve_in_scope ~stack ~lambdas ~statetbl name with
           | SNone ->
               if Locked_prim.is_expression_prim name then
                 refuse code_name span
@@ -74,7 +74,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           | Some (_, NFTx _) -> (LName "$ctx_tx", TTx)
           | Some (i, NFRaw) -> (LNominalField (se, i), TBytes)
           | Some (i, NFOpaque) -> (LNominalField (se, i), TScriptInfo)
-          | Some (_, (NFChecked _ | NFNominal _)) ->
+          | Some (_, (NFChecked _ | NFNominal _ | NFShape _)) ->
               refuse code_ctx_path span
                 (Printf.sprintf
                    "context key `%s` is not readable here: only the TxInfo, \
@@ -114,7 +114,9 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               | NFTx _ -> (LNominalField (se, index), TTx)
               | NFRaw -> (LNominalField (se, index), TUnknown)
               | NFNominal m -> (LNominalField (se, index), TNominal m)
-              | NFOpaque -> (LNominalField (se, index), TScriptInfo)))
+              | NFOpaque -> (LNominalField (se, index), TScriptInfo)
+              | NFShape Shape_bytes -> (LNominalField (se, index), TBytes)
+              | NFShape Shape_int -> (LNominalField (se, index), TInt)))
       | TScriptInfo ->
           refuse code_unnarrowed span
             "the script info is unnarrowed under anyValidator (R2): narrow \
@@ -172,7 +174,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                   ^ String.concat ";" (List.map (fun k -> "`" ^ k) (first :: rest))
                   ^ "]")
                 rest
-          | Some (_, (NFChecked _ | NFNominal _)) ->
+          | Some (_, (NFChecked _ | NFNominal _ | NFShape _)) ->
               refuse code_ctx_path span
                 (Printf.sprintf
                    "context key `%s` is not readable here: only the TxInfo, \
@@ -541,7 +543,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               projections and types apply" name)
       else
         let callee =
-          match resolve_static ~lambdas ~statetbl name with
+          match resolve_in_scope ~stack ~lambdas ~statetbl name with
           | SLambda lam -> `Inline (lam, [])
           | SProj (lam, fixed) -> `Inline (lam, fixed)
           | SType (_, spelling) ->
@@ -549,8 +551,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (Printf.sprintf "`%s` is the type %s, not a function" name
                    spelling)
           | SNone ->
-              (* M4: no lambda of that name — a primitive table entry
-                 applies (program lambdas shadow prims, KRD-06). *)
+              (* No lambda of that name is in this scope, so a primitive
+                 applies. Program code still shadows a primitive with its
+                 own lambda (KRD-06): that lambda is visible here only
+                 outside a library body. A library body has already
+                 dropped program lambdas in [resolve_in_scope]. *)
               if Locked_prim.is_expression_prim name then `Prim
               else
                 refuse code_call_misuse span
@@ -585,7 +590,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               projections project" name)
       else
         let (lam, prev) =
-          match resolve_static ~lambdas ~statetbl name with
+          match resolve_in_scope ~stack ~lambdas ~statetbl name with
           | SLambda lam -> (lam, [])
           | SProj (lam, prev) -> (lam, prev)
           | SType (_, spelling) ->
@@ -796,12 +801,17 @@ and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  "`cast` checks a Constr data cell against the declared type \
                   %s; this cell is %s" nominal.nspelling (ty_name other)))
   in
+  let shape_of = function
+    | NFShape kind -> Some kind
+    | NFChecked _ | NFTx _ | NFRaw | NFNominal _ | NFOpaque -> None
+  in
   ( LCast
       { ctag = nominal.ntag;
         carity = List.length nominal.nfields;
         cspelling = nominal.nspelling;
         csubject = lx;
-        cctx = ctx_shape_of nominal },
+        cctx = ctx_shape_of nominal;
+        cshapes = List.map (fun (_, field) -> shape_of field) nominal.nfields },
     TNominal nominal )
 
 (** M2: check one static argument (shared by calls and projections). *)
@@ -819,7 +829,7 @@ and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
   | TStatic -> (
       match lx with
       | LName m -> (
-          match resolve_static ~lambdas ~statetbl m with
+          match resolve_in_scope ~stack ~lambdas ~statetbl m with
           | SNone ->
               invalid_arg "locked_surface: a static argument without a value"
           | s -> AStatic s)
@@ -954,7 +964,7 @@ and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let fst =
         if fty = TStatic then
           match flx with
-          | LName m -> resolve_static ~lambdas ~statetbl m
+          | LName m -> resolve_in_scope ~stack ~lambdas ~statetbl m
           | _ -> SNone
         else SNone
       in
@@ -1006,7 +1016,7 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
             | TStatic -> (
                 let st =
                   match ve with
-                  | LName m -> resolve_static ~lambdas ~statetbl m
+                  | LName m -> resolve_in_scope ~stack ~lambdas ~statetbl m
                   | _ -> SNone
                 in
                 statetbl := (name, st) :: List.remove_assoc name !statetbl;

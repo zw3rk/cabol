@@ -1501,3 +1501,46 @@ located in the sidecar file:
 `[BE-PARAM-TYPE] parameter 'Owner' is declared PaymentKeyHash (28 bytes), but the sidecar value is a byte string of 3 bytes`
 and
 `[BE-PARAM-TYPE] parameter 'Floor' is declared PosixTime, but the sidecar value is a byte string`.
+
+---
+
+cost research, strictness equalization (ruling 1 of 2026-10-13), lane family/eq-adabasic (2026-10-14), author Claude Sonnet 5.5, reviewed by gpt-6.1-sol in two rounds (`lode/critical-review/cost-autoresearch/eq-adabasic/REVIEW.md`: REVISE; `REVIEW-R2.md`: ACCEPT, no wording change required), merged; ABA-40 as proposed. The reviewer ran the DO and the DON'T on the narrowing program and on the record program.
+
+**ABA-40 — The spending boundary validates the spent output reference.**
+
+Every AdaBasic program that declares a spending context checks the spent
+output reference (field 0 of the spending ScriptInfo) before its body runs,
+including a body that never reads it. The reference must be Constr data
+with constructor tag 0 and exactly two fields: bytes, then an integer. There
+is no length check on the bytes and no range check on the integer (PasCard's
+rule). Anything else ends in the script's explicit error term, never in a
+builtin fault (`src/adabasic/basic_spent_ref.ml`).
+
+Surfaces that have the rule:
+- `CONTRACT` with `SPENDING CONTEXT <name>` (every route, the general
+  lowering included);
+- the narrowing surface, `PLUTUS V3` with `WITH CTX.SCRIPT AS SPENDING`,
+  before any `REF.ID` / `REF.INDEX` projection;
+- the record surface, `PLUTUS V3` with `PURPOSE SPENDING` and
+  `CONTEXT AS SCRIPTCONTEXT OF <Datum>`.
+
+Surfaces that do not have it, because they decode no spending context:
+`VALIDATOR ... SPENDING` with no CONTEXT clause (for example a lone
+`ACCEPT`), `ANY CONTEXT`, and every non-spending purpose. The retired
+legacy `PROGRAM` surface no longer compiles. This entry does not make the
+decode of a malformed outer ScriptContext or ScriptInfo explicit: those
+still end in a builtin fault.
+
+DO: give the script a reference `Constr 0 [B <id>; I <index>]`. Empty bytes,
+index 0 and a negative index are all well-formed. For
+`PLUTUS V3 / CONTEXT CTX AS SCRIPTCONTEXT / WITH CTX.SCRIPT AS SPENDING /
+REQUIRE CTX.TX.VALIDITY.FROM >= 1000 / ACCEPT / END WITH` with a context
+whose validity starts at 1000 and whose reference is `Constr 0 [B ..; I 0]`,
+`pluc` prints `(program 1.1.0 (con unit ()))`.
+
+DON'T: pass a reference with tag 1, a third field, a missing field, a
+non-bytes id, a non-integer index, or an integer, list or map in its place,
+and expect the script to look past it because it never reads the reference.
+The same script with `Constr 1 [B ..; I 0]` stops with `Evaluation error:
+Encountered error term` (the explicit reject). The `PURPOSE SPENDING` record
+program gives the same two results.

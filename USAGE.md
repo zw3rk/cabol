@@ -724,3 +724,15 @@ python3 scripts/contract_review/contract_review.py reopen CR-0001
 ```
 
 The server binds to `127.0.0.1` only and serves only tracked contract files.
+
+## Cost measurement and guard
+
+Measure the core tier and score each accepting run. The fee's size is the double-CBOR witness: the flat encoding wrapped twice as a CBOR byte string, the bytes of the script in a transaction witness (CIP-57). `fee_ref_script_lovelace` uses `minFeeRefScriptCostPerByte` in place of `txFeePerByte`. Prices are the pinned protocol parameters. The sum does not add `txFeeFixed`.
+
+```sh
+python3 scripts/cost/measure.py --bindir DIR --out costs.json
+python3 scripts/cost/guard.py matrix --bindir DIR --out matrix.json
+python3 scripts/cost/guard.py compare baseline.json changed.json
+```
+
+`--bindir` defaults to the compilers on `PATH`. Without `--bindir`, the recorded digest is the executable `PATH` selects, and that path is the one invoked. A same-named file in the working directory is not used unless `PATH` selects it. A name that does not resolve fails the run. `measure.py` prints one table per language: CPU, memory, witness bytes, the fee, and the reference-script fee. Accept is only the unit result `(con unit ())` with one complete cost line; a cost or the word unit inside the returned value does not count. A run that does not produce that result (parse failure, timeout, crash, missing tool, compile failure, missing or extra cost line) is an experiment error and the command exits nonzero. A reused `--work` directory is cleared before each compile, including the CardaLog profile sidecars. A compiler that exits 0 without writing those files is an experiment error; the previous script is not measured. The three AdaBasic factory programs are excluded coverage: after one argument they return a function. `compare` exits 1 when a verdict flips or a rejection kind changes. An error term is kind `check`; a runtime builtin fault is kind `evaluator`. Replacing a check with a builtin fault fails the gate. `compare` also refuses two matrices that do not cover the same cases, source bytes, context names, context bytes, mutation depth, evaluator, and protocol parameters. Compiler and UPLC digests may differ. Case ids that differ need an explicit `--pair LEFT=RIGHT`; one case on each side is not paired on its own. A context that is present on only one side is a coverage error. An unknown `--case` is rejected. `python3 -m unittest discover -s scripts/test/cost` runs the harness tests.

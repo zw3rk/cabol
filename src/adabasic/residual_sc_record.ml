@@ -988,7 +988,16 @@ let compile_record_program_with ?requested_optimization ?(residual_mode = Arts.R
   in
   let program =
     Cabol_backend.Cps_builder.program ~name:"adabasic-scriptcontext-record"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+      ~params:[ "ctx" ]
+      ~body:
+        (* Spending boundary: the spent output reference is checked
+           explicitly before the body, also when it is unused
+           (Basic_spent_ref). *)
+        (let body = Fragment.term fragment in
+         if rp.record_purpose = Cabol_kernel.Script_context.Spending then
+           Basic_spent_ref.guard ~context_var:"ctx" body
+         else body)
+      ()
   in
   let config =
     let c = Cabol_backend.Backend_config.default () in

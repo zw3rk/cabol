@@ -397,7 +397,7 @@ let lower plan =
            ~site:(fragment_site "fc01-signer" plan.sites.signer)
            ~reject:"AdaBasic FC01 signer REQUIRE failed" ~success:valid ())) in
   Ok (Builder.program ~name:"Fc01Vesting-fc01" ~params:["ctx"]
-        ~body:(Fragment.term fragment) (), fragment)
+        ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
 
 let backend_input plan program locs =
   { Input.program; source_files = [{ path = plan.filename; content = Some plan.source }];

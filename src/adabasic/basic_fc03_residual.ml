@@ -334,7 +334,7 @@ let lower plan =
        ~reject:"AdaBasic FC03 threshold REQUIRE failed"
        ~overflow_reject:"AdaBasic FC03 signatory bound exceeded" ~success) in
   Ok (Builder.program ~name:"MultisigThreshold-fc03" ~params:["ctx"]
-        ~body:(Fragment.term fragment) (), fragment)
+        ~body:(Basic_spent_ref.guard ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
 
 let backend_input plan program locs =
   { Input.program; source_files = [{ path = plan.filename; content = Some plan.source }];

@@ -356,14 +356,14 @@ let test_library_fingerprint_pinned _ =
     | Error error ->
         assert_failure ("expected check acceptance: " ^ LS.format_error error)
   in
-  assert_equal ~msg:"library fingerprint" "f4eab64a088dcd024d7be489f77eddaf"
+  assert_equal ~msg:"library fingerprint" "5a202f55a0cf32e8623aefc6ad17d6fc"
     summary.LS.library_fingerprint;
   let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
   assert_bool "manifest carries the library fingerprint"
     (try
        ignore
          (Str.search_forward
-            (Str.regexp_string "\"library_fingerprint\":\"f4eab64a088dcd024d7be489f77eddaf\"")
+            (Str.regexp_string "\"library_fingerprint\":\"5a202f55a0cf32e8623aefc6ad17d6fc\"")
             manifest 0);
        true
      with Not_found -> false)

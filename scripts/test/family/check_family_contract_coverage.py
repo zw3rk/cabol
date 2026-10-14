@@ -1156,8 +1156,17 @@ def tracked_files():
     return [item.decode() for item in raw.split(b"\0") if item]
 
 
+# Trees below examples/ that the family census does not own.  The idiomatic
+# corpus (examples/corpus-idiomatic, 620 translated sources added 2026-09-22
+# after the last census pin) is a separate artifact set with its own parse-state
+# ledgers and gates (corpus-idiomatic/cardano-2026-08-29/coverage.jsonl); it carries
+# no family policy, route profile or level, so it has no census row.
+CENSUS_EXCLUDED_TREES = ("examples/corpus-idiomatic/",)
+
+
 def source_paths(tracked):
-    paths = [p for p in tracked if p.startswith("examples/") and Path(p).suffix in LANG_EXT]
+    paths = [p for p in tracked if p.startswith("examples/") and Path(p).suffix in LANG_EXT
+             and not p.startswith(CENSUS_EXCLUDED_TREES)]
     paths += [p for p in tracked if p.startswith("examples/family/contracts/") and p.endswith("/CABOL.md")]
     return sorted(paths)
 
