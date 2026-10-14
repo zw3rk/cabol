@@ -77,7 +77,10 @@
    `from` is the documented KRD-06/KRD-09 checked view: closed t→t, open
    t→t+1 ms, infinite/malformed bounds rejected on access. `to` is its
    mirror image: closed t→t ("valid through t"), open t→t−1 ("valid
-   before t"). The endpoints type as Posix_time and fence against an
+   before t"). The closure of a finite bound is Constr 0 [] (open) or
+   Constr 1 [] (closed). Another tag, a field, or a non-constructor is
+   the script error, never an open reading and never a builtin fault.
+   The endpoints type as Posix_time and fence against an
    integer bound (a literal, a name bound to one, or constant arithmetic
    over those) in either operand order — `view >= bound` / `view > bound`
    and the upper-fence spellings `bound >= view` / `bound > view` (vodka
@@ -1268,28 +1271,46 @@ let validity_endpoint ~(upper : bool)
   let closed = H.fresh_var "vv_closed" in
   let adjusted = H.fresh_var "vv_adjusted" in
   let endpoint = H.fresh_var "vv_endpoint" in
+  let closure_fields = H.fresh_var "vv_cl_fields" in
+  let closure_empty = H.fresh_var "vv_cl_empty" in
+  let is_open = H.fresh_var "vv_open" in
   let k_eff = H.fresh_cont "vv_k_eff" in
-  (* Closure decoded: continue with the effective endpoint on k_eff.
-     access_field_at binds the closure Data itself into closure_d
-     (bound_fields = [Extended; Closure]); closure_pair then holds the
-     raw UnConstrData pair (tag, fields). *)
+  (* Closure of a finite bound. Constr 1 [] keeps [raw]; Constr 0 []
+     adds one on a lower bound and subtracts one on an upper bound.
+     The kind is tested before unConstrData, and the field list must
+     be empty. Anything else is the script error. *)
+  let open_adjust =
+    H.bind_primop
+      (if upper then C.PSub else C.PAdd)
+      [ C.TVar raw; C.TValue (C.VInt 1) ]
+      adjusted
+      (C.TContApp (k_eff, [ C.TVar adjusted ]))
+  in
   let closure_then_effective =
     H.access_field_at bound_fields P.Interval.Bound.closure_idx closure_d
-      (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
-         (H.bind_primop C.PFstPair [ C.TVar closure_pair ] closure_tag
-               (* Closure = Bool: False is Constr 0, True (closed) is
-                  Constr 1 — PlutusTx.IsData.Instances. *)
-               (H.bind_primop
-                  C.PEq
-                  [ C.TVar closure_tag; C.TValue (C.VInt 1) ]
-                  closed
-                  (C.TIf (C.TVar closed,
-                     C.TContApp (k_eff, [ C.TVar raw ]),
-                     H.bind_primop
-                       (if upper then C.PSub else C.PAdd)
-                       [ C.TVar raw; C.TValue (C.VInt 1) ]
-                       adjusted
-                       (C.TContApp (k_eff, [ C.TVar adjusted ])))))))
+      (H.require_kind ~kind:H.KConstr ~reject:malformed_msg closure_d
+         (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
+            (H.bind_primop C.PSndPair [ C.TVar closure_pair ] closure_fields
+               (H.bind_primop C.PNullList [ C.TVar closure_fields ]
+                  closure_empty
+                  (C.TIf
+                     ( C.TVar closure_empty,
+                       H.bind_primop C.PFstPair [ C.TVar closure_pair ]
+                         closure_tag
+                         (H.bind_primop
+                            C.PEq
+                            [ C.TVar closure_tag; C.TValue (C.VInt 1) ]
+                            closed
+                            (C.TIf
+                               ( C.TVar closed,
+                                 C.TContApp (k_eff, [ C.TVar raw ]),
+                                 H.bind_primop
+                                   C.PEq
+                                   [ C.TVar closure_tag; C.TValue (C.VInt 0) ]
+                                   is_open
+                                   (C.TIf
+                                      (C.TVar is_open, open_adjust, C.TError malformed_msg))))),
+                       C.TError malformed_msg ))))))
   in
   (* Extended dispatch: Finite continues through the closure decode;
      PosInf always hits the [infinite] arm, and for the upper view NegInf
