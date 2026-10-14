@@ -115,7 +115,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               | NFRaw -> (LNominalField (se, index), TUnknown)
               | NFNominal m -> (LNominalField (se, index), TNominal m)
               | NFOpaque -> (LNominalField (se, index), TScriptInfo)
-              | NFShape Shape_bytes -> (LNominalField (se, index), TBytes)
+              | NFShape (Shape_bytes | Shape_bytes28) ->
+                  (LNominalField (se, index), TBytes)
               | NFShape Shape_int -> (LNominalField (se, index), TInt)))
       | TScriptInfo ->
           refuse code_unnarrowed span
@@ -321,16 +322,21 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       (LMintCount, TInt)
   | EIn (left, right, span) ->
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
-      (match rty with
-       | TBytesList | TUnknown -> ()
-       | _ ->
-           refuse code_membership span
-             "membership's right side is the signatory list (tx`signatories, \
-              KRD-10)");
+      (* The element contract travels with the list's type, including
+         through a binding or an alias. A raw Data list is [BEPlain]. *)
+      let elem =
+        match rty with
+        | TBytesList elem -> elem
+        | TUnknown -> BEPlain
+        | _ ->
+            refuse code_membership span
+              "membership's right side is the signatory list (tx`signatories, \
+               KRD-10) or another byte list"
+      in
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
       (match lty with
-       | TBytes | TUnknown -> (LIn (le, re), TBool)
-       | TBytesList -> (LInVec (le, re), TBoolVec)
+       | TBytes | TUnknown -> (LIn (le, re, elem), TBool)
+       | TBytesList _ -> (LInVec (le, re, elem), TBoolVec)
        | _ ->
            refuse code_membership span
              "membership tests a byte key (a signatory hash) against the \
@@ -351,7 +357,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
             match lty, rty with
             | TBool, TBool ->
                 ((if op = Eq then LEqBool (le, re) else LNeBool (le, re)), TBool)
-            | TBytesList, _ | _, TBytesList ->
+            | TBytesList _, _ | _, TBytesList _ ->
                 refuse code_cmp_types span
                   "a byte list compares only through membership (KRD-10); \
                    use `in` instead"
@@ -733,7 +739,7 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (ty_name other)))
    | "count" -> (
        match ty with
-       | TBytesList | TDataList | TUnknown -> (LCount lx, TInt)
+       | TBytesList _ | TDataList | TUnknown -> (LCount lx, TInt)
        | other ->
            refuse code_call_misuse span
              (Printf.sprintf
@@ -742,7 +748,7 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (ty_name other)))
    | "first" -> (
        match ty with
-       | TBytesList -> (LFirst lx, TBytes)
+       | TBytesList _ -> (LFirst lx, TBytes)
        | TDataList | TUnknown -> (LFirst lx, TUnknown)
        | other ->
            refuse code_call_misuse span
@@ -803,6 +809,8 @@ and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
   in
   let shape_of = function
     | NFShape kind -> Some kind
+    (* POSIXTime projects as TPosix. The cast still checks the integer. *)
+    | NFChecked TPosix -> Some Shape_int
     | NFChecked _ | NFTx _ | NFRaw | NFNominal _ | NFOpaque -> None
   in
   ( LCast

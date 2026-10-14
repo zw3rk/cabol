@@ -22,6 +22,7 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
     | KAnyPurpose -> "karda-locked-any"
   in
   let unused = H.fresh_var "lk_unused" in
+  reset_openings ();
   let cps_program =
     Cps_builder.program ~name:program_name ~params:[ "ctx" ]
       ~body:

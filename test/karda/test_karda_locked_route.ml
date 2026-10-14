@@ -316,11 +316,12 @@ let test_fixture_checks _ =
          src)
   in
   (* The residual evaluates: a teaching accept context makes the whole
-     combinator pipeline produce Unit. *)
+     combinator pipeline produce Unit. The extra signer is the 28-byte
+     pkh_b. A short ASCII signer is not a declared key hash. *)
   assert_accept ~label:(label ^ "-eval-accept") arts
     (spending_ctx
        ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
-       ~tag_override:None ~signatories:[ b "ben"; fb pkh_a ]
+       ~tag_override:None ~signatories:[ fb pkh_b; fb pkh_a ]
        ~lower_closed:true (Finite 2000) ())
 
 (* ------------------------------------------------------------------ *)
@@ -608,18 +609,23 @@ let test_eval_isolation _ =
   assert_accept ~label:(label ^ "-mem") arts_mem
     (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
        ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
-  (* literal-string needle isolates the walk from the datum-field read *)
+  (* literal-string needle isolates the walk from the datum-field read.
+     The needle is 28 bytes: a signatory shorter than a key hash is
+     rejected by the boundary before membership. *)
+  let needle = String.make 28 'a' in
   let arts_lit =
     artifacts_of ~label:(label ^ "-lit")
       (compile_auto ~path:(label ^ "-lit.karda")
          (locked_source
             ~body:
-              "  require[\"unauthorized\";\"aa\" in tx`signatories];\n  1b\n"
+              (Printf.sprintf
+                 "  require[\"unauthorized\";\"%s\" in tx`signatories];\n  1b\n"
+                 needle)
             ()))
   in
   assert_accept ~label:(label ^ "-lit") arts_lit
     (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
-       ~signatories:[ b "aa" ] ~lower_closed:true (Finite 2000) ())
+       ~signatories:[ b needle ] ~lower_closed:true (Finite 2000) ())
 
 let test_eval_signer_matrix _ =
   let label = "eval-signer" in

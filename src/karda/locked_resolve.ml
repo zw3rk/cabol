@@ -36,7 +36,7 @@ let rec nominal_of_typedef ~(lib : Locked_lib.library) ~(stack : string list)
   let field (fname, ftype) =
     let meaning =
       match ftype with
-      | Locked_lib.FScalar ft -> NFChecked (ty_of_ftype ft)
+      | Locked_lib.FScalar ft -> field_of_ftype ft
       | Locked_lib.FData -> NFRaw
       | Locked_lib.FOpaque _ -> NFOpaque
       | Locked_lib.FShape kind -> NFShape kind
@@ -173,7 +173,7 @@ let tx_view ~(lib : Locked_lib.library) ~(code : string) ~(span : S.span)
                         (KRD-06)" spelling listing)
   | Some v -> (
       match Locked_prim.view_prim_of_name v.Locked_lib.vprim with
-      | Some Locked_prim.V_signatories -> (LTxSignatories, TBytesList)
+      | Some Locked_prim.V_signatories -> (LTxSignatories, TBytesList BEHash28)
       | Some Locked_prim.V_validity_from -> (LValidityFrom, TPosix)
       | Some Locked_prim.V_validity_to -> (LValidityTo, TPosix)
       | Some Locked_prim.V_mint_asset ->

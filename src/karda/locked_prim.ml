@@ -34,6 +34,12 @@ let txinfo_field_count = 16
 let data_true_tag = 1
 let credential_script_tag = 1
 
+(** Declared [PlutusV3.PubKeyHash]: a payment key hash is 28 bytes.
+    PasCard's [expect_bytes28] is the same width. It is not a check of
+    every byte string (a transaction id and a [TxOutRef] id are any
+    length). *)
+let pub_key_hash_bytes = 28
+
 (** View prims: TxInfo views lower through these, keyed by the
     library-declared dotted name (the view declaration's [vprim], after
     alias resolution). The checker reaches a view's lowering only through

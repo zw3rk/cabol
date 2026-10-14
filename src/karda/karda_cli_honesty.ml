@@ -246,23 +246,31 @@ let classifies_as_flagship (flag : string) (src : string) : bool =
    against the same context carrying its declared datum shape. The other
    five named purposes stay [Unsupported]. *)
 
+(* A declared PubKeyHash is 28 bytes. The teaching signatory list carries
+   the same hash, so a beneficiary-membership leg accepts. Plain bytes
+   stay the short teaching value "ben"; they are not key hashes. *)
+let teaching_pub_key_hash = String.make 28 'a'
+
 (** Teaching datum for locked spending eval: the declared Constr tag with
-    one teaching value per declared field (byte fields read [B "ben"] so
-    the beneficiary-membership leg accepts under the teaching
-    signatories; integer fields read 0; byte-list fields read [[B
-    "ben"]]; anything else reads 0 and fails closed at use). Falls back
-    to the vesting shape when the declaration is unreadable. *)
+    one teaching value per declared field (a PubKeyHash reads the 28-byte
+    teaching key; other byte fields read [B "ben"]; integer fields read 0;
+    a PubKeyHash list reads that teaching key; anything else reads 0 and
+    fails closed at use). Falls back to the vesting shape when the
+    declaration is unreadable. *)
 let locked_teaching_datum (declared : (string * string) option) : data =
-  let vesting = constr 0 [ B (Bytes.of_string "ben"); I Z.zero ] in
+  let key = B (Bytes.of_string teaching_pub_key_hash) in
+  let vesting = constr 0 [ key; I Z.zero ] in
   let field_value (ftype : Family_datums.plutus_type) : data =
     match ftype with
+    | Family_datums.T_pub_key_hash -> key
     | Family_datums.T_bytes | Family_datums.T_string
-    | Family_datums.T_pub_key_hash | Family_datums.T_script_hash ->
+    | Family_datums.T_script_hash ->
         B (Bytes.of_string "ben")
     | Family_datums.T_int | Family_datums.T_posix_time -> I Z.zero
+    | Family_datums.T_list Family_datums.T_pub_key_hash -> DataList [ key ]
     | Family_datums.T_list
-        (Family_datums.T_bytes | Family_datums.T_pub_key_hash
-       | Family_datums.T_script_hash | Family_datums.T_string) ->
+        (Family_datums.T_bytes | Family_datums.T_script_hash
+       | Family_datums.T_string) ->
         DataList [ B (Bytes.of_string "ben") ]
     | Family_datums.T_list _ -> DataList []
     | Family_datums.T_bool | Family_datums.T_data | Family_datums.T_value
@@ -291,8 +299,8 @@ let locked_teaching_datum (declared : (string * string) option) : data =
                    ctor.Family_datums.cfields)))
 
 (** The locked teaching ScriptContext: a spending shape carrying the
-    declared datum, signatories [ben; cust], validity lower bound 2000
-    (closed), redeemer [I 0]. *)
+    declared datum, two 28-byte signatories (the teaching key, then
+    another), validity lower bound 2000 (closed), redeemer [I 0]. *)
 let teaching_locked_context (declared : (string * string) option) : data =
   let datum = locked_teaching_datum declared in
   let script_info =
@@ -303,7 +311,8 @@ let teaching_locked_context (declared : (string * string) option) : data =
   let txinfo =
     teaching_txinfo
       ~outputs:[ teaching_txout ~address:"ben" ~lovelace:(Z.of_int 50) ]
-      ~signatories:[ "ben"; "cust" ] ~validity_lower:(Z.of_int 2000)
+      ~signatories:[ teaching_pub_key_hash; String.make 28 'b' ]
+      ~validity_lower:(Z.of_int 2000)
   in
   constr P.ScriptContext.constr_tag [ txinfo; I Z.zero; script_info ]
 
