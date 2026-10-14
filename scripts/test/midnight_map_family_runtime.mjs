@@ -38,15 +38,17 @@ function assertInputRefusal(checkedCall, loaded, entrypoint, args) {
   }
   fail('control-not-refused');
 }
-const normalize = (name) => String(name).toLowerCase().replaceAll('-', '_');
-function resolveAbiRow(rows, name, what) {
-  // Source names are arbitrary per language; the mapping links them to ABI
-  // rows. Compact-name spelling is only a fallback, never a recognizer.
-  const direct = rows.filter((row) => row.sourceName === name);
-  if (direct.length === 1) return { row: direct[0], linkedBy: 'sourceName' };
-  const fallback = rows.filter((row) => row.compactName === normalize(name));
-  if (fallback.length === 1) return { row: fallback[0], linkedBy: 'compactName' };
-  fail(`mapping-does-not-identify-${what}`);
+function resolveAbiRowStrict(rows, name, what) {
+  // Source names are arbitrary per language; the mapping must identify exactly
+  // one ABI row by sourceName. No compact-name fallback or count recognizer:
+  // ambiguous or missing names refuse here.
+  const matches = rows.filter((row) => row.sourceName === name);
+  if (matches.length !== 1) fail(`mapping-does-not-identify-${what}`);
+  return matches[0];
+}
+function queryShapeOf(derived, entry) {
+  const row = derived.circuits.find((item) => item?.compactName === entry.compactName);
+  return row?.queryShape;
 }
 
 let stage = 'load';
@@ -97,29 +99,51 @@ try {
   const { createSdkProviders } = await runtime('wallet.mjs');
   const { read } = await runtime('read.mjs');
   const { assertProofConstructor } = await runtime('prove.mjs');
-  const capability = validatedBundle.manifest?.mapCapability;
-  const expected = { id: 'c1-map-bytes32-uint64-v1', cell: 0, keyWidth: 32, valueWidth: 8,
-    circuits: [{ compactName: 'insert_and_read', queryShape: 'insert-present-read' },
-      { compactName: 'read_balance', queryShape: 'present-read' }] };
-  if (!isDeepStrictEqual(capability, expected)) fail('map-capability-mismatch');
+  // Production-derived capability: the loader derives mapCapability from the
+  // validated actual ABI/exec bytes via deriveMapCapability (graph/operand
+  // identity, never names). Enforce the exact header here and require the
+  // manifest claim to equal the derived value. Circuit names are never
+  // pinned; only the chosen rows' queryShapes are enforced below.
+  const derived = loaded.mapCapability;
+  if (!derived || derived.id !== 'c1-map-bytes32-uint64-v1' || derived.cell !== 0 ||
+      derived.keyWidth !== 32 || derived.valueWidth !== 8 ||
+      !Array.isArray(derived.circuits) || derived.circuits.length === 0)
+    fail('map-capability-mismatch');
+  for (const row of derived.circuits) {
+    if (typeof row?.compactName !== 'string' || !row.compactName ||
+        (row.queryShape !== 'present-read' && row.queryShape !== 'insert-present-read'))
+      fail('map-capability-mismatch');
+  }
+  if (!isDeepStrictEqual(validatedBundle.manifest?.mapCapability, derived))
+    fail('map-capability-mismatch');
   const abi = loaded.abi;
   const mapCells = abi.storage.filter((row) => row.storage === 'ledger' && row.boundaryKind === 'map');
   if (mapCells.length !== 1 || mapCells[0].compactType !== 'Map<Bytes<32>, Uint<64>>') fail('c1-map-cell-mismatch');
   const mapCell = mapCells[0];
-  const linkedCell = resolveAbiRow(abi.storage, mapping.cell, 'map-cell');
-  if (linkedCell.row.compactName !== mapCell.compactName) fail('mapping-cell-not-the-map-cell');
-  const insertLink = resolveAbiRow(abi.entries, mapping.entries.insert, 'insert-entry');
-  const readLink = resolveAbiRow(abi.entries, mapping.entries.read, 'read-entry');
-  if (insertLink.row.compactName !== 'insert_and_read') fail('mapping-insert-not-enrolled-circuit');
-  if (readLink.row.compactName !== 'read_balance') fail('mapping-read-not-enrolled-circuit');
-  if (insertLink.row.compactName === readLink.row.compactName) fail('mapping-entries-not-distinct');
+  for (const row of abi.storage) {
+    if (row?.usage === 'DATA' || row?.returnUsage === 'DATA' ||
+        row?.fieldPayloadKind === 'raw-data' || row?.returnFieldPayloadKind === 'raw-data')
+      fail('c1-contract-uses-raw-data');
+  }
+  const linkedCell = resolveAbiRowStrict(abi.storage, mapping.cell, 'map-cell');
+  if (linkedCell !== mapCell) fail('mapping-cell-not-the-map-cell');
+  const insertEntry = resolveAbiRowStrict(abi.entries, mapping.entries.insert, 'insert-entry');
+  const readEntry = resolveAbiRowStrict(abi.entries, mapping.entries.read, 'read-entry');
+  if (insertEntry === readEntry) fail('mapping-entries-not-distinct');
+  // Chosen-row query shapes from the derived capability: the insert row must
+  // be an insert-then-present-read and the read row a present read. A mapping
+  // that swaps them, or selects any other shape, refuses here.
+  if (queryShapeOf(derived, insertEntry) !== 'insert-present-read')
+    fail('mapping-insert-wrong-query-shape');
+  if (queryShapeOf(derived, readEntry) !== 'present-read')
+    fail('mapping-read-wrong-query-shape');
   const witnesses = abi.declarationAbi?.witnessCallbacks ?? [];
   if (!Array.isArray(witnesses) || witnesses.length !== 0) fail('c1-contract-must-not-use-witnesses');
-  const [insertEntry, readEntry] = [insertLink.row, readLink.row];
   const absenceContext = mapAbsencePreparationContext({ loaded, entry: readEntry });
   if (!absenceContext) fail('missing-loader-derived-absence-context');
-  const circuitNames = loaded.circuits.filter((row) => row.class === 'provable').map((row) => row.compactName);
-  if (!expected.circuits.every((row) => circuitNames.includes(row.compactName))) fail('missing-enrolled-circuit');
+  const provable = new Set(loaded.circuits.filter((row) => row.class === 'provable').map((row) => row.compactName));
+  if (!provable.has(insertEntry.compactName) || !provable.has(readEntry.compactName))
+    fail('missing-selected-provable-circuit');
 
   const keyHex = mapping.keys.primary, absentHex = mapping.keys.absent;
   const keyValue = { kind: 'bytes', hex: keyHex };
@@ -204,6 +228,7 @@ try {
     walletContext: { walletProvider: {}, midnightProvider: {} }, deadlineEpochMs: Date.now() + 600000 });
 
   const accepted = [];
+  const acceptedDetail = [];
   const proveAndApply = async (invocation, expectedResult) => {
     stage = `prepare-${invocation.entry.compactName}`;
     const prepared = await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
@@ -224,7 +249,13 @@ try {
       fail('proof-attachment-or-binding-failed');
     stage = `verify-${invocation.entry.compactName}`;
     verifyAndApply(tx);
-    accepted.push(invocation.entry.compactName);
+    // Per-frontend actual source pins: report source names, never a shared
+    // fixed circuit identity. Compact names and query shapes travel alongside
+    // for capability linkage only.
+    accepted.push(invocation.entry.sourceName);
+    acceptedDetail.push({ sourceName: invocation.entry.sourceName,
+      compactName: invocation.entry.compactName,
+      queryShape: queryShapeOf(derived, invocation.entry) });
     state = chain.index(address);
     if (!state) fail('accepted-state-missing');
   };
@@ -253,13 +284,22 @@ try {
     if (publicReadbackEntries[mapping.keys.max64] !== mapping.values.max) fail('public-readback-mismatch');
     if (rows.length !== 2) fail('public-readback-mismatch');
   } else if (rows.length !== 1) fail('public-readback-mismatch');
+  const selectedEntries = {
+    cell: { sourceName: linkedCell.sourceName, compactName: linkedCell.compactName },
+    insert: { sourceName: insertEntry.sourceName, compactName: insertEntry.compactName,
+      queryShape: queryShapeOf(derived, insertEntry) },
+    read: { sourceName: readEntry.sourceName, compactName: readEntry.compactName,
+      queryShape: queryShapeOf(derived, readEntry) },
+  };
   const report = { format: 'cabol-midnight-map-family-runtime', version: 1,
     packageDigest: loaded.packageDigest, networkId, acceptedCalls: accepted,
+    acceptedCircuits: acceptedDetail,
+    derivedCapability: derived, selectedEntries,
     proofCount: accepted.length, localLedgerVerified: true, emptyStateRead: true,
     absentRefusalEmpty: { refused: true, stateUnchanged: true },
     absentRefusalNonempty: { refused: true, stateUnchanged: true },
     inputRefusals: { narrowKey: true, overflowValue: true },
-    linkedBy: { cell: linkedCell.linkedBy, insert: insertLink.linkedBy, read: readLink.linkedBy },
+    linkedBy: 'sourceName-strict',
     publicReadback: true, publicCellCount: finalCells.length, publicMapEntryCount: rows.length,
     publicReadbackEntries, readbackProvenance: 'strict-local-sdk-ledger-state', chainSubmitted: false };
   safeWrite('runtime-result.json', JSON.stringify(report) + '\n');

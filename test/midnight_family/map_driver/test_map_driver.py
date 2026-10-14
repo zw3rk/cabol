@@ -4,12 +4,14 @@
 Source-only: stdlib only, no tools, no build, no proof server, no network.
 Run:  python3 test/midnight_family/map_driver/test_map_driver.py
 
-Covers: pinned C1 capability exactness, cases-mapping validation (including
-renamed entries, distinct absent keys, full-Uint64 values), clean-env
-discipline, local-endpoint gating, static guards (no hardcoded fixture names,
-no audit-bundle comparison or enrollment, no manufactured CABOL AST or
-Midnight_ir strings, private-dir/file hygiene markers present), and an
-end-to-end --validate-only pass through the real driver entry point.
+Covers real driver functions and process controls only (no static source
+text-match guards): capability-header exactness with actual per-bundle
+circuit rows, cases-mapping validation (renamed entries, distinct absent
+keys, full-Uint64 values), manifest-header validation, loader-derived
+runtime-report validation (renamed source pins, changed-query-shape
+refusal), proof-service validator identity (endpoint-probe 8.0.3 matched,
+8.1.0 mismatch, caller-asserted never qualified), clean-env discipline,
+local-endpoint gating, and --validate-only through the real driver entry.
 """
 from __future__ import annotations
 
@@ -23,7 +25,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts/test/midnight_map_family_native.py"
-RUNTIME = ROOT / "scripts/test/midnight_map_family_runtime.mjs"
 
 FAILURES: list[str] = []
 
@@ -69,6 +70,55 @@ def sample_cases() -> dict:
     }
 
 
+def sample_mapping() -> dict:
+    return sample_cases()["languages"][1]["mapping"]
+
+
+def renamed_derived() -> dict:
+    # Loader-produced capability with renamed actual compacts (never the
+    # fixed audit names): shapes are what matter.
+    return {
+        "id": "c1-map-bytes32-uint64-v1", "cell": 0, "keyWidth": 32, "valueWidth": 8,
+        "circuits": [
+            {"compactName": "abas_store_9f", "queryShape": "insert-present-read"},
+            {"compactName": "abas_fetch_41", "queryShape": "present-read"},
+        ],
+    }
+
+
+def sample_sdk_report(mapping: dict) -> dict:
+    derived = renamed_derived()
+    return {
+        "format": "cabol-midnight-map-family-runtime", "version": 1,
+        "packageDigest": "ab" * 32,
+        "derivedCapability": derived,
+        "selectedEntries": {
+            "cell": {"sourceName": mapping["cell"], "compactName": "cell_compact_7"},
+            "insert": {"sourceName": mapping["entries"]["insert"],
+                       "compactName": "abas_store_9f",
+                       "queryShape": "insert-present-read"},
+            "read": {"sourceName": mapping["entries"]["read"],
+                     "compactName": "abas_fetch_41",
+                     "queryShape": "present-read"},
+        },
+        "acceptedCalls": [mapping["entries"]["insert"], mapping["entries"]["read"]],
+        "acceptedCircuits": [
+            {"sourceName": mapping["entries"]["insert"], "compactName": "abas_store_9f",
+             "queryShape": "insert-present-read"},
+            {"sourceName": mapping["entries"]["read"], "compactName": "abas_fetch_41",
+             "queryShape": "present-read"},
+        ],
+        "proofCount": 2, "localLedgerVerified": True, "emptyStateRead": True,
+        "absentRefusalEmpty": {"refused": True, "stateUnchanged": True},
+        "absentRefusalNonempty": {"refused": True, "stateUnchanged": True},
+        "inputRefusals": {"narrowKey": True, "overflowValue": True},
+        "publicReadback": True,
+        "publicReadbackEntries": {mapping["keys"]["primary"]: "171205"},
+        "readbackProvenance": "strict-local-sdk-ledger-state",
+        "chainSubmitted": False,
+    }
+
+
 def write_cases(document: dict) -> Path:
     handle = tempfile.NamedTemporaryFile(prefix="map-family-cases-", suffix=".json",
                                          delete=False)
@@ -92,21 +142,99 @@ def mutate(document: dict, path: list, value) -> dict:
 
 def main() -> int:
     driver = load_driver()
-    runtime_source = RUNTIME.read_text()
-    driver_source = DRIVER.read_text()
 
-    # Pinned C1 capability is exactly the enrolled subset.
-    check("capability-id", driver.CAPABILITY["id"] == "c1-map-bytes32-uint64-v1")
-    check("capability-shape", driver.CAPABILITY == {
+    # Capability header is exact; circuits are actual per-bundle rows.
+    check("capability-header-id", driver.CAPABILITY_ID == "c1-map-bytes32-uint64-v1")
+    check("capability-header-shape", driver.CAPABILITY_HEADER == {
         "id": "c1-map-bytes32-uint64-v1", "cell": 0, "keyWidth": 32, "valueWidth": 8,
-        "circuits": [
-            {"compactName": "insert_and_read", "queryShape": "insert-present-read"},
-            {"compactName": "read_balance", "queryShape": "present-read"},
-        ]})
+        "requiredQueryShapes": {"insert": "insert-present-read", "read": "present-read"}})
+    check("capability-no-fixed-names", not hasattr(driver, "CAPABILITY"))
     check("readback-value", driver.READBACK_VALUE == "171205")
     check("max-uint64", driver.MAX_UINT64_VALUE == "18446744073709551615")
     check("overflow-uint64", int(driver.OVERFLOW_UINT64_VALUE) == 2**64)
     check("narrow-key", len(bytes.fromhex(driver.NARROW_KEY_HEX)) != 32)
+
+    # Manifest header validation accepts renamed actual circuits.
+    try:
+        rows = driver.check_manifest_capability_header(renamed_derived())
+        check("manifest-renamed-ok", [r["compactName"] for r in rows]
+              == ["abas_store_9f", "abas_fetch_41"])
+    except driver.DriverError:
+        check("manifest-renamed-ok", False)
+    check("shape-lookup-insert",
+          driver.shape_of(renamed_derived()["circuits"], "abas_store_9f") == "insert-present-read")
+    check("shape-lookup-read",
+          driver.shape_of(renamed_derived()["circuits"], "abas_fetch_41") == "present-read")
+    check("shape-lookup-missing",
+          driver.shape_of(renamed_derived()["circuits"], "no_such_circuit") is None)
+    bad_caps = [
+        {**renamed_derived(), "id": "other-id"},
+        {**renamed_derived(), "cell": 1},
+        {**renamed_derived(), "keyWidth": 16},
+        {**renamed_derived(), "valueWidth": 4},
+        {**renamed_derived(), "circuits": []},
+        {**renamed_derived(), "circuits": [
+            {"compactName": "x", "queryShape": "bulk-mixed"}]},
+        {**renamed_derived(), "circuits": [
+            {"compactName": "", "queryShape": "present-read"}]},
+        {**renamed_derived(), "circuits": [
+            {"compactName": "dup", "queryShape": "present-read"},
+            {"compactName": "dup", "queryShape": "present-read"}]},
+        "not-an-object",
+    ]
+    for index, bad in enumerate(bad_caps):
+        try:
+            driver.check_manifest_capability_header(bad)
+            check(f"manifest-refusal-{index}", False)
+        except driver.DriverError:
+            check(f"manifest-refusal-{index}", True)
+
+    # Loader-derived runtime report: renamed pins pass; swapped shapes refuse.
+    mapping = sample_mapping()
+    good_sdk = sample_sdk_report(mapping)
+    try:
+        pins = driver.validate_runtime_report(good_sdk, mapping, package_digest="ab" * 32)
+        check("runtime-renamed-ok",
+              pins["selectedEntries"]["insert"]["sourceName"] == "StoreAndFetch"
+              and pins["derivedCapability"]["id"] == "c1-map-bytes32-uint64-v1")
+    except driver.DriverError:
+        check("runtime-renamed-ok", False)
+    import copy as _copy
+    swapped = _copy.deepcopy(good_sdk)
+    swapped["selectedEntries"]["insert"]["queryShape"] = "present-read"
+    swapped["selectedEntries"]["read"]["queryShape"] = "insert-present-read"
+    try:
+        driver.validate_runtime_report(swapped, mapping, package_digest="ab" * 32)
+        check("runtime-swapped-shape-refused", False)
+    except driver.DriverError:
+        check("runtime-swapped-shape-refused", True)
+    wrong_name = _copy.deepcopy(good_sdk)
+    wrong_name["selectedEntries"]["read"]["sourceName"] = "OtherName"
+    try:
+        driver.validate_runtime_report(wrong_name, mapping, package_digest="ab" * 32)
+        check("runtime-wrong-name-refused", False)
+    except driver.DriverError:
+        check("runtime-wrong-name-refused", True)
+    wrong_order = _copy.deepcopy(good_sdk)
+    wrong_order["acceptedCalls"] = [mapping["entries"]["read"], mapping["entries"]["insert"]]
+    try:
+        driver.validate_runtime_report(wrong_order, mapping, package_digest="ab" * 32)
+        check("runtime-wrong-order-refused", False)
+    except driver.DriverError:
+        check("runtime-wrong-order-refused", True)
+    chained = _copy.deepcopy(good_sdk)
+    chained["chainSubmitted"] = True
+    try:
+        driver.validate_runtime_report(chained, mapping, package_digest="ab" * 32)
+        check("runtime-chain-refused", False)
+    except driver.DriverError:
+        check("runtime-chain-refused", True)
+    bad_digest = _copy.deepcopy(good_sdk)
+    try:
+        driver.validate_runtime_report(bad_digest, mapping, package_digest="00" * 32)
+        check("runtime-digest-refused", False)
+    except driver.DriverError:
+        check("runtime-digest-refused", True)
 
     # Valid mapping (including renamed entries) loads and normalizes.
     cases_path = write_cases(sample_cases())
@@ -181,6 +309,28 @@ def main() -> int:
     check("uint64-full-range", driver.parse_uint64("18446744073709551615", "probe") == 2**64 - 1)
     check("uint64-public-range-note", driver.parse_uint64("171205", "probe") == 171205)
 
+    # Proof-service validator via the existing API: endpoint-probe 8.0.3
+    # matches, 8.1.0 probe mismatches, caller-asserted never qualifies.
+    validator = driver.load_proof_service_validator()
+    full_profile = {"runtime": dict(validator.SUPPORTED_RUNTIME),
+                    "zkir": {"version": "2.1.0"},
+                    "serializer": dict(validator.SUPPORTED_SERIALIZER)}
+    probe_match = validator.qualify("8.0.3", full_profile, observed_provenance="endpoint-probe")
+    check("service-exact-match", probe_match["status"] == "identity-matched"
+          and probe_match["serviceIdentityMatched"] is True
+          and probe_match["nativeProofQualified"] is False)
+    probe_mismatch = validator.qualify("8.1.0", full_profile, observed_provenance="endpoint-probe")
+    check("service-81-mismatch", probe_mismatch["status"] == "mismatch-unqualified"
+          and probe_mismatch["serviceIdentityMatched"] is False
+          and probe_mismatch["nativeProofQualified"] is False)
+    caller = validator.qualify("8.0.3", full_profile, observed_provenance="caller-asserted")
+    check("service-caller-never-matched", caller["status"] == "caller-asserted-unqualified"
+          and caller["serviceIdentityMatched"] is False)
+    bad_profile = {"runtime": {**validator.SUPPORTED_RUNTIME, "proofServer": "8.1.0"}}
+    bad_pins = validator.qualify("8.1.0", bad_profile, observed_provenance="endpoint-probe")
+    check("service-pins-mandatory", bad_pins["status"] == "profile-incompatible"
+          and bad_pins["serviceIdentityMatched"] is False)
+
     # Clean env scrubs secret-bearing state and pins exactly the map opt-in.
     os.environ["CABOL_MIDNIGHT_MAP_READS"] = "0"
     os.environ["CABOL_PRIVACY_AUTHOR_SECRET_HEX"] = "00" * 32
@@ -202,40 +352,6 @@ def main() -> int:
         except driver.DriverError:
             check(f"endpoint-refusal-{bad_endpoint}", True)
 
-    # Static guards: no hardcoded fixture names in the new qualification code.
-    for token in ("map_read_js", "boolean_transition", "privacy_bulletin_board",
-                  "MAP-READ-JS", "ACCOUNT-KEY"):
-        check(f"driver-no-fixture-{token}", token not in driver_source)
-        check(f"runtime-no-fixture-{token}", token not in runtime_source)
-    check("runtime-no-hardcoded-key", "00010203" not in runtime_source)
-    # No audit-bundle comparison or registry enrollment by design.
-    check("driver-no-audit-root", "--audit-root" not in driver_source)
-    check("driver-no-audit-manifest", "audit_manifest" not in driver_source
-          and "audit-manifest" not in driver_source)
-    check("runtime-no-audit", "audit" not in runtime_source)
-    # No manufactured CABOL AST or Midnight_ir expression strings.
-    check("driver-no-cabol-ast", "Midnight_ir" not in driver_source and "Cabol_common" not in driver_source)
-    check("runtime-no-cabol-ast", "Midnight_ir" not in runtime_source and "Cabol_common" not in runtime_source)
-    # No minted secrets or witness capture in this lane.
-    check("driver-no-minted-secrets", "token_bytes" not in driver_source
-          and "AUTHOR_SECRET_HEX" not in driver_source)
-    # Private-dir/file and process-group hygiene markers are present.
-    for token in ("0o700", "0o600", "O_EXCL", ".git", "start_new_session", "killpg",
-                  "local-compatibility-probe", "profileVersionQualified"):
-        check(f"driver-hygiene-{token}", token in driver_source)
-    for token in ("0o700", "0o600", "'wx'", "chainSubmitted", "strict-local-sdk-ledger-state"):
-        check(f"runtime-hygiene-{token}", token in runtime_source)
-    # Preparation-only refusal classifier and input controls are present.
-    for token in ("mapAbsencePreparationContext", "MIDNIGHT-PRODUCT-REJECT",
-                  "MIDNIGHT-PRODUCT-INPUT", "stateUnchanged", "absentRefusalEmpty",
-                  "absentRefusalNonempty", "narrowKey", "overflowValue", "171205"):
-        check(f"runtime-control-{token}", token in runtime_source)
-    # Driver asserts the full control matrix on the SDK response.
-    for token in ("absentRefusalEmpty", "absentRefusalNonempty", "inputRefusals",
-                  "publicReadbackEntries", "localLedgerVerified", "proofCount",
-                  "crossSourceDigestEquality"):
-        check(f"driver-matrix-{token}", token in driver_source)
-
     # End-to-end --validate-only through the real driver entry point.
     scrubbed = {key: value for key, value in os.environ.items()
                 if not (key.startswith("CABOL_MIDNIGHT_") or key.startswith("CABOL_PRIVACY_"))}
@@ -250,7 +366,7 @@ def main() -> int:
     try:
         summary = json.loads(completed.stdout)
         check("validate-only-format", summary.get("format") == "cabol-midnight-map-family-cases-validation"
-              and summary.get("capability") == "c1-map-bytes32-uint64-v1"
+              and summary.get("capabilityHeader", {}).get("id") == "c1-map-bytes32-uint64-v1"
               and len(summary.get("languages", [])) == 2)
     except (UnicodeDecodeError, json.JSONDecodeError):
         check("validate-only-format", False, completed.stdout[-500:])

@@ -17,6 +17,17 @@ files; stdout and the public report carry identities and counts only -- no
 witness values, no SDK payloads, no raw errors. Nothing is submitted to a
 chain. Family bundles are never compared against the audit bundle and are
 never enrolled into any audit registry by this driver.
+
+Capability handling is production-derived, never a fixed-name registry: the
+exact header (id c1-map-bytes32-uint64-v1, cell 0, key 32, value 8) is
+enforced, while circuit rows are actual per-bundle identities from the
+validated ABI/exec. Entry/cell names are arbitrary and linked strictly by
+sourceName; the chosen insert row must carry queryShape insert-present-read
+and the read row present-read. Proof-service identity uses the existing
+proof_service_qualification validator with an actual endpoint probe: exact
+mode (default) refuses any version/profile mismatch and only records
+nativeProofQualified when strict proofs and full service identity both hold;
+compatibility mode records the mismatch explicitly without qualifying it.
 """
 from __future__ import annotations
 
@@ -31,17 +42,19 @@ import subprocess
 import sys
 import time
 from urllib.parse import urlsplit
-from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME_SCRIPT = ROOT / "scripts/test/midnight_map_family_runtime.mjs"
 
-CAPABILITY = {
-    "id": "c1-map-bytes32-uint64-v1", "cell": 0, "keyWidth": 32, "valueWidth": 8,
-    "circuits": [
-        {"compactName": "insert_and_read", "queryShape": "insert-present-read"},
-        {"compactName": "read_balance", "queryShape": "present-read"},
-    ],
+CAPABILITY_ID = "c1-map-bytes32-uint64-v1"
+CAPABILITY_CELL = 0
+CAPABILITY_KEY_WIDTH = 32
+CAPABILITY_VALUE_WIDTH = 8
+REQUIRED_QUERY_SHAPES = {"insert": "insert-present-read", "read": "present-read"}
+CAPABILITY_HEADER = {
+    "id": CAPABILITY_ID, "cell": CAPABILITY_CELL,
+    "keyWidth": CAPABILITY_KEY_WIDTH, "valueWidth": CAPABILITY_VALUE_WIDTH,
+    "requiredQueryShapes": dict(REQUIRED_QUERY_SHAPES),
 }
 CASES_FORMAT = "cabol-midnight-map-family-cases"
 CASES_VERSION = 1
@@ -208,6 +221,110 @@ def parse_uint64(value: object, field: str) -> int:
     return number
 
 
+def check_manifest_capability_header(manifest_cap: object) -> list[dict]:
+    """Validate the exact production-derived header; return actual circuit rows.
+
+    The header (id/cell/widths) is exact. Circuit rows are actual per-bundle
+    identities from the validated ABI/exec: each row carries its real
+    compactName plus a loader-derived queryShape. Names are never pinned here;
+    the runtime enforces the chosen rows' shapes against the derived value.
+    """
+    if not isinstance(manifest_cap, dict):
+        raise DriverError("bundle mapCapability must be an object")
+    if (manifest_cap.get("id") != CAPABILITY_ID
+            or manifest_cap.get("cell") != CAPABILITY_CELL
+            or manifest_cap.get("keyWidth") != CAPABILITY_KEY_WIDTH
+            or manifest_cap.get("valueWidth") != CAPABILITY_VALUE_WIDTH):
+        raise DriverError("bundle mapCapability header differs from the C1 subset")
+    circuits = manifest_cap.get("circuits")
+    if not isinstance(circuits, list) or not circuits:
+        raise DriverError("bundle mapCapability must list at least one actual circuit")
+    for row in circuits:
+        if (not isinstance(row, dict) or not isinstance(row.get("compactName"), str)
+                or not row["compactName"]
+                or row.get("queryShape") not in ("present-read", "insert-present-read")):
+            raise DriverError("bundle mapCapability carries a malformed actual circuit row")
+    names = [row["compactName"] for row in circuits]
+    if len(set(names)) != len(names):
+        raise DriverError("bundle mapCapability lists a duplicate circuit")
+    return circuits
+
+
+def shape_of(circuits: list[dict], compact_name: str) -> str | None:
+    for row in circuits:
+        if row.get("compactName") == compact_name:
+            return row.get("queryShape")  # type: ignore[return-value]
+    return None
+
+
+def validate_runtime_report(sdk: dict, mapping: dict, *, package_digest: str) -> dict:
+    """Validate the loader-derived runtime report against the cases mapping.
+
+    Returns the derived capability plus selected actual source pins. Refuses
+    swapped/wrong query shapes, mapping/selected-entry mismatches, missing
+    refusals, weak proofs, wrong readback, or any chain submission.
+    """
+    if (sdk.get("format") != "cabol-midnight-map-family-runtime" or sdk.get("version") != 1
+            or sdk.get("packageDigest") != package_digest):
+        raise DriverError("SDK response is not for the exact compiled package")
+    derived = sdk.get("derivedCapability")
+    circuits = check_manifest_capability_header(derived)
+    selected = sdk.get("selectedEntries")
+    if not isinstance(selected, dict):
+        raise DriverError("SDK response omits loader-produced selected entries")
+    for key in ("cell", "insert", "read"):
+        if not isinstance(selected.get(key), dict):
+            raise DriverError(f"SDK response omits selected {key} metadata")
+    if (selected["cell"].get("sourceName") != mapping["cell"]
+            or selected["insert"].get("sourceName") != mapping["entries"]["insert"]
+            or selected["read"].get("sourceName") != mapping["entries"]["read"]):
+        raise DriverError("SDK selected entries do not match the cases mapping")
+    if (selected["insert"].get("queryShape") != REQUIRED_QUERY_SHAPES["insert"]
+            or selected["read"].get("queryShape") != REQUIRED_QUERY_SHAPES["read"]):
+        raise DriverError("SDK selected entries carry the wrong loader-derived query shape")
+    if shape_of(circuits, selected["insert"].get("compactName")) != REQUIRED_QUERY_SHAPES["insert"]:
+        raise DriverError("derived capability disagrees on the insert query shape")
+    if shape_of(circuits, selected["read"].get("compactName")) != REQUIRED_QUERY_SHAPES["read"]:
+        raise DriverError("derived capability disagrees on the read query shape")
+    accepted = sdk.get("acceptedCalls")
+    expected_prefix = [mapping["entries"]["insert"], mapping["entries"]["read"]]
+    if not isinstance(accepted, list) or accepted[:2] != expected_prefix:
+        raise DriverError("SDK accepted calls do not follow the mapped insert/read order")
+    if sdk.get("proofCount") != len(accepted) or sdk.get("proofCount") < 2:
+        raise DriverError("SDK response did not confirm two proved calls")
+    readback = sdk.get("publicReadbackEntries")
+    if (sdk.get("localLedgerVerified") is not True
+            or sdk.get("emptyStateRead") is not True
+            or sdk.get("absentRefusalEmpty", {}).get("refused") is not True
+            or sdk.get("absentRefusalEmpty", {}).get("stateUnchanged") is not True
+            or sdk.get("absentRefusalNonempty", {}).get("refused") is not True
+            or sdk.get("absentRefusalNonempty", {}).get("stateUnchanged") is not True
+            or sdk.get("inputRefusals") != {"narrowKey": True, "overflowValue": True}
+            or sdk.get("publicReadback") is not True
+            or not isinstance(readback, dict)
+            or readback.get(mapping["keys"]["primary"]) != READBACK_VALUE
+            or (readback.get(mapping["keys"]["max64"]) != MAX_UINT64_VALUE
+                if mapping["includeMax64"] else False)
+            or sdk.get("readbackProvenance") != "strict-local-sdk-ledger-state"
+            or sdk.get("chainSubmitted") is not False):
+        raise DriverError("SDK response did not confirm the C1 family cycle")
+    return {"derivedCapability": derived, "selectedEntries": selected}
+
+
+def load_proof_service_validator():
+    """Load the existing proof-service validator API (no secrets, no env)."""
+    import importlib.util
+
+    validator_path = ROOT / "scripts/midnight/proof_service_qualification.py"
+    spec = importlib.util.spec_from_file_location(
+        "proof_service_qualification", validator_path)
+    if spec is None or spec.loader is None:
+        raise DriverError("proof-service validator module is unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_cases(path: Path) -> list[dict]:
     """Validate the supplied cases mapping; fixture names are data, never code."""
     try:
@@ -306,6 +423,11 @@ def parser() -> argparse.ArgumentParser:
                         help="run only this frontend (repeatable); default runs all cases")
     result.add_argument("--validate-only", action="store_true",
                         help="check the cases mapping and control vectors without tools or server")
+    result.add_argument("--mode", choices=("exact", "compatibility"), default="exact",
+                        help="exact rejects any proof-server/profile mismatch; "
+                             "compatibility records it explicitly without qualifying")
+    result.add_argument("--build-info", type=Path, default=None,
+                        help="optional proof-server build-info JSON for the validator")
     result.add_argument("--command-timeout", type=int, default=240)
     result.add_argument("--total-timeout", type=int, default=1400)
     return result
@@ -357,8 +479,7 @@ def qualify_language(frontend: str, source: Path, cli: Path, mapping: dict, *,
             or compiled.get("proofVerified") != "not-requested"):
         raise DriverError(f"{frontend} compile response did not report a ready, unproved bundle")
     manifest = json.loads((bundle / "manifest.json").read_text())
-    if manifest.get("mapCapability") != CAPABILITY:
-        raise DriverError(f"{frontend} bundle mapCapability differs from the enrolled C1 subset")
+    check_manifest_capability_header(manifest.get("mapCapability"))
     source_digest = sha256(source)
     if manifest.get("sourceDigestSha256") != source_digest:
         raise DriverError(f"{frontend} bundle source digest differs from the supplied fixture")
@@ -372,9 +493,9 @@ def qualify_language(frontend: str, source: Path, cli: Path, mapping: dict, *,
                              private_dir=private_dir)
     if (descriptor.get("format") != "cabol-midnight-validated-bundle"
             or descriptor.get("packageDigest") != compiled.get("packageDigest")
-            or descriptor.get("manifest") != manifest
-            or descriptor.get("manifest", {}).get("mapCapability") != CAPABILITY):
+            or descriptor.get("manifest") != manifest):
         raise DriverError(f"{frontend} validated descriptor is not the exact compiled package")
+    check_manifest_capability_header(descriptor.get("manifest", {}).get("mapCapability"))
     descriptor_log = private_dir / f"{safe_label(frontend + '-descriptor')}.stdout.log"
 
     print(f"{frontend}: runtime opt-in gate started", flush=True)
@@ -399,30 +520,7 @@ def qualify_language(frontend: str, source: Path, cli: Path, mapping: dict, *,
                        str(sdk_work), str(mapping_path), str(descriptor_log), str(profile)],
                       cwd=ROOT, env=env, timeout=step_timeout(),
                       private_dir=private_dir)
-    accepted = sdk.get("acceptedCalls")
-    expected_prefix = [CAPABILITY["circuits"][0]["compactName"],
-                       CAPABILITY["circuits"][1]["compactName"]]
-    readback = sdk.get("publicReadbackEntries")
-    if (sdk.get("format") != "cabol-midnight-map-family-runtime" or sdk.get("version") != 1
-            or sdk.get("packageDigest") != compiled.get("packageDigest")
-            or not isinstance(accepted, list) or accepted[:2] != expected_prefix
-            or not isinstance(sdk.get("proofCount"), int) or sdk.get("proofCount") < 2
-            or sdk.get("proofCount") != len(accepted)
-            or sdk.get("localLedgerVerified") is not True
-            or sdk.get("emptyStateRead") is not True
-            or sdk.get("absentRefusalEmpty", {}).get("refused") is not True
-            or sdk.get("absentRefusalEmpty", {}).get("stateUnchanged") is not True
-            or sdk.get("absentRefusalNonempty", {}).get("refused") is not True
-            or sdk.get("absentRefusalNonempty", {}).get("stateUnchanged") is not True
-            or sdk.get("inputRefusals") != {"narrowKey": True, "overflowValue": True}
-            or sdk.get("publicReadback") is not True
-            or not isinstance(readback, dict)
-            or readback.get(mapping["keys"]["primary"]) != READBACK_VALUE
-            or (readback.get(mapping["keys"]["max64"]) != MAX_UINT64_VALUE
-                if mapping["includeMax64"] else mapping["keys"].get("max64") is None)
-            or sdk.get("readbackProvenance") != "strict-local-sdk-ledger-state"
-            or sdk.get("chainSubmitted") is not False):
-        raise DriverError(f"{frontend} SDK response did not confirm the C1 family cycle")
+    pins = validate_runtime_report(sdk, mapping, package_digest=compiled.get("packageDigest"))
     print(f"{frontend}: source check, compile, SDK cycle, and proofs passed", flush=True)
     return {
         "frontend": frontend,
@@ -431,10 +529,13 @@ def qualify_language(frontend: str, source: Path, cli: Path, mapping: dict, *,
         "cli": str(cli.relative_to(ROOT)) if cli.is_relative_to(ROOT) else str(cli),
         "sourceChecked": True,
         "packageDigest": compiled.get("packageDigest"),
-        "acceptedCalls": accepted,
+        "derivedCapability": pins["derivedCapability"],
+        "selectedEntries": pins["selectedEntries"],
+        "acceptedCalls": sdk.get("acceptedCalls"),
+        "acceptedCircuits": sdk.get("acceptedCircuits"),
         "proofCount": sdk.get("proofCount"),
         "absentRefusals": {"empty": True, "nonempty": True, "stateUnchanged": True},
-        "publicReadbackEntries": readback,
+        "publicReadbackEntries": sdk.get("publicReadbackEntries"),
     }
 
 
@@ -449,7 +550,7 @@ def main() -> int:
     if args.validate_only:
         # Source-only mapping validation: no tools, no profile, no server.
         summary = {"format": "cabol-midnight-map-family-cases-validation", "version": 1,
-                   "capability": CAPABILITY["id"],
+                   "capabilityHeader": CAPABILITY_HEADER,
                    "languages": [{"frontend": row["frontend"],
                                   "cell": row["mapping"]["cell"],
                                   "entries": row["mapping"]["entries"],
@@ -493,10 +594,31 @@ def main() -> int:
         if len(wanted) != len(args.languages):
             raise DriverError("--language may select each frontend only once")
         selected = [row for row in cases if row["frontend"] in wanted]
+    validator = load_proof_service_validator()
     try:
-        observed_version = urlopen(endpoint.rstrip("/") + "/version", timeout=5).read().decode().strip()
+        observed_version = validator.fetch_version(endpoint, timeout=5)
     except Exception:
         raise DriverError("Could not read the configured local proof-server version") from None
+    build_info = None
+    if args.build_info is not None:
+        try:
+            build_info = json.loads(args.build_info.expanduser().resolve(strict=True).read_text())
+        except (OSError, json.JSONDecodeError) as error:
+            raise DriverError(f"build-info file is not readable JSON: {error}") from None
+    # Full profile pins plus endpoint-probe identity via the existing validator
+    # API. Caller-supplied versions never qualify; only an actual probe does.
+    # No env secrets are inherited: clean_env scrubbed them before this point.
+    service_report = validator.qualify(observed_version, profile_data,
+                                       build_info=build_info,
+                                       observed_provenance="endpoint-probe")
+    service_identity_matched = bool(service_report.get("serviceIdentityMatched"))
+    if args.mode == "exact" and service_report.get("status") != "identity-matched":
+        raise DriverError(
+            f"exact qualification refused: proof-service status "
+            f"{service_report.get('status')} "
+            f"(observed={service_report.get('observedVersion')!r} "
+            f"profile={service_report.get('profilePin')!r}); "
+            "rerun with --mode compatibility to record it explicitly")
     deadline = time.monotonic() + args.total_timeout
 
     def step_timeout() -> int:
@@ -516,15 +638,24 @@ def main() -> int:
                                      runtime_node=runtime_node,
                                      descriptor_checker=descriptor_checker, env=env,
                                      private_dir=private_dir, step_timeout=step_timeout))
+    proofs_ok = all(row.get("proofCount", 0) >= 2 for row in rows) and bool(rows)
+    native_proof_qualified = bool(proofs_ok and service_identity_matched)
     report = {
         "format": "cabol-midnight-map-family-native-validation", "version": 1,
         "candidate": subprocess.check_output(["git", "rev-parse", "HEAD"],
                                              cwd=ROOT, text=True).strip(),
-        "mapCapability": CAPABILITY,
-        "proofServer": {"observedVersion": observed_version,
-                        "profileVersion": profile_data.get("runtime", {}).get("proofServer"),
-                        "qualification": "local-compatibility-probe",
-                        "profileVersionQualified": False},
+        "capabilityHeader": CAPABILITY_HEADER,
+        "mode": args.mode,
+        "proofServer": {"observedVersion": service_report.get("observedVersion"),
+                        "profileVersion": service_report.get("profilePin"),
+                        "observedProvenance": service_report.get("observedProvenance"),
+                        "status": service_report.get("status"),
+                        "serviceIdentityMatched": service_identity_matched,
+                        "nativeProofQualified": native_proof_qualified,
+                        "expectedImage": service_report.get("expectedImage"),
+                        "profilePins": service_report.get("profilePins"),
+                        "profileChecks": service_report.get("checks"),
+                        "notes": service_report.get("notes")},
         "runtime": {"nodeSha256": sha256(runtime_node),
                     "descriptorCheckerSha256": sha256(descriptor_checker)},
         "languages": rows,
