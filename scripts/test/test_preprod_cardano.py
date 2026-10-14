@@ -48,6 +48,19 @@ class PublicInputCacheTests(unittest.TestCase):
                     preprod_cardano._write_public_input(directory, "config.json")
                 request.assert_not_called()
 
+    def test_staging_collision_file_is_preserved(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            destination = directory / "config.json"
+            collision = directory / f".{destination.name}.tmp-{preprod_cardano.os.getpid()}"
+            collision.write_bytes(b"operator-owned staging data")
+
+            with self.assertRaisesRegex(preprod_cardano.PreparationError, "temporary preparation path"):
+                preprod_cardano._atomic_create(destination, b"new public config")
+
+            self.assertEqual(collision.read_bytes(), b"operator-owned staging data")
+            self.assertFalse(destination.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

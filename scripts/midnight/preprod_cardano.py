@@ -112,8 +112,10 @@ def _write_public_input(directory: Path, filename: str) -> tuple[Path, str, dict
 def _atomic_create(path: Path, data: bytes) -> None:
     """Create a file once; refuse to replace any pre-existing content."""
     temporary = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+    created_temporary = False
     try:
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        created_temporary = True
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(data)
             stream.flush()
@@ -125,10 +127,11 @@ def _atomic_create(path: Path, data: bytes) -> None:
     except FileExistsError as exc:
         raise PreparationError(f"temporary preparation path already exists: {temporary.name}") from exc
     finally:
-        try:
-            temporary.unlink()
-        except FileNotFoundError:
-            pass
+        if created_temporary:
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
 
 
 def _registry_token(host: str, repository: str) -> str:
