@@ -254,6 +254,10 @@ def common_args(args) -> list[str]:
             "--state-dir", str(args.state_path), "--timeout", str(args.command_timeout), "--json"]
 
 
+def source_check_args(cli: Path, source: Path, base: list[str]) -> list[str]:
+    return [str(cli), "check", str(source), *base]
+
+
 def is_c1_map_row(row: dict) -> bool:
     """Check the emitted declaration ABI boundary, not just a capability label."""
     if (row.get("storage") != "ledger" or
@@ -508,7 +512,7 @@ def run(args) -> dict:
     try:
         if args.source:
             source = args.source.resolve(strict=True)
-            source_check, _ = invoke("source-check", [str(args.cli), "check", str(source), "--json", *base])
+            source_check, _ = invoke("source-check", source_check_args(args.cli, source, base))
             require(source_check.get("format") == "cabol-source-check" and
                     source_check.get("target") == "MIDNIGHT-ZKIR-V1" and
                     source_check.get("sourceChecked") is True and source_check.get("artifactReady") is False,

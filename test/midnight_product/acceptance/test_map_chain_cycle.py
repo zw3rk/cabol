@@ -30,6 +30,16 @@ class MapCycleDriverTests(unittest.TestCase):
                 "ledger": [{"sourceName": "BALANCES", "compactName": "balances",
                             "value": {"kind": "map", "entries": entries or []}}]}
 
+    def test_source_check_command_uses_shared_flags_once(self):
+        base = ["--profile", "/tmp/profile.json", "--network", "devnet",
+                "--state-dir", "/tmp/state", "--timeout", "600", "--json"]
+        argv = DRIVER.source_check_args(Path("/nix/store/cabol/bin/cabol"),
+                                        Path("/tmp/map.cabol"), base)
+        self.assertEqual(argv, ["/nix/store/cabol/bin/cabol", "check", "/tmp/map.cabol", *base])
+        for flag in ("--profile", "--network", "--state-dir", "--timeout", "--json"):
+            with self.subTest(flag=flag):
+                self.assertEqual(argv.count(flag), 1)
+
     def test_map_readback_requires_exact_identity_and_sorted_real_rows(self):
         result = self.read_result([
             {"key": {"kind": "bytes", "hex": "00" * 32},
