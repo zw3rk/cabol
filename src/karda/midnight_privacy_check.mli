@@ -23,7 +23,9 @@
     - [bytesN["..."]] constants are exact-width locals; [zeroBytesN[]]
       are zero-filled locals; [witnessCallback32[]] descriptors enroll
       the single pinned [GET-LOCAL-WITNESS] callback (any other callback
-      width is refused, never learned);
+      width is refused, never learned); byte widths are parsed and
+      bounded (1..1024) before any allocation, and oversized widths are
+      refused with a located diagnostic;
     - [persistentHash] takes one or more byte-typed arguments of any
       typed byte domain and derives a [Bytes32] local; hashing never
       declassifies;
@@ -43,7 +45,8 @@
       and type denote one declaration (the boundary admits no duplicate
       native names); repeats with a differing shape are ambiguous and
       refused. Locals never cross entries: every lambda is used by
-      exactly one entry, and every entry is exported exactly once.
+      exactly one entry, and every entry is exported exactly once with
+      an agreeing export symbol.
       Guards are rejecting [require]s only, so private control over
       public writes or early successful returns is inexpressible; the
       shared program-counter law remains the enforcement point.
@@ -65,11 +68,13 @@ val check_source :
   filename:string ->
   source:string ->
   (Cabol_midnight.Privacy_input.checked,
-   Cabol_midnight.Privacy_input.diagnostic list)
+   Cabol_midnight.Checked_input.diagnostic list)
   result
 (** Parse, resolve, and check one source unit directly into the typed
     privacy boundary, preserving exact source spans and declaration
-    identities. Parse failures, resolution failures, Karda admission
+    identities. Diagnostics surface in the common
+    [Cabol_midnight.Checked_input.diagnostic] shape with faithfully
+    converted spans. Parse failures, resolution failures, Karda admission
     refusals, and shared-boundary rejections all surface as [Error]
     diagnostics; sources outside the subset surface as one
     [KARDA-MIDNIGHT-OUTSIDE-SUBSET] diagnostic (never a silent

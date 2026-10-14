@@ -1,11 +1,12 @@
 module S = Cabol_karda.Midnight_privacy_syntax
 module K = Cabol_karda.Midnight_privacy_check
 module P = Cabol_midnight.Privacy_input
+module C = Cabol_midnight.Checked_input
 
 let fail message = failwith message
 let assert_true condition message = if not condition then fail message
 
-let fixture_path = "test/midnight_family/fixtures/privacy_bulletin_board.k"
+let fixture_path = "test/midnight_family/fixtures/privacy_bulletin_board.karda"
 let boolean_path = "test/midnight_family/karda/boolean_transition.karda"
 
 let read path =
@@ -52,13 +53,24 @@ let checked_of filename text =
   | Error errors ->
       fail ("expected checked privacy input, got: "
             ^ String.concat "; "
-                (List.map (fun (d : P.diagnostic) ->
-                   d.P.code ^ ": " ^ d.P.message) errors))
+                (List.map (fun (d : C.diagnostic) ->
+                   d.C.code ^ ": " ^ d.C.message) errors))
 
 let rejected filename text =
   match K.check_source ~filename ~source:text with
   | Ok _ -> false
   | Error _ -> true
+
+let rejected_with code filename text =
+  match K.check_source ~filename ~source:text with
+  | Ok _ -> fail ("expected rejection with " ^ code ^ ", got checked")
+  | Error errors ->
+      assert_true
+        (List.exists (fun (d : C.diagnostic) -> d.C.code = code) errors)
+        ("expected diagnostic " ^ code ^ ", got: "
+         ^ String.concat "; "
+             (List.map (fun (d : C.diagnostic) ->
+                d.C.code ^ ": " ^ d.C.message) errors))
 
 let ledger_cells contract =
   List.filter
@@ -68,7 +80,7 @@ let ledger_cells contract =
 let test_claims_source () =
   let source = read fixture_path in
   assert_true
-    (K.claims_source ~filename:"privacy_bulletin_board.k" ~source)
+    (K.claims_source ~filename:"privacy_bulletin_board.karda" ~source)
     "the privacy selector missed the approved Karda source";
   let boolean_source = read boolean_path in
   assert_true
@@ -84,9 +96,9 @@ let test_claims_source () =
   let bad_init =
     replace_once source "`status;0b" "`status;7" in
   assert_true
-    (K.claims_source ~filename:"privacy_bulletin_board.k" ~source:bad_init)
+    (K.claims_source ~filename:"privacy_bulletin_board.karda" ~source:bad_init)
     "the selector let an invalid claimed initializer fall through";
-  assert_true (rejected "privacy_bulletin_board.k" bad_init)
+  assert_true (rejected "privacy_bulletin_board.karda" bad_init)
     "a numeric status initializer was admitted"
 
 let test_reference_and_typed_ids () =
@@ -305,6 +317,68 @@ let test_rejections () =
   assert_true (rejected fixture_path (source ^ "junk"))
     "trailing q tokens were silently ignored"
 
+(* Precise counterexamples for the review findings: each refused form
+   names the exact law it violates, not merely a snippet mismatch. *)
+let test_review_counterexamples () =
+  let source = read fixture_path in
+  (* 1. The bare disclosedWrite tail runs the same checked-write
+     constructor as bound writes: publishing a fetched witness raw
+     through the tail is refused, while the plain single-write tail
+     stays admitted (see test_general_single_write_and_uint). *)
+  let bare_tail_leak = {|imports:`MidnightV1;
+
+flag:MidnightV1.ledgerBoolean[`flag;0b];
+getWitness:MidnightV1.witnessCallback32[];
+
+leak:{[flagNow]
+  require["LEAK-001";flagNow=0b];
+  secret:MidnightV1.fetchWitness[`getWitness];
+  MidnightV1.disclosedWrite[`flag;secret]
+};
+
+leakEntry:MidnightV1.entry[`leak;leak;MidnightV1.params[MidnightV1.ledgerParam[`flagNow;`flag]]];
+MidnightV1.export[`leak;leakEntry];
+|} in
+  rejected_with "KARDA-MIDNIGHT-WITNESS-PUBLISH" "leak.karda" bare_tail_leak;
+  (* 2. fetchWitness needs a proper witness-callback descriptor: a
+     by-name bytes constant is not a callback, an unknown name is not
+     a callback either. *)
+  rejected_with "KARDA-MIDNIGHT-CALLBACK" fixture_path
+    (replace_once source "fetchWitness[`getWitness]" "fetchWitness[`boardPk]");
+  assert_true
+    (rejected fixture_path
+       (replace_once source "fetchWitness[`getWitness]" "fetchWitness[`missing]"))
+    "fetchWitness of an unknown descriptor was admitted";
+  (* 3. The export symbol must agree with the entry binder's export
+     symbol: disagreement is a precise reject, not a silent rename. *)
+  rejected_with "KARDA-MIDNIGHT-EXPORT" fixture_path
+    (replace_once source "MidnightV1.export[`post;postEntry]"
+       "MidnightV1.export[`other;postEntry]");
+  (* 4. Widths are parsed and bounded before any allocation: five-digit
+     and twenty-digit widths are located refusals, never an
+     int_of_string raise or an unbounded String.make. *)
+  rejected_with "KARDA-MIDNIGHT-WIDTH" fixture_path
+    (replace_once source "ledgerBytes32" "ledgerBytes99999");
+  rejected_with "KARDA-MIDNIGHT-WIDTH" fixture_path
+    (replace_once source "ledgerBytes32" "ledgerBytes99999999999999999999");
+  (* The selector recognizes malformed privacy sources independently of
+     whole-parse success, and stays silent on other targets. *)
+  let malformed = source ^ "junk" in
+  assert_true
+    (K.claims_source ~filename:"privacy_bulletin_board.karda"
+       ~source:malformed)
+    "the selector missed a malformed privacy source";
+  assert_true (rejected fixture_path malformed)
+    "trailing q tokens were silently ignored";
+  let other_target =
+    replace_once source "imports:`MidnightV1;" "imports:`Other;" in
+  assert_true
+    (not (K.claims_source ~filename:"privacy_bulletin_board.karda"
+            ~source:other_target))
+    "the privacy selector claimed a non-MidnightV1 target";
+  assert_true (rejected fixture_path other_target)
+    "a non-MidnightV1 target fell through instead of refusing"
+
 let () =
   test_claims_source ();
   test_reference_and_typed_ids ();
@@ -312,6 +386,7 @@ let () =
   test_renamed_names ();
   test_general_single_write_and_uint ();
   test_rejections ();
+  test_review_counterexamples ();
   print_endline
     "Karda Midnight privacy: typed post/clear admission, general \
      single-write/uint circuits, and source rejection controls passed"

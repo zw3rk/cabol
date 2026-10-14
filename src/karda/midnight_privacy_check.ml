@@ -1,5 +1,6 @@
 module P = Cabol_midnight.Privacy_input
 module S = Midnight_privacy_syntax
+module C = Cabol_midnight.Checked_input
 
 type result =
   | Outside_subset
@@ -17,14 +18,36 @@ let convert_diagnostic (diagnostic : S.diagnostic) : P.diagnostic =
   { code = diagnostic.code; message = diagnostic.message;
     span = convert_span diagnostic.span }
 
-(* Width suffix: ["ledgerBytes64"] -> [Some 64]; ["bytes"] -> [None]. *)
+(* The common frontend diagnostic: the shared boundary and this frontend
+   keep distinct diagnostic types over identical shapes, so the source
+   API converts spans and fields faithfully instead of aliasing. *)
+let to_common_diagnostic (diagnostic : P.diagnostic) : C.diagnostic =
+  let span = diagnostic.P.span in
+  { C.code = diagnostic.P.code; message = diagnostic.P.message;
+    span =
+      { C.filename = span.P.filename; line_start = span.P.line_start;
+        col_start = span.P.col_start; line_end = span.P.line_end;
+        col_end = span.P.col_end } }
+
+(* Width suffix: ["ledgerBytes64"] -> [Some (`Width 64)]; ["bytes"] ->
+   [None]. Widths are parsed and bounded BEFORE any allocation: digit runs
+   longer than four characters, or values above [max_width], yield
+   [Some `Oversized] so every call site refuses with a located diagnostic
+   instead of raising in [int_of_string] or allocating an unbounded
+   [String.make] buffer. *)
+let max_width = 1024
+
 let width_suffix prefix name =
   let plen = String.length prefix in
   let nlen = String.length name in
   if nlen > plen && String.sub name 0 plen = prefix then
     let digits = String.sub name plen (nlen - plen) in
     if digits <> "" && String.for_all (fun ch -> ch >= '0' && ch <= '9') digits
-    then Some (int_of_string digits)
+    then
+      if String.length digits > 4 then Some `Oversized
+      else
+        let width = int_of_string digits in
+        if width > max_width then Some `Oversized else Some (`Width width)
     else None
   else None
 
@@ -101,6 +124,10 @@ let check (program : S.program) =
     (* Binding name -> declaration (constants, descriptors, ledgers by
        symbol handled separately below). *)
     let by_name = Hashtbl.create 32 in
+    (* Enrolled witness-callback descriptors, tracked separately from
+       ordinary byte/zero constants: fetchWitness requires a proper
+       descriptor here, never any by-name Bytes/zero constant. *)
+    let callbacks = Hashtbl.create 8 in
     (* Ledger symbol -> declaration id. *)
     let ledgers = Hashtbl.create 8 in
     (* Entry-local declarations merged across entries by
@@ -191,7 +218,11 @@ let check (program : S.program) =
              fail decl.S.span "KARDA-MIDNIGHT-LEDGER"
                "ledgerUint64 needs a symbol, an integer initial value, and an integer bound")
       else (match width_suffix "ledgerBytes" decl.S.combinator with
-       | Some width ->
+       | Some `Oversized ->
+           fail decl.S.span "KARDA-MIDNIGHT-WIDTH"
+             ("Byte width in " ^ decl.S.combinator
+              ^ " is outside the supported range 1..1024")
+       | Some (`Width width) ->
            (match decl.S.args with
             | [symbol_expr; init] ->
                 (match symbol_of_ref symbol_expr with
@@ -213,8 +244,9 @@ let check (program : S.program) =
                          | S.Apply { module_name; combinator; args = []; _ }
                            when module_name = "MidnightV1" ->
                              (match width_suffix "zeroBytes" combinator with
-                              | Some w when w = width -> Some (zero_text width)
-                              | _ ->
+                              | Some (`Width w) when w = width ->
+                                  Some (zero_text width)
+                              | Some (`Width _) | Some `Oversized | None ->
                                   fail (expr_span init) "KARDA-MIDNIGHT-INITIALIZER"
                                     ("A Bytes ledger needs its zero combinator or a literal, not "
                                      ^ combinator);
@@ -241,7 +273,11 @@ let check (program : S.program) =
                 fail decl.S.span "KARDA-MIDNIGHT-LEDGER"
                   "A Bytes ledger needs a symbol and an initializer")
        | None -> (match width_suffix "bytes" decl.S.combinator with
-        | Some width ->
+        | Some `Oversized ->
+            fail decl.S.span "KARDA-MIDNIGHT-WIDTH"
+              ("Byte width in " ^ decl.S.combinator
+               ^ " is outside the supported range 1..1024")
+        | Some (`Width width) ->
             (match decl.S.args with
              | [S.String (text, _)] ->
                  claim_binding_as_symbol decl;
@@ -256,7 +292,11 @@ let check (program : S.program) =
                  fail decl.S.span "KARDA-MIDNIGHT-CONSTANT"
                    "A bytes constant needs exactly one string literal")
         | None -> (match width_suffix "zeroBytes" decl.S.combinator with
-         | Some width ->
+         | Some `Oversized ->
+             fail decl.S.span "KARDA-MIDNIGHT-WIDTH"
+               ("Byte width in " ^ decl.S.combinator
+                ^ " is outside the supported range 1..1024")
+         | Some (`Width width) ->
              (match decl.S.args with
               | [] ->
                   claim_binding_as_symbol decl;
@@ -282,7 +322,8 @@ let check (program : S.program) =
                       storage = P.Witness; initial_value = P.Absent;
                       span = convert_span decl.S.span } in
                     ignore (add_declaration declaration);
-                    Hashtbl.add by_name decl.S.name id
+                    Hashtbl.add by_name decl.S.name id;
+                    Hashtbl.add callbacks decl.S.name id
                 | _ ->
                     fail decl.S.span "KARDA-MIDNIGHT-CALLBACK"
                       "A witness callback descriptor takes no arguments")
@@ -337,6 +378,16 @@ let check (program : S.program) =
                make id;
                id, true)
     in
+    (* Export symbol agreement: each export names one entry binder, and
+       its symbol must agree with the binder's export symbol. The entry
+       keeps the agreed symbol as its name; disagreement is a precise
+       reject, not a silent rename and not new syntax. *)
+    let export_of_binder = Hashtbl.create 8 in
+    List.iter (fun (export : S.export_decl) ->
+      if Hashtbl.mem entries export.S.entry_name
+         && not (Hashtbl.mem export_of_binder export.S.entry_name)
+      then Hashtbl.add export_of_binder export.S.entry_name export)
+      program.S.exports;
     List.iter (fun binder_name ->
       match Hashtbl.find_opt entries binder_name with
       | None -> ()
@@ -355,6 +406,14 @@ let check (program : S.program) =
                      binder.S.name
                  | Some symbol -> symbol
                in
+               (match Hashtbl.find_opt export_of_binder binder.S.name with
+                | None -> ()
+                | Some export when export.S.symbol <> export_symbol ->
+                    fail_entry export.S.symbol_span "KARDA-MIDNIGHT-EXPORT"
+                      ("Export symbol " ^ export.S.symbol
+                       ^ " disagrees with entry binder " ^ binder.S.name
+                       ^ " exporting " ^ export_symbol)
+                | Some _ -> ());
                let lambda = Hashtbl.find_opt lambdas lambda_name in
                (match lambda with
                 | None ->
@@ -441,7 +500,11 @@ let check (program : S.program) =
                                  fail_entry span "KARDA-MIDNIGHT-ARGUMENT"
                                    "publicBoolean needs one symbol")
                           else (match width_suffix "publicBytes" combinator with
-                           | Some width ->
+                           | Some `Oversized ->
+                               fail_entry span "KARDA-MIDNIGHT-WIDTH"
+                                 ("Byte width in " ^ combinator
+                                  ^ " is outside the supported range 1..1024")
+                           | Some (`Width width) ->
                                (match args with
                                 | [param_expr] ->
                                     (match symbol_of_ref param_expr with
@@ -545,6 +608,29 @@ let check (program : S.program) =
                             "This position needs a plain name reference";
                           None
                     in
+                    (* The single checked-write constructor for every action
+                       form (bound disclosedWrite, seq3-consumed writes, and
+                       the bare disclosedWrite tail, in either reference
+                       spelling): resolves the ledger target, lowers the
+                       value, and refuses raw witness publication at this
+                       frontend even though disclosure is the boundary's
+                       explicit declassifier. *)
+                    let checked_write action_name target_expr value_expr =
+                      match ref_target_id target_expr with
+                      | None -> None
+                      | Some (target, _) ->
+                          let value = to_expression value_expr in
+                          let raw = match value with
+                            | P.Reference (id, _) -> Hashtbl.mem raw_witness id
+                            | _ -> false in
+                          if raw then begin
+                            fail_entry (expr_span value_expr)
+                              "KARDA-MIDNIGHT-WITNESS-PUBLISH"
+                              ("Disclosed write " ^ action_name
+                               ^ " publishes raw witness bytes: derive through persistentHash first");
+                            None
+                          end else Some (target, value)
+                    in
                     List.iter (fun (statement : S.statement) ->
                       match statement with
                       | S.Require { code; condition; span } ->
@@ -566,7 +652,12 @@ let check (program : S.program) =
                                         "KARDA-MIDNIGHT-CALLBACK"
                                         "fetchWitness needs a callback descriptor symbol"
                                   | Some descriptor ->
-                                      (match Hashtbl.find_opt by_name descriptor with
+                                      (match Hashtbl.find_opt callbacks descriptor with
+                                       | None when Hashtbl.mem by_name descriptor ->
+                                           fail_entry (expr_span callback_expr)
+                                             "KARDA-MIDNIGHT-CALLBACK"
+                                             ("fetchWitness needs a witness callback descriptor, not "
+                                              ^ descriptor)
                                        | None ->
                                            fail_entry (expr_span callback_expr)
                                              "KARDA-MIDNIGHT-REFERENCE"
@@ -615,27 +706,16 @@ let check (program : S.program) =
                           else if combinator = "disclosedWrite" then
                             (match args with
                              | [target_expr; value_expr] ->
-                                 (match ref_target_id target_expr with
+                                 (match checked_write name target_expr value_expr with
                                   | None -> ()
-                                  | Some (target, _) ->
-                                      let value = to_expression value_expr in
-                                      let raw = match value with
-                                        | P.Reference (id, _) -> Hashtbl.mem raw_witness id
-                                        | _ -> false in
-                                      if raw then
-                                        fail_entry (expr_span value_expr)
-                                          "KARDA-MIDNIGHT-WITNESS-PUBLISH"
-                                          ("Disclosed write " ^ name
-                                           ^ " publishes raw witness bytes: derive through persistentHash first")
+                                  | Some (target, value) ->
+                                      if Hashtbl.mem writes name then
+                                        fail_entry name_span "KARDA-MIDNIGHT-DUPLICATE"
+                                          ("Duplicate write action " ^ name)
                                       else begin
-                                        if Hashtbl.mem writes name then
-                                          fail_entry name_span "KARDA-MIDNIGHT-DUPLICATE"
-                                            ("Duplicate write action " ^ name)
-                                        else begin
-                                          Hashtbl.add writes name
-                                            (target, value, bind_span);
-                                          write_order := name :: !write_order
-                                        end
+                                        Hashtbl.add writes name
+                                          (target, value, bind_span);
+                                        write_order := name :: !write_order
                                       end)
                              | _ ->
                                  fail_entry span "KARDA-MIDNIGHT-WRITE"
@@ -696,15 +776,14 @@ let check (program : S.program) =
                      | S.Apply { module_name; combinator = "disclosedWrite";
                                  args = [target_expr; value_expr]; span } ->
                          check_module module_name span;
-                         (match ref_target_id target_expr with
-                          | None -> ()
-                          | Some (target, _) ->
-                              if !write_order <> [] then
-                                fail_entry span "KARDA-MIDNIGHT-WRITE"
-                                  "A disclosedWrite tail admits no sibling write bindings"
-                              else
-                                emit (P.Write_public { target;
-                                  value = to_expression value_expr;
+                         if !write_order <> [] then
+                           fail_entry span "KARDA-MIDNIGHT-WRITE"
+                             "A disclosedWrite tail admits no sibling write bindings"
+                         else
+                           (match checked_write lambda.S.name target_expr value_expr with
+                            | None -> ()
+                            | Some (target, value) ->
+                                emit (P.Write_public { target; value;
                                   span = convert_span span }))
                      | S.Apply { span; combinator; _ } ->
                          fail_entry span "KARDA-MIDNIGHT-WRITE"
@@ -791,12 +870,16 @@ let check (program : S.program) =
 
 let check_source ~filename ~source =
   match S.parse ~filename source with
-  | Error diagnostics -> Error (List.map convert_diagnostic diagnostics)
+  | Error diagnostics ->
+      Error (List.map (fun diagnostic ->
+        to_common_diagnostic (convert_diagnostic diagnostic)) diagnostics)
   | Ok program ->
       (match check program with
        | Checked checked -> Ok checked
-       | Invalid diagnostics -> Error diagnostics
+       | Invalid diagnostics -> Error (List.map to_common_diagnostic diagnostics)
        | Outside_subset ->
-           Error [ { P.code = "KARDA-MIDNIGHT-OUTSIDE-SUBSET";
-                     message = "Karda source is outside the supported Midnight privacy subset";
-                     span = convert_span program.S.span } ])
+           let span = convert_span program.S.span in
+           Error [ to_common_diagnostic
+                     { P.code = "KARDA-MIDNIGHT-OUTSIDE-SUBSET";
+                       message = "Karda source is outside the supported Midnight privacy subset";
+                       span } ])
