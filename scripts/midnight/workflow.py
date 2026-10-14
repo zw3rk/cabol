@@ -383,6 +383,8 @@ def kill_process_group(proc: subprocess.Popen[Any], grace: float = 10.0) -> None
 
 
 def _run_one_locked(config: dict[str, Any], lane: dict[str, Any], muse_bin: str) -> dict[str, Any]:
+    if CANCEL_REQUESTED:
+        raise WorkflowError("workflow cancellation stopped this lane before launch")
     root = Path(config["root"])
     worktree = Path(lane["worktree"])
     pre_run_head, pre_run_status = validate_lane_checkout(root, lane)
@@ -435,6 +437,8 @@ def _run_one_locked(config: dict[str, Any], lane: dict[str, Any], muse_bin: str)
     proc: subprocess.Popen[Any] | None = None
     try:
         with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
+            if CANCEL_REQUESTED:
+                raise WorkflowError("workflow cancellation stopped this lane before launch")
             proc = subprocess.Popen(command, cwd=worktree, stdout=stdout, stderr=stderr, start_new_session=True)
             deadline = time.monotonic() + lane["seconds"]
             while True:
@@ -524,6 +528,8 @@ def worktree_lock_path(worktree: Path) -> Path:
 
 
 def run_one(config: dict[str, Any], lane: dict[str, Any], muse_bin: str) -> dict[str, Any]:
+    if CANCEL_REQUESTED:
+        raise WorkflowError("workflow cancellation stopped this lane before launch")
     worktree = Path(lane["worktree"])
     lock_path = worktree_lock_path(worktree)
     lock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -532,6 +538,8 @@ def run_one(config: dict[str, Any], lane: dict[str, Any], muse_bin: str) -> dict
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise WorkflowError(f"lane {lane['id']} already has a running Muse writer") from exc
+        if CANCEL_REQUESTED:
+            raise WorkflowError("workflow cancellation stopped this lane before launch")
         return _run_one_locked(config, lane, muse_bin)
 
 
@@ -558,6 +566,10 @@ def run_lanes(args: argparse.Namespace) -> int:
     futures = {pool.submit(run_one, config, lane, muse_bin): lane["id"] for lane in lanes}
     try:
         for future in concurrent.futures.as_completed(futures):
+            if CANCEL_REQUESTED:
+                for pending in futures:
+                    if not pending.running():
+                        pending.cancel()
             try:
                 status = future.result()
                 failures += not status["semantic_success"]
@@ -566,6 +578,9 @@ def run_lanes(args: argparse.Namespace) -> int:
                 print(f"[{futures[future]}] failed to start: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
     except BaseException:
         CANCEL_REQUESTED = True
+        for future in futures:
+            if not future.running():
+                future.cancel()
         raise
     finally:
         pool.shutdown(wait=True, cancel_futures=True)
@@ -631,7 +646,7 @@ def status(args: argparse.Namespace) -> int:
 
 
 def run_bounded_process(command: list[str], cwd: Path, seconds: float, kill_grace: float) -> int:
-    proc = subprocess.Popen(command, cwd=cwd, start_new_session=True)
+    proc: subprocess.Popen[Any] | None = None
     cancelled: list[int] = []
     previous_handlers: dict[int, Any] = {}
     def request_cancel(signum: int, _frame: Any) -> None:
@@ -639,6 +654,9 @@ def run_bounded_process(command: list[str], cwd: Path, seconds: float, kill_grac
     for signum in (signal.SIGINT, signal.SIGTERM):
         previous_handlers[signum] = signal.signal(signum, request_cancel)
     try:
+        if cancelled:
+            return 128 + cancelled[0]
+        proc = subprocess.Popen(command, cwd=cwd, start_new_session=True)
         deadline = time.monotonic() + seconds
         while True:
             if cancelled:
@@ -657,7 +675,7 @@ def run_bounded_process(command: list[str], cwd: Path, seconds: float, kill_grac
             except subprocess.TimeoutExpired:
                 continue
     except BaseException:
-        if proc.poll() is None:
+        if proc is not None:
             kill_process_group(proc, kill_grace)
         raise
     finally:
@@ -675,8 +693,8 @@ def heavy(args: argparse.Namespace) -> int:
         raise WorkflowError(f"heavy seconds must be between 0 and {MAX_WALL_SECONDS}")
     if args.wait_seconds < 0 or args.wait_seconds > MAX_LOCK_WAIT_SECONDS:
         raise WorkflowError(f"heavy wait-seconds must be between 0 and {MAX_LOCK_WAIT_SECONDS}")
-    if args.kill_grace_seconds < 0 or args.kill_grace_seconds > 300:
-        raise WorkflowError("heavy kill-grace-seconds must be between 0 and 300")
+    if args.kill_grace_seconds < 0 or args.kill_grace_seconds > 5:
+        raise WorkflowError("heavy kill-grace-seconds must be between 0 and 5")
     control_dir.mkdir(parents=True, exist_ok=True)
     lock_path = control_dir / "heavy.lock"
     with lock_path.open("a+b") as lock:
@@ -721,7 +739,7 @@ def build_parser() -> argparse.ArgumentParser:
     heavy_parser.add_argument("--control-dir")
     heavy_parser.add_argument("--seconds", type=float, default=1200)
     heavy_parser.add_argument("--wait-seconds", type=float, default=1200)
-    heavy_parser.add_argument("--kill-grace-seconds", type=float, default=30)
+    heavy_parser.add_argument("--kill-grace-seconds", type=float, default=5)
     heavy_parser.add_argument("command", nargs=argparse.REMAINDER)
     heavy_parser.set_defaults(handler=heavy)
     return parser
