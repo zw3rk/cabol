@@ -1,0 +1,13 @@
+:- module(cross_alias, [go/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(attack_schema).
+:- plutus(v3).
+:- export_validator(go/1).
+:- predicate(pick/3).
+:- argument(pick/3, 1, attack_box, in).
+:- argument(pick/3, 2, integer, out).
+:- argument(pick/3, 3, integer, out).
+:- determinism(pick/3, semidet).
+pick(box(X, Y, closed), X, X).
+pick(box(X, Y, opened), X, X).
+go(script_context(_, _, spending_script(_, just(attack_datum(Box))))) :- pick(Box, N, M), N <= M.

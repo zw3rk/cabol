@@ -399,6 +399,24 @@ let distinct_ints indexes =
   in
   go indexes
 
+let binding_equal left right =
+  match (left, right) with
+  | Alias left_name, Alias right_name -> String.equal left_name right_name
+  | ( Bound { term = left_term; rep = left_rep },
+      Bound { term = right_term; rep = right_rep } ) ->
+      left_rep = right_rep && left_term = right_term
+  | Alias _, Bound _ | Bound _, Alias _ -> false
+
+let bound_equal left right = StringMap.equal binding_equal left right
+
+(* Head unification of a repeated formal, or of an output formal with a
+   pattern variable, adds an alias or a binding on that clause's prefix.
+   The caller's map has neither. Sharing keeps a prefix only when the
+   two maps are the same; any added entry selects the ordinary
+   clause-by-clause lowering, which is a verdict and not a refusal. *)
+let prefix_adds_binding bound (prefix : inline_prefix) =
+  not (bound_equal bound prefix.bound)
+
 (* One constructor unwrap, then a tag test per alternative. A miss is
    the boolean failure, not a second unwrap. *)
 let branch_zero_ctor scope (span : Builder.span) scrutinee alts =
@@ -480,8 +498,9 @@ and inline_call scope (span : Builder.span) (loc : Syntax.span) bound name arity
    repeated name is that clause's equality), prefix tests, body, and
    suffix, and the clauses run in source order. The original heads
    are only a candidate: the decision is [agreed_fork] on the
-   rewritten patterns. Anything else, including a literal the others
-   do not share or a variable the first pattern no longer has,
+   rewritten patterns. A prefix that carries a head-unification alias
+   or binding is not shared. Anything else, including a literal the
+   others do not share or a variable the first pattern no longer has,
    returns [None] so the clause-by-clause lowering runs. Disagreement
    is not a compile refusal. *)
 and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bound
@@ -501,6 +520,8 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
       | Error error -> Some (Error error)
       | Ok reversed -> (
           let prefixes = List.rev reversed in
+          if List.exists (prefix_adds_binding bound) prefixes then None
+          else
           let rewritten =
             List.filter_map
               (fun (prefix : inline_prefix) ->
@@ -594,7 +615,15 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                                                  clause_name rep term (fun bound_i ->
                                                    alias bound_i rest)
                                    in
-                                   alias bound'
+                                   (* Field bindings from the shared decode
+                                      overlay this clause's prefix map, so a
+                                      head-unification entry on that map stays
+                                      in the branch, the body, and the
+                                      continuation. *)
+                                   let branch_bound =
+                                     StringMap.fold StringMap.add bound' clause_prefix.bound
+                                   in
+                                   alias branch_bound
                                      (List.map2
                                         (fun (path, shared) name -> (path, shared, name))
                                         shared_vars names)

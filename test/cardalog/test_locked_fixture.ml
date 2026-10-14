@@ -846,6 +846,34 @@ let test_opened_alternative_keeps_its_variable _ =
   check "opened 5 1" false 5 1 0;
   check "closure tag 3" false 1 5 3
 
+(* Both outputs are the record's first field, so the second field does
+   not decide `N <= M`. Opened and closed datums accept, including a
+   first field larger than the second. An unknown closure tag and a
+   non-record datum reject by the error term. *)
+let test_cross_alias_keeps_both_outputs _ =
+  let filename = "cross_alias.clog" in
+  let path = boundary_probe filename in
+  let source = read_file path in
+  (match Cabol_cardalog.Locked_surface.check_program ~filename:path source with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("cross_alias must check: " ^ Cabol_cardalog.Locked_surface.string_of_error error));
+  let arts = boundary_ok filename in
+  let check label accept a b tag =
+    let ctx = wide ~info:(attack_info a b tag) () in
+    if accept then assert_unit label arts ctx else assert_error_term label arts ctx
+  in
+  List.iter
+    (fun (a, b) ->
+      check (Printf.sprintf "opened %d %d" a b) true a b 0;
+      check (Printf.sprintf "closed %d %d" a b) true a b 1)
+    [ (1, 5); (4, 5); (5, 5); (5, 1); (2, 3) ];
+  check "closure tag 3" false 1 5 3;
+  assert_error_term "integer datum" arts (wide ~info:(datum_info [ i 9 ]) ());
+  assert_error_term "bytes in an integer field" arts
+    (wide ~info:(datum_info [ constr 0 [ b (by "bad"); i 5; constr 0 [] ] ]) ())
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -886,6 +914,7 @@ let suite =
       "only declared closure tags succeed" >:: test_declared_closure_tags;
       "literal validity endpoint keeps both alternatives" >:: test_literal_endpoint_thresholds;
       "opened alternative keeps its own variable" >:: test_opened_alternative_keeps_its_variable;
+      "repeated output keeps the head alias" >:: test_cross_alias_keeps_both_outputs;
     ]
 
 let () = run_test_tt_main suite
