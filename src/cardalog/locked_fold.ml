@@ -272,29 +272,33 @@ and fold_goal scope (goal : T.goal) bound mode (fk : fk) : (C.term, error) resul
    is a thunk so each miss site shares it. A malformed closure is an
    error inside the clause, and the thunk does not run. Other
    multi-clause folds keep the success-only chain in [fold_clauses]. *)
-and fold_or_clauses scope (span : Builder.span) (loc : Syntax.span) bound mode
-    (clauses : T.clause list) actuals (fk : fk) =
+and fold_or_clauses scope ?(owned_reader = false) (span : Builder.span)
+    (loc : Syntax.span) bound mode (clauses : T.clause list) actuals (fk : fk) =
   match clauses with
   | [] -> Ok (fail_term mode span)
-  | [ clause ] -> fold_clause scope span loc bound mode clause actuals fk
+  | [ clause ] ->
+      fold_clause scope ~owned_reader span loc bound mode clause actuals fk
   | clause :: rest ->
       let next_name = fresh scope "ep_next" in
       let unit_name = fresh scope "ep_unit" in
-      let* on_fail = fold_or_clauses scope span loc bound mode rest actuals fk in
+      let* on_fail =
+        fold_or_clauses scope ~owned_reader span loc bound mode rest actuals fk
+      in
       let delayed = lambda unit_name on_fail in
       let mode_try =
         with_fail mode
           (Builder.app span (Builder.var span next_name) [ Builder.unit span ])
       in
-      let* tried = fold_clause scope span loc bound mode_try clause actuals fk in
+      let* tried =
+        fold_clause scope ~owned_reader span loc bound mode_try clause actuals fk
+      in
       Ok (Builder.let_ span next_name delayed tried)
 
 and fold_imported scope (span : Builder.span) (loc : Syntax.span) bound mode
     name arity args (signature : Locked_core.signature) (fk : fk) =
   match List.assoc_opt (name, arity) scope.libraries with
-  | Some clauses
-    when String.equal name "lower_endpoint" || String.equal name "upper_endpoint" ->
-      fold_or_clauses scope span loc bound mode clauses args fk
+  | Some clauses when owned_endpoint_reader name ->
+      fold_or_clauses scope ~owned_reader:true span loc bound mode clauses args fk
   | Some clauses -> fold_clauses scope span loc bound mode clauses args fk
   | None -> (
       match Locked_schema.find_primitive scope.env name with
@@ -372,8 +376,8 @@ and fold_clauses scope (span : Builder.span) (loc : Syntax.span) bound mode
               in
               Ok (Builder.let_ span seen_var acc_after_this rest_term)))
 
-and fold_clause scope (span : Builder.span) (loc : Syntax.span) bound mode
-    (clause : T.clause) actuals (fk : fk) =
+and fold_clause scope ?(owned_reader = false) (span : Builder.span)
+    (loc : Syntax.span) bound mode (clause : T.clause) actuals (fk : fk) =
   let* prefix = inline_prefix scope span loc bound clause actuals in
   let k' mode' bound' =
     apply_suffix scope span loc mode' prefix.suffix
@@ -383,8 +387,9 @@ and fold_clause scope (span : Builder.span) (loc : Syntax.span) bound mode
   let rec wrap bound mode = function
     | [] -> fold_goals scope prefix.renamed bound mode k'
     | (formal, scrutinee) :: rest ->
-        lower_pattern scope ~mode (rewrite_pattern prefix.rename formal)
-          ~scrutinee bound (fun bound' -> wrap bound' mode rest)
+        lower_pattern scope ~mode ~owned_reader
+          (rewrite_pattern prefix.rename formal) ~scrutinee bound
+          (fun bound' -> wrap bound' mode rest)
   in
   let* body = wrap prefix.bound mode prefix.patterns in
   wrap_prefix scope span mode prefix.prefix body

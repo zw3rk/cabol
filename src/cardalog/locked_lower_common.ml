@@ -693,6 +693,32 @@ let literal_boundary (span : Syntax.span) ~got ~length resolution =
    validity-reader law; other semidet patterns keep [decode_constr]. *)
 let closure_not_bool = "validity closure is not a Bool"
 
+(* The closure Bool owned by schema [cardano_plutus_v3]: [opened] is
+   index 0 and [closed] is index 1, both with no fields. The pattern's
+   type name and its indices are not this test. A user sum named
+   [closure], and [neg_inf] (index 0 of [extended] in the same schema),
+   are ordinary constructors. *)
+let library_validity_closure scope (pattern : T.pattern) =
+  match pattern with
+  | T.P_constr { ctor; index; fields = []; _ } when index = 0 || index = 1 ->
+      List.exists
+        (fun (file : Locked_schema.schema_file) ->
+          String.equal file.module_name "cardano_plutus_v3"
+          &&
+          match Locked_schema.find_constructor_in file ctor 0 with
+          | None -> false
+          | Some decl ->
+              decl.index = index && String.equal decl.type_head "closure")
+        scope.env.modules
+  | _ -> false
+
+(* [lower_endpoint] and [upper_endpoint] are the only library readers
+   whose closure miss is fatal. The flag is set by the inliner and the
+   endpoint fold, from the relation name, and only for clauses taken
+   from the imported library. *)
+let owned_endpoint_reader name =
+  String.equal name "lower_endpoint" || String.equal name "upper_endpoint"
+
 let decode_closure_endpoint scope mode (span : Builder.span) ~scrutinee ~index k =
   let miss = fail_term mode span in
   let malformed = Builder.error span closure_not_bool in
@@ -727,7 +753,8 @@ let decode_closure_endpoint scope mode (span : Builder.span) ~scrutinee ~index k
       in
       Ok (Builder.if_ span is_constr yes malformed))
 
-let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~scrutinee bound k =
+let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false) ?resolution
+    (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
   | T.P_var { name = "_"; _ } -> k bound
@@ -751,8 +778,8 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
       in
       decode_to scope ~mode ?width loc rep scrutinee (fun value ->
           unify_var scope ~mode loc span bound name rep value k)
-  | T.P_constr { index; type_head = "closure"; fields = []; span; _ }
-    when index = 0 || index = 1 ->
+  | T.P_constr { index; span; _ } as pattern
+    when owned_reader && library_validity_closure scope pattern ->
       let loc = loc_of_span span in
       decode_closure_endpoint scope mode loc ~scrutinee ~index (fun () -> k bound)
   | T.P_constr { ctor; index; type_head; fields; span } ->
@@ -790,7 +817,7 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
                   | _ -> Ok None
                 in
                 let lower () =
-                  lower_pattern scope ~mode ?resolution field
+                  lower_pattern scope ~mode ~owned_reader ?resolution field
                     ~scrutinee:field_term bound continue
                 in
                 match

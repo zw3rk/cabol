@@ -418,11 +418,13 @@ let prefix_adds_binding bound (prefix : inline_prefix) =
   not (bound_equal bound prefix.bound)
 
 (* One constructor unwrap, then a tag test per alternative. A miss is
-   the boolean failure, not a second unwrap. A shared closure fork is
-   [fatal]: the kind test is a boolean [chooseData] before that unwrap,
-   the field list must be empty, and a tag outside the alternatives is
-   the script error. The matched alternative still returns false when
-   its own comparison misses. *)
+   the boolean failure, not a second unwrap. [fatal] is set only for
+   the closure Bool owned by the validity readers: the kind test is a
+   boolean [chooseData] before that unwrap, the field list must be
+   empty, and a tag outside the alternatives is the script error. Any
+   other fork, including a user sum named closure, misses to false.
+   The matched alternative still returns false when its own comparison
+   misses. *)
 let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
   let miss = fail_term Bool span in
   let malformed = Builder.error span closure_not_bool in
@@ -494,7 +496,10 @@ and lower_imported scope (span : Builder.span) (loc : Syntax.span) bound name ar
      relation has them, lowers a declared primitive, and otherwise falls
      back to the per-family arms below while the families move over. *)
   match List.assoc_opt (name, arity) scope.libraries with
-  | Some clauses -> inline_clauses scope span loc bound clauses args k
+  | Some clauses ->
+      inline_clauses scope
+        ~owned_reader:(owned_endpoint_reader name)
+        span loc bound clauses args k
   | None -> (
       match Locked_schema.find_primitive scope.env name with
       | Some builtin -> lower_primitive scope span loc bound builtin name arity args signature k
@@ -525,8 +530,8 @@ and inline_call scope (span : Builder.span) (loc : Syntax.span) bound name arity
    others do not share or a variable the first pattern no longer has,
    returns [None] so the clause-by-clause lowering runs. Disagreement
    is not a compile refusal. *)
-and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bound
-    (clauses : T.clause list) actuals k =
+and share_record_alternatives scope ?(owned_reader = false) (span : Builder.span)
+    (loc : Syntax.span) bound (clauses : T.clause list) actuals k =
   match shared_fork clauses with
   | None -> None
   | Some (_position, _) -> (
@@ -594,18 +599,19 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
               then None
               else
                 let closure_fork =
+                  owned_reader
+                  &&
                   match pattern_at fork first_pattern with
-                  | Some (T.P_constr { type_head = "closure"; fields = []; index; _ })
-                    when index = 0 || index = 1 ->
-                      true
-                  | _ -> false
+                  | Some pattern -> library_validity_closure scope pattern
+                  | None -> false
                 in
                 let closure_name = fresh_src scope "closure" in
                 let shared_pattern =
                   edit_shared ~vars:shared_vars ~fork ~closure:closure_name [] first_pattern
                 in
                 Some
-                  (lower_pattern scope shared_pattern ~scrutinee bound (fun bound' ->
+                  (lower_pattern scope ~owned_reader shared_pattern ~scrutinee bound
+                     (fun bound' ->
                        match resolve_binding bound' closure_name with
                        | None ->
                            lower_error loc
@@ -666,16 +672,20 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                            branch_zero_ctor scope span closure_term alts ~fatal:closure_fork)))
           | _ -> None))
 
-and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
-    (clauses : T.clause list) actuals k =
-  match share_record_alternatives scope span loc bound clauses actuals k with
+and inline_clauses scope ?(owned_reader = false) (span : Builder.span)
+    (loc : Syntax.span) bound (clauses : T.clause list) actuals k =
+  match
+    share_record_alternatives scope ~owned_reader span loc bound clauses actuals k
+  with
   | Some lowered -> lowered
   | None ->
   let* disjuncts =
     List.fold_left
       (fun result clause ->
         let* collected = result in
-        let* disjunct = inline_clause scope span loc bound clause actuals k in
+        let* disjunct =
+          inline_clause scope ~owned_reader span loc bound clause actuals k
+        in
         Ok (disjunct :: collected))
       (Ok []) clauses
   in
@@ -685,8 +695,8 @@ and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
          Builder.if_ span disjunct (true_term span) otherwise)
        (false_term span) (List.rev disjuncts))
 
-and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
-    (clause : T.clause) actuals k =
+and inline_clause scope ?(owned_reader = false) (span : Builder.span)
+    (loc : Syntax.span) bound (clause : T.clause) actuals k =
   let* prefix = inline_prefix scope span loc bound clause actuals in
   let k' bound' = apply_suffix scope span loc Bool prefix.suffix k bound' in
   (* Destructure the pattern formals outside-in; the body runs with
@@ -694,8 +704,8 @@ and inline_clause scope (span : Builder.span) (loc : Syntax.span) bound
   let rec wrap bound = function
     | [] -> lower_goals scope prefix.renamed bound k'
     | (formal, scrutinee) :: rest ->
-        lower_pattern scope (rewrite_pattern prefix.rename formal) ~scrutinee
-          bound (fun bound' -> wrap bound' rest)
+        lower_pattern scope ~owned_reader (rewrite_pattern prefix.rename formal)
+          ~scrutinee bound (fun bound' -> wrap bound' rest)
   in
   let* body = wrap prefix.bound prefix.patterns in
   wrap_prefix scope span Bool prefix.prefix body

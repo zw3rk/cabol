@@ -738,3 +738,14 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; A user sum named closure stays a semidet miss. The fatal check is the
+; owned validity readers, not the type name.
+(test
+ (name test_closure_scope)
+ (modules test_closure_scope)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
