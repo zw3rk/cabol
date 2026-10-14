@@ -237,6 +237,18 @@ val compile_redeemer_legs_with :
   vector_sc_legs ->
   Cabol_backend.Compile.compile_outcome
 
+(** Scan ``unchecked:`` and merge it with the command line. [Error] is a
+    located unknown-class diagnostic. [Some message] is another route
+    refusing a class that stays off. *)
+val resolve_check_policy :
+  filename:string ->
+  string ->
+  Cabol_common.Check_policy.cli ->
+  (Cabol_common.Check_policy.t * string option, string) result
+
+(** The product CLI warns once, then offers that policy to compile. *)
+val with_check_policy : Cabol_common.Check_policy.t -> (unit -> 'a) -> 'a
+
 val compile_datum_deadline_legs :
   path:string ->
   residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->

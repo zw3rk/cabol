@@ -3082,17 +3082,98 @@ let compile_without_header_with ?requested_optimization ?(name = "Karda-surface-
 let compile_without_header ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1 =
   compile_without_header_with ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1
 
+(** The CLI offers a policy it has already warned about. Library compiles
+    scan the source themselves and warn once. *)
+let offered_check_policy : Cabol_common.Check_policy.t option ref = ref None
+
+let with_check_policy policy f =
+  let saved = !offered_check_policy in
+  offered_check_policy := Some policy;
+  Fun.protect ~finally:(fun () -> offered_check_policy := saved) f
+
+let other_route_name (src : string) : string =
+  match Narrowing.split src with
+  | Ok (Some split) when Constr_case.owns split -> "constr"
+  | Ok (Some _) -> "narrowing"
+  | Ok None | Error _ -> (
+      match Script_argument.split src with
+      | Ok (Some _) -> "script-argument"
+      | Ok None | Error _ -> "canonical")
+
+let refusal_span (policy : Cabol_common.Check_policy.t) : Syntax.span =
+  let located =
+    List.find_map
+      (fun (_, origin) ->
+        match origin with
+        | Cabol_common.Check_policy.Source { line; column; _ } ->
+            Some (Locked_ast.point_span ~line ~col:column)
+        | Cabol_common.Check_policy.Command_line -> None)
+      policy.suppressed
+  in
+  match located with
+  | Some span -> span
+  | None -> Locked_ast.point_span ~line:1 ~col:1
+
+let resolve_check_policy ~filename src cli =
+  match Locked_parse.scan_unchecked ~filename src with
+  | Error (span, message) ->
+      Error
+        (Printf.sprintf "KARD-E2801 %s: %s" (Syntax.string_of_span span)
+           message)
+  | Ok directives ->
+      let policy = Cabol_common.Check_policy.merge ~cli ~source:directives in
+      let refusal =
+        if
+          Cabol_common.Check_policy.any_off policy
+          && not (Locked_surface.owns src)
+        then
+          Cabol_common.Check_policy.refusal ~route:(other_route_name src)
+            policy
+        else None
+      in
+      Ok (policy, refusal)
+
+let prepare_check_policy ~path src : Cabol_common.Check_policy.t =
+  match !offered_check_policy with
+  | Some policy -> policy
+  | None -> (
+      match Locked_parse.scan_unchecked ~filename:path src with
+      | Error (span, message) ->
+          Locked_ast.refuse Locked_ast.code_parse span message
+      | Ok directives ->
+          let policy =
+            Cabol_common.Check_policy.merge
+              ~cli:Cabol_common.Check_policy.empty_cli ~source:directives
+          in
+          Cabol_common.Check_policy.report policy;
+          (match
+             if
+               Cabol_common.Check_policy.any_off policy
+               && not (Locked_surface.owns src)
+             then
+               Cabol_common.Check_policy.refusal
+                 ~route:(other_route_name src) policy
+             else None
+           with
+           | None -> ()
+           | Some message ->
+               Locked_ast.refuse Locked_ast.code_check_route
+                 (refusal_span policy) message);
+          policy)
+
 let compile_body ?requested_optimization ?(name = "Karda-surface-residual")
     ?(path = public_fc03_default_path) ?fc01_specialization
     ?fc05_specialization ?residual_mode ?(route_control = Auto) ?output_file
     ?params_sidecar (src : string) : Compile.compile_outcome =
+  let check_policy = prepare_check_policy ~path src in
   let expected = match route_control with Expected _ -> true | Auto -> false in
   (* WO-QR-karda route landing: a source using the locked-surface spellings
      (the q-shaped module form) owns the locked route.  The gate is per-form
      and comment-aware, so every program that parsed before keeps its exact
      route; Expected (flagship) control is never rerouted. *)
   if (not expected) && Locked_surface.owns src then
-    Locked_surface.compile_with ?requested_optimization ?output_file ~path src
+    Locked_surface.compile_with ?requested_optimization ?output_file ~path
+      ~check_policy src
   else
   match Narrowing.split src with
   | Error error -> refuse error
@@ -3320,7 +3401,10 @@ let compile_located_common ?requested_optimization ?(name = "Karda-surface-resid
      | None -> ());
     (* WO-QR-karda route landing: the locked q-surface route (per-form
        ownership, see [compile_body]). *)
-    if Locked_surface.owns src then Locked_surface.compile_with ?requested_optimization ?output_file ~path src
+    let check_policy = prepare_check_policy ~path src in
+    if Locked_surface.owns src then
+      Locked_surface.compile_with ?requested_optimization ?output_file ~path
+        ~check_policy src
     else
     match Narrowing_impl.split_structured src with
     | Some located_split ->

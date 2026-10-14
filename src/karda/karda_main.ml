@@ -593,15 +593,26 @@ let parse_public_compile_args (args : string list) :
   in
   loop None None None None None None false args
 
+(** Warn once from the merged policy, then run [f]. A scan error or a route
+    refusal is status 1 and does not compile. *)
+let finish_with_check_policy ~filename src check_cli f =
+  match Surface.resolve_check_policy ~filename src check_cli with
+  | Error text ->
+      prerr_endline text;
+      1
+  | Ok (check_policy, Some message) ->
+      Cabol_common.Check_policy.report check_policy;
+      prerr_endline ("error: " ^ message);
+      1
+  | Ok (check_policy, None) ->
+      Cabol_common.Check_policy.report check_policy;
+      Surface.with_check_policy check_policy (fun () -> f check_policy)
+
 (** Exact installed family profile: compile, validate five artifacts, then
     publish them as one transaction. Failures exit 2 with empty stdout. *)
 let cmd_compile_public_profile ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (profile : public_compile_profile) =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
@@ -619,6 +630,8 @@ let cmd_compile_public_profile ?requested_optimization
            unapplied audit form is not deployable (SUB-PARAM-1)";
         2)
       else
+      finish_with_check_policy ~filename:profile.source source check_cli
+        (fun check_policy ->
       let outcome =
         without_compiler_chatter (fun () ->
             Surface.compile_located_for_output_with ?requested_optimization ~path:profile.source
@@ -692,7 +705,7 @@ let cmd_compile_public_profile ?requested_optimization
                     | Ok () -> 0
                     | Error message ->
                         prerr_endline message;
-                        2)))))
+                        2))))))
 
 let cmd_version () =
   print_endline version_string;
@@ -728,10 +741,6 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
     (fc05_specialization : Fc05_live.specialization option)
     (residual_mode : Cabol_backend.Backend_artifacts.residual_mode option)
     ~family_diagnostic : int =
-  let check_policy =
-    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
-  in
-  Cabol_common.Check_policy.report check_policy;
   match read_file path with
   | Error message -> unreadable_file path message
   | Ok src -> (
@@ -747,6 +756,7 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
       prerr_endline (Migration.located ~path hit);
       1
   | None ->
+  finish_with_check_policy ~filename:path src check_cli (fun check_policy ->
   (* GEN-8: --flagship always dispatches compile_auto. Factory PKH/int
      flags remain an optional overlay (fc05_specialization). They take
      effect only when the source itself classifies as the FC05 vault;
@@ -832,7 +842,7 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
                  (Cabol_backend.Backend_artifacts.cli_stamp_of_option
                     a.residual_mode);
                print_diagnostics out.diagnostics;
-               0))
+               0)))
 
 (** [karda check FILE] — parse + compile; diagnostics only (no UPLC emit). *)
 let cmd_check (path : string) ~family_diagnostic : int =

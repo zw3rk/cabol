@@ -451,8 +451,10 @@ and parse_arg p =
 
 (* Program-level grammar:
 
-   program := (import | lambda_def | combinator_bind | export_stmt)*
+   program := (import | unchecked | lambda_def | combinator_bind | export_stmt)*
    import          := `imports` `:` sym_vector `;`
+   unchecked       := `unchecked` `:` sym_vector `;`
+                      sym is ledgerContext | faultGuards | purpose
    lambda_def      := ident `:` `{` `[` params `]` body `}` (`;`)?
    combinator_bind := ident `:` `PlutusV3` `.` `spendingValidator`
                       `[` ident `.` ident `;` expr `]` (`;`)?
@@ -464,6 +466,18 @@ and parse_arg p =
    trailing binding without a following expression is the value (q's
    statement-value rule: the corpus's helpers all end with a bare name, the
    fixture ends with the `1b` atom). *)
+
+let check_class_names = "ledgerContext, faultGuards, purpose"
+
+let check_class_of = function
+  | "ledgerContext" -> Some Cabol_common.Check_policy.Ledger_context
+  | "faultGuards" -> Some Cabol_common.Check_policy.Fault_guards
+  | "purpose" -> Some Cabol_common.Check_policy.Purpose
+  | _ -> None
+
+let unknown_check_message name =
+  Printf.sprintf
+    "unknown check class `%s`; the classes are %s" name check_class_names
 
 let parse_sym_vector (p : parser_state) : (string * S.span) list =
   let rec loop acc =
@@ -646,6 +660,7 @@ let parse_lambda_tail (p : parser_state) ~(name : string)
 let parse_program (p : parser_state) : program =
   let imports = ref [] in
   let import_span = ref None in
+  let unchecked = ref [] in
   let lambdas = ref [] in
   let combinators = ref [] in
   let exports = ref [] in
@@ -690,6 +705,24 @@ let parse_program (p : parser_state) : program =
             "imports takes a backtick symbol vector, as in imports:`PlutusV3`VestingDatumV1;";
         imports := !imports @ syms;
         import_span := Some (tok_span t);
+        loop ())
+    | Some (TIdent "unchecked") -> (
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        ignore (pexpect p TColon "`:` after `unchecked`");
+        let syms = parse_sym_vector p in
+        ignore (pexpect p TSemi "`;` closing the unchecked line");
+        if syms = [] then
+          pfail (tok_span t)
+            ("unchecked takes a backtick symbol vector, as in \
+              unchecked:`ledgerContext`faultGuards`purpose;");
+        List.iter
+          (fun (name, span) ->
+            match check_class_of name with
+            | Some _ -> ()
+            | None -> pfail span (unknown_check_message name))
+          syms;
+        unchecked := !unchecked @ syms;
         loop ())
     | Some (TIdent "PlutusV3") -> (
         let kw = Option.get (pcurrent p) in
@@ -802,14 +835,96 @@ let parse_program (p : parser_state) : program =
               "expected `{[` or `PlutusV3.` after `:`")
     | Some _ ->
         pfail (tok_span (Option.get (pcurrent p)))
-          "expected `imports:`, a lambda definition, or the PlutusV3 combinators"
+          "expected `imports:`, `unchecked:`, a lambda definition, or the PlutusV3 combinators"
   in
   loop ();
   { pimports = !imports;
     pimport_span = !import_span;
+    punchecked = !unchecked;
     plambdas = !lambdas;
     pcombinators = !combinators;
     pexports = !exports }
+
+(** Header lines ``unchecked:`ledgerContext`faultGuards`purpose;``.
+
+    A class named here is off. The scan is line-oriented and skips slash
+    comments, so a canonical program that never spells the header is
+    unchanged. An unknown symbol is a located error that lists the three
+    names. *)
+let scan_unchecked ~(filename : string) (src : string) :
+    (Cabol_common.Check_policy.source_directive list, S.span * string) result =
+  let lines = String.split_on_char '\n' src in
+  let directives = ref [] in
+  let failure = ref None in
+  let fail span message = failure := Some (span, message) in
+  List.iteri
+    (fun idx line ->
+      if !failure = None then
+        let line_no = idx + 1 in
+        let len = String.length line in
+        let rec skip i =
+          if i < len && (line.[i] = ' ' || line.[i] = '\t' || line.[i] = '\r')
+          then skip (i + 1)
+          else i
+        in
+        let start = skip 0 in
+        let keyword = "unchecked:" in
+        let kw_len = String.length keyword in
+        if
+          start < len && line.[start] <> '/'
+          && start + kw_len <= len
+          && String.sub line start kw_len = keyword
+        then
+          let kw_col = start + 1 in
+          let kw_span = point_span ~line:line_no ~col:kw_col in
+          let rec symbols j acc =
+            let j = skip j in
+            if j >= len then
+              fail kw_span "expected `;` closing the unchecked line"
+            else if line.[j] = ';' then
+              if acc = [] then
+                fail kw_span
+                  "unchecked takes a backtick symbol vector, as in \
+                   unchecked:`ledgerContext`faultGuards`purpose;"
+              else
+                let after = skip (j + 1) in
+                if after < len && line.[after] <> '/' then
+                  fail
+                    (point_span ~line:line_no ~col:(after + 1))
+                    "expected the end of the unchecked line after `;`"
+                else directives := !directives @ List.rev acc
+            else if line.[j] = '`' then
+              let name_at = j + 1 in
+              let rec ident k =
+                if k < len && is_ident_char line.[k] then ident (k + 1) else k
+              in
+              let name_end = ident name_at in
+              if name_end = name_at then
+                fail
+                  (point_span ~line:line_no ~col:(j + 1))
+                  "expected a check-class symbol after the backtick"
+              else
+                let name = String.sub line name_at (name_end - name_at) in
+                let span = point_span ~line:line_no ~col:(name_at + 1) in
+                match check_class_of name with
+                | None -> fail span (unknown_check_message name)
+                | Some klass ->
+                    symbols name_end
+                      ({ Cabol_common.Check_policy.klass;
+                         file = filename;
+                         line = line_no;
+                         column = kw_col }
+                      :: acc)
+            else
+              fail
+                (point_span ~line:line_no ~col:(j + 1))
+                "expected a backtick check-class symbol or `;`"
+          in
+          symbols (start + kw_len) [])
+    lines;
+  match !failure with
+  | Some error -> Error error
+  | None -> Ok !directives
 
 (* ------------------------------------------------------------------ *)
 (* Route ownership — per-form, comment-aware                           *)

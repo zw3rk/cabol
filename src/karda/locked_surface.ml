@@ -186,9 +186,24 @@ let inspect ?(dir = ".") (src : string) : (string * kind * string option) option
 (** The locked-surface route: lex, parse, check, lower.  Refusals raise the
     structured controlled error with the code, the located span, and the
     legacy rendering — the same diagnostic shape as every karda route. *)
-let compile_with ?requested_optimization ?(output_file : string option) ~(path : string) (src : string) :
-    Compile.compile_outcome =
+let compile_with ?requested_optimization ?(output_file : string option)
+    ?(check_policy : Cabol_common.Check_policy.t option) ~(path : string)
+    (src : string) : Compile.compile_outcome =
   ignore output_file;
+  let policy =
+    match check_policy with
+    | Some policy -> policy
+    | None -> (
+        match Locked_parse.scan_unchecked ~filename:path src with
+        | Error (span, message) -> refuse code_parse span message
+        | Ok directives ->
+            let policy =
+              Cabol_common.Check_policy.merge
+                ~cli:Cabol_common.Check_policy.empty_cli ~source:directives
+            in
+            Cabol_common.Check_policy.report policy;
+            policy)
+  in
   match Locked_lex.lex src with
   | Error (span, message) -> refuse code_lex span message
   | Ok toks ->
@@ -202,7 +217,10 @@ let compile_with ?requested_optimization ?(output_file : string option) ~(path :
           let checked =
             Locked_program.check_program ~dir:(Filename.dirname path) prog
           in
-          let outcome = Locked_decode.build_policy_with ?requested_optimization ~path ~source:src checked in
+          let outcome =
+            Locked_decode.build_policy_with ?requested_optimization ~path
+              ~source:src ~check_policy:policy checked
+          in
           match outcome.Compile.artifacts with
           | None ->
               let backend_message =

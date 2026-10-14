@@ -60,6 +60,51 @@ let emit_isolated (build : unit -> C.term) : C.term =
   restore_openings saved;
   term
 
+(** Active check policy for this lowering. Default is every class on, and
+    every branch below takes the pre-existing term in that case. *)
+let active_policy = ref Cabol_common.Check_policy.all_on
+
+let with_policy policy f =
+  let saved = !active_policy in
+  active_policy := policy;
+  Fun.protect ~finally:(fun () -> active_policy := saved) f
+
+let class_on klass =
+  Cabol_common.Check_policy.class_on !active_policy klass
+
+let ledger_on () = class_on Cabol_common.Check_policy.Ledger_context
+let fault_on () = class_on Cabol_common.Check_policy.Fault_guards
+let purpose_on () = class_on Cabol_common.Check_policy.Purpose
+
+let spelling_base (spelling : string) =
+  match String.rindex_opt spelling '.' with
+  | None -> spelling
+  | Some dot ->
+      String.sub spelling (dot + 1) (String.length spelling - dot - 1)
+
+let ledger_spelling (spelling : string) =
+  match spelling_base spelling with
+  | "ScriptContext" | "TxInfo" | "TxOutRef" | "SpendingScript"
+  | "RewardingScript" | "MintingScript" | "CertifyingScript"
+  | "VotingScript" | "ProposingScript" ->
+      true
+  | _ -> false
+
+let purpose_script (spelling : string) =
+  match spelling_base spelling with
+  | "SpendingScript" | "RewardingScript" | "MintingScript"
+  | "CertifyingScript" | "VotingScript" | "ProposingScript" ->
+      true
+  | _ -> false
+
+let purpose_require (message : string) =
+  match message with
+  | "Not a spending script" | "Not a rewarding script" | "Not a minting script"
+  | "Not a certifying script" | "Not a voting script"
+  | "Not a proposing script" ->
+      true
+  | _ -> false
+
 (** A TxInfo field already headed by the arity walk, or a fresh extract. *)
 let with_tx_field ~(txinfo : C.var) ~(idx : int) (k : C.var -> C.term) : C.term
     =
@@ -132,16 +177,18 @@ let tx_fields_needed (stmts : checked_stmt list) (final : lexpr option) :
     the script error, never a builtin fault. *)
 let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
     (body : C.term) : C.term =
-  let got = H.fresh_var "lk_dk" in
-  let ok = H.fresh_var "lk_dk_ok" in
-  H.bind_primop
-    C.PChooseData
-    [ C.TVar cell;
-      C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
-      C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
-    got
-    (H.bind_primop C.PEq [ C.TVar got; C.TValue (C.VInt want) ] ok
-       (C.TIf (C.TVar ok, body, C.TError reject)))
+  if fault_on () then
+    let got = H.fresh_var "lk_dk" in
+    let ok = H.fresh_var "lk_dk_ok" in
+    H.bind_primop
+      C.PChooseData
+      [ C.TVar cell;
+        C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
+        C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
+      got
+      (H.bind_primop C.PEq [ C.TVar got; C.TValue (C.VInt want) ] ok
+         (C.TIf (C.TVar ok, body, C.TError reject)))
+  else body
 
 (** One walk of a list that must have exactly [arity] cells. Null is
     tested before every tail, so a short list is the script error. Cells
@@ -295,7 +342,7 @@ let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
     openings are not exported into it. The finite arm and the infinite
     arm each build their own downstream continuation; neither arm's
     openings fill the other arm's table. *)
-let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
+let validity_checked ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =
   let malformed_msg =
     "karda locked surface: the tx validity interval is not a readable \
@@ -411,6 +458,83 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
       emit_isolated (fun () -> finite endpoint),
       interval_walk )
 
+(** Ledger-context off: project a finite bound's integer and read the
+    closure. Tag 0 is open (lower adds one, upper subtracts one). Every
+    other closure tag, including Constr 2, reads as closed and is not
+    rejected. Interval and bound tags are not checked. A non-finite
+    extended point takes [infinite]. *)
+let validity_unchecked ~(upper : bool) ~(txinfo : C.var)
+    ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =
+  let endpoint = H.fresh_var "lk_u_end" in
+  let k_eff = H.fresh_cont "lk_u_eff" in
+  let bound_idx =
+    if upper then Schema.Interval.upper_bound_idx
+    else Schema.Interval.lower_bound_idx
+  in
+  let open_pair (cell : C.var) (k : C.var -> C.var -> C.term) : C.term =
+    let pair = H.fresh_var "lk_u_pair" in
+    let tag = H.fresh_var "lk_u_tag" in
+    let flds = H.fresh_var "lk_u_flds" in
+    H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
+      (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+         (H.bind_primop C.PSndPair [ C.TVar pair ] flds (k tag flds)))
+  in
+  let adjust ~(raw : C.var) ~(ctag : C.var) : C.term =
+    let is_open = H.fresh_var "lk_u_open" in
+    let adjusted = H.fresh_var "lk_u_adj" in
+    let opened =
+      H.bind_primop
+        (if upper then C.PSub else C.PAdd)
+        [ C.TVar raw; C.TValue (C.VInt 1) ]
+        adjusted
+        (C.TContApp (k_eff, [ C.TVar adjusted ]))
+    in
+    H.bind_primop C.PEq [ C.TVar ctag; C.TValue (C.VInt 0) ] is_open
+      (C.TIf (C.TVar is_open, opened, C.TContApp (k_eff, [ C.TVar raw ])))
+  in
+  let walk =
+    with_tx_field ~txinfo ~idx:Schema.TxInfo.valid_range (fun range_d ->
+        let range_flds = H.fresh_var "lk_u_range" in
+        H.unpack_constr_fields range_d range_flds
+          (let bound_d = H.fresh_var "lk_u_bound" in
+           H.access_field_at range_flds bound_idx bound_d
+             (let bound_flds = H.fresh_var "lk_u_bflds" in
+              H.unpack_constr_fields bound_d bound_flds
+                (let ext = H.fresh_var "lk_u_ext" in
+                 H.access_field_at bound_flds Schema.Interval.Bound.extended_idx
+                   ext
+                   (let clos = H.fresh_var "lk_u_clos" in
+                    H.access_field_at bound_flds
+                      Schema.Interval.Bound.closure_idx clos
+                      (open_pair ext (fun etag eflds ->
+                           open_pair clos (fun ctag _cflds ->
+                               let is_finite = H.fresh_var "lk_u_fin" in
+                               let raw_d = H.fresh_var "lk_u_rawd" in
+                               let raw = H.fresh_var "lk_u_raw" in
+                               let read =
+                                 H.access_field_at eflds
+                                   Schema.Interval.Extended.finite_value_idx
+                                   raw_d
+                                   (H.bind_primop C.PUnIData [ C.TVar raw_d ]
+                                      raw (adjust ~raw ~ctag))
+                               in
+                               H.bind_primop
+                                 C.PEq
+                                 [ C.TVar etag;
+                                   C.TValue
+                                     (C.VInt Schema.Interval.Extended.finite_tag)
+                                 ]
+                                 is_finite
+                                 (C.TIf (C.TVar is_finite, read, infinite ()))))))))))
+  in
+  C.TLetCont (k_eff, [ endpoint ], finite endpoint, walk)
+
+let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
+    ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =
+  if ledger_on () then
+    validity_checked ~upper ~txinfo ~finite ~infinite
+  else validity_unchecked ~upper ~txinfo ~finite ~infinite
+
 (** One complete pass over a byte list, validating every element and
     oring the needle match into the accumulator. The recursion always
     continues to the tail (no early exit), so the accumulator is only
@@ -454,7 +578,7 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
     let validate =
       match elem with
       | BEHash28 ->
-          let compare =
+          let compare () =
             H.bind_primop C.PUnBData [ C.TVar head ] raw
               (H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
                  (H.bind_primop
@@ -464,7 +588,13 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
                     len_ok
                     (C.TIf (C.TVar len_ok, equals, C.TError hash_msg))))
           in
-          expect_data_kind ~cell:head ~want:4 ~reject:hash_msg compare
+          (* Both on: the kind test wraps the same unB and length-28 walk.
+             Fault-guards off keeps that walk and drops only the kind test.
+             Ledger off compares the cells and does not build the walk. *)
+          if ledger_on () && fault_on () then
+            expect_data_kind ~cell:head ~want:4 ~reject:hash_msg (compare ())
+          else if ledger_on () then compare ()
+          else equals
       | BEPlain ->
           let _validated = H.fresh_var "lk_in_bytes" in
           H.bind_primop C.PUnBData [ C.TVar head ] _validated equals
@@ -512,10 +642,18 @@ let scalar_membership ~(elem : byte_elem) ~(needle : C.term) ~(lst : C.var)
 let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
   let lst = H.fresh_var "lk_sign_lst" in
   with_tx_field ~txinfo ~idx:Schema.TxInfo.signatories (fun fld_d ->
-      expect_data_kind ~cell:fld_d ~want:2
-        ~reject:
-          "karda locked surface: tx signatories are not a list of key hashes"
-        (H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst)))
+      (* The unlist is built first, as the old argument was. Both classes
+         on wrap it with the list-kind test. Ledger off or fault-guards
+         off leave the unlist: a non-list faults in the builtin. *)
+      let unlisted =
+        H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst)
+      in
+      if ledger_on () && fault_on () then
+        expect_data_kind ~cell:fld_d ~want:2
+          ~reject:
+            "karda locked surface: tx signatories are not a list of key hashes"
+          unlisted
+      else unlisted)
 
 (** The membership VECTOR fold (list-left membership, KRD-08/KRD-10): for
     every element of [needle_list] — which ARRIVES as the untagged list,
@@ -765,21 +903,29 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
     | Shape_int -> "an integer"
     | Shape_bytes28 -> "a 28-byte key hash"
   in
-  let expect_tag ~(cell : C.var) ~(want : int) ~(reject : string)
+  (* [keep] false returns [body]. The default builds the old chooseData. *)
+  let expect_tag ~(cell : C.var) ~(want : int) ~(reject : string) ?(keep = true)
       (body : C.term) : C.term =
-    prim_k C.PChooseData
-      [ C.TVar cell;
-        C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
-        C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
-      ~k:(fun got ->
-        prim_k C.PEq [ C.TVar got; C.TValue (C.VInt want) ]
-          ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError reject)))
+    if keep then
+      prim_k C.PChooseData
+        [ C.TVar cell;
+          C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
+          C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
+        ~k:(fun got ->
+          prim_k C.PEq [ C.TVar got; C.TValue (C.VInt want) ]
+            ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError reject)))
+    else body
   in
   let finish ~(tag_var : C.var) ~(fields : C.var) (slots : (int * C.var) list)
       : C.term =
+    (* A purpose script whose tag test was skipped did not prove the tag. *)
+    let remembered =
+      if purpose_on () || not (purpose_script cspelling) then Some ctag
+      else None
+    in
     store_opening d
       { o_tag = tag_var;
-        o_tag_const = Some ctag;
+        o_tag_const = remembered;
         o_fields = fields;
         o_arity = Some arity;
         o_slots = slots;
@@ -830,7 +976,18 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                             fit
                             (C.TIf (C.TVar fit, after, C.TError reject))))
               in
-              expect_tag ~cell:head ~want:(kind_tag sk) ~reject proven
+              (* Bytes with no following unB stay. An integer kind stays on a
+                 ledger spelling (the TxOutRef index is not unwrapped here)
+                 and drops on user Data so a later unIData can fault. A key
+                 hash drops only the kind test; the length stays in [proven]. *)
+              let force =
+                match sk with
+                | Shape_bytes -> true
+                | Shape_int -> ledger_spelling cspelling
+                | Shape_bytes28 -> false
+              in
+              expect_tag ~cell:head ~want:(kind_tag sk) ~reject
+                ~keep:(fault_on () || force) proven
         in
         let step =
           match List.assoc_opt index slots with
@@ -850,15 +1007,17 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
     | Some known when known = ctag -> body
     | Some _ -> C.TError tag_message
     | None ->
-        prim_k C.PEq [ C.TVar tag_var; C.TValue (C.VInt ctag) ]
-          ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError tag_message))
+        if purpose_on () || not (purpose_script cspelling) then
+          prim_k C.PEq [ C.TVar tag_var; C.TValue (C.VInt ctag) ]
+            ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError tag_message))
+        else body
   in
   match lookup_opening d with
   | Some o ->
       prove ~tag_var:o.o_tag ~tag_const:o.o_tag_const ~fields:o.o_fields
         ~slots:o.o_slots
   | None ->
-      expect_tag ~cell:d ~want:0 ~reject:not_constr
+      expect_tag ~cell:d ~want:0 ~reject:not_constr ~keep:(fault_on ())
         (let pair = H.fresh_var "lk_cast_pair" in
          let tag = H.fresh_var "lk_cast_tag" in
          let flds = H.fresh_var "lk_cast_flds" in
@@ -1036,7 +1195,9 @@ let rec emit_expr ~(path : string) ~(env : lenv)
       if List.length cshapes <> carity then
         invalid_arg "locked_surface: cast shape list does not match the arity";
       emit_as_data ~path ~env ~txinfo ~own_policy csubject
-        ~k:(fun d -> emit_shaped_cast ~d ~ctag ~cspelling ~cshapes k)
+        ~k:(fun d ->
+          if (not (ledger_on ())) && ledger_spelling cspelling then k d
+          else emit_shaped_cast ~d ~ctag ~cspelling ~cshapes k)
   | LNominalField (subject, idx) ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d -> project_field ~cell:d ~idx k)
@@ -1488,7 +1649,10 @@ let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
       "karda locked surface: the TxInfo is not Constr %d with exactly %d fields"
       tag arity
   in
-  expect_constr ~cell:txinfo ~tag ~arity ~reject ~needed (fun _ -> continue ())
+  if ledger_on () then
+    expect_constr ~cell:txinfo ~tag ~arity ~reject ~needed (fun _ ->
+        continue ())
+  else continue ()
 
 (** Emit the checked statements in order, then the Boolean result through
     the policy boundary: require aborts on false with its own message
@@ -1506,12 +1670,17 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
           emit_expr ~path ~env ~txinfo ~own_policy fe ~k:k_result
       | None -> invalid_arg "locked_surface: policy without a Boolean result")
   | CRequire (message, cond, span) :: rest ->
-      emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->
-          located ~path span
-            (C.TIf (C.TVar b,
-               emit_stmts ~path ~env ~txinfo ~own_policy rest
-                 final ~k_result,
-               C.TError message)))
+      (* A purpose require is the declared-purpose test. Off, the statement
+         is not emitted. Every other require, including the user's, stays. *)
+      if (not (purpose_on ())) && purpose_require message then
+        emit_stmts ~path ~env ~txinfo ~own_policy rest final ~k_result
+      else
+        emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->
+            located ~path span
+              (C.TIf (C.TVar b,
+                 emit_stmts ~path ~env ~txinfo ~own_policy rest
+                   final ~k_result,
+                 C.TError message)))
   | CExpr (value, _) :: rest ->
       (* M2: a bare statement evaluates for effects; its value is dropped. *)
       emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun _ ->

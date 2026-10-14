@@ -38,6 +38,7 @@ let code_module_form = "KARD-E2832"
 (* R4BS re-base: the byte views' checker code (the parser shapes refuse
    through KARD-E2801, as every grammar law does). *)
 let code_byte_view = "KARD-E2833"
+let code_check_route = "KARD-E2840"
 
 (* M1 (EP-KARDA): the R1/R2 code block. *)
 let code_r1_arity = "KARD-E2900"
@@ -209,6 +210,7 @@ type export = { esym : string * S.span; evalue : string * S.span; espan : S.span
 type program = {
   pimports : (string * S.span) list; (* symbol vector after imports: *)
   pimport_span : S.span option;
+  punchecked : (string * S.span) list; (* symbol vector after unchecked: *)
   plambdas : lambda list;            (* in definition order *)
   pcombinators : combinator list;
   pexports : export list;
