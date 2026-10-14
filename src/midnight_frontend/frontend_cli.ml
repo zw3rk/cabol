@@ -22,6 +22,13 @@ type privacy_source = {
      Cabol_midnight.Checked_input.diagnostic list) result;
 }
 
+type map_source = {
+  claims_source : filename:string -> source:string -> bool;
+  check_source : filename:string -> source:string ->
+    (Cabol_midnight.Map_input.checked,
+     Cabol_midnight.Checked_input.diagnostic list) result;
+}
+
 let help = {|Midnight source commands:
   frontend check SOURCE [--target MIDNIGHT-ZKIR-V1] [--json]
   frontend compile SOURCE -o BUNDLE --profile PATH
@@ -222,7 +229,8 @@ let report_cli_error ~json message =
   else Printf.eprintf "error: %s\n%!" message;
   2
 
-let run ?privacy_source ~check_source args =
+let run ?(map_source : map_source option) ?(privacy_source : privacy_source option)
+    ~check_source args =
   match parse args with
   | Help text -> print_string text; flush stdout; 0
   | Error error -> report_cli_error ~json:error.json error.message
@@ -234,8 +242,12 @@ let run ?privacy_source ~check_source args =
         let source_digest = Digestif.SHA256.(to_hex (digest_string source)) in
         let prepared : (Cabol_midnight.Product_service.prepared,
                         Cabol_midnight.Checked_input.diagnostic list) result =
-          match privacy_source with
-          | Some privacy when privacy.claims_source ~filename ~source ->
+          match map_source, privacy_source with
+          | Some map, _ when map.claims_source ~filename ~source ->
+              (match map.check_source ~filename ~source with
+               | Error diagnostics -> Error diagnostics
+               | Ok checked -> Cabol_midnight.Product_service.prepare_map checked)
+          | _, Some privacy when privacy.claims_source ~filename ~source ->
               (match privacy.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
                | Ok checked -> Cabol_midnight.Product_service.prepare_privacy checked)

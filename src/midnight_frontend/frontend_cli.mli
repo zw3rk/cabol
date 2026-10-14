@@ -27,6 +27,15 @@ type privacy_source = {
 (** Language-owned privacy grammar selection and typed admission. A claimed
     privacy source never falls back to Boolean or legacy CABOL admission. *)
 
+type map_source = {
+  claims_source : filename:string -> source:string -> bool;
+  check_source : filename:string -> source:string ->
+    (Cabol_midnight.Map_input.checked,
+     Cabol_midnight.Checked_input.diagnostic list) result;
+}
+(** Language-owned map grammar and typed admission. A claimed map source
+    cannot fall back to privacy, Boolean or legacy CABOL admission. *)
+
 val parse : string list -> parse_result
 
 (** Select the source target before a frontend's Cardano elaboration. An explicit
@@ -43,6 +52,7 @@ val admit_source :
   (checked_snapshot, Cabol_midnight.Checked_input.diagnostic list) result
 
 val run :
+  ?map_source:map_source ->
   ?privacy_source:privacy_source ->
   check_source:(filename:string -> source:string ->
     (Cabol_midnight.Checked_input.checked,

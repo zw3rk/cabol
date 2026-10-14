@@ -2,12 +2,15 @@
  (name cabol_midnight)
  (public_name cabol.midnight)
  (libraries cabol.common cabol.parser cabol.validation yojson unix zarith digestif)
- (private_modules checked_input_lower privacy_input_lower)
+ (private_modules checked_input_lower privacy_input_lower map_input_lower)
  (modules
   checked_input
   checked_input_lower
   privacy_input
   privacy_input_lower
+  map_input
+  map_input_lower
+  cabol_map_adapter
   cabol_boolean_adapter
   cabol_privacy_adapter
   product_service

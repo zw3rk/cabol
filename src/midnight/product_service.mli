@@ -10,6 +10,10 @@ val prepare_privacy : Privacy_input.checked -> (prepared, diagnostic list) resul
 (** Family route for the typed privacy boundary. Always lowers the immutable
     checked result and records its source-only provenance in the ABI. *)
 
+val prepare_map : Map_input.checked -> (prepared, diagnostic list) result
+(** Typed family map route. Retains the current exact C1 opt-in policy and
+    records original frontend declaration, entry and expression provenance. *)
+
 val prepare_legacy : Midnight_ir.t -> (prepared, diagnostic list) result
 (** Trusted compatibility route for existing checked CABOL capabilities outside
     the migrated Boolean input. Family adapters must use [prepare_checked]. *)

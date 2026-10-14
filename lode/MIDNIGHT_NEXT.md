@@ -380,6 +380,211 @@ checkouts with uncommitted integration-support changes. Those dirty checkouts
 are preserved. The owned local proof server is stopped. `master` remains at
 `28c6b5421d066f9419ed4e34abd4227421991e1c`; nothing was pushed or deployed.
 
+## Remaining completion workflow (2026-10-14)
+
+The user requested that the remaining items, including this handoff, be driven
+to completion. Start from `8354255e3` on `midnight/remaining-native-20261014`.
+The prior integration branch and `master` stay intact while authors work in
+isolated branches. This continues the implemented native v8 route; it does not
+reopen its historical G4/G5 claims or the approved Boolean/privacy syntax.
+
+| Work | Concrete outcome | Depends on | Concurrent ownership |
+| --- | --- | --- | --- |
+| R0 exact service | Official 8.0.3 source/image identity, actual `/version`, then authentic native proof verification under the full recorded toolchain | Source identity before proof; independent of frontend editing | Luna owns release bootstrap/identity harness; root owns bounded service and proofs |
+| R1 typed maps | Immutable frontend-neutral checked map input and one private lowering into the existing native lifecycle; authentic CABOL C1 vertical and original spans | Existing qualified C1 semantics | Luna owns map input/lowering/CABOL adapter; root owns Product_service, Dune and shared CLI registration |
+| R2 family forms | Complete AdaBasic, PasCard, Karda and CardaLog map examples reviewed by Astra and agreed with the user; then four native parsers/checkers | Proposal work parallel with R1; implementation after agreement and the shared vertical | Four Muse proposal lanes, then four isolated frontend author lanes |
+| R3 family qualification | Five actual public source/compile/package/SDK routes, two native proofs per reference, complete readback, unchanged-state empty/nonempty absent-key refusal and width/overflow controls | R1/R2; exact-pin proof claim also requires R0 | Muse owns a generalized private-safe driver; root runs proofs serially |
+| R4 installed/local devnet | Current-source installed CLI/runtime identity, relevant offline/SDK/replay/compatibility checks, then actual native map deploy/insert/read/refusal/readback on local devnet | Integrated R1–R3 and available pinned devnet services | Muse traces existing install/devnet recipes; root builds, qualifies and submits locally |
+| R5 preprod | Existing test-wallet readiness/funding established, current-source prerequisites matched, then a bounded native map cycle and indexer readback | R4; exact profile, existing test wallet and test-network scope established before submission | Muse performs read-only readiness tracing; root prepares and drives the concrete testnet cycle |
+| R6 version comparison | Pinned Minocrab/Minokawa ledger-v9/ZKIR3 comparison, explicit compatibility findings and a retarget decision | Independent; never delays v8/family completion | Muse owns bounded primary-source research and executable comparison recipe |
+| R7 integration/recovery | Recover any missing meaningful author work, preserve unknown dirty changes, integrate serially, update this handoff and USAGE, retire only clean worktrees with retained branches | Authors keep their fixes; one integrated review/check batch | Muse reads dirty-work provenance; root owns integration and retirement |
+
+The exact service release is available from the official `ledger-8.0.3` tag,
+commit `615be91b079ed8df4026c1fd75352ea6d49de1a4`, whose Cargo.lock SHA-256 is
+`48ea101a9e7e7b1f4733d642eb2caaae0be0b80bd5e470c1f3e466357643fba2`.
+Its proof-server workspace version is 8.0.3 and ZKIR crate is 2.1.0.
+The [official release](https://github.com/midnightntwrk/midnight-ledger/releases/tag/ledger-8.0.3)
+and [SDK compatibility matrix](https://github.com/midnightntwrk/midnight-sdk/blob/main/COMPATIBILITY.md)
+also identify `midnightntwrk/proof-server:8.0.3`. These are available identities,
+not executed compatibility evidence. Compiler/serializer revision b355195
+remains independent of the selected service release; neither a caller version
+nor the old 8.1.0 source build qualifies this service.
+
+R1–R3 retain the exact C1 scope: one initially empty public map, Bytes32 keys,
+full unsigned64 values, public positional inputs, an explicit disclosed
+same-key insert/read or a read-only lookup, and a Uint64 result. The shared
+checker and package/runtime capability gates reject witnesses, private values,
+branches, extra queries, raw Data and multiple cells before provider work.
+Names link declarations; fixture names and circuit counts never confer
+eligibility. Family adapters use the typed checked seam, with original source
+spans, rather than manufacturing CABOL AST or native expression strings.
+The audit registry remains its separate exact artifact enrollment.
+
+The first wave has nine concurrent Muse lanes: four source proposals,
+generalized SDK qualification, network readiness, installed-family recipe,
+dirty-work recovery and version comparison. Luna runs the shared map seam and
+exact service work in two additional isolated worktrees. Actual GPT-6 Astra
+reviews the concrete plan and consequential map/service/frontend changes.
+After the shared vertical and source agreement, the four design lanes become
+four frontend author lanes; independent source work continues while proofs
+are serialized. No middle-manager or per-commit whole-tree review is added.
+
+Create a fresh workflow using the existing driver:
+
+```bash
+python3 scripts/midnight/workflow_lanes.py --phase remaining \
+  --stamp 20261014-remaining \
+  --control-dir build/midnight-remaining-workflow-20261014 --base HEAD
+python3 scripts/midnight/workflow.py prepare \
+  --control-dir build/midnight-remaining-workflow-20261014
+python3 scripts/midnight/workflow.py run \
+  --control-dir build/midnight-remaining-workflow-20261014 --workers 9
+```
+
+All heavyweight actions use this workflow's one absolute `heavy` lock, bounded
+wall time, one Cargo/Dune job and sequential OUnit. Use clean environments and
+the existing OCaml environment wrapper; never dump inherited environment.
+Private profiles, wallet material, witness values, preimages and raw SDK errors
+stay outside Git in 0700 directories with 0600 files. Public evidence records
+observed identities, semantic outcomes and actual commands separately from
+compilation readiness. Owned services have explicit lifetimes and cleanup.
+
+Before a preprod submission, make the network/profile/test-wallet and the
+deploy/insert/read/absent-reject/readback sequence concrete. Use existing test
+funds and preserve all historical source pins. The current request authorizes
+driving the remaining workflow; if a genuinely missing spending or wallet
+decision remains after read-only readiness, ask once on that concrete action
+while independent compiler work continues. Mainnet is outside this workflow.
+
+Broader arithmetic, dynamic arrays, generic Data, member syntax, richer finite
+rules and performance optimization are subsequent capability slices, not
+implicit prerequisites for finishing this native/family-map milestone.
+R6 ends with a measured or explicitly unexecuted compatibility determination;
+it does not automatically rewrite the deployed v8 route. A setup failure,
+unfunded wallet or missing service is an unresolved prerequisite, never a
+semantic refusal or completed deployment.
+
+### R2 complete map source proposals
+
+These four complete proposals received GPT-6 Astra source-design review with
+its corrections below. The user approved all four on 2026-10-14; implementation retains the
+existing Boolean/privacy forms. Entry names are examples. Any nonempty set of
+supported entries is allowed, including repeated shapes; independently scoped
+parameter names retain distinct declaration IDs and collision-free native names.
+All routes use exactly `CABOL_MIDNIGHT_MAP_READS=1`. No constants, computed
+keys/values, extra queries, witnesses or branches enter this C1 slice.
+
+#### AdaBasic map proposal
+
+```basic
+CONTRACT BalanceMap
+TARGET MidnightZkirV1
+LEDGER Balances AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR InsertAndRead
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewBalance AS UINT64
+    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE
+    RETURN Balances(AccountKey)
+END VALIDATOR
+VALIDATOR ReadBalance
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Balances(AccountKey)
+END VALIDATOR
+END CONTRACT
+```
+
+#### PasCard map proposal
+
+```pascal
+program BalanceLedger;
+target MidnightZkirV1;
+
+ledger balances: Map<Bytes32, Uint64>;
+
+circuit insertAndRead;
+params accountKey: Bytes32; newBalance: Uint64;
+begin
+  MidnightV1.insert(balances, accountKey, newBalance) with disclosure;
+  return MidnightV1.read(balances, accountKey)
+end;
+
+circuit readBalance;
+params accountKey: Bytes32;
+begin
+  return MidnightV1.read(balances, accountKey)
+end.
+```
+
+#### Karda map proposal
+
+```q
+imports:`MidnightV1;
+
+balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];
+
+storeAndRead:{[k;v]
+  ins:MidnightV1.disclosedInsert[`balances;k;v];
+  MidnightV1.insertThenRead[ins;`balances;k]
+};
+
+readBalance:{[k]
+  MidnightV1.mapRead[`balances;k]
+};
+
+storeEntry:MidnightV1.mapEntry[`store;storeAndRead;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+readEntry:MidnightV1.mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`k]]];
+MidnightV1.export[`store;storeEntry];
+MidnightV1.export[`read;readEntry];
+```
+
+#### CardaLog map proposal
+
+```prolog
+:- module(balances_map, [read_balance/1, insert_and_read/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(balances, map(bytes32, uint64), empty_map).
+
+:- predicate(read_balance/1).
+:- argument(read_balance/1, 1, bytes32, in).
+:- determinism(read_balance/1, det).
+:- public_input(read_balance/1, 1, key, bytes32).
+:- read_after_success(read_balance/1, balances, key(argument(1)), once).
+:- entry(read_balance/1, uint64).
+
+:- predicate(insert_and_read/2).
+:- argument(insert_and_read/2, 1, bytes32, in).
+:- argument(insert_and_read/2, 2, uint64, in).
+:- determinism(insert_and_read/2, det).
+:- public_input(insert_and_read/2, 1, key, bytes32).
+:- public_input(insert_and_read/2, 2, amount, uint64).
+:- write_after_success(insert_and_read/2, balances, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(insert_and_read/2, balances, key(argument(1)), once).
+:- entry(insert_and_read/2, uint64).
+
+% Universal Horn facts, specialized at validated ground entry calls.
+read_balance(Key).
+insert_and_read(Key, Value).
+```
+
+Both PasCard entries return the typed map read; its absent initializer means
+an empty map by this map declaration contract. AdaBasic returns the indexed
+read. Karda binds the disclosed insert action and consumes it exactly once in
+`insertThenRead`; that binding does not itself mutate the ledger.
+
+CardaLog's two universal Horn facts have one solution for every validated,
+fully ground input tuple. An absent ledger read can reject after that relation
+success; it is not an empty-relation success or a predicate-failure shortcut.
+The map checker admits only one alpha-equivalence class of linear named-variable
+head facts with empty bodies and all positions `in`, collapsing alpha-renamed
+duplicates. Missing facts, constants, repeated variables, output positions and
+clause bodies refuse. Typed public runtime inputs are validated before effects.
+The existing finite planner starts with no head bindings and rejects these
+variable facts; a narrow call-grounded map admission must preserve its general
+safety rules rather than weakening them or enumerating the Uint64 domain.
+Insert effects precede same-key read effects; reversed effects refuse, while
+clause order and duplicate-fact order do not change the result or effect count.
+
 ## Native map completion
 
 ### N0 Establish the reproducible native baseline
