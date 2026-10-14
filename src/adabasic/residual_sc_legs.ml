@@ -1247,7 +1247,7 @@ let compile_legs_with ?requested_optimization ?(residual_mode = Arts.Residual) (
          of try_compile. A located refusal names the leg and its rule. *)
       Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic"
         (Dsl.always_accept_mix_message adabasic_fe)
-    else R.compile_accept_all ~residual_mode ()
+    else R.compile_accept_all_with ?requested_optimization ~residual_mode ()
   else if
     List.exists
       (function Signer_from_datum _ | Deadline_from_datum _ -> true | _ -> false)
@@ -1268,7 +1268,7 @@ let compile_legs_with ?requested_optimization ?(residual_mode = Arts.Residual) (
     List.find_map (function Paid (a, n) -> Some (a, n) | _ -> None) legs
   in
   let valid = List.find_map (function Valid n -> Some n | _ -> None) legs in
-  R.compile_residual_sc_legs ~residual_mode ~signers ?deadline:valid ?paid ()
+  R.compile_residual_sc_legs_with ?requested_optimization ~residual_mode ~signers ?deadline:valid ?paid ()
 
 (** FC03 N-of-M via the fragment unique-count walk (authorized axis, each key
     at most once) with the SPEC signatory-list bound of eight. Teaching

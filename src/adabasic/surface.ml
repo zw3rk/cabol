@@ -2350,7 +2350,7 @@ let rec cardano_policy_legs (s : stmt) : cardano_predicate list option =
     Same builders the line scanner uses, so the canonical route and the scanner
     emit the same artifact. That is the property that makes moving a port from
     one to the other a qualification step rather than a rewrite. *)
-let compile_cardano_policy (legs : cardano_predicate list) :
+let compile_cardano_policy_with ?requested_optimization (legs : cardano_predicate list) :
     Compile.compile_outcome option =
   let module R = Cabol_backend.Residual_sc_pred in
   let signers =
@@ -2412,7 +2412,7 @@ let compile_cardano_policy (legs : cardano_predicate list) :
   else
   match legs with
   | [] -> None
-  | [ Ada_always_accept ] -> Some (R.compile_accept_all ())
+  | [ Ada_always_accept ] -> Some (R.compile_accept_all_with ?requested_optimization ())
   | _ when List.exists (function Ada_always_accept -> true | _ -> false) legs ->
       (* Unconditional accept is not a conjunct; combining it with a condition
          is a source error, not a leg to be quietly dropped. *)
@@ -2423,7 +2423,7 @@ let compile_cardano_policy (legs : cardano_predicate list) :
       then None
       else
         Some
-          (R.compile_minting_legs ~scope_name:"adabasic-fc04-mint"
+          (R.compile_minting_legs_with ?requested_optimization ~scope_name:"adabasic-fc04-mint"
              ~accept_site:"fc04-accept" ~mint_site:"fc04-mint-one"
              ~authority_site:"fc04-authority" ~mint_one:mints_one ?authority ())
   | _ when message <> None || sha256 <> None ->
@@ -2434,7 +2434,7 @@ let compile_cardano_policy (legs : cardano_predicate list) :
         if sha256 <> None && digest = None then None
         else
           Some
-            (R.compile_redeemer_legs ~scope_name:"adabasic-fc02-redeemer"
+            (R.compile_redeemer_legs_with ?requested_optimization ~scope_name:"adabasic-fc02-redeemer"
                ~accept_site:"fc02-accept" ~signer_site:"fc02-signer"
                ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
                ?message ?digest ~signers ())
@@ -2471,11 +2471,14 @@ let compile_cardano_policy (legs : cardano_predicate list) :
           else if n < 1 || n > List.length authorized then None
           else if (not distinct) || not clean then None
           else Some
-            (Residual_sc_surface.compile_signer_count_ge ~authorized
+            (Residual_sc_surface.compile_signer_count_ge_with ?requested_optimization ~authorized
                ~threshold:n ())
       | None ->
           if signers = [] && deadline = None && paid = None then None
-          else Some (R.compile_residual_sc_legs ~signers ?deadline ?paid ()))
+          else Some (R.compile_residual_sc_legs_with ?requested_optimization ~signers ?deadline ?paid ()))
+
+let compile_cardano_policy __p1 =
+  compile_cardano_policy_with __p1
 
 let legacy_program_outcome ~line ~message =
   {
@@ -2493,7 +2496,7 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
   | Adabasic_canonical_cli.Canonical ->
       Adabasic_canonical_cli.compile_source_with ?requested_optimization ~filename:"<input>" src
   | Adabasic_canonical_cli.Narrowing -> (
-      match Residual_sc_surface.try_compile src with
+      match Residual_sc_surface.try_compile_with ?requested_optimization src with
       | Some out -> out
       | None ->
           legacy_program_outcome ~line:1
@@ -2512,7 +2515,7 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
           ];
       }
   | Adabasic_canonical_cli.Legacy_program -> (
-      match Residual_sc_surface.try_compile src with
+      match Residual_sc_surface.try_compile_with ?requested_optimization src with
       | Some out -> out
       | None -> (
           (* L36: the source used to be parsed twice here — once for the
@@ -2533,10 +2536,10 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
           | Ok p -> (
               match cardano_policy_legs p.body with
               | Some legs -> (
-                  match compile_cardano_policy legs with
+                  match compile_cardano_policy_with ?requested_optimization legs with
                   | Some out -> out
-                  | None -> compile_program p)
-              | None -> compile_program p)))
+                  | None -> compile_program_with ?requested_optimization p)
+              | None -> compile_program_with ?requested_optimization p)))
 
 (** Teaching ScriptContext stand-in under which [parse_and_eval] observes the
     compiled artifact.

@@ -218,6 +218,58 @@ let test_flag_positions _ =
       assert_equal ~msg:"-O after the output" o3
         (run [ source; "-o"; out; "-O"; "3" ]))
 
+(* F4: the narrowing surface honours the level on every compile entry point
+   (it used to compile at O1 and warn "was not applied"). *)
+let narrowing_source_text =
+  "PLUTUS V3\n\
+   TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME\n\
+   CONTEXT CTX AS SCRIPTCONTEXT\n\
+   WITH CTX.SCRIPT AS SPENDING\n\
+  \  WITH DATUM AS VestingDatum\n\
+  \    REQUIRE beneficiary IN CTX.TX.SIGNATORIES\n\
+  \    REQUIRE CTX.TX.VALIDITY.FROM >= deadline\n\
+  \    ACCEPT\n\
+  \  END WITH\n\
+   END WITH\n"
+
+let test_narrowing_entry_points _ =
+  with_dir (fun dir ->
+      let src = Filename.concat dir "narrowing.abas" in
+      write src narrowing_source_text;
+      let out = Filename.concat dir "n.uplc" in
+      let entries =
+        [ ("compile", fun lvl -> [ "compile"; src; "-o"; out ] @ lvl);
+          ("compile --source-map",
+           fun lvl -> [ "compile"; src; "-o"; out; "--source-map" ] @ lvl);
+          ("program compile", fun lvl -> [ "program"; "compile"; src; "-o"; out ] @ lvl);
+          ("public --source",
+           fun lvl ->
+             [ "compile"; "--family-diagnostic"; "--source"; src; "--out"; out;
+               "--compact-out"; Filename.concat dir "n.c"; "--map";
+               Filename.concat dir "n.m"; "--fingerprint";
+               Filename.concat dir "n.f"; "--blueprint";
+               Filename.concat dir "n.b" ]
+             @ lvl) ]
+      in
+      List.iter
+        (fun (label, args) ->
+          let run lvl =
+            let status, _, stderr = run_cli (args lvl) in
+            assert_equal ~msg:(label ^ " " ^ String.concat " " lvl ^ ": " ^ stderr)
+              ~printer:string_of_int 0 status;
+            assert_bool (label ^ ": no \"was not applied\" warning: " ^ stderr)
+              (not (contains stderr "was not applied"));
+            read out
+          in
+          let o0 = run [ "-O"; "0" ] and o1 = run [ "-O"; "1" ]
+          and o2 = run [ "-O"; "2" ] and o3 = run [ "-O"; "3" ] in
+          assert_equal ~msg:(label ^ ": default = -O 1") o1 (run []);
+          assert_equal ~msg:(label ^ ": --no-optimize = -O 0") o0
+            (run [ "--no-optimize" ]);
+          assert_bool (label ^ ": -O 3 differs from -O 1") (o3 <> o1);
+          assert_bool (label ^ ": -O 2 differs from -O 1") (o2 <> o1))
+        entries)
+
 let () =
   run_test_tt_main
     ("adabasic optflag cli"
@@ -229,4 +281,5 @@ let () =
             "public profile honours the level" >:: test_public_level;
             "file named like an option" >:: test_file_named_like_option;
             "output named like an option" >:: test_option_like_output_name;
-            "flag positions" >:: test_flag_positions ])
+            "flag positions" >:: test_flag_positions;
+            "narrowing entry points" >:: test_narrowing_entry_points ])

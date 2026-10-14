@@ -16,7 +16,7 @@ include Residual_sc_narrowing
 let error_outcome ?line ?(code = "ABAS-RESIDUAL-SC") ?(filename = "") msg =
   Dsl.error_outcome ~code ~language_id:"adabasic" ?line ~filename msg
 
-let try_compile ?residual_mode ?output_file ?filename (src : string) =
+let try_compile_with ?requested_optimization ?residual_mode ?output_file ?filename (src : string) =
   (* S4: the honesty stamp is selected by an explicit caller flag and/or the
      source's parsed MODE directive — never by comment text. The directive is
      pulled out of the numbered lines once, here, so every route below sees a
@@ -48,7 +48,7 @@ let try_compile ?residual_mode ?output_file ?filename (src : string) =
                     Some
                       (Dsl.guarding_route ~code:"ABAS-SC-NARROW"
                          ~language_id:"adabasic" (fun () ->
-                              compile_narrowing_program ~residual_mode
+                              compile_narrowing_program_with ?requested_optimization ~residual_mode
                                 ?output_file ?filename ~source:src resolved)))
           else if is_record_candidate src then
             (* The record route is tried before the legacy scanner: its
@@ -61,7 +61,7 @@ let try_compile ?residual_mode ?output_file ?filename (src : string) =
                 Some
                   (Dsl.guarding_route ~code:"ABAS-SC-RECORD"
                      ~language_id:"adabasic" (fun () ->
-                          compile_record_program ~residual_mode program))
+                          compile_record_program_with ?requested_optimization ~residual_mode program))
           else
             match parse_legs_lines lines with
             | Not_residual -> None
@@ -70,8 +70,11 @@ let try_compile ?residual_mode ?output_file ?filename (src : string) =
                 Some
                   (Dsl.guarding_route ~code:"ABAS-RESIDUAL-SC"
                      ~language_id:"adabasic" (fun () ->
-                          compile_legs ~residual_mode legs))
+                          compile_legs_with ?requested_optimization ~residual_mode legs))
             | Residual_count count ->
-                Some (compile_count ~residual_mode count)
+                Some (compile_count_with ?requested_optimization ~residual_mode count)
             | Residual_mint mint ->
-                Some (compile_mint ~residual_mode mint))
+                Some (compile_mint_with ?requested_optimization ~residual_mode mint))
+
+let try_compile ?residual_mode ?output_file ?filename __p1 =
+  try_compile_with ?residual_mode ?output_file ?filename __p1

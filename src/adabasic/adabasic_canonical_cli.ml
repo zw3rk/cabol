@@ -1935,7 +1935,7 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
         sidecar_scope_error_outcome
           ~reason:"the narrowing surface has no PARAMETER section"
       else (
-        match RSS.try_compile ~output_file ~filename source with
+        match RSS.try_compile_with ?requested_optimization ~output_file ~filename source with
         | Some out -> out
         | None ->
             backend_error_outcome

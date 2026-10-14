@@ -123,6 +123,10 @@ val pp_consts : (string * int) list -> string
 val pretty : Basic_ir.program -> string
 val cardano_policy_legs :
   Basic_ir.stmt -> Basic_ir.cardano_predicate list option
+val compile_cardano_policy_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  Basic_ir.cardano_predicate list ->
+  Cabol_backend.Compile.compile_outcome option
 val compile_cardano_policy :
   Basic_ir.cardano_predicate list ->
   Cabol_backend.Compile.compile_outcome option
