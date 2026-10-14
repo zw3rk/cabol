@@ -17,6 +17,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import {
   CALL_KEY_HEX,
   CHECK_BODY_SIZE_LIMIT,
@@ -35,6 +36,26 @@ import {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const c1Exec = JSON.parse(fs.readFileSync(
   path.join(here, '../../test/golden/midnight/map_read_js/contract.midnight-exec.json.golden'), 'utf8'));
+
+test('direct capture invocation refuses an outside symlink into a checkout', () => {
+  const build = path.resolve(here, '../../build');
+  fs.mkdirSync(build, { recursive: true });
+  const target = fs.mkdtempSync(path.join(build, 'map-capture-private-test-'));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'map-capture-link-test-'));
+  try {
+    const link = path.join(outside, 'private');
+    fs.symlinkSync(target, link, 'dir');
+    const result = spawnSync(process.execPath, [path.join(here, 'midnight_map_native_capture.mjs'),
+      'unused-bundle', 'unused-runtime', link, '--profile', 'unused-profile',
+      '--metadata-out', path.join(outside, 'report.json')], { encoding: 'utf8', timeout: 5000 });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /private-dir-inside-checkout/);
+    assert.deepEqual(fs.readdirSync(target), []);
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true });
+    fs.rmSync(target, { recursive: true, force: true });
+  }
+});
 
 // The managed sandbox denies loopback bind (listen EPERM). Proxy tests skip
 // explicitly there — a skipped claim, never a passing one — and execute at

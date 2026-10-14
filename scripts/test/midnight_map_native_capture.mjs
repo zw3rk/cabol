@@ -455,7 +455,7 @@ async function main() {
     const deadlineMs = Date.now() + options.timeoutMs;
     const bundle = path.resolve(bundleRoot);
     const nodeModules = path.join(path.resolve(runtimeRoot), 'node_modules');
-    const privateResolved = path.resolve(privateDir);
+    const privateResolved = fs.realpathSync(path.resolve(privateDir));
     if (!fs.statSync(privateResolved).isDirectory()) fail('invalid-argument', 2);
     if (!outsideCheckout(privateResolved)) fail('private-dir-inside-checkout', 2);
     const profile = JSON.parse(fs.readFileSync(path.resolve(options.profile), 'utf8'));
