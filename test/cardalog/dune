@@ -760,3 +760,15 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; A fold, a count, a sum, or a negation of user datum or redeemer Data
+; misses on the wrong kind or a short field list. A ledger record still
+; rejects by the explicit check.
+(test
+ (name test_user_data)
+ (modules test_user_data)
+ (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
