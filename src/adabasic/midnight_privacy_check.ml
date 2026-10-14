@@ -1,12 +1,16 @@
 module PS = Midnight_privacy_syntax
 module A = Syntax_ast
 module P = Cabol_midnight.Privacy_input
+module CI = Cabol_midnight.Checked_input
 
-type diagnostic = P.diagnostic
+(* The agreed common diagnostic: every frontend and shared-boundary
+   error is carried as Checked_input.diagnostic, converted
+   field-for-field with codes and spans preserved exactly. *)
+type diagnostic = CI.diagnostic
 exception Invalid of diagnostic
 
-let source_span filename (span : Syntax.span) : P.span = {
-  filename;
+let source_span filename (span : Syntax.span) : CI.span = {
+  CI.filename = filename;
   line_start = span.start.line;
   col_start = max 0 (span.start.column - 1);
   line_end = span.stop.line;
@@ -14,7 +18,22 @@ let source_span filename (span : Syntax.span) : P.span = {
 }
 
 let fail filename (span : Syntax.span) code message =
-  raise (Invalid { P.code; message; span = source_span filename span })
+  raise (Invalid { CI.code = code; CI.message = message;
+                   CI.span = source_span filename span })
+
+let common_span (span : P.span) : CI.span = {
+  CI.filename = span.P.filename;
+  line_start = span.P.line_start;
+  col_start = span.P.col_start;
+  line_end = span.P.line_end;
+  col_end = span.P.col_end;
+}
+
+let common_diagnostic (diagnostic : P.diagnostic) : CI.diagnostic = {
+  CI.code = diagnostic.P.code;
+  CI.message = diagnostic.P.message;
+  CI.span = common_span diagnostic.P.span;
+}
 
 let normalized s = String.uppercase_ascii s
 
@@ -97,8 +116,8 @@ type scope_entry = {
 let check_source ~filename ~source =
   match PS.parse ~filename source with
   | Error error ->
-      Error [{ P.code = error.code; message = error.message;
-               span = source_span filename error.span }]
+      Error [{ CI.code = error.code; CI.message = error.message;
+               CI.span = source_span filename error.span }]
   | Ok program ->
     try
       if normalized program.target.spelling <> "MIDNIGHTZKIRV1" then
@@ -135,23 +154,36 @@ let check_source ~filename ~source =
       let scope : scope_entry list ref = ref [] in
       let raw_witness : P.declaration_id list ref = ref [] in
       let entry_names : string list ref = ref [] in
-      (* Declaration and entry names share one case-insensitive
-         namespace: a validator colliding with any declaration (or a
-         second validator with the same name) is a duplicate. *)
-      let check_fresh filename span name =
-        let upper = normalized name in
-        let declared = List.map (fun (d : P.declaration) -> normalized d.name)
-          !declarations in
-        if List.mem upper declared || List.mem upper !entry_names then
-          fail filename span "ABAS-PRIVACY-DUPLICATE-NAME"
-            ("Duplicate privacy declaration " ^ name ^ ": names must be distinct")
+      (* Lexical freshness: a name must be distinct within its own
+         source scope. LEDGER/CONST cells share contract scope with
+         validator names; each entry's ARGUMENT and DIMs share that
+         entry's scope over the globals. Repeated entry-local names
+         across entries are valid (distinct IDs keep the original
+         spelling for the shared native-name rule); same-scope
+         collisions are duplicates. *)
+      let scope_names scope =
+        List.map (fun (entry : scope_entry) ->
+          let declaration = List.find (fun (d : P.declaration) -> d.id = entry.id)
+            !declarations in
+          normalized declaration.name) scope
       in
-      let lookup name =
+      let check_fresh_in scope extra filename span name =
+        let upper = normalized name in
+        if List.mem upper (scope_names scope @ extra) then
+          fail filename span "ABAS-PRIVACY-DUPLICATE-NAME"
+            ("Duplicate privacy declaration " ^ name
+             ^ ": names must be distinct within their scope")
+      in
+      (* Lexical lookup in the explicitly passed scope: entry DIMs and
+         the entry argument resolve only through the threaded scope,
+         never through the globals ref, so sibling and cross-entry
+         references are unresolved. *)
+      let lookup scope name =
         let upper = normalized name in
         List.find_opt (fun (entry : scope_entry) ->
           let declaration = List.find (fun (d : P.declaration) -> d.id = entry.id)
             !declarations in
-          normalized declaration.name = upper) !scope
+          normalized declaration.name = upper) scope
       in
       (* Classify a ledger/CONST initializer into a boundary initializer.
          Only Boolean literals, byte strings and width-exact
@@ -192,7 +224,7 @@ let check_source ~filename ~source =
       (* Elaborate an expression in scope. The enrolled witness fetch never
          appears here: DIM elaboration intercepts it, so a fetch in any
          other position is a placement error. *)
-      let rec elaborate (expr : A.expr) : P.expression * expr_kind =
+      let rec elaborate scope (expr : A.expr) : P.expression * expr_kind =
         let span = source_span filename expr.span in
         match expr.node with
         | A.Boolean value -> ((P.Bool_lit (value, span) : P.expression), KBool)
@@ -203,7 +235,7 @@ let check_source ~filename ~source =
                  ((P.Bytes_lit (String.make width '\000', span) : P.expression),
                   KBytes width)
              | None ->
-                 (match lookup spelling with
+                 (match lookup scope spelling with
                   | Some entry ->
                       let kind = match entry.resolved with
                         | TBoolean -> KBool
@@ -213,16 +245,16 @@ let check_source ~filename ~source =
                   | None -> fail filename name_span "ABAS-PRIVACY-UNRESOLVED"
                       ("Unresolved privacy name " ^ spelling
                        ^ ": DIM bindings are entry-local and must precede their use")))
-        | A.Parenthesized inner -> elaborate inner
+        | A.Parenthesized inner -> elaborate scope inner
         | A.Unary (A.Not, inner) ->
-            let value, kind = elaborate inner in
+            let value, kind = elaborate scope inner in
             (match kind with
              | KBool -> ((P.Not (value, span) : P.expression), KBool)
              | _ -> fail filename inner.span "ABAS-PRIVACY-TYPE"
                  "Logical negation needs a Boolean operand")
         | A.Binary (A.And, left, right) | A.Binary (A.Or, left, right) ->
-            let left_value, left_kind = elaborate left in
-            let right_value, right_kind = elaborate right in
+            let left_value, left_kind = elaborate scope left in
+            let right_value, right_kind = elaborate scope right in
             let is_and = match expr.node with A.Binary (A.And, _, _) -> true | _ -> false in
             (match left_kind, right_kind with
              | KBool, KBool ->
@@ -231,8 +263,8 @@ let check_source ~filename ~source =
              | _ -> fail filename expr.span "ABAS-PRIVACY-TYPE"
                  "Logical combination needs Boolean operands")
         | A.Binary (A.Equal, left, right) | A.Binary (A.Not_equal, left, right) ->
-            let left_value, left_kind = elaborate left in
-            let right_value, right_kind = elaborate right in
+            let left_value, left_kind = elaborate scope left in
+            let right_value, right_kind = elaborate scope right in
             let widths_match = match left_kind, right_kind with
               | KBool, KBool -> true
               | KBytes a, KBytes b -> a = b
@@ -263,7 +295,7 @@ let check_source ~filename ~source =
                 fail filename callee_span "ABAS-PRIVACY-HASH-TYPE"
                   "PERSISTENT-HASH requires at least one fixed-bytes argument";
               let values = List.map (fun argument ->
-                let value, kind = elaborate argument in
+                let value, kind = elaborate scope argument in
                 (match kind with
                  | KBytes _ | KHash -> value
                  | KBool -> fail filename argument.span "ABAS-PRIVACY-HASH-TYPE"
@@ -342,7 +374,7 @@ let check_source ~filename ~source =
           match stmt.node with
           | PS.If (condition, yes, no) ->
               let boolean = require_boolean "Branch" condition
-                (elaborate condition) in
+                (elaborate scope condition) in
               let yes_effects, _ =
                 elaborate_statements scope yes in
               let no_effects, _ =
@@ -352,7 +384,7 @@ let check_source ~filename ~source =
                scope)
           | PS.Require condition ->
               let boolean = require_boolean "Guard" condition
-                (elaborate condition) in
+                (elaborate scope condition) in
               (effects @ [ (P.Require { condition = boolean;
                                         code = "ABAS-PRIVACY-REQUIRE";
                                         message = "AdaBasic REQUIRE condition failed";
@@ -360,7 +392,7 @@ let check_source ~filename ~source =
                scope)
           | PS.Require_else_reject (condition, message) ->
               let boolean = require_boolean "Guard" condition
-                (elaborate condition) in
+                (elaborate scope condition) in
               let guarded = (P.Not (boolean, source_span filename condition.span)
                 : P.expression) in
               (effects @ [ (P.Reject_if { condition = guarded;
@@ -378,7 +410,7 @@ let check_source ~filename ~source =
                 fail filename stmt.span "ABAS-PRIVACY-DISCLOSURE"
                   ("WRITE " ^ target.spelling
                    ^ " requires WITH DISCLOSURE: publication is always explicit");
-              let entry = match lookup target.spelling with
+              let entry = match lookup scope target.spelling with
                 | Some entry -> entry
                 | None -> fail filename target.span "ABAS-PRIVACY-UNRESOLVED"
                     ("Unresolved write target " ^ target.spelling)
@@ -387,7 +419,7 @@ let check_source ~filename ~source =
                | P.Public_ledger -> ()
                | _ -> fail filename target.span "ABAS-PRIVACY-WRITE-TARGET"
                    "WRITE must target a declared public ledger cell");
-              let value, kind = elaborate value_expr in
+              let value, kind = elaborate scope value_expr in
               check_flow stmt.span entry.resolved value kind;
               (match value with
                | P.Reference (id, _) when List.mem id !raw_witness ->
@@ -404,7 +436,7 @@ let check_source ~filename ~source =
       and elaborate_dim effects scope (dim : PS.dim_decl) =
         let span = source_span filename dim.span in
         let resolved = resolve_type filename dim.value_type in
-        check_fresh filename dim.name.span dim.name.spelling;
+        check_fresh_in scope !entry_names filename dim.name.span dim.name.spelling;
         match dim.initial.node with
         | A.Call ({ spelling; span = callee_span }, arguments)
           when callback_enrolled spelling ->
@@ -433,7 +465,7 @@ let check_source ~filename ~source =
              | _ -> fail filename dim.value_type.span "ABAS-PRIVACY-TYPE"
                  "PERSISTENT-HASH produces exactly BYTES32");
             let values = List.map (fun argument ->
-              let value, kind = elaborate argument in
+              let value, kind = elaborate scope argument in
               (match kind with
                | KBytes _ | KHash -> value
                | KBool -> fail filename argument.span "ABAS-PRIVACY-HASH-TYPE"
@@ -447,7 +479,7 @@ let check_source ~filename ~source =
             (effects @ [ (P.Assign_local { target = id; value; span } : P.statement) ],
              scope @ [entry])
         | _ ->
-            let value, kind = elaborate dim.initial in
+            let value, kind = elaborate scope dim.initial in
             check_flow dim.span resolved value kind;
             let id = declare ~storage:P.Local ~resolved
               ~initial_value:Init_absent
@@ -462,7 +494,7 @@ let check_source ~filename ~source =
              scope @ [entry])
       in
       List.iter (fun (ledger : PS.ledger_decl) ->
-        check_fresh filename ledger.name.span ledger.name.spelling;
+        check_fresh_in !scope [] filename ledger.name.span ledger.name.spelling;
         let resolved = resolve_type filename ledger.value_type in
         let initial_value = classify_initial resolved ledger.initial in
         let id = declare ~storage:P.Public_ledger ~resolved ~initial_value
@@ -470,7 +502,7 @@ let check_source ~filename ~source =
         scope := !scope @ [{ id; resolved; storage = P.Public_ledger;
                              span = ledger.name.span }]) program.ledgers;
       List.iter (fun (const : PS.const_decl) ->
-        check_fresh filename const.name.span const.name.spelling;
+        check_fresh_in !scope [] filename const.name.span const.name.spelling;
         let resolved = resolve_type filename const.value_type in
         let initial_value = classify_initial resolved const.initial in
         let id = declare ~storage:P.Local ~resolved ~initial_value
@@ -479,13 +511,15 @@ let check_source ~filename ~source =
                              span = const.name.span }]) program.consts;
       let globals = !scope in
       let entries = List.map (fun (validator : PS.validator) ->
-        check_fresh filename validator.name.span validator.name.spelling;
+        check_fresh_in globals !entry_names filename validator.name.span
+          validator.name.spelling;
         entry_names := normalized validator.name.spelling :: !entry_names;
         let entry_id = fresh_id () in
         let arguments, entry_scope = match validator.argument with
           | None -> ([], globals)
           | Some argument ->
-              check_fresh filename argument.name.span argument.name.spelling;
+              check_fresh_in globals !entry_names filename argument.name.span
+                argument.name.spelling;
               let resolved = resolve_type filename argument.value_type in
               let id = declare ~storage:P.Public_argument ~resolved
                 ~initial_value:Init_absent
@@ -506,43 +540,30 @@ let check_source ~filename ~source =
       in
       (match P.check contract with
        | Ok checked -> Ok checked
-       | Error diagnostics -> Error diagnostics)
+       | Error diagnostics -> Error (List.map common_diagnostic diagnostics))
     with Invalid diagnostic -> Error [diagnostic]
 
+(* Lexical privacy-grammar detection over raw source text, independent
+   of lex success and of the declared target: a wrong target or a lexer
+   failure must still route to check_source so the failure surfaces as
+   a located ABAS-PRIVACY-*/ABAS-E-* privacy error, never as a Boolean
+   fallback. Ordinary Cardano sources and the Boolean single-ledger
+   grammar carry none of these markers, so they stay unclaimed. Never
+   parses. *)
 let claims_source ~filename:_ ~source =
-  match Syntax.lex ~filename:"claims" source with
-  | Error _ -> false
-  | Ok lines ->
-      let target_privacy = List.exists (fun (line : Syntax.logical_line) ->
-        match line.tokens with
-        | { kind = Syntax.Keyword Syntax.Target; _ } ::
-          { kind = Syntax.Identifier name; _ } :: _ ->
-            String.equal (normalized name) "MIDNIGHTZKIRV1"
-        | _ -> false) lines in
-      if not target_privacy then false
-      else
-        let tokens = List.concat_map (fun (line : Syntax.logical_line) ->
-          line.tokens) lines in
-        let rec scan = function
-          | { kind = Syntax.Keyword Syntax.With; _ } ::
-            { kind = Syntax.Identifier disclosure; _ } :: _ when
-              String.equal (normalized disclosure) "DISCLOSURE" -> true
-          | { kind = Syntax.Identifier persistent; _ } ::
-            { kind = Syntax.Operator Syntax.Minus; _ } ::
-            { kind = Syntax.Identifier hash; _ } :: _ when
-              String.equal (normalized persistent) "PERSISTENT"
-              && String.equal (normalized hash) "HASH" -> true
-          | { kind = Syntax.Identifier get; _ } ::
-            { kind = Syntax.Operator Syntax.Minus; _ } ::
-            { kind = Syntax.Identifier local; _ } ::
-            { kind = Syntax.Operator Syntax.Minus; _ } ::
-            { kind = Syntax.Identifier witness; _ } :: _ when
-              String.equal (normalized get) "GET"
-              && String.equal (normalized local) "LOCAL"
-              && String.equal (normalized witness) "WITNESS" -> true
-          | { kind = Syntax.Identifier spelling; _ } :: _ when
-              String.equal (normalized spelling) "MESSAGE64" -> true
-          | _ :: rest -> scan rest
-          | [] -> false
-        in
-        scan tokens
+  let upper = String.uppercase_ascii source in
+  let dash = String.map (fun ch -> if ch = '_' then '-' else ch) upper in
+  let contains needle =
+    let needle_length = String.length needle
+    and haystack_length = String.length dash in
+    let rec scan i =
+      if i + needle_length > haystack_length then false
+      else if String.sub dash i needle_length = needle then true
+      else scan (i + 1)
+    in
+    needle_length > 0 && scan 0
+  in
+  contains "WITH DISCLOSURE"
+  || contains "PERSISTENT-HASH"
+  || contains "GET-LOCAL-WITNESS"
+  || contains "MESSAGE64"

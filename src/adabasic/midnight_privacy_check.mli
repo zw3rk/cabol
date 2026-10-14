@@ -30,18 +30,24 @@
     (ledger cells, constants, then per entry the argument and [DIM]s in
     elaboration order, then entries); every boundary expression carries
     its original source span. *)
-type diagnostic = Cabol_midnight.Privacy_input.diagnostic
+type diagnostic = Cabol_midnight.Checked_input.diagnostic
 
 val check_source : filename:string -> source:string ->
   (Cabol_midnight.Privacy_input.checked, diagnostic list) result
 (** Parse, resolve and type check [source], then admit it through
-    {!Cabol_midnight.Privacy_input.check}. Frontend errors carry
-    [ABAS-PRIVACY-*] codes; lexer errors keep their [ABAS-E-*] code;
-    shared boundary rejections keep their [MIDNIGHT-*] codes. *)
+    {!Cabol_midnight.Privacy_input.check}. Every diagnostic is carried
+    as {!Cabol_midnight.Checked_input.diagnostic}, converted
+    field-for-field with codes and spans preserved exactly: frontend
+    errors carry [ABAS-PRIVACY-*] codes; lexer errors keep their
+    [ABAS-E-*] code; shared boundary rejections keep their
+    [MIDNIGHT-*] codes. *)
 
 val claims_source : filename:string -> source:string -> bool
-(** Lexical privacy-grammar detection: true when [source] lexes and
-    targets [MidnightZkirV1] with a privacy marker ([WITH DISCLOSURE],
-    [PERSISTENT-HASH], [GET-LOCAL-WITNESS] or a [MESSAGE64] type).
+(** Lexical privacy-grammar detection over raw source text: true when
+    [source] carries a privacy marker ([WITH DISCLOSURE],
+    [PERSISTENT-HASH], [GET-LOCAL-WITNESS] or a [MESSAGE64] type),
+    independent of lex success and of the declared target, so a wrong
+    target or a lexer failure still routes to {!check_source} and
+    surfaces as a located privacy error rather than a Boolean fallback.
     Never parses. Ordinary Cardano sources and the Boolean
     single-ledger grammar are not claimed. *)
