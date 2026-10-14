@@ -185,8 +185,9 @@ let tests =
             let ir =
               Cabol_midnight.Midnight_ir.lower_program (parse map_insert_only)
             in
-            if lowering_errors ir <> [] then ()
-            else
+            assert_equal ~msg:"map fixture must reach internal admission" []
+              (List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.code)
+                 (lowering_errors ir));
               match Cabol_midnight.Product_service.prepare_legacy ir with
               | Ok _ -> assert_failure "map IR admitted before N2/N3 qualification"
               | Error diags ->
