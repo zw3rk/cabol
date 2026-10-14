@@ -4,7 +4,8 @@
 // keys or proof server: deadline settlement/cleanup, enrolled call-argument
 // derivation against the committed C1 golden, value rendering, the ephemeral
 // capture proxy (save-before-forward exact bytes, mode 600, route/body
-// bounds, no payload logging) against a loopback stub upstream, and the
+// bounds, paired /prove response byte-equality/mode 600/status/body-bound
+// controls, no payload logging) against a loopback stub upstream, and the
 // sanitized error classifier. The gated end-to-end capture still runs only
 // through the controller heavy gate; nothing here claims a proof result.
 //
@@ -19,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CALL_KEY_HEX,
   CHECK_BODY_SIZE_LIMIT,
+  RESPONSE_BODY_SIZE_LIMIT,
   assertEnrolledC1,
   atomicWrite,
   classifyProxyError,
@@ -263,4 +265,167 @@ test('atomicWrite lands mode 600', (t) => {
   atomicWrite(file, Buffer.from([7]), 0o600);
   assert.deepEqual(fs.readFileSync(file), Buffer.from([7]));
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+});
+
+test('capture proxy saves paired /prove response bytes mode 600 before forwarding', async (t) => {
+  // Offline stub only: a fixed upstream response stands in for the proof
+  // server; nothing here proves, verifies, or claims a real proof result.
+  const responseBody = Buffer.from([21, 22, 23, 24]);
+  const upstreamReceived = [];
+  const upstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      upstreamReceived.push({ url: req.url, body: Buffer.concat(chunks) });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.end(responseBody);
+    });
+  });
+  const upstreamPort = await bindLoopback(t, upstream);
+  if (upstreamPort === null) return;
+  t.after(() => new Promise((resolve) => upstream.close(() => resolve())));
+  const privateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-proxy-test-'));
+  t.after(() => fs.rmSync(privateDir, { recursive: true, force: true }));
+  const proxy = await startCaptureProxy({
+    upstream: new URL(`http://127.0.0.1:${upstreamPort}/`),
+    headerAuth: null,
+    queryAuth: null,
+    privateResolved: privateDir,
+    fileName: 'check-read_balance.bin',
+    proveFileName: 'prove-read_balance.bin',
+    responseFileName: 'response-read_balance.bin',
+    sizeLimit: CHECK_BODY_SIZE_LIMIT,
+    responseSizeLimit: RESPONSE_BODY_SIZE_LIMIT,
+  });
+  t.after(() => proxy.close());
+  const sentProve = Buffer.from([8, 9, 10]);
+  const proveRes = await fetch(`${proxy.url}prove`, {
+    method: 'POST', body: sentProve, headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(proveRes.status, 200);
+  assert.deepEqual(Buffer.from(await proveRes.arrayBuffer()), responseBody);
+  assert.equal(proxy.proveSaved, true);
+  assert.equal(proxy.proveRetryMismatch, false);
+  assert.equal(proxy.responseSaved, true);
+  assert.equal(proxy.responseCount, 1);
+  const savedResponse = path.join(privateDir, 'response-read_balance.bin');
+  assert.deepEqual(fs.readFileSync(savedResponse), responseBody);
+  assert.equal(fs.statSync(savedResponse).mode & 0o777, 0o600);
+  assert.deepEqual(fs.readFileSync(path.join(privateDir, 'prove-read_balance.bin')), sentProve);
+  assert.deepEqual(upstreamReceived[0].body, sentProve);
+});
+
+test('capture proxy never fulfills a mismatched prove retry response', async (t) => {
+  // Offline stub only: a retried /prove body differing from the saved first
+  // request must mark proveRetryMismatch and must not overwrite either the
+  // saved request or any paired response. No proof claim is made here.
+  const upstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      req.resume?.();
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.end(Buffer.from([31, 32]));
+    });
+  });
+  const upstreamPort = await bindLoopback(t, upstream);
+  if (upstreamPort === null) return;
+  t.after(() => new Promise((resolve) => upstream.close(() => resolve())));
+  const privateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-proxy-test-'));
+  t.after(() => fs.rmSync(privateDir, { recursive: true, force: true }));
+  const proxy = await startCaptureProxy({
+    upstream: new URL(`http://127.0.0.1:${upstreamPort}/`),
+    headerAuth: null,
+    queryAuth: null,
+    privateResolved: privateDir,
+    fileName: 'check-insert_and_read.bin',
+    proveFileName: 'prove-insert_and_read.bin',
+    responseFileName: 'response-insert_and_read.bin',
+    sizeLimit: CHECK_BODY_SIZE_LIMIT,
+    responseSizeLimit: RESPONSE_BODY_SIZE_LIMIT,
+  });
+  t.after(() => proxy.close());
+  const first = Buffer.from([1, 1, 1]);
+  const retry = Buffer.from([2, 2, 2]);
+  const firstRes = await fetch(`${proxy.url}prove`, {
+    method: 'POST', body: first, headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(firstRes.status, 200);
+  await firstRes.arrayBuffer();
+  assert.equal(proxy.responseSaved, true);
+  const savedResponse = fs.readFileSync(path.join(privateDir, 'response-insert_and_read.bin'));
+  const secondRes = await fetch(`${proxy.url}prove`, {
+    method: 'POST', body: retry, headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(secondRes.status, 200);
+  await secondRes.arrayBuffer();
+  assert.equal(proxy.proveRetryMismatch, true);
+  assert.deepEqual(fs.readFileSync(path.join(privateDir, 'prove-insert_and_read.bin')), first);
+  assert.deepEqual(fs.readFileSync(path.join(privateDir, 'response-insert_and_read.bin')), savedResponse);
+});
+
+test('capture proxy refuses non-200 and oversize prove responses without saving', async (t) => {
+  // Offline stubs only: non-200 responses are relayed with status intact
+  // but never saved, and oversize 200 bodies fail closed with 502 under
+  // the generous C1 response cap. No proof claim is made here.
+  const failing = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => { res.statusCode = 500; res.end(Buffer.from([0])); });
+  });
+  const failingPort = await bindLoopback(t, failing);
+  if (failingPort === null) return;
+  t.after(() => new Promise((resolve) => failing.close(() => resolve())));
+  const privateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-proxy-test-'));
+  t.after(() => fs.rmSync(privateDir, { recursive: true, force: true }));
+  const rejected = await startCaptureProxy({
+    upstream: new URL(`http://127.0.0.1:${failingPort}/`),
+    headerAuth: null,
+    queryAuth: null,
+    privateResolved: privateDir,
+    fileName: 'check-insert_and_read.bin',
+    proveFileName: 'prove-insert_and_read.bin',
+    responseFileName: 'response-insert_and_read.bin',
+    sizeLimit: CHECK_BODY_SIZE_LIMIT,
+    responseSizeLimit: RESPONSE_BODY_SIZE_LIMIT,
+  });
+  t.after(() => rejected.close());
+  const refused = await fetch(`${rejected.url}prove`, {
+    method: 'POST', body: Buffer.from([4, 5]), headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(refused.status, 500);
+  await refused.arrayBuffer();
+  assert.equal(rejected.proveSaved, true);
+  assert.equal(rejected.responseSaved, false);
+  assert.equal(fs.existsSync(path.join(privateDir, 'response-insert_and_read.bin')), false);
+
+  const big = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => { res.statusCode = 200; res.end(Buffer.from([1, 2, 3, 4])); });
+  });
+  const bigPort = await bindLoopback(t, big);
+  if (bigPort === null) return;
+  t.after(() => new Promise((resolve) => big.close(() => resolve())));
+  const privateDir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-proxy-test-'));
+  t.after(() => fs.rmSync(privateDir2, { recursive: true, force: true }));
+  const bounded = await startCaptureProxy({
+    upstream: new URL(`http://127.0.0.1:${bigPort}/`),
+    headerAuth: null,
+    queryAuth: null,
+    privateResolved: privateDir2,
+    fileName: 'check-insert_and_read.bin',
+    proveFileName: 'prove-insert_and_read.bin',
+    responseFileName: 'response-insert_and_read.bin',
+    sizeLimit: CHECK_BODY_SIZE_LIMIT,
+    responseSizeLimit: 2,
+  });
+  t.after(() => bounded.close());
+  const oversize = await fetch(`${bounded.url}prove`, {
+    method: 'POST', body: Buffer.from([6]), headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(oversize.status, 502);
+  await oversize.arrayBuffer();
+  assert.equal(bounded.responseSaved, false);
+  assert.equal(fs.existsSync(path.join(privateDir2, 'response-insert_and_read.bin')), false);
 });

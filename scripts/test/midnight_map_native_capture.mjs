@@ -7,10 +7,13 @@
 // intercepts the exact SDK `/check` and `/prove` request bodies without
 // reconstruction, saves those raw bytes ONLY into the outside-checkout
 // private directory (atomic writes, mode 600, separate files), then runs
-// the actual `/prove` and a local ledger verification with contract and
-// native proofs enforced. For `read_balance`, the seed insert proves
-// through the direct upstream provider so its `/check` body can never
-// masquerade as the read capture; only the read's bodies are saved.
+// the actual `/prove`, saves the raw `/prove` HTTP 200 response bytes
+// (`response-<circuit>.bin`, atomic, mode 600, bounded, BEFORE forwarding,
+// paired exactly with the saved first `/prove` request), and finishes with
+// a local ledger verification with contract and native proofs enforced.
+// For `read_balance`, the seed insert proves through the direct upstream
+// provider so its `/check` body can never masquerade as the read capture;
+// only the read's bodies are saved.
 //
 // Privacy rules: the `/check` body, witnesses, preimages and credential
 // material never enter stdout, the metadata file, logs or Git — only the
@@ -61,6 +64,7 @@ const ZERO_COIN_HEX = '00'.repeat(32);
 const INITIAL_STATE_SIZE_LIMIT = 1 << 20;
 const CHECK_BODY_SIZE_LIMIT = 10 << 20;
 const PROVE_BODY_SIZE_LIMIT = 10 << 20;
+const RESPONSE_BODY_SIZE_LIMIT = 10 << 20;
 
 function fail(kind, exitCode) {
   const error = new Error(kind);
@@ -166,14 +170,27 @@ function readProxyBody(req, limit) {
 // its traffic; the SDK is instead pointed at this proxy, which saves the
 // raw `/check` and `/prove` bodies to the private directory (atomic,
 // mode 600, separate files) BEFORE forwarding the exact unchanged bytes
-// upstream, then relays the upstream response bytes untouched. Only
+// upstream, then relays the upstream response bytes untouched. When
+// responseFileName is set, the first `/prove` HTTP 200 response body is
+// also saved atomically mode 600 BEFORE forwarding, paired exactly with
+// the saved first `/prove` request: a retried `/prove` body that differs
+// from the saved first request marks proveRetryMismatch and no response is
+// ever saved over (or for) a mismatched request. Response bodies are
+// bounded by the generous C1 response cap; oversize responses fail closed
+// with 502 and are never saved. No transport mutation and no decoded or
+// rebuilt responses: status, bytes and content type relay untouched. Only
 // POST /check and /prove are served; every other route gets 404. Only
 // counts/statuses are recorded — never bodies.
-async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResolved, fileName, proveFileName, sizeLimit }) {
+async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResolved, fileName, proveFileName, responseFileName, sizeLimit, responseSizeLimit }) {
   let checkCount = 0;
   let checkSaved = false;
   let proveCount = 0;
   let proveSaved = false;
+  let responseCount = 0;
+  let responseSaved = false;
+  let proveRetryMismatch = false;
+  let savedProveBody = null;
+  const responseLimit = Number.isSafeInteger(responseSizeLimit) ? responseSizeLimit : RESPONSE_BODY_SIZE_LIMIT;
   const endpointStatus = [];
   const seen = new Set();
   const record = (endpoint, status) => {
@@ -222,6 +239,9 @@ async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResol
             return;
           }
           proveSaved = true;
+          savedProveBody = Buffer.from(body);
+        } else if (savedProveBody && !savedProveBody.equals(body)) {
+          proveRetryMismatch = true;
         }
       }
       const target = upstream.href.replace(/\/$/, '') + pathname
@@ -243,9 +263,32 @@ async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResol
         return;
       }
       const respBytes = Buffer.from(await upstreamRes.arrayBuffer());
+      if (respBytes.length > responseLimit) {
+        record(pathname, 'response-body-out-of-bounds');
+        try { res.statusCode = 502; res.end(); } catch { /* bounded */ }
+        return;
+      }
+      if (pathname === '/prove' && responseFileName) {
+        responseCount += 1;
+        if (upstreamRes.status === 200 && !responseSaved && !proveRetryMismatch
+          && proveSaved && savedProveBody && savedProveBody.equals(body)) {
+          try {
+            atomicWrite(path.join(privateResolved, responseFileName), respBytes, 0o600);
+          } catch {
+            try { res.statusCode = 500; res.end(); } catch { /* bounded */ }
+            return;
+          }
+          responseSaved = true;
+        }
+      }
       record(pathname, upstreamRes.status);
       res.statusCode = upstreamRes.status;
-      res.setHeader('Content-Type', 'application/octet-stream');
+      try {
+        const upstreamType = upstreamRes.headers.get('content-type');
+        res.setHeader('Content-Type', upstreamType ?? 'application/octet-stream');
+      } catch {
+        res.setHeader('Content-Type', 'application/octet-stream');
+      }
       res.end(respBytes);
     })().catch(() => { try { res.statusCode = 500; res.end(); } catch { /* bounded */ } });
   });
@@ -268,6 +311,9 @@ async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResol
     get checkSaved() { return checkSaved; },
     get proveCount() { return proveCount; },
     get proveSaved() { return proveSaved; },
+    get responseCount() { return responseCount; },
+    get responseSaved() { return responseSaved; },
+    get proveRetryMismatch() { return proveRetryMismatch; },
     endpointStatus,
     async close() {
       try { if (server.closeAllConnections) server.closeAllConnections(); } catch { /* bounded */ }
@@ -390,6 +436,7 @@ async function main() {
   const metadata = {
     format: 'cabol-midnight-map-native-capture', version: 1, enrolled: ENROLLED_MAP,
     circuit: options.circuit, checkObserved: false, proveOk: false, verifyOk: false,
+    responseCaptured: false,
     outcome: 'not-run', stage: 'argument-validation',
   };
   const writeMetadata = () => {
@@ -624,7 +671,26 @@ async function main() {
       }
       const fileName = `check-${options.circuit}.bin`;
       const proveFileName = `prove-${options.circuit}.bin`;
+      const responseFileName = `response-${options.circuit}.bin`;
       const isRead = options.circuit === ENROLLED_READ_CIRCUIT;
+      // Paired raw /prove response capture: exact upstream HTTP 200 bytes
+      // saved atomically mode 600 BEFORE forwarding, paired with the saved
+      // first /prove request. Public metadata below reports response only
+      // after the actual SDK proof and strict ledger verification pass.
+      const finalizeResponseCapture = () => {
+        if (proxy.proveRetryMismatch) fail('prove-response-unpaired', 5);
+        if (!proxy.responseSaved) fail('prove-response-missing', 3);
+        const responseStat = fs.statSync(path.join(privateResolved, responseFileName));
+        if (responseStat.size === 0 || responseStat.size > RESPONSE_BODY_SIZE_LIMIT) {
+          fail('prove-response-out-of-bounds', 3);
+        }
+        const responseBytes = fs.readFileSync(path.join(privateResolved, responseFileName));
+        metadata.responseCaptured = true;
+        metadata.responseCount = proxy.responseCount;
+        metadata.response = {
+          file: responseFileName, size: responseStat.size, sha256: sha256(responseBytes),
+        };
+      };
       // Shared strict local-ledger setup: real SDK constructor, isolated
       // limits only (balancing/signatures disabled, contract/native proofs
       // and limits enforced). No wallet, chain, or submission.
@@ -757,7 +823,8 @@ async function main() {
         metadata.stage = 'read-state-recorded';
         proxy = await startCaptureProxy({
           upstream: proofUrl, headerAuth, queryAuth,
-          privateResolved, fileName, proveFileName, sizeLimit: CHECK_BODY_SIZE_LIMIT,
+          privateResolved, fileName, proveFileName, responseFileName,
+          sizeLimit: CHECK_BODY_SIZE_LIMIT, responseSizeLimit: RESPONSE_BODY_SIZE_LIMIT,
         });
         metadata.stage = 'proxy-ready';
         try {
@@ -832,6 +899,7 @@ async function main() {
             fail('proof-binding-mismatch', 5);
           }
           verifyAndApply(transaction);
+          finalizeResponseCapture();
           metadata.verifyOk = true;
           metadata.stage = 'done';
           metadata.outcome = 'captured-proved-verified';
@@ -845,7 +913,8 @@ async function main() {
         // state (publicInitialState entries already recorded as empty).
         proxy = await startCaptureProxy({
           upstream: proofUrl, headerAuth, queryAuth,
-          privateResolved, fileName, proveFileName, sizeLimit: CHECK_BODY_SIZE_LIMIT,
+          privateResolved, fileName, proveFileName, responseFileName,
+          sizeLimit: CHECK_BODY_SIZE_LIMIT, responseSizeLimit: RESPONSE_BODY_SIZE_LIMIT,
         });
         metadata.stage = 'proxy-ready';
         try {
@@ -924,6 +993,7 @@ async function main() {
             fail('proof-binding-mismatch', 5);
           }
           verifyAndApply(transaction);
+          finalizeResponseCapture();
           metadata.verifyOk = true;
           metadata.stage = 'done';
           metadata.outcome = 'captured-proved-verified';
@@ -973,6 +1043,7 @@ export {
   ENROLLED_MAP, ENROLLED_KEY, ENROLLED_VALUE, ENROLLED_CIRCUIT, ENROLLED_READ_CIRCUIT,
   ENROLLED_DEPLOY_CIRCUITS, ENROLLED_PROOF_CIRCUITS,
   CALL_KEY_HEX, CALL_VALUE, U64_MAX, CHECK_BODY_SIZE_LIMIT, PROVE_BODY_SIZE_LIMIT,
+  RESPONSE_BODY_SIZE_LIMIT,
   INITIAL_STATE_SIZE_LIMIT,
   fail, parseArgs, parseCallValue, outsideCheckout, sha256, withDeadline, assertEnrolledC1,
   atomicWrite, deriveCallActuals, valueToString, readProxyBody, startCaptureProxy,

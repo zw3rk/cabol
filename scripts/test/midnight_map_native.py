@@ -428,7 +428,8 @@ def phase_d(bundle, runtime_root, private_dir, profile, metadata_out,
                    "ledgerLayout", "publicInitialState", "call", "callArguments",
                    "callInputs", "callValue", "checkObserved", "checkCount", "check",
                    "proveObserved", "proveCount", "prove", "bindingOverride",
-                   "seedApplied", "proveOk",
+                   "seedApplied", "proveOk", "responseCaptured", "responseCount",
+                   "response",
                    "verifyOk", "outcome", "stage", "proofServerHost", "endpoints",
                    "errorLocations"}
         metadata = {key: metadata[key] for key in allowed if key in metadata}
