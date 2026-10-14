@@ -1764,3 +1764,59 @@ validity goal on the sha256-signer fragment), `fc01_live_cps.ml`,
 `validity_starts_at_or_after_in_context`. `tx_lower_bound(1000).`
 now rejects tag 3, `Constr 0 [I 5]`, `Constr 1 [I 5]`, and an integer
 closure with the error term. Closed 1000 and open 999 still accept.
+
+---
+
+residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10-14), lane family/closure-rest, author grok-4.7, reviewed by gpt-6.1-sol in three rounds (`lode/critical-review/cost-autoresearch/closure-rest/REVIEW.md`: REVISE, CardaLog recoverable misses and a cheaper kind check; `REVIEW-R2.md`: REVISE, scope the fatal check to the owned readers; `REVIEW-R3.md`: REVISE, remaining user-data faults), round 4 checked by the controller against the reviewer's round-3 probes, merged; applied from the lane's proposal. Worked rows run with the fixed evaluator (pluc-private `d35af1cc`).
+
+**CLG-37 — The owned validity readers reject a non-Bool closure, and entry clauses run in source order (extends CLG-36).** CLG-36 covers the shared lower walks. This entry covers the library readers `lower_endpoint` and `upper_endpoint` in `src/cardalog/lib/cardano_plutus_v3.clog`, on the locked compile route. The fatal check runs only for a library clause of those two readers, and only for the closure Bool that schema `cardano_plutus_v3` declares (`opened` is index 0, `closed` is index 1, no fields). It runs in an ordinary clause, in the shared fork of those clauses, and in a fold, a count, or a negation of those readers. A user sum named `closure` is not this check: `draft`, `sealed`, and `archived` stay semidet, including under `count`. Constructor kind is tested before the one unwrap. The tag must be exactly 0 or 1, and the field list must be empty. Anything else is the script error `validity closure is not a Bool`. A well-formed closure whose endpoint misses the comparison is a failed read, so a later entry clause can accept and negation of that miss succeeds. An infinite bound does not read the closure. A semidet miss that is not this owned closure stays a plain false. Open lower stays `t + 1`. Open upper stays `t - 1`. Closed stays `t`.
+
+Entry clauses run in source order. The first source entry clause is tried first. This is the entry assembly in `compile_program` only. Helper clauses and inlined library clauses, including the clauses of `lower_endpoint` and `upper_endpoint`, still run last-source-first: `inline_clauses` reverses the disjunction with `List.rev disjuncts`. Aggregate enumeration has its own lowering. A script error or a builtin fault in an earlier entry clause skips the later clauses. A plain false does not.
+
+`redeemer_constr_tag/2`, `datum_constr_tag/2`, `datum_field_integer/3`, and `datum_field_bytes/3` read Data whose kind the program did not choose. A non-constructor is a plain false in a goal, not a builtin fault. This replaces the CLG-35 statement that `data_constr_tag` and `data_constr_field` fault on an integer or a list. A constructor is still unwrapped once. A tag that does not match is a plain false in a goal. The selected scalar field is kind-checked before the fold or count unwraps it: a bytes field where an integer is required, or an integer field where bytes are required, is the mode's failure under `count`, `sum`, and `not`, not an evaluator fault. The same failure applies to a constructor, a scalar, a list, or a map read of user datum or redeemer Data, including a short field list. A ledger-built input is not this rule. On a program whose only entry clause is `tx_redeemer_constr(0)`, an integer redeemer, a bytes redeemer, and constructor tag 1 are the script error. On the two-clause program whose second clause accepts any spending context, an integer redeemer and a bytes redeemer accept, and a constructor redeemer of tag 0 accepts. The same split holds for `datum_constr_tag(D, 0)` and `datum_field_integer(D, 0, 7)`. `count(datum_field_integer(D, 0, 7), N), N <= 0` accepts a bytes field. `count(datum_field_integer(D, 0, 7), N), N >= 1` on that bytes field, followed by an accepting entry clause, accepts. The one-clause form of that count is the script error. `not(datum_field_bytes(D, 0, "ab"))` accepts an integer field.
+
+**DO** — `tx_validity_start(Tx, 1000)`. Both accept:
+
+- Finite 1000, `Constr 1 []` (closed). Effective start 1000.
+- Finite 999, `Constr 0 []` (open). Effective start 1000.
+
+**DO** — `tx_validity_end(Tx, 2000)`. Both accept:
+
+- Finite 2000, `Constr 1 []` (closed). Effective end 2000.
+- Finite 2001, `Constr 0 []` (open). Effective end 2000.
+
+A second clause that reads the raw finite instant accepts when the library clause misses and the closure is well formed. `tx_validity_start(Tx, 1000)` followed by that raw read of 1000 accepts finite 1000 open (effective start 1001). `not(tx_validity_start(Tx, 1000))` accepts finite 999 closed and finite 1000 open. `not(tx_validity_end(Tx, 2000))` accepts finite 2001 closed and finite 2000 open. Under negation, a negative-infinity lower bound and a positive-infinity upper bound accept even when the closure is tag 3, tag 127, or an integer: those arms never read the closure.
+
+**DON'T** — the same programs reject with the error term:
+
+- `tx_validity_start` at finite 999 closed, and at finite 1000 open.
+- `tx_validity_end` at finite 2001 closed, and at finite 2000 open.
+- `not(tx_validity_start(Tx, 1000))` at finite 1000 closed and at finite 999 open.
+- `not(tx_validity_end(Tx, 2000))` at finite 2000 closed and at finite 2001 open.
+- Finite 1000 on the start reader, and finite 2000 on the end reader, with `Constr 3 []`, `Constr 127 []`, `Constr 0 [I 5]`, `Constr 1 [I 5]`, or an integer closure. These reject by the script error on a positive call, on a call followed by an accepting raw clause, and under negation. They do not accept and they do not fault.
+
+On the compilers at `c57493fb8`, the fallback rows for those five shapes accept, negation of open 999 and of open 2001 accepts, and negation of an integer closure is an evaluator fault. Those rows are reject/check on this lane (`cardalog-old/old.txt`, 22 diffs).
+
+The added constructor-kind test, measured on the fixed evaluator before and after that edit alone, costs 618424 CPU and 2833 memory on both accepting programs. Flat size grows by 27 bytes and the witness by 27 bytes. Verdicts stay accept.
+
+| Program | Text | Flat | Witness | CPU / memory |
+|---|---:|---:|---:|---:|
+| `order-fault.clog`, constructor redeemer, first clause accepts | 39058 → 40984 (+1926) | 1170 → 1197 (+27) | 1176 → 1203 (+27) | 19185960 / 75767 → 19804384 / 78600 |
+| `datum-field.clog`, `datum_field_integer(D, 0, 7)` on `Constr 0 [I 7]` | 29152 → 31062 (+1910) | 756 → 783 (+27) | 762 → 789 (+27) | 19376884 / 78004 → 19995308 / 80837 |
+
+Source order moves cost between arms. The kind test adds to each clause that contains one of those reads. Re-measured on the fixed evaluator after that test was added:
+
+| Program / accepting arm | BASE CPU / memory | NEW CPU / memory | Flat |
+|---|---:|---:|---:|
+| CU-214, first-source RewardVote | 42105407 / 166100 | 23161873 / 91864 | 1494 → 1547 |
+| CU-031 deployed, first-source ExecuteTx | 58700029 / 232036 | 39756495 / 157800 | 2770 → 2823 |
+| CU-031 deployed, last-source Withdraw | 39138071 / 154967 | 59936877 / 237702 | 2770 → 2823 |
+
+RewardVote and ExecuteTx each pay the kind test once (618424 CPU / 2833 memory over the pre-test source-order measurement). Withdraw misses the first clause and then accepts, so it pays the test twice (1236848 CPU / 5666 memory). The arm-to-arm gap on CU-031 is 20180382 CPU / 79902 memory. An integer redeemer and a bytes redeemer on the two-clause `order-fault.clog` program accept. A constructor redeemer accepts. No well-formed context in this table turns from accept to reject.
+
+Round 4 adds the field and user-data checks on top of `c2029e1e0`. Both programs below accept before and after, on datum `Constr 0 [I 7]`. Before is the reviewer's UPLC compiled at 22:14 from that compiler. After is this lane's cardalog. Fixed evaluator, same path and hash as above.
+
+| Program | Flat | Witness | CPU / memory |
+|---|---:|---:|---:|
+| `datum_field_integer-count`, `count(datum_field_integer(D, 0, 7), N), N >= 1` | 1258 → 1298 (+40) | 1264 → 1304 (+40) | 19801645 / 79607 → 20584402 / 83141 (+782757 / +3534) |
+| `record-count`, `count(read_parcel(D, V), N), N >= 1` | 1167 → 1260 (+93) | 1173 → 1266 (+93) | 18942397 / 74736 → 20898393 / 83337 (+1955996 / +8601) |

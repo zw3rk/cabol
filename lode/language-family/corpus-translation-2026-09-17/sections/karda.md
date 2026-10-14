@@ -1622,3 +1622,25 @@ touch its value view. On `purpose: spending` policies that use
 both fielded closures still accept. An integer closure there is
 reject/evaluator. Ruling 16 is not fully shipped for Karda. A follow-up
 lane makes that decoder strict.
+
+---
+
+residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10-14), lane family/closure-rest, author grok-4.7, reviewed by gpt-6.1-sol in three rounds (`lode/critical-review/cost-autoresearch/closure-rest/REVIEW.md`: REVISE, CardaLog recoverable misses and a cheaper kind check; `REVIEW-R2.md`: REVISE, scope the fatal check to the owned readers; `REVIEW-R3.md`: REVISE, remaining user-data faults), round 4 checked by the controller against the reviewer's round-3 probes, merged; applied from the lane's proposal. Worked rows run with the fixed evaluator (pluc-private `d35af1cc`).
+
+**KRD-38 — The validity value view requires a Bool closure (extends KRD-37).** `value_view.validity_endpoint` (`tx[`validity;`from]` and `tx[`validity;`to]` on `purpose: spending`) now requires the same Bool. A finite bound's closure is constructor kind, tag 0 or tag 1, and zero fields. Anything else is the script error `karda validity view: the tx validity interval is not a readable Plutus V3 Interval`. The infinite extended arm is unchanged: it does not read the closure. Open on `from` stays `t + 1`. Open on `to` stays `t - 1`. Closed stays `t`.
+
+**DO** — `require["too early"] tx[`validity;`from] >= start` with `start: 1000`. Both accept:
+
+- Finite 1000, `Constr 1 []` (closed). Effective start 1000.
+- Finite 999, `Constr 0 []` (open). Effective start 1000.
+
+**DO** — `require["expired"] deadline >= tx[`validity;`to]` with `deadline: 4999`. Both accept:
+
+- Finite 4999, `Constr 1 []` (closed). Effective end 4999.
+- Finite 5000, `Constr 0 []` (open). Effective end 4999.
+
+**DON'T** — both programs reject with the error term:
+
+- `from` at finite 999, `Constr 1 []` (closed). Effective start 999, too early.
+- `to` at finite 5000, `Constr 1 []` (closed). Effective end 5000, past the deadline.
+- `from` at finite 1000, and `to` at finite 4999, with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, `Constr 127 []`, `Constr 0 [I 5]`, `Constr 1 [I 5]`, or an integer closure. These are not a Bool.

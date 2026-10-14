@@ -1682,3 +1682,19 @@ spending and datum `Ctx.ValidityEnd <= Close` lane) still accepts
 `Constr 0 [I 5]` and `Constr 1 [I 5]`; an integer closure there ends in an
 evaluator fault; tags 3 and 7 reject by the error term. Ruling 16 is not
 complete for AdaBasic until that lane is strict; a follow-up lane does it.
+
+---
+
+residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10-14), lane family/closure-rest, author grok-4.7, reviewed by gpt-6.1-sol in three rounds (`lode/critical-review/cost-autoresearch/closure-rest/REVIEW.md`: REVISE, CardaLog recoverable misses and a cheaper kind check; `REVIEW-R2.md`: REVISE, scope the fatal check to the owned readers; `REVIEW-R3.md`: REVISE, remaining user-data faults), round 4 checked by the controller against the reviewer's round-3 probes, merged; applied from the lane's proposal. Worked rows run with the fixed evaluator (pluc-private `d35af1cc`).
+
+**ABA-43 — The enrolled ValidityEnd lane requires a Bool closure (extends ABA-42).** `basic_ctx_decode.with_bound_parts` stays as ABA-41 left it. This entry makes the remaining AdaBasic decoder strict: `basic_validity_end_residual.validity_end_leg`, the enrolled spending and datum lane `REQUIRE Ctx.ValidityEnd <= Close`. The closure of a finite upper bound must be constructor kind, tag 0 (open) or tag 1 (closed), and zero fields. Another tag, a field, or a value that is not a constructor is the script error term. Open stays `t - 1`. Closed stays `t`.
+
+**DO** — datum `Close` is 4999. Both accept:
+
+- Finite 4999, `Constr 1 []` (closed). Effective end 4999.
+- Finite 5000, `Constr 0 []` (open). Effective end 4999.
+
+**DON'T** — the same program rejects with the error term:
+
+- Finite 5000, `Constr 1 []` (closed). Effective end 5000, past `Close`.
+- Finite 4999 with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, `Constr 127 []`, `Constr 0 [I 5]`, `Constr 1 [I 5]`, or an integer closure. These are not a Bool. Reading a fielded constructor as open or as closed is rejected.

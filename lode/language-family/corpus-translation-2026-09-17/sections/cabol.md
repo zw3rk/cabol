@@ -2014,3 +2014,29 @@ accepts: an interval `[Finite 2000 closed, PosInf closed]`, an open lower bound,
 **DON'T:** write `PIC X(32)` and expect 32 bytes; declare an item as `FILLER` (typed or not) or `USAGE DATA` and expect its kind to be checked; rely on the upper bound, on a nested group, or on the redeemer being checked; expect a `Nothing` datum to be rejected before the procedure when the item is `OPTIONAL`; declare a typed item as a seventeenth `TX-INFO` child (it is refused at compile time); use a test context whose item has another kind, length or field count than its declaration (a 19-byte "hash" or a two-field datum for a one-child group was accepted only because nothing checked it); expect a `VALIDATE` statement to read a TxInfo field that the program declares elsewhere than at its ledger position.
 
 **Provenance notes.** The two added AST fields (`declared_type`, `occurs_dynamic`) change the structural hash that parser source-level bookkeeping uses: a program that had a false PARSE-041 on two identical-looking nested groups of different typed USAGE now parses (a repaired false rejection); the change is not claimed to be byte-additive for every program. Of the source-map goldens, the six `.uplc.golden` / `.pretty.uplc.golden` files and the two `size_error_test` map goldens were stale before CBL-49; the four map goldens of `test_replace_directive` and `evaluate_range_test` matched the base compiler and were made stale by CBL-49 and re-pinned. The `pluc` pinned before 2026-10-14 classified constructor tag 2 as a list and tags 7 to 126 as an integer in `chooseData`, so a well-formed REWARDING script info (tag 2) was rejected by the kind test under it; that was the evaluator's defect, not part of the law. The fixed evaluator pinned since then (pluc-private `d35af1cc`) accepts it.
+
+---
+
+residual-closure strictness work, closure lane 10k (rulings 16 and 24 of 2026-10-14), lane family/closure-rest, author grok-4.7, reviewed by gpt-6.1-sol in three rounds (`lode/critical-review/cost-autoresearch/closure-rest/REVIEW.md`: REVISE, CardaLog recoverable misses and a cheaper kind check; `REVIEW-R2.md`: REVISE, scope the fatal check to the owned readers; `REVIEW-R3.md`: REVISE, remaining user-data faults), round 4 checked by the controller against the reviewer's round-3 probes, merged; applied from the lane's proposal. Worked rows run with the fixed evaluator (pluc-private `d35af1cc`).
+
+**CBL-50 — Self-decoded validity bounds require a Bool closure (extends CBL-49).** CBL-49 does not cover the upper bound of the interval, nor Data that a later statement destructures itself. Two of those arms now check the closure. `transform_v3_helpers.bound_effective_endpoint` (`TX-VALID-FROM`, `TX-VALID-TO`) and `transform_validate.bound_effective_endpoint` when no closure tag was pre-proved (`VALIDATE TIME-RANGE IS AFTER`, `IS BEFORE`, `IS AT OR BEFORE`, `IS AT OR AFTER`, and `VALIDITY-RANGE END IS AFTER`) require constructor kind, tag 0 or tag 1, and zero fields. Anything else is the script error `validity closure is not a Bool`. The arm that receives a tag the `POSIX-TIME-RANGE` boundary already proved is unchanged. Open on a lower bound stays `t + 1`. Open on an upper bound stays `t - 1`. Closed stays `t`.
+
+**DO** — `TX-VALID-FROM` compared with 1000. Both accept:
+
+- Finite 1000, `Constr 1 []` (closed). Effective start 1000.
+- Finite 999, `Constr 0 []` (open). Effective start 1000.
+
+**DO** — `VALIDATE TIME-RANGE IS BEFORE DEADLINE`, deadline 2001. Both accept:
+
+- Finite upper 2000, `Constr 1 []` (closed). Effective end 2000, and 2000 < 2001.
+- Finite upper 2001, `Constr 0 []` (open). Effective end 2000, and 2000 < 2001.
+
+**DON'T** — the same programs reject with the error term:
+
+- `TX-VALID-FROM` at finite 999, `Constr 1 []` (closed). Effective start 999.
+- `VALIDATE TIME-RANGE IS BEFORE DEADLINE` at finite upper 2000 with deadline 2000. Effective end 2000, and 2000 < 2000 is false.
+- `TX-VALID-FROM` at finite 1000, and the BEFORE fence at finite upper 2000, with `Constr 2 []`, `Constr 3 []`, `Constr 7 []`, `Constr 127 []`, `Constr 0 [I 5]`, `Constr 1 [I 5]`, or an integer closure. These are not a Bool.
+
+`TX-VALID-TO` compared with 2000 accepts finite 2000 closed and finite 2001 open, and rejects finite 2001 closed and the same non-Bool closures. `VALIDATE TIME-RANGE IS AFTER DEADLINE` with deadline 999 accepts finite lower 1000 closed and finite lower 999 open.
+
+The three decoders above now take the Bool from `chooseData` as the kind condition. The reject term, the one unwrap, the empty-field test, the exact 0/1 admission, the endpoint arithmetic, and CABOL's pre-proved arm are unchanged. `transform_v3_helpers.require_kind` is unchanged.
