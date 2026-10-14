@@ -33,7 +33,7 @@ use base_crypto::data_provider::{FetchMode, MidnightDataProvider, OutputMode};
 use base_crypto::fab::{
     AlignedValue, Alignment, AlignmentAtom, AlignmentSegment, Value as FabricValue, ValueAtom,
 };
-use ledger::structure::ProofPreimageVersioned;
+use ledger::structure::{ProofPreimageVersioned, ProofVersioned};
 use midnight_zkir::IrSource;
 use onchain_vm::cost_model::INITIAL_COST_MODEL;
 use onchain_vm::ops::{Key, Op};
@@ -52,7 +52,9 @@ use storage::db::InMemoryDB;
 use storage::storage::{Array, HashMap};
 use transient_crypto::curve::Fr;
 use transient_crypto::fab::AlignedValueExt;
-use transient_crypto::proofs::{PARAMS_VERIFIER, ProofPreimage, VerifierKey, WrappedIr, Zkir};
+use transient_crypto::proofs::{
+    PARAMS_VERIFIER, ProofPreimage, ProvingKeyMaterial, VerifierKey, WrappedIr, Zkir,
+};
 use transient_crypto::repr::FieldRepr;
 
 use crate::AppError;
@@ -82,12 +84,39 @@ pub struct ProveMapAndVerifyArgs {
     pub verification_output: PathBuf,
 }
 
+/// CLI arguments for the explicit paired SDK boundary. Reuses the v2 map
+/// request (whose `checkBodyPath` carries the private `/check` body) and adds
+/// the private raw SDK `/prove` body plus the captured raw SDK `/prove`
+/// reply, both uncommitted `.bin` files under ignored `/build/private/`.
+/// Neither payload is passed inline and neither is ever logged.
+#[derive(Debug, Clone)]
+pub struct ProveMapSdkAndVerifyArgs {
+    pub request: PathBuf,
+    pub proof_artifacts: PathBuf,
+    pub sdk_prove_body: PathBuf,
+    pub sdk_prove_response: PathBuf,
+    pub proof_output: PathBuf,
+    pub verification_output: PathBuf,
+}
+
 const SRS_PARAMS_ENV_VAR: &str = "CABOL_MIDNIGHT_SRS_PARAMS";
 const MAP_PROOF_INDEX_MAX_BYTES: u64 = 16 * 1024 * 1024;
 const MAP_BZKIR_MAX_BYTES: u64 = 64 * 1024 * 1024;
 const MAP_PROVER_KEY_MAX_BYTES: u64 = 256 * 1024 * 1024;
 const MAP_VERIFIER_KEY_MAX_BYTES: u64 = 64 * 1024 * 1024;
 const MAP_ZKIR_TEXT_MAX_BYTES: u64 = 1024 * 1024;
+/// Bound on the raw SDK `/prove` body: the original check-sized preimage plus
+/// the carried key material (IR, prover key, verifier key) and framing slack.
+/// The observed C1 capture is ~149KB; this bound admits it with wide headroom
+/// while keeping adversarial payloads small.
+const MAP_SDK_PROVE_BODY_MAX_BYTES: u64 = MAP_CHECK_BODY_MAX_BYTES
+    + MAP_BZKIR_MAX_BYTES
+    + MAP_PROVER_KEY_MAX_BYTES
+    + MAP_VERIFIER_KEY_MAX_BYTES
+    + 1024 * 1024;
+/// Bound on the raw SDK `/prove` reply (tagged `ProofVersioned`, a small
+/// native proof plus framing).
+const MAP_SDK_RESPONSE_MAX_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Strict code-owned source-bundle names under the proof-index directory.
 /// Exact relative names only (no caller control, no absolute/`..`): root
@@ -1016,6 +1045,195 @@ fn accept_v2_preimage(
     }
 }
 
+/// Byte-bounded read of a private raw SDK file (prove body or prove reply).
+/// Carries actual binding material; this function never fabricates bytes and
+/// never logs them.
+fn read_sdk_bytes(path: &Path, cap: u64, what_read: &'static str) -> Result<Vec<u8>, AppError> {
+    let (read_failed, malformed) = match what_read {
+        "prove-body" => ("map-sdkprove-read-failed", "map-sdkprove-malformed"),
+        _ => ("map-sdkreply-read-failed", "map-sdkreply-malformed"),
+    };
+    let file = fs::File::open(path).map_err(|_| {
+        map_error(
+            read_failed,
+            "the private SDK file could not be opened",
+        )
+    })?;
+    let len = file.metadata().map_err(|_| {
+        map_error(
+            read_failed,
+            "the private SDK file could not be statted",
+        )
+    })?;
+    if len.len() > cap {
+        return Err(map_error(
+            read_failed,
+            "the private SDK file exceeds its size bound",
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.take(cap + 1).read_to_end(&mut bytes).map_err(|_| {
+        map_error(
+            read_failed,
+            "the private SDK file could not be read",
+        )
+    })?;
+    if bytes.len() as u64 > cap {
+        return Err(map_error(
+            read_failed,
+            "the private SDK file exceeds its size bound",
+        ));
+    }
+    if bytes.is_empty() {
+        return Err(map_error(malformed, "the private SDK file is empty"));
+    }
+    Ok(bytes)
+}
+
+/// Pinned typed decode of the SDK `/prove` body: the exact upstream shape
+/// `(ProofPreimageVersioned, Option<ProvingKeyMaterial>, Option<Fr>)` from
+/// `proof-server/src/endpoints.rs` (`prove`, pinned revision `b355195`).
+/// Key material is REQUIRED: a `None` body never falls back to built-in
+/// resolver keys (requests cannot self-enroll circuits). The version must be
+/// V2. Decode failures are honest framing errors; no bytes are ever logged.
+fn decode_sdk_prove_body(
+    bytes: &[u8],
+) -> Result<
+    (
+        ProofPreimageVersioned,
+        std::sync::Arc<ProofPreimage>,
+        ProvingKeyMaterial,
+        Option<Fr>,
+    ),
+    AppError,
+> {
+    let (versioned, material, binding_override) = serialize::tagged_deserialize::<(
+        ProofPreimageVersioned,
+        Option<ProvingKeyMaterial>,
+        Option<Fr>,
+    )>(&mut &bytes[..])
+    .map_err(|_| {
+        map_error(
+            "map-sdkprove-malformed",
+            "the SDK prove body is not a tagged (ProofPreimageVersioned, Option<ProvingKeyMaterial>, Option<Fr>) body",
+        )
+    })?;
+    let ppi = match &versioned {
+        ProofPreimageVersioned::V2(inner) => inner.clone(),
+        _ => {
+            return Err(map_error(
+                "map-preimage-version-unsupported",
+                "only V2 proof preimages are enrolled",
+            ));
+        }
+    };
+    let material = material.ok_or(map_error(
+        "map-sdkprove-keymaterial-missing",
+        "the SDK prove body carries no proving key material",
+    ))?;
+    Ok((versioned, ppi, material, binding_override))
+}
+
+/// Bind the SDK pair: the raw original PPI inside the `/prove` body must
+/// tagged-serialize EXACTLY to the `/check` PPI before any override is
+/// applied. The typed pair probe pins this equality on the actual captures;
+/// a mismatched pair refuses here, never as a proof.
+fn check_sdk_pair_matches(
+    check: &ProofPreimageVersioned,
+    sdk: &ProofPreimageVersioned,
+) -> Result<(), AppError> {
+    let mut expected = Vec::new();
+    serialize::tagged_serialize(check, &mut expected).map_err(|_| {
+        map_error(
+            "map-sdkprove-pair-mismatch",
+            "the SDK prove preimage is not the checked preimage",
+        )
+    })?;
+    let mut actual = Vec::new();
+    serialize::tagged_serialize(sdk, &mut actual).map_err(|_| {
+        map_error(
+            "map-sdkprove-pair-mismatch",
+            "the SDK prove preimage is not the checked preimage",
+        )
+    })?;
+    if expected != actual {
+        return Err(map_error(
+            "map-sdkprove-pair-mismatch",
+            "the SDK prove preimage is not the checked preimage",
+        ));
+    }
+    Ok(())
+}
+
+/// Bind the carried key material to the already-verified enrolled artifacts:
+/// all three byte strings (IR, prover key, verifier key) must EQUAL the
+/// enrolled circuit bytes. Requests cannot self-enroll key material.
+fn check_sdk_key_material(
+    material: &ProvingKeyMaterial,
+    artifacts: &VerifiedMapArtifacts,
+) -> Result<(), AppError> {
+    if material.ir_source != artifacts.bzkir {
+        return Err(map_error(
+            "map-sdkprove-ir-mismatch",
+            "the SDK key material IR is not the enrolled map-circuit IR",
+        ));
+    }
+    if material.prover_key != artifacts.prover_key {
+        return Err(map_error(
+            "map-sdkprove-prover-key-mismatch",
+            "the SDK key material prover key is not the enrolled prover key",
+        ));
+    }
+    if material.verifier_key != artifacts.verifier_key {
+        return Err(map_error(
+            "map-sdkprove-verifier-key-mismatch",
+            "the SDK key material verifier key is not the enrolled verifier key",
+        ));
+    }
+    Ok(())
+}
+
+/// Apply exactly the upstream `/prove` binding override: clone the original
+/// PPI and assign ONLY `binding_input` from the actual `Some(Fr)` override,
+/// as `proof-server/src/endpoints.rs` does. No value is invented and no
+/// cryptographic math is hand-rolled here. A `None` override is authentic
+/// (the server proves the original PPI) and is preserved as-is. Returns the
+/// effective preimage plus whether an override was applied.
+fn apply_sdk_binding_override(
+    ppi: &ProofPreimage,
+    binding_override: Option<Fr>,
+) -> (ProofPreimage, bool) {
+    match binding_override {
+        Some(binding_input) => {
+            let mut effective = ppi.clone();
+            effective.binding_input = binding_input;
+            (effective, true)
+        }
+        None => (ppi.clone(), false),
+    }
+}
+
+/// Strict version/type decode of the captured SDK `/prove` reply: the tagged
+/// `ledger::structure::ProofVersioned` with only V2 admitted. Decode failures
+/// are honest framing errors; no bytes are ever logged.
+fn decode_sdk_prove_response(bytes: &[u8]) -> Result<ProofVersioned, AppError> {
+    let versioned =
+        serialize::tagged_deserialize::<ProofVersioned>(&mut &bytes[..]).map_err(|_| {
+            map_error(
+                "map-sdkreply-malformed",
+                "the SDK prove reply is not a tagged ProofVersioned reply",
+            )
+        })?;
+    if matches!(versioned, ProofVersioned::V2(_)) {
+        Ok(versioned)
+    } else {
+        Err(map_error(
+            "map-sdkreply-version-unsupported",
+            "only V2 SDK proofs are enrolled",
+        ))
+    }
+}
+
 /// Encode one typed program exactly as the pinned upstream bridge builds the
 /// SDK preimage (`onchain-runtime-wasm/src/primitives.rs`, function
 /// `proof_data_into_serialized_preimage`): public transcript inputs are the
@@ -1610,6 +1828,267 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
         "piSkips": prove_skips,
         "bindingSource": "sdk-check-body",
         "communicationsPreserved": ppi.communications_commitment.is_some(),
+        "zkirTextSha256": sha256_hex(&artifacts.zkir_text),
+        "artifactsVerified": true,
+        "verified": true,
+    });
+    println!(
+        "{}",
+        serde_json::to_string(&summary).expect("in-memory JSON must serialize")
+    );
+    Ok(())
+}
+
+/// Explicit paired SDK dispatcher: the SAME native checks as
+/// `prove_map_and_verify` (enrollment, all 8 artifact/source/layout digests,
+/// exact typed full-op vectors, upstream `check`, verify-mode VM replay),
+/// then the captured SDK pair: typed `/prove`-body decode with REQUIRED key
+/// material, exact tagged original-PPI equality against the `/check` PPI,
+/// exact-enrollment key location, all-three key-material byte equalities
+/// against the already-verified artifacts, and the upstream-only binding
+/// override (clone + assign `binding_input`, `None` preserved). The native
+/// `Zkir::prove` over the effective preimage returns the AUTHORITATIVE
+/// pis/skips; the enrolled verifier key verifies the NATIVE proof and ALSO
+/// the CAPTURED SDK `ProofVersioned::V2` proof against those SAME pis. An
+/// SDK proof that does not verify refuses with a distinct code BEFORE any
+/// output or summary is written. Never logs payloads, witnesses, keys or
+/// randomness; the summary carries digests and booleans only.
+pub async fn prove_map_sdk_and_verify(args: ProveMapSdkAndVerifyArgs) -> Result<(), AppError> {
+    let request: ValidatedMapRequest = read_validated_map_request(&args.request)?;
+    validate_map_output_destinations(&args.proof_output, &args.verification_output)?;
+    let enrollment: &MapEnrollment =
+        lookup_enrollment(&request.profile, &request.contract, &request.circuit)?;
+    check_circuit_shape_binding(&request.circuit, &request.transcript_ops, enrollment)?;
+    let params_dir = params_dir_from_env()?;
+    let out_dir = args.proof_artifacts.parent().ok_or(map_error(
+        "map-artifact-missing",
+        "the proof artifacts path has no parent directory",
+    ))?;
+    let index_bytes = read_bounded(
+        &args.proof_artifacts,
+        MAP_PROOF_INDEX_MAX_BYTES,
+        "the proof index could not be read",
+    )?;
+    let index: Value = serde_json::from_slice(&index_bytes).map_err(|_| {
+        map_error(
+            "map-artifact-missing",
+            "the proof index is not valid JSON",
+        )
+    })?;
+    let artifacts = resolve_map_artifacts(&index, enrollment, out_dir)?;
+    // Code-owned contract identity binds before any proof call: the actual
+    // source/ABI/exec bytes under the proof-index directory must hash to
+    // the enrolled digests and yield the enrolled ledger order.
+    verify_enrolled_source_identity(out_dir, enrollment)?;
+    let check_body = read_check_body_bytes(&request.check_body_path)?;
+    let (check_versioned, wrapped_ir) = decode_check_body(&check_body)?;
+    let ppi = accept_v2_preimage(check_versioned.clone())?;
+    // The enrolled IR is authoritative: a `None` body never falls back to
+    // built-in resolver keys (requests cannot self-enroll circuits), and a
+    // mismatched body refuses instead of proving the wrong circuit.
+    let ir_bytes = wrapped_ir
+        .map(|wrapped| wrapped.0)
+        .ok_or(map_error(
+            "map-ir-missing",
+            "the check body carries no enrolled circuit IR",
+        ))?;
+    if ir_bytes != artifacts.bzkir {
+        return Err(map_error(
+            "map-ir-mismatch",
+            "the check-body IR is not the enrolled map-circuit IR",
+        ));
+    }
+    if ppi.key_location.0.as_ref() != enrollment.key_location {
+        return Err(map_error(
+            "map-key-location-mismatch",
+            "the preimage key location is not the enrolled map location",
+        ));
+    }
+    let ir = IrSource::load_from_tagged(Cursor::new(&artifacts.bzkir[..])).map_err(|_| {
+        map_error(
+            "map-ir-parse-failed",
+            "the enrolled Midnight ZKIR artifact is invalid",
+        )
+    })?;
+    require_no_skips(&ppi.check(&ir).map_err(|_| {
+        map_error(
+            "map-preimage-check-failed",
+            "the proof preimage does not satisfy the enrolled circuit",
+        )
+    })?)?;
+    let programs = validated_typed_programs(&request)?;
+    check_claim_binding(&programs, &ppi)?;
+    check_ledger_layout_binding(&request, enrollment)?;
+    let replay_gas = replay_validated_programs(&request, &programs)?;
+
+    // Paired SDK capture: bounded raw reads, strict pinned-tuple decode.
+    let sdk_body = read_sdk_bytes(&args.sdk_prove_body, MAP_SDK_PROVE_BODY_MAX_BYTES, "prove-body")?;
+    let (sdk_versioned, sdk_ppi, sdk_material, binding_override) =
+        decode_sdk_prove_body(&sdk_body)?;
+    // The `/prove` original PPI must be the checked PPI, byte for byte,
+    // before the override is applied.
+    check_sdk_pair_matches(&check_versioned, &sdk_versioned)?;
+    if sdk_ppi.key_location.0.as_ref() != enrollment.key_location {
+        return Err(map_error(
+            "map-key-location-mismatch",
+            "the SDK preimage key location is not the enrolled map location",
+        ));
+    }
+    check_sdk_key_material(&sdk_material, &artifacts)?;
+    // Exactly the upstream override: clone and assign ONLY `binding_input`.
+    let (effective_ppi, binding_override_applied) =
+        apply_sdk_binding_override(&sdk_ppi, binding_override);
+
+    let mut params =
+        MidnightDataProvider::new(FetchMode::Synchronous, OutputMode::Log, Vec::new()).map_err(
+            |_| {
+                map_error(
+                    "map-params-provider-init-failed",
+                    "the Midnight parameter provider could not be initialized",
+                )
+            },
+        )?;
+    params.dir = params_dir;
+    // Prove through the circuit IR itself so the returned statement is the
+    // AUTHORITATIVE upstream pis vector. The effective preimage carries the
+    // actual SDK binding override, exactly as the upstream server proves it.
+    // Every byte below borrows the verified artifacts; nothing moves, so the
+    // enrolled key identity cannot split between proving and verifying.
+    let prover_key =
+        IrSource::load_prover_key_from_tagged(Cursor::new(&artifacts.prover_key[..])).map_err(
+            |_| {
+                map_error(
+                    "map-prover-key-parse-failed",
+                    "the enrolled prover key does not deserialize",
+                )
+            },
+        )?;
+    let (proof, pis, prove_skips) = ir
+        .prove(OsRng, &params, prover_key, &effective_ppi)
+        .await
+        .map_err(|_| {
+            map_error(
+                "map-proof-failed",
+                "Midnight proof generation failed",
+            )
+        })?;
+    require_no_skips(&prove_skips)?;
+
+    // Explicit client-side verification of the AUTHORITATIVE pis returned by
+    // `Zkir::prove` with the enrolled verifier key and the static verifier
+    // set (good to k=14). No reconstructed statement ever verifies here.
+    let verifier_key =
+        serialize::tagged_deserialize::<VerifierKey>(&mut &artifacts.verifier_key[..]).map_err(
+            |_| {
+                map_error(
+                    "map-verifier-key-parse-failed",
+                    "the enrolled verifier key does not deserialize",
+                )
+            },
+        )?;
+    verifier_key
+        .verify(&PARAMS_VERIFIER, &proof, pis.iter().copied())
+        .map_err(|_| {
+            map_error(
+                "map-verification-failed",
+                "the generated proof does not verify against its statement",
+            )
+        })?;
+
+    // The captured SDK reply must verify against those SAME authoritative
+    // pis with the SAME enrolled verifier key. A non-verifying SDK proof
+    // refuses here with a distinct code, before any output or summary.
+    let sdk_reply =
+        read_sdk_bytes(&args.sdk_prove_response, MAP_SDK_RESPONSE_MAX_BYTES, "prove-response")?;
+    let sdk_versioned_proof = decode_sdk_prove_response(&sdk_reply)?;
+    let sdk_proof = match &sdk_versioned_proof {
+        ProofVersioned::V2(inner) => inner,
+        _ => {
+            return Err(map_error(
+                "map-sdkreply-version-unsupported",
+                "only V2 SDK proofs are enrolled",
+            ));
+        }
+    };
+    verifier_key
+        .verify(&PARAMS_VERIFIER, sdk_proof, pis.iter().copied())
+        .map_err(|_| {
+            map_error(
+                "map-sdkproof-mismatch",
+                "the captured SDK proof does not verify against the proven statement",
+            )
+        })?;
+
+    let mut proof_bytes = Vec::new();
+    serialize::tagged_serialize(&proof, &mut proof_bytes).map_err(|_| {
+        map_error(
+            "map-proof-serialization-failed",
+            "the verified Midnight proof could not be serialized",
+        )
+    })?;
+    let proof_digest = sha256_hex(&proof_bytes);
+
+    let mut claim_bytes = Vec::new();
+    claim_bytes.extend_from_slice(&request.claimed_value.to_le_bytes());
+    let proof_output = serde_json::json!({
+        "contract": request.contract,
+        "circuit": request.circuit,
+        "profile": request.profile,
+        "proof": hex::encode(&proof_bytes),
+        "returnValue": { "value": { "bytesHex": hex::encode(&claim_bytes) } },
+    });
+    let verification_output = serde_json::json!({
+        "contract": request.contract,
+        "circuit": request.circuit,
+        "profile": request.profile,
+        "verified": true,
+    });
+    for (path, document) in [
+        (&args.proof_output, &proof_output),
+        (&args.verification_output, &verification_output),
+    ] {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(|_| {
+                map_error(
+                    "map-output-write-failed",
+                    "a map proof output file could not be created",
+                )
+            })?;
+        serde_json::to_writer(&mut file, document).map_err(|_| {
+            map_error(
+                "map-output-write-failed",
+                "a map proof output file could not be written",
+            )
+        })?;
+        writeln!(file).map_err(|_| {
+            map_error(
+                "map-output-write-failed",
+                "a map proof output file could not be written",
+            )
+        })?;
+    }
+
+    // The check-only summary meaning is unchanged: this paired summary binds
+    // the SDK prove payload instead. Digests and booleans only — never the
+    // actual binding scalar, preimage fields, or proof bytes.
+    let summary = serde_json::json!({
+        "format": "cabol-midnight-map-run-summary",
+        "version": 1,
+        "contract": request.contract,
+        "circuit": request.circuit,
+        "profile": request.profile,
+        "proofDigestSha256": proof_digest,
+        "statementDigestSha256": statement_digest_hex(&pis),
+        "replayGasCost": serde_json::to_value(&replay_gas).unwrap_or(Value::Null),
+        "piSkips": prove_skips,
+        "bindingSource": "sdk-prove-payload",
+        "pairedCheckVerified": true,
+        "sdkProofVerified": true,
+        "bindingOverrideApplied": binding_override_applied,
+        "communicationsPreserved": effective_ppi.communications_commitment.is_some(),
         "zkirTextSha256": sha256_hex(&artifacts.zkir_text),
         "artifactsVerified": true,
         "verified": true,
@@ -2472,6 +2951,193 @@ mod tests {
             .expect_err("renamed descriptor must refuse");
         assert_eq!(error.code, "map-ledger-layout-mismatch");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sdk_prove_body_round_trips_with_actual_override_shape() {
+        // The exact upstream `/prove` tuple: the original PPI, `Some` key
+        // material, and the actual `Some(Fr)` binding override. No proof is
+        // claimed here — only the typed decode and the clone-and-assign
+        // override are exercised.
+        let ppi = synthetic_ppi();
+        let versioned = ProofPreimageVersioned::V2(Arc::new(ppi.clone()));
+        let material = ProvingKeyMaterial {
+            prover_key: b"test-prover-key".to_vec(),
+            verifier_key: b"test-verifier-key".to_vec(),
+            ir_source: b"test-ir-bytes".to_vec(),
+        };
+        let body = (versioned, Some(material), Some(test_fr(5)));
+        let mut bytes = Vec::new();
+        serialize::tagged_serialize(&body, &mut bytes).expect("SDK body serializes");
+        let (sdk_versioned, sdk_ppi, decoded_material, override_fr) =
+            decode_sdk_prove_body(&bytes).expect("SDK body decodes");
+        assert_eq!(*sdk_ppi, ppi);
+        assert_eq!(decoded_material.prover_key, b"test-prover-key".to_vec());
+        assert_eq!(decoded_material.verifier_key, b"test-verifier-key".to_vec());
+        assert_eq!(decoded_material.ir_source, b"test-ir-bytes".to_vec());
+        assert_eq!(override_fr, Some(test_fr(5)));
+        // The tagged original PPI equals the checked PPI before the override.
+        let check = ProofPreimageVersioned::V2(Arc::new(ppi.clone()));
+        check_sdk_pair_matches(&check, &sdk_versioned).expect("honest pair binds");
+        // Exactly the upstream effect: ONLY `binding_input` changes.
+        let (effective, applied) = apply_sdk_binding_override(&sdk_ppi, override_fr);
+        assert!(applied);
+        assert_eq!(effective.binding_input, test_fr(5));
+        assert_eq!(effective.public_transcript_inputs, ppi.public_transcript_inputs);
+        assert_eq!(effective.public_transcript_outputs, ppi.public_transcript_outputs);
+        assert_eq!(effective.inputs, ppi.inputs);
+        assert_eq!(
+            effective.communications_commitment,
+            ppi.communications_commitment
+        );
+    }
+
+    #[test]
+    fn sdk_absent_override_is_preserved_without_invention() {
+        // A `None` override is an authentic call shape: the server proves the
+        // original PPI, so the adapter must preserve it exactly.
+        let ppi = synthetic_ppi();
+        let versioned = ProofPreimageVersioned::V2(Arc::new(ppi.clone()));
+        let material = ProvingKeyMaterial {
+            prover_key: b"test-prover-key".to_vec(),
+            verifier_key: b"test-verifier-key".to_vec(),
+            ir_source: b"test-ir-bytes".to_vec(),
+        };
+        let body: (
+            ProofPreimageVersioned,
+            Option<ProvingKeyMaterial>,
+            Option<Fr>,
+        ) = (versioned, Some(material), None);
+        let mut bytes = Vec::new();
+        serialize::tagged_serialize(&body, &mut bytes).expect("SDK body serializes");
+        let (_, sdk_ppi, _, override_fr) =
+            decode_sdk_prove_body(&bytes).expect("None-override body decodes");
+        assert!(override_fr.is_none());
+        let (effective, applied) = apply_sdk_binding_override(&sdk_ppi, override_fr);
+        assert!(!applied);
+        assert_eq!(effective, ppi);
+    }
+
+    #[test]
+    fn sdk_missing_key_material_refuses_without_self_enrollment() {
+        let versioned = ProofPreimageVersioned::V2(Arc::new(synthetic_ppi()));
+        let body: (
+            ProofPreimageVersioned,
+            Option<ProvingKeyMaterial>,
+            Option<Fr>,
+        ) = (versioned, None, Some(test_fr(5)));
+        let mut bytes = Vec::new();
+        serialize::tagged_serialize(&body, &mut bytes).expect("SDK body serializes");
+        // `ProvingKeyMaterial` implements no `Debug`, so `expect_err` cannot
+        // be used on the decode result: match explicitly and keep the
+        // rejection, as the check-body tests do for `WrappedIr`.
+        let error = match decode_sdk_prove_body(&bytes) {
+            Err(error) => error,
+            Ok(_) => panic!("absent key material must refuse"),
+        };
+        assert_eq!(error.code, "map-sdkprove-keymaterial-missing");
+    }
+
+    #[test]
+    fn mismatched_sdk_pair_refuses_before_override() {
+        // Same key material shape, but the `/prove` PPI carries a different
+        // transcript vector than the checked PPI: the pair refuses even
+        // though every requested field is still present somewhere.
+        let check = ProofPreimageVersioned::V2(Arc::new(synthetic_ppi()));
+        let (mut inputs, outputs) = honest_vectors();
+        inputs.push(test_fr(7));
+        let sdk = ProofPreimageVersioned::V2(Arc::new(ppi_with(inputs, outputs)));
+        let error = check_sdk_pair_matches(&check, &sdk)
+            .expect_err("mismatched pair must refuse");
+        assert_eq!(error.code, "map-sdkprove-pair-mismatch");
+    }
+
+    fn test_artifacts() -> VerifiedMapArtifacts {
+        VerifiedMapArtifacts {
+            bzkir: b"test-ir-bytes".to_vec(),
+            prover_key: b"test-prover-key".to_vec(),
+            verifier_key: b"test-verifier-key".to_vec(),
+            zkir_text: b"test-zkir-text".to_vec(),
+        }
+    }
+
+    fn test_material() -> ProvingKeyMaterial {
+        ProvingKeyMaterial {
+            prover_key: b"test-prover-key".to_vec(),
+            verifier_key: b"test-verifier-key".to_vec(),
+            ir_source: b"test-ir-bytes".to_vec(),
+        }
+    }
+
+    #[test]
+    fn sdk_key_material_bytes_must_equal_enrolled_artifacts() {
+        let artifacts = test_artifacts();
+        check_sdk_key_material(&test_material(), &artifacts).expect("exact material binds");
+        let mut wrong_ir = test_material();
+        wrong_ir.ir_source = b"other-ir".to_vec();
+        assert_eq!(
+            check_sdk_key_material(&wrong_ir, &artifacts)
+                .expect_err("wrong IR must refuse")
+                .code,
+            "map-sdkprove-ir-mismatch"
+        );
+        let mut wrong_prover = test_material();
+        wrong_prover.prover_key = b"other-prover-key".to_vec();
+        assert_eq!(
+            check_sdk_key_material(&wrong_prover, &artifacts)
+                .expect_err("wrong prover key must refuse")
+                .code,
+            "map-sdkprove-prover-key-mismatch"
+        );
+        let mut wrong_verifier = test_material();
+        wrong_verifier.verifier_key = b"other-verifier-key".to_vec();
+        assert_eq!(
+            check_sdk_key_material(&wrong_verifier, &artifacts)
+                .expect_err("wrong verifier key must refuse")
+                .code,
+            "map-sdkprove-verifier-key-mismatch"
+        );
+    }
+
+    #[test]
+    fn malformed_sdk_body_and_reply_refuse_as_framing_errors() {
+        // Guessed JSON ABIs, raw check-body tuples, and garbage never decode
+        // as the pinned SDK shapes; no bytes are ever logged.
+        let check_body_tuple = (
+            ProofPreimageVersioned::V2(Arc::new(synthetic_ppi())),
+            Some(WrappedIr(b"test-ir-bytes".to_vec())),
+        );
+        let mut check_bytes = Vec::new();
+        serialize::tagged_serialize(&check_body_tuple, &mut check_bytes)
+            .expect("check body serializes");
+        for bytes in [b"{}".as_slice(), b"not-tagged".as_slice(), &check_bytes[..]] {
+            let error = match decode_sdk_prove_body(bytes) {
+                Err(error) => error,
+                Ok(_) => panic!("non-prove bodies must refuse"),
+            };
+            assert_eq!(error.code, "map-sdkprove-malformed");
+        }
+        for bytes in [b"{}".as_slice(), b"not-tagged".as_slice(), b"".as_slice()] {
+            let error = match decode_sdk_prove_response(bytes) {
+                Err(error) => error,
+                Ok(_) => panic!("non-tagged replies must refuse"),
+            };
+            assert_eq!(error.code, "map-sdkreply-malformed");
+        }
+    }
+
+    #[test]
+    fn missing_sdk_files_refuse_without_proof_claim() {
+        let missing = std::env::temp_dir().join("cabol-m1-no-such-sdk-prove-body.bin");
+        let _ = std::fs::remove_file(&missing);
+        let error = read_sdk_bytes(&missing, MAP_SDK_PROVE_BODY_MAX_BYTES, "prove-body")
+            .expect_err("missing SDK body must refuse");
+        assert_eq!(error.code, "map-sdkprove-read-failed");
+        let missing_reply = std::env::temp_dir().join("cabol-m1-no-such-sdk-reply.bin");
+        let _ = std::fs::remove_file(&missing_reply);
+        let error = read_sdk_bytes(&missing_reply, MAP_SDK_RESPONSE_MAX_BYTES, "prove-response")
+            .expect_err("missing SDK reply must refuse");
+        assert_eq!(error.code, "map-sdkreply-read-failed");
     }
 
     #[test]
