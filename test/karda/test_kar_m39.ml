@@ -92,9 +92,8 @@ let test_M39_single_harness_code_shape _ =
 (** R reg_M39_single_harness_run — a serializer run through the single
     contained harness: the tooling report shows available flat and
     double-CBOR bytes. Uses the same deterministic fake serializer script
-    the tooling suite pins with (real pluc 0.2.0's own echo output does not
-    survive its strict parse-only roundtrip, which is the pre-existing
-    reason flat sizes read "unavailable" with the real binary). *)
+    the tooling suite pins with (the real pluc's Flat output is validated in
+    test_kar_m40). *)
 let reg_M39_single_harness_run _ctx =
   let serializer = Filename.temp_file "karda-m39-ser-" ".sh" in
   let oc = open_out_bin serializer in

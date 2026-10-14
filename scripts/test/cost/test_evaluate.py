@@ -200,7 +200,10 @@ class RealPlucResultTest(unittest.TestCase):
                 timeout=30,
                 check=False,
             )
-        self.assertEqual(proc.returncode, 1)
+        # pluc exits 2 for the parse/scope/format class (pluc USAGE.md,
+        # "Exit Codes"; it exited 1 for every failure before the pin of
+        # 2026-10-14). classify() reads the diagnostic text, not the status.
+        self.assertEqual(proc.returncode, 2)
         verdict, category, _, _ = classify(proc.returncode, proc.stdout, proc.stderr)
         self.assertEqual(verdict, "error")
         self.assertEqual(category, "parse")

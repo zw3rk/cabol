@@ -738,10 +738,15 @@ let test_measurement_same_artifact _ =
         (* Enrolled S=8 remaining-counter on the accepting 2-of-3 context.
            EQ re-pin: the spending boundary now checks the spent output
            reference explicitly (Basic_spent_ref); CPU 29,807,733 ->
-           36,613,997, memory 124,757 -> 151,371. *)
+           36,613,997, memory 124,757 -> 151,371.
+           pluc d35af1cc re-pin: CPU 36,613,997 -> 36,609,055 (-4,942 =
+           7 x -706, the per-call equalsByteString difference on one-word
+           operands; pluc now
+           defaults to the van Rossem cost model E, whose equalsByteString
+           is 28755 + 75*n instead of 29498 + 38*n). Memory unchanged. *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 36613997"
-          36_613_997 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 36609055"
+          36_609_055 cpu;
         assert_equal ~printer:string_of_int
           ~msg:"FC03 PluC memory baseline drift: expected 151371"
           151_371 memory;

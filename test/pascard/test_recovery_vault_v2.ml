@@ -440,25 +440,38 @@ let test_v2_fc05_retained_artifact_evidence _ =
     | Ok bytes -> bytes
     | Error reason -> assert_failure ("v2 FC05 candidate emission: " ^ reason)
   in
-  let validated_flat_reason =
+  (* The candidate is canonical Flat: pluc's validator accepts it and the
+     validated bytes are the candidate bytes. Independent check (2026-10-14):
+     the decoder round-trips the program to the identical De Bruijn text and
+     the last byte 0x21 ends in the Flat filler 00001
+     (the five low bits). Until the pluc pin of
+     that date the old evaluator rejected EVERY Flat program ("Extra data
+     after program": its bitstream reader never advanced past a byte), and
+     this test recorded that rejection as the expected outcome. *)
+  let validated_flat_bytes =
     match retained "validated Flat roundtrip" (fun () ->
         Measurement.flat_encode_validated ~timeout_seconds:2.0 artifact.uplc_text) with
-    | Error reason -> reason
-    | Ok _ -> assert_failure "v2 FC05 invalid Flat candidate unexpectedly validated"
+    | Ok bytes -> bytes
+    | Error reason ->
+        assert_failure ("v2 FC05 canonical Flat candidate rejected: " ^ reason)
   in
-  let repeated_validated_flat_reason =
+  let repeated_validated_flat_bytes =
     match retained "validated Flat roundtrip repeat" (fun () ->
         Measurement.flat_encode_validated ~timeout_seconds:2.0 artifact.uplc_text) with
-    | Error reason -> reason
-    | Ok _ -> assert_failure "v2 FC05 repeated invalid Flat candidate validated"
+    | Ok bytes -> bytes
+    | Error reason ->
+        assert_failure ("v2 FC05 repeated canonical Flat candidate rejected: " ^ reason)
   in
-  assert_equal "pluc flat validation failed (exit 1): Parse error: Extra data after program"
-    validated_flat_reason;
-  assert_equal validated_flat_reason repeated_validated_flat_reason;
-  let validated_flat = Measurement.Unavailable_bytes validated_flat_reason in
+  assert_equal ~msg:"v2 FC05 validated Flat is the candidate"
+    unvalidated_flat_candidate_bytes validated_flat_bytes;
+  assert_equal ~msg:"v2 FC05 repeated validated Flat is identical"
+    validated_flat_bytes repeated_validated_flat_bytes;
+  let validated_flat =
+    Measurement.Measured_bytes (Bytes.length validated_flat_bytes)
+  in
   let double_cbor =
-    Measurement.Unavailable_bytes
-      ("validated Flat unavailable: " ^ validated_flat_reason)
+    Measurement.Measured_bytes
+      (String.length (Cabol_common.Cip57.double_cbor_wrap_hex validated_flat_bytes) / 2)
   in
   (* S1 ABI migration: real-shape paid walk — flat candidate 718 -> 1745
      bytes on this route (hash re-measured below). Closure-polarity
@@ -489,7 +502,7 @@ let test_v2_fc05_retained_artifact_evidence _ =
           ~data:(data_for_pluc data) artifact.uplc_text) with
     | Measurement.Uncosted reason ->
         assert_equal
-          "pluc emitted no complete cost line (exit 1)" reason
+          "pluc emitted no complete cost line (exit 6)" reason
     | Measurement.Measured_cost { cpu; memory } ->
         assert_failure
           (Printf.sprintf "%s fabricated success cost cpu=%d memory=%d" label cpu memory)
@@ -513,17 +526,25 @@ let test_v2_fc05_retained_artifact_evidence _ =
   assert_equal ~msg:"v2 FC05 exact pretty_chars" evidence.pretty_chars pretty_chars;
   assert_equal ~msg:"v2 FC05 exact compact_chars" evidence.compact_chars compact_chars;
   assert_equal ~msg:"v2 FC05 exact map_chars" evidence.map_chars map_chars;
+  (* pluc d35af1cc re-pin (2026-10-14): Claim CPU 34,389,865 -> 34,387,115
+     (-2,750), Cancel CPU 14,174,338 -> 14,173,669 (-669); memory unchanged.
+     The new pluc defaults to the van Rossem cost model E, whose
+     equalsByteString is 28755 + 75*n (was 29498 + 38*n), a change of
+     -743 + 37*n per call on equal n-word operands. -669 is one call at
+     n = 2; -2,750 is also reachable from four calls (2 x n=1, 2 x n=2).
+     The decomposition is arithmetic, not an instrumented trace. Pins move
+     to the measured values. *)
   (* Unbounded paid/signer walks (no remaining-counter): S1 ABI migration
      measured Claim CPU 30,246,563 memory 120,140; the Cancel leg carries
      no paid walk, so Cancel CPU 11,992,684 memory 45,552 is unchanged.
      S1 validation fixes (2026-08-22): Set dedup + fail-closed tag checks
      re-measured Claim CPU 31,523,117 memory 124,808; Cancel unchanged. *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    34389865 claim_cpu;
+    34387115 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
     137546 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    14174338 cancel_cpu;
+    14173669 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
     55386 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
@@ -533,7 +554,7 @@ let test_v2_fc05_retained_artifact_evidence _ =
   assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 140000);
   assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 45710);
   (* S1 rebased: Claim measured CPU 30,246,563 memory 120,140. *)
-  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 34389866);
+  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 34387116);
   assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 137547);
   assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 22000000);
   assert_bool "v2 FC05 Cancel memory finite ceiling" (cancel_memory < 87000)

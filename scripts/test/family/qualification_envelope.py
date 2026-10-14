@@ -466,14 +466,21 @@ def validate_evaluator_result(status, stdout, actual, stderr):
         require(status == 'exit:0' and stdout.strip() == b'(program 1.1.0 (con unit ()))',
                 'selected validator did not return the complete Unit result')
     else:
-        require(status == 'exit:1' and not stdout,
+        # pluc exits 6 for an evaluation error (pluc USAGE.md, "Exit Codes":
+        # 2 parse, 3 timeout, 4 resource, 5 I/O, 6 evaluation, 7 internal,
+        # 1 usage). The retained historical evidence was produced by the
+        # pre-2026-10-14 pluc, which exited 1 for every failure; exit 1 stays
+        # accepted so that sealed records still validate. Neither status is
+        # enough alone: the empty stdout and an evaluation diagnostic are
+        # required, so no other failure class is relabeled as a rejection.
+        require(status in ('exit:1', 'exit:6') and not stdout,
                 'process outcome does not demonstrate validator rejection')
         # These are the actual retained PluC evaluation/type diagnostics.
-        # Unknown exit-1 diagnostics require investigation, never relabeling.
+        # Unknown exit-1/6 diagnostics require investigation, never relabeling.
         diagnostic = stderr.strip()
         require(diagnostic.startswith((b'Evaluation error: ', b'Type mismatch: '))
                 or re.match(rb'[^\r\n]+:[0-9]+:[0-9]+: Evaluation error: ', diagnostic) is not None,
-                'exit-1 diagnostic does not establish an evaluation rejection')
+                'exit-1/6 diagnostic does not establish an evaluation rejection')
 
 
 def compiler_identity(actual, expected, sha):
