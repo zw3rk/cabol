@@ -4,7 +4,9 @@
    from its first CBOR bytes with a wrong rule: [chooseData] sent constructor
    tag 2 to the LIST branch and tags 7 to 126 to the INTEGER branch, and
    [unConstrData] faulted on tags 7 to 126 ("invalid tag 1280"). pluc-private
-   fixed this in 54557eb8 (2026-08-19). A compiled validator that dispatches
+   fixed the Constr-2 case in 54557eb8 (2026-08-19) and the constructor-range
+   cases (tags 7 to 126, the unConstrData fault) in 61d6fadd; both are in
+   d35af1cc. A compiled validator that dispatches
    on a ScriptInfo or redeemer tag then took the wrong branch silently.
 
    This suite runs two tiny programs through [Pluc_process.run_contained],

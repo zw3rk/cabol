@@ -443,7 +443,8 @@ let test_v2_fc05_retained_artifact_evidence _ =
   (* The candidate is canonical Flat: pluc's validator accepts it and the
      validated bytes are the candidate bytes. Independent check (2026-10-14):
      the decoder round-trips the program to the identical De Bruijn text and
-     the last byte 0x21 ends in the Flat filler 0001. Until the pluc pin of
+     the last byte 0x21 ends in the Flat filler 00001
+     (the five low bits). Until the pluc pin of
      that date the old evaluator rejected EVERY Flat program ("Extra data
      after program": its bitstream reader never advanced past a byte), and
      this test recorded that rejection as the expected outcome. *)
