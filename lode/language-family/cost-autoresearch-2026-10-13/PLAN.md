@@ -395,7 +395,16 @@ after the evaluator defect was found, rulings 15 to 17 later the same day):
    14), outputs (8), inputs (64) and minting policies (64), the shared
    profile in `src/backend/enrolled_sc_fragment.ml`. A transaction with a
    ninth output or a 65th input is no longer rejected for its length. Same
-   lanes as ruling 14.
+   lanes as ruling 14. Measured before the work (merged compilers, fixed
+   evaluator): the FC03 ports of PasCard, AdaBasic, Karda and CardaLog
+   reject a valid transaction with nine signers (two authorized among
+   them); CABOL's FC03 has no such limit (its `OCCURS 5` is the datum's set
+   of keys; 12 signers accept).
+22. **PasCard `bounded N` becomes an optional author cap.** Without
+   `bounded`, the signer list is read in full; `bounded N` (any N of 1 or
+   more) stays as a cap the author chooses, and more than N signers
+   rejects. The FC03 port drops its forced `bounded 8`. Karda already takes
+   an author-chosen maximum the same way.
 
 Consequences:
 - "Guard": the baseline matrix of the loop is taken after ruling 5 is met.
