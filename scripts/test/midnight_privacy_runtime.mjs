@@ -11,8 +11,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { registerHooks } from 'node:module';
-import { chmod, copyFile, mkdir, readFile, rm, symlink } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
+import { chmod, copyFile, mkdir, readFile, rm, stat, symlink } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const [bundleArg, runtimeArg, privateArg, mappingArg] = process.argv.slice(2);
@@ -24,6 +24,7 @@ const mapping = mappingArg ? JSON.parse(await readFile(resolve(mappingArg), 'utf
   entrypoints: { post: 'POST-MESSAGE', clear: 'CLEAR-MESSAGE' },
   cells: { status: 'BOARD-STATUS', message: 'CURRENT-MESSAGE', author: 'AUTHOR-PUBLIC-KEY' },
   status: { vacant: { kind: 'uint', decimal: '0' }, occupied: { kind: 'uint', decimal: '1' } },
+  rejectCodes: { vacantClear: 'BB-CLEAR-001', occupiedPost: 'BB-POST-001', wrongAuthorClear: 'BB-AUTH-001' },
 };
 const secretHex = process.env.CABOL_PRIVACY_AUTHOR_SECRET_HEX;
 const wrongHex = process.env.CABOL_PRIVACY_WRONG_SECRET_HEX;
@@ -34,7 +35,7 @@ const wrongSecret = Uint8Array.from(Buffer.from(wrongHex, 'hex'));
 const privateState = { secret };
 const counts = { witnessCalls: 0, acceptedCalls: 0, refusedCalls: 0 };
 let activeWitness = secret;
-const privateStat = await import('node:fs/promises').then((fs) => fs.stat(privateWork).catch(() => undefined));
+const privateStat = await stat(privateWork).catch(() => undefined);
 if (privateStat && (privateStat.mode & 0o777) !== 0o700) throw new Error('private work directory must have mode 0700');
 await mkdir(privateWork, { recursive: true, mode: 0o700 });
 await chmod(privateWork, 0o700);
@@ -45,6 +46,7 @@ await symlink(sdkRoot, join(scratch, 'node_modules'), 'dir');
 const executor = join(bundle, 'contract', 'index.js');
 const localExecutor = join(scratch, 'contract.mjs');
 await copyFile(executor, localExecutor);
+let stage = 'sdk-import';
 
 const anchor = pathToFileURL(join(sdkRoot, 'offline-probe.mjs')).href;
 const hook = registerHooks({ resolve(specifier, context, next) {
@@ -58,12 +60,17 @@ const digest = (value) => createHash('sha256').update(value).digest('hex');
 const samePublic = (left, right) => assert.deepEqual(left, right, 'refusal must not change any public cell');
 
 try {
-  const versions = [['compact-runtime', '0.16.0'], ['compact-js', '2.5.0'], ['midnight-js-contracts', '4.0.4'], ['ledger-v8', '8.1.2']];
+  const versions = [['compact-runtime', '0.16.0'], ['compact-js', '2.5.0'], ['midnight-js-contracts', '4.0.4'],
+    ['midnight-js-network-id', '4.0.4'], ['ledger-v8', '8.1.2']];
   for (const [name, version] of versions) {
     const metadata = JSON.parse(await readFile(join(sdkRoot, '@midnight-ntwrk', name, 'package.json'), 'utf8'));
     assert.equal(metadata.version, version, `unexpected pinned SDK version for ${name}`);
   }
   const abi = JSON.parse(await readFile(join(bundle, 'contract.midnight-abi.json'), 'utf8'));
+  const manifest = JSON.parse(await readFile(join(bundle, 'manifest.json'), 'utf8'));
+  const productNetwork = manifest?.profile?.networkId;
+  const sdkNetwork = productNetwork === 'devnet' ? 'undeployed' : productNetwork === 'preprod' ? 'preprod' : null;
+  assert(sdkNetwork, 'bundle manifest must declare a supported profile networkId');
   assert.equal(abi.format, 'cabol-midnight-abi');
   const storage = abi.declarationAbi?.storage;
   const entries = abi.declarationAbi?.entries;
@@ -84,6 +91,25 @@ try {
   const postEntry = resolveEntry(mapping.entrypoints.post), clearEntry = resolveEntry(mapping.entrypoints.clear);
   assert.equal(postEntry.publicArgs.length, 1, 'post must take one message argument');
   assert.equal(clearEntry.publicArgs.length, 0, 'clear must take no arguments');
+  assert.equal(postEntry.publicArgs[0].boundaryKind, 'bytes', 'post message must use the ABI bytes boundary');
+  assert.equal(postEntry.publicArgs[0].exactByteLength, 64, 'post message must be ABI-declared Bytes<64>');
+  assert.equal(messageCell.boundaryKind, 'bytes'); assert.equal(messageCell.exactByteLength, 64);
+  assert.equal(authorCell.boundaryKind, 'bytes'); assert.equal(authorCell.exactByteLength, 32);
+  assert(['uint', 'boolean'].includes(statusCell.boundaryKind), 'status must be ABI-declared Uint or Boolean');
+  const guardReason = (entry, code) => {
+    const rows = abi.contractInterface?.machineDiagnostics?.filter((row) =>
+      row.contractRejectCode === code && row.sourceName === entry.sourceName && row.phase === 'contract-reject') ?? [];
+    assert.equal(rows.length, 1, `ABI must identify one rejection guard for ${entry.sourceName}/${code}`);
+    assert.equal(rows[0].diagnosticKind, 'declared-contract-reject-point');
+    assert.equal(rows[0].observedFailure, false, 'ABI guard metadata must remain declarative');
+    assert.equal(typeof rows[0].humanMessage, 'string');
+    return { code, reason: rows[0].humanMessage };
+  };
+  const guards = {
+    vacantClear: guardReason(clearEntry, mapping.rejectCodes?.vacantClear),
+    occupiedPost: guardReason(postEntry, mapping.rejectCodes?.occupiedPost),
+    wrongAuthorClear: guardReason(clearEntry, mapping.rejectCodes?.wrongAuthorClear),
+  };
   assert.equal(abi.declarationAbi.witnessCallbacks.some((row) => row.sourceName === 'GET-LOCAL-WITNESS' || row.compactName === 'get_local_witness'), true,
     'generated ABI must expose GET-LOCAL-WITNESS');
 
@@ -92,9 +118,11 @@ try {
   const { createUnprovenDeployTxFromVerifierKeys, createUnprovenCallTx } = await import('@midnight-ntwrk/midnight-js-contracts');
   const { ZswapChainState, LedgerParameters } = await import('@midnight-ntwrk/ledger-v8');
   const { ChargedState } = await import('@midnight-ntwrk/compact-runtime');
+  const { CompactError } = await import('@midnight-ntwrk/compact-runtime');
+  const { ContractRuntimeError } = await import('@midnight-ntwrk/compact-js/effect/ContractRuntimeError');
   const contractModule = await import(pathToFileURL(localExecutor).href);
   const { Contract, ledger } = contractModule;
-  setNetworkId('preprod');
+  setNetworkId(sdkNetwork);
   const witnesses = { get_local_witness: ({ privateState: state }) => {
     counts.witnessCalls++;
     assert(state?.secret instanceof Uint8Array && state.secret.length === 32, 'runtime witness must be exact Bytes<32>');
@@ -106,6 +134,7 @@ try {
     .pipe(CompiledContract.withWitnesses(witnesses), CompiledContract.withCompiledFileAssets(bundle));
   const zkConfigProvider = new NodeZkConfigProvider(bundle);
   const zero = '00'.repeat(32);
+  stage = 'sdk-deploy';
   const deployed = await createUnprovenDeployTxFromVerifierKeys(zkConfigProvider, zero,
     { compiledContract, initialPrivateState: privateState }, zero);
   const contractAddress = deployed.public.contractAddress;
@@ -145,14 +174,25 @@ try {
       compiledContract, contractAddress, privateStateId: 'privacy-runtime', circuitId: entry.compactName, args,
     });
   };
-  const refuse = async (label, action) => {
+  const refuse = async (label, action, expectedGuard) => {
     const before = snapshot();
-    await assert.rejects(action, undefined, `${label} must be refused by the generated contract`);
+    await assert.rejects(action, (error) => {
+      const rejection = error instanceof CompactError ? error :
+        error instanceof Error && error.cause instanceof ContractRuntimeError ? error.cause.cause : null;
+      assert(rejection instanceof CompactError, `${label} must fail with the SDK CompactError rejection class`);
+      assert.equal(typeof rejection.message, 'string');
+      assert(rejection.message.startsWith('failed assert: '), `${label} must be a contract assertion`);
+      assert(rejection.message.includes(`${expectedGuard.code}: ${expectedGuard.reason}`),
+        `${label} must match its ABI-declared guard`);
+      return true;
+    }, `${label} must be refused by the generated contract`);
     samePublic(snapshot(), before);
     counts.refusedCalls++;
   };
-  await refuse('vacant clear', () => call(clearEntry, [], secret));
+  stage = 'sdk-vacant-clear';
+  await refuse('vacant clear', () => call(clearEntry, [], secret), guards.vacantClear);
   const message = new Uint8Array(64); message.set(Buffer.from('HELLO FROM CABOL'));
+  stage = 'sdk-post';
   const posted = await call(postEntry, [message], secret);
   assert(posted.private.unprovenTx.serialize().length > 0);
   contractState.data = new ChargedState(posted.public.nextContractState);
@@ -163,9 +203,12 @@ try {
   const author = occupied.find((row) => row.name === authorCell.sourceName);
   assert.equal(author.kind, 'bytes'); assert.equal(author.hex.length, 64); assert.notEqual(author.hex, '00'.repeat(32));
   const authorDigest = digest(Buffer.from(author.hex, 'hex'));
-  await refuse('duplicate post', () => call(postEntry, [message], secret));
-  await refuse('wrong-author clear', () => call(clearEntry, [], wrongSecret));
+  stage = 'sdk-occupied-post';
+  await refuse('duplicate post', () => call(postEntry, [message], secret), guards.occupiedPost);
+  stage = 'sdk-wrong-author-clear';
+  await refuse('wrong-author clear', () => call(clearEntry, [], wrongSecret), guards.wrongAuthorClear);
   assert.deepEqual(snapshot(), occupied, 'wrong-author refusal must preserve all three cells');
+  stage = 'sdk-owner-clear';
   const cleared = await call(clearEntry, [], secret);
   assert(cleared.private.unprovenTx.serialize().length > 0);
   contractState.data = new ChargedState(cleared.public.nextContractState);
@@ -181,11 +224,16 @@ try {
       cells: [statusCell.sourceName, messageCell.sourceName, authorCell.sourceName], contractAddressDigest: digest(contractAddress) },
     outcomes: ['vacant-clear-refused', 'post-accepted', 'duplicate-post-refused', 'wrong-author-clear-refused', 'owner-clear-accepted'],
     state: { initial, occupied: occupied.map((row) => row.name === authorCell.sourceName ? { ...row, hex: undefined, sha256: authorDigest } : row), final },
-    counts, proofVerified: false, chainSubmitted: false }));
-} catch {
+    counts, network: { profile: productNetwork, sdk: sdkNetwork }, proofVerified: false, chainSubmitted: false }));
+} catch (error) {
   // SDK and witness exceptions can contain secrets or transaction material.
-  // Keep diagnostics private; the failing phase is still visible via nonzero exit.
-  process.stderr.write('privacy runtime SDK cycle failed; details withheld to protect witness material\n');
+  // Emit only the phase, safe type/code tokens, and a basename/location pair.
+  const errorName = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(error.name) ? error.name : 'Error';
+  const errorCode = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_-]{0,79}$/.test(error.code) ? error.code : undefined;
+  const location = typeof error?.stack === 'string' && error.stack.match(/(?:file:\/\/)?([^()\s]+):(\d+):(\d+)/);
+  const file = location && /^[A-Za-z0-9_.-]{1,100}$/.test(basename(location[1])) ? basename(location[1]) : undefined;
+  process.stderr.write(JSON.stringify({ format: 'cabol-midnight-privacy-sdk-cycle-error', stage, errorName,
+    ...(errorCode ? { errorCode } : {}), ...(file ? { file, line: Number(location[2]), column: Number(location[3]) } : {}) }) + '\n');
   process.exitCode = 1;
 } finally {
   hook.deregister();
