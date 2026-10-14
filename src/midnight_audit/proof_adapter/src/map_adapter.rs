@@ -11,14 +11,15 @@
 //!
 //! Status: the code-owned registry is empty (no C1 artifacts enrolled), so every
 //! runnable map path still fails closed at `map-enrollment-missing`. The stages
-//! after enrollment are REAL upstream calls, not stubs: the typed
-//! `(ProofPreimageVersioned, Option<WrappedIr>)` decode, the enrolled digest
-//! checks, the VM opcode binding, the exact typed-row comparison plus genuine
-//! verify-mode `run_program` replay, and the
-//! check/`Zkir::prove`/client-verify sequence over the authoritative upstream
-//! pis are implemented and unit-tested independently of the registry. No mock
-//! proof is ever emitted: `verified:true` leaves this module only after an
-//! actual prove+verify with no skipped public inputs.
+//! after enrollment are REAL upstream calls, not stubs: the enrolled native
+//! circuit digest checks, the real source/ABI/exec byte verification with the
+//! ABI-derived authoritative ledger order, the typed
+//! `(ProofPreimageVersioned, Option<WrappedIr>)` decode, the VM opcode binding,
+//! the exact typed-row comparison plus genuine verify-mode `run_program`
+//! replay, and the check/`Zkir::prove`/client-verify sequence over the
+//! authoritative upstream pis are implemented and unit-tested independently of
+//! the registry. No mock proof is ever emitted: `verified:true` leaves this
+//! module only after an actual prove+verify with no skipped public inputs.
 //!
 //! The private check body carries the ACTUAL SDK binding input, communications
 //! commitment/opening, and public/private transcripts. This module never
@@ -52,6 +53,7 @@ use transient_crypto::proofs::{PARAMS_VERIFIER, ProofPreimage, VerifierKey, Wrap
 use transient_crypto::repr::FieldRepr;
 
 use crate::AppError;
+use crate::map_registry::LedgerCellRow;
 use crate::map_registry::MapEnrollment;
 use crate::map_registry::lookup_enrollment;
 use crate::map_request::InitialStateEntry;
@@ -83,6 +85,17 @@ const MAP_BZKIR_MAX_BYTES: u64 = 64 * 1024 * 1024;
 const MAP_PROVER_KEY_MAX_BYTES: u64 = 256 * 1024 * 1024;
 const MAP_VERIFIER_KEY_MAX_BYTES: u64 = 64 * 1024 * 1024;
 const MAP_ZKIR_TEXT_MAX_BYTES: u64 = 1024 * 1024;
+
+/// Strict code-owned source-bundle names under the proof-index directory.
+/// Exact relative names only (no caller control, no absolute/`..`): root
+/// places the exact C1 copies here. Root owns the final v2 bundle/index
+/// schema; these focused names are the lane-internal proposal.
+const MAP_SOURCE_FILENAME: &str = "source.cabol";
+const MAP_ABI_FILENAME: &str = "contract.midnight-abi.json";
+const MAP_EXEC_FILENAME: &str = "contract.midnight-exec.json";
+const MAP_SOURCE_MAX_BYTES: u64 = 1024 * 1024;
+const MAP_ABI_MAX_BYTES: u64 = 4 * 1024 * 1024;
+const MAP_EXEC_MAX_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Enrolled op-shape names recorded in `MapEnrollment.enrolled_ops`.
 const ENROLLED_OPS_READ4: &str = "read4";
@@ -203,24 +216,6 @@ fn verify_ins_opcode(cached: bool, n: u64) -> Result<(), AppError> {
         },
         (if cached { 0xa0 } else { 0x90 }) + n as u8,
     )
-}
-
-fn verify_atom_opcode(name: &str) -> Result<(), AppError> {
-    let (op, expected) = match name {
-        "member" => (
-            Op::<ResultModeVerify, InMemoryDB>::Member,
-            0x18u8,
-        ),
-        "size" => (Op::<ResultModeVerify, InMemoryDB>::Size, 0x04u8),
-        "eq" => (Op::<ResultModeVerify, InMemoryDB>::Eq, 0x02u8),
-        _ => {
-            return Err(map_error(
-                "map-transcript-shape-unsupported",
-                "transcript operations are not an enrolled C1 shape",
-            ));
-        }
-    };
-    vm_single_opcode(op, expected)
 }
 
 fn op_bool(op: &Value, key: &str) -> Option<bool> {
@@ -608,6 +603,172 @@ fn check_ledger_layout_binding(
         {
             return Err(mismatch());
         }
+    }
+    Ok(())
+}
+
+/// Canonical freeze of a ledger order: `<cell>:<compactName>:<descriptor>;`
+/// concatenated in order, SHA-256 hex. The controller enrolls
+/// `ledger_layout_sha256` with exactly this form; any rename, reorder,
+/// truncation or descriptor drift changes the digest and refuses.
+fn canonical_ledger_layout_sha256(cells: &[LedgerCellRow]) -> String {
+    let mut repr = String::new();
+    for row in cells {
+        repr.push_str(&format!("{}:{}:{};", row.cell, row.compact_name, row.descriptor));
+    }
+    sha256_hex(repr.as_bytes())
+}
+
+/// Authoritative ledger order from the enrolled ABI bytes: ALL-AND-ONLY
+/// ledger cells in ABI `declarationAbi.storage[]` order, each with its
+/// `compactName` and `compactType`. Caller layouts never substitute.
+fn abi_storage_order(abi_bytes: &[u8]) -> Result<Vec<(String, String)>, AppError> {
+    let bundle = || {
+        map_error(
+            "map-artifact-missing",
+            "the enrolled ABI bundle does not carry the pinned ledger order",
+        )
+    };
+    let value: Value = serde_json::from_slice(abi_bytes).map_err(|_| bundle())?;
+    let declaration = value
+        .get("declarationAbi")
+        .and_then(Value::as_object)
+        .ok_or_else(bundle)?;
+    let storage = declaration
+        .get("storage")
+        .and_then(Value::as_array)
+        .ok_or_else(bundle)?;
+    if storage.is_empty() {
+        return Err(bundle());
+    }
+    let mut out = Vec::with_capacity(storage.len());
+    for entry in storage {
+        let obj = entry.as_object().ok_or_else(bundle)?;
+        let compact = obj
+            .get("compactName")
+            .and_then(Value::as_str)
+            .ok_or_else(bundle)?;
+        let compact_type = obj
+            .get("compactType")
+            .and_then(Value::as_str)
+            .ok_or_else(bundle)?;
+        if compact.is_empty() || compact_type.is_empty() {
+            return Err(bundle());
+        }
+        out.push((compact.to_string(), compact_type.to_string()));
+    }
+    Ok(out)
+}
+
+/// Exec cell rows from the enrolled exec bytes: `cells[]` with exact
+/// `{index, compactName, descriptor}` per row, in file order.
+fn exec_cell_rows(exec_bytes: &[u8]) -> Result<Vec<(u64, String, String)>, AppError> {
+    let bundle = || {
+        map_error(
+            "map-artifact-missing",
+            "the enrolled exec bundle does not carry the pinned cell rows",
+        )
+    };
+    let value: Value = serde_json::from_slice(exec_bytes).map_err(|_| bundle())?;
+    let cells = value
+        .get("cells")
+        .and_then(Value::as_array)
+        .ok_or_else(bundle)?;
+    if cells.is_empty() {
+        return Err(bundle());
+    }
+    let mut out = Vec::with_capacity(cells.len());
+    for entry in cells {
+        let obj = entry.as_object().ok_or_else(bundle)?;
+        let index = obj
+            .get("index")
+            .and_then(Value::as_u64)
+            .ok_or_else(bundle)?;
+        let compact = obj
+            .get("compactName")
+            .and_then(Value::as_str)
+            .ok_or_else(bundle)?;
+        let descriptor = obj
+            .get("descriptor")
+            .and_then(Value::as_str)
+            .ok_or_else(bundle)?;
+        if compact.is_empty() || descriptor.is_empty() {
+            return Err(bundle());
+        }
+        out.push((index, compact.to_string(), descriptor.to_string()));
+    }
+    Ok(out)
+}
+
+/// Real byte verification of the code-owned contract identity: the actual
+/// `source.cabol` / ABI / exec files under the proof-index directory must
+/// hash to the enrolled digests, the ABI order and exec rows must agree
+/// with each other and equal the enrolled `ledger_cells` exactly, and the
+/// canonical layout freeze must equal `ledger_layout_sha256`. Runs before
+/// any check/prove/verify; every mismatch fails closed. No hashes are
+/// invented here: with an empty registry this never runs.
+fn verify_enrolled_source_identity(
+    out_dir: &Path,
+    enrollment: &MapEnrollment,
+) -> Result<(), AppError> {
+    let source = read_bounded(
+        &out_dir.join(MAP_SOURCE_FILENAME),
+        MAP_SOURCE_MAX_BYTES,
+        "the enrolled map source artifact could not be read",
+    )?;
+    verify_artifact_digest(
+        &source,
+        enrollment.source_sha256,
+        "the map source artifact is not the enrolled contract source",
+    )?;
+    let abi = read_bounded(
+        &out_dir.join(MAP_ABI_FILENAME),
+        MAP_ABI_MAX_BYTES,
+        "the enrolled map ABI artifact could not be read",
+    )?;
+    verify_artifact_digest(
+        &abi,
+        enrollment.abi_sha256,
+        "the map ABI artifact is not the enrolled contract ABI",
+    )?;
+    let exec = read_bounded(
+        &out_dir.join(MAP_EXEC_FILENAME),
+        MAP_EXEC_MAX_BYTES,
+        "the enrolled map exec artifact could not be read",
+    )?;
+    verify_artifact_digest(
+        &exec,
+        enrollment.exec_sha256,
+        "the map exec artifact is not the enrolled contract exec",
+    )?;
+    let abi_order = abi_storage_order(&abi)?;
+    let exec_rows = exec_cell_rows(&exec)?;
+    let mismatch = || {
+        map_error(
+            "map-ledger-layout-mismatch",
+            "the enrolled bundle layout is not the enrolled map layout",
+        )
+    };
+    if abi_order.len() != exec_rows.len() || exec_rows.len() != enrollment.ledger_cells.len() {
+        return Err(mismatch());
+    }
+    for (index, ((abi_name, _), (exec_index, exec_name, exec_descriptor))) in abi_order
+        .iter()
+        .zip(exec_rows.iter())
+        .enumerate()
+    {
+        let enrolled: &LedgerCellRow = &enrollment.ledger_cells[index];
+        if abi_name != exec_name
+            || abi_name != enrolled.compact_name
+            || *exec_index != enrolled.cell
+            || *exec_name != enrolled.compact_name
+            || *exec_descriptor != enrolled.descriptor
+        {
+            return Err(mismatch());
+        }
+    }
+    if canonical_ledger_layout_sha256(enrollment.ledger_cells) != enrollment.ledger_layout_sha256 {
+        return Err(mismatch());
     }
     Ok(())
 }
@@ -1170,6 +1331,10 @@ pub async fn prove_map_and_verify(args: ProveMapAndVerifyArgs) -> Result<(), App
         )
     })?;
     let artifacts = resolve_map_artifacts(&index, enrollment, out_dir)?;
+    // Code-owned contract identity binds before any proof call: the actual
+    // source/ABI/exec bytes under the proof-index directory must hash to
+    // the enrolled digests and yield the enrolled ledger order.
+    verify_enrolled_source_identity(out_dir, enrollment)?;
     let check_body = read_check_body_bytes(&request.check_body_path)?;
     let (versioned, wrapped_ir) = decode_check_body(&check_body)?;
     let ppi = accept_v2_preimage(versioned)?;
@@ -1555,9 +1720,11 @@ mod tests {
         verify_dup_opcode(0).expect("dup 0 is 0x30");
         verify_ins_opcode(false, 1).expect("uncached ins 1 is 0x91");
         verify_ins_opcode(true, 1).expect("cached ins 1 is 0xa1");
-        verify_atom_opcode("member").expect("member is 0x18");
-        verify_atom_opcode("size").expect("size is 0x04");
-        verify_atom_opcode("eq").expect("eq is 0x02");
+        vm_single_opcode(Op::<ResultModeVerify, InMemoryDB>::Member, 0x18)
+            .expect("member is 0x18");
+        vm_single_opcode(Op::<ResultModeVerify, InMemoryDB>::Size, 0x04)
+            .expect("size is 0x04");
+        vm_single_opcode(Op::<ResultModeVerify, InMemoryDB>::Eq, 0x02).expect("eq is 0x02");
     }
 
     #[test]
@@ -1585,9 +1752,13 @@ mod tests {
 
     #[test]
     fn json_and_garbage_bodies_refuse_as_malformed() {
+        // `WrappedIr` implements no `Debug`, so `expect_err` cannot be used
+        // on the decode result: match explicitly and keep the rejection.
         for bytes in [b"{}".as_slice(), b"not-tagged".as_slice(), b"".as_slice()] {
-            let error =
-                decode_check_body(bytes).expect_err("non-tagged bodies must refuse");
+            let error = match decode_check_body(bytes) {
+                Err(error) => error,
+                Ok(_) => panic!("non-tagged bodies must refuse"),
+            };
             assert_eq!(error.code, "map-checkbody-malformed");
         }
     }
@@ -1832,6 +2003,212 @@ mod tests {
         let error = validate_map_output_destinations(&proof, &verification)
             .expect_err("existing output must refuse");
         assert_eq!(error.code, "map-output-destination-invalid");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn leak_str(text: String) -> &'static str {
+        Box::leak(text.into_boxed_str())
+    }
+
+    fn leak_cells(rows: Vec<crate::map_registry::LedgerCellRow>) -> &'static [crate::map_registry::LedgerCellRow] {
+        Box::leak(rows.into_boxed_slice())
+    }
+
+    fn test_abi_bytes(order: &[(&str, &str)]) -> Vec<u8> {
+        let storage: Vec<Value> = order
+            .iter()
+            .map(|(name, ctype)| {
+                json!({ "compactName": name, "compactType": ctype })
+            })
+            .collect();
+        serde_json::to_vec(&json!({ "declarationAbi": { "storage": storage } }))
+            .expect("test ABI must serialize")
+    }
+
+    fn test_exec_bytes(rows: &[(u64, &str, &str)]) -> Vec<u8> {
+        let cells: Vec<Value> = rows
+            .iter()
+            .map(|(index, name, descriptor)| {
+                json!({ "index": index, "compactName": name, "descriptor": descriptor })
+            })
+            .collect();
+        serde_json::to_vec(&json!({ "cells": cells })).expect("test exec must serialize")
+    }
+
+    fn bundle_enrollment(
+        source: &[u8],
+        abi: &[u8],
+        exec: &[u8],
+        cells: &'static [crate::map_registry::LedgerCellRow],
+    ) -> MapEnrollment {
+        MapEnrollment {
+            profile: crate::map_request::MAP_PROFILE_C1,
+            contract: "MAP-READ-JS-TEST",
+            circuit: MAP_CIRCUIT_READ,
+            key_location: "test-only-location",
+            ledger_cells: cells,
+            source_sha256: leak_str(sha256_hex(source)),
+            abi_sha256: leak_str(sha256_hex(abi)),
+            exec_sha256: leak_str(sha256_hex(exec)),
+            ledger_layout_sha256: leak_str(canonical_ledger_layout_sha256(cells)),
+            bzkir_sha256: leak_str(sha256_hex(b"test-bzkir")),
+            prover_key_sha256: leak_str(sha256_hex(b"test-prover-key")),
+            verifier_key_sha256: leak_str(sha256_hex(b"test-verifier-key")),
+            zkir_text_sha256: leak_str(sha256_hex(b"test-zkir-text")),
+            enrolled_ops: "read4",
+            return_type: "Uint<64>",
+            key_width_bytes: MAP_KEY_WIDTH_BYTES,
+            value_width_bytes: MAP_VALUE_WIDTH_BYTES,
+        }
+    }
+
+    fn write_bundle(dir: &Path, source: &[u8], abi: &[u8], exec: &[u8]) {
+        std::fs::write(dir.join(MAP_SOURCE_FILENAME), source).expect("source must write");
+        std::fs::write(dir.join(MAP_ABI_FILENAME), abi).expect("ABI must write");
+        std::fs::write(dir.join(MAP_EXEC_FILENAME), exec).expect("exec must write");
+    }
+
+    fn bundle_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("cabol-m1-map-bundle-{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("bundle dir must exist");
+        dir
+    }
+
+    #[test]
+    fn canonical_layout_freeze_pins_exact_cell_order() {
+        // Locks the documented freeze form `<cell>:<compact>:<descriptor>;`.
+        let cells = [crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "balances",
+            descriptor: "d2",
+        }];
+        assert_eq!(
+            canonical_ledger_layout_sha256(&cells),
+            sha256_hex(b"0:balances:d2;")
+        );
+    }
+
+    #[test]
+    fn enrolled_source_bundle_verifies_against_exact_bytes() {
+        let dir = bundle_dir("accept");
+        let source = b"test-contract-source";
+        let abi = test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>")]);
+        let exec = test_exec_bytes(&[(0, "balances", "d2")]);
+        let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "balances",
+            descriptor: "d2",
+        }]);
+        let enrollment = bundle_enrollment(source, &abi, &exec, cells);
+        write_bundle(&dir, source, &abi, &exec);
+        verify_enrolled_source_identity(&dir, &enrollment).expect("exact bundle verifies");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn tampered_source_bytes_refuse_as_digest_mismatch() {
+        let dir = bundle_dir("tamper");
+        let source = b"test-contract-source";
+        let abi = test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>")]);
+        let exec = test_exec_bytes(&[(0, "balances", "d2")]);
+        let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "balances",
+            descriptor: "d2",
+        }]);
+        let enrollment = bundle_enrollment(source, &abi, &exec, cells);
+        write_bundle(&dir, b"test-contract-sourcE", &abi, &exec);
+        let error = verify_enrolled_source_identity(&dir, &enrollment)
+            .expect_err("tampered source must refuse");
+        assert_eq!(error.code, "map-artifact-digest-mismatch");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reordered_bundle_layout_refuses_despite_same_cell_set() {
+        // ABI and exec agree with each other but list the two cells swapped
+        // relative to the enrollment: order (not mere membership) binds.
+        let dir = bundle_dir("reorder");
+        let source = b"test-contract-source";
+        let abi = test_abi_bytes(&[
+            ("other", "Map<Bytes<32>, Uint<64>>"),
+            ("balances", "Map<Bytes<32>, Uint<64>>"),
+        ]);
+        let exec = test_exec_bytes(&[(1, "other", "d9"), (0, "balances", "d2")]);
+        let cells = leak_cells(vec![
+            crate::map_registry::LedgerCellRow {
+                cell: 0,
+                compact_name: "balances",
+                descriptor: "d2",
+            },
+            crate::map_registry::LedgerCellRow {
+                cell: 1,
+                compact_name: "other",
+                descriptor: "d9",
+            },
+        ]);
+        // Digests cover the swapped bytes themselves, so the refusal below
+        // isolates the ORDER check: same cell set, wrong order.
+        let enrollment = bundle_enrollment(source, &abi, &exec, cells);
+        write_bundle(&dir, source, &abi, &exec);
+        let error = verify_enrolled_source_identity(&dir, &enrollment)
+            .expect_err("swapped order must refuse");
+        assert_eq!(error.code, "map-ledger-layout-mismatch");
+        // Same bytes enrolled, but enrollment rows truncated: length skew
+        // refuses as a layout mismatch rather than verifying.
+        let short = leak_cells(vec![crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "balances",
+            descriptor: "d2",
+        }]);
+        let short_enrollment = bundle_enrollment(source, &abi, &exec, short);
+        let error = verify_enrolled_source_identity(&dir, &short_enrollment)
+            .expect_err("length skew must refuse");
+        assert_eq!(error.code, "map-ledger-layout-mismatch");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn renamed_bundle_descriptor_refuses_as_layout_mismatch() {
+        // Same names and order, but the exec descriptor drifts from the
+        // enrollment: byte digests re-enrolled to isolate the field check.
+        let dir = bundle_dir("descriptor");
+        let source = b"test-contract-source";
+        let abi = test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>")]);
+        let exec = test_exec_bytes(&[(0, "balances", "d9")]);
+        let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "balances",
+            descriptor: "d2",
+        }]);
+        let enrollment = bundle_enrollment(source, &abi, &exec, cells);
+        write_bundle(&dir, source, &abi, &exec);
+        let error = verify_enrolled_source_identity(&dir, &enrollment)
+            .expect_err("renamed descriptor must refuse");
+        assert_eq!(error.code, "map-ledger-layout-mismatch");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_bundle_file_refuses_without_proof_claim() {
+        let dir = bundle_dir("missing");
+        std::fs::write(dir.join(MAP_SOURCE_FILENAME), b"test-contract-source")
+            .expect("source must write");
+        let cells = leak_cells(vec![crate::map_registry::LedgerCellRow {
+            cell: 0,
+            compact_name: "balances",
+            descriptor: "d2",
+        }]);
+        let enrollment = bundle_enrollment(
+            b"test-contract-source",
+            &test_abi_bytes(&[("balances", "Map<Bytes<32>, Uint<64>>")]),
+            &test_exec_bytes(&[(0, "balances", "d2")]),
+            cells,
+        );
+        let error = verify_enrolled_source_identity(&dir, &enrollment)
+            .expect_err("absent ABI must refuse");
+        assert_eq!(error.code, "map-artifact-read-failed");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
