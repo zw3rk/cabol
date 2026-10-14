@@ -15,6 +15,7 @@ val validate_map_audit : abi:Yojson.Safe.t -> exec:Yojson.Safe.t -> (circuit lis
     circuit/artifact enrollment (Rust owner), and never promotes maps.
     Explicit opt-in only — there is no environment-flag bypass, and
     [validate] stays scalar-only for Product_service. *)
+
 val canonical_exec_ir_text : string -> string
 (** Parse then serialize standard JSON with a trailing newline. Parser-accepted
     comments and formatting never become JavaScript source. *)
