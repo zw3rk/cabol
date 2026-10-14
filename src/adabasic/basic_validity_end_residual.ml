@@ -269,10 +269,8 @@ let validity_end_leg supply span ~txinfo_fields_var ~bound_term ~strict
   let closure_fields = fresh supply "upper_closure_fields" span in
   let closure_empty_k = fresh supply "upper_closure_empty_k" span in
   let closure_empty = fresh supply "upper_closure_empty" span in
-  let closure_kind_k = fresh supply "upper_closure_kind_k" span in
-  let closure_kind = fresh supply "upper_closure_kind" span in
-  let closure_kind_eq_k = fresh supply "upper_closure_kind_eq_k" span in
-  let closure_kind_eq = fresh supply "upper_closure_kind_eq" span in
+  let closure_kind_ok_k = fresh supply "upper_closure_kind_ok_k" span in
+  let closure_kind_ok = fresh supply "upper_closure_kind_ok" span in
   (* Effective-endpoint join and comparison. *)
   let eff_k = fresh supply "validity_eff_k" span in
   let eff = fresh supply "validity_eff" span in
@@ -321,17 +319,18 @@ let validity_end_leg supply span ~txinfo_fields_var ~bound_term ~strict
          (Builder.prim sp C.PSndPair [ v sp closure_pair ] closure_fields_k))
       (Builder.prim sp C.PUnConstrData [ v sp closure_data ] closure_pair_k)
   in
+  (* Bool-producing [chooseData]: constr is true, the other five kinds
+     are false. The boolean is the condition, so there is no integer
+     equality on a kind code. *)
   let closure_body =
-    Builder.letcont sp closure_kind_k [ closure_kind ]
-      (Builder.letcont sp closure_kind_eq_k [ closure_kind_eq ]
-         (Builder.if_ sp (v sp closure_kind_eq) closure_decode
-            (Builder.error sp reject))
-         (Builder.prim sp C.PEq [ v sp closure_kind; i sp 0 ]
-            closure_kind_eq_k))
+    let branch i = Builder.bool sp (i = 0) in
+    Builder.letcont sp closure_kind_ok_k [ closure_kind_ok ]
+      (Builder.if_ sp (v sp closure_kind_ok) closure_decode
+         (Builder.error sp reject))
       (Builder.prim sp C.PChooseData
          [ v sp closure_data;
-           i sp 0; i sp 1; i sp 2; i sp 3; i sp 4; i sp 5 ]
-         closure_kind_k)
+           branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
+         closure_kind_ok_k)
   in
   (* Only a Finite upper bound is decidable: infinite (either direction) or
      malformed makes the fence FALSE — error [reject], fail closed. *)

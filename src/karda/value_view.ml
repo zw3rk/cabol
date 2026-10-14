@@ -1286,10 +1286,18 @@ let validity_endpoint ~(upper : bool)
       adjusted
       (C.TContApp (k_eff, [ C.TVar adjusted ]))
   in
+  let closure_kind_ok = H.fresh_var "vv_cl_kind_ok" in
+  let closure_kind_branch i = C.TValue (C.VBool (i = 0)) in
+  (* Bool-producing [chooseData]: constr is true, the other five kinds
+     are false. The boolean is the condition. *)
   let closure_then_effective =
     H.access_field_at bound_fields P.Interval.Bound.closure_idx closure_d
-      (H.require_kind ~kind:H.KConstr ~reject:malformed_msg closure_d
-         (H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
+      (H.bind_primop C.PChooseData
+         (C.TVar closure_d :: List.init 6 closure_kind_branch)
+         closure_kind_ok
+         (C.TIf
+            ( C.TVar closure_kind_ok,
+              H.bind_primop C.PUnConstrData [ C.TVar closure_d ] closure_pair
             (H.bind_primop C.PSndPair [ C.TVar closure_pair ] closure_fields
                (H.bind_primop C.PNullList [ C.TVar closure_fields ]
                   closure_empty
@@ -1310,7 +1318,8 @@ let validity_endpoint ~(upper : bool)
                                    is_open
                                    (C.TIf
                                       (C.TVar is_open, open_adjust, C.TError malformed_msg))))),
-                       C.TError malformed_msg ))))))
+                       C.TError malformed_msg )))),
+              C.TError malformed_msg )))
   in
   (* Extended dispatch: Finite continues through the closure decode;
      PosInf always hits the [infinite] arm, and for the upper view NegInf

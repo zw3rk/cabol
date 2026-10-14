@@ -2643,12 +2643,19 @@ let bound_closure_bool ~closure_data ~prefix ~value_var ~dir ~reject inner =
            bind_primop PEq [ TVar tag; int_term 0 ] is_open
              (TIf (TVar is_open, shifted, TError reject)) ))
   in
-  require_kind ~kind:KConstr ~reject closure_data
-    (bind_primop PUnConstrData [ TVar closure_data ] pair
-       (bind_primop PFstPair [ TVar pair ] tag
-          (bind_primop PSndPair [ TVar pair ] fields
-             (bind_primop PNullList [ TVar fields ] empty
-                (TIf (TVar empty, on_tag, TError reject))))))
+  (* Bool-producing [chooseData]: the constr branch is true and the
+     other five kinds are false. The boolean is the condition. *)
+  let kind_ok = prefix ^ "_cl_kind_ok" in
+  let branch i = Utils.mk_value (VBool (i = 0)) in
+  bind_primop PChooseData (TVar closure_data :: List.init 6 branch) kind_ok
+    (TIf
+       ( TVar kind_ok,
+         bind_primop PUnConstrData [ TVar closure_data ] pair
+           (bind_primop PFstPair [ TVar pair ] tag
+              (bind_primop PSndPair [ TVar pair ] fields
+                 (bind_primop PNullList [ TVar fields ] empty
+                    (TIf (TVar empty, on_tag, TError reject))))),
+         TError reject ))
 
 (* Effective inclusive endpoint of a Bound (Plutus inclusiveLowerBound /
    inclusiveUpperBound arithmetic), in well-typed CPS. Field 1 of the
