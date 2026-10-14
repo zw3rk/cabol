@@ -800,6 +800,17 @@ let test_well_typed_literals_accept _ =
   assert_error_term "bytes at the integer literal reject" arts
     (wide ~info:(fixed_info [ b (by "short"); b (by "bad") ]) ())
 
+(* The opened and closed tags are the only closures. Tag 3 and tag -1
+   are not opened, so a finite point at the deadline does not succeed. *)
+let test_declared_closure_tags _ =
+  let arts = Lazy.force locked_artifacts in
+  assert_unit "closed at the deadline" arts (wide ~lower:(fin 1000) ());
+  assert_unit "opened one millisecond early" arts (wide ~lower:(fin ~closed:false 999) ());
+  assert_error_term "closure tag 3" arts
+    (wide ~lower:(constr 0 [ constr 1 [ i 1000 ]; constr 3 [] ]) ());
+  assert_error_term "closure tag -1" arts
+    (wide ~lower:(constr 0 [ constr 1 [ i 1000 ]; constr (-1) [] ]) ())
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -837,6 +848,7 @@ let suite =
       "string literal at an integer field is a located refusal" >:: test_string_at_integer_literal_refused;
       "literal of the declared width accepts" >:: test_width_literal_accepts;
       "well-typed literals accept" >:: test_well_typed_literals_accept;
+      "only declared closure tags succeed" >:: test_declared_closure_tags;
     ]
 
 let () = run_test_tt_main suite

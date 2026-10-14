@@ -222,6 +222,186 @@ let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
       lower_error loc
         (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"
            (Locked_primitive.to_string builtin))
+(* Two clause heads that decode one record and differ only by a
+   0-arity constructor tag (opened versus closed). The shared spine is
+   decoded once; the tag is tested after that prefix. *)
+type shape_diff =
+  | Shape_equal
+  | Shape_fork of int list
+  | Shape_other
+
+let rec walk_shape left right path =
+  match (left, right) with
+  | T.P_ignore, T.P_ignore | T.P_var _, T.P_var _ -> Shape_equal
+  | T.P_int { value = left_value; _ }, T.P_int { value = right_value; _ }
+    when Z.equal left_value right_value ->
+      Shape_equal
+  | T.P_string { value = left_value; _ }, T.P_string { value = right_value; _ }
+    when String.equal left_value right_value ->
+      Shape_equal
+  | T.P_pkh { value = left_value; _ }, T.P_pkh { value = right_value; _ }
+    when String.equal left_value right_value ->
+      Shape_equal
+  | ( T.P_constr { fields = []; type_head; index; _ },
+      T.P_constr { fields = []; type_head = right_head; index = right_index; _ } )
+    when String.equal type_head right_head && index <> right_index ->
+      Shape_fork (List.rev path)
+  | ( T.P_constr { ctor; index; type_head; fields; _ },
+      T.P_constr
+        { ctor = right_ctor; index = right_index; type_head = right_head; fields = right_fields; _ }
+    )
+    when String.equal ctor right_ctor && index = right_index
+         && String.equal type_head right_head
+         && List.length fields = List.length right_fields ->
+      walk_fields fields right_fields 0 path
+  | _ -> Shape_other
+
+and walk_fields left right index path =
+  match (left, right) with
+  | [], [] -> Shape_equal
+  | left_field :: left_rest, right_field :: right_rest -> (
+      match walk_shape left_field right_field (index :: path) with
+      | Shape_other -> Shape_other
+      | Shape_equal -> walk_fields left_rest right_rest (index + 1) path
+      | Shape_fork fork ->
+          if fields_equal left_rest right_rest then Shape_fork fork else Shape_other)
+  | _ -> Shape_other
+
+and fields_equal left right =
+  match (left, right) with
+  | [], [] -> true
+  | left_field :: left_rest, right_field :: right_rest -> (
+      match walk_shape left_field right_field [] with
+      | Shape_equal -> fields_equal left_rest right_rest
+      | _ -> false)
+  | _ -> false
+
+let rec pattern_at path pattern =
+  match (path, pattern) with
+  | [], _ -> Some pattern
+  | index :: rest, T.P_constr { fields; _ } -> (
+      match List.nth_opt fields index with
+      | Some field -> pattern_at rest field
+      | None -> None)
+  | _ :: _, _ -> None
+
+let zero_index pattern =
+  match pattern with
+  | T.P_constr { index; fields = []; _ } -> Some index
+  | _ -> None
+
+let zero_index_at path pattern =
+  match pattern_at path pattern with Some found -> zero_index found | None -> None
+
+let rec collect_vars acc path pattern =
+  match pattern with
+  | T.P_var { name; _ } -> (List.rev path, name) :: acc
+  | T.P_constr { fields; _ } ->
+      snd
+        (List.fold_left
+           (fun (index, acc) field -> (index + 1, collect_vars acc (index :: path) field))
+           (0, acc) fields)
+  | T.P_ignore | T.P_int _ | T.P_string _ | T.P_atom _ | T.P_pkh _ | T.P_unresolved _ -> acc
+
+let rec edit_shared ~vars ~fork ~closure path pattern =
+  match List.assoc_opt path vars with
+  | Some name -> (
+      match pattern with
+      | T.P_var { typ; span; _ } -> T.P_var { name; typ; span }
+      | other -> other)
+  | None when path = fork -> (
+      match pattern with
+      | T.P_constr { fields = []; type_head; span; _ } ->
+          T.P_var
+            { name = closure; typ = Some (Locked_core.LNamed type_head); span }
+      | other -> other)
+  | None -> (
+      match pattern with
+      | T.P_constr { ctor; index; type_head; fields; span } ->
+          T.P_constr
+            { ctor;
+              index;
+              type_head;
+              span;
+              fields =
+                List.mapi
+                  (fun index field ->
+                    edit_shared ~vars ~fork ~closure (path @ [ index ]) field)
+                  fields;
+            }
+      | other -> other)
+
+let sole_constructor (clause : T.clause) =
+  let rec find seen index = function
+    | [] -> seen
+    | T.P_constr _ :: rest -> (
+        match seen with
+        | Some _ -> None
+        | None -> find (Some index) (index + 1) rest)
+    | (T.P_var _ | T.P_ignore) :: rest -> find seen (index + 1) rest
+    | _ :: _ -> None
+  in
+  find None 0 clause.T.head
+
+let shared_fork (clauses : T.clause list) =
+  match clauses with
+  | [] | [ _ ] -> None
+  | first :: rest -> (
+      match List.map sole_constructor clauses with
+      | Some position :: positions when List.for_all (fun found -> found = Some position) positions
+        -> (
+          match List.nth_opt first.T.head position with
+          | None -> None
+          | Some first_pattern ->
+              let others =
+                List.filter_map
+                  (fun (clause : T.clause) -> List.nth_opt clause.T.head position)
+                  rest
+              in
+              if List.length others <> List.length rest then None
+              else
+                let fork =
+                  List.fold_left
+                    (fun found other ->
+                      match (found, walk_shape first_pattern other []) with
+                      | Some path, Shape_fork fork when path = fork -> Some path
+                      | None, Shape_fork fork -> Some fork
+                      | _ -> Some [ -1 ])
+                    None others
+                in
+                match fork with
+                | Some path when path <> [ -1 ] -> Some (position, path)
+                | _ -> None)
+      | _ -> None)
+
+let distinct_ints indexes =
+  let rec go = function
+    | [] -> true
+    | index :: rest -> (not (List.mem index rest)) && go rest
+  in
+  go indexes
+
+(* One constructor unwrap, then a tag test per alternative. A miss is
+   the boolean failure, not a second unwrap. *)
+let branch_zero_ctor scope (span : Builder.span) scrutinee alts =
+  let fail = fail_term Bool span in
+  expect_data_tag scope span Bool scrutinee data_tag_constr (fun () ->
+      with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
+          with_prim scope span C.PFstPair [ pair ] (fun tag ->
+              with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                  with_prim scope span C.PNullList [ fields ] (fun is_null ->
+                      let rec choose = function
+                        | [] -> Ok fail
+                        | (index, build) :: rest ->
+                            let* no = choose rest in
+                            with_prim scope span C.PEq [ tag; Builder.int span index ]
+                              (fun ok ->
+                                let* yes = build () in
+                                Ok (Builder.if_ span ok yes no))
+                      in
+                      let* body = choose alts in
+                      Ok (Builder.if_ span is_null body fail))))))
+
 let rec lower_goals scope (goals : T.goal list) bound k =
   match goals with
   | [] -> k bound
@@ -275,8 +455,139 @@ and inline_call scope (span : Builder.span) (loc : Syntax.span) bound name arity
   | Some [] -> Ok (false_term span)
   | Some clauses -> inline_clauses scope span loc bound clauses actuals k
 
+(* Share one checked decomposition when every clause matches the same
+   constructor spine and the clauses differ by one 0-arity tag. The
+   integer fields of that spine are bound once; each tag runs its own
+   body. Anything else keeps the clause-by-clause disjunction. *)
+and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bound
+    (clauses : T.clause list) actuals k =
+  match shared_fork clauses with
+  | None -> None
+  | Some (_position, fork) -> (
+      let prefixes_result =
+        List.fold_left
+          (fun result clause ->
+            let* collected = result in
+            let* prefix = inline_prefix scope span loc bound clause actuals in
+            Ok (prefix :: collected))
+          (Ok []) clauses
+      in
+      match prefixes_result with
+      | Error error -> Some (Error error)
+      | Ok reversed -> (
+          let prefixes = List.rev reversed in
+          let rewritten =
+            List.filter_map
+              (fun (prefix : inline_prefix) ->
+                match prefix.patterns with
+                | [ (formal, scrutinee) ] ->
+                    Some (rewrite_pattern prefix.rename formal, scrutinee, prefix)
+                | _ -> None)
+              prefixes
+          in
+          match rewritten with
+          | (first_pattern, scrutinee, _) :: _
+            when List.length rewritten = List.length clauses
+                 && List.for_all
+                      (fun (_, other, _) ->
+                        match (term_var scrutinee, term_var other) with
+                        | Some left, Some right -> String.equal left right
+                        | _ -> false)
+                      rewritten -> (
+              let patterns = List.map (fun (pattern, _, _) -> pattern) rewritten in
+              let indexes = List.filter_map (zero_index_at fork) patterns in
+              let var_sites = List.rev (collect_vars [] [] first_pattern) in
+              let shared_vars =
+                List.map (fun (path, _) -> (path, fresh_src scope "shared")) var_sites
+              in
+              let clause_vars =
+                List.map
+                  (fun pattern ->
+                    List.filter_map
+                      (fun (path, _) ->
+                        match pattern_at path pattern with
+                        | Some (T.P_var { name; _ }) -> Some name
+                        | _ -> None)
+                      var_sites)
+                  patterns
+              in
+              if
+                List.length indexes <> List.length clauses
+                || (not (distinct_ints indexes))
+                || List.exists
+                     (fun names -> List.length names <> List.length var_sites)
+                     clause_vars
+              then
+                Some
+                  (lower_error loc
+                     "cannot lower: shared record alternatives do not agree on the tag or the fields")
+              else
+                let closure_name = fresh_src scope "closure" in
+                let shared_pattern =
+                  edit_shared ~vars:shared_vars ~fork ~closure:closure_name [] first_pattern
+                in
+                Some
+                  (lower_pattern scope shared_pattern ~scrutinee bound (fun bound' ->
+                       match resolve_binding bound' closure_name with
+                       | None ->
+                           lower_error loc
+                             "cannot lower: the shared closure field was not bound"
+                       | Some (_, closure_term) ->
+                           let alts =
+                             List.map2
+                               (fun index (names, clause_prefix) ->
+                                 (* The alias is a let, so it stays inside
+                                    [unify_var]'s continuation. Returning the
+                                    bound map here would not type-check, and
+                                    would not put the clause name in scope. *)
+                                 let build () =
+                                   let rec alias bound_i pairs =
+                                     match pairs with
+                                     | [] ->
+                                         let k' bound'' =
+                                           apply_suffix scope span loc Bool clause_prefix.suffix k
+                                             bound''
+                                         in
+                                         let* body =
+                                           lower_goals scope clause_prefix.renamed bound_i k'
+                                         in
+                                         wrap_prefix scope span Bool clause_prefix.prefix body
+                                     | (_path, shared, clause_name) :: rest ->
+                                         if String.equal shared clause_name then alias bound_i rest
+                                         else
+                                           match resolve_binding bound_i shared with
+                                           | None ->
+                                               lower_error loc
+                                                 (Printf.sprintf
+                                                    "cannot lower: shared field `%s` is not bound"
+                                                    shared)
+                                           | Some (rep, term) ->
+                                               unify_var scope ~mode:Bool span loc bound_i
+                                                 clause_name rep term (fun bound_i ->
+                                                   alias bound_i rest)
+                                   in
+                                   alias bound'
+                                     (List.map2
+                                        (fun (path, shared) name -> (path, shared, name))
+                                        shared_vars names)
+                                 in
+                                 (index, build))
+                               indexes
+                               (List.map2
+                                  (fun names clause_prefix -> (names, clause_prefix))
+                                  clause_vars prefixes)
+                           in
+                           branch_zero_ctor scope span closure_term alts)))
+          | _ ->
+              Some
+                (lower_error loc
+                   "cannot lower: shared record alternatives do not match one scrutinee")))
+
 and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
     (clauses : T.clause list) actuals k =
+  match share_record_alternatives scope span loc bound clauses actuals k with
+  | Some lowered -> lowered
+  | None ->
   let* disjuncts =
     List.fold_left
       (fun result clause ->
@@ -375,6 +686,7 @@ let compile_program ~filename (program : T.program) =
           helpers = program.T.helpers;
           libraries = program.T.libraries;
           filename;
+          decoded = Hashtbl.create 16;
         }
       in
       let* clauses =

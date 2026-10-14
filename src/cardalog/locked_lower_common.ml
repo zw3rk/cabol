@@ -72,6 +72,11 @@ type scope = {
      user helpers never consult it. *)
   libraries : ((string * int) * T.clause list) list;
   filename : string;
+  (* Constructor fields of a variable already decoded on this success
+     path, keyed by variable, tag, and arity. The entry exists only
+     while that success continuation is generated, so a later match of
+     the same value reuses the fields and a sibling alternative does not. *)
+  decoded : (string * int * int, C.term list) Hashtbl.t;
 }
 
 let loc_of_span (span : Syntax.span) : Builder.span =
@@ -557,8 +562,38 @@ let decode_to scope ?(mode = Bool) ?width (span : Builder.span) rep scrutinee f 
    the Data kind is tested before [unConstrData], and the field list is
    tested for its end before every head or tail. A mismatch is the
    script reject. *)
+let rec term_var = function
+  | C.TVar name -> Some name
+  | C.TLocated (_, term) -> term_var term
+  | _ -> None
+
 let decode_constr scope ?(mode = Bool) (span : Builder.span) ~scrutinee ~index ~arity k =
   let fail = fail_term mode span in
+  let cache_key =
+    match (mode, term_var scrutinee) with
+    | Bool, Some name -> Some (name, index, arity)
+    | Bool, None | Fold _, _ | Count _, _ -> None
+  in
+  let reuse =
+    match cache_key with
+    | Some key -> Hashtbl.find_opt scope.decoded key
+    | None -> None
+  in
+  (* Record the fields only for the generation of [k]. A second match
+     of this variable in that continuation reuses them. The entry is
+     gone before a sibling alternative is generated. *)
+  let call_success fields =
+    match cache_key with
+    | Some key when not (Hashtbl.mem scope.decoded key) ->
+        Hashtbl.add scope.decoded key fields;
+        Fun.protect
+          ~finally:(fun () -> Hashtbl.remove scope.decoded key)
+          (fun () -> k fields)
+    | Some _ | None -> k fields
+  in
+  match reuse with
+  | Some fields -> k fields
+  | None ->
   match mode with
   | Fold _ | Count _ ->
       with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
@@ -569,7 +604,7 @@ let decode_constr scope ?(mode = Bool) (span : Builder.span) ~scrutinee ~index ~
                         let rec walk n fields acc =
                           if n = 0 then
                             with_prim scope span C.PNullList [ fields ] (fun is_null ->
-                                let* yes = k (List.rev acc) in
+                                let* yes = call_success (List.rev acc) in
                                 Ok (Builder.if_ span is_null yes fail))
                           else
                             with_prim scope span C.PHeadList [ fields ] (fun head ->
@@ -583,7 +618,7 @@ let decode_constr scope ?(mode = Bool) (span : Builder.span) ~scrutinee ~index ~
       let rec take n current acc =
         with_prim scope span C.PNullList [ current ] (fun is_null ->
             if n = 0 then
-              let* yes = k (List.rev acc) in
+              let* yes = call_success (List.rev acc) in
               Ok (Builder.if_ span is_null yes fail)
             else
               let* longer =
