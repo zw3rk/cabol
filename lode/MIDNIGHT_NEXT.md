@@ -15,10 +15,11 @@ separate increments. The existing Cardano CPS-to-UPLC route remains the
 Cardano route.
 
 The checked interface and Boolean adapters for all five languages are complete.
-Current work is N2/N3 map qualification alongside the F4 shared privacy reference.
-After one authentic shared privacy contract and agreement on the new surfaces,
-the four frontend adapters can proceed concurrently. Family maps also require
-N4 promotion. New proof and network outcomes remain separate milestones.
+All five privacy references now pass the public native compile path, SDK state
+cycle and two local proofs each. The exact C1 audit circuits also pass native
+proofs and SDK-bound final-statement verification. Current work is the narrow
+N4 opt-in promotion through ordinary package loading and public map readback.
+Family map syntax and new network outcomes remain separate milestones.
 
 ## Established deployments and qualification
 
@@ -47,9 +48,9 @@ and [remaining-gates record](midnight-product-work-orders/H-remaining-gates-curr
 | --- | --- | --- |
 | CABOL native product | Direct scalar source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Public product admission still refuses maps; map runtime/proof completion and installed-product preprod readiness remain separate |
 | Map emission and replay | M1/M2a/M2b and testable M3; N1 now binds full ledger layout and corrects replay byte order/framing, with independent asymmetric captures and builder-wide controls | Operation/preimage parity, enrolled audit adapter and VM replay; authentic M4 runtime/proof coverage and M5 admission/promotion |
-| AdaBasic and PasCard | Public Midnight Boolean source check/compile, SDK state cycles and local ledger-verified proofs through the shared checked interface; existing Cardano routes | Broader scalar types, privacy and maps; installed/deployed qualification |
-| Karda | Approved q-style Boolean ledger action/export, public native commands, SDK state cycle and local ledger-verified proofs; existing Cardano routes | Arrays, privacy and maps on Midnight; installed/deployed qualification |
-| CardaLog | Approved ground Boolean finite relation and one write after success, set deduplication, public native commands, SDK state cycle and local ledger-verified proofs | Broader finite rules, privacy and maps; existing checked-but-unlowered Cardano forms remain gaps |
+| AdaBasic and PasCard | Public Midnight Boolean and approved privacy source check/compile, SDK state cycles and local ledger-verified proofs through checked interfaces; existing Cardano routes | Broader scalar types and maps; installed/deployed qualification |
+| Karda | Approved q-style Boolean and privacy actions, public native commands, SDK state cycles and local ledger-verified proofs; existing Cardano routes | Arrays and maps on Midnight; installed/deployed qualification |
+| CardaLog | Approved ground Boolean and privacy relations, set deduplication, ordered writes after success, public native commands, SDK state cycles and local ledger-verified proofs | Broader finite rules and maps; existing checked-but-unlowered Cardano forms remain gaps |
 
 The October investigation disproved the supposed upstream `membershipProof`
 and `selectedValueMembershipBinding` fields. Map reads use public transcript
@@ -345,7 +346,8 @@ as they land. The user approved all four complete privacy proposals on
   accepted the shared privacy, dispatch, scoped-name, byte-codec and frontend
   corrections. The integrated family offline gate and eighteen native byte
   value/width checks pass. A broader product check exposed a no-ledger pure
-  CABOL compatibility-selection regression; its focused repair is underway.
+  CABOL compatibility-selection regression; the repair and remaining product
+  OCaml, Node, schema, metrics, acceptance-driver and walkthrough gates pass.
   [Executed public evidence](critical-review/midnight-native-integration-2026-10-14/privacy-family-native-results.json)
   records the ten proofs separately from chain submission and service identity.
 
