@@ -25,6 +25,7 @@
   zkir_binary_emit
   direct_toolchain
   direct_executor_template
+  midnight_map_policy
   direct_package_check
   direct_lifecycle
   midnight_js_package
