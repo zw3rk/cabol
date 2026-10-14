@@ -155,7 +155,6 @@ function readProxyBody(req, limit) {
         failed = true;
         reject(Object.assign(new Error('proxy-body-out-of-bounds'),
           { harnessKind: 'proxy-body-out-of-bounds', harnessExit: 4 }));
-        try { req.destroy(); } catch { /* bounded */ }
         return;
       }
       chunks.push(chunk);
@@ -244,7 +243,11 @@ async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResol
       try {
         body = await readProxyBody(req, sizeLimit);
       } catch {
-        try { res.statusCode = 413; res.end(); } catch { /* bounded */ }
+        try {
+          res.statusCode = 413;
+          res.setHeader('Connection', 'close');
+          res.end();
+        } catch { /* bounded */ }
         return;
       }
       if (pathname === '/check') {
