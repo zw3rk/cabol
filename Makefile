@@ -230,6 +230,14 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	@$(MAKE) --no-print-directory emit-cell-evidence
 	@$(MAKE) --no-print-directory test-family-contract-coverage-audit
 	@$(MAKE) --no-print-directory test-language-sample-parity-audit
+	# Cost harness (lode/language-family/cost-autoresearch-2026-10-13/PLAN.md):
+	# its unit tests, the five locked fixtures as one verdict matrix (ruling 5)
+	# and one REWARDING accept per language (ruling 13). The two value checks
+	# use the installed compilers and the pluc on PATH.
+	@$(MAKE) --no-print-directory test-cost-unit
+	@dune build @install
+	@$(MAKE) --no-print-directory test-cost-fixture-matrix
+	@$(MAKE) --no-print-directory test-cost-rewarding-accept
 
 generate-locked-fc01-sources: ## Extract the five locked FC01 source fixtures from the Phase 8 authority
 	@python3 scripts/test/family/check_locked_fc01_sources.py --write
@@ -1422,13 +1430,16 @@ update-r4p0-params-golden: ## Regenerate the R4-P0 applied-instance golden bytes
 	@CABOL_R4P0_GOLDEN_UPDATE=1 CABOL_R4P0_GOLDEN_DIR=$(CURDIR)/test/golden/params \
 		DUNE_CACHE=enabled direnv exec . dune exec -- ./test/backend/test_apply_params.exe
 
+.PHONY: test-cost-unit
+test-cost-unit: ## Run the cost harness unit tests (fake compiler and evaluator, plus pluc on PATH)
+	@python3 -m unittest discover -s scripts/test/cost
+
 .PHONY: test-cost-fixture-matrix
 # Ruling 5 (2026-10-14): the five locked vesting fixtures share one verdict
-# matrix. The compiler work is still in review, so this target fails until
-# it lands. It is not a dependency of `make test` or any other aggregate.
-# The EXIT trap deletes the temporary directory on success and on failure,
+# matrix (48 accept / 70 reject under the fixed evaluator). Part of
+# `make test` since strictness round 2 landed. The EXIT trap deletes the temporary directory on success and on failure,
 # then exits with the status of the failing command.
-test-cost-fixture-matrix: ## Compare the five locked vesting fixtures to PasCard. Expected to fail until that compiler work lands. Not part of make test.
+test-cost-fixture-matrix: ## Check that the five locked vesting fixtures have one verdict matrix (reference PasCard)
 	work=$$(mktemp -d) && \
 	trap 'status=$$?; rm -rf "$$work"; exit $$status' EXIT && \
 	python3 scripts/cost/guard.py matrix \
@@ -1450,10 +1461,10 @@ test-cost-fixture-matrix: ## Compare the five locked vesting fixtures to PasCard
 
 .PHONY: test-cost-rewarding-accept
 # Ruling 13 (2026-10-14): one REWARDING accept per language, checked
-# against the declared verdict of each context. Not a dependency of
-# `make test`. The EXIT trap deletes the temporary directory on success
+# against the declared verdict of each context. Part of `make test`.
+# The EXIT trap deletes the temporary directory on success
 # and on failure, then exits with the status of the failing command.
-test-cost-rewarding-accept: ## Check one REWARDING accept and its controls per language. Not part of make test.
+test-cost-rewarding-accept: ## Check one REWARDING accept and its controls per language
 	work=$$(mktemp -d) && \
 	trap 'status=$$?; rm -rf "$$work"; exit $$status' EXIT && \
 	python3 scripts/cost/guard.py matrix \

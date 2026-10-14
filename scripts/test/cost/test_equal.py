@@ -523,21 +523,37 @@ def _fixture_matrix_recipe() -> str:
     return "\n".join(body)
 
 
+def _make_test_recipe(text: str) -> list[str]:
+    """The recipe lines of the aggregate `test:` target, tabs kept."""
+    lines = text.splitlines()
+    start = next(index for index, line in enumerate(lines) if line.startswith("test:"))
+    body = []
+    for line in lines[start + 1 :]:
+        if not line.startswith("\t"):
+            break
+        body.append(line)
+    return body
+
+
 class FixtureMatrixTargetTest(unittest.TestCase):
     def test_recipe_removes_the_work_directory_and_keeps_the_status(self) -> None:
         recipe = _fixture_matrix_recipe()
         text = (REPO / "Makefile").read_text(encoding="utf-8")
         self.assertIn(
-            "test-cost-fixture-matrix: ## Compare the five locked vesting fixtures to PasCard. "
-            "Expected to fail until that compiler work lands. Not part of make test.",
+            "test-cost-fixture-matrix: ## Check that the five locked vesting fixtures have one "
+            "verdict matrix (reference PasCard)",
             text,
         )
+        # Since strictness round 2 landed, `make test` runs the target once.
+        invocation = "\t@$(MAKE) --no-print-directory test-cost-fixture-matrix"
+        self.assertIn(invocation, _make_test_recipe(text))
         for line in text.splitlines():
             if "test-cost-fixture-matrix" not in line:
                 continue
             self.assertTrue(
                 line.startswith(".PHONY:")
                 or line.startswith("test-cost-fixture-matrix:")
+                or line == invocation
                 or line.lstrip().startswith("#"),
                 line,
             )

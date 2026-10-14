@@ -212,19 +212,30 @@ def _recipe() -> str:
 
 
 class RewardingAcceptTargetTest(unittest.TestCase):
-    def test_recipe_checks_expect_and_is_not_part_of_make_test(self) -> None:
+    def test_recipe_checks_expect_and_is_part_of_make_test(self) -> None:
         text = (REPO / "Makefile").read_text(encoding="utf-8")
         self.assertIn(
             "test-cost-rewarding-accept: ## Check one REWARDING accept and its controls "
-            "per language. Not part of make test.",
+            "per language",
             text,
         )
-        for line in text.splitlines():
+        # `make test` runs the target once (ruling 13, with round 2).
+        invocation = "\t@$(MAKE) --no-print-directory test-cost-rewarding-accept"
+        lines = text.splitlines()
+        start = next(index for index, line in enumerate(lines) if line.startswith("test:"))
+        make_test = []
+        for line in lines[start + 1 :]:
+            if not line.startswith("\t"):
+                break
+            make_test.append(line)
+        self.assertIn(invocation, make_test)
+        for line in lines:
             if "test-cost-rewarding-accept" not in line:
                 continue
             self.assertTrue(
                 line.startswith(".PHONY:")
                 or line.startswith("test-cost-rewarding-accept:")
+                or line == invocation
                 or line.lstrip().startswith("#"),
                 line,
             )
