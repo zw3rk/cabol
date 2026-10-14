@@ -386,17 +386,20 @@ let rec check_expr resolver
                             (* EP-ADABASIC M2: the readable signatories
                                list. The lowering validates every element
                                (28-byte bytes) and walks a list of any
-                               length: no count is enforced at run time
-                               (the former LD-A3 MAX 8 is removed), so the
-                               view claims the checker's largest static
-                               bound, not a smaller one. A user-declared
-                               [MAX n] list type keeps meaning what it
-                               declares; it no longer type-matches this
-                               view. *)
+                               length: no count is enforced at run time.
+                               The type carries the compiler-private
+                               nominal name "<context-signers>" (also named in
+                               [Basic_core.typ_name]), which no
+                               source identifier can spell, so it is never
+                               the same type as a source-declared bounded
+                               list (no assignment or COMPUTE into one). The
+                               bound 256 is only the checker's internal
+                               representation of "some list"; it is not an
+                               enforced count. *)
                             gated entry.Basic_plutus_v3.requirement (fun () ->
                                 expr source.span
                                   (Basic_core.List
-                                     ( { Basic_core.name = "Signers";
+                                     ( { Basic_core.name = "<context-signers>";
                                          span = field.span },
                                        Basic_core.PaymentKeyHash,
                                        max_static_collection_bound ))

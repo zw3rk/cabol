@@ -332,6 +332,63 @@ let test_no_signer_limit _ =
         [ 8; 9; 11 ])
     [ ("an integer signer", int 7); ("a 27-byte signer", bytes (String.make 27 'x')) ]
 
+(* ------------------------------------------------------------------ *)
+(* Static side: the context signer view is a private nominal type, so no  *)
+(* source-declared bounded list (MAX 256 included) accepts it.            *)
+
+let signers_view_source ~bound ~body =
+  String.concat "\n"
+    [ "CONTRACT T"; "TARGET PlutusV3";
+      "TYPE Signers AS LIST OF PaymentKeyHash MAX " ^ bound; "VALIDATOR V";
+      "    SPENDING CONTEXT Ctx" ]
+  ^ "\n" ^ String.concat "\n" body
+  ^ "\nEND VALIDATOR\nEND CONTRACT\n"
+
+let test_signer_view_not_assignable _ =
+  List.iter
+    (fun bound ->
+      List.iter
+        (fun (form, body) ->
+          let src = signers_view_source ~bound ~body:(body @ [ "    ACCEPT" ]) in
+          match Cabol_adabasic.Basic_check.check_source ~filename:"view.abas" src with
+          | Ok _ ->
+              assert_failure
+                (Printf.sprintf "%s into Signers MAX %s was accepted" form bound)
+          | Error error ->
+              assert_equal ~msg:(form ^ " MAX " ^ bound) "ABAS-E2206"
+                error.Cabol_adabasic.Syntax.code;
+              let message = error.Cabol_adabasic.Syntax.message in
+              let contains needle =
+                let n = String.length needle and m = String.length message in
+                let rec at i = i + n <= m && (String.sub message i n = needle || at (i + 1)) in
+                at 0
+              in
+              assert_bool "the diagnostic names the view readably"
+                (contains "the context signer view");
+              assert_bool "the private name is never shown"
+                (not (contains "<context-signers>")))
+        [ ("assignment", [ "    DIM S AS Signers"; "    S = Ctx.Signers" ]);
+          ("COMPUTE", [ "    COMPUTE S AS Signers = Ctx.Signers" ]) ])
+    [ "256"; "8" ]
+
+let test_signer_view_still_usable _ =
+  (* Membership through IN and through SIGNER_PRESENT keeps working, and
+     the run time enforces no count (not even 256). *)
+  let in_source =
+    String.concat "\n"
+      [ "CONTRACT T"; "TARGET PlutusV3"; "USES VestingDatumV1"; "VALIDATOR V";
+        "    SPENDING CONTEXT Ctx"; "    DIM D AS VestingDatum = Ctx.Datum";
+        "    REQUIRE D.beneficiary IN Ctx.Signers"; "    ACCEPT";
+        "END VALIDATOR"; "END CONTRACT"; "" ]
+  in
+  let arts = compile_abas "view-in" in_source in
+  let many = List.init 299 signer @ [ ben ] in
+  Ctx.accept arts "300 signers, beneficiary last" (vesting_ctx ~signatories:many ());
+  Ctx.accept arts "fixture's 300 signers"
+    (vesting_ctx ~signatories:(ben :: List.init 299 signer) ());
+  let fixture_arts = compile_abas "fixture" (read_file (fixture "abas")) in
+  Ctx.accept fixture_arts "fixture accepts 300 signers" (vesting_ctx ~signatories:many ())
+
 let suite =
   "EQ total decode"
   >::: [ "fixture rejects each malformed class" >:: test_fixture_malformed;
@@ -339,6 +396,10 @@ let suite =
          "well-formed contexts, same verdicts as PasCard"
          >:: test_same_verdicts_as_pascard;
          "declared datum fields are checked eagerly" >:: test_eager_declared_fields;
-         "no signer limit" >:: test_no_signer_limit ]
+         "no signer limit" >:: test_no_signer_limit;
+         "signer view is not assignable to a declared list"
+         >:: test_signer_view_not_assignable;
+         "signer view still usable, no run-time limit"
+         >:: test_signer_view_still_usable ]
 
 let () = run_test_tt_main suite
