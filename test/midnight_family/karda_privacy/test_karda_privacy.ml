@@ -112,7 +112,11 @@ let test_reference_and_typed_ids () =
   assert_true (contract.P.span.P.line_start = 1
                && contract.P.span.P.line_end = 37)
     "contract source span does not cover the reference fixture";
-  assert_true (List.length contract.P.declarations = 10)
+  (* Lexical scope: top-level constants/callbacks are shared (7), each
+     entry introduces fresh IDs for its public arguments and
+     witness/derived locals (post: proposed/secret/key; clear:
+     secret/key), so the board keeps 12 declarations. *)
+  assert_true (List.length contract.P.declarations = 12)
     ("declaration count changed: "
      ^ string_of_int (List.length contract.P.declarations));
   assert_true (List.length (ledger_cells checked) = 3)
@@ -304,9 +308,6 @@ let test_rejections () =
     "unknown ledger symbol",
     replace_once source "disclosedWrite[`status;1b]"
       "disclosedWrite[`other;1b]";
-    "ambiguous cross-entry repeat",
-    replace_once source "key:MidnightV1.persistentHash[`boardPk;`secret]"
-      "key:MidnightV1.fetchWitness[`getWitness]";
     "ledger symbol collides with binding",
     replace_once source "status:MidnightV1.ledgerBoolean[`status;0b]"
       "status:MidnightV1.ledgerBoolean[`boardPk;0b]";
@@ -379,6 +380,193 @@ MidnightV1.export[`leak;leakEntry];
   assert_true (rejected fixture_path other_target)
     "a non-MidnightV1 target fell through instead of refusing"
 
+let declarations_named contract name =
+  List.filter (fun (d : P.declaration) -> d.P.name = name)
+    (P.contract contract).P.declarations
+
+let test_per_entry_lexical_scope () =
+  let source = read fixture_path in
+  let checked = checked_of fixture_path source in
+  let contract = P.contract checked in
+  (* The shared board reuses the spelling [secret]/[key] in both entries:
+     lexical scope assigns distinct IDs with distinct declaration spans,
+     preserving the original name. *)
+  let secrets = declarations_named checked "secret" in
+  let keys = declarations_named checked "key" in
+  assert_true (List.length secrets = 2)
+    "post/clear secret locals were merged instead of scoped per entry";
+  assert_true (List.length keys = 2)
+    "post/clear derived locals were merged instead of scoped per entry";
+  let ids_of ds = List.map (fun (d : P.declaration) -> d.P.id) ds in
+  assert_true
+    (List.length (List.sort_uniq compare (ids_of secrets)) = 2)
+    "secret locals share one declaration ID across entries";
+  assert_true
+    (List.length (List.sort_uniq compare (ids_of keys)) = 2)
+    "derived locals share one declaration ID across entries";
+  List.iter (fun (d : P.declaration) ->
+    assert_true (d.P.span.P.filename = fixture_path
+                 && d.P.span.P.line_start >= 1)
+      ("scoped declaration " ^ d.P.name ^ " lost its declaration span"))
+    (secrets @ keys);
+  let spans =
+    List.map (fun (d : P.declaration) ->
+      (d.P.span.P.line_start, d.P.span.P.col_start,
+       d.P.span.P.line_end, d.P.span.P.col_end))
+      secrets in
+  assert_true (List.nth spans 0 <> List.nth spans 1)
+    "scoped secret declarations share one span";
+  (* The shared boundary disambiguates the colliding non-ledger names by
+     ID while the original names stay unchanged. *)
+  let native =
+    List.map (fun (d : P.declaration) -> P.native_name checked d.P.id)
+      secrets in
+  assert_true (List.nth native 0 <> List.nth native 1)
+    "colliding secret locals share one native name";
+  (* Same local spelling with different types across entries is admitted:
+     [tmp] is Witness bytes in the first entry and Local bytes in the
+     second, with distinct IDs and storages. *)
+  let mixed = {|imports:`MidnightV1;
+
+flag:MidnightV1.ledgerBoolean[`flag;0b];
+getWitness:MidnightV1.witnessCallback32[];
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+
+first:{[flagNow]
+  require["T-001";flagNow=0b];
+  tmp:MidnightV1.fetchWitness[`getWitness];
+  MidnightV1.disclosedWrite[`flag;1b]
+};
+
+second:{[flagNow]
+  require["T-002";flagNow=0b];
+  tmp:MidnightV1.persistentHash[`boardPk];
+  MidnightV1.disclosedWrite[`flag;1b]
+};
+
+firstEntry:MidnightV1.entry[`first;first;MidnightV1.params[MidnightV1.ledgerParam[`flagNow;`flag]]];
+secondEntry:MidnightV1.entry[`second;second;MidnightV1.params[MidnightV1.ledgerParam[`flagNow;`flag]]];
+MidnightV1.export[`first;firstEntry];
+MidnightV1.export[`second;secondEntry];
+|} in
+  let mixed_checked = checked_of "mixed.karda" mixed in
+  let tmps = declarations_named mixed_checked "tmp" in
+  assert_true (List.length tmps = 2)
+    "same local spelling across entries was merged or refused";
+  assert_true
+    (List.length (List.sort_uniq compare (ids_of tmps)) = 2)
+    "cross-entry tmp locals share one declaration ID";
+  let storages =
+    List.sort compare
+      (List.map (fun (d : P.declaration) -> d.P.storage) tmps) in
+  assert_true (storages = [ P.Local; P.Witness ])
+    "cross-entry tmp locals do not keep their distinct storages";
+  ignore contract
+
+let test_independent_callback_use () =
+  let source = read fixture_path in
+  let checked = checked_of fixture_path source in
+  let contract = P.contract checked in
+  let fetch_targets entry =
+    List.filter_map (function
+      | P.Fetch_witness { target; callback; _ } ->
+          assert_true (callback = "GET-LOCAL-WITNESS")
+            "the enrolled callback identity changed";
+          Some target
+      | _ -> None)
+      entry.P.effects in
+  let post = List.nth contract.P.entries 0 in
+  let clear = List.nth contract.P.entries 1 in
+  (match fetch_targets post, fetch_targets clear with
+   | [ post_target ], [ clear_target ] ->
+       assert_true (post_target <> clear_target)
+         "both entries fetch into one shared witness declaration";
+       let by_id id =
+         List.find (fun (d : P.declaration) -> d.P.id = id)
+           contract.P.declarations in
+       assert_true ((by_id post_target).P.name = "secret"
+                    && (by_id clear_target).P.name = "secret")
+         "fetch targets lost their original local name";
+       assert_true ((by_id post_target).P.storage = P.Witness
+                    && (by_id clear_target).P.storage = P.Witness)
+         "fetch targets lost their witness storage"
+   | _ -> fail "each entry must carry its own ordered witness fetch");
+  (* A raw-witness refusal in one entry leaves the other entry usable:
+     the leak is refused while the reference board still checks. *)
+  let leak_once =
+    replace_once source "w2:MidnightV1.disclosedWrite[`message;proposed]"
+      "w2:MidnightV1.disclosedWrite[`message;secret]" in
+  assert_true (rejected fixture_path leak_once)
+    "raw witness publication was admitted";
+  ignore (checked_of fixture_path source)
+
+let test_public_local_scopes () =
+  let source = read fixture_path in
+  let checked = checked_of fixture_path source in
+  let contract = P.contract checked in
+  let post = List.nth contract.P.entries 0 in
+  let clear = List.nth contract.P.entries 1 in
+  (* The reference board keeps one post argument and zero clear
+     arguments: ledger-bound parameters alias their cells. *)
+  assert_true (List.length post.P.arguments = 1
+               && clear.P.arguments = [])
+    "entry argument scopes changed";
+  let proposed_id = List.hd post.P.arguments in
+  let proposed =
+    List.find (fun (d : P.declaration) -> d.P.id = proposed_id)
+      contract.P.declarations in
+  assert_true (proposed.P.name = "proposed"
+               && proposed.P.storage = P.Public_argument)
+    "the post public argument lost its name or scope";
+  (* A public argument belongs to its own entry: clear cannot read
+     post's [proposed]. *)
+  let cross =
+    replace_once source "w2:MidnightV1.disclosedWrite[`message;`blankMessage]"
+      "w2:MidnightV1.disclosedWrite[`message;proposed]" in
+  assert_true (rejected fixture_path cross)
+    "a public argument leaked across entries";
+  (* The same public spelling with different types across entries is
+     admitted with distinct IDs. *)
+  let pub_mixed = {|imports:`MidnightV1;
+
+flag:MidnightV1.ledgerBoolean[`flag;0b];
+
+a:{[flagNow;p]
+  require["T-A";p=0b];
+  MidnightV1.disclosedWrite[`flag;1b]
+};
+
+b:{[flagNow;p]
+  require["T-B";p=p];
+  MidnightV1.disclosedWrite[`flag;1b]
+};
+
+aEntry:MidnightV1.entry[`a;a;MidnightV1.params[MidnightV1.ledgerParam[`flagNow;`flag];MidnightV1.publicBoolean[`p]]];
+bEntry:MidnightV1.entry[`b;b;MidnightV1.params[MidnightV1.ledgerParam[`flagNow;`flag];MidnightV1.publicBytes32[`p]]];
+MidnightV1.export[`a;aEntry];
+MidnightV1.export[`b;bEntry];
+|} in
+  let pub_checked = checked_of "pubs.karda" pub_mixed in
+  let ps = declarations_named pub_checked "p" in
+  assert_true (List.length ps = 2)
+    "same public spelling across entries was merged or refused";
+  assert_true
+    (List.length
+       (List.sort_uniq compare
+          (List.map (fun (d : P.declaration) -> d.P.id) ps))
+     = 2)
+    "cross-entry public arguments share one declaration ID";
+  let types =
+    List.sort compare
+      (List.map (fun (d : P.declaration) ->
+         match d.P.value_type with
+         | P.Boolean -> "bool"
+         | P.Bytes _ -> "bytes"
+         | _ -> "other")
+         ps) in
+  assert_true (types = [ "bool"; "bytes" ])
+    "cross-entry public arguments do not keep their distinct types"
+
 let () =
   test_claims_source ();
   test_reference_and_typed_ids ();
@@ -387,6 +575,10 @@ let () =
   test_general_single_write_and_uint ();
   test_rejections ();
   test_review_counterexamples ();
+  test_per_entry_lexical_scope ();
+  test_independent_callback_use ();
+  test_public_local_scopes ();
   print_endline
     "Karda Midnight privacy: typed post/clear admission, general \
-     single-write/uint circuits, and source rejection controls passed"
+     single-write/uint circuits, per-entry lexical scope, and source \
+     rejection controls passed"

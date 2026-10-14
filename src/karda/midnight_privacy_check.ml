@@ -130,13 +130,6 @@ let check (program : S.program) =
     let callbacks = Hashtbl.create 8 in
     (* Ledger symbol -> declaration id. *)
     let ledgers = Hashtbl.create 8 in
-    (* Entry-local declarations merged across entries by
-       (name, storage, shape): the boundary admits no duplicate native
-       names, so a witness/derived/argument name repeating with an
-       identical shape denotes one declaration. A repeat with a
-       differing shape is ambiguous and refused here. *)
-    let merged = Hashtbl.create 16 in
-    let merged_names = Hashtbl.create 16 in
     (* Declaration ids introduced by fetchWitness: publishing one raw is
        refused at this frontend. *)
     let raw_witness = Hashtbl.create 8 in
@@ -205,9 +198,19 @@ let check (program : S.program) =
                   if Hashtbl.mem ledger_symbols symbol then ()
                   else begin
                     Hashtbl.add ledger_symbols symbol ();
+                    (* Bounded Uint shape: bits are pinned to 64 on this
+                       slice; max is the picture-bound from source. ShUint
+                       carries that shape into the declaration so the
+                       constructor documents real Uint use. *)
+                    let uint_shape = ShUint { max } in
+                    let bound =
+                      match uint_shape with
+                      | ShUint { max = m } -> m
+                      | ShBoolean | ShBytes _ -> max
+                    in
                     let id = fresh_id () in
                     let declaration = { P.id; name = symbol;
-                      value_type = P.Uint { bits = 64; max };
+                      value_type = P.Uint { bits = 64; max = bound };
                       storage = P.Public_ledger;
                       initial_value = P.Uint_lit initial;
                       span = convert_span decl.S.span } in
@@ -356,28 +359,12 @@ let check (program : S.program) =
       | Some id -> Some id
       | None -> Hashtbl.find_opt ledgers name
     in
-    (* Returns the declaration id and whether this entry may emit its
-       effect: an ambiguous repeat resolves to the first declaration so
-       references stay total, but the entry emits no fetch/assign for it
-       (the ambiguity error already fails the program). *)
-    let intro_merged name storage shape error_span fail_local make =
-      let key = name ^ "\x00" ^ shape_key storage shape in
-      match Hashtbl.find_opt merged key with
-      | Some id -> id, true
-      | None ->
-          (match Hashtbl.find_opt merged_names name with
-           | Some first ->
-               fail_local error_span "KARDA-MIDNIGHT-AMBIGUOUS"
-                 ("Entry-local " ^ name
-                  ^ " repeats with a different type: one name denotes one declaration");
-               first, false
-           | None ->
-               let id = fresh_id () in
-               Hashtbl.add merged key id;
-               Hashtbl.add merged_names name id;
-               make id;
-               id, true)
-    in
+    (* Per-entry introductions are documented here; the tables live
+       inside each entry below so IDs stay lexically scoped. See
+       [intro_merged] in the per-entry resolution: fresh IDs per entry,
+       original name and declaration span preserved, top-level
+       constants/callbacks shared, same spelling with different types
+       allowed across entries. *)
     (* Export symbol agreement: each export names one entry binder, and
        its symbol must agree with the binder's export symbol. The entry
        keeps the agreed symbol as its name; disagreement is a precise
@@ -426,6 +413,28 @@ let check (program : S.program) =
                     Hashtbl.add used_lambdas lambda_name ();
                     let scope = Hashtbl.create 16 in
                     let add_scope name id = Hashtbl.replace scope name id in
+                    (* Lexically scoped introductions: fresh IDs per entry
+                       (original name and declaration span preserved).
+                       Within one entry, duplicates are refused by
+                       scope/bound_params before reaching here, so each
+                       introduction is fresh; across entries the same
+                       spelling (even with a different type) gets its own
+                       IDs. Top-level constants/callbacks stay shared via
+                       by_name/callbacks/ledgers. Returns the id and
+                       whether this entry may emit its effect (always
+                       true; failures are recorded via fail_entry and the
+                       program is rejected at the end). *)
+                    let entry_merged = Hashtbl.create 16 in
+                    let intro_merged name storage shape _error_span _fail_local make =
+                      let key = name ^ "\x00" ^ shape_key storage shape in
+                      match Hashtbl.find_opt entry_merged key with
+                      | Some id -> id, true
+                      | None ->
+                          let id = fresh_id () in
+                          Hashtbl.add entry_merged key id;
+                          make id;
+                          id, true
+                    in
                     (* Param binders: every lambda parameter bound exactly once by name. *)
                     let bound_params = Hashtbl.create 8 in
                     let public_args = ref [] in
@@ -537,8 +546,16 @@ let check (program : S.program) =
                                     fail_entry span "KARDA-MIDNIGHT-ARGUMENT"
                                       "A public bytes binder needs one symbol")
                            | None ->
-                               fail_entry span "KARDA-MIDNIGHT-ARGUMENT"
-                                 ("Unknown entry parameter combinator " ^ combinator))
+                               (match width_suffix "publicUint" combinator with
+                                | Some _ ->
+                                    fail_entry span "KARDA-MIDNIGHT-ARGUMENT"
+                                      ("Unsigned public arguments stay refused in "
+                                       ^ combinator
+                                       ^ ": the native descriptor keeps the full Uint<64> range \
+                                          with no runtime narrower-bound check")
+                                | None ->
+                                    fail_entry span "KARDA-MIDNIGHT-ARGUMENT"
+                                      ("Unknown entry parameter combinator " ^ combinator)))
                       | _ ->
                           fail_entry (expr_span binder_expr) "KARDA-MIDNIGHT-ARGUMENT"
                             "Entry parameters must apply a MidnightV1 binder combinator")

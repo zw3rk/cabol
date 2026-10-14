@@ -41,12 +41,14 @@
       reference board keeps one post argument and zero clear arguments),
       [publicBoolean]/[publicBytesN] introduce public arguments;
       unsigned public arguments stay refused;
-    - entry-local names repeating across entries with identical storage
-      and type denote one declaration (the boundary admits no duplicate
-      native names); repeats with a differing shape are ambiguous and
-      refused. Locals never cross entries: every lambda is used by
-      exactly one entry, and every entry is exported exactly once with
-      an agreeing export symbol.
+    - entry parameters and entry-local witness/derived names are
+      lexically scoped per entry: each entry assigns fresh declaration
+      IDs preserving the original name and declaration span, top-level
+      constants and callback descriptors stay shared, and the same local
+      spelling may appear in different entries with different types.
+      The shared boundary disambiguates colliding non-ledger native
+      names by ID. Every lambda is used by exactly one entry, and every
+      entry is exported exactly once with an agreeing export symbol.
       Guards are rejecting [require]s only, so private control over
       public writes or early successful returns is inexpressible; the
       shared program-counter law remains the enforcement point.
@@ -69,7 +71,7 @@ val check_source :
   source:string ->
   (Cabol_midnight.Privacy_input.checked,
    Cabol_midnight.Checked_input.diagnostic list)
-  result
+  Stdlib.result
 (** Parse, resolve, and check one source unit directly into the typed
     privacy boundary, preserving exact source spans and declaration
     identities. Diagnostics surface in the common
