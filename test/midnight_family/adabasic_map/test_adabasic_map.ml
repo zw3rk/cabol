@@ -1,0 +1,516 @@
+open OUnit2
+module MC = Cabol_adabasic.Midnight_map_check
+module BC = Cabol_adabasic.Midnight_check
+module M = Cabol_midnight.Map_input
+module CI = Cabol_midnight.Checked_input
+module PS = Cabol_midnight.Product_service
+module F = Cabol_midnight_frontend.Frontend_cli
+
+let fixture_path = "test/midnight_family/fixtures/map_balance.abas"
+let boolean_path = "test/midnight_family/fixtures/boolean_transition.abas"
+let privacy_path = "test/midnight_family/fixtures/privacy_bulletin_board.abas"
+
+let read path =
+  let channel = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
+      really_input_string channel (in_channel_length channel))
+
+let replace_once source before after =
+  let before_length = String.length before in
+  let source_length = String.length source in
+  let rec find index =
+    if index + before_length > source_length then
+      assert_failure ("fixture text not found: " ^ before)
+    else if String.sub source index before_length = before then
+      String.sub source 0 index ^ after
+      ^ String.sub source (index + before_length)
+          (source_length - index - before_length)
+    else find (index + 1)
+  in
+  find 0
+
+let fixture = lazy (read fixture_path)
+
+let check_ok ?(filename = fixture_path) source =
+  match MC.check_source ~filename ~source with
+  | Ok checked -> checked
+  | Error diagnostics ->
+      let messages = List.map (fun (d : CI.diagnostic) ->
+        Printf.sprintf "%s: %s" d.CI.code d.CI.message) diagnostics in
+      assert_failure (String.concat "\n" messages)
+
+let check_error ?(filename = "bad.abas") source =
+  match MC.check_source ~filename ~source with
+  | Error diagnostics -> diagnostics
+  | Ok _ -> assert_failure "expected AdaBasic map rejection"
+
+let has_code code diagnostics =
+  List.exists (fun (d : CI.diagnostic) -> String.equal d.CI.code code) diagnostics
+
+let find_entry contract name =
+  List.find (fun (e : M.entry) -> e.M.name = name)
+    (M.contract contract).M.entries
+
+let member key = function
+  | `Assoc fields -> List.assoc_opt key fields
+  | _ -> None
+let list = function `List xs -> xs | _ -> []
+let str = function `String s -> s | _ -> ""
+let circuits exec = member "circuits" exec |> Option.fold ~none:[] ~some:list
+let body circuit = member "body" circuit |> Option.fold ~none:[] ~some:list
+let step row = member "step" row |> Option.fold ~none:"" ~some:str
+
+(* The approved fixture with every name replaced: admission follows
+   resolved typed declarations, never fixture spellings. Argument names
+   recur across entries with distinct declaration IDs. *)
+let renamed = {|CONTRACT Vault
+TARGET MidnightZkirV1
+LEDGER Store AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR PutAndGet
+    ARGUMENT Id AS BYTES32
+    ARGUMENT Amount AS UINT64
+    WRITE Store(Id) := Amount WITH DISCLOSURE
+    RETURN Store(Id)
+END VALIDATOR
+VALIDATOR Get
+    ARGUMENT Id AS BYTES32
+    RETURN Store(Id)
+END VALIDATOR
+END CONTRACT
+|}
+
+let readonly_single = {|CONTRACT Solo
+TARGET MidnightZkirV1
+LEDGER Cells AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR Fetch
+    ARGUMENT K AS BYTES32
+    RETURN Cells(K)
+END VALIDATOR
+END CONTRACT
+|}
+
+(* Any nonempty set of supported shapes is legal, including repeats. *)
+let repeated_shapes = {|CONTRACT Multi
+TARGET MidnightZkirV1
+LEDGER Tab AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR FirstPut
+    ARGUMENT K AS BYTES32
+    ARGUMENT V AS UINT64
+    WRITE Tab(K) := V WITH DISCLOSURE
+    RETURN Tab(K)
+END VALIDATOR
+VALIDATOR SecondPut
+    ARGUMENT K AS BYTES32
+    ARGUMENT V AS UINT64
+    WRITE Tab(K) := V WITH DISCLOSURE
+    RETURN Tab(K)
+END VALIDATOR
+VALIDATOR FirstGet
+    ARGUMENT K AS BYTES32
+    RETURN Tab(K)
+END VALIDATOR
+VALIDATOR SecondGet
+    ARGUMENT K AS BYTES32
+    RETURN Tab(K)
+END VALIDATOR
+END CONTRACT
+|}
+
+let ordinary_program = {|PROGRAM Main
+DIM flag AS BOOLEAN
+flag = FALSE
+END PROGRAM
+|}
+
+let test_fixture_complete _ =
+  let checked = check_ok (Lazy.force fixture) in
+  let contract = M.contract checked in
+  assert_equal "adabasic" contract.M.frontend;
+  assert_equal M.Midnight_zkir_v1 contract.M.target;
+  assert_equal "BalanceMap" contract.M.name;
+  assert_equal 4 (List.length contract.M.declarations);
+  assert_equal 2 (List.length contract.M.entries);
+  let map_decl = List.find (fun (d : M.declaration) ->
+    d.M.storage = M.Public_ledger) contract.M.declarations in
+  assert_equal "Balances" map_decl.M.name;
+  assert_equal M.Map_bytes32_uint64 map_decl.M.value_type;
+  assert_equal M.Empty_map map_decl.M.initial_value;
+  assert_equal None map_decl.M.source_metadata;
+  let args = List.filter (fun (d : M.declaration) ->
+    d.M.storage = M.Public_argument) contract.M.declarations in
+  assert_equal 3 (List.length args);
+  List.iter (fun (d : M.declaration) ->
+    assert_equal M.No_initial_value d.M.initial_value;
+    assert_equal None d.M.source_metadata) args;
+  let key_decls = List.filter (fun (d : M.declaration) ->
+    d.M.name = "AccountKey") args in
+  assert_equal 2 (List.length key_decls);
+  assert_bool "cross-entry key names share one ID"
+    ((List.nth key_decls 0).M.id <> (List.nth key_decls 1).M.id);
+  let insert = find_entry checked "InsertAndRead" in
+  let read = find_entry checked "ReadBalance" in
+  assert_equal M.Uint64 insert.M.result_type;
+  assert_equal M.Uint64 read.M.result_type;
+  assert_equal 2 (List.length insert.M.arguments);
+  assert_equal 1 (List.length read.M.arguments);
+  assert_bool "insert and read entries share argument IDs"
+    ((List.hd insert.M.arguments) <> (List.hd read.M.arguments));
+  (match insert.M.effects with
+   | [M.Insert_disclosed { map; key; value; _ };
+      M.Return_uint64 { value = M.Map_read { map = read_map; key = read_key; _ }; _ }] ->
+       assert_equal map_decl.M.id map;
+       assert_equal map_decl.M.id read_map;
+       let insert_key = match key with
+         | M.Reference (id, _) -> id
+         | _ -> assert_failure "insert key must be an argument reference" in
+       let insert_value = match value with
+         | M.Reference (id, _) -> id
+         | _ -> assert_failure "insert value must be an argument reference" in
+       let ret_key = match read_key with
+         | M.Reference (id, _) -> id
+         | _ -> assert_failure "read key must be an argument reference" in
+       (* Same insert and read keys resolve by declaration ID. *)
+       assert_equal insert_key ret_key;
+       assert_equal (List.nth insert.M.arguments 0) insert_key;
+       assert_equal (List.nth insert.M.arguments 1) insert_value
+   | _ -> assert_failure "insert entry must disclose-insert then same-key read");
+  (match read.M.effects with
+   | [M.Return_uint64 { value = M.Map_read { map; key; _ }; _ }] ->
+       assert_equal map_decl.M.id map;
+       (match key with
+        | M.Reference (id, _) -> assert_equal (List.hd read.M.arguments) id
+        | _ -> assert_failure "read key must be an argument reference")
+   | _ -> assert_failure "read entry must hold a single map read");
+  assert_equal fixture_path contract.M.span.M.filename;
+  List.iter (fun (d : M.declaration) ->
+    assert_equal ~msg:("span file: " ^ d.M.name) fixture_path d.M.span.M.filename;
+    assert_bool ("span lines: " ^ d.M.name) (d.M.span.M.line_start >= 1))
+    contract.M.declarations
+
+let test_renamed_general _ =
+  let checked = check_ok ~filename:"renamed.abas" renamed in
+  let contract = M.contract checked in
+  assert_equal "Vault" contract.M.name;
+  assert_equal 2 (List.length contract.M.entries);
+  assert_equal 4 (List.length contract.M.declarations);
+  let put = find_entry checked "PutAndGet" in
+  let get = find_entry checked "Get" in
+  assert_equal 2 (List.length put.M.arguments);
+  assert_equal 1 (List.length get.M.arguments);
+  assert_bool "renamed cross-entry keys keep distinct IDs"
+    ((List.hd put.M.arguments) <> (List.hd get.M.arguments))
+
+let test_readonly_single_entry _ =
+  let checked = check_ok ~filename:"solo.abas" readonly_single in
+  let contract = M.contract checked in
+  assert_equal 1 (List.length contract.M.entries);
+  let fetch = find_entry checked "Fetch" in
+  assert_equal 1 (List.length fetch.M.arguments);
+  (match fetch.M.effects with
+   | [M.Return_uint64 _] -> ()
+   | _ -> assert_failure "single read entry must hold one map read")
+
+let test_repeated_shapes _ =
+  let checked = check_ok ~filename:"multi.abas" repeated_shapes in
+  let contract = M.contract checked in
+  assert_equal 4 (List.length contract.M.entries);
+  assert_equal 7 (List.length contract.M.declarations);
+  List.iter (fun name ->
+    let entry = find_entry checked name in
+    match entry.M.effects with
+    | [M.Insert_disclosed _; M.Return_uint64 _] -> ()
+    | _ -> assert_failure ("repeated insert shape lost: " ^ name))
+    ["FirstPut"; "SecondPut"];
+  List.iter (fun name ->
+    let entry = find_entry checked name in
+    match entry.M.effects with
+    | [M.Return_uint64 _] -> ()
+    | _ -> assert_failure ("repeated read shape lost: " ^ name))
+    ["FirstGet"; "SecondGet"]
+
+let test_prepare_map_native_eligibility _ =
+  let checked = check_ok (Lazy.force fixture) in
+  let prepared = match PS.prepare_map checked with
+    | Ok prepared -> prepared
+    | Error diagnostics ->
+        assert_failure ("public map preparation failed: " ^ String.concat "; "
+          (List.map (fun d -> d.CI.code ^ ":" ^ d.CI.message) diagnostics)) in
+  (match PS.map_capability prepared with
+   | Some cap ->
+       assert_equal ~msg:"C1 map capability id"
+         (Some (`String "c1-map-bytes32-uint64-v1")) (member "id" cap)
+   | None -> assert_failure "public product route omitted its C1 map capability");
+  let exec = Cabol_midnight.Exec_ir_emit.to_yojson (PS.ir prepared) in
+  let descriptors = member "descriptors" exec |> Option.fold ~none:[] ~some:list in
+  assert_bool "public Uint64 descriptor keeps the full unsigned64 range"
+    (List.exists (fun d -> member "max" d = Some (`String "18446744073709551615"))
+       descriptors);
+  let names = List.map (fun c -> member "sourceName" c) (circuits exec) in
+  assert_bool "insert entry name survives lowering"
+    (List.mem (Some (`String "InsertAndRead")) names);
+  assert_bool "read entry name survives lowering"
+    (List.mem (Some (`String "ReadBalance")) names);
+  let insert = List.find (fun c ->
+    member "sourceName" c = Some (`String "InsertAndRead")) (circuits exec) in
+  let read = List.find (fun c ->
+    member "sourceName" c = Some (`String "ReadBalance")) (circuits exec) in
+  let inserted = List.map step (body insert) in
+  assert_equal 1 (List.filter (fun s -> s = "query-map-insert") inserted
+    |> List.length) ~msg:"disclosed insertion lowers through the shared path";
+  assert_equal 1 (List.filter (fun s -> s = "query-map-read") inserted
+    |> List.length) ~msg:"insert circuit reads back the inserted value";
+  assert_equal 1 (List.filter (fun row -> step row = "query-map-read") (body read)
+    |> List.length) ~msg:"read-only circuit stays a single map read";
+  let abi = Yojson.Safe.from_string (PS.abi_text prepared) in
+  let provenance = member "frontendProvenance" abi |> Option.value ~default:`Null in
+  assert_equal (Some (`String M.map_type_format_id)) (member "format" provenance);
+  assert_equal (Some (`String "adabasic")) (member "frontend" provenance)
+
+let test_public_cli_check _ =
+  let map_source : F.map_source = {
+    claims_source = MC.claims_source;
+    check_source = MC.check_source;
+  } in
+  let status = F.run ~map_source
+    ~check_source:BC.check_source ["check"; fixture_path] in
+  assert_equal 0 status ~msg:"public CLI check must accept the map fixture"
+
+let test_target _ =
+  let source = replace_once (Lazy.force fixture)
+    "TARGET MidnightZkirV1" "TARGET Cardano" in
+  assert_bool "wrong target refused"
+    (has_code "ABAS-MAP-TARGET" (check_error source));
+  assert_bool "wrong-target map source still claimed"
+    (MC.claims_source ~filename:"selector.abas" ~source)
+
+let test_ledger_and_argument_types _ =
+  let source = Lazy.force fixture in
+  let boolean_ledger = replace_once source
+    "MAP<BYTES32, UINT64>" "BOOLEAN" in
+  assert_bool "non-map ledger type refused"
+    (has_code "ABAS-MAP-TYPE" (check_error boolean_ledger));
+  let wide_value = replace_once source
+    "MAP<BYTES32, UINT64>" "MAP<BYTES32, BYTES64>" in
+  assert_bool "non-Uint64 map value refused"
+    (has_code "ABAS-MAP-TYPE" (check_error wide_value));
+  let wide_key = replace_once source
+    "MAP<BYTES32, UINT64>" "MAP<UINT64, UINT64>" in
+  assert_bool "non-Bytes32 map key refused"
+    (has_code "ABAS-MAP-TYPE" (check_error wide_key));
+  let integer_arg = replace_once source
+    "ARGUMENT NewBalance AS UINT64" "ARGUMENT NewBalance AS INTEGER" in
+  assert_bool "numeric argument type refused"
+    (has_code "ABAS-MAP-TYPE" (check_error integer_arg));
+  let wide_arg = replace_once source
+    "ARGUMENT AccountKey AS BYTES32" "ARGUMENT AccountKey AS BYTES64" in
+  assert_bool "non-Bytes32 key argument refused"
+    (has_code "ABAS-MAP-TYPE" (check_error wide_arg))
+
+let test_initial _ =
+  let source = replace_once (Lazy.force fixture)
+    "INITIAL EMPTY-MAP" "INITIAL FALSE" in
+  assert_bool "non-empty initial refused"
+    (has_code "ABAS-MAP-INITIALIZER" (check_error source))
+
+let test_multiple_cells _ =
+  let source = replace_once (Lazy.force fixture)
+    "VALIDATOR InsertAndRead"
+    "LEDGER Extra AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP\nVALIDATOR InsertAndRead" in
+  assert_bool "second ledger cell refused"
+    (has_code "ABAS-MAP-E001" (check_error source))
+
+let test_missing_disclosure _ =
+  let source = replace_once (Lazy.force fixture)
+    "WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE"
+    "WRITE Balances(AccountKey) := NewBalance" in
+  let diagnostics = check_error source in
+  assert_bool "missing WITH DISCLOSURE refused"
+    (has_code "ABAS-MAP-DISCLOSURE" diagnostics);
+  (* A claimed-but-bad map source reports the map diagnostic: the map
+     route owns it instead of falling back to Boolean or privacy. *)
+  assert_bool "bad map source claimed by the map selector"
+    (MC.claims_source ~filename:"bad.abas" ~source)
+
+let test_wrong_same_key _ =
+  let source = replace_once (Lazy.force fixture)
+    "    RETURN Balances(AccountKey)"
+    "    RETURN Balances(NewBalance)" in
+  assert_bool "value-typed read key refused"
+    (has_code "ABAS-MAP-KEY" (check_error source))
+
+let test_constant_key_and_value _ =
+  let source = Lazy.force fixture in
+  let constant_key = replace_once source
+    "    RETURN Balances(AccountKey)"
+    "    RETURN Balances(\"not-a-key\")" in
+  assert_bool "constant key refused without host casts"
+    (has_code "ABAS-MAP-KEY" (check_error constant_key));
+  let integer_value = replace_once source
+    "    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE"
+    "    WRITE Balances(AccountKey) := 5 WITH DISCLOSURE" in
+  assert_bool "integer literal value refused without host casts"
+    (has_code "ABAS-MAP-VALUE" (check_error integer_value))
+
+let test_private_calls _ =
+  let source = Lazy.force fixture in
+  let witness_value = replace_once source
+    "    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE"
+    "    WRITE Balances(AccountKey) := GET-LOCAL-WITNESS() WITH DISCLOSURE" in
+  assert_bool "witness call value refused"
+    (has_code "ABAS-MAP-VALUE" (check_error witness_value));
+  let dim_line = replace_once source
+    "    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE"
+    "    DIM S AS BYTES32 = GET-LOCAL-WITNESS()" in
+  assert_bool "witness binding refused from the map grammar"
+    (has_code "ABAS-MAP-E001" (check_error dim_line))
+
+let test_extra_query _ =
+  let source = replace_once (Lazy.force fixture)
+    "    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE\n    RETURN Balances(AccountKey)"
+    "    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE\n    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE\n    RETURN Balances(AccountKey)" in
+  assert_bool "second insert refused"
+    (has_code "ABAS-MAP-OPERATIONS" (check_error source))
+
+let test_branches_refused _ =
+  let source = replace_once (Lazy.force fixture)
+    "    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE"
+    "    IF TRUE THEN\n        WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE\n    END IF" in
+  assert_bool "branch refused from the map grammar"
+    (has_code "ABAS-MAP-E001" (check_error source))
+
+let test_wrong_cell _ =
+  let source = Lazy.force fixture in
+  let write_cell = replace_once source
+    "    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE"
+    "    WRITE Other(AccountKey) := NewBalance WITH DISCLOSURE" in
+  assert_bool "write to unknown cell refused"
+    (has_code "ABAS-MAP-WRITE-TARGET" (check_error write_cell));
+  let read_cell = replace_once source
+    "VALIDATOR ReadBalance\n    ARGUMENT AccountKey AS BYTES32\n    RETURN Balances(AccountKey)"
+    "VALIDATOR ReadBalance\n    ARGUMENT AccountKey AS BYTES32\n    RETURN Other(AccountKey)" in
+  assert_bool "read of unknown cell refused"
+    (has_code "ABAS-MAP-READ-TARGET" (check_error read_cell))
+
+let test_duplicates _ =
+  let source = Lazy.force fixture in
+  let dup_arg = replace_once source
+    "    ARGUMENT NewBalance AS UINT64" "    ARGUMENT AccountKey AS UINT64" in
+  assert_bool "same-entry duplicate argument refused"
+    (has_code "ABAS-MAP-DUPLICATE-NAME" (check_error dup_arg));
+  let shadow = replace_once source
+    "    ARGUMENT NewBalance AS UINT64" "    ARGUMENT Balances AS UINT64" in
+  assert_bool "argument shadowing the map cell refused"
+    (has_code "ABAS-MAP-DUPLICATE-NAME" (check_error shadow));
+  let dup_entry = replace_once source
+    "VALIDATOR ReadBalance" "VALIDATOR InsertAndRead" in
+  assert_bool "duplicate validator refused"
+    (has_code "ABAS-MAP-DUPLICATE-NAME" (check_error dup_entry))
+
+let test_no_validators _ =
+  let source = {|CONTRACT Empty
+TARGET MidnightZkirV1
+LEDGER Tab AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+END CONTRACT
+|} in
+  assert_bool "empty entry set refused"
+    (has_code "ABAS-MAP-E001" (check_error ~filename:"empty.abas" source))
+
+let test_spans _ =
+  let source = replace_once (Lazy.force fixture)
+    "    RETURN Balances(AccountKey)" "    RETURN Balances(Nobody)" in
+  let diagnostics = check_error source in
+  let unresolved = List.find (fun (d : CI.diagnostic) ->
+    String.equal d.CI.code "ABAS-MAP-UNRESOLVED") diagnostics in
+  assert_equal "bad.abas" unresolved.CI.span.CI.filename;
+  assert_equal 8 unresolved.CI.span.CI.line_start
+
+let test_claims_source _ =
+  let claims = MC.claims_source ~filename:"selector.abas" in
+  assert_bool "map fixture claimed"
+    (claims ~source:(Lazy.force fixture));
+  assert_bool "renamed map source claimed"
+    (claims ~source:renamed);
+  assert_bool "Boolean single-ledger source not claimed"
+    (not (claims ~source:(read boolean_path)));
+  assert_bool "privacy source not claimed"
+    (not (claims ~source:(read privacy_path)));
+  assert_bool "ordinary program not claimed"
+    (not (claims ~source:ordinary_program))
+
+(* Markers confined to a comment or a quoted message are not code:
+   Boolean-shaped sources carrying them stay unclaimed. *)
+let test_comment_and_string_not_claimed _ =
+  let claims = MC.claims_source ~filename:"selector.abas" in
+  let comment = {|CONTRACT CommentProbe
+TARGET MidnightZkirV1
+' Map markers live only in this comment: MAP<BYTES32, UINT64> EMPTY-MAP
+REM MAP<BYTES32, UINT64> is a comment word here too
+LEDGER Accepting AS BOOLEAN INITIAL FALSE
+VALIDATOR Transition
+    ARGUMENT Proposed AS BOOLEAN
+    IF Accepting = Proposed THEN
+        REJECT "STATE IS UNCHANGED"
+    ELSE
+        WRITE Accepting := Proposed
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT
+|} in
+  assert_bool "comment markers not claimed" (not (claims ~source:comment));
+  let quoted = {|CONTRACT StringProbe
+TARGET MidnightZkirV1
+LEDGER Accepting AS BOOLEAN INITIAL FALSE
+VALIDATOR Transition
+    ARGUMENT Proposed AS BOOLEAN
+    IF Accepting = "MAP<BYTES32, UINT64> EMPTY-MAP quoted only" THEN
+        REJECT "NO"
+    ELSE
+        WRITE Accepting := Proposed
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT
+|} in
+  assert_bool "quoted-message markers not claimed" (not (claims ~source:quoted))
+
+(* A lexer failure keeps the source claimed so it surfaces as a located
+   ABAS-E-* map error, never a Boolean fallback. *)
+let test_lex_error_claimed _ =
+  let source = replace_once (Lazy.force fixture)
+    "LEDGER Balances AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP"
+    "LEDGER Balances AS MAP<BYTES32, UINT64> INITIAL \"EMPTY-MAP" in
+  assert_bool "lex-broken map source still claimed"
+    (MC.claims_source ~filename:"selector.abas" ~source);
+  assert_bool "unterminated string is a located lexer map error"
+    (has_code "ABAS-E-UNTERMINATED-STRING" (check_error source))
+
+let suite = "adabasic-map" >::: [
+  "fixture-insert-read-complete" >:: test_fixture_complete;
+  "renamed-general-shape" >:: test_renamed_general;
+  "readonly-single-entry" >:: test_readonly_single_entry;
+  "repeated-supported-shapes" >:: test_repeated_shapes;
+  "prepare-map-native-eligibility" >:: test_prepare_map_native_eligibility;
+  "public-cli-check" >:: test_public_cli_check;
+  "target" >:: test_target;
+  "ledger-and-argument-types" >:: test_ledger_and_argument_types;
+  "empty-initial" >:: test_initial;
+  "multiple-cells" >:: test_multiple_cells;
+  "missing-disclosure" >:: test_missing_disclosure;
+  "wrong-same-key" >:: test_wrong_same_key;
+  "constant-key-and-value" >:: test_constant_key_and_value;
+  "private-calls" >:: test_private_calls;
+  "extra-query" >:: test_extra_query;
+  "branches-refused" >:: test_branches_refused;
+  "wrong-cell" >:: test_wrong_cell;
+  "duplicates" >:: test_duplicates;
+  "no-validators" >:: test_no_validators;
+  "located-spans" >:: test_spans;
+  "source-selection" >:: test_claims_source;
+  "comment-and-string-not-claimed" >:: test_comment_and_string_not_claimed;
+  "lex-error-claimed" >:: test_lex_error_claimed;
+]
+
+let () =
+  Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
+  run_test_tt_main suite

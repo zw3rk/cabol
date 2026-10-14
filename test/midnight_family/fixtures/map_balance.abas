@@ -1,0 +1,14 @@
+CONTRACT BalanceMap
+TARGET MidnightZkirV1
+LEDGER Balances AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR InsertAndRead
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT NewBalance AS UINT64
+    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE
+    RETURN Balances(AccountKey)
+END VALIDATOR
+VALIDATOR ReadBalance
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Balances(AccountKey)
+END VALIDATOR
+END CONTRACT

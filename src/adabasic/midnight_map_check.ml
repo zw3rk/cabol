@@ -1,0 +1,397 @@
+module MS = Midnight_map_syntax
+module A = Syntax_ast
+module M = Cabol_midnight.Map_input
+module CI = Cabol_midnight.Checked_input
+
+(* The agreed common diagnostic: every frontend and shared-boundary
+   error is carried as Checked_input.diagnostic, converted
+   field-for-field with codes and spans preserved exactly. *)
+type diagnostic = CI.diagnostic
+exception Invalid of diagnostic
+
+let map_span filename (span : Syntax.span) : M.span = {
+  M.filename = filename;
+  line_start = span.start.line;
+  col_start = max 0 (span.start.column - 1);
+  line_end = span.stop.line;
+  col_end = max 0 (span.stop.column - 1);
+}
+
+let checked_span_of_map (span : M.span) : CI.span = {
+  CI.filename = span.M.filename;
+  line_start = span.M.line_start;
+  col_start = span.M.col_start;
+  line_end = span.M.line_end;
+  col_end = span.M.col_end;
+}
+
+let checked_span filename (span : Syntax.span) : CI.span =
+  checked_span_of_map (map_span filename span)
+
+let fail filename (span : Syntax.span) code message =
+  raise (Invalid { CI.code = code; CI.message = message;
+                   CI.span = checked_span filename span })
+
+let common_diagnostic (diagnostic : M.diagnostic) : CI.diagnostic = {
+  CI.code = diagnostic.M.code;
+  CI.message = diagnostic.M.message;
+  CI.span = checked_span_of_map diagnostic.M.span;
+}
+
+let normalized s = String.uppercase_ascii s
+let compact s = Cabol_midnight.Midnight_ir.compact_name_of_identifier s
+
+(* Frontend-resolved map types. Only the exact C1 pair is admitted;
+   widths and other shapes refuse at argument and ledger positions. *)
+type resolved_type = TBytes32 | TUint64
+
+let resolve_type filename (typ : MS.type_name) : resolved_type =
+  match normalized typ.MS.spelling with
+  | "BYTES32" -> TBytes32
+  | "UINT64" -> TUint64
+  | _ -> fail filename typ.MS.span "ABAS-MAP-TYPE"
+      ("Unsupported AdaBasic map type " ^ typ.MS.spelling
+       ^ ": map arguments are BYTES32 or UINT64")
+
+type scope_entry = {
+  id : M.declaration_id;
+  resolved : resolved_type;
+  span : Syntax.span;
+}
+
+type elaborated =
+  | E_insert of {
+      key : M.declaration_id;
+      value : M.declaration_id;
+      statement : M.statement;
+      stmt_span : Syntax.span;
+    }
+  | E_read of {
+      key : M.declaration_id;
+      statement : M.statement;
+      stmt_span : Syntax.span;
+    }
+
+let check_source ~filename ~source =
+  match MS.parse ~filename source with
+  | Error error ->
+      Error [{ CI.code = error.code; message = error.message;
+               CI.span = checked_span filename error.span }]
+  | Ok program ->
+    try
+      if normalized program.MS.target.MS.spelling <> "MIDNIGHTZKIRV1" then
+        fail filename program.MS.target.MS.span "ABAS-MAP-TARGET"
+          ("Unsupported Midnight target " ^ program.MS.target.MS.spelling);
+      (match program.MS.ledger.MS.ledger_type with
+       | MS.Map_type { key_type; value_type; _ } ->
+           if normalized key_type.MS.spelling <> "BYTES32" then
+             fail filename key_type.MS.span "ABAS-MAP-TYPE"
+               ("Map keys are BYTES32: " ^ key_type.MS.spelling);
+           if normalized value_type.MS.spelling <> "UINT64" then
+             fail filename value_type.MS.span "ABAS-MAP-TYPE"
+               ("Map values are UINT64: " ^ value_type.MS.spelling)
+       | MS.Other_type typ ->
+           fail filename typ.MS.span "ABAS-MAP-TYPE"
+             ("Map ledger cells are MAP<BYTES32, UINT64>: " ^ typ.MS.spelling));
+      let rec check_initial (expr : A.expr) =
+        match expr.node with
+        | A.Identifier { spelling; _ } when normalized spelling = "EMPTY-MAP" -> ()
+        | A.Parenthesized inner -> check_initial inner
+        | _ -> fail filename expr.span "ABAS-MAP-INITIALIZER"
+            "Map INITIAL must be EMPTY-MAP: the C1 cell starts empty"
+      in
+      check_initial program.MS.ledger.MS.initial;
+      let next_ordinal = ref 0 in
+      let fresh_id () =
+        let ordinal = !next_ordinal in
+        incr next_ordinal;
+        ({ M.frontend = "adabasic"; ordinal } : M.declaration_id)
+      in
+      (* Generic frontend metadata: no CABOL picture/usage synthesis.
+         The full native Uint64 range survives because lowering keeps
+         [None] metadata rather than narrowing to a host picture. *)
+      let map_id = fresh_id () in
+      let ledger_name = program.MS.ledger.MS.name.MS.spelling in
+      let map_decl : M.declaration = {
+        id = map_id; name = ledger_name; value_type = M.Map_bytes32_uint64;
+        storage = M.Public_ledger; initial_value = M.Empty_map;
+        source_metadata = None;
+        span = map_span filename program.MS.ledger.MS.span;
+      } in
+      let declarations : M.declaration list ref = ref [map_decl] in
+      let declare_argument (argument : MS.argument_decl) : M.declaration =
+        let resolved = resolve_type filename argument.MS.value_type in
+        let id = fresh_id () in
+        let value_type = match resolved with
+          | TBytes32 -> M.Bytes32
+          | TUint64 -> M.Uint64
+        in
+        let declaration : M.declaration = {
+          id; name = argument.MS.name.MS.spelling; value_type;
+          storage = M.Public_argument; initial_value = M.No_initial_value;
+          source_metadata = None;
+          span = map_span filename argument.MS.span;
+        } in
+        declarations := declaration :: !declarations;
+        declaration
+      in
+      (* Contract scope: the ledger cell and validator names share one
+         namespace (mirroring the privacy lane). Entry arguments are
+         scoped per entry: the same spellings recur across entries with
+         distinct IDs, while same-entry repeats refuse. *)
+      let contract_names : string list ref = ref [compact ledger_name] in
+      let check_contract_fresh name_span name what =
+        if List.mem (compact name) !contract_names then
+          fail filename name_span "ABAS-MAP-DUPLICATE-NAME"
+            ("Duplicate map " ^ what ^ " " ^ name
+             ^ ": ledger and validator names must be distinct");
+        contract_names := compact name :: !contract_names
+      in
+      let lookup_argument (scope : scope_entry list) name =
+        let upper = normalized name in
+        List.find_opt (fun (entry : scope_entry) ->
+          let declaration = List.find (fun (d : M.declaration) -> d.M.id = entry.id)
+            !declarations in
+          normalized declaration.M.name = upper) scope
+      in
+      let rec strip (expr : A.expr) : A.expr =
+        match expr.node with
+        | A.Parenthesized inner -> strip inner
+        | _ -> expr
+      in
+      (* Key positions admit only the entry's BYTES32 argument. Literals,
+         calls and computed phrases refuse here: Uint64 values are never
+         parsed through an OCaml host integer, and witness/private calls
+         cannot enter through a key. *)
+      let elaborate_key scope (expr : A.expr) : M.expression * M.declaration_id =
+        let stripped = strip expr in
+        match stripped.node with
+        | A.Identifier { spelling; span = name_span } ->
+            (match lookup_argument scope spelling with
+             | None -> fail filename name_span "ABAS-MAP-UNRESOLVED"
+                 ("Unresolved map key " ^ spelling
+                  ^ ": keys name the entry's BYTES32 argument")
+             | Some entry ->
+                 (match entry.resolved with
+                  | TBytes32 ->
+                      (M.Reference (entry.id, map_span filename expr.span), entry.id)
+                  | TUint64 -> fail filename name_span "ABAS-MAP-KEY"
+                      ("Map keys name the entry's BYTES32 argument: "
+                       ^ spelling ^ " is its UINT64 value")))
+        | _ -> fail filename expr.span "ABAS-MAP-KEY"
+            "Map keys are public BYTES32 arguments, never constants or computed values"
+      in
+      let elaborate_value scope (expr : A.expr) : M.expression * M.declaration_id =
+        let stripped = strip expr in
+        match stripped.node with
+        | A.Identifier { spelling; span = name_span } ->
+            (match lookup_argument scope spelling with
+             | None -> fail filename name_span "ABAS-MAP-UNRESOLVED"
+                 ("Unresolved map value " ^ spelling
+                  ^ ": values name the entry's UINT64 argument")
+             | Some entry ->
+                 (match entry.resolved with
+                  | TUint64 ->
+                      (M.Reference (entry.id, map_span filename expr.span), entry.id)
+                  | TBytes32 -> fail filename name_span "ABAS-MAP-VALUE"
+                      ("Inserted values name the entry's UINT64 argument: "
+                       ^ spelling ^ " is its BYTES32 key")))
+        | _ -> fail filename expr.span "ABAS-MAP-VALUE"
+            "Inserted values are public UINT64 arguments, never constants, calls or computed values"
+      in
+      let elaborate_statement scope (stmt : MS.statement) : elaborated =
+        let span = map_span filename stmt.MS.span in
+        match stmt.MS.node with
+        | MS.Write { cell; key; value; disclosed } ->
+            if not disclosed then
+              fail filename stmt.MS.span "ABAS-MAP-DISCLOSURE"
+                ("WRITE " ^ cell.MS.spelling
+                 ^ " requires WITH DISCLOSURE: publication is always explicit");
+            if normalized cell.MS.spelling <> normalized ledger_name then
+              fail filename cell.MS.span "ABAS-MAP-WRITE-TARGET"
+                ("WRITE must target the declared map cell " ^ ledger_name
+                 ^ ": " ^ cell.MS.spelling);
+            let key_expr, key_id = elaborate_key scope key in
+            let value_expr, value_id = elaborate_value scope value in
+            E_insert {
+              key = key_id; value = value_id;
+              statement = (M.Insert_disclosed {
+                map = map_id; key = key_expr; value = value_expr; span } : M.statement);
+              stmt_span = stmt.MS.span;
+            }
+        | MS.Return_read { cell; key } ->
+            if normalized cell.MS.spelling <> normalized ledger_name then
+              fail filename cell.MS.span "ABAS-MAP-READ-TARGET"
+                ("RETURN must read the declared map cell " ^ ledger_name
+                 ^ ": " ^ cell.MS.spelling);
+            let key_expr, key_id = elaborate_key scope key in
+            E_read {
+              key = key_id;
+              statement = (M.Return_uint64 {
+                value = (M.Map_read {
+                  map = map_id; key = key_expr;
+                  span = map_span filename key.span } : M.expression);
+                span } : M.statement);
+              stmt_span = stmt.MS.span;
+            }
+      in
+      let entries = List.map (fun (validator : MS.validator) ->
+        check_contract_fresh validator.MS.name.MS.span
+          validator.MS.name.MS.spelling "validator";
+        let entry_id = fresh_id () in
+        let scope : scope_entry list ref = ref [] in
+        let arg_decls = List.map (fun (argument : MS.argument_decl) ->
+          let upper = compact argument.MS.name.MS.spelling in
+          if List.exists (fun (entry : scope_entry) ->
+              let declaration = List.find (fun (d : M.declaration) -> d.M.id = entry.id)
+                !declarations in
+              compact declaration.M.name = upper) !scope
+             || compact ledger_name = upper then
+            fail filename argument.MS.name.MS.span "ABAS-MAP-DUPLICATE-NAME"
+              ("Duplicate map argument " ^ argument.MS.name.MS.spelling
+               ^ ": names are entry-scoped and must neither repeat nor shadow the map cell");
+          let declaration = declare_argument argument in
+          let resolved = match declaration.M.value_type with
+            | M.Bytes32 -> TBytes32
+            | M.Uint64 -> TUint64
+            | _ -> fail filename argument.MS.span "ABAS-MAP-TYPE"
+                "Map arguments are BYTES32 or UINT64"
+          in
+          scope := !scope @ [{
+            id = declaration.M.id; resolved;
+            span = argument.MS.name.MS.span }];
+          (declaration, resolved, argument.MS.span)) validator.MS.arguments in
+        let elaborated = List.map
+          (elaborate_statement !scope) validator.MS.body in
+        (* Admitted shapes mirror the shared boundary exactly: one key
+           argument with a single same-key read, or a key/value pair with
+           a disclosed insert followed by the same-key read. Same insert
+           and read keys compare by resolved ID, never by spelling. *)
+        let arguments = List.map (fun ((d : M.declaration), _, _) -> d.M.id) arg_decls in
+        let effects = List.map (function
+          | E_insert { statement; _ } -> statement
+          | E_read { statement; _ } -> statement) elaborated in
+        let entry_span = map_span filename validator.MS.span in
+        let entry_arguments span =
+          match arg_decls with
+          | [(key_decl, TBytes32, _)] ->
+              (match elaborated with
+               | [E_read { key; _ }] when key = key_decl.M.id -> ()
+               | [E_read _] -> fail filename span "ABAS-MAP-KEY"
+                   "Read entry reads its own BYTES32 key argument"
+               | [] -> fail filename span "ABAS-MAP-OPERATIONS"
+                   "Read entry holds a single map read returning Uint64"
+               | _ -> fail filename span "ABAS-MAP-OPERATIONS"
+                   "Read entry holds a single map read returning Uint64")
+          | [(key_decl, TBytes32, _); (value_decl, TUint64, _)] ->
+              (match elaborated with
+               | [E_insert { key; value; _ }; E_read { key = read_key; stmt_span; _ }] ->
+                   if key <> key_decl.M.id || read_key <> key_decl.M.id then
+                     fail filename stmt_span "ABAS-MAP-KEY"
+                       "Insert and read use the entry's BYTES32 key argument";
+                   if value <> value_decl.M.id then
+                     fail filename stmt_span "ABAS-MAP-VALUE"
+                       "Insert stores the entry's UINT64 value argument"
+               | [E_read _] -> fail filename span "ABAS-MAP-OPERATIONS"
+                   "Insert entry needs WRITE cell(key) := value WITH DISCLOSURE before the same-key read"
+               | [] -> fail filename span "ABAS-MAP-OPERATIONS"
+                   "Insert entry needs WRITE cell(key) := value WITH DISCLOSURE before the same-key read"
+               | other ->
+                   let at = match other with
+                     | _ :: second :: _ ->
+                         (match second with
+                          | E_insert { stmt_span; _ } | E_read { stmt_span; _ } ->
+                              stmt_span)
+                     | [only] ->
+                         (match only with
+                          | E_insert { stmt_span; _ } | E_read { stmt_span; _ } ->
+                              stmt_span)
+                     | [] -> span in
+                   fail filename at "ABAS-MAP-OPERATIONS"
+                     "Only a disclosed insert followed by the same-key read is admitted")
+          | ((decl, _, at) :: _) ->
+              fail filename at "ABAS-MAP-ARGUMENT"
+                ("Map entries take one BYTES32 key argument or a BYTES32 key "
+                 ^ "and UINT64 value pair: " ^ decl.M.name)
+          | [] ->
+              fail filename validator.MS.name.MS.span "ABAS-MAP-ARGUMENT"
+                "Map entries take one BYTES32 key argument or a BYTES32 key and UINT64 value pair"
+        in
+        entry_arguments validator.MS.span;
+        ({ M.id = entry_id; name = validator.MS.name.MS.spelling;
+           arguments; effects; result_type = M.Uint64;
+           span = entry_span } : M.entry)) program.MS.validators
+      in
+      let contract_span = map_span filename program.MS.span in
+      let contract : M.contract =
+        { frontend = "adabasic"; name = program.MS.contract_name.MS.spelling;
+          target = M.Midnight_zkir_v1;
+          map = map_id;
+          declarations = List.rev !declarations; entries; span = contract_span }
+      in
+      (match M.check contract with
+       | Ok checked -> Ok checked
+       | Error diagnostics -> Error (List.map common_diagnostic diagnostics))
+    with Invalid diagnostic -> Error [diagnostic]
+
+(* Lexical map-grammar detection over comment/string-stripped code words,
+   independent of lex success and of the declared target: a wrong target
+   or a lexer failure must still route to check_source so the failure
+   surfaces as a located ABAS-MAP-*/ABAS-E-* map error, never as a Boolean
+   or privacy fallback. Markers are the [MAP<] type phrase and [EMPTY-MAP];
+   [WITH DISCLOSURE] alone stays privacy/Boolean territory. A marker inside
+   a comment (apostrophe-to-EOL or leading REM word, per the language lexer)
+   or inside a string literal is not code and never claims. Never lexes or
+   parses. *)
+let code_text source =
+  let is_space = function ' ' | '\t' | '\r' -> true | _ -> false in
+  let lines = String.split_on_char '\n' source in
+  let strip_line line =
+    let length = String.length line in
+    let rec leading i =
+      if i < length && is_space line.[i] then leading (i + 1) else i
+    in
+    let start = leading 0 in
+    if start + 3 <= length
+       && String.uppercase_ascii (String.sub line start 3) = "REM"
+       && (start + 3 = length || is_space line.[start + 3]) then
+      ""
+    else
+      let buffer = Buffer.create length in
+      let rec scan i in_string =
+        if i >= length then ()
+        else if line.[i] = '"' then
+          if in_string && i + 1 < length && line.[i + 1] = '"' then
+            (Buffer.add_string buffer "  "; scan (i + 2) true)
+          else scan (i + 1) (not in_string)
+        else if line.[i] = '\'' && not in_string then ()
+        else begin
+          Buffer.add_char buffer (if in_string then ' ' else line.[i]);
+          scan (i + 1) in_string
+        end
+      in
+      scan 0 false;
+      Buffer.contents buffer
+  in
+  String.concat "\n" (List.map strip_line lines)
+
+let claims_source ~filename:_ ~source =
+  let code = code_text source in
+  let squashed = Bytes.create (String.length code) in
+  let kept = ref 0 in
+  String.iter (fun ch ->
+    if ch <> ' ' && ch <> '\t' && ch <> '\r' && ch <> '\n' then begin
+      Bytes.set squashed !kept (Char.uppercase_ascii ch);
+      incr kept
+    end) code;
+  let flat = Bytes.sub_string squashed 0 !kept in
+  let contains needle =
+    let n = String.length needle and length = String.length flat in
+    let rec scan i =
+      if i + n > length then false
+      else if String.sub flat i n = needle then true
+      else scan (i + 1)
+    in
+    scan 0
+  in
+  contains "EMPTY-MAP" || contains "MAP<"
