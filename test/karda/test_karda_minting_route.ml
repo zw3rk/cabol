@@ -51,9 +51,10 @@ module P = Cabol_common.Plutus_v3
 let pkh_a = String.concat "" (List.init 28 (fun _ -> "aa"))
 let pkh_b = String.concat "" (List.init 28 (fun _ -> "bb"))
 
-(* the teaching policy id: the minting ScriptInfo's currency symbol bytes *)
-let own_policy = "own-policy-id"
-let other_policy = "someone-else"
+(* The teaching policy id is cast as the declared PubKeyHash, so it is
+   28 bytes. A short ASCII id is rejected before the mint policy runs. *)
+let own_policy = String.make 28 'p'
+let other_policy = String.make 28 'q'
 
 (* the token name "nft", spelled hex on the surface (6e6674) *)
 let tn_nft = Option.get (Residual_line_dsl.decode_hex "6e6674")

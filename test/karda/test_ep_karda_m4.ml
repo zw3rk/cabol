@@ -1179,13 +1179,25 @@ let test_subject_drives_decode _ =
         ^ " };\n" ^ "c:PlutusV3.refSpend[VestingDatumV1.VestingDatum;logic];\n"
         ^ "PlutusV3.exportValidator[`c;c];\n"
       in
-      (* The TxOutRef is Constr 0 ["in_tx"; 0]: field 1 (the output
-         index 0) reads as `deadline`. *)
-      let ctx =
+      (* The sibling casts the TxOutRef as VestingDatum. Field 0 is the
+         declared PubKeyHash, so the id is 28 bytes; field 1 (the output
+         index 0) still reads as `deadline`. *)
+      let tx_id = M.b (String.make 28 'a') in
+      let base =
         M.context_of_purpose
           ~datum:(Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
           ~signatories:[ M.fb M.pkh_a ] ~lower:(M.Finite 2000)
           Cabol_kernel.Script_context.Spending
+      in
+      let ctx =
+        match base with
+        | U.Constr (ctag, [ tx; redeemer; U.Constr (stag, [ _; maybe ]) ]) ->
+            U.Constr
+              ( ctag,
+                [ tx; redeemer;
+                  U.Constr (stag, [ U.Constr (Z.zero, [ tx_id; M.i 0 ]); maybe ])
+                ] )
+        | _ -> assert_failure "refspend: expected a spending context"
       in
       let arts0 = artifacts_of ~label:"refspend-0" (compile_auto ~path (src "0")) in
       assert_accept ~label:"refspend-0" arts0 ctx;

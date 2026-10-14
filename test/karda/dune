@@ -582,6 +582,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Locked spending boundary: declared types and the read validity bound.
+(test
+ (name test_karda_boundary_strict)
+ (modules test_karda_boundary_strict)
+ (libraries cabol.karda cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Library calls resolve in the library's scope. A program helper whose
 ; name is a primitive does not capture those calls. The program's own
 ; call still may.

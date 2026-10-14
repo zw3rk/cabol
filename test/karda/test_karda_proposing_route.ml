@@ -121,7 +121,12 @@ let txinfo ~(signatories : U.data list) () =
     returnAddr; governanceAction].  The governance action is an opaque
     nested Constr (teaching shape: an empty-tag Constr). *)
 let proposal_procedure ~(deposit : int) ~(return_addr : string) : U.data =
-  constr 0 [ i deposit; b return_addr; constr 0 [] ]
+  (* owner and beneficiary are declared PubKeyHashes: 28 bytes each.
+     The governance-action constructor is not that declaration. *)
+  constr 0 [ i deposit; b return_addr; b (String.make 28 'b') ]
+
+let prop_key = String.make 28 'p'
+let other_key = String.make 28 'o'
 
 (** A proposing ScriptContext: ScriptInfo = Constr 5 [index; procedure].
     [script_info_tag] swaps the whole purpose tag for the wrong-purpose
@@ -430,10 +435,10 @@ let test_eval_deposit_matrix _ =
   let label = "eval-prop-deposit" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") deposit_source) in
   assert_accept ~label:(label ^ "-at-1000") arts
-    (proposing_ctx ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:"prop-key")
+    (proposing_ctx ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[] ());
   assert_reject ~label:(label ^ "-at-100") arts
-    (proposing_ctx ~procedure:(proposal_procedure ~deposit:100 ~return_addr:"prop-key")
+    (proposing_ctx ~procedure:(proposal_procedure ~deposit:100 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[] ())
 
 let test_eval_proposer_leg _ =
@@ -444,24 +449,23 @@ let test_eval_proposer_leg _ =
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") proposer_source) in
   assert_accept ~label:(label ^ "-signs") arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:"prop-key")
-       ~script_info_tag:None ~signatories:[ b "other-key"; b "prop-key" ] ());
+       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
+       ~script_info_tag:None ~signatories:[ b other_key; b prop_key ] ());
   assert_reject ~label:(label ^ "-did-not-sign") arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:"prop-key")
-       ~script_info_tag:None ~signatories:[ b "other-key" ] ())
+       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
+       ~script_info_tag:None ~signatories:[ b other_key ] ())
 
 let test_eval_gov_action_boundary _ =
-  (* the governance action is an opaque nested Constr: the byte-equality
-     use runs on the raw Data cell and is FALSE on every context (a
-     Constr is never byte-equal) — the exact missing form for full
-     governance-action legs (no shape views), pinned at runtime *)
+  (* The declared beneficiary is a PubKeyHash. A constructor in that
+     field is rejected by the cast, before the byte comparison. *)
   let label = "eval-prop-gov-action" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") gov_action_source) in
+  let procedure =
+    constr 0 [ i 1_000; b prop_key; constr 0 [] ]
+  in
   assert_reject ~label:(label ^ "-constr-never-byte-equal") arts
-    (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:"prop-key")
-       ~script_info_tag:None ~signatories:[] ())
+    (proposing_ctx ~procedure ~script_info_tag:None ~signatories:[] ())
 
 let test_eval_boolean_boundary _ =
   let label = "eval-prop-0b" in
@@ -471,7 +475,7 @@ let test_eval_boolean_boundary _ =
   in
   assert_reject ~label:(label ^ "-rejects") arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:"prop-key")
+       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[] ())
 
 let test_eval_wrong_purpose _ =
@@ -514,7 +518,7 @@ let test_eval_wrong_purpose _ =
   in
   assert_reject ~label:(label ^ "-spend-on-proposing") spend_arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:"prop-key")
+       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[ fb pkh_a ] ())
 
 let test_eval_declared_shape_failclosed _ =
@@ -525,7 +529,7 @@ let test_eval_declared_shape_failclosed _ =
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") arity1_source) in
   assert_reject ~label:(label ^ "-arity-1") arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:"prop-key")
+       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[] ());
   (* a malformed procedure: raw bytes, not a Constr *)
   assert_reject ~label:(label ^ "-proc-not-constr") arts

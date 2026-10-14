@@ -128,7 +128,9 @@ let txinfo ~(signatories : U.data list) () =
     Constr 1, DelegStaking = Constr 2 [Credential; Delegatee].  A
     Credential is itself a Constr (PubKey = Constr 0 [B]). *)
 let pubkey_credential = constr 0 [ fb pkh_a ]
-let reg_staking_cert = constr 0 [ pubkey_credential; just (i 2_000_000) ]
+(* Parties declares two PubKeyHash fields. The teaching registration
+   carries those hashes; a credential constructor is not that declaration. *)
+let reg_staking_cert = constr 0 [ fb pkh_b; fb pkh_a ]
 let unreg_staking_cert = constr 1 [ pubkey_credential; just (i 2_000_000) ]
 let deleg_staking_cert = constr 2 [ pubkey_credential; constr 0 [ fb pkh_b ] ]
 
@@ -265,16 +267,17 @@ let certifying_source ?(comment = "/ certifying policy: the cert is a registrati
 let atoms_source = certifying_source ()
 
 let field_read_source =
-  (* the declared field read IS the TxCert's field 0 (a Credential
-     Constr): bytewise equality against a key-hash literal runs on the
-     raw Data cell and is FALSE for a Constr payload — <> accepts *)
+  (* owner is the 28-byte pkh_b (0xbb). The literal is 28 ASCII 'a's,
+     so equality rejects and inequality accepts. *)
   certifying_source ~policy_name:"credCheck"
-    ~body:(Printf.sprintf "  require[\"credential matches\";cert`owner=\"%s\"];\n  1b\n" pkh_a)
+    ~body:(Printf.sprintf "  require[\"credential matches\";cert`owner=\"%s\"];\n  1b\n"
+             (String.make 28 'a'))
     ()
 
 let field_ne_source =
   certifying_source ~policy_name:"credNe"
-    ~body:(Printf.sprintf "  require[\"foreign credential\";cert`owner<>\"%s\"];\n  1b\n" pkh_a)
+    ~body:(Printf.sprintf "  require[\"foreign credential\";cert`owner<>\"%s\"];\n  1b\n"
+             (String.make 28 'a'))
     ()
 
 let fence_source =

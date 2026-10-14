@@ -113,6 +113,8 @@ let txinfo ~(signatories : U.data list) () =
     Constr 0 [PubKeyHash], DRepVoter = Constr 1 [ScriptHash],
     StakePoolVoter = Constr 2 [PubKeyHash]. *)
 let committee_voter key = constr 0 [ b key ]
+let voter_key = String.make 28 'v'
+let other_key = String.make 28 'o'
 let drep_voter key = constr 1 [ b key ]
 let stake_pool_voter key = constr 2 [ b key ]
 
@@ -395,7 +397,7 @@ let test_eval_role_matrix _ =
   let label = "eval-vote-role" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") atoms_source) in
   assert_accept ~label:(label ^ "-committee") arts
-    (voting_ctx ~voter:(committee_voter "voter-key") ~script_info_tag:None
+    (voting_ctx ~voter:(committee_voter voter_key) ~script_info_tag:None
        ~signatories:[] ());
   assert_reject ~label:(label ^ "-drep") arts
     (voting_ctx ~voter:(drep_voter "drep-key") ~script_info_tag:None
@@ -411,11 +413,11 @@ let test_eval_signer_leg _ =
   let label = "eval-vote-signer" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") signer_source) in
   assert_accept ~label:(label ^ "-signs") arts
-    (voting_ctx ~voter:(committee_voter "voter-key") ~script_info_tag:None
-       ~signatories:[ b "other-key"; b "voter-key" ] ());
+    (voting_ctx ~voter:(committee_voter voter_key) ~script_info_tag:None
+       ~signatories:[ b other_key; b voter_key ] ());
   assert_reject ~label:(label ^ "-did-not-sign") arts
-    (voting_ctx ~voter:(committee_voter "voter-key") ~script_info_tag:None
-       ~signatories:[ b "other-key" ] ())
+    (voting_ctx ~voter:(committee_voter voter_key) ~script_info_tag:None
+       ~signatories:[ b other_key ] ())
 
 let test_eval_boolean_boundary _ =
   let label = "eval-vote-0b" in
@@ -424,7 +426,7 @@ let test_eval_boolean_boundary _ =
       (compile_auto ~path:(label ^ ".karda") (voting_source ~body:"  0b\n" ()))
   in
   assert_reject ~label:(label ^ "-rejects") arts
-    (voting_ctx ~voter:(committee_voter "voter-key") ~script_info_tag:None
+    (voting_ctx ~voter:(committee_voter voter_key) ~script_info_tag:None
        ~signatories:[] ())
 
 let test_eval_wrong_purpose _ =
@@ -466,7 +468,7 @@ let test_eval_wrong_purpose _ =
       (compile_auto ~path:(label ^ "-spend.karda") spending_source)
   in
   assert_reject ~label:(label ^ "-spend-on-voting") spend_arts
-    (voting_ctx ~voter:(committee_voter "voter-key") ~script_info_tag:None
+    (voting_ctx ~voter:(committee_voter voter_key) ~script_info_tag:None
        ~signatories:[ fb pkh_a ] ())
 
 let test_eval_declared_shape_failclosed _ =
@@ -476,7 +478,7 @@ let test_eval_declared_shape_failclosed _ =
   let label = "eval-vote-shape" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") arity2_source) in
   assert_reject ~label:(label ^ "-arity-2") arts
-    (voting_ctx ~voter:(committee_voter "voter-key") ~script_info_tag:None
+    (voting_ctx ~voter:(committee_voter voter_key) ~script_info_tag:None
        ~signatories:[] ());
   (* a malformed Voter: raw bytes, not a Constr *)
   assert_reject ~label:(label ^ "-voter-not-constr") arts
