@@ -179,6 +179,13 @@ class EnvelopeBoundaryTests(unittest.TestCase):
         envelope.validate_evaluator_result('exit:0', unit, True, b'({cpu: 1 | mem: 1})\n')
         envelope.validate_evaluator_result('exit:1', b'', False, evaluation_error)
         envelope.validate_evaluator_result('exit:1', b'', False, type_error)
+        # The pluc of the 2026-10-14 pin exits 6 for an evaluation error. These
+        # are results captured from that evaluator (error term and type fault).
+        new_error_term = b'/x/error-term.uplc:1:16: Evaluation error: Encountered error term\n'
+        new_type_fault = b'Type mismatch: Expected integer constant\n'
+        envelope.validate_evaluator_result('exit:6', b'', False, new_error_term)
+        envelope.validate_evaluator_result('exit:6', b'', False, new_type_fault)
+        envelope.validate_evaluator_result('exit:6', b'', False, type_error)
         # A returned lambda containing Unit is under-applied, even with exit 0.
         # It is neither demonstrated validator acceptance nor rejection.
         for status, stdout, actual, stderr in [
@@ -189,6 +196,19 @@ class EnvelopeBoundaryTests(unittest.TestCase):
                 ('exit:1', unit, False, evaluation_error),
                 ('exit:1', b'', False, b'input parse failed'),
                 ('exit:1', b'', False, b''),
+                # New pluc failure classes other than evaluation: parse (2),
+                # timeout (3), resource (4), I/O (5), internal (7), and
+                # exit 6 without an evaluation diagnostic or with stdout.
+                ('exit:2', b'', False, b'x.uplc:1:1: Parse error: Expected LPAREN but found NAME\n'),
+                ('exit:2', b'', False, new_error_term),
+                ('exit:3', b'', False, new_error_term),
+                ('exit:4', b'', False, b'Memory limit exceeded: 1G\n'),
+                ('exit:5', b'', False, b'cannot open file\n'),
+                ('exit:7', b'', False, new_error_term),
+                ('exit:6', b'', False, b''),
+                ('exit:6', b'', False, b'Case out of bounds: Case tag 1 out of bounds (have 1 branches)\n'),
+                ('exit:6', b'', False, b'x.uplc:1:1: Parse error: Expected LPAREN but found NAME\n'),
+                ('exit:6', unit, False, new_error_term),
                 ('exit:124', b'', False, b'timed out'),
                 ('exit:137', b'', False, b'killed'),
                 ('signal:9', b'', False, b''),
@@ -196,6 +216,31 @@ class EnvelopeBoundaryTests(unittest.TestCase):
                 ('exit:abc', b'', False, b'')]:
             with self.subTest(status=status, actual=actual), self.assertRaises(envelope.Rejected):
                 envelope.validate_evaluator_result(status, stdout, actual, stderr)
+
+    def test_real_pluc_rejections_are_accepted_and_other_classes_are_not(self):
+        import shutil, subprocess, tempfile
+        if shutil.which('pluc') is None:
+            self.skipTest('pluc not on PATH')
+        programs = {
+            'error-term': b'(program 1.1.0 (lam ctx (error)))\n',
+            'type-fault': b'(program 1.1.0 [(builtin addInteger) (con bytestring #00) (con integer 1)])\n',
+        }
+        with tempfile.TemporaryDirectory() as raw:
+            for name, text in programs.items():
+                path = Path(raw) / (name + '.uplc')
+                path.write_bytes(text)
+                done = subprocess.run(['pluc', '--timeout', '15', '--arg', '(con data (I 0))', str(path)],
+                                      capture_output=True, timeout=30, check=False)
+                status = 'exit:%d' % done.returncode
+                with self.subTest(case=name):
+                    # Whatever status this pluc uses (1 before, 6 after the pin),
+                    # a genuine evaluation failure is a validator rejection.
+                    envelope.validate_evaluator_result(status, done.stdout, False, done.stderr)
+            bad = Path(raw) / 'bad.uplc'
+            bad.write_bytes(b'not uplc')
+            done = subprocess.run(['pluc', str(bad)], capture_output=True, timeout=30, check=False)
+            with self.assertRaises(envelope.Rejected):
+                envelope.validate_evaluator_result('exit:%d' % done.returncode, done.stdout, False, done.stderr)
 
     def test_copied_payload_map_retains_exact_names_and_bytes(self):
         data = b'TEST-ONLY-NOT-EVIDENCE'
