@@ -1,0 +1,296 @@
+// Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
+// Focused C1 map capability/shape controls: opt-in, ABI storage, exec query
+// shapes, manifest agreement and loader gating. No SDK, network or witnesses.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, writeFile, rm, realpath } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { loadAbi } from '../../../runtime/midnight/abi.mjs';
+import { loadCheckedContract } from '../../../runtime/midnight/loader.mjs';
+import {
+  MAP_CAPABILITY_ID,
+  assertManifestCapability,
+  deriveMapCapability,
+  mapReadsOptIn,
+} from '../../../runtime/midnight/map-capability.mjs';
+
+const ON = { CABOL_MIDNIGHT_MAP_READS: '1' };
+const OFF = {};
+
+const keyArg = () => ({ sourceName: 'ACCOUNT-KEY', compactName: 'account_key',
+  storage: 'linkage', groupPath: [], compactType: 'Bytes<32>', picture: 'X(32)',
+  usage: 'OCTET-VECTOR', exactByteLength: 32, boundaryKind: 'bytes',
+  byteLengthPolicy: 'exact', minimumInteger: null, fieldPayloadRequired: false,
+  vectorElementType: null, vectorElementKind: null, mapOf: null, mapBoundary: null });
+const valArg = () => ({ sourceName: 'NEW-BALANCE', compactName: 'new_balance',
+  storage: 'linkage', groupPath: [], compactType: 'Uint<64>', picture: '9',
+  usage: null, exactByteLength: null, boundaryKind: 'uint', byteLengthPolicy: null,
+  minimumInteger: 0, fieldPayloadRequired: false, vectorElementType: null,
+  vectorElementKind: null, mapOf: null, mapBoundary: null });
+const mapRow = () => ({ sourceName: 'BALANCES', compactName: 'balances',
+  storage: 'ledger', groupPath: [], compactType: 'Map<Bytes<32>, Uint<64>>',
+  picture: null, usage: null, exactByteLength: null, boundaryKind: 'map',
+  byteLengthPolicy: null, minimumInteger: null, fieldPayloadRequired: false,
+  vectorElementType: null, vectorElementKind: null,
+  mapOf: { key_type: 'BYTESTRING', value_type: 'INTEGER' },
+  mapBoundary: {
+    key: { mapType: 'BYTESTRING', compactType: 'Bytes<32>', exactByteLength: 32,
+      boundaryKind: 'bytes', byteLengthPolicy: 'exact', minimumInteger: null,
+      fieldPayloadRequired: false, vectorElementType: null, vectorElementKind: null },
+    value: { mapType: 'INTEGER', compactType: 'Uint<64>', exactByteLength: null,
+      boundaryKind: 'uint', byteLengthPolicy: null, minimumInteger: 0,
+      fieldPayloadRequired: false, vectorElementType: null, vectorElementKind: null },
+  } });
+const abiDoc = ({ storage, entries }) => ({ format: 'cabol-midnight-abi',
+  version: 1, abiSchemaVersion: 3, contract: 'FIX',
+  declarationAbi: { version: 3, entries, witnessCallbacks: [], storage } });
+
+const DESCRIPTORS = [
+  { id: 'd0', kind: 'bytes', compactType: 'Bytes<32>', length: 32 },
+  { id: 'd1', kind: 'uint', compactType: 'Uint<64>', bits: 64, max: '18446744073709551615' },
+  { id: 'd2', kind: 'map', compactType: 'Map<Bytes<32>, Uint<64>>',
+    key: { descriptor: 'd0', compactType: 'Bytes<32>' },
+    value: { descriptor: 'd1', compactType: 'Uint<64>' } },
+  { id: 'dcell', kind: 'uint', compactType: 'Uint<8>', bits: 8, max: '255',
+    synthetic: true, note: 'cell-index encoding (compactc _descriptor_9)' },
+];
+const CELLS = [{ index: 0, name: 'BALANCES', compactName: 'balances',
+  descriptor: 'd2', initial: { kind: 'map-initial' } }];
+
+const presentRead = (compactName) => ({
+  sourceName: 'READ', compactName, returnType: 'Uint<64>', returnDescriptor: 'd1',
+  publicInputs: [{ name: 'ACCOUNT-KEY', compactName: 'account_key',
+    descriptor: 'd0', wire: 'wire-0001', order: 0 }],
+  wires: [
+    { id: 'wire-0001', type: 'Bytes<32>', role: 'public-input', storage: 'linkage',
+      constant: null, name: 'account_key', descriptor: 'd0' },
+    { id: 'wire-0002', type: 'Map<Bytes<32>, Uint<64>>', role: 'ledger',
+      storage: 'ledger', constant: null, name: 'balances', descriptor: 'd2' },
+    { id: 'wire-0003', type: 'Bytes<32>', role: null, storage: null,
+      constant: null, descriptor: 'd0' },
+    { id: 'wire-0004', type: 'Uint<64>', role: null, storage: null,
+      constant: null, descriptor: 'd1' },
+    { id: 'wire-0005', type: 'Map<Bytes<32>, Uint<64>>', role: null,
+      storage: null, constant: null, descriptor: 'd2' },
+  ],
+  body: [
+    { step: 'eval', into: 'wire-0005', expr: { kind: 'reference', wire: 'wire-0002' } },
+    { step: 'eval', into: 'wire-0003', expr: { kind: 'reference', wire: 'wire-0001' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0003', into: 'wire-0004' },
+    { step: 'return', wire: 'wire-0004', returnType: 'Uint<64>', returnDescriptor: 'd1' },
+  ],
+  status: 'ready', unavailable: null,
+});
+
+const insertPresentRead = (compactName) => ({
+  sourceName: 'WRITE', compactName, returnType: 'Uint<64>', returnDescriptor: 'd1',
+  publicInputs: [
+    { name: 'ACCOUNT-KEY', compactName: 'account_key', descriptor: 'd0', wire: 'wire-0001', order: 0 },
+    { name: 'NEW-BALANCE', compactName: 'new_balance', descriptor: 'd1', wire: 'wire-0002', order: 1 },
+  ],
+  wires: [
+    { id: 'wire-0001', type: 'Bytes<32>', role: 'public-input', storage: 'linkage',
+      constant: null, name: 'account_key', descriptor: 'd0' },
+    { id: 'wire-0002', type: 'Uint<64>', role: 'public-input', storage: 'linkage',
+      constant: null, name: 'new_balance', descriptor: 'd1' },
+    { id: 'wire-0003', type: 'Map<Bytes<32>, Uint<64>>', role: 'ledger',
+      storage: 'ledger', constant: null, name: 'balances', descriptor: 'd2' },
+    { id: 'wire-0004', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+    { id: 'wire-0005', type: 'Uint<64>', role: null, storage: null, constant: null, descriptor: 'd1' },
+    { id: 'wire-0006', type: 'Uint<64>', role: null, storage: null, constant: null, descriptor: 'd1' },
+    { id: 'wire-0007', type: 'Map<Bytes<32>, Uint<64>>', role: null, storage: null,
+      constant: null, descriptor: 'd2' },
+  ],
+  body: [
+    { step: 'eval', into: 'wire-0004', expr: { kind: 'reference', wire: 'wire-0001' } },
+    { step: 'eval', into: 'wire-0005', expr: { kind: 'reference', wire: 'wire-0002' } },
+    { step: 'query-map-insert', cell: 0, descriptor: 'd2', keyWire: 'wire-0004',
+      valueWire: 'wire-0005', mapWrite: { operation: 'insert', readModifyWrite: false }, disclosure: true },
+    { step: 'eval', into: 'wire-0007', expr: { kind: 'reference', wire: 'wire-0003' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0004', into: 'wire-0006' },
+    { step: 'return', wire: 'wire-0006', returnType: 'Uint<64>', returnDescriptor: 'd1' },
+  ],
+  status: 'ready', unavailable: null,
+});
+
+// Generic emitted names prove graph identity decides, never fixture names.
+const validAbi = () => abiDoc({ storage: [mapRow(), keyArg(), valArg()], entries: [
+  { sourceName: 'WRITE', compactName: 'alpha_write', returnType: 'Uint<64>', publicArgs: [keyArg(), valArg()] },
+  { sourceName: 'READ', compactName: 'beta_read', returnType: 'Uint<64>', publicArgs: [keyArg()] },
+] });
+const validExec = () => ({ format: 'cabol-midnight-exec-ir', execIrVersion: 1,
+  target: 'MIDNIGHT-ZKIR-V1', contract: 'FIX', compactContract: 'fix', status: 'ready',
+  descriptors: structuredClone(DESCRIPTORS), cells: structuredClone(CELLS),
+  circuits: [insertPresentRead('alpha_write'), presentRead('beta_read')] });
+
+test('only the exact env value 1 opts in', () => {
+  assert.equal(mapReadsOptIn({ env: ON }), true);
+  for (const env of [OFF, {}, { CABOL_MIDNIGHT_MAP_READS: '0' },
+      { CABOL_MIDNIGHT_MAP_READS: 'true' }, { CABOL_MIDNIGHT_MAP_READS: '' },
+      { CABOL_MIDNIGHT_MAP_READS: '2' }, { CABOL_MIDNIGHT_MAP_READS: ' 1' },
+      { CABOL_MIDNIGHT_MAP_READS: 1 }, { CABOL_MIDNIGHT_MAP_READS: null }]) {
+    assert.equal(mapReadsOptIn({ env }), false);
+  }
+});
+
+test('loadAbi keeps scalar compatibility and gates map storage on the opt-in', async () => {
+  const scalar = abiDoc({ storage: [keyArg()], entries: [] });
+  assert.equal((await loadAbi({ abi: scalar, env: OFF })).storage.length, 1);
+  assert.equal((await loadAbi({ abi: scalar, env: ON })).storage.length, 1);
+  await assert.rejects(loadAbi({ abi: validAbi(), env: OFF }), /CABOL_MIDNIGHT_MAP_READS/);
+  await assert.rejects(loadAbi({ abi: validAbi(), env: {} }), /CABOL_MIDNIGHT_MAP_READS/);
+  assert.equal((await loadAbi({ abi: validAbi(), env: ON })).storage.length, 3);
+});
+
+test('loadAbi refuses map widths, raw DATA, non-ledger and repeated maps', async () => {
+  const narrow = mapRow(); narrow.mapBoundary.key.exactByteLength = 16;
+  narrow.mapBoundary.key.compactType = 'Bytes<16>';
+  const raw = mapRow(); raw.usage = 'DATA';
+  const linkage = mapRow(); linkage.storage = 'linkage';
+  for (const storage of [[mapRow(), mapRow()], [narrow], [raw], [linkage]]) {
+    await assert.rejects(loadAbi({ abi: abiDoc({ storage, entries: [] }), env: ON }));
+  }
+});
+
+test('loadAbi keeps map argument/result codecs refused', async () => {
+  const mapArg = { ...keyArg(), compactType: 'Map<Bytes<32>, Uint<64>>',
+    mapOf: { key_type: 'BYTESTRING', value_type: 'INTEGER' }, mapBoundary: {} };
+  const entry = { sourceName: 'E', compactName: 'e', returnType: 'Uint<64>', publicArgs: [mapArg] };
+  await assert.rejects(loadAbi({ abi: abiDoc({ storage: [], entries: [entry] }), env: ON }));
+  const mapReturn = { sourceName: 'E', compactName: 'e', returnType: 'Map<Bytes<32>, Uint<64>>', publicArgs: [] };
+  await assert.rejects(loadAbi({ abi: abiDoc({ storage: [], entries: [mapReturn] }), env: ON }));
+  const narrowArg = { ...keyArg(), compactType: 'Uint<7>' };
+  const narrowEntry = { sourceName: 'E', compactName: 'e', returnType: 'Uint<64>', publicArgs: [narrowArg] };
+  await assert.rejects(loadAbi({ abi: abiDoc({ storage: [], entries: [narrowEntry] }), env: ON }));
+});
+
+test('deriveMapCapability reconstructs the exact shared object in exec order', () => {
+  assert.deepEqual(deriveMapCapability({ abi: { declarationAbi: validAbi().declarationAbi }, exec: validExec() }), {
+    id: MAP_CAPABILITY_ID, cell: 0, keyWidth: 32, valueWidth: 8,
+    circuits: [
+      { compactName: 'alpha_write', queryShape: 'insert-present-read' },
+      { compactName: 'beta_read', queryShape: 'present-read' },
+    ],
+  });
+});
+
+test('deriveMapCapability rejects multiple cells, wrong cells and bad initials', () => {
+  for (const cells of [
+    [{ ...CELLS[0] }, { ...CELLS[0], index: 1 }],
+    [{ ...CELLS[0], index: 1 }],
+    [{ ...CELLS[0], initial: { kind: 'uint', value: '1' } }],
+  ]) {
+    const exec = validExec(); exec.cells = cells;
+    assert.throws(() => deriveMapCapability({ abi: { declarationAbi: validAbi().declarationAbi }, exec }));
+  }
+});
+
+test('deriveMapCapability rejects computed keys, branches, witnesses and extra queries', () => {
+  const cases = [];
+  const computed = validExec();
+  computed.circuits[1].body[1] = { step: 'eval', into: 'wire-0003',
+    expr: { kind: 'uint-literal', value: '1' } };
+  cases.push(computed);
+  const branch = validExec();
+  branch.circuits[1].body.splice(2, 0, { step: 'if', conditionWire: 'wire-0001', then: [], else: [] });
+  cases.push(branch);
+  const witness = validExec();
+  witness.circuits[1].body.splice(2, 0, { step: 'witness', compactTarget: 'cb',
+    returnType: 'Uint<64>', returnDescriptor: 'd1', into: 'wire-0004', args: [] });
+  cases.push(witness);
+  const twice = validExec();
+  twice.circuits[1].body.splice(3, 0, { step: 'query-map-read', cell: 0,
+    descriptor: 'd2', keyWire: 'wire-0003', into: 'wire-0004' });
+  cases.push(twice);
+  const mixed = validExec();
+  mixed.circuits[1].body.splice(2, 0, { step: 'query-read', cell: 0, descriptor: 'd1', into: 'wire-0004' });
+  cases.push(mixed);
+  const silent = validExec();
+  silent.circuits[0].body[2].disclosure = false;
+  cases.push(silent);
+  const rekeyed = validExec();
+  rekeyed.circuits[0].body[4].keyWire = 'wire-0001';
+  cases.push(rekeyed);
+  for (const exec of cases) {
+    assert.throws(() => deriveMapCapability(
+      { abi: { declarationAbi: validAbi().declarationAbi }, exec }));
+  }
+});
+
+test('manifest agreement is exact; scalar manifests omit the field', () => {
+  const capability = deriveMapCapability(
+    { abi: { declarationAbi: validAbi().declarationAbi }, exec: validExec() });
+  assert.doesNotThrow(() => assertManifestCapability(
+    { manifest: { mapCapability: structuredClone(capability) }, capability }));
+  assert.throws(() => assertManifestCapability({ manifest: {}, capability }));
+  assert.throws(() => assertManifestCapability({ manifest: {
+    mapCapability: { ...structuredClone(capability),
+      circuits: [...capability.circuits].reverse() } }, capability }));
+  assert.throws(() => assertManifestCapability({ manifest: {
+    mapCapability: { ...structuredClone(capability), extra: 1 } }, capability }));
+  assert.throws(() => assertManifestCapability(
+    { manifest: { mapCapability: structuredClone(capability) }, capability: null }));
+  assert.doesNotThrow(() => assertManifestCapability({ manifest: {}, capability: null }));
+});
+
+const hash = (x) => createHash('sha256').update(x).digest('hex');
+async function bundleFixture({ abi, exec, capability }) {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'cabol-map-bundle-')));
+  await mkdir(join(root, 'contract'), { recursive: true });
+  const source = 'export class Contract {}; export const ledger = () => ({}); export const pureCircuits = {}; export const contractReferenceLocations = {}; export const contractName = "fix";';
+  const files = [];
+  const entries = [
+    ['contract/index.js', source],
+    ['contract.midnight-abi.json', JSON.stringify(abi)],
+    ['contract.midnight-exec.json', JSON.stringify(exec)],
+  ];
+  for (const [path, content] of entries) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), content);
+    files.push({ path, sha256: hash(content), size: Buffer.byteLength(content) });
+  }
+  const manifest = capability === undefined ? { files, circuits: [] } : { files, circuits: [], mapCapability: capability };
+  const text = `${JSON.stringify(manifest)}\n`;
+  await writeFile(join(root, 'manifest.json'), text);
+  return { format: 'cabol-midnight-validated-bundle', version: 1, root,
+    packageDigest: hash(text), manifest, files, circuits: [] };
+}
+
+test('loader refuses maps with the flag off and loads the exact capability with it on', async (t) => {
+  const abi = validAbi();
+  const exec = validExec();
+  const capability = deriveMapCapability({ abi: { declarationAbi: abi.declarationAbi }, exec });
+  const good = await bundleFixture({ abi, exec, capability });
+  t.after(() => rm(good.root, { recursive: true, force: true }));
+  await assert.rejects(loadCheckedContract({ validatedBundle: good, env: OFF }),
+    { code: 'MIDNIGHT-PRODUCT-INPUT' });
+  const loaded = await loadCheckedContract({ validatedBundle: good, env: ON });
+  assert.deepEqual(loaded.mapCapability, capability);
+  t.after(() => rm(good.root, { recursive: true, force: true }).catch(() => {}));
+});
+
+test('loader refuses absent and conflicting capabilities', async (t) => {
+  const abi = validAbi();
+  const exec = validExec();
+  const capability = deriveMapCapability({ abi: { declarationAbi: abi.declarationAbi }, exec });
+  const roots = [];
+  t.after(() => Promise.all(roots.map((r) => rm(r, { recursive: true, force: true }))));
+  const missing = await bundleFixture({ abi, exec, capability: undefined });
+  roots.push(missing.root);
+  await assert.rejects(loadCheckedContract({ validatedBundle: missing, env: ON }),
+    { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+  const conflicted = await bundleFixture({ abi, exec,
+    capability: { ...structuredClone(capability), cell: 1 } });
+  roots.push(conflicted.root);
+  await assert.rejects(loadCheckedContract({ validatedBundle: conflicted, env: ON }),
+    { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+  const scalarAbi = abiDoc({ storage: [keyArg()], entries: [] });
+  const scalarExec = { ...structuredClone(exec), descriptors: DESCRIPTORS.filter((d) => d.id !== 'd2'),
+    cells: [], circuits: [] };
+  const claimed = await bundleFixture({ abi: scalarAbi, exec: scalarExec, capability });
+  roots.push(claimed.root);
+  await assert.rejects(loadCheckedContract({ validatedBundle: claimed, env: ON }),
+    { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+});

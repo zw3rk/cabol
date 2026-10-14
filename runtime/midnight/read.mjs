@@ -3,6 +3,7 @@ import { checkedContract } from './describe.mjs';
 import { fail, withDeadline } from './config.mjs';
 import { createPublicDataProvider } from './wallet.mjs';
 import { encodeValue } from './values.mjs';
+import { encodeMapEntries, isMapStorageRow, mapReadsOptIn } from './map-capability.mjs';
 
 export function checkAddress(contractAddress) {
   if (typeof contractAddress !== 'string' || !/^[a-fA-F0-9]{64}$/.test(contractAddress)) fail('INPUT');
@@ -28,13 +29,32 @@ export async function publicContract({ loaded, profile, contractAddress, deadlin
   return { provider, contractState };
 }
 
-/** Read the complete public ledger; no entrypoint or private state is needed. */
+/** Read the complete public ledger; no entrypoint or private state is needed.
+ * Map cells read deterministically through the real map iterator with the
+ * current opt-in and the loader-verified capability; a caller-supplied map
+ * ABI alone never self-authorizes. Scalar cells keep the existing codec. */
 export async function read(options) {
+  const env = options?.env ?? process.env;
   const loaded = await checkedContract(options);
   const { contractState } = await publicContract({ ...options, loaded });
   const ledger = loaded.module.ledger(contractState.data);
-  const fields = loaded.abi.storage.filter((row) => row.storage === 'ledger').map((row) => {
+  const rows = loaded.abi.storage.filter((row) => row.storage === 'ledger');
+  if (rows.some((row) => isMapStorageRow(row))) {
+    if (!mapReadsOptIn({ env })) fail('INPUT');
+    if (!loaded.mapCapability) fail('PACKAGE');
+    if (rows.filter((row) => isMapStorageRow(row)).length !== 1) fail('PACKAGE');
+  }
+  const fields = rows.map((row) => {
     if (!Object.hasOwn(ledger, row.compactName)) fail('PACKAGE');
+    if (isMapStorageRow(row)) {
+      let value;
+      try {
+        value = encodeMapEntries({ accessor: ledger[row.compactName] });
+      } catch {
+        fail('PACKAGE');
+      }
+      return { sourceName: row.sourceName, compactName: row.compactName, value };
+    }
     return { sourceName: row.sourceName, compactName: row.compactName,
       value: encodeValue({ type: row, value: ledger[row.compactName] }) };
   });

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { inputError, scalarType } from './values.mjs';
+import { checkMapStorageRow, isMapStorageRow, mapReadsOptIn } from './map-capability.mjs';
 
 const fail = (message) => { throw inputError(message); };
 const fold = (name) => name.replace(/[a-z]/g, (ch) => ch.toUpperCase());
@@ -27,8 +28,11 @@ function freeze(value) {
   return value;
 }
 
-/** Load schema 3 metadata only. Package trust remains the OCaml validator's job. */
-export async function loadAbi({ abi, path } = {}) {
+/** Load schema 3 metadata only. Package trust remains the OCaml validator's job.
+ * Map ledger storage metadata admits only the enrolled single-cell shape and
+ * only with the current CABOL_MIDNIGHT_MAP_READS=1 opt-in; argument, result
+ * and witness codecs stay scalar-only. */
+export async function loadAbi({ abi, path, env = process.env } = {}) {
   if ((abi === undefined) === (path === undefined)) fail('Supply one ABI object or file');
   if (path !== undefined) {
     try { abi = JSON.parse(await readFile(path, 'utf8')); }
@@ -51,7 +55,16 @@ export async function loadAbi({ abi, path } = {}) {
     callback.arguments.forEach((type) => checkValue(type));
     checkValue(callback, true);
   }
-  storage.forEach((type) => checkValue(type));
+  const mapRows = storage.filter((row) => isMapStorageRow(row));
+  if (mapRows.length > 1) fail('Map shape is outside the enrolled subset');
+  for (const row of storage) {
+    if (isMapStorageRow(row)) {
+      if (!mapReadsOptIn({ env })) fail('Map ledger storage requires CABOL_MIDNIGHT_MAP_READS=1');
+      checkMapStorageRow(row);
+    } else {
+      checkValue(row);
+    }
+  }
   return freeze({ raw: abi, entries, witnessCallbacks, storage });
 }
 

@@ -3,7 +3,7 @@ import { describeAbi } from './abi.mjs';
 import { fail, validateProfile, runtimePins } from './config.mjs';
 
 /** The descriptor is authority; the loader checks its bytes before importing. */
-export async function checkedContract({ validatedBundle, profile, network, dependencies = {} }) {
+export async function checkedContract({ validatedBundle, profile, network, env, dependencies = {} }) {
   if (profile) {
     validateProfile({ profile, network });
     const pinned = validatedBundle?.manifest?.profile;
@@ -15,7 +15,7 @@ export async function checkedContract({ validatedBundle, profile, network, depen
         (profile.zkir.sha256 && pinned.zkir.sha256 !== profile.zkir.sha256)) fail('PACKAGE');
   } else if (network && validatedBundle?.manifest?.profile?.networkId !== network) fail('PACKAGE');
   const load = dependencies.loadCheckedContract ?? (await import('./loader.mjs')).loadCheckedContract;
-  return load({ validatedBundle });
+  return load({ validatedBundle, env });
 }
 
 /** Metadata does not require credentials, a wallet, witnesses, or a prover. */
