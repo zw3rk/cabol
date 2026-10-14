@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { loadAbi } from '../../../runtime/midnight/abi.mjs';
-import { checkedCall, compileContract, prepareSdkCall } from '../../../runtime/midnight/call.mjs';
+import { checkedCall, compileContract, mapAbsencePreparationContext, prepareSdkCall } from '../../../runtime/midnight/call.mjs';
 import { localTransactionError } from '../../../runtime/midnight/config.mjs';
 import { runTransaction } from '../../../runtime/midnight/transactions.mjs';
 import { loadOperation } from '../../../runtime/midnight/journal.mjs';
@@ -95,4 +95,52 @@ test('pinned SDK distinguishes fresh-query transport, genuine contract assertion
     const assertion = new CompactError('failed assert: PRIVATE');
     assert.equal((await localTransactionError(assertion, { preparing: true })).exitCode, 5);
     assert.equal((await localTransactionError(assertion, { preparing: false })).exitCode, 4);
+
+    const readEntry = { compactName: 'read_balance' };
+    const insertEntry = { compactName: 'insert_and_read' };
+    const c1Loaded = { mapCapability: { id: 'c1-map-bytes32-uint64-v1', cell: 0,
+      keyWidth: 32, valueWidth: 8, circuits: [
+        { compactName: 'insert_and_read', queryShape: 'insert-present-read' },
+        { compactName: 'read_balance', queryShape: 'present-read' },
+      ] }, abi: { entries: [readEntry, insertEntry], storage: [{ storage: 'ledger',
+        boundaryKind: 'map', compactType: 'Map<Bytes<32>, Uint<64>>', mapBoundary: {
+          key: { exactByteLength: 32 }, value: { compactType: 'Uint<64>' },
+        } }] } };
+    const absenceContext = mapAbsencePreparationContext({ loaded: c1Loaded, entry: readEntry });
+    assert(absenceContext);
+    const insertContext = mapAbsencePreparationContext({ loaded: c1Loaded, entry: insertEntry });
+    assert.equal(insertContext, null);
+    assert.equal(mapAbsencePreparationContext({ loaded: { ...c1Loaded, mapCapability: undefined },
+      entry: readEntry }), null);
+    const absentCell = new CompactError('Error: expected a cell, received null');
+    const sdkWrappedAbsence = Error('SDK wrapper', { cause:
+      new ContractRuntimeError({ message: 'Read circuit failed', cause: absentCell }) });
+    const insertAbsenceContext = { ...absenceContext, queryShape: 'insert-present-read' };
+    assert.equal((await localTransactionError(sdkWrappedAbsence, { preparing: true,
+      preparationErrorContext: absenceContext })).exitCode, 5);
+    for (const [error, options] of [
+      [absentCell, { preparing: true }],
+      [absentCell, { preparing: true, preparationErrorContext: insertContext }],
+      [absentCell, { preparing: true, preparationErrorContext: insertAbsenceContext }],
+      [new CompactError('type error: PRIVATE'), { preparing: true, preparationErrorContext: absenceContext }],
+      [Error('Error: expected a cell, received null'), { preparing: true, preparationErrorContext: absenceContext }],
+      [sdkWrappedAbsence, { preparing: false, preparationErrorContext: absenceContext }],
+    ]) assert.equal((await localTransactionError(error, options)).exitCode, 4);
+
+    // A matching CompactError from private-state loading occurs before the SDK
+    // prepare callback, so the loader context cannot turn it into a rejection.
+    const laterStateDirectory = await mkdtemp(join(tmpdir(), 'cabol-sdk-later-stage-'));
+    t.after(() => rm(laterStateDirectory, { recursive: true, force: true }));
+    await assert.rejects(runTransaction({ stateDirectory: laterStateDirectory,
+      operation: { kind: 'call', operationId: 'c1-later-stage', networkId: 'preprod',
+        accountId: 'test-account', contractAddress: 'test-contract', privateStateId: 'isolated',
+        packageDigest: 'c'.repeat(64), expectedStateRevision: 0 },
+      deadlineEpochMs: Date.now() + 30000,
+      privateStore: { networkId: 'preprod', accountId: 'test-account',
+        read: async () => { throw sdkWrappedAbsence; },
+        stageRecovery: async () => assert.fail('later-stage error must not stage recovery') },
+      preparationErrorContext: absenceContext,
+      prepare: async () => assert.fail('private-state failure must precede SDK preparation'),
+      prove: async () => assert.fail('later-stage failure must not prove'),
+    }), { code: 'MIDNIGHT-PRODUCT-ENVIRONMENT' });
   });

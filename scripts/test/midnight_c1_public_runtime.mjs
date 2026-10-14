@@ -65,7 +65,7 @@ try {
     fs.symlinkSync(path.join(runtimeRoot, 'node_modules'), path.join(privateDir, 'node_modules'), 'dir');
   fs.writeFileSync(sdkImporterPath, 'export const sdkImport = (specifier) => import(specifier);\n', { flag: 'wx', mode: 0o600 });
   const { sdkImport } = await import(pathToFileURL(sdkImporterPath).href);
-  const { checkedCall, compileContract } = await runtime('call.mjs');
+  const { checkedCall, compileContract, mapAbsencePreparationContext } = await runtime('call.mjs');
   const { prepareWitnesses } = await runtime('witnesses.mjs');
   const { createSdkProviders } = await runtime('wallet.mjs');
   const { read } = await runtime('read.mjs');
@@ -83,6 +83,8 @@ try {
       insertRows[0].sourceName !== 'INSERT-AND-READ' || readRows[0].sourceName !== 'READ-BALANCE' ||
       mapCells[0].compactType !== 'Map<Bytes<32>, Uint<64>>') fail('c1-abi-mapping-mismatch');
   const [insertEntry, readEntry] = [insertRows[0], readRows[0]];
+  const absenceContext = mapAbsencePreparationContext({ loaded, entry: readEntry });
+  if (!absenceContext) fail('missing-loader-derived-absence-context');
   const mapCell = mapCells[0];
   const circuitNames = loaded.circuits.filter((row) => row.class === 'provable').map((row) => row.compactName);
   if (!expected.circuits.every((row) => circuitNames.includes(row.compactName))) fail('missing-enrolled-circuit');
@@ -154,7 +156,8 @@ try {
     fail('absent-read-not-refused');
   } catch (error) {
     if (error?.kind === 'absent-read-not-refused') throw error;
-    const classified = await localTransactionError(error, { preparing: true });
+    const classified = await localTransactionError(error, { preparing: true,
+      preparationErrorContext: absenceContext });
     if (!(classified instanceof RuntimeError) || classified.code !== 'MIDNIGHT-PRODUCT-REJECT')
       fail('absent-read-not-compact-rejection');
   }

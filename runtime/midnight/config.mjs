@@ -35,11 +35,18 @@ export function redactError({ error }) {
     exitCode: messages[known][1],
   };
 }
-/** The pinned SDK wraps a Compact assertion in Error -> ContractRuntimeError
- * -> CompactError. CompactError also describes type/configuration defects, so
- * only the runtime's assertion form is a contract rejection. No SDK diagnostic
- * text or cause is copied to the public journal/result. */
-export async function localTransactionError(error, { preparing = false } = {}) {
+/** The pinned SDK wraps executor failures in Error -> ContractRuntimeError ->
+ * CompactError. CompactError also describes type/configuration defects, so
+ * only known assertions and the loader-authorized C1 empty-map read are
+ * rejections. No SDK diagnostic text or cause reaches public results. */
+function c1MapAbsenceContext(context) {
+  return context?.kind === 'c1-map-absence-read' &&
+    context.capabilityId === 'c1-map-bytes32-uint64-v1' &&
+    context.cell === 0 && context.keyWidth === 32 && context.valueWidth === 8 &&
+    context.compactName === 'read_balance' && context.queryShape === 'present-read';
+}
+export async function localTransactionError(error, { preparing = false,
+  preparationErrorContext = null } = {}) {
   if (error instanceof RuntimeError) {
     const safe = redactError({ error });
     return new RuntimeError(
@@ -54,9 +61,13 @@ export async function localTransactionError(error, { preparing = false } = {}) {
       ]);
       const cause = error instanceof CompactError
         ? error
-        : error instanceof Error && error.cause instanceof ContractRuntimeError
-          ? error.cause.cause
-          : null;
+        : error instanceof ContractRuntimeError
+          ? error.cause
+          : error instanceof Error && error.cause instanceof ContractRuntimeError
+            ? error.cause.cause
+            : null;
+      if (cause instanceof CompactError && cause.message === 'Error: expected a cell, received null' &&
+          c1MapAbsenceContext(preparationErrorContext)) return new RuntimeError('REJECT');
       if (
         cause instanceof CompactError && typeof cause.message === "string" &&
         cause.message.startsWith("failed assert: ")

@@ -5,6 +5,7 @@ import { resolveEntry } from './abi.mjs';
 import { decodeValue } from './values.mjs';
 import { checkedContract } from './describe.mjs';
 import { publicContract, checkAddress } from './read.mjs';
+import { isMapStorageRow } from './map-capability.mjs';
 import { fail, RuntimeError, readSecret, validateProfile, withDeadline } from './config.mjs';
 import { resolveDeployment, registerDeployment, cacheBundle } from './registry.mjs';
 import { createPrivateStore } from './private-state.mjs';
@@ -24,6 +25,30 @@ export function checkedCall({ loaded, entrypoint, arguments: supplied = [] }) {
     if (error instanceof RuntimeError) throw error;
     fail('INPUT');
   }
+}
+
+/** Narrow preparation context for the enrolled empty-map lookup failure.
+ * `loaded.mapCapability` is derived by the package loader from checked ABI/exec
+ * bytes; a manifest claim or caller-supplied boolean cannot establish it. */
+export function mapAbsencePreparationContext({ loaded, entry }) {
+  const capability = loaded?.mapCapability;
+  if (!capability || capability.id !== 'c1-map-bytes32-uint64-v1' ||
+      capability.cell !== 0 || capability.keyWidth !== 32 || capability.valueWidth !== 8 ||
+      !Array.isArray(capability.circuits) || capability.circuits.length !== 2 ||
+      !Array.isArray(loaded?.abi?.entries) || !loaded.abi.entries.includes(entry)) return null;
+  const enrolled = capability.circuits;
+  const insert = enrolled.find((row) => row?.compactName === 'insert_and_read');
+  const presentRead = enrolled.find((row) => row?.compactName === 'read_balance');
+  if (insert?.queryShape !== 'insert-present-read' || presentRead?.queryShape !== 'present-read' ||
+      entry.compactName !== presentRead.compactName) return null;
+  const mapRows = loaded.abi.storage.filter(isMapStorageRow);
+  if (mapRows.length !== 1 || mapRows[0].storage !== 'ledger' ||
+      mapRows[0].compactType !== 'Map<Bytes<32>, Uint<64>>' ||
+      mapRows[0].mapBoundary?.key?.exactByteLength !== 32 ||
+      mapRows[0].mapBoundary?.value?.compactType !== 'Uint<64>') return null;
+  return Object.freeze({ kind: 'c1-map-absence-read', capabilityId: capability.id,
+    cell: capability.cell, keyWidth: capability.keyWidth, valueWidth: capability.valueWidth,
+    compactName: entry.compactName, queryShape: presentRead.queryShape });
 }
 
 export async function compileContract({ loaded, witnesses, importModule = (s) => import(s) }) {
@@ -133,7 +158,9 @@ export async function call(options) {
       await verify({ loaded, contractState: result?.[1] });
       return result;
     };
+    const preparationErrorContext = mapAbsencePreparationContext({ loaded, entry });
     const result = await runTransaction({ stateDirectory, privateStore, deadlineEpochMs,
+      preparationErrorContext,
       operation: { kind: 'call', operationId, networkId: profile.networkId, contractAddress,
         packageDigest: loaded.packageDigest, accountId: walletContext.accountId,
         privateStateId: scope.privateStateId, expectedStateRevision: current.revision },
