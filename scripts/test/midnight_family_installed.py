@@ -6,9 +6,13 @@ holding bin/{cabol,adabasic,pascard,karda,cardalog} or a dune
 _build/install/default tree) and the installed runtime under --runtime-root
 (the package out directory holding share/cabol/midnight). No compilation
 output, no proof server, no network, no private material: each CLI runs only
-read-only `<cli> version` and `<cli> check <Boolean fixture> --json` with a
-PATH-only environment. Proof/service flags (--prove, --profile, --state-dir)
-are never passed.
+a read-only identity probe plus `<cli> check <Boolean fixture> --json` with
+a PATH-only environment. The identity probe is `<cli> version` for
+adabasic/pascard/karda/cardalog and CABOL's actual public `cabol --help`
+(CABOL supports neither `version` nor `--version`: `version` exits 1 with
+"No input file", `--version` is an unknown option; the help probe is
+recorded honestly as help, never as a version). Proof/service flags
+(--prove, --profile, --state-dir) are never passed.
 
 Boolean fixtures are the only valid installed-identity slice in this lane. An
 optional future-compatible --map-cases input is accepted but never executed
@@ -19,10 +23,11 @@ the file is refused before any map work.
 Every report row comes from a real subprocess invocation in its own process
 group (bounded SIGTERM grace, then SIGKILL of survivors, on timeout; the
 group is also reaped when the leader exits early and on outer interruption).
-Missing binaries, failed versions, or unexpected check behavior are recorded
-in the report and yield exit 1; usage errors yield exit 2; nothing is
-synthesized to fill a gap. Row and report invocation counts record actual
-subprocess runs: a version failure means one, not two.
+Missing binaries, failed identity probes, or unexpected check behavior are
+recorded in the report and yield exit 1; usage errors yield exit 2; nothing
+is synthesized to fill a gap. Row and report invocation counts record actual
+subprocess runs: an identity-probe failure (version or CABOL help) means
+one, not two.
 """
 import argparse
 import hashlib
@@ -37,7 +42,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORT_FORMAT = "cabol-midnight-family-installed"
-REPORT_VERSION = 3
+REPORT_VERSION = 4
 
 CASES = [
     ("cabol", "test/midnight_product/boolean/boolean_transition.cabol"),
@@ -366,12 +371,24 @@ def version_argv(cli):
     return [cli, "version"]
 
 
+def probe_kind(name):
+    """Honest identity-probe kind: CABOL uses its actual --help route."""
+    return "help" if name == "cabol" else "version"
+
+
+def identity_argv(name, cli):
+    """Actual read-only identity invocation per frontend."""
+    if name == "cabol":
+        return [cli, "--help"]
+    return [cli, "version"]
+
+
 def check_argv(cli, source):
     return [cli, "check", source, "--json"]
 
 
 def probe_cli(name, cli, source_rel, timeout):
-    """Probe one installed CLI; only read-only version/check invocations."""
+    """Probe one installed CLI; only read-only identity/check invocations."""
     source = ROOT / source_rel
     row = {"frontend": name, "cli": str(cli), "source": source_rel,
            "present": cli.is_file() and os.access(cli, os.X_OK)}
@@ -385,19 +402,35 @@ def probe_cli(name, cli, source_rel, timeout):
         row["status"] = "fixture-missing"
         row["invocations"] = 0
         return row, False
-    version_code, version_out, _ = run(version_argv(cli), timeout)
-    row["versionReturncode"] = version_code
-    if version_code != 0:
-        row["status"] = ("version-timeout" if version_code is None
-                         else "version-failed")
-        row["invocations"] = row_invocations(row)
-        return row, False
-    first_line = version_out.splitlines()[0] if version_out.splitlines() else ""
-    if not first_line.strip():
-        row["status"] = "version-failed"
-        row["invocations"] = row_invocations(row)
-        return row, False
-    row["versionLine"] = first_line[:VERSION_LINE_LIMIT]
+    kind = probe_kind(name)
+    row["probeKind"] = kind
+    ident_code, ident_out, _ = run(identity_argv(name, cli), timeout)
+    if kind == "help":
+        row["helpReturncode"] = ident_code
+        if ident_code != 0:
+            row["status"] = ("help-timeout" if ident_code is None
+                             else "help-failed")
+            row["invocations"] = row_invocations(row)
+            return row, False
+        first_line = ident_out.splitlines()[0] if ident_out.splitlines() else ""
+        if not first_line.strip():
+            row["status"] = "help-failed"
+            row["invocations"] = row_invocations(row)
+            return row, False
+        row["helpLine"] = first_line[:VERSION_LINE_LIMIT]
+    else:
+        row["versionReturncode"] = ident_code
+        if ident_code != 0:
+            row["status"] = ("version-timeout" if ident_code is None
+                             else "version-failed")
+            row["invocations"] = row_invocations(row)
+            return row, False
+        first_line = ident_out.splitlines()[0] if ident_out.splitlines() else ""
+        if not first_line.strip():
+            row["status"] = "version-failed"
+            row["invocations"] = row_invocations(row)
+            return row, False
+        row["versionLine"] = first_line[:VERSION_LINE_LIMIT]
     check_code, check_out, _ = run(check_argv(cli, source), timeout)
     row["checkReturncode"] = check_code
     row["checkStdoutBytes"] = len(check_out.encode())
@@ -438,12 +471,14 @@ def probe_cli(name, cli, source_rel, timeout):
 
 
 def row_invocations(row):
-    """Actual subprocess runs behind a row: version failure means one."""
+    """Actual subprocess runs behind a row: identity failure means one."""
     status = row.get("status")
     if status in ("missing-cli", "fixture-missing"):
         return 0
-    if status in ("version-failed", "version-timeout"):
-        return 0 if row.get("versionReturncode") == "spawn-failed" else 1
+    if status in ("version-failed", "version-timeout",
+                  "help-failed", "help-timeout"):
+        code = row.get("versionReturncode", row.get("helpReturncode"))
+        return 0 if code == "spawn-failed" else 1
     if row.get("checkReturncode") == "spawn-failed":
         return 1
     return 2

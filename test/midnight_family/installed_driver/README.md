@@ -2,7 +2,10 @@
 
 `scripts/test/midnight_family_installed.py` probes the five native CLIs
 (`cabol`, `adabasic`, `pascard`, `karda`, `cardalog`) from an install prefix
-with read-only `version` and `check <Boolean fixture> --json` invocations.
+with a read-only identity probe plus `check <Boolean fixture> --json`.
+The identity probe is `<cli> version` for the four family CLIs and CABOL's
+actual public `cabol --help` (CABOL has no `version`/`--version` route;
+the help probe is recorded honestly as help, never as a version).
 `test_installed_driver.py` holds small mock subprocess controls that call the
 real driver entry points (`parse_args`/`main`/`run`) against disposable mock
 executables. Mock reports never qualify an installed gate.
@@ -36,8 +39,12 @@ The driver passes a PATH-only environment to children; the platform may add
 its own locale/launcher entries (observed: `LC_CTYPE`, `PYTHONNOUSERSITE`).
 Mocks assert PATH is present and no inherited secret/config key reaches the
 child (no `CABOL_*`, `*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `AWS_*`).
+Each row records `probeKind` (`help` for CABOL, `version` otherwise)
+with `helpReturncode`/`helpLine` or `versionReturncode`/`versionLine`
+(first line only, truncated; never a synthesized version).
 Row statuses: `pass`, `missing-cli`, `fixture-missing`, `version-failed`,
-`version-timeout`, `check-nonzero`, `check-timeout`, `unparseable-check`,
+`version-timeout`, `help-failed`, `help-timeout`, `check-nonzero`,
+`check-timeout`, `unparseable-check`,
 `unexpected-check`. `sourceChecked` passes only when the check payload holds
 JSON `true` (truthy strings/numbers are `unexpected-check`); nonzero check
 output that is a list, scalar, or non-object error still records
@@ -60,5 +67,8 @@ lets the process die by signal. No signal mask is installed, so children
 inherit default TERM/INT handling. Boundary controls cover the ordinary
 active child, the `Popen`-to-register spawn window (self-SIGTERM inside a
 patched `Popen`), and SIGTERM while the register lock is held (must return,
-not deadlock). Report format version is
-3 (added per-row `invocations`, strict `sourceChecked`, actual-run counts).
+not deadlock). CABOL help-route controls cover the actual `--help`
+invocation/kind accounting, help-nonzero single-run accounting, and
+help-timeout group cleanup. Report format version is
+4 (CABOL `probeKind` help + `helpReturncode`/`helpLine`; v3 added per-row
+`invocations`, strict `sourceChecked`, actual-run counts).

@@ -46,6 +46,15 @@ if "PATH" not in os.environ or leaked:
     sys.exit(42)
 fault_file = here.parent / (here.name + ".fault")
 fault = fault_file.read_text().strip() if fault_file.exists() else ""
+if sys.argv[1] == "--help":
+    if fault == "help-nonzero":
+        sys.exit(1)
+    if fault == "slow-help":
+        time.sleep(30)
+    if fault == "help-empty":
+        sys.exit(0)
+    print("mock-cli help 0.0.0-mock")
+    sys.exit(0)
 if sys.argv[1] == "version":
     if fault == "version-nonzero":
         sys.exit(1)
@@ -168,13 +177,23 @@ class PassTests(unittest.TestCase):
                                     "--timeout", "10"])
             self.assertEqual(code, 0)
             report = json.loads(report_path.read_text())
-            self.assertEqual(report["version"], 3)
+            self.assertEqual(report["version"], 4)
             self.assertEqual(len(report["languages"]), 5)
             for row in report["languages"]:
                 self.assertEqual(row["status"], "pass")
-                self.assertEqual(row["versionReturncode"], 0)
-                self.assertTrue(row["versionLine"])
                 self.assertEqual(row["checkReturncode"], 0)
+                if row["frontend"] == "cabol":
+                    self.assertEqual(row["probeKind"], "help")
+                    self.assertEqual(row["helpReturncode"], 0)
+                    self.assertTrue(row["helpLine"])
+                    self.assertNotIn("versionReturncode", row)
+                    self.assertNotIn("versionLine", row)
+                else:
+                    self.assertEqual(row["probeKind"], "version")
+                    self.assertEqual(row["versionReturncode"], 0)
+                    self.assertTrue(row["versionLine"])
+                    self.assertNotIn("helpReturncode", row)
+                    self.assertNotIn("helpLine", row)
                 cli = Path(row["cli"])
                 self.assertEqual(row["cliSha256"],
                                  hashlib.sha256(cli.read_bytes()).hexdigest())
@@ -182,7 +201,7 @@ class PassTests(unittest.TestCase):
                 self.assertEqual(row["sourceSha256"],
                                  hashlib.sha256(source.read_bytes()).hexdigest())
             for argv in argv_logs(install / "bin"):
-                self.assertTrue(argv == ["version"] or
+                self.assertTrue(argv == ["version"] or argv == ["--help"] or
                                 (len(argv) == 3 and argv[0] == "check" and
                                  argv[2] == "--json"), argv)
                 for token in argv:
@@ -229,6 +248,91 @@ class VersionTests(unittest.TestCase):
             self.assertEqual(row["status"], "version-failed")
             self.assertEqual(row["versionReturncode"], 1)
             self.assertNotIn("versionLine", row)
+
+
+class CabolHelpProbeTests(unittest.TestCase):
+    """Actual CABOL public route: --help identity, never version.
+
+    CABOL supports neither `version` (exit 1, No input file) nor
+    `--version` (unknown option, exit 2), so the driver probes
+    `cabol --help` (exit 0 verified) alongside the real hash/Nix path
+    and Boolean source check. The help probe is recorded honestly as
+    help (probeKind/helpReturncode/helpLine), never as a version.
+    """
+
+    def run_probe(self, place, faults=None):
+        install, runtime = make_roots(place, faults=faults)
+        report_path = place / "report.json"
+        code = driver.main(["--install-root", str(install),
+                            "--runtime-root", str(runtime),
+                            "--report", str(report_path),
+                            "--timeout", "10"])
+        return code, json.loads(report_path.read_text()), install
+
+    def test_cabol_uses_help_others_use_version(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-cabolhelp-") as tmp:
+            code, report, install = self.run_probe(Path(tmp))
+            self.assertEqual(code, 0)
+            by_name = {r["frontend"]: r for r in report["languages"]}
+            cabol = by_name["cabol"]
+            self.assertEqual(cabol["probeKind"], "help")
+            self.assertEqual(cabol["helpReturncode"], 0)
+            self.assertTrue(cabol["helpLine"])
+            self.assertNotIn("versionReturncode", cabol)
+            self.assertNotIn("versionLine", cabol)
+            self.assertEqual(cabol["invocations"], 2)
+            for name in ("adabasic", "pascard", "karda", "cardalog"):
+                self.assertEqual(by_name[name]["probeKind"], "version",
+                                 name)
+                self.assertNotIn("helpReturncode", by_name[name])
+            bin_dir = install / "bin"
+            cabol_log = [json.loads(line) for line in
+                         (bin_dir / "cabol.argv.log").read_text().splitlines()]
+            self.assertIn(["--help"], cabol_log)
+            self.assertNotIn(["version"], cabol_log)
+            for name in ("adabasic", "pascard", "karda", "cardalog"):
+                log = [json.loads(line) for line in
+                       (bin_dir / (name + ".argv.log")).read_text().splitlines()]
+                self.assertIn(["version"], log)
+                self.assertNotIn(["--help"], log)
+
+    def test_cabol_help_nonzero_counts_one_and_skips_check(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-cabolhelp-") as tmp:
+            code, report, install = self.run_probe(
+                Path(tmp), faults={"cabol": "help-nonzero"})
+            self.assertEqual(code, 1)
+            by_name = {r["frontend"]: r for r in report["languages"]}
+            cabol = by_name["cabol"]
+            self.assertEqual(cabol["status"], "help-failed")
+            self.assertEqual(cabol["helpReturncode"], 1)
+            self.assertNotIn("helpLine", cabol)
+            self.assertEqual(cabol["invocations"], 1)
+            self.assertEqual(report["limits"]["invocations"], 9)
+            cabol_log = [json.loads(line) for line in
+                         (install / "bin/cabol.argv.log").read_text().splitlines()]
+            self.assertEqual(cabol_log, [["--help"]])
+
+    def test_cabol_help_timeout_kills_owned_group(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-cabolhelp-") as tmp:
+            place = Path(tmp)
+            install, runtime = make_roots(place, faults={"cabol": "slow-help"})
+            report_path = place / "report.json"
+            start = time.monotonic()
+            code = driver.main(["--install-root", str(install),
+                                "--runtime-root", str(runtime),
+                                "--report", str(report_path),
+                                "--timeout", "3"])
+            elapsed = time.monotonic() - start
+            self.assertEqual(code, 1)
+            self.assertLess(elapsed, 25)
+            report = json.loads(report_path.read_text())
+            cabol = next(r for r in report["languages"]
+                         if r["frontend"] == "cabol")
+            self.assertEqual(cabol["status"], "help-timeout")
+            self.assertIsNone(cabol["helpReturncode"])
+            self.assertEqual(cabol["invocations"], 1)
+            pid = int((install / "bin/cabol.pid").read_text().strip())
+            self.assertTrue(wait_dead(pid), "Owned mock group survived timeout")
 
 
 class CheckResultTests(unittest.TestCase):
