@@ -789,6 +789,224 @@ bounded, fully analyzed Midnight subset.
 **Exit per frontend:** the same authentic public compile/runtime/proof criteria
 as F2, plus discriminating shape/determinism/duplicate-effect controls.
 
+### F4 privacy source proposals for agreement (2026-10-14)
+
+These are complete prospective source forms; they are not implemented yet.
+Actual gpt-6-astra reviewed the examples. The consolidation applies its final
+text corrections: domain contents and named board guards are reference tests,
+not general admission rules; CardaLog uses a generic typed rejecting equality.
+The earlier four-language approval covered Boolean transitions only.
+
+All four use three public cells, a fresh zero-argument GET-LOCAL-WITNESS
+callback returning exact Bytes32 per invocation, persistent hash with taint
+preserved, and explicit disclosed writes in source order. Public messages
+accept at most 64 UTF-8 bytes and are zero-right-padded to exactly Bytes64;
+keys/hashes are exact Bytes32. A private Boolean rejecting guard is permitted;
+private control enclosing public writes or early successful returns is refused.
+The source checker resolves ordinary typed declarations, not board names,
+particular domains, or fixture-specific patterns. A frontend restriction on
+publishing raw witness bytes is proposed here; it is not attributed to the
+existing CABOL checker. Existing scalar/wider forms retain their own routes.
+
+A real checked CABOL post/wrong-author/clear vertical precedes these adapters.
+Each frontend adapter then produces the same typed Privacy_input directly,
+with original source spans and identifiers, while keeping its language idioms.
+Maps are a later addition gated on N4 native qualification.
+
+
+#### AdaBasic privacy proposal
+
+```basic
+CONTRACT BulletinBoard
+TARGET MidnightZkirV1
+LEDGER BoardStatus AS BOOLEAN INITIAL FALSE
+LEDGER CurrentMessage AS BYTES64 INITIAL ZERO-BYTES64
+LEDGER AuthorKey AS BYTES32 INITIAL ZERO-BYTES32
+CONST DomainSeparator AS BYTES10 = "bboard:pk:"
+VALIDATOR PostMessage
+    ARGUMENT PassingMessage AS MESSAGE64
+    IF BoardStatus = TRUE THEN
+        REJECT "BOARD IS OCCUPIED"
+    ELSE
+        DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+        DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+        WRITE BoardStatus := TRUE WITH DISCLOSURE
+        WRITE CurrentMessage := PassingMessage WITH DISCLOSURE
+        WRITE AuthorKey := DerivedKey WITH DISCLOSURE
+        RETURN UNIT
+    END IF
+END VALIDATOR
+VALIDATOR ClearMessage
+    IF BoardStatus = FALSE THEN
+        REJECT "BOARD IS VACANT"
+    ELSE
+        DIM LocalSecret AS BYTES32 = GET-LOCAL-WITNESS()
+        DIM DerivedKey AS BYTES32 = PERSISTENT-HASH(DomainSeparator, LocalSecret)
+        REQUIRE DerivedKey = AuthorKey ELSE REJECT "NOT THE AUTHOR"
+        WRITE BoardStatus := FALSE WITH DISCLOSURE
+        WRITE CurrentMessage := ZERO-BYTES64 WITH DISCLOSURE
+        WRITE AuthorKey := ZERO-BYTES32 WITH DISCLOSURE
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT
+```
+
+
+MESSAGE64 is the padded public-input type; entry-local DIM bindings never cross entries. DomainSeparator is an ordinary typed Bytes10 constant.
+
+
+#### PasCard privacy proposal
+
+```pascal
+program PrivacyBulletinBoard;
+target MidnightZkirV1;
+
+const BoardDomain = "bboard:pk:";
+
+ledger boardStatus: Boolean := False;
+ledger currentMessage: Bytes64 := ZeroBytes64;
+ledger authorKey: Bytes32 := ZeroBytes32;
+
+witness secretKey: Bytes32;
+
+circuit post;
+params passingMessage: Bytes64;
+var derivedKey: Bytes32;
+begin
+  require(boardStatus = False);
+  secretKey := MidnightV1.getLocalWitness();
+  derivedKey := PersistentHash(BoardDomain, secretKey);
+  MidnightV1.write(boardStatus, True) with disclosure;
+  MidnightV1.write(currentMessage, passingMessage) with disclosure;
+  MidnightV1.write(authorKey, derivedKey) with disclosure;
+  return unit
+end;
+
+circuit clear;
+var derivedKey: Bytes32;
+begin
+  require(boardStatus = True);
+  secretKey := MidnightV1.getLocalWitness();
+  derivedKey := PersistentHash(BoardDomain, secretKey);
+  require(derivedKey = authorKey);
+  MidnightV1.write(boardStatus, False) with disclosure;
+  MidnightV1.write(currentMessage, ZeroBytes64) with disclosure;
+  MidnightV1.write(authorKey, ZeroBytes32) with disclosure;
+  return unit
+end.
+```
+
+
+Nominal types, scope and definite assignment remain Pascal rules. Each callback invocation is local to that circuit.
+
+
+#### Karda privacy proposal
+
+```q
+imports:`MidnightV1;
+
+status:MidnightV1.ledgerBoolean[`status;0b];
+message:MidnightV1.ledgerBytes64[`message;MidnightV1.zeroBytes64[]];
+author:MidnightV1.ledgerBytes32[`author;MidnightV1.zeroBytes32[]];
+
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+blankMessage:MidnightV1.zeroBytes64[];
+emptyAuthor:MidnightV1.zeroBytes32[];
+
+getWitness:MidnightV1.witnessCallback32[];
+
+post:{[statusNow;proposed]
+  require["BB-POST-001";statusNow=0b];
+  secret:MidnightV1.fetchWitness[`getWitness];
+  key:MidnightV1.persistentHash[`boardPk;`secret];
+  w1:MidnightV1.disclosedWrite[`status;1b];
+  w2:MidnightV1.disclosedWrite[`message;proposed];
+  w3:MidnightV1.disclosedWrite[`author;key];
+  MidnightV1.seq3[w1;w2;w3]
+};
+
+clear:{[statusNow;stored]
+  require["BB-CLEAR-001";statusNow=1b];
+  secret:MidnightV1.fetchWitness[`getWitness];
+  key:MidnightV1.persistentHash[`boardPk;`secret];
+  require["BB-AUTH-001";key=stored];
+  w1:MidnightV1.disclosedWrite[`status;0b];
+  w2:MidnightV1.disclosedWrite[`message;`blankMessage];
+  w3:MidnightV1.disclosedWrite[`author;`emptyAuthor];
+  MidnightV1.seq3[w1;w2;w3]
+};
+
+postEntry:MidnightV1.entry[`post;post;MidnightV1.params[MidnightV1.ledgerParam[`statusNow;`status];MidnightV1.publicBytes64[`proposed]]];
+clearEntry:MidnightV1.entry[`clear;clear;MidnightV1.params[MidnightV1.ledgerParam[`statusNow;`status];MidnightV1.ledgerParam[`stored;`author]]];
+MidnightV1.export[`post;postEntry];
+MidnightV1.export[`clear;clearEntry];
+```
+
+
+The callback declaration is a descriptor. fetchWitness executes inside each lambda; params explicitly binds ledger and public inputs. seq3 consumes ordered disclosed write actions once.
+
+
+#### CardaLog privacy proposal
+
+```prolog
+:- module(private_bulletin_board, [post_message/1, clear_message/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+
+% --- Public ledger: all three cells restored ---
+:- new_ledger(board_status, boolean, false).
+:- new_ledger(current_message, bytes64, zero64).
+:- new_ledger(author_key, bytes32, zero32).
+
+% --- Checked zero-arg host callback: declared once, reused across entries ---
+:- host_callback('GET-LOCAL-WITNESS', 0, bytes32).
+
+% --- POST entry: pure status guard + typed locals outside the relation ---
+:- predicate(post_message/1).
+:- argument(post_message/1, 1, boolean, in).
+:- determinism(post_message/1, semidet).
+:- ledger_argument(post_message/1, 1, board_status).
+:- entry_local(post_message/1, passing_message, bytes64, public_input).
+:- entry_local(post_message/1, secret_key, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(post_message/1, derived_key, bytes32, derived(persistent_hash("bboard:pk:", secret_key))).
+:- write_after_success(post_message/1, board_status, constant(true), once, disclosed).
+:- write_after_success(post_message/1, current_message, local(passing_message), once, disclosed).
+:- write_after_success(post_message/1, author_key, local(derived_key), once, disclosed).
+:- entry(post_message/1, unit).
+
+% --- CLEAR entry: pure status guard + author equality guard + typed locals ---
+:- predicate(clear_message/1).
+:- argument(clear_message/1, 1, boolean, in).
+:- determinism(clear_message/1, semidet).
+:- ledger_argument(clear_message/1, 1, board_status).
+:- entry_local(clear_message/1, secret_key, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(clear_message/1, derived_key, bytes32, derived(persistent_hash("bboard:pk:", secret_key))).
+:- require_after_success(clear_message/1,
+     equal(local(derived_key), ledger(author_key)), "BB-AUTH-001").
+:- write_after_success(clear_message/1, board_status, constant(false), once, disclosed).
+:- write_after_success(clear_message/1, current_message, constant(zero64), once, disclosed).
+:- write_after_success(clear_message/1, author_key, constant(zero32), once, disclosed).
+:- entry(clear_message/1, unit).
+
+% --- Pure finite relations: ground Boolean facts only, order-independent ---
+post_message(false).
+clear_message(true).
+```
+
+
+Pure finite relations evaluate against live ledger-bound Boolean arguments. After success, locals fetch and derive in declaration order; require_after_success checks a typed Boolean condition before ordered writes. Failed relations use generic relation-failure diagnostics unless source explicitly declares a code. No predicate name supplies a board-specific code. Set semantics do not duplicate effects.
+
+
+The reference checks are: initial vacancy and zero cells; successful post with
+the declared domain; occupied-post refusal; wrong-author clear refusal with
+unchanged public state; correct-author clear resetting all three cells. General
+negative checks cover wrong widths/types, missing disclosure, unsupported
+callbacks, use before assignment, cross-entry locals, private control of public
+effects, and ambiguous/contradictory CardaLog effects. Hash domain contents and
+board-specific guard identity are checked only by the reference fixture.
+
+
 ### F4 Expand privacy then native maps
 
 First port the current bulletin-board behavior: local secret witness, domain
