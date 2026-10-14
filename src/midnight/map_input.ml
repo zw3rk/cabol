@@ -5,7 +5,7 @@ type target = Midnight_zkir_v1 | Unsupported_target of string
 type storage = Public_ledger | Public_argument
 type initial_value = Empty_map | No_initial_value
 type source_metadata = { group_path : string list; picture : string option; usage : string option }
-type declaration = { id : declaration_id; name : string; value_type : value_type; storage : storage; initial_value : initial_value; source_metadata : source_metadata; span : span }
+type declaration = { id : declaration_id; name : string; value_type : value_type; storage : storage; initial_value : initial_value; source_metadata : source_metadata option; span : span }
 type expression = Reference of declaration_id * span | Uint64_literal of string * span | Map_read of { map : declaration_id; key : expression; span : span }
 type statement = Insert_disclosed of { map : declaration_id; key : expression; value : expression; span : span } | Return_uint64 of { value : expression; span : span }
 type entry = { id : declaration_id; name : string; arguments : declaration_id list; effects : statement list; result_type : value_type; span : span }
@@ -56,16 +56,28 @@ let check c =
   (match ledger_decls with
   | [d] when d.id = c.map && d.value_type = Map_bytes32_uint64 && d.initial_value = Empty_map -> ()
   | _ -> fail c.span "MIDNIGHT-MAP" "Exactly one empty public Map<Bytes<32>, Uint<64>> ledger cell is admitted");
+  let source_metadata_valid value_type = function
+    | None -> true
+    | Some metadata ->
+      metadata.group_path = [] &&
+      (match value_type, metadata.picture, metadata.usage with
+      | Map_bytes32_uint64, None, None -> true
+      | Bytes32, Some "X(32)", Some "OCTET-VECTOR" -> true
+      | Uint64, Some picture, None ->
+          String.length picture > 0 && String.length picture <= 20
+          && String.for_all (fun ch -> ch = '9') picture
+      | _ -> false)
+  in
   List.iter (fun (d : declaration) ->
     check_span d.span;
     match d.storage, d.initial_value, d.id = c.map, d.value_type with
     | Public_ledger, Empty_map, true, Map_bytes32_uint64
-      when d.source_metadata = { group_path = []; picture = None; usage = None } -> ()
+      when source_metadata_valid d.value_type d.source_metadata -> ()
     | Public_argument, No_initial_value, false, Bytes32
-      when d.source_metadata.picture = Some "X(32)" && d.source_metadata.usage = Some "OCTET-VECTOR" -> ()
+      when source_metadata_valid d.value_type d.source_metadata -> ()
     | Public_argument, No_initial_value, false, Uint64
-      when d.source_metadata.picture <> None && d.source_metadata.usage = None -> ()
-    | _ -> fail d.span "MIDNIGHT-DECLARATION" "Only the empty public map and Bytes<32>/Uint<64> public arguments with their source representation are admitted") c.declarations;
+      when source_metadata_valid d.value_type d.source_metadata -> ()
+    | _ -> fail d.span "MIDNIGHT-DECLARATION" "Only the empty public map and Bytes<32>/Uint<64> public arguments with compatible source metadata are admitted") c.declarations;
   (* Public arguments are entry scoped. Reusing a source spelling in a second
      entry is safe because lowering gives each declaration an ID-based name. *)
   let declaration_names = List.filter_map (fun (d : declaration) ->
@@ -173,9 +185,11 @@ let provenance (Checked c) =
     "span", span c.span; "map", id c.map;
     "declarations", `List (List.map (fun (d : declaration) -> `Assoc ["id", id d.id;
       "name", `String d.name; "type", typ d.value_type;
-      "sourceMetadata", `Assoc ["groupPath", `List (List.map (fun x -> `String x) d.source_metadata.group_path);
-        "picture", (match d.source_metadata.picture with None -> `Null | Some x -> `String x);
-        "usage", (match d.source_metadata.usage with None -> `Null | Some x -> `String x)];
+      "sourceMetadata", (match d.source_metadata with
+        | None -> `Null
+        | Some metadata -> `Assoc ["groupPath", `List (List.map (fun x -> `String x) metadata.group_path);
+            "picture", (match metadata.picture with None -> `Null | Some x -> `String x);
+            "usage", (match metadata.usage with None -> `Null | Some x -> `String x)]);
       "span", span d.span]) c.declarations);
     "entries", `List (List.map (fun (e : entry) -> `Assoc ["id", id e.id; "name", `String e.name;
       "span", span e.span; "arguments", `List (List.map id e.arguments);

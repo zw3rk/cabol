@@ -46,6 +46,9 @@ let test_authentic_cabol_roundtrip () =
   let expected_exec = Yojson.Safe.from_file "test/golden/midnight/map_read_js/contract.midnight-exec.json.golden" in
   check (exec = expected_exec)
     "typed CABOL route changed the established C1 execution/native shape";
+  let native_of ir = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_minor:0 ir in
+  check (native_of (Cabol_midnight.Product_service.ir prepared) = native_of original_ir)
+    "typed CABOL lowering changed the official native IR candidate";
   let descriptors = member "descriptors" exec |> Option.fold ~none:[] ~some:list in
   let uint64 = List.find (fun d -> member "compactType" d = Some (`String "Uint<64>")) descriptors in
   check (member "max" uint64 = Some (`String "18446744073709551615"))
@@ -138,13 +141,13 @@ let test_entry_scoped_source_names_get_distinct_native_names () =
   let id ordinal = { I.frontend = "test"; ordinal } in
   let map = { I.id = id 0; name = "BALANCES"; value_type = I.Map_bytes32_uint64;
     storage = I.Public_ledger; initial_value = I.Empty_map;
-    source_metadata = { I.group_path = []; picture = None; usage = None }; span = span 1 } in
+    source_metadata = None; span = span 1 } in
   let key1 = { I.id = id 1; name = "KEY"; value_type = I.Bytes32; storage = I.Public_argument;
     initial_value = I.No_initial_value;
-    source_metadata = { I.group_path = []; picture = Some "X(32)"; usage = Some "OCTET-VECTOR" }; span = span 2 } in
+    source_metadata = Some { I.group_path = []; picture = Some "X(32)"; usage = Some "OCTET-VECTOR" }; span = span 2 } in
   let key2 = { I.id = id 2; name = "KEY"; value_type = I.Bytes32; storage = I.Public_argument;
     initial_value = I.No_initial_value;
-    source_metadata = { I.group_path = []; picture = Some "X(32)"; usage = Some "OCTET-VECTOR" }; span = span 3 } in
+    source_metadata = Some { I.group_path = []; picture = Some "X(32)"; usage = Some "OCTET-VECTOR" }; span = span 3 } in
   let entry (key : I.declaration) ordinal line = {
     I.id = id ordinal; name = "READ-" ^ string_of_int ordinal; arguments = [key.I.id];
     effects = [I.Return_uint64 { value = I.Map_read { map = map.I.id;
@@ -165,10 +168,43 @@ let test_entry_scoped_source_names_get_distinct_native_names () =
       check ((List.hd (List.hd lowered.circuits).public_args).source_name = "KEY")
         "original public argument name was not retained"
 
+let test_default_metadata_keeps_full_uint64_native_eligibility () =
+  let module I = Cabol_midnight.Map_input in
+  let span = { I.filename = "default.cabol"; line_start = 1; col_start = 0; line_end = 1; col_end = 24 } in
+  let id ordinal = { I.frontend = "test"; ordinal } in
+  let map = { I.id = id 0; name = "BALANCES"; value_type = I.Map_bytes32_uint64;
+    storage = I.Public_ledger; initial_value = I.Empty_map; source_metadata = None; span } in
+  let key = { I.id = id 1; name = "KEY"; value_type = I.Bytes32;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let amount = { I.id = id 2; name = "AMOUNT"; value_type = I.Uint64;
+    storage = I.Public_argument; initial_value = I.No_initial_value; source_metadata = None; span } in
+  let ref_ (d : I.declaration) = I.Reference (d.I.id, span) in
+  let read = I.Map_read { map = map.I.id; key = ref_ key; span } in
+  let entry = { I.id = id 3; name = "INSERT"; arguments = [key.I.id; amount.I.id];
+    effects = [I.Insert_disclosed { map = map.I.id; key = ref_ key; value = ref_ amount; span };
+      I.Return_uint64 { value = read; span }]; result_type = I.Uint64; span } in
+  let input = { I.frontend = "test"; name = "DEFAULT-METADATA"; target = I.Midnight_zkir_v1;
+    map = map.I.id; declarations = [map; key; amount]; entries = [entry]; span } in
+  match I.check input with
+  | Error diagnostics -> fail ("default metadata was rejected: " ^ String.concat "; " (List.map (fun d -> d.I.code) diagnostics))
+  | Ok checked ->
+      (match Cabol_midnight.Product_service.prepare_map checked with
+       | Error diagnostics -> fail ("default metadata was not native eligible: " ^ String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code) diagnostics))
+       | Ok prepared ->
+           let lowered = Cabol_midnight.Product_service.ir prepared in
+           let amount = List.find (fun (d : Cabol_midnight.Midnight_ir.declaration) -> d.source_name = "AMOUNT") lowered.declarations in
+           check (amount.value_type.picture = None && amount.value_type.usage = None)
+             "generic Uint64 input acquired a narrowing source picture";
+           let exec = Cabol_midnight.Exec_ir_emit.to_yojson lowered in
+           let descriptors = member "descriptors" exec |> Option.fold ~none:[] ~some:list in
+           check (List.exists (fun d -> member "max" d = Some (`String "18446744073709551615")) descriptors)
+             "default metadata narrowed the public Uint64 range")
+
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_authentic_cabol_roundtrip ();
   test_invalid_nested_expression_span_is_reported ();
   test_refuses_discarded_legacy_metadata ();
   test_target_and_return_shape_are_refused ();
-  test_entry_scoped_source_names_get_distinct_native_names ()
+  test_entry_scoped_source_names_get_distinct_native_names ();
+  test_default_metadata_keeps_full_uint64_native_eligibility ()

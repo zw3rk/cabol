@@ -23,12 +23,13 @@ let lower checked =
   let mdecl (d : declaration) = {
     M.source_name = d.name;
     compact_name = native_name d.id;
-    group_path = d.source_metadata.group_path;
+    group_path = (match d.source_metadata with None -> [] | Some metadata -> metadata.group_path);
     storage = (match d.storage with Public_ledger -> M.Ledger | Public_argument -> M.Linkage);
-    value_type = { (native_type d.value_type) with
-      M.picture = d.source_metadata.picture;
-      usage = (match d.source_metadata.usage with
-        | Some "OCTET-VECTOR" -> Some Cabol_common.Ast.OctetVector | None -> None | _ -> None) };
+    value_type = (match d.source_metadata with
+      | None -> native_type d.value_type
+      | Some metadata -> { (native_type d.value_type) with
+          M.picture = metadata.picture;
+          usage = (match metadata.usage with Some "OCTET-VECTOR" -> Some Cabol_common.Ast.OctetVector | _ -> None) });
     map_of = (if d.storage = Public_ledger then
       Some { Cabol_common.Ast.key_type = MapBytestring; value_type = MapInteger } else None);
     occurs = None;

@@ -55,12 +55,12 @@ let of_ir ~target (ir : M.t) =
           when d.value_type.picture = None && d.value_type.usage = None ->
             { id = id_for d; name = d.source_name; value_type = Map_bytes32_uint64;
               storage = Public_ledger; initial_value = Empty_map;
-              source_metadata = { group_path = d.group_path; picture = d.value_type.picture; usage = None };
+              source_metadata = Some { group_path = d.group_path; picture = d.value_type.picture; usage = None };
               span = span d.loc }
         | Some ((Bytes32 | Uint64) as typ), M.Linkage, None, None, None, [] ->
             { id = id_for d; name = d.source_name; value_type = typ;
               storage = Public_argument; initial_value = No_initial_value;
-              source_metadata = { group_path = d.group_path; picture = d.value_type.picture;
+              source_metadata = Some { group_path = d.group_path; picture = d.value_type.picture;
                 usage = (match d.value_type.usage with Some Cabol_common.Ast.OctetVector -> Some "OCTET-VECTOR" | None -> None | _ -> raise Not_found) };
               span = span d.loc }
         | _ -> raise Not_found) ir.declarations in
