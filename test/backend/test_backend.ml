@@ -2293,6 +2293,174 @@ let test_interval_closure_polarity_validate _ =
     ~lo:f ~lo_closed:true ~hi:t ~hi_closed:true ~deadline:(t - 1) ~accepts:true
     "closed upper: end-after accepts deadline = t-1"
 
+module Pluc = Pluc_process
+
+let text_has needle text =
+  let n = String.length needle in
+  let rec loop i =
+    i + n <= String.length text
+    && (String.sub text i n = needle || loop (i + 1))
+  in
+  n = 0 || loop 0
+
+let pluc_run ~label program data =
+  assert_bool (label ^ ": pluc is required")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  match
+    Pluc.with_temp_files ~prefix:"cabol_closure_" (fun input _output ->
+        match Pluc.try_write_text input program with
+        | Error message -> Error message
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--arg"; Pluc.data_constant data; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> Ok result))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok result -> result
+
+let pluc_blob result =
+  Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
+
+let assert_pluc_accept ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected unit accept, output %s" label
+       (String.escaped output))
+    (result.Pluc.status = Pluc.Exited 0 && text_has "(con unit ())" output)
+
+let assert_pluc_check ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected the script error term, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0 && text_has "Encountered error term" output)
+
+let closure_tag n = U.Constr (Z.of_int n, [])
+let closure_fielded n = U.Constr (Z.of_int n, [ U.I (Z.of_int 5) ])
+let closure_int = U.I (Z.of_int 5)
+
+let range_with ~lo ~lo_closure ~hi ~hi_closure =
+  U.Constr
+    ( Z.of_int 0,
+      [
+        U.Constr (Z.of_int 0, [ dfinite lo; lo_closure ]);
+        U.Constr (Z.of_int 0, [ dfinite hi; hi_closure ]);
+      ] )
+
+let test_strict_closure_lookups _ =
+  let from_arts =
+    compile_cabol ~name:"closure-from-bool" (lookup_program "TX-VALID-FROM" 1000)
+  in
+  let to_arts =
+    compile_cabol ~name:"closure-to-bool" (lookup_program "TX-VALID-TO" 2000)
+  in
+  let from_program = from_arts.uplc_text in
+  let to_program = to_arts.uplc_text in
+  let hi_ok = closure_tag 1 in
+  let lo_ok = closure_tag 1 in
+  let from_ctx ~lo closure =
+    sc_with ~deadline:0
+      ~valid_range:(range_with ~lo ~lo_closure:closure ~hi:9000 ~hi_closure:hi_ok)
+  in
+  let to_ctx ~hi closure =
+    sc_with ~deadline:0
+      ~valid_range:(range_with ~lo:0 ~lo_closure:lo_ok ~hi ~hi_closure:closure)
+  in
+  assert_pluc_accept ~label:"from closed 1000" from_program
+    (from_ctx ~lo:1000 (closure_tag 1));
+  assert_pluc_accept ~label:"from open 999" from_program
+    (from_ctx ~lo:999 (closure_tag 0));
+  assert_pluc_check ~label:"from closed 999" from_program
+    (from_ctx ~lo:999 (closure_tag 1));
+  assert_pluc_check ~label:"from tag 3" from_program
+    (from_ctx ~lo:1000 (closure_tag 3));
+  assert_pluc_check ~label:"from tag 127" from_program
+    (from_ctx ~lo:1000 (closure_tag 127));
+  assert_pluc_check ~label:"from constr 0 with a field" from_program
+    (from_ctx ~lo:1000 (closure_fielded 0));
+  assert_pluc_check ~label:"from constr 1 with a field" from_program
+    (from_ctx ~lo:1000 (closure_fielded 1));
+  assert_pluc_check ~label:"from integer closure" from_program
+    (from_ctx ~lo:1000 closure_int);
+  assert_pluc_accept ~label:"to closed 2000" to_program
+    (to_ctx ~hi:2000 (closure_tag 1));
+  assert_pluc_accept ~label:"to open 2001" to_program
+    (to_ctx ~hi:2001 (closure_tag 0));
+  assert_pluc_check ~label:"to closed 2001" to_program
+    (to_ctx ~hi:2001 (closure_tag 1));
+  assert_pluc_check ~label:"to tag 3" to_program (to_ctx ~hi:2000 (closure_tag 3));
+  assert_pluc_check ~label:"to tag 127" to_program
+    (to_ctx ~hi:2000 (closure_tag 127));
+  assert_pluc_check ~label:"to constr 0 with a field" to_program
+    (to_ctx ~hi:2001 (closure_fielded 0));
+  assert_pluc_check ~label:"to constr 1 with a field" to_program
+    (to_ctx ~hi:2000 (closure_fielded 1));
+  assert_pluc_check ~label:"to integer closure" to_program
+    (to_ctx ~hi:2000 closure_int)
+
+let test_strict_closure_validate _ =
+  let after_arts =
+    compile_cabol ~name:"closure-after-bool"
+      (validate_program "TIME-RANGE IS AFTER DEADLINE")
+  in
+  let before_arts =
+    compile_cabol ~name:"closure-before-bool"
+      (validate_program "TIME-RANGE IS BEFORE DEADLINE")
+  in
+  let after_program = after_arts.uplc_text in
+  let before_program = before_arts.uplc_text in
+  let hi_ok = closure_tag 1 in
+  let lo_ok = closure_tag 1 in
+  let after_ctx ~deadline ~lo closure =
+    sc_with ~deadline
+      ~valid_range:(range_with ~lo ~lo_closure:closure ~hi:9000 ~hi_closure:hi_ok)
+  in
+  let before_ctx ~deadline ~hi closure =
+    sc_with ~deadline
+      ~valid_range:(range_with ~lo:0 ~lo_closure:lo_ok ~hi ~hi_closure:closure)
+  in
+  assert_pluc_accept ~label:"after closed 1000 deadline 999" after_program
+    (after_ctx ~deadline:999 ~lo:1000 (closure_tag 1));
+  assert_pluc_accept ~label:"after open 999 deadline 999" after_program
+    (after_ctx ~deadline:999 ~lo:999 (closure_tag 0));
+  assert_pluc_check ~label:"after closed 1000 deadline 1000" after_program
+    (after_ctx ~deadline:1000 ~lo:1000 (closure_tag 1));
+  assert_pluc_check ~label:"after tag 3" after_program
+    (after_ctx ~deadline:999 ~lo:1000 (closure_tag 3));
+  assert_pluc_check ~label:"after tag 127" after_program
+    (after_ctx ~deadline:999 ~lo:1000 (closure_tag 127));
+  assert_pluc_check ~label:"after constr 0 with a field" after_program
+    (after_ctx ~deadline:999 ~lo:999 (closure_fielded 0));
+  assert_pluc_check ~label:"after constr 1 with a field" after_program
+    (after_ctx ~deadline:999 ~lo:1000 (closure_fielded 1));
+  assert_pluc_check ~label:"after integer closure" after_program
+    (after_ctx ~deadline:999 ~lo:1000 closure_int);
+  assert_pluc_accept ~label:"before closed 2000 deadline 2001" before_program
+    (before_ctx ~deadline:2001 ~hi:2000 (closure_tag 1));
+  assert_pluc_accept ~label:"before open 2001 deadline 2001" before_program
+    (before_ctx ~deadline:2001 ~hi:2001 (closure_tag 0));
+  assert_pluc_check ~label:"before closed 2000 deadline 2000" before_program
+    (before_ctx ~deadline:2000 ~hi:2000 (closure_tag 1));
+  assert_pluc_check ~label:"before tag 3" before_program
+    (before_ctx ~deadline:2001 ~hi:2000 (closure_tag 3));
+  assert_pluc_check ~label:"before tag 127" before_program
+    (before_ctx ~deadline:2001 ~hi:2000 (closure_tag 127));
+  assert_pluc_check ~label:"before constr 0 with a field" before_program
+    (before_ctx ~deadline:2000 ~hi:2001 (closure_fielded 0));
+  assert_pluc_check ~label:"before constr 1 with a field" before_program
+    (before_ctx ~deadline:2001 ~hi:2000 (closure_fielded 1));
+  assert_pluc_check ~label:"before integer closure" before_program
+    (before_ctx ~deadline:2001 ~hi:2000 closure_int)
+
 let suite =
   "backend"
   >::: [
@@ -2406,6 +2574,10 @@ let suite =
          >:: test_interval_closure_polarity_lookups;
          "interval closure polarity: VALIDATE TIME-RANGE endpoints"
          >:: test_interval_closure_polarity_validate;
+         "strict closure bool: TX-VALID-FROM/TO"
+         >:: test_strict_closure_lookups;
+         "strict closure bool: VALIDATE TIME-RANGE"
+         >:: test_strict_closure_validate;
          "DEF-027: chooseList empty/non-empty deterministic"
          >:: test_def027_choose_list;
          "DEF-012: Residual_c01 no empty source map"

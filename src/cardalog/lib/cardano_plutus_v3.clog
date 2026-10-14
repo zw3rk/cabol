@@ -269,7 +269,10 @@ own_tx_info(Tx) :-
 % True/closed (1). An open finite bound excludes its instant, so the
 % effective lower endpoint is one millisecond after it and the
 % effective upper endpoint one millisecond before it. Infinite bounds
-% have no endpoint row: the read fails closed.
+% have no endpoint row: the read fails closed. A finite closure that
+% is not a 0-arity Bool (tag 0 or 1, no fields) is the script error.
+% A well-formed closure whose endpoint misses the comparison is only
+% a failed read.
 :- constructor(validity_range, 0, interval(interval_bound, interval_bound)).
 :- constructor(interval_bound, 0, bound(extended, closure)).
 :- constructor(extended, 0, neg_inf).

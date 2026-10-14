@@ -671,6 +671,82 @@ let test_lowering_refusal_located _ =
     (source [ "Ctx.ValidityEnd <= Ctx.ValidityEnd" ])
 
 (* ------------------------------------------------------------------ *)
+(* Strict Bool closure, through the compiler and pluc.               *)
+
+module Pluc = Cabol_backend.Pluc_process
+
+let pluc_run ~label program data =
+  assert_bool (label ^ ": pluc is required")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  match
+    Pluc.with_temp_files ~prefix:"abas_closure_" (fun input _output ->
+        match Pluc.try_write_text input program with
+        | Error message -> Error message
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--arg"; Pluc.data_constant data; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> Ok result))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok result -> result
+
+let pluc_blob result =
+  Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
+
+let assert_pluc_accept ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected unit accept, output %s" label
+       (String.escaped output))
+    (result.Pluc.status = Pluc.Exited 0
+    && contains ~needle:"(con unit ())" output)
+
+let assert_pluc_check ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected the script error term, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0
+    && contains ~needle:"Encountered error term" output)
+
+(* Datum Close is 4999. The upper closure is supplied by the caller.
+   Tags here are 0, 1, 3 and 127. *)
+let upper_with_closure ~time closure =
+  ctx_with_validity ~signatories:[]
+    ~datum:(datum ~owner ~close:4999)
+    (interval ~lower:0 ~lower_closed:true
+       (d_constr P.Interval.Bound.constr_tag [ ext_finite time; closure ]))
+
+let test_strict_closure_bool _ =
+  let arts =
+    compile_artifacts ~label:"ve-closure-bool" (source [ fence_line "<=" ])
+  in
+  let program = arts.Arts.uplc_text in
+  let accept label time closure =
+    assert_pluc_accept ~label program (upper_with_closure ~time closure)
+  in
+  let check label time closure =
+    assert_pluc_check ~label program (upper_with_closure ~time closure)
+  in
+  accept "closed at 4999" 4999 (d_constr 1 []);
+  accept "open at 5000" 5000 (d_constr 0 []);
+  check "closed past 5000" 5000 (d_constr 1 []);
+  check "tag 3" 5000 (d_constr 3 []);
+  check "tag 127" 5000 (d_constr 127 []);
+  check "constr 0 with a field" 5000 (d_constr 0 [ d_i 5 ]);
+  check "constr 1 with a field" 4999 (d_constr 1 [ d_i 5 ]);
+  check "integer closure" 4999 (d_i 5)
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "ta_validity_end"
@@ -703,6 +779,7 @@ let suite =
          "bare_projection_condition_located"
          >:: test_bare_projection_condition_located;
          "unknown_context_field_located" >:: test_unknown_context_field_located;
-         "lowering_refusal_located" >:: test_lowering_refusal_located ]
+         "lowering_refusal_located" >:: test_lowering_refusal_located;
+         "strict closure bool" >:: test_strict_closure_bool ]
 
 let () = run_test_tt_main suite
