@@ -493,6 +493,58 @@ let test_tag_read_semantics _ =
   reject artifact "tag beyond validity"
     (tag_ctx ~validity_lower:3 (Inline (U.Constr (Z.of_int 4, []))))
 
+(* The Tag gate's deadline is the datum tag. At lower 1000 a deadline of
+   1000 accepts both a closed closure (eff 1000) and an open one (eff
+   1001). A fielded constructor or an integer in that position is the
+   error term. *)
+let test_output_datum_closure_shape _ =
+  let artifact = compile_ok "tag shell" tag_source in
+  let idx = Cabol_common.Plutus_v3.TxInfo.valid_range in
+  let base =
+    tag_ctx ~validity_lower:1000 (Inline (U.Constr (Z.of_int 1000, [])))
+  in
+  let with_closure closure =
+    match base with
+    | U.Constr (sc_tag, txinfo :: rest) -> (
+        match txinfo with
+        | U.Constr (ti_tag, fields) ->
+            let fields =
+              List.mapi
+                (fun i field ->
+                  if i <> idx then field
+                  else
+                    match field with
+                    | U.Constr (iv_tag, [ lower; upper ]) -> (
+                        match lower with
+                        | U.Constr (b_tag, ext :: _) ->
+                            U.Constr
+                              ( iv_tag,
+                                [ U.Constr (b_tag, [ ext; closure ]); upper ]
+                              )
+                        | _ -> assert_failure "lower bound shape")
+                    | _ -> assert_failure "interval shape")
+                fields
+            in
+            U.Constr (sc_tag, U.Constr (ti_tag, fields) :: rest)
+        | _ -> assert_failure "txinfo shape")
+    | _ -> assert_failure "context shape"
+  in
+  let error_term label data =
+    match Eval.evaluate_validator_with_data artifact data with
+    | Eval.Failure "error term" -> ()
+    | other ->
+        assert_failure
+          (label ^ ": expected the error term; got "
+          ^ Eval.string_of_outcome other)
+  in
+  accept artifact "open Bool" (with_closure (U.Constr (Z.zero, [])));
+  accept artifact "closed Bool" (with_closure (U.Constr (Z.one, [])));
+  error_term "open Constr 0 [I 5]"
+    (with_closure (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
+  error_term "closed Constr 1 [I 5]"
+    (with_closure (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
+  error_term "integer closure" (with_closure (U.I (Z.of_int 0)))
+
 let test_tag_only_read_pins_arity_zero _ =
   let artifact = compile_ok "tag shell" tag_source in
   (* A fielded datum against a Tag-only read: the arity-0 gate rejects. *)
@@ -641,6 +693,8 @@ let () =
           "strict StartsAfter accept/reject boundary"
           >:: test_strict_accepts_and_rejects_boundary;
           "Tag read semantics" >:: test_tag_read_semantics;
+          "output datum closure is a bool"
+          >:: test_output_datum_closure_shape;
           "Tag-only read pins arity zero"
           >:: test_tag_only_read_pins_arity_zero;
           "mix: spending datum + output read accept/reject"

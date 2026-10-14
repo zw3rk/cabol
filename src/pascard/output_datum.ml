@@ -18,8 +18,10 @@
      [B hash]) | OutputDatum (Constr 2 [Data]);
    - Interval = Constr 0 [LowerBound, UpperBound]; Bound = Constr 0
      [Extended, Closure]; Extended = Finite (Constr 1 [I t]); Closure =
-     False (Constr 0 []) | True (Constr 1 []) — the kernel's
-     effective-endpoint semantics: an open lower bound reads t+1.
+     False (Constr 0 []) | True (Constr 1 []). The walk checks constructor
+     kind, then zero fields, then the tag. A malformed kind, a non-empty
+     field list, or any other tag is the explicit reject. An open lower
+     bound reads t+1.
 
    Fail-closed laws:
 
@@ -487,8 +489,9 @@ let validity_starts b ~context_var ~strict ~deadline_term ~reject ~success :
           [ deadline_term; eff ],
           cmp_k ))
   in
-  (* closure boolean (True = Constr 1, False = Constr 0, others reject)
-     joined into eff: closed → t, open → t + 1 *)
+  (* Closure is a Bool: constructor kind, zero fields, then tag 1
+     (closed, eff = t) or tag 0 (open, eff = t + 1). Anything else is
+     the explicit reject. The tag equalities below are unchanged. *)
   let closure_join cl_d t =
     let eff_k = VP.fresh b "od_val_effk" in
     let eff = VP.fresh b "od_val_eff" in
@@ -500,7 +503,9 @@ let validity_starts b ~context_var ~strict ~deadline_term ~reject ~success :
     let open_k = VP.fresh b "od_val_openk" in
     let is_open = VP.fresh b "od_val_open" in
     let eff_producer =
-      VP.un_constr b ~scrut:cl_d (fun cl_tag _cl_fields ->
+      Ep_decode.expect_data_tag b ~d:cl_d ~want:0 ~reject (fun () ->
+        VP.un_constr b ~scrut:cl_d (fun cl_tag cl_fields ->
+          Ep_decode.check_list_len b ~xs:cl_fields ~n:0 ~reject (fun () ->
         C.TLetCont (clo_k, [ is_closed ],
           C.TIf (VP.v b is_closed,
             (* closed lower bound: effective endpoint is t *)
@@ -513,7 +518,7 @@ let validity_starts b ~context_var ~strict ~deadline_term ~reject ~success :
                   C.TPrimApp (C.PAdd, [ VP.v b t; VP.i b 1 ], add_k)),
                 reject),
               C.TPrimApp (C.PEq, [ VP.v b cl_tag; VP.i b 0 ], open_k))),
-          C.TPrimApp (C.PEq, [ VP.v b cl_tag; VP.i b 1 ], clo_k)))
+          C.TPrimApp (C.PEq, [ VP.v b cl_tag; VP.i b 1 ], clo_k)))))
     in
     C.TLetCont (eff_k, [ eff ], compare, eff_producer)
   in

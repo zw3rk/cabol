@@ -15,8 +15,11 @@
    - Bound     = Constr 0 [Extended, Closure];
    - Extended  = NegInf (Constr 0 []) | Finite (Constr 1 [POSIXTime])
                | PosInf (Constr 2 []);
-   - Closure   = False (Constr 0 []) | True (Constr 1 []). Tag 0 is open
-                 and tag 1 is closed; any other tag is the explicit reject.
+   - Closure   = False (Constr 0 []) | True (Constr 1 []). The walk
+                 checks constructor kind, then zero fields, then the tag.
+                 Tag 0 is open and tag 1 is closed. A malformed kind, a
+                 non-empty field list, or any other tag is the explicit
+                 reject.
 
    Only a FINITE upper bound is decodable. The infinite-upper-bound corner
    is fail-closed BY THE FENCE: a PosInf upper bound (the default open-ended
@@ -28,9 +31,9 @@
    bound [t] means "valid through t" (effective upper endpoint [t]); a
    strict (open) bound means the interval really ends at [t-1]. So
    [EndsAtOrBefore(b)] accepts iff [eff <= b] and [EndsBefore(b)] accepts
-   iff [eff < b]. A malformed shape (wrong tags, wrong arities, non-integer
-   POSIXTime) fails closed: wrong tags reject the leg, undecodable payloads
-   error the UPLC builtin.
+   iff [eff < b]. A malformed closure (wrong kind, a field, or a tag
+   other than 0 or 1) is the explicit reject. A wrong bound or extended
+   tag rejects the leg. An undecodable POSIXTime errors the UPLC builtin.
 
    Both fences lower as ONE pascard-side residual for the whole program, so
    — exactly like the V-P value predicates — a program carries fences only:
@@ -295,7 +298,13 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
     Vp.proj_field b ~fields:ext_fields
       ~index:P3.Interval.Extended.finite_value_idx (fun posix_d ->
         Vp.un_int b ~d:posix_d (fun upper_val ->
-               Vp.un_constr b ~scrut:closure_data (fun closure_tag _cfields ->
+          (* Kind, then the one unConstrData pair, then zero fields, then
+             the tag. The tag comparison below is unchanged. *)
+          Ep_decode.expect_data_tag b ~d:closure_data ~want:0 ~reject
+            (fun () ->
+              Vp.un_constr b ~scrut:closure_data (fun closure_tag cfields ->
+                Ep_decode.check_list_len b ~xs:cfields ~n:0 ~reject
+                  (fun () ->
                    (* Closure is Constr 0 [] (open: effective [t - 1]) or
                       Constr 1 [] (closed: effective [t]). Any other tag
                       is the explicit reject. A negative constructor tag
@@ -323,7 +332,7 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
                    Vp.lc b rng_k [ in_range ]
                      (C.TIf (Vp.v b in_range, closed_or_open, reject))
                      (C.TPrimApp
-                        ( C.PLt, [ Vp.v b closure_tag; Vp.i b 2 ], rng_k )))))
+                        ( C.PLt, [ Vp.v b closure_tag; Vp.i b 2 ], rng_k )))))))
   in
   (* UpperBound = Constr 0 [Extended, Closure]: decode both sides and
      demand the Extended side be FINITE (tag 1). PosInf (2) — the infinite

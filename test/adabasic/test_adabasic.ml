@@ -6055,7 +6055,19 @@ let test_tx_lower_bound_closure_tag _ =
   accept ~msg:"closed 1000" (ctx ~time:1000 ~tag:1);
   accept ~msg:"open 999" (ctx ~time:999 ~tag:0);
   error_term ~msg:"closed 999" (ctx ~time:999 ~tag:1);
-  error_term ~msg:"tag 3" (ctx ~time:1000 ~tag:3)
+  error_term ~msg:"tag 3" (ctx ~time:1000 ~tag:3);
+  let shaped ~time closure =
+    let base =
+      Cabol_kernel.Sc_fixture.to_script_context_data ~validity_lower:time
+        (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+    in
+    set_closure closure base
+  in
+  error_term ~msg:"open Constr 0 [I 5]"
+    (shaped ~time:999 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"closed Constr 1 [I 5]"
+    (shaped ~time:1000 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"integer closure" (shaped ~time:1000 (U.I (Z.of_int 0)))
 
 (** W8-001 residual SC wrappers (−/+ BE-009 via FE Residual_sc). *)
 let test_w8_001_residual_sc_wrappers _ =

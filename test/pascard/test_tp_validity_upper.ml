@@ -597,7 +597,21 @@ let test_closure_tag_is_bool _ =
     (ctx ~time:5001 ~tag:0);
   (* These two were read as open before the check, so the fence accepted. *)
   error_term ~msg:"tag 3 is not a Bool" (ctx ~time:5000 ~tag:3);
-  error_term ~msg:"tag 200 is not a Bool" (ctx ~time:5000 ~tag:200)
+  error_term ~msg:"tag 200 is not a Bool" (ctx ~time:5000 ~tag:200);
+  (* A field or a non-constructor, at an endpoint a real Bool would accept. *)
+  let shaped ~time closure =
+    let finite_ext t = U.Constr (Z.one, [ U.I (Z.of_int t) ]) in
+    let bound ext cl = U.Constr (Z.zero, [ ext; cl ]) in
+    let lower = bound (finite_ext 0) (U.Constr (Z.one, [])) in
+    let upper_data = bound (finite_ext time) closure in
+    set_valid_range (U.Constr (Z.zero, [ lower; upper_data ])) (base_ctx ())
+  in
+  error_term ~msg:"open Constr 0 [I 5] is not a Bool"
+    (shaped ~time:5000 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"closed Constr 1 [I 5] is not a Bool"
+    (shaped ~time:4999 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"an integer closure is not a Bool"
+    (shaped ~time:5000 (U.I (Z.of_int 0)))
 
 (* ------------------------------------------------------------------ *)
 (* 13. Public canonical lower bound. This is the StartsAtOrAfter       *)
@@ -633,7 +647,20 @@ let test_canonical_lower_closure_tag _ =
   error_term ~msg:"closed 999 (eff 999) misses StartsAtOrAfter(1000)"
     (ctx ~time:999 ~tag:1);
   error_term ~msg:"tag 3 is not a Bool" (ctx ~time:1000 ~tag:3);
-  error_term ~msg:"tag 200 is not a Bool" (ctx ~time:1000 ~tag:200)
+  error_term ~msg:"tag 200 is not a Bool" (ctx ~time:1000 ~tag:200);
+  (* A field or a non-constructor, at an endpoint a real Bool would accept. *)
+  let shaped ~time closure =
+    let base =
+      Fix.to_script_context_data ~validity_lower:time (Fix.c01_accept_fixture ())
+    in
+    set_lower_closure closure base
+  in
+  error_term ~msg:"open Constr 0 [I 5] is not a Bool"
+    (shaped ~time:999 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"closed Constr 1 [I 5] is not a Bool"
+    (shaped ~time:1000 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
+  error_term ~msg:"an integer closure is not a Bool"
+    (shaped ~time:1000 (U.I (Z.of_int 0)))
 
 (* ------------------------------------------------------------------ *)
 (* Suites                                                              *)
