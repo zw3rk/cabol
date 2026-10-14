@@ -1,5 +1,5 @@
 (tests
- (names test_binding test_builder_controls)
+ (names test_binding test_builder_controls test_replay_metadata)
  (libraries cabol.parser cabol.common cabol.midnight ounit2 yojson zarith str unix)
  (deps
   ../golden/midnight/map_read_js/map_read_js.cabol

@@ -208,7 +208,7 @@ let test_strict_cell _ =
         (Cabol_midnight.Input_adapter.normalized_name name);
       assert_equal [ "ledger"; "ledger"; "ledger" ] [ storage_a; storage_b; storage_c ];
       assert_equal ~msg:"map boundary kind" "map" kind;
-      assert_bool ~msg:"map compact type"
+      assert_bool "map compact type"
         (String.starts_with ~prefix:"Map<" compact)
   | _ -> assert_failure "two-map layout shape");
   let explicit =
