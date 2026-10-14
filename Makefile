@@ -1447,3 +1447,27 @@ test-cost-fixture-matrix: ## Compare the five locked vesting fixtures to PasCard
 		--case locked-fc01-karda \
 		--case locked-fc01-cardalog \
 		--reference locked-fc01-pascard
+
+.PHONY: test-cost-rewarding-accept
+# Ruling 13 (2026-10-14): one REWARDING accept per language, checked
+# against the declared verdict of each context. Not a dependency of
+# `make test`. The EXIT trap deletes the temporary directory on success
+# and on failure, then exits with the status of the failing command.
+test-cost-rewarding-accept: ## Check one REWARDING accept and its controls per language. Not part of make test.
+	work=$$(mktemp -d) && \
+	trap 'status=$$?; rm -rf "$$work"; exit $$status' EXIT && \
+	python3 scripts/cost/guard.py matrix \
+		--bindir _build/install/default/bin \
+		--out "$$work/matrix.json" \
+		--work "$$work/build" \
+		--case rewarding-cabol \
+		--case rewarding-pascard \
+		--case rewarding-adabasic \
+		--case rewarding-karda \
+		--case rewarding-cardalog && \
+	python3 scripts/cost/guard.py expect "$$work/matrix.json" \
+		--case rewarding-cabol \
+		--case rewarding-pascard \
+		--case rewarding-adabasic \
+		--case rewarding-karda \
+		--case rewarding-cardalog

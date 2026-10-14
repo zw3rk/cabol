@@ -924,6 +924,73 @@ def _bytes_redeemer(signer: bytes, preimage: bytes) -> Constr:
     return spending_context(signatories=(signer,), redeemer=b(preimage))
 
 
+def with_script_info(ctx: Constr, script_info: Data) -> Constr:
+    """Same TxInfo and redeemer, different ScriptInfo."""
+    info, redeemer, _script = ctx.fields
+    return script_context(info, redeemer, script_info)
+
+
+def rewarding_context(
+    *,
+    pkh: bytes = PURPOSE_REWARD_HASH,
+    signatories: Sequence[bytes] = (),
+    redeemer: Optional[Data] = None,
+) -> Constr:
+    """Rewarding script context. The credential is PubKeyCredential of ``pkh``."""
+    if redeemer is None:
+        redeemer = i(0)
+    return script_context(
+        tx_info(signatories=signatories, tx_id=PURPOSE_TX_ID),
+        redeemer,
+        rewarding_script_info(pkh),
+    )
+
+
+def _reward_cabol() -> Constr:
+    """Redeemer Constr 0 [raw stake-key hash] matches the pubkey credential."""
+    return rewarding_context(
+        signatories=(PURPOSE_REWARD_HASH,),
+        redeemer=Constr(0, (b(PURPOSE_REWARD_HASH),)),
+    )
+
+
+def _reward_cabol_other() -> Constr:
+    """Same redeemer and signers; the stake credential is a different key."""
+    return rewarding_context(
+        pkh=VESTING_OTHER,
+        signatories=(PURPOSE_REWARD_HASH,),
+        redeemer=Constr(0, (b(PURPOSE_REWARD_HASH),)),
+    )
+
+
+def _reward_adabasic() -> Constr:
+    """Payload Constr 0 [PubKeyCredential]. The script pays that key."""
+    credential = pubkey_credential(PURPOSE_REWARD_HASH)
+    return rewarding_context(
+        signatories=(PURPOSE_REWARD_HASH,),
+        redeemer=Constr(0, (credential,)),
+    )
+
+
+def _reward_adabasic_other() -> Constr:
+    """Same payload; the rewarding credential is a different key."""
+    credential = pubkey_credential(PURPOSE_REWARD_HASH)
+    return rewarding_context(
+        pkh=VESTING_OTHER,
+        signatories=(PURPOSE_REWARD_HASH,),
+        redeemer=Constr(0, (credential,)),
+    )
+
+
+def _reward_signed() -> Constr:
+    """The reward key is a signatory. Redeemer is unused."""
+    return rewarding_context(signatories=(PURPOSE_REWARD_HASH,))
+
+
+def _reward_spending(accepting: Constr) -> Constr:
+    return with_script_info(accepting, spending_script_info(PURPOSE_TX_ID, 0))
+
+
 # CABOL FC06 redeemer is Constr 0 [action bytes, preimage bytes]. The
 # action is the unpadded word CLAIM or REFUND. Seller and buyer are
 # 28-byte payment key hashes; the hashlock is sha256 of the preimage.
@@ -1076,4 +1143,17 @@ NAMED_CONTEXTS = {
         lower=999,
         datum=Constr(0, (b(b"seller"), i(1000))),
     ),
+    # REWARDING accept checks. The hash is PURPOSE_REWARD_HASH (28 bytes of 'r').
+    "reward_cabol": _reward_cabol,
+    "reward_cabol_other": _reward_cabol_other,
+    "reward_cabol_spending": lambda: _reward_spending(_reward_cabol()),
+    "reward_pascard": lambda: rewarding_context(),
+    "reward_pascard_other": lambda: rewarding_context(pkh=VESTING_OTHER),
+    "reward_pascard_spending": lambda: _reward_spending(rewarding_context()),
+    "reward_adabasic": _reward_adabasic,
+    "reward_adabasic_other": _reward_adabasic_other,
+    "reward_adabasic_spending": lambda: _reward_spending(_reward_adabasic()),
+    "reward_signed": _reward_signed,
+    "reward_unsigned": lambda: rewarding_context(),
+    "reward_signed_spending": lambda: _reward_spending(_reward_signed()),
 }

@@ -19,6 +19,12 @@ exits 1 when a verdict or a kind differs, and 2 when the row sets differ,
 a named case is missing or failed, a cell is not a valid accept or reject
 outcome, or the matrix cannot be read. Different sources are allowed:
 that refusal stays in ``compare``.
+
+``expect`` checks the declared contexts of the named cases. Each
+``accept.<name>`` row must accept and each ``reject.<name>`` row must
+reject. Purpose rows and mutations have no declared verdict. It exits 1
+when a declared verdict differs, and 2 when a case or a declared row is
+missing, a case failed or is excluded, or a cell is not a valid outcome.
 """
 
 from __future__ import annotations
@@ -625,24 +631,28 @@ def _verdict_cell(verdict: object, kind: object) -> str:
     return f"{verdict}/{shown}"
 
 
-def _index_matrix_cases(document: object, wanted: list[str]) -> dict[str, dict] | str:
+def _index_matrix_cases(
+    document: object,
+    wanted: list[str],
+    label: str = "equal",
+) -> dict[str, dict] | str:
     """Named cases, or a diagnostic when the document cannot be used."""
     cases = document.get("cases") if isinstance(document, dict) else None
     if not isinstance(cases, list):
-        return "equal: not a matrix document"
+        return f"{label}: not a matrix document"
     indexed: dict[str, dict] = {}
     occurrences: dict[str, int] = {}
     for case in cases:
         if not isinstance(case, dict):
-            return "equal: a case is not an object"
+            return f"{label}: a case is not an object"
         case_id = case.get("case_id")
         if not isinstance(case_id, str) or not case_id:
-            return "equal: missing case id"
+            return f"{label}: missing case id"
         occurrences[case_id] = occurrences.get(case_id, 0) + 1
         indexed[case_id] = case
     duplicated = [case_id for case_id in wanted if occurrences.get(case_id, 0) > 1]
     if duplicated:
-        return "equal: duplicate case id " + ", ".join(duplicated)
+        return f"{label}: duplicate case id " + ", ".join(duplicated)
     return indexed
 
 
@@ -812,6 +822,101 @@ def equal_cases(
     return (1 if differing_cases else 0), "\n".join(lines) + "\n", payload
 
 
+def _declared_rows(case_id: str, manifest: Case) -> list[tuple[str, str]] | str:
+    """Manifest accept/reject names for one case, as matrix row names."""
+    if not manifest.accepting:
+        return f"expect: {case_id}: no accepting context"
+    declared = [(f"accept.{name}", "accept") for name in manifest.accepting]
+    declared += [(f"reject.{name}", "reject") for name in manifest.rejecting]
+    return declared
+
+
+def expect_cases(document: object, case_ids: list[str]) -> tuple[int, str]:
+    """Check declared accept and reject rows. Returns (status, text).
+
+    Status 0: every declared row has its verdict. Status 1: a declared
+    verdict differs. Status 2: the document, a case, or a declared row
+    cannot be checked. An unknown case id is refused before the document
+    is read for verdicts.
+    """
+    ordered: list[str] = []
+    for case_id in case_ids:
+        if case_id not in ordered:
+            ordered.append(case_id)
+    manifests = {case.id: case for case in select_cases(ordered)}
+    indexed = _index_matrix_cases(document, ordered, "expect")
+    if isinstance(indexed, str):
+        return 2, indexed + "\n"
+    problems: list[str] = []
+    mismatches: list[str] = []
+    held: list[str] = []
+    for case_id in ordered:
+        case = indexed.get(case_id)
+        if case is None:
+            problems.append(f"expect: missing case {case_id}")
+            continue
+        failure = _experiment_failure(case)
+        if failure is not None:
+            problems.append(f"expect: {case_id}: {failure}")
+            continue
+        rows = _index_rows(case_id, case["rows"])
+        if isinstance(rows, str):
+            problems.append(rows.replace("equal:", "expect:", 1))
+            continue
+        declared = _declared_rows(case_id, manifests[case_id])
+        if isinstance(declared, str):
+            problems.append(declared)
+            continue
+        case_bad = False
+        for name, wanted in declared:
+            row = rows.get(name)
+            if row is None:
+                problems.append(f"expect: {case_id}: missing row {name}")
+                case_bad = True
+                continue
+            cell = _verdict_kind_error("expect", case_id, name, row)
+            if cell is not None:
+                problems.append(cell)
+                case_bad = True
+                continue
+            if row["verdict"] != wanted:
+                mismatches.append(
+                    f"{case_id} {name} expected {wanted}, "
+                    f"got {_verdict_cell(row['verdict'], row.get('reject_kind'))}"
+                )
+                case_bad = True
+        if not case_bad:
+            held.append(f"{case_id}: declared verdicts hold")
+    if problems:
+        return 2, "\n".join(problems) + "\n"
+    if mismatches:
+        count = len(mismatches)
+        noun = "verdict differs" if count == 1 else "verdicts differ"
+        lines = held + mismatches + [f"{count} declared {noun}"]
+        return 1, "\n".join(lines) + "\n"
+    if len(held) == 1:
+        tail = "1 case matches declared verdicts"
+    else:
+        tail = f"{len(held)} cases match declared verdicts"
+    return 0, "\n".join(held + [tail]) + "\n"
+
+
+def cmd_expect(args: argparse.Namespace) -> int:
+    try:
+        document = load_document(args.matrix)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        detail = " ".join(str(exc).split())
+        print(f"expect: cannot read {args.matrix}: {detail}", file=sys.stderr)
+        return 2
+    status, text = expect_cases(document, list(args.case or []))
+    if status == 2:
+        if text:
+            print(text, end="" if text.endswith("\n") else "\n", file=sys.stderr)
+        return 2
+    sys.stdout.write(text)
+    return status
+
+
 def cmd_equal(args: argparse.Namespace) -> int:
     case_ids = list(args.case or [])
     reference = case_ids[0] if args.reference is None else args.reference
@@ -887,6 +992,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="Write the per-case differences as JSON.",
     )
     equal.set_defaults(func=cmd_equal)
+
+    expect = sub.add_parser(
+        "expect",
+        help="Fail unless each declared accept and reject context has its verdict.",
+    )
+    expect.add_argument("matrix", type=Path)
+    expect.add_argument("--case", action="append", required=True, dest="case")
+    expect.set_defaults(func=cmd_expect)
     return parser.parse_args(argv)
 
 

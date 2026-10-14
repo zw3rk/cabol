@@ -158,5 +158,85 @@ class PlutusV3ShapeTest(unittest.TestCase):
         self.assertEqual(len(by_name["datum_missing_field"].fields[2].fields[1].fields[0].fields), 1)
 
 
+class RewardingAcceptContextTest(unittest.TestCase):
+    """The five REWARDING checks share one transaction with their spending control."""
+
+    def _script(self, name: str) -> contexts.Constr:
+        ctx = contexts.named_context(name)
+        script = ctx.fields[2]
+        self.assertIsInstance(script, contexts.Constr)
+        return script
+
+    def _same_transaction(self, left: str, right: str) -> None:
+        a = contexts.named_context(left)
+        b = contexts.named_context(right)
+        self.assertEqual(a.fields[0], b.fields[0])
+        self.assertEqual(a.fields[1], b.fields[1])
+
+    def test_accepting_contexts_are_rewarding_pubkey(self) -> None:
+        key = contexts.b(contexts.PURPOSE_REWARD_HASH)
+        for name in (
+            "reward_cabol",
+            "reward_pascard",
+            "reward_adabasic",
+            "reward_signed",
+        ):
+            script = self._script(name)
+            self.assertEqual(script.tag, contexts.REWARDING_TAG, name)
+            self.assertEqual(script.fields, (contexts.pubkey_credential(contexts.PURPOSE_REWARD_HASH),))
+            self.assertEqual(script.fields[0].fields[0], key, name)
+        self.assertEqual(
+            contexts.named_context("reward_pascard"),
+            contexts.purpose_context("rewarding"),
+        )
+        cabol = contexts.named_context("reward_cabol")
+        self.assertEqual(cabol.fields[1], contexts.Constr(0, (key,)))
+        adabasic = contexts.named_context("reward_adabasic")
+        self.assertEqual(
+            adabasic.fields[1],
+            contexts.Constr(0, (contexts.pubkey_credential(contexts.PURPOSE_REWARD_HASH),)),
+        )
+        signed = contexts.named_context("reward_signed")
+        self.assertEqual(signed.fields[0].fields[8].items, (key,))
+
+    def test_spending_control_keeps_the_transaction(self) -> None:
+        pairs = (
+            ("reward_cabol", "reward_cabol_spending"),
+            ("reward_pascard", "reward_pascard_spending"),
+            ("reward_adabasic", "reward_adabasic_spending"),
+            ("reward_signed", "reward_signed_spending"),
+        )
+        for accept, spending in pairs:
+            self._same_transaction(accept, spending)
+            script = self._script(spending)
+            self.assertEqual(script.tag, contexts.SPENDING_TAG, spending)
+            self.assertEqual(script.fields[0].fields[0].value, contexts.PURPOSE_TX_ID)
+
+    def test_broken_condition_is_local(self) -> None:
+        self._same_transaction("reward_cabol", "reward_cabol_other")
+        other = self._script("reward_cabol_other")
+        self.assertEqual(other.tag, contexts.REWARDING_TAG)
+        self.assertEqual(other.fields[0].fields[0].value, contexts.VESTING_OTHER)
+        self._same_transaction("reward_pascard", "reward_pascard_other")
+        self.assertEqual(
+            self._script("reward_pascard_other").fields[0].fields[0].value,
+            contexts.VESTING_OTHER,
+        )
+        self._same_transaction("reward_adabasic", "reward_adabasic_other")
+        self.assertEqual(
+            self._script("reward_adabasic_other").fields[0].fields[0].value,
+            contexts.VESTING_OTHER,
+        )
+        self.assertEqual(
+            contexts.named_context("reward_adabasic").fields[1],
+            contexts.named_context("reward_adabasic_other").fields[1],
+        )
+        signed = contexts.named_context("reward_signed")
+        unsigned = contexts.named_context("reward_unsigned")
+        self.assertEqual(signed.fields[1], unsigned.fields[1])
+        self.assertEqual(signed.fields[2], unsigned.fields[2])
+        self.assertEqual(unsigned.fields[0].fields[8].items, ())
+
+
 if __name__ == "__main__":
     unittest.main()
