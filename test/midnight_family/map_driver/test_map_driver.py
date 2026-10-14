@@ -13,6 +13,9 @@ refusal), proof-service validator identity (endpoint-probe 8.0.3 matched,
 8.1.0 mismatch, caller-asserted never qualified), clean-env discipline,
 local-endpoint gating, invoked-tool identity (fresh SHA pins, tamper and
 rebuild discrimination, symlink underlying path, Nix-store flag),
+production runtime-root identity (resolved root path, Nix-store flag, flat
+production *.mjs module digests with tamper/missing discrimination; the
+harness script hash never stands in for production modules),
 terminate_group leader-exits/grandchild-ignores-TERM regression plus the
 run_command timeout lifecycle, and --validate-only through the real driver
 entry.
@@ -392,6 +395,78 @@ def main() -> int:
           driver.is_nix_store_path(Path("/nix/store/abc123def-foo-1.0/bin/tool")) is True)
     check("tool-identity-nix-relative-false",
           driver.is_nix_store_path(Path("_build/default/src/cabol.exe")) is False)
+
+    # Production runtime-root identity: resolved root path plus flat
+    # production *.mjs module digests. A temp runtime with the required
+    # harness-imported modules inventories exactly; tampering one module
+    # changes only its pin; a root missing a required module refuses; the
+    # harness script hash never equals production identity.
+    with tempfile.TemporaryDirectory(prefix="map-family-runtime-") as raw_runtime:
+        runtime_root = Path(raw_runtime)
+        contents = {
+            "loader.mjs": b"export const load = 1;\n",
+            "config.mjs": b"export const config = 2;\n",
+            "call.mjs": b"export const call = 3;\n",
+            "witnesses.mjs": b"export const wit = 4;\n",
+            "wallet.mjs": b"export const wallet = 5;\n",
+            "read.mjs": b"export const read = 6;\n",
+            "prove.mjs": b"export const prove = 7;\n",
+            "map-capability.mjs": b"export const cap = 8;\n",
+        }
+        for name, data in contents.items():
+            (runtime_root / name).write_bytes(data)
+        (runtime_root / "notes.txt").write_text("not a module\n")
+        (runtime_root / "nested").mkdir()
+        (runtime_root / "nested" / "extra.mjs").write_bytes(b"ignored\n")
+        identity = driver.runtime_root_identity(runtime_root)
+        check("runtime-root-path",
+              identity["runtimeRoot"] == str(runtime_root.resolve()))
+        check("runtime-root-nix-false", identity["nixStoreImmutable"] is False)
+        check("runtime-root-count", identity["moduleCount"] == len(contents)
+              and set(identity["modules"]) == set(contents))
+        check("runtime-root-digests",
+              all(identity["modules"][name] == hashlib.sha256(data).hexdigest()
+                  for name, data in contents.items()))
+        check("runtime-root-ignores-nonflat",
+              "notes.txt" not in identity["modules"]
+              and "extra.mjs" not in identity["modules"])
+        (runtime_root / "read.mjs").write_bytes(b"export const read = 666;\n")
+        tampered = driver.runtime_root_identity(runtime_root)
+        check("runtime-root-tamper-discriminates",
+              tampered["modules"]["read.mjs"] != identity["modules"]["read.mjs"]
+              and all(tampered["modules"][name] == identity["modules"][name]
+                      for name in contents if name != "read.mjs"))
+        (runtime_root / "prove.mjs").unlink()
+        try:
+            driver.runtime_root_identity(runtime_root)
+            check("runtime-root-missing-refused", False)
+        except driver.DriverError:
+            check("runtime-root-missing-refused", True)
+        try:
+            driver.runtime_root_identity(runtime_root / "no-such-root")
+            check("runtime-root-absent-refused", False)
+        except driver.DriverError:
+            check("runtime-root-absent-refused", True)
+    check("runtime-root-nix-discriminator",
+          driver.is_nix_store_path(Path(
+              "/nix/store/7qpicky4q5zw3a2zy1wpv08jxgrzky1k-cabol-midnight-runtime-1.0.0"
+              "/share/cabol/midnight")) is True)
+    check("runtime-root-requires-harness-imports",
+          set(driver.REQUIRED_RUNTIME_MODULES)
+          >= {"loader.mjs", "config.mjs", "call.mjs", "witnesses.mjs",
+              "wallet.mjs", "read.mjs", "prove.mjs"})
+    # The harness script hash never stands in for production runtime
+    # identity: a real temp inventory carries no harness field, and the
+    # harness basename is not a production module.
+    with tempfile.TemporaryDirectory(prefix="map-family-runtime-harness-") as raw_second:
+        second_root = Path(raw_second)
+        for name in driver.REQUIRED_RUNTIME_MODULES:
+            (second_root / name).write_bytes(f"// {name}\n".encode())
+        second_identity = driver.runtime_root_identity(second_root)
+        check("runtime-root-not-harness",
+              "runtimeScriptSha256" not in second_identity
+              and driver.RUNTIME_SCRIPT.name not in second_identity["modules"]
+              and second_identity["modules"]["loader.mjs"] != driver.sha256(driver.RUNTIME_SCRIPT))
 
     # terminate_group regression: the leader exits on TERM while an owned
     # grandchild ignores TERM (SIG_IGN survives its exec of sleep). A bare

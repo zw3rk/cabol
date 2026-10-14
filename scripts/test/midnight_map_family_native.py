@@ -129,13 +129,52 @@ def group_alive(pgid: int) -> bool:
 
 
 def is_nix_store_path(path: Path) -> bool:
-    """True when a path lives under the content-addressed Nix store.
+    """True when a path lives under /nix/store.
 
-    A /nix/store path is immutable by construction (read-only,
-    content-addressed); the flag records that fact and claims nothing about
-    how the bytes were built.
+    A /nix/store path is immutable by store claim once materialised
+    (read-only); ordinary derivations may be input-addressed rather than
+    content-addressed, so the flag records the store location only and
+    claims nothing about how the bytes were built.
     """
     return NIX_STORE_ROOT in path.parents
+
+
+# Production runtime modules imported by the harness runtime, resolved
+# against the installed runtime root (flat top-level *.mjs). The harness
+# script hash never stands in for these: production identity is the
+# resolved runtime-root path plus these per-module digests.
+REQUIRED_RUNTIME_MODULES = frozenset({
+    "loader.mjs", "config.mjs", "call.mjs", "witnesses.mjs",
+    "wallet.mjs", "read.mjs", "prove.mjs",
+})
+
+
+def runtime_root_identity(runtime_root: Path, *, label: str = "runtime root") -> dict:
+    """Pin the resolved production runtime root and its flat *.mjs modules.
+
+    Records the resolved real path (the reliable immutable Nix-store-root
+    identity when under /nix/store), the store-location flag, and the
+    sha256 of every flat top-level production *.mjs module. Refuses a
+    missing root or any missing required module. Reads bytes fresh on
+    every call so tampered modules cannot pass as recorded ones.
+    """
+    try:
+        resolved = runtime_root.resolve(strict=True)
+    except OSError:
+        raise DriverError(f"{label} path is missing: {runtime_root}") from None
+    if not resolved.is_dir():
+        raise DriverError(f"{label} path is not a directory: {resolved}")
+    names = sorted(path.name for path in resolved.glob("*.mjs") if path.is_file())
+    if not names:
+        raise DriverError(f"{label} has no production runtime modules: {resolved}")
+    missing = sorted(REQUIRED_RUNTIME_MODULES - set(names))
+    if missing:
+        raise DriverError(f"{label} is missing runtime modules: {', '.join(missing)}")
+    modules = {name: sha256(resolved / name) for name in names}
+    return {"runtimeRoot": str(resolved),
+            "nixStoreImmutable": is_nix_store_path(resolved),
+            "moduleCount": len(names),
+            "modules": modules}
 
 
 def executable_identity(declared: Path, *, label: str) -> dict:
@@ -144,7 +183,8 @@ def executable_identity(declared: Path, *, label: str) -> dict:
     Records the declared (invoked) spelling, the resolved real path (the
     underlying binary when the declared path is a symlink or wrapper link),
     and the sha256 of the resolved bytes, plus whether the resolved path is
-    under the immutable Nix store. No build provenance is claimed: a wrapper
+    under /nix/store (immutable by store claim once materialised).
+    No build provenance is claimed: a wrapper
     script's internal exec target is not chased, only the invoked bytes are
     pinned. The digest is read fresh on every call, so a rebuilt or tampered
     binary cannot pass as a previously recorded one.
@@ -700,6 +740,7 @@ def main() -> int:
     node_identity = executable_identity(runtime_node, label="runtime node")
     descriptor_identity = executable_identity(descriptor_checker,
                                               label="descriptor checker")
+    runtime_production = runtime_root_identity(runtime_root)
     try:
         runtime_script_rel = str(RUNTIME_SCRIPT.relative_to(ROOT))
     except ValueError:
@@ -742,7 +783,13 @@ def main() -> int:
                     "descriptorCheckerNixStoreImmutable":
                         descriptor_identity["nixStoreImmutable"],
                     "runtimeScript": runtime_script_rel,
-                    "runtimeScriptSha256": sha256(RUNTIME_SCRIPT)},
+                    "runtimeScriptSha256": sha256(RUNTIME_SCRIPT),
+                    "runtimeScriptRole": "test-harness-only",
+                    "runtimeRoot": runtime_production["runtimeRoot"],
+                    "runtimeRootNixStoreImmutable":
+                        runtime_production["nixStoreImmutable"],
+                    "runtimeModuleCount": runtime_production["moduleCount"],
+                    "runtimeModules": runtime_production["modules"]},
         "languages": rows,
         "limits": {"chainSubmission": "not-requested",
                    "auditEnrollment": "not-performed",
