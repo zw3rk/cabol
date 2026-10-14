@@ -427,6 +427,241 @@ let test_compact_no_double_escape_trigram _ =
   assert_bool "rendered compact must not contain a double-escaped \\\\x trigram"
     (not (contains_substring {|\\x|} (compact_text ir)))
 
+(* ---- Malformed wire-constant regressions (Exec_ir_emit seam) ----
+   Real wire program from authentic lowering, one Bytes pad constant
+   replaced, projected through the EXPORTED
+   to_yojson_from_wire_program seam. Each must fail closed as an
+   unavailable circuit with a located structured reason — never wrong
+   bytes, never a Failure exception, never a width-sized allocation.
+   No source-text matching: the IR is the authentic lowered fixture,
+   the mutation is on the wire JSON. *)
+
+let is_bytes_pad_wire wire =
+  match (string_field "type" wire, field "constantValue" wire) with
+  | Some typ, Some (`String constant) ->
+      let constant = String.trim constant in
+      String.length typ >= 7
+      && String.sub typ 0 6 = "Bytes<"
+      && String.length constant >= 4
+      && String.sub constant 0 4 = "pad("
+  | _ -> false
+
+let replace_field name value = function
+  | `Assoc fields -> `Assoc ((name, value) :: List.remove_assoc name fields)
+  | json -> json
+
+(* Replace the first Bytes pad constantValue; returns the mutated wire
+   id with the program so the refusal detail can be checked for that
+   location. *)
+let mutate_first_bytes_pad_wire replacement wire_program =
+  let changed = ref None in
+  let mutate_wire wire =
+    if !changed <> None || not (is_bytes_pad_wire wire) then wire
+    else
+      let wire_id =
+        match string_field "wireId" wire with
+        | Some id -> id
+        | None -> assert_failure "bytes pad wire has no wireId"
+      in
+      changed := Some wire_id;
+      replace_field "constantValue" (`String replacement) wire
+  in
+  let mutate_circuit = function
+    | `Assoc _ as circuit -> (
+        match field "wireTable" circuit with
+        | Some (`List wires) ->
+            replace_field "wireTable"
+              (`List (List.map mutate_wire wires))
+              circuit
+        | _ -> circuit)
+    | json -> json
+  in
+  let mutated =
+    match field "circuits" wire_program with
+    | Some (`List circuits) ->
+        replace_field "circuits"
+          (`List (List.map mutate_circuit circuits))
+          wire_program
+    | _ -> assert_failure "wire program has no circuits"
+  in
+  match !changed with
+  | Some wire_id -> (wire_id, mutated)
+  | None -> assert_failure "fixture exposed no Bytes pad wire constant"
+
+(* Same, but also retype the wire (used for the exact reported shape:
+   declared Bytes<4> carrying pad(8, ...)). *)
+let mutate_first_bytes_wire_to ~typ replacement wire_program =
+  let changed = ref None in
+  let mutate_wire wire =
+    if !changed <> None || not (is_bytes_pad_wire wire) then wire
+    else
+      let wire_id =
+        match string_field "wireId" wire with
+        | Some id -> id
+        | None -> assert_failure "bytes pad wire has no wireId"
+      in
+      changed := Some wire_id;
+      wire
+      |> replace_field "type" (`String typ)
+      |> replace_field "constantValue" (`String replacement)
+  in
+  let mutate_circuit = function
+    | `Assoc _ as circuit -> (
+        match field "wireTable" circuit with
+        | Some (`List wires) ->
+            replace_field "wireTable"
+              (`List (List.map mutate_wire wires))
+              circuit
+        | _ -> circuit)
+    | json -> json
+  in
+  let mutated =
+    match field "circuits" wire_program with
+    | Some (`List circuits) ->
+        replace_field "circuits"
+          (`List (List.map mutate_circuit circuits))
+          wire_program
+    | _ -> assert_failure "wire program has no circuits"
+  in
+  match !changed with
+  | Some wire_id -> (wire_id, mutated)
+  | None -> assert_failure "fixture exposed no Bytes pad wire constant"
+
+let assert_wire_constant_refused ~what ~wire_id ~expected_reasons exec =
+  assert_equal ~msg:(what ^ ": exec status is partial") (Some "partial")
+    (string_field "status" exec);
+  let circuits = list_field "circuits" exec in
+  assert_bool (what ^ ": exec carries a circuit") (circuits <> []);
+  let circuit = List.hd circuits in
+  assert_equal ~msg:(what ^ ": circuit is unavailable") (Some "unavailable")
+    (string_field "status" circuit);
+  let unavailable =
+    match field "unavailable" circuit with
+    | Some (`Assoc _ as unavailable) -> unavailable
+    | _ -> assert_failure (what ^ ": circuit has no unavailable payload")
+  in
+  let reason =
+    match string_field "reason" unavailable with
+    | Some reason -> reason
+    | None -> assert_failure (what ^ ": unavailable has no reason")
+  in
+  assert_bool
+    (what ^ ": unexpected reason " ^ reason ^ ", expected one of "
+    ^ String.concat "/" expected_reasons)
+    (List.mem reason expected_reasons);
+  let detail =
+    match string_field "detail" unavailable with
+    | Some detail -> detail
+    | None -> assert_failure (what ^ ": unavailable has no detail")
+  in
+  assert_bool
+    (what ^ ": refusal detail is not located at wire " ^ wire_id ^ ": "
+    ^ detail)
+    (contains_substring wire_id detail);
+  let notes = list_field "notes" exec in
+  assert_bool
+    (what ^ ": top-level notes omit structured refusal " ^ reason)
+    (List.exists
+       (fun note -> string_field "code" note = Some reason)
+       notes)
+
+let exec_from_mutated_wire_program mutated ir =
+  Cabol_midnight.Exec_ir_emit.to_yojson_from_wire_program mutated ir
+
+(* Reported shape: declared Bytes<4> carrying pad(8, "A") must not
+   resolve to 8 bytes; the pad width must equal the declared width. *)
+let test_wire_typ_pad_mismatch_exact _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.to_yojson ir
+  in
+  let wire_id, mutated =
+    mutate_first_bytes_wire_to ~typ:"Bytes<4>" {|pad(8, "A")|} wire_program
+  in
+  let exec = exec_from_mutated_wire_program mutated ir in
+  assert_wire_constant_refused ~what:"typ/pad mismatch"
+    ~wire_id
+    ~expected_reasons:[ "constant-pad-width-mismatch" ]
+    exec
+
+(* Same declared type, shorter pad width: still a mismatch, still
+   refused before any allocation. *)
+let test_wire_pad_shorter_than_typ _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.to_yojson ir
+  in
+  let wire_id, mutated =
+    mutate_first_bytes_pad_wire {|pad(4, "AB")|} wire_program
+  in
+  let exec = exec_from_mutated_wire_program mutated ir in
+  assert_wire_constant_refused ~what:"short pad mismatch"
+    ~wire_id
+    ~expected_reasons:[ "constant-pad-width-mismatch" ]
+    exec
+
+(* Oversized decimal beyond int range: checked conversion must refuse
+   with a structured code, never raise Failure. *)
+let test_wire_pad_overflow_decimal _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.to_yojson ir
+  in
+  let wire_id, mutated =
+    mutate_first_bytes_pad_wire {|pad(9999999999999999999999, "A")|}
+      wire_program
+  in
+  let exec = exec_from_mutated_wire_program mutated ir in
+  assert_wire_constant_refused ~what:"overflow pad width"
+    ~wire_id
+    ~expected_reasons:[ "constant-pad-width-malformed" ]
+    exec
+
+let test_wire_pad_negative _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.to_yojson ir
+  in
+  let wire_id, mutated =
+    mutate_first_bytes_pad_wire {|pad(-1, "A")|} wire_program
+  in
+  let exec = exec_from_mutated_wire_program mutated ir in
+  assert_wire_constant_refused ~what:"negative pad width"
+    ~wire_id
+    ~expected_reasons:[ "constant-pad-width-malformed" ]
+    exec
+
+(* Unreasonably large but int-representable: bounded before any
+   width-sized allocation. *)
+let test_wire_pad_unreasonably_large _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.to_yojson ir
+  in
+  let wire_id, mutated =
+    mutate_first_bytes_pad_wire {|pad(5000, "A")|} wire_program
+  in
+  let exec = exec_from_mutated_wire_program mutated ir in
+  assert_wire_constant_refused ~what:"oversized pad width"
+    ~wire_id
+    ~expected_reasons:[ "constant-pad-width-too-large" ]
+    exec
+
 let () =
   run_test_tt_main
     ("native byte constants" >:::
@@ -447,4 +682,9 @@ let () =
        >:: test_rhs_for_target_no_double_encode;
        "compact no double escape trigram"
        >:: test_compact_no_double_escape_trigram;
+       "wire typ/pad mismatch exact" >:: test_wire_typ_pad_mismatch_exact;
+       "wire pad shorter than typ" >:: test_wire_pad_shorter_than_typ;
+       "wire pad overflow decimal" >:: test_wire_pad_overflow_decimal;
+       "wire pad negative" >:: test_wire_pad_negative;
+       "wire pad unreasonably large" >:: test_wire_pad_unreasonably_large;
      ])

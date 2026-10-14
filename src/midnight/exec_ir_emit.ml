@@ -280,10 +280,27 @@ let decode_compact_literal_body ~context body =
   in
   loop 0
 
+(** Existing byte bound for wire pad widths: UPLC ByteString constants
+    over 1024 bytes are flagged large
+    (uplc/structural_validator.ml: check_large_constants). Pad widths
+    above this are refused before any width-sized allocation; valid
+    frontend widths (8/32/64 and the like) are preserved, never
+    truncated. *)
+let max_wire_constant_bytes = 1024
+
+let is_negative_decimal text =
+  let len = String.length text in
+  len >= 2 && text.[0] = '-'
+  && (let rest = String.sub text 1 (len - 1) in
+      String.length rest > 0 && String.for_all is_ascii_digit rest)
+
 (* Parse pad(N, quoted) constants, decoding the quoted body with
    [decode_compact_literal_body]. [None] is not pad-shaped (the caller
    reports [constant-unparseable]); [Some (Error ...)] is pad-shaped but
-   malformed with a located escape error. *)
+   malformed with a located width or escape error. Width uses checked
+   conversion ([int_of_string_opt], never bare [int_of_string]) and is
+   bounded by [max_wire_constant_bytes] BEFORE the quoted body is
+   decoded or any width-sized allocation happens. *)
 let parse_pad text =
   let text = String.trim text in
   let prefix = "pad(" in
@@ -305,17 +322,38 @@ let parse_pad text =
             (String.sub rest (comma + 1) (String.length rest - comma - 1))
         in
         match parse_decimal width_text with
-        | None -> None
-        | Some width -> (
-            let len = String.length after in
-            if len < 3 || after.[0] <> '"' || after.[len - 1] <> ')' then None
-            else if after.[len - 2] <> '"' then None
-            else
-              let body = String.sub after 1 (len - 3) in
-              Some
-                (match decode_compact_literal_body ~context:text body with
-                | Ok raw -> Ok (int_of_string width, raw)
-                | Result.Error _ as problem -> problem)))
+        | None ->
+            (* Negative widths are pad-shaped but malformed: checked
+               structured refusal, not silent unparseable. Anything
+               else non-numeric keeps the existing not-pad-shaped
+               contract (caller reports constant-unparseable). *)
+            if is_negative_decimal width_text then
+              Some (Result.Error ("constant-pad-width-malformed", text))
+            else None
+        | Some width_digits -> (
+            match int_of_string_opt width_digits with
+            | None ->
+                (* Oversized decimal: all digits but beyond int range.
+                   Checked structured refusal, never Failure. *)
+                Some (Result.Error ("constant-pad-width-malformed", text))
+            | Some width when width > max_wire_constant_bytes ->
+                Some
+                  (Result.Error ("constant-pad-width-too-large", text))
+            | Some width when width < 0 ->
+                Some (Result.Error ("constant-pad-width-malformed", text))
+            | Some width -> (
+                let len = String.length after in
+                if len < 3 || after.[0] <> '"' || after.[len - 1] <> ')' then
+                  None
+                else if after.[len - 2] <> '"' then None
+                else
+                  let body = String.sub after 1 (len - 3) in
+                  Some
+                    (match
+                       decode_compact_literal_body ~context:text body
+                     with
+                    | Ok raw -> Ok (width, raw)
+                    | Result.Error _ as problem -> problem))))
 
 let hex_of_bytes bytes =
   let buf = Buffer.create (String.length bytes * 2) in
@@ -327,7 +365,26 @@ let pad_bytes_right ~width raw =
   if len > width then None
   else Some (raw ^ String.make (width - len) '\x00')
 
-(* Resolve a wire constantValue string against its compact type. *)
+(* Declared Bytes<N> width of a wire type, via checked conversion.
+   [None] is not a well-formed Bytes width (caller reports
+   constant-type-mismatch); never raises. *)
+let bytes_declared_width typ =
+  let prefix_len = String.length "Bytes<" in
+  let len = String.length typ in
+  if len < prefix_len + 2 then None
+  else
+    let inner =
+      String.sub typ prefix_len (len - prefix_len - 1) |> String.trim
+    in
+    match int_of_string_opt inner with
+    | Some width when width >= 0 -> Some width
+    | _ -> None
+
+(* Resolve a wire constantValue string against its compact type.
+   The pad width must equal the declared Bytes<N> width exactly,
+   checked BEFORE any width-sized allocation (the caller has no other
+   width validation); content longer than the width is still
+   constant-pad-overflow, never silently truncated. *)
 let resolve_wire_constant ~typ const_text =
   let trimmed = String.trim const_text in
   match trimmed with
@@ -352,9 +409,14 @@ let resolve_wire_constant ~typ const_text =
                 when String.length t >= 7
                      && String.sub t 0 6 = "Bytes<"
                      && t.[String.length t - 1] = '>' -> (
-                  match pad_bytes_right ~width raw with
-                  | Some bytes -> Ok (VBytes (hex_of_bytes bytes))
-                  | None -> error ("constant-pad-overflow", trimmed))
+                  match bytes_declared_width t with
+                  | None -> error ("constant-type-mismatch", trimmed)
+                  | Some declared when declared <> width ->
+                      error ("constant-pad-width-mismatch", trimmed)
+                  | Some _ -> (
+                      match pad_bytes_right ~width raw with
+                      | Some bytes -> Ok (VBytes (hex_of_bytes bytes))
+                      | None -> error ("constant-pad-overflow", trimmed)))
               | _ -> error ("constant-type-mismatch", trimmed))))
 
 (* ---------- descriptors ---------- *)
