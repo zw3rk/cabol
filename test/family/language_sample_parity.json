@@ -917,8 +917,8 @@
        "status": "present",
        "value": {
         "path": "examples/pascard/canonical_threshold_v2.pascard",
-        "bytes": 244,
-        "sha256": "d261c0b50e6b6283826ec3e95c0111616c6e54fb65ed25ec1823ba46a9e30fe2"
+        "bytes": 234,
+        "sha256": "95fcfa678370798595e46fdb683d88e78bad169fe2218e81517bf951b0d626e2"
        }
       },
       "pretty_uplc": {
@@ -1651,8 +1651,8 @@
        "status": "present",
        "value": {
         "path": "examples/adabasic/identity/recovery_vault_fc05.abas",
-        "bytes": 660,
-        "sha256": "72346e5c940764397776146cc71e1f3378e38010d74e62a00267769f77f6d813"
+        "bytes": 652,
+        "sha256": "b43986006c0faaf41eb70fcae542aee41b6ce0c2821ef33157bfaffd8a09508e"
        }
       },
       "pretty_uplc": {

@@ -164,9 +164,13 @@ let test_claim_uplc_identity _ =
   (* Limit removal, 2026-10-14: pretty identity
      80aebd2e3f9caed1cbe19e8dab6e09b2 -> bc9441bf827b148e1742c4274333b030.
      Compact 69cb7ab775909f23d90a6821f1a6bbc8 ->
-     d9b5695b4ef110531b9e2ca2aa755cc2. *)
-  assert_uplc_identity "claim" artifacts "bc9441bf827b148e1742c4274333b030"
-    "d9b5695b4ef110531b9e2ca2aa755cc2"
+     d9b5695b4ef110531b9e2ca2aa755cc2.
+     Ruling 23, 2026-10-14: omitted UP TO. Pretty
+     bc9441bf827b148e1742c4274333b030 -> 9425726e6234b94686dc334c20ec5bc3.
+     Compact d9b5695b4ef110531b9e2ca2aa755cc2 ->
+     d8f0179638cb60579d6686e23cc6323e. *)
+  assert_uplc_identity "claim" artifacts "9425726e6234b94686dc334c20ec5bc3"
+    "d8f0179638cb60579d6686e23cc6323e"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -187,7 +191,7 @@ let control_source =
       "PARAMETER Deadline AS PosixTime";
       "PARAMETER MinimumPaid AS Lovelace";
       "DIM Paid AS Lovelace";
-      "FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8";
+      "FOR EACH Output IN TRANSACTION OUTPUTS";
       "  IF OUTPUT_PAID_TO(Output,  Beneficiary) THEN";
       "    SUM Output.Lovelace INTO Paid";
       "  ELSE";
