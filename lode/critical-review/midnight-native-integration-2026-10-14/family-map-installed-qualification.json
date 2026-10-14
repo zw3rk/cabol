@@ -1,0 +1,842 @@
+{
+  "format": "cabol-midnight-family-map-qualified-installed",
+  "version": 1,
+  "compilerNixOutput": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "compilerDerivation": "/nix/store/ngcx39icl587ywkcq02hhyinny90l089-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+  "compilerSourceSnapshot": "afd6a0a1a",
+  "sourceSnapshotScope": "src/dune-project/cabol.opam fileset; subsequent driver/document commits do not change compiler derivation",
+  "ownedProofService": {
+    "format": "cabol-midnight-owned-service",
+    "version": 1,
+    "image": "midnightntwrk/proof-server@sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab",
+    "containerId": "8348b6f42ed3d0c4738079f6174edabfcfa43a6b22b658cf68896184083cdb05",
+    "containerName": "cabol-remaining-proof-803-20261014",
+    "binaryPath": "/nix/store/5wc0kc1qa3pbxzcsh6llsxjlzvlgnk5i-ledger-8.0.3/bin/midnight-proof-server",
+    "binarySha256": "e518b6119bb47053a9a9d398cfe5689766316d22238371220bb8d47f96ececd9",
+    "observedVersion": "8.0.3",
+    "endpoint": "http://127.0.0.1:16300",
+    "arguments": [
+      "--port",
+      "6300",
+      "--num-workers",
+      "1",
+      "--job-capacity",
+      "1",
+      "--job-timeout",
+      "300",
+      "--no-fetch-params"
+    ],
+    "lifetimeSeconds": 1800,
+    "nativeProofQualified": false,
+    "imageAndLaunchObserved": true
+  },
+  "qualification": {
+    "format": "cabol-midnight-map-family-native-validation",
+    "version": 1,
+    "candidate": "a616a229e9e6f476bb26234a53b299b17da22b1d",
+    "capabilityHeader": {
+      "id": "c1-map-bytes32-uint64-v1",
+      "cell": 0,
+      "keyWidth": 32,
+      "valueWidth": 8,
+      "requiredQueryShapes": {
+        "insert": "insert-present-read",
+        "read": "present-read"
+      }
+    },
+    "mode": "exact",
+    "proofServer": {
+      "observedVersion": "8.0.3",
+      "profileVersion": "8.0.3",
+      "observedProvenance": "endpoint-probe",
+      "status": "identity-matched",
+      "serviceIdentityMatched": true,
+      "nativeProofQualified": true,
+      "expectedImage": "midnightntwrk/proof-server:8.0.3",
+      "profilePins": {
+        "proofServer": "8.0.3",
+        "zkir": "2.1.0",
+        "serializer": {
+          "kind": "cabol-ocaml",
+          "format": "ir-source-v2",
+          "major": 2,
+          "minor": 0
+        }
+      },
+      "profileChecks": [
+        {
+          "check": "profile.runtime.object",
+          "expected": "object",
+          "observed": "object",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.nodeMajor",
+          "expected": 24,
+          "observed": 24,
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.compactRuntime",
+          "expected": "0.16.0",
+          "observed": "0.16.0",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.compactJs",
+          "expected": "2.5.0",
+          "observed": "2.5.0",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.midnightJs",
+          "expected": "4.0.4",
+          "observed": "4.0.4",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.walletFacade",
+          "expected": "3.0.0",
+          "observed": "3.0.0",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.proofServer",
+          "expected": "8.0.3",
+          "observed": "8.0.3",
+          "ok": true
+        },
+        {
+          "check": "profile.zkir.object",
+          "expected": "object",
+          "observed": "object",
+          "ok": true
+        },
+        {
+          "check": "profile.zkir.version",
+          "expected": "2.1.0",
+          "observed": "2.1.0",
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.object",
+          "expected": "object",
+          "observed": "object",
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.kind",
+          "expected": "cabol-ocaml",
+          "observed": "cabol-ocaml",
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.format",
+          "expected": "ir-source-v2",
+          "observed": "ir-source-v2",
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.major",
+          "expected": 2,
+          "observed": 2,
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.minor",
+          "expected": 0,
+          "observed": 0,
+          "ok": true
+        }
+      ],
+      "notes": []
+    },
+    "runtime": {
+      "nodeSha256": "8139c522dcdb26122fc6753507f9196fc2000429ae3e51cfb9914324d47121d3",
+      "nodeRealpath": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+      "nodeNixStoreImmutable": true,
+      "descriptorCheckerSha256": "bae6dc9586c94c31e9f0f262fc37503b46a93a6f3a6f4cae37ccb2c13d048354",
+      "descriptorCheckerRealpath": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-integration-20261013/_build/default/test/midnight_product/map_promotion/descriptor.exe",
+      "descriptorCheckerNixStoreImmutable": false,
+      "runtimeScript": "scripts/test/midnight_map_family_runtime.mjs",
+      "runtimeScriptSha256": "6373f91823f5187b30ce8093537304ad7ec4cba658edf87ba4ca2e3a24cb30b8",
+      "runtimeScriptRole": "test-harness-only",
+      "runtimeRoot": "/nix/store/7qpicky4q5zw3a2zy1wpv08jxgrzky1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+      "runtimeRootNixStoreImmutable": true,
+      "runtimeModuleCount": 18,
+      "runtimeModules": {
+        "abi.mjs": "acdbfd60c983aefb179f6f414f5c8b6e76a317b1389a565c47b1964211492e25",
+        "call.mjs": "a3e4064f05b802d0b664a392e46a74e43bce278da33fac799ea85f3b48ff0b05",
+        "config.mjs": "ed4da2b89cac1bbb3118d9cce271dcd6bb8d293b1db8c76dac512255f0e4bd0f",
+        "deploy.mjs": "1ffa29b43c96ac97e99f8d88ba92059b15869eebc82e94f65f8a0dc52ce320a6",
+        "describe.mjs": "3f1017a5db8151b8452c59a5fcc68decb16274ae59de159e5829bc7c399a7870",
+        "journal.mjs": "ccbd6253a7ee1eb5136075aab670d6bfc421e5576db0c7d4b77023fa30bf418a",
+        "loader.mjs": "82f51c069eca9200cbe8e42d45d08068d97b02515b89e2b3b8856bf79dee5c66",
+        "map-capability.mjs": "10d208c6360e6a6559e56ebe233b869cb4251ed56115f9881cebe8afb2f9f772",
+        "private-state.mjs": "6123894ea5c7b1e3c5f2a54d4f833e2242370476f7a4bfa0264be3630fc9dcb9",
+        "prove.mjs": "59746ba674b82c7acdca3095f113029af933ccd522487740619bc74624b3daa9",
+        "read.mjs": "39d93f27d528eee234e06c9bab74350dac206aa4d8b8fb1bbc839719245a7041",
+        "reconcile.mjs": "b583b9546a186e90b60057550e069ff5a2d287438f5c113bedd74e8c249a61b5",
+        "registry.mjs": "9bef4c93844c9bcaabddbbcf016f2a436177c387ee2ce181d406b58832c4c554",
+        "runner.mjs": "22630cf9b6998a7ab0f84a3523e25eda13146f370a461c1705b7d64db3866ab4",
+        "transactions.mjs": "0e4a7dcdd72356c064499cc2e9a426441f702bb367346612aabf93ca11b9ba40",
+        "values.mjs": "4c4c5d49d01971e05caeef2364dad856fb3e0343fc676e32aa4519a820463768",
+        "wallet.mjs": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15",
+        "witnesses.mjs": "ce4b21952ecbfbe72af6549e0e2e3fe9b159c02aaeac30bb0ea29235fa5e7119"
+      }
+    },
+    "languages": [
+      {
+        "frontend": "cabol",
+        "source": "test/golden/midnight/map_read_js/map_read_js.cabol",
+        "sourceSha256": "7f42f474d5d53e793920b858209e6eb09fee1c4d80bf43be065aaeebafd4fe65",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+        "cliSha256": "36dff918a2656cffaea6c6b7fd30b6192a71be0f4b5a6c405de3fc148ed5ab5e",
+        "cliRealpath": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+        "cliNixStoreImmutable": true,
+        "sourceChecked": true,
+        "packageDigest": "a4b35893157089fee5f220539bceb6658e39985f8435e280ebd654f58db2bc2b",
+        "derivedCapability": {
+          "id": "c1-map-bytes32-uint64-v1",
+          "cell": 0,
+          "keyWidth": 32,
+          "valueWidth": 8,
+          "circuits": [
+            {
+              "compactName": "insert_and_read",
+              "queryShape": "insert-present-read"
+            },
+            {
+              "compactName": "read_balance",
+              "queryShape": "present-read"
+            }
+          ]
+        },
+        "selectedEntries": {
+          "cell": {
+            "sourceName": "BALANCES",
+            "compactName": "balances"
+          },
+          "insert": {
+            "sourceName": "INSERT-AND-READ",
+            "compactName": "insert_and_read",
+            "queryShape": "insert-present-read"
+          },
+          "read": {
+            "sourceName": "READ-BALANCE",
+            "compactName": "read_balance",
+            "queryShape": "present-read"
+          }
+        },
+        "acceptedCalls": [
+          "INSERT-AND-READ",
+          "READ-BALANCE",
+          "INSERT-AND-READ",
+          "READ-BALANCE"
+        ],
+        "acceptedCircuits": [
+          {
+            "sourceName": "INSERT-AND-READ",
+            "compactName": "insert_and_read",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "READ-BALANCE",
+            "compactName": "read_balance",
+            "queryShape": "present-read"
+          },
+          {
+            "sourceName": "INSERT-AND-READ",
+            "compactName": "insert_and_read",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "READ-BALANCE",
+            "compactName": "read_balance",
+            "queryShape": "present-read"
+          }
+        ],
+        "proofCount": 4,
+        "absentRefusals": {
+          "empty": true,
+          "nonempty": true,
+          "stateUnchanged": true
+        },
+        "publicReadbackEntries": {
+          "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f": "171205",
+          "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0": "18446744073709551615"
+        }
+      },
+      {
+        "frontend": "adabasic",
+        "source": "test/midnight_family/fixtures/map_balance.abas",
+        "sourceSha256": "81ef6a0eed96d61691e26dd43814a13a4655aadd780bb2dd7fccd25b5d144cca",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/adabasic",
+        "cliSha256": "0fb7c7835c3fc008c4b7e464428d118b246a806ba5a17fd99d167468ed7ead99",
+        "cliRealpath": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/adabasic",
+        "cliNixStoreImmutable": true,
+        "sourceChecked": true,
+        "packageDigest": "03ec216ed9e292ef6102d6eeb397f69ad4699f26282ce309d313eeab73dded45",
+        "derivedCapability": {
+          "id": "c1-map-bytes32-uint64-v1",
+          "cell": 0,
+          "keyWidth": 32,
+          "valueWidth": 8,
+          "circuits": [
+            {
+              "compactName": "insertandread",
+              "queryShape": "insert-present-read"
+            },
+            {
+              "compactName": "readbalance",
+              "queryShape": "present-read"
+            }
+          ]
+        },
+        "selectedEntries": {
+          "cell": {
+            "sourceName": "Balances",
+            "compactName": "balances"
+          },
+          "insert": {
+            "sourceName": "InsertAndRead",
+            "compactName": "insertandread",
+            "queryShape": "insert-present-read"
+          },
+          "read": {
+            "sourceName": "ReadBalance",
+            "compactName": "readbalance",
+            "queryShape": "present-read"
+          }
+        },
+        "acceptedCalls": [
+          "InsertAndRead",
+          "ReadBalance",
+          "InsertAndRead",
+          "ReadBalance"
+        ],
+        "acceptedCircuits": [
+          {
+            "sourceName": "InsertAndRead",
+            "compactName": "insertandread",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "ReadBalance",
+            "compactName": "readbalance",
+            "queryShape": "present-read"
+          },
+          {
+            "sourceName": "InsertAndRead",
+            "compactName": "insertandread",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "ReadBalance",
+            "compactName": "readbalance",
+            "queryShape": "present-read"
+          }
+        ],
+        "proofCount": 4,
+        "absentRefusals": {
+          "empty": true,
+          "nonempty": true,
+          "stateUnchanged": true
+        },
+        "publicReadbackEntries": {
+          "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f": "171205",
+          "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0": "18446744073709551615"
+        }
+      },
+      {
+        "frontend": "pascard",
+        "source": "test/midnight_family/fixtures/map_balance.pas",
+        "sourceSha256": "3c2e2cb74ec81ca2b7c58e1e761fc5ba0923c17aa29efc6527ea29f4f0313386",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/pascard",
+        "cliSha256": "1e5f71c6ee419da93aef7bcc9b4790208d08f47cd3cb1b4ac51ada5b25209eb6",
+        "cliRealpath": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/pascard",
+        "cliNixStoreImmutable": true,
+        "sourceChecked": true,
+        "packageDigest": "16cb2b2b702f3e29da597bc3e80c21dd68688b7b7de436f6d492da70f2bd0fa3",
+        "derivedCapability": {
+          "id": "c1-map-bytes32-uint64-v1",
+          "cell": 0,
+          "keyWidth": 32,
+          "valueWidth": 8,
+          "circuits": [
+            {
+              "compactName": "insertandread",
+              "queryShape": "insert-present-read"
+            },
+            {
+              "compactName": "readbalance",
+              "queryShape": "present-read"
+            }
+          ]
+        },
+        "selectedEntries": {
+          "cell": {
+            "sourceName": "balances",
+            "compactName": "balances"
+          },
+          "insert": {
+            "sourceName": "insertAndRead",
+            "compactName": "insertandread",
+            "queryShape": "insert-present-read"
+          },
+          "read": {
+            "sourceName": "readBalance",
+            "compactName": "readbalance",
+            "queryShape": "present-read"
+          }
+        },
+        "acceptedCalls": [
+          "insertAndRead",
+          "readBalance",
+          "insertAndRead",
+          "readBalance"
+        ],
+        "acceptedCircuits": [
+          {
+            "sourceName": "insertAndRead",
+            "compactName": "insertandread",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "readBalance",
+            "compactName": "readbalance",
+            "queryShape": "present-read"
+          },
+          {
+            "sourceName": "insertAndRead",
+            "compactName": "insertandread",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "readBalance",
+            "compactName": "readbalance",
+            "queryShape": "present-read"
+          }
+        ],
+        "proofCount": 4,
+        "absentRefusals": {
+          "empty": true,
+          "nonempty": true,
+          "stateUnchanged": true
+        },
+        "publicReadbackEntries": {
+          "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f": "171205",
+          "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0": "18446744073709551615"
+        }
+      },
+      {
+        "frontend": "karda",
+        "source": "test/midnight_family/fixtures/map_balance.karda",
+        "sourceSha256": "b462e2dae4d88c3dd8f998c3ab2bef0e890ebc435978e94a9e6556a9375d5bef",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/karda",
+        "cliSha256": "eeae76f530a631d9a34ebfd0b462aa5eff5ebea4fec779a7f2f1973968c36bf0",
+        "cliRealpath": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/karda",
+        "cliNixStoreImmutable": true,
+        "sourceChecked": true,
+        "packageDigest": "e0905fa86b1668fb846d9b6cb39450451dc02be2eaf9047c5ddf0f9d1c17b892",
+        "derivedCapability": {
+          "id": "c1-map-bytes32-uint64-v1",
+          "cell": 0,
+          "keyWidth": 32,
+          "valueWidth": 8,
+          "circuits": [
+            {
+              "compactName": "store",
+              "queryShape": "insert-present-read"
+            },
+            {
+              "compactName": "read",
+              "queryShape": "present-read"
+            }
+          ]
+        },
+        "selectedEntries": {
+          "cell": {
+            "sourceName": "balances",
+            "compactName": "balances"
+          },
+          "insert": {
+            "sourceName": "store",
+            "compactName": "store",
+            "queryShape": "insert-present-read"
+          },
+          "read": {
+            "sourceName": "read",
+            "compactName": "read",
+            "queryShape": "present-read"
+          }
+        },
+        "acceptedCalls": [
+          "store",
+          "read",
+          "store",
+          "read"
+        ],
+        "acceptedCircuits": [
+          {
+            "sourceName": "store",
+            "compactName": "store",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "read",
+            "compactName": "read",
+            "queryShape": "present-read"
+          },
+          {
+            "sourceName": "store",
+            "compactName": "store",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "read",
+            "compactName": "read",
+            "queryShape": "present-read"
+          }
+        ],
+        "proofCount": 4,
+        "absentRefusals": {
+          "empty": true,
+          "nonempty": true,
+          "stateUnchanged": true
+        },
+        "publicReadbackEntries": {
+          "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f": "171205",
+          "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0": "18446744073709551615"
+        }
+      },
+      {
+        "frontend": "cardalog",
+        "source": "test/midnight_family/fixtures/map_balance.clog",
+        "sourceSha256": "15767a803fa53ee95e06a1442990ef97699af14243fa21ab2011b3d7ba2a8e6a",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cardalog",
+        "cliSha256": "296e953f3abf4279d54bbe180aebced01f9de1a29cb192424af340332331e78d",
+        "cliRealpath": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cardalog",
+        "cliNixStoreImmutable": true,
+        "sourceChecked": true,
+        "packageDigest": "61d17a7b83f953dba99afdcc80a17a51ae4b86617ee2e60cf98ad64c5dfef0cc",
+        "derivedCapability": {
+          "id": "c1-map-bytes32-uint64-v1",
+          "cell": 0,
+          "keyWidth": 32,
+          "valueWidth": 8,
+          "circuits": [
+            {
+              "compactName": "read_balance",
+              "queryShape": "present-read"
+            },
+            {
+              "compactName": "insert_and_read",
+              "queryShape": "insert-present-read"
+            }
+          ]
+        },
+        "selectedEntries": {
+          "cell": {
+            "sourceName": "balances",
+            "compactName": "balances"
+          },
+          "insert": {
+            "sourceName": "insert_and_read",
+            "compactName": "insert_and_read",
+            "queryShape": "insert-present-read"
+          },
+          "read": {
+            "sourceName": "read_balance",
+            "compactName": "read_balance",
+            "queryShape": "present-read"
+          }
+        },
+        "acceptedCalls": [
+          "insert_and_read",
+          "read_balance",
+          "insert_and_read",
+          "read_balance"
+        ],
+        "acceptedCircuits": [
+          {
+            "sourceName": "insert_and_read",
+            "compactName": "insert_and_read",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "read_balance",
+            "compactName": "read_balance",
+            "queryShape": "present-read"
+          },
+          {
+            "sourceName": "insert_and_read",
+            "compactName": "insert_and_read",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "read_balance",
+            "compactName": "read_balance",
+            "queryShape": "present-read"
+          }
+        ],
+        "proofCount": 4,
+        "absentRefusals": {
+          "empty": true,
+          "nonempty": true,
+          "stateUnchanged": true
+        },
+        "publicReadbackEntries": {
+          "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f": "171205",
+          "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0": "18446744073709551615"
+        }
+      }
+    ],
+    "limits": {
+      "chainSubmission": "not-requested",
+      "auditEnrollment": "not-performed",
+      "crossSourceDigestEquality": "never-asserted",
+      "privateStateAndWitnessValues": "kept outside the public report"
+    }
+  },
+  "proofCount": 20,
+  "chainSubmitted": false,
+  "renamedSourceQualification": {
+    "format": "cabol-midnight-map-family-native-validation",
+    "version": 1,
+    "candidate": "fc97551509a567cfc24e5bade22ed990d246a91e",
+    "capabilityHeader": {
+      "id": "c1-map-bytes32-uint64-v1",
+      "cell": 0,
+      "keyWidth": 32,
+      "valueWidth": 8,
+      "requiredQueryShapes": {
+        "insert": "insert-present-read",
+        "read": "present-read"
+      }
+    },
+    "mode": "exact",
+    "proofServer": {
+      "observedVersion": "8.0.3",
+      "profileVersion": "8.0.3",
+      "observedProvenance": "endpoint-probe",
+      "status": "identity-matched",
+      "serviceIdentityMatched": true,
+      "nativeProofQualified": true,
+      "expectedImage": "midnightntwrk/proof-server:8.0.3",
+      "profilePins": {
+        "proofServer": "8.0.3",
+        "zkir": "2.1.0",
+        "serializer": {
+          "kind": "cabol-ocaml",
+          "format": "ir-source-v2",
+          "major": 2,
+          "minor": 0
+        }
+      },
+      "profileChecks": [
+        {
+          "check": "profile.runtime.object",
+          "expected": "object",
+          "observed": "object",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.nodeMajor",
+          "expected": 24,
+          "observed": 24,
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.compactRuntime",
+          "expected": "0.16.0",
+          "observed": "0.16.0",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.compactJs",
+          "expected": "2.5.0",
+          "observed": "2.5.0",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.midnightJs",
+          "expected": "4.0.4",
+          "observed": "4.0.4",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.walletFacade",
+          "expected": "3.0.0",
+          "observed": "3.0.0",
+          "ok": true
+        },
+        {
+          "check": "profile.runtime.proofServer",
+          "expected": "8.0.3",
+          "observed": "8.0.3",
+          "ok": true
+        },
+        {
+          "check": "profile.zkir.object",
+          "expected": "object",
+          "observed": "object",
+          "ok": true
+        },
+        {
+          "check": "profile.zkir.version",
+          "expected": "2.1.0",
+          "observed": "2.1.0",
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.object",
+          "expected": "object",
+          "observed": "object",
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.kind",
+          "expected": "cabol-ocaml",
+          "observed": "cabol-ocaml",
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.format",
+          "expected": "ir-source-v2",
+          "observed": "ir-source-v2",
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.major",
+          "expected": 2,
+          "observed": 2,
+          "ok": true
+        },
+        {
+          "check": "profile.serializer.minor",
+          "expected": 0,
+          "observed": 0,
+          "ok": true
+        }
+      ],
+      "notes": []
+    },
+    "runtime": {
+      "nodeSha256": "8139c522dcdb26122fc6753507f9196fc2000429ae3e51cfb9914324d47121d3",
+      "nodeRealpath": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+      "nodeNixStoreImmutable": true,
+      "descriptorCheckerSha256": "bae6dc9586c94c31e9f0f262fc37503b46a93a6f3a6f4cae37ccb2c13d048354",
+      "descriptorCheckerRealpath": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-integration-20261013/_build/default/test/midnight_product/map_promotion/descriptor.exe",
+      "descriptorCheckerNixStoreImmutable": false,
+      "runtimeScript": "scripts/test/midnight_map_family_runtime.mjs",
+      "runtimeScriptSha256": "6373f91823f5187b30ce8093537304ad7ec4cba658edf87ba4ca2e3a24cb30b8",
+      "runtimeScriptRole": "test-harness-only",
+      "runtimeRoot": "/nix/store/7qpicky4q5zw3a2zy1wpv08jxgrzky1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+      "runtimeRootNixStoreImmutable": true,
+      "runtimeModuleCount": 18,
+      "runtimeModules": {
+        "abi.mjs": "acdbfd60c983aefb179f6f414f5c8b6e76a317b1389a565c47b1964211492e25",
+        "call.mjs": "a3e4064f05b802d0b664a392e46a74e43bce278da33fac799ea85f3b48ff0b05",
+        "config.mjs": "ed4da2b89cac1bbb3118d9cce271dcd6bb8d293b1db8c76dac512255f0e4bd0f",
+        "deploy.mjs": "1ffa29b43c96ac97e99f8d88ba92059b15869eebc82e94f65f8a0dc52ce320a6",
+        "describe.mjs": "3f1017a5db8151b8452c59a5fcc68decb16274ae59de159e5829bc7c399a7870",
+        "journal.mjs": "ccbd6253a7ee1eb5136075aab670d6bfc421e5576db0c7d4b77023fa30bf418a",
+        "loader.mjs": "82f51c069eca9200cbe8e42d45d08068d97b02515b89e2b3b8856bf79dee5c66",
+        "map-capability.mjs": "10d208c6360e6a6559e56ebe233b869cb4251ed56115f9881cebe8afb2f9f772",
+        "private-state.mjs": "6123894ea5c7b1e3c5f2a54d4f833e2242370476f7a4bfa0264be3630fc9dcb9",
+        "prove.mjs": "59746ba674b82c7acdca3095f113029af933ccd522487740619bc74624b3daa9",
+        "read.mjs": "39d93f27d528eee234e06c9bab74350dac206aa4d8b8fb1bbc839719245a7041",
+        "reconcile.mjs": "b583b9546a186e90b60057550e069ff5a2d287438f5c113bedd74e8c249a61b5",
+        "registry.mjs": "9bef4c93844c9bcaabddbbcf016f2a436177c387ee2ce181d406b58832c4c554",
+        "runner.mjs": "22630cf9b6998a7ab0f84a3523e25eda13146f370a461c1705b7d64db3866ab4",
+        "transactions.mjs": "0e4a7dcdd72356c064499cc2e9a426441f702bb367346612aabf93ca11b9ba40",
+        "values.mjs": "4c4c5d49d01971e05caeef2364dad856fb3e0343fc676e32aa4519a820463768",
+        "wallet.mjs": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15",
+        "witnesses.mjs": "ce4b21952ecbfbe72af6549e0e2e3fe9b159c02aaeac30bb0ea29235fa5e7119"
+      }
+    },
+    "languages": [
+      {
+        "frontend": "pascard",
+        "source": "test/midnight_family/fixtures/map_renamed.pas",
+        "sourceSha256": "88d55b15e43770acf90804c3f77fbda305e4cff878a91aaa492aca130d983fb4",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/pascard",
+        "cliSha256": "1e5f71c6ee419da93aef7bcc9b4790208d08f47cd3cb1b4ac51ada5b25209eb6",
+        "cliRealpath": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/pascard",
+        "cliNixStoreImmutable": true,
+        "sourceChecked": true,
+        "packageDigest": "6050488cb75994a866a3b84cc74fc428a88d087227ce97bb182b9be678c3950c",
+        "derivedCapability": {
+          "id": "c1-map-bytes32-uint64-v1",
+          "cell": 0,
+          "keyWidth": 32,
+          "valueWidth": 8,
+          "circuits": [
+            {
+              "compactName": "storecredit",
+              "queryShape": "insert-present-read"
+            },
+            {
+              "compactName": "fetchcredit",
+              "queryShape": "present-read"
+            }
+          ]
+        },
+        "selectedEntries": {
+          "cell": {
+            "sourceName": "cashbook",
+            "compactName": "cashbook"
+          },
+          "insert": {
+            "sourceName": "storeCredit",
+            "compactName": "storecredit",
+            "queryShape": "insert-present-read"
+          },
+          "read": {
+            "sourceName": "fetchCredit",
+            "compactName": "fetchcredit",
+            "queryShape": "present-read"
+          }
+        },
+        "acceptedCalls": [
+          "storeCredit",
+          "fetchCredit"
+        ],
+        "acceptedCircuits": [
+          {
+            "sourceName": "storeCredit",
+            "compactName": "storecredit",
+            "queryShape": "insert-present-read"
+          },
+          {
+            "sourceName": "fetchCredit",
+            "compactName": "fetchcredit",
+            "queryShape": "present-read"
+          }
+        ],
+        "proofCount": 2,
+        "absentRefusals": {
+          "empty": true,
+          "nonempty": true,
+          "stateUnchanged": true
+        },
+        "publicReadbackEntries": {
+          "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f": "171205"
+        }
+      }
+    ],
+    "limits": {
+      "chainSubmission": "not-requested",
+      "auditEnrollment": "not-performed",
+      "crossSourceDigestEquality": "never-asserted",
+      "privateStateAndWitnessValues": "kept outside the public report"
+    }
+  },
+  "renamedProofCount": 2,
+  "limits": {
+    "qualification": "Native SDK transaction proofs verified against local ledger state; no chain submissions in either family or renamed-source report.",
+    "compilerSnapshot": "Installed compiler fileset unchanged after afd6a0a1a; report drivers have later candidate commits.",
+    "proofService": "Launch identity is observed separately; authentic proofs are recorded in qualification reports, not inferred from version."
+  }
+}
