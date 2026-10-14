@@ -50,6 +50,9 @@ let lower checked =
     | Uint_lit (n,_) -> let s=string_of_int n in s,s
     | Bytes_lit (text,_) -> ("\""^escaped text^"\"", "\""^escaped text^"\"")
     | Reference (id,_) -> let d=declaration id in d.name,compact_name d.name
+    (* Equality operands are exact-width by admission (short literals are
+       refused there), so bare rendering is width-correct; padded
+       assignment instead goes through expr_at_width. *)
     | Equal (a,b,_) -> pair "==" (operand a) (operand b)
     | And (a,b,_) -> pair "&&" (operand a) (operand b)
     | Not (a,_) -> let source,compact=render a in "!("^source^")","!("^compact^")"

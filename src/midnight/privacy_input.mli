@@ -35,7 +35,14 @@ type value_type =
       picture-expressible bound (a run of 9s, e.g. [max = 9] for PIC 9, so
       the lowering renders the original picture). Other widths or bounds
       stay on the existing route rather than being silently narrowed to a
-      single native shape; no host integer truncation is performed. *)
+      single native shape; no host integer truncation is performed.
+      Unsigned public arguments are refused: the native descriptor keeps
+      the full [Uint<64>] range with no runtime narrower-bound check, so an
+      external unsigned input cannot be proven bounded. Reachable
+      ledger/local Uint values originate only from in-bound literals and
+      same-bound copies (the reference board status is only
+      initialized/written [0]/[1]); the bound is a static admission
+      invariant, not a runtime check. *)
   | Bytes of { width : int; policy : bytes_policy }
   | Unit
 
@@ -107,9 +114,13 @@ val check : contract -> (checked, diagnostic list) result
 (** Typed privacy admission: Boolean/bounded-scalar/fixed-bytes/Unit only
     (scalars are exactly [Uint<64>] with a picture-expressible bound);
     witness declarations are uninitialized fixed bytes; ledger cells and
-    constant locals carry initializers; entry arguments are Boolean/scalar/
-    bytes public inputs; inferred kinds retain exact bytes widths/policies
-    and scalar bounds, so unlike widths never compare or assign; guard,
+    constant locals carry initializers; entry arguments are Boolean or
+    fixed-bytes public inputs (unsigned public arguments are refused, since
+    no runtime check enforces the declared picture bound); inferred kinds
+    retain exact bytes widths/policies and scalar bounds, so unlike widths
+    never compare or assign and equality needs exact-width literals (short
+    literals against padded cells are refused; zero-right-padding applies
+    only to assignment); guard,
     branch and logical conditions must be Boolean; definite assignment
     dominates every private read; taint propagates through assignment,
     equality and hashing without hash declassification; program-counter

@@ -42,24 +42,24 @@ let auth_guard = P.Equal(ref_derived,ref_author,span)
 
 let post : P.entry = {id=id 7;name="PostMessage";arguments=[passing.id];
   effects=[
-    P.Reject_if{condition=P.Not(P.Equal(ref_status,P.Uint_lit 0,span),span);
+    P.Reject_if{condition=P.Not(P.Equal(ref_status,P.Uint_lit (0,span),span),span);
       code="BB-POST-001";message="BOARD IS OCCUPIED";span};
     fetch; derive;
-    P.Write_public{target=status.id;value=P.Uint_lit 1;span};
+    P.Write_public{target=status.id;value=P.Uint_lit (1,span);span};
     P.Write_public{target=message.id;value=ref_passing;span};
     P.Write_public{target=author.id;value=ref_derived;span};
     P.Return_unit span];
   result_type=P.Unit;span}
 let clear : P.entry = {id=id 8;name="ClearMessage";arguments=[];
   effects=[
-    P.Reject_if{condition=P.Not(P.Equal(ref_status,P.Uint_lit 1,span),span);
+    P.Reject_if{condition=P.Not(P.Equal(ref_status,P.Uint_lit (1,span),span),span);
       code="BB-CLEAR-001";message="BOARD IS VACANT";span};
     fetch; derive;
     P.Reject_if{condition=P.Not(auth_guard,span);
       code="BB-AUTH-001";message="NOT THE AUTHOR";span};
-    P.Write_public{target=status.id;value=P.Uint_lit 0;span};
-    P.Write_public{target=message.id;value=P.Bytes_lit "";span};
-    P.Write_public{target=author.id;value=P.Bytes_lit (zeros 32);span};
+    P.Write_public{target=status.id;value=P.Uint_lit (0,span);span};
+    P.Write_public{target=message.id;value=P.Bytes_lit ("",span);span};
+    P.Write_public{target=author.id;value=P.Bytes_lit (zeros 32,span);span};
     P.Return_unit span];
   result_type=P.Unit;span}
 let reference : P.contract = {frontend="test";name="PrivacyBulletinBoard";
@@ -95,7 +95,7 @@ let test_private_control _ =
   (* A tainted condition enclosing a public write is refused ... *)
   let guarded = with_effects [fetch; derive;
     P.If{condition=auth_guard;then_body=[
-      P.Write_public{target=status.id;value=P.Uint_lit 0;span}];
+      P.Write_public{target=status.id;value=P.Uint_lit (0,span);span}];
       else_body=[];span};
     P.Return_unit span] in
   ignore (rejects "MIDNIGHT-PRIVATE-CONTROL" guarded);
@@ -103,7 +103,7 @@ let test_private_control _ =
   let rejecting = with_effects [fetch; derive;
     P.Reject_if{condition=P.Not(auth_guard,span);
       code="BB-AUTH-001";message="NOT THE AUTHOR";span};
-    P.Write_public{target=status.id;value=P.Uint_lit 0;span};
+    P.Write_public{target=status.id;value=P.Uint_lit (0,span);span};
     P.Return_unit span] in
   ignore (checked rejecting);
   (* A hash over an unfetched witness is refused at the read, before any
@@ -144,7 +144,7 @@ let test_boundaries _ =
     {message with initial_value=P.Bytes_lit (String.make 65 ' ')}; author; domain; secret; derived; passing] in
   ignore (rejects "MIDNIGHT-BYTES-BOUNDARY" over_padded);
   let over_uint = with_effects [fetch; derive;
-    P.Write_public{target=status.id;value=P.Uint_lit 10;span};
+    P.Write_public{target=status.id;value=P.Uint_lit (10,span);span};
     P.Return_unit span] in
   ignore (rejects "MIDNIGHT-UINT-BOUND" over_uint);
   let hash_uint = with_effects [fetch;
@@ -153,36 +153,36 @@ let test_boundaries _ =
     P.Return_unit span] in
   ignore (rejects "MIDNIGHT-HASH-TYPE" hash_uint);
   let read_after_write = with_effects [
-    P.Write_public{target=status.id;value=P.Uint_lit 1;span};
-    P.Require{condition=P.Equal(ref_status,P.Uint_lit 1,span);
+    P.Write_public{target=status.id;value=P.Uint_lit (1,span);span};
+    P.Require{condition=P.Equal(ref_status,P.Uint_lit (1,span),span);
       code="LATE";message="late guard";span};
     P.Return_unit span] in
   ignore (rejects "MIDNIGHT-READ-AFTER-WRITE" read_after_write);
   ignore (rejects "MIDNIGHT-FALLTHROUGH" (with_effects [
-    P.Write_public{target=status.id;value=P.Uint_lit 1;span}]));
+    P.Write_public{target=status.id;value=P.Uint_lit (1,span);span}]));
   ignore (rejects "MIDNIGHT-UNREACHABLE" (with_effects [
     P.Return_unit span;
-    P.Write_public{target=status.id;value=P.Uint_lit 1;span}]))
+    P.Write_public{target=status.id;value=P.Uint_lit (1,span);span}]))
 
 let test_pc_taint _ =
   (* Secret control selects public literals into a local; the local stays
      tainted, so a later public write under its control is refused ... *)
   let laundered = with_effects [fetch; derive;
     P.If{condition=auth_guard;
-      then_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'a');span}];
-      else_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'b');span}];span};
-    P.If{condition=P.Equal(ref_domain,P.Bytes_lit (String.make 10 'a'),span);
-      then_body=[P.Write_public{target=status.id;value=P.Uint_lit 0;span}];
+      then_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'a',span);span}];
+      else_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'b',span);span}];span};
+    P.If{condition=P.Equal(ref_domain,P.Bytes_lit (String.make 10 'a',span),span);
+      then_body=[P.Write_public{target=status.id;value=P.Uint_lit (0,span);span}];
       else_body=[];span};
     P.Return_unit span] in
   ignore (rejects "MIDNIGHT-PRIVATE-CONTROL" laundered);
   (* ... while the same shape under a public condition is admitted. *)
   let public_select = with_effects [
-    P.If{condition=P.Equal(ref_status,P.Uint_lit 0,span);
-      then_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'a');span}];
-      else_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'b');span}];span};
-    P.If{condition=P.Equal(ref_domain,P.Bytes_lit (String.make 10 'a'),span);
-      then_body=[P.Write_public{target=status.id;value=P.Uint_lit 0;span}];
+    P.If{condition=P.Equal(ref_status,P.Uint_lit (0,span),span);
+      then_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'a',span);span}];
+      else_body=[P.Assign_local{target=domain.id;value=P.Bytes_lit (String.make 10 'b',span);span}];span};
+    P.If{condition=P.Equal(ref_domain,P.Bytes_lit (String.make 10 'a',span),span);
+      then_body=[P.Write_public{target=status.id;value=P.Uint_lit (0,span);span}];
       else_body=[];span};
     P.Return_unit span] in
   ignore (checked public_select)
@@ -192,14 +192,14 @@ let test_private_early_return _ =
      writes run, so it is refused as a public boundary effect ... *)
   let early = with_effects [fetch; derive;
     P.If{condition=auth_guard;then_body=[P.Return_unit span];else_body=[];span};
-    P.Write_public{target=status.id;value=P.Uint_lit 0;span};
+    P.Write_public{target=status.id;value=P.Uint_lit (0,span);span};
     P.Return_unit span] in
   ignore (rejects "MIDNIGHT-PRIVATE-CONTROL" early);
   (* ... while the rejecting guard idiom with later writes stays admitted. *)
   let rejecting = with_effects [fetch; derive;
     P.If{condition=auth_guard;then_body=[P.Reject{code="BB-AUTH-001";message="NOT THE AUTHOR";span}];
       else_body=[];span};
-    P.Write_public{target=status.id;value=P.Uint_lit 0;span};
+    P.Write_public{target=status.id;value=P.Uint_lit (0,span);span};
     P.Return_unit span] in
   ignore (checked rejecting)
 
@@ -218,7 +218,7 @@ let test_byte_widths _ =
 
 let test_nonboolean_conditions _ =
   let guard = with_effects [
-    P.Require{condition=P.Uint_lit 1;code="BB-TYPE-001";message="NOT BOOLEAN";span};
+    P.Require{condition=P.Uint_lit (1,span);code="BB-TYPE-001";message="NOT BOOLEAN";span};
     P.Return_unit span] in
   ignore (rejects "MIDNIGHT-TYPE" guard);
   let branch = with_effects [
@@ -256,6 +256,46 @@ let test_unsigned_boundary _ =
   ignore (rejects "MIDNIGHT-TYPE" huge);
   let negative = with_decls [{status with value_type=P.Uint{bits=64;max=0 - 1}}] in
   ignore (rejects "MIDNIGHT-UINT-BOUND" negative)
+
+let test_no_uint_arguments _ =
+  (* The native descriptor keeps the full Uint<64> range with no runtime
+     narrower-bound check, so an external unsigned input cannot be proven
+     bounded: it is refused. Reachable ledger/local Uint values come only
+     from in-bound literals and same-bound copies (the reference board
+     status is only initialized/written 0/1). *)
+  let upass : P.declaration = {id=id 9;name="PassingCount";
+    value_type=P.Uint{bits=64;max=9};storage=P.Public_argument;
+    initial_value=P.Absent;span} in
+  let contract = {reference with
+    declarations=reference.declarations @ [upass];
+    entries=[{post with arguments=[upass.id];
+      effects=[
+        P.Require{condition=P.Equal(P.Reference(upass.id,span),P.Uint_lit (0,span),span);
+          code="BB-UINT-001";message="NOT ZERO";span};
+        P.Return_unit span]}]} in
+  ignore (rejects "MIDNIGHT-TYPE" contract)
+
+let test_padded_equality_needs_exact_width _ =
+  (* Assignment to a padded cell zero-right-pads at lowering, but equality
+     compares exact widths: a short literal there would lower to a bare
+     literal of unlike width, so it is refused in both operand orders ... *)
+  let short_left = with_effects [fetch; derive;
+    P.Require{condition=P.Equal(P.Bytes_lit ("",span),ref_message,span);
+      code="BB-WIDTH-002";message="SHORT LITERAL";span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-TYPE" short_left);
+  let short_right = with_effects [fetch; derive;
+    P.Require{condition=P.Equal(ref_message,P.Bytes_lit ("hello",span),span);
+      code="BB-WIDTH-003";message="SHORT LITERAL";span};
+    P.Return_unit span] in
+  ignore (rejects "MIDNIGHT-TYPE" short_right);
+  (* ... while an exact-width literal equality is admitted. *)
+  let exact = with_effects [fetch; derive;
+    P.Require{condition=P.Not(P.Equal(ref_author,P.Bytes_lit (zeros 32,span),span),span);
+      code="BB-AUTH-001";message="NOT THE AUTHOR";span};
+    P.Write_public{target=status.id;value=P.Uint_lit (0,span);span};
+    P.Return_unit span] in
+  ignore (checked exact)
 
 let test_exact_bytes _ =
   let ok = checked reference in
@@ -310,4 +350,6 @@ let ()=run_test_tt_main("typed privacy boundary" >::: [
   "guard, branch and logical conditions must be Boolean" >:: test_nonboolean_conditions;
   "a single wrong-width callback is refused, not learned" >:: test_single_wrong_callback_width;
   "unsigned bounds stay picture-expressible Uint<64>" >:: test_unsigned_boundary;
+  "unsigned public arguments are refused" >:: test_no_uint_arguments;
+  "padded equality needs exact-width literals" >:: test_padded_equality_needs_exact_width;
   "exact init, post and clear bytes with zero-right-padding" >:: test_exact_bytes])

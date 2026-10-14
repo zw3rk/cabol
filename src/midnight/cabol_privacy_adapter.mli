@@ -7,9 +7,10 @@
     and no new AST frontend provenance is claimed; family routes must
     directly construct typed input. Unsupported CABOL shapes (maps,
     arithmetic, loops, private valued returns, unenrolled host calls,
-    non-scalar types) stay on the existing CABOL route; malformed enrolled
-    shapes (callback arguments, missing or mistargeted RETURNING, bad
-    references) and existing IR Error diagnostics fail as [Invalid]. *)
+    non-scalar types, unsigned linkage arguments) stay on the existing
+    CABOL route; malformed enrolled shapes (callback arguments, missing
+    or mistargeted RETURNING, bad references) and existing IR Error
+    diagnostics fail as [Invalid]. *)
 
 type result =
   | Outside_subset

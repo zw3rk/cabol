@@ -251,6 +251,27 @@ let test_exact_bytes_end_to_end () =
   check (is_empty_message (value_of "CURRENT-MESSAGE")) "message reset is not the empty SPACES value";
   check (is_zero_key (value_of "AUTHOR-PUBLIC-KEY")) "author reset is not 32 zero bytes"
 
+let test_uint_linkage_is_outside () =
+  (* The typed boundary admits no unsigned public arguments (no runtime
+     narrower-bound check exists), and the bridge must not turn such a
+     source into a new rejection: it stays on the existing CABOL route. *)
+  let to_uint_linkage (decl : Cabol_midnight.Midnight_ir.declaration) =
+    match decl.Cabol_midnight.Midnight_ir.storage with
+    | Cabol_midnight.Midnight_ir.Linkage ->
+        let value_type : Cabol_midnight.Midnight_ir.value_type =
+          { picture = Some "9"; usage = None; compact_type = "Uint<64>" } in
+        { decl with Cabol_midnight.Midnight_ir.value_type = value_type }
+    | _ -> decl in
+  let ir = lower reference reference_path in
+  let uint_ir =
+    { ir with Cabol_midnight.Midnight_ir.declarations = List.map to_uint_linkage ir.Cabol_midnight.Midnight_ir.declarations } in
+  match Cabol_midnight.Cabol_privacy_adapter.of_ir uint_ir with
+  | Cabol_midnight.Cabol_privacy_adapter.Outside_subset -> ()
+  | Cabol_midnight.Cabol_privacy_adapter.Invalid _ ->
+      fail "unsigned linkage argument was claimed and rejected instead of staying on the existing route"
+  | Cabol_midnight.Cabol_privacy_adapter.Checked _ ->
+      fail "unsigned linkage argument reached the typed privacy input"
+
 let () =
   test_reference ();
   test_renamed_reference ();
@@ -263,4 +284,5 @@ let () =
   test_enrolled_callback_missing_return_is_invalid ();
   test_ir_errors_are_invalid ();
   test_exact_bytes_end_to_end ();
+  test_uint_linkage_is_outside ();
   print_endline "CABOL privacy adapter: checked reference, renamed reference, invalid writes/references/callbacks, preserved IR errors and exact bytes passed"

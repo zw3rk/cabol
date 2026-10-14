@@ -150,6 +150,14 @@ let check (c : contract) =
     | Witness, Bytes _ -> ()
     | Witness, _ ->
         fail d.span "MIDNIGHT-WITNESS-TYPE" "Witness declarations hold fixed bytes from callbacks or hashes"
+    | Public_argument, Uint _ ->
+        (* The native descriptor keeps the full Uint<64> range with no
+           runtime narrower-bound check, so an external unsigned input
+           cannot be proven bounded. Reachable ledger/local Uint values
+           stay bounded instead: initializers and every Uint_lit use are
+           bound-checked and Uint-to-Uint flows need identical bits/max. *)
+        fail d.span "MIDNIGHT-TYPE"
+          "Unsigned public arguments are not admitted on this slice: no runtime check enforces the declared picture bound. Bounded ledger and local values only"
     | _ -> ())) c.declarations;
   let find id = List.find_opt (fun (d:declaration) -> d.id = id) c.declarations in
   let signatures = Hashtbl.create 4 in
@@ -234,8 +242,12 @@ let check (c : contract) =
         | KBytes a, KBytes b -> a.width = b.width
         | KBytes v, KHash32 | KHash32, KBytes v -> v.width = 32
         | KBytes_lit len, KHash32 | KHash32, KBytes_lit len -> len = 32
-        | KBytes v, KBytes_lit len | KBytes_lit len, KBytes v -> (
-            match v.policy with Padded -> len <= v.width | Exact -> len = v.width)
+        | KBytes v, KBytes_lit len | KBytes_lit len, KBytes v ->
+            (* Equality compares exact widths: the lowering renders
+               equality operands bare, so a short literal against a padded
+               cell would lower at unlike widths. Short literals are refused
+               here; zero-right-padding applies only to assignment. *)
+            len = v.width
         | KBytes_lit a, KBytes_lit b -> a = b
         | _ -> false in
       if not ok then

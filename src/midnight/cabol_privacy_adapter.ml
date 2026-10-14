@@ -265,6 +265,13 @@ let source_declaration ordinal (decl : Midnight_ir.declaration) =
   let value_type = match compact_type decl with
     | Some value_type -> value_type
     | None -> raise Outside in
+  (* Unsigned linkage stays on the existing CABOL route: the typed boundary
+     admits no Uint public arguments (no runtime narrower-bound check), and
+     claiming such a source here as Invalid would newly reject what the
+     legacy route still handles. *)
+  (match storage, value_type with
+  | Privacy_input.Public_argument, Privacy_input.Uint _ -> raise Outside
+  | _ -> ());
   let width_policy = match value_type with
     | Privacy_input.Boolean -> `Boolean
     | Privacy_input.Uint _ -> `Uint
