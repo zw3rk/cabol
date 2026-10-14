@@ -143,10 +143,14 @@ class Attribution(unittest.TestCase):
             # Commit A introduced only the VC heading.
             return [("a" * 40, "gap-closure(w1-exit): apply the proposals")] * 5
 
-        R.run(repo.root, True, blame_fn=blame, out=io.StringIO())
+        result = R.run(repo.root, True, blame_fn=blame, out=io.StringIO())
+        # w1-exit names no lane, so the commit alone does not decide.
         self.assertEqual(
             repo.read_extra("notes/cite.md"),
             "added with the first entry CBL-31\n")
+        cited = [o for o in result["occs"] if o["rel"].endswith("cite.md")]
+        self.assertEqual(len(cited), 1)
+        self.assertIsNone(cited[0]["entry"])
 
     def test_undecidable_is_left_and_reported(self):
         repo = Repo({"notes/cite.md": "see CBL-31 please\n"})
@@ -199,6 +203,14 @@ class Attribution(unittest.TestCase):
         self.assertEqual(
             repo.read_extra("notes/cite.md"),
             "CBL-310 and XCBL-31 and CBL-32 arithmetic\n")
+
+    def test_lane_suffix_inside_a_word_is_not_a_lane(self):
+        line = "positional value reads `value-of-nth` (CBL-31/32)"
+        start = line.index("CBL-31")
+        self.assertNotIn("DS", R.lanes_near(line, start, start + 6))
+        line2 = "see the CBL-31 (M-C) note"
+        start2 = line2.index("CBL-31")
+        self.assertIn("MC", R.lanes_near(line2, start2, start2 + 6))
 
     def test_phrase_needs_a_long_word_next_to_the_number(self):
         self.assertFalse(R.phrase_accepted(("bound",), 0, 2))

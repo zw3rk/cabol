@@ -416,6 +416,22 @@ def lanes_in(text):
     return {norm_lane(m.group(1)) for m in LANE_RE.finditer(text)}
 
 
+def lanes_near(line, start, end, radius=40):
+    """Lane tokens within `radius` characters of the id, on real boundaries.
+
+    Slicing the line first would make the tail of a word such as 'reads'
+    look like the lane DS.
+    """
+    found = set()
+    for m in LANE_RE.finditer(line):
+        if m.end() < start - radius or m.start() > end + radius:
+            continue
+        if start <= m.start() and m.end() <= end:
+            continue
+        found.add(norm_lane(m.group(1)))
+    return found
+
+
 def decide(old_id, prev, line, start, end, blame_commit, blame_subject,
            banner, active, entries):
     """Return (entry or None, evidence, candidates)."""
@@ -431,6 +447,12 @@ def decide(old_id, prev, line, start, end, blame_commit, blame_subject,
         # The open section is another lane's text. The merge commit that
         # introduced both does not decide this number.
         if same and banner and not any(e.lane == banner for e in same):
+            same = []
+        # A bulk merge subject names no lane. It may have introduced the
+        # only entry of this number and also prose that cites an older one.
+        # That commit narrows a set of several entries; it does not decide
+        # a single entry whose lane it does not name.
+        if len(same) == 1 and same[0].lane not in lanes_in(blame_subject or ""):
             same = []
         if same:
             signals.append(("commit", same))
@@ -455,8 +477,7 @@ def decide(old_id, prev, line, start, end, blame_commit, blame_subject,
             signals.append(("subject", uniq))
     near_named = []
     seen_near = set()
-    snippet = line[max(0, start - 40):min(len(line), end + 40)]
-    for lane in lanes_in(snippet):
+    for lane in lanes_near(line, start, end):
         for e in by_lane.get(lane, []):
             if e.key not in seen_near:
                 seen_near.add(e.key)
