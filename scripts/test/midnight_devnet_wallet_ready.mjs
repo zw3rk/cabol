@@ -1,0 +1,265 @@
+// Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
+// Bounded devnet-only SDK genesis NIGHT -> DUST readiness helper.
+//
+// Uses the installed pinned runtime SDK and established HD derivation only;
+// no cryptography is authored here. The flow mirrors production
+// `runtime/midnight/wallet.mjs` (WalletFacade 3.0.0, HD roles Zswap /
+// NightExternal / Dust) and the historical G4 harness
+// `lode/critical-review/midnight-direct-fullcycle-2026-10-01/harness/wallet.mjs`
+// (sync wait, unshielded NIGHT + spendable DUST observation,
+// `registerNightUtxosForDustGeneration` + sign/finalize/submit + dust wait).
+//
+// Safety order: profile network (devnet only, SDK `undeployed`) and loopback
+// endpoints are validated BEFORE any seed read or signing. Preprod/mainnet or
+// non-loopback endpoints refuse with INPUT and never touch secrets. Seed bytes,
+// keys, witness preimages and raw SDK errors never reach stdout, the report,
+// or logs; failures map to fixed safe classes. Balances are reported only when
+// actually read; an unread balance is `null` with `ok: false`, never a fake 0.
+//
+// Registration of existing unregistered genesis NIGHT UTXOs for DUST happens
+// ONLY with `--register`. No fund transfer is performed: the product driver
+// can use the same genesis wallet once DUST is ready.
+//
+// This helper performs no product map cycle and claims none.
+//
+// Usage:
+//   node scripts/test/midnight_devnet_wallet_ready.mjs \
+//     --runtime-root /absolute/nix-midnight-runtime-out \
+//     --profile /absolute/private/devnet.json \
+//     --private-dir /absolute/private/fresh-devnet-wallet \
+//     --report /absolute/private/fresh-devnet-wallet/readiness.json \
+//     [--register] [--sync-seconds 600] [--dust-seconds 180]
+import { execFileSync } from 'node:child_process';
+import { constants, openSync, closeSync, writeSync, lstatSync, statSync } from 'node:fs';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { isAbsolute, join, dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { registerHooks } from 'node:module';
+
+const FORMAT = 'cabol-devnet-wallet-readiness';
+const VERSION = 1;
+
+/** Fixed safe failure classes. Raw SDK messages, causes and URLs never leave. */
+const CLASSES = Object.freeze({
+  INPUT: 'MIDNIGHT-PRODUCT-INPUT',
+  ENVIRONMENT: 'MIDNIGHT-PRODUCT-ENVIRONMENT',
+  PENDING: 'MIDNIGHT-PRODUCT-PENDING',
+});
+
+function parseArguments(args) {
+  const options = { register: false, syncSeconds: 600, dustSeconds: 180 };
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--register') { options.register = true; continue; }
+    const value = args[++i];
+    if (value === undefined) throw new Error('usage');
+    if (arg === '--runtime-root') options.runtimeRoot = value;
+    else if (arg === '--profile') options.profilePath = value;
+    else if (arg === '--private-dir') options.privateDir = value;
+    else if (arg === '--report') options.reportPath = value;
+    else if (arg === '--sync-seconds') options.syncSeconds = Number(value);
+    else if (arg === '--dust-seconds') options.dustSeconds = Number(value);
+    else throw new Error('usage');
+  }
+  if (!isAbsolute(options.runtimeRoot ?? '') || !isAbsolute(options.profilePath ?? '') ||
+      !isAbsolute(options.privateDir ?? '') || !isAbsolute(options.reportPath ?? '') ||
+      !Number.isSafeInteger(options.syncSeconds) || options.syncSeconds < 1 || options.syncSeconds > 1800 ||
+      !Number.isSafeInteger(options.dustSeconds) || options.dustSeconds < 1 || options.dustSeconds > 1800)
+    throw new Error('usage');
+  const dir = resolve(options.privateDir), file = resolve(options.reportPath);
+  if (file !== dir && !file.startsWith(dir + '/')) throw new Error('usage');
+  return options;
+}
+
+/** Reject directories inside any Git checkout without reading secrets. */
+function rejectInsideCheckout(dir) {
+  try {
+    execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return;
+  }
+  throw new Error('usage');
+}
+
+function assertPrivateFile(path, kind = 'usage') {
+  let stat;
+  try {
+    stat = statSync(path);
+  } catch {
+    throw new Error(kind);
+  }
+  if (!stat.isFile() || (stat.mode & 0o077) !== 0) throw new Error(kind);
+}
+
+function isLoopback(hostname) {
+  const host = hostname.toLowerCase().replace(/^\[(.*)\]$/, '$1');
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
+/** Resolve bare SDK specifiers from the installed runtime, never NODE_PATH. */
+function installedImporter(runtimeWalletURL) {
+  const hook = registerHooks({ resolve(specifier, context, next) {
+    if (context.parentURL === import.meta.url && !specifier.startsWith('.') && !specifier.startsWith('/') && !specifier.includes(':'))
+      return next(specifier, { ...context, parentURL: runtimeWalletURL });
+    return next(specifier, context);
+  } });
+  const importer = (specifier) => import(specifier);
+  importer.close = () => hook.deregister();
+  return importer;
+}
+
+const strictComplete = (progress) =>
+  !!progress && typeof progress === 'object' && typeof progress.isStrictlyComplete === 'function'
+    ? progress.isStrictlyComplete.call(progress) : false;
+
+async function main(args) {
+  // Isolate raw SDK logging from the fixed public report. No diagnostic
+  // strings, wallet state, seed, key, or error text is intercepted or kept.
+  const output = process.stdout.write.bind(process.stdout);
+  for (const stream of [process.stdout, process.stderr])
+    stream.write = (_chunk, encoding, callback) => { (typeof encoding === 'function' ? encoding : callback)?.(); return true; };
+  for (const key of ['log', 'info', 'warn', 'error', 'debug', 'dir', 'trace']) console[key] = () => {};
+  const report = { format: FORMAT, version: VERSION, ok: false, code: CLASSES.ENVIRONMENT,
+    networkId: null, coinPublicKeyHex: null, nightUnshielded: null, nightShielded: null,
+    dustBalance: null, dustCoins: null, synced: false, registered: 0, registerTxId: null,
+    needsRegistration: null };
+  let exitCode = 1, importer, wallet, signalAborted = false, reportFile = null;
+  const controller = new AbortController();
+  const abort = () => { signalAborted = true; controller.abort(); };
+  process.once('SIGTERM', abort); process.once('SIGINT', abort);
+  try {
+    const options = parseArguments(args);
+    reportFile = resolve(options.reportPath);
+    report.code = CLASSES.INPUT;
+    rejectInsideCheckout(options.privateDir);
+    await mkdir(options.privateDir, { recursive: true, mode: 0o700 });
+    const dirStat = lstatSync(options.privateDir);
+    if (!dirStat.isDirectory() || (dirStat.mode & 0o077) !== 0) throw new Error('usage');
+    assertPrivateFile(options.profilePath);
+    const base = pathToFileURL(join(options.runtimeRoot, 'share/cabol/midnight/')).href;
+    const loader = await import(base + 'loader.mjs');
+    loader.installRuntimeResolver();
+    const config = await import(base + 'config.mjs');
+    const profile = config.validateProfile({
+      profile: JSON.parse(await readFile(options.profilePath, 'utf8')),
+      requireWallet: true,
+    });
+    // Devnet-only gate BEFORE any seed read or signing. The SDK maps devnet
+    // to the `undeployed` network identity; anything else refuses here.
+    if (profile.networkId !== 'devnet' || config.sdkNetworkId({ profile }) !== 'undeployed')
+      throw new Error('usage');
+    for (const endpoint of ['rpc', 'indexer', 'indexerWS', 'proofServer']) {
+      const url = new URL(profile.endpoints[endpoint]);
+      if (!isLoopback(url.hostname)) throw new Error('usage');
+    }
+    report.networkId = 'devnet';
+    report.code = CLASSES.ENVIRONMENT;
+    assertPrivateFile(profile.wallet.seedFile, 'environment');
+    assertPrivateFile(profile.wallet.passwordFile, 'environment');
+    importer = installedImporter(base + 'wallet.mjs');
+    const [ledger, facade, shielded, unshielded, dust, hd, rx, ws] = await Promise.all(
+      ['@midnight-ntwrk/ledger-v8', '@midnight-ntwrk/wallet-sdk-facade',
+       '@midnight-ntwrk/wallet-sdk-shielded', '@midnight-ntwrk/wallet-sdk-unshielded-wallet',
+       '@midnight-ntwrk/wallet-sdk-dust-wallet', '@midnight-ntwrk/wallet-sdk-hd',
+       'rxjs', 'ws'].map(importer));
+    globalThis.WebSocket ??= ws.WebSocket;
+    const seed = await config.readSecret({ path: profile.wallet.seedFile });
+    if (!/^(?:[a-fA-F0-9]{2}){16,64}$/.test(seed)) throw new Error('environment');
+    const raw = Buffer.from(seed, 'hex');
+    const derived = hd.HDWallet.fromSeed(raw);
+    raw.fill(0);
+    if (derived.type !== 'seedOk') throw new Error('environment');
+    const role = (r) => {
+      const k = derived.hdWallet.selectAccount(0).selectRole(r).deriveKeyAt(0);
+      if (k.type === 'keyOutOfBounds') throw new Error('environment');
+      return k.key;
+    };
+    const shieldedSeed = role(hd.Roles.Zswap), unshieldedSeed = role(hd.Roles.NightExternal), dustSeed = role(hd.Roles.Dust);
+    derived.hdWallet.clear();
+    const relayURL = new URL(profile.endpoints.rpc);
+    if (relayURL.protocol === 'https:') relayURL.protocol = 'wss:';
+    if (relayURL.protocol === 'http:') relayURL.protocol = 'ws:';
+    const sdkConfig = {
+      networkId: 'undeployed',
+      indexerClientConnection: { indexerHttpUrl: profile.endpoints.indexer, indexerWsUrl: profile.endpoints.indexerWS },
+      provingServerUrl: new URL(profile.endpoints.proofServer),
+      relayURL,
+      txHistoryStorage: new unshielded.InMemoryTransactionHistoryStorage(),
+      costParameters: { additionalFeeOverhead: 1000n, feeBlocksMargin: 5 },
+    };
+    const keystore = unshielded.createKeystore(unshieldedSeed, 'undeployed');
+    const shieldedSecretKeys = ledger.ZswapSecretKeys.fromSeed(shieldedSeed);
+    const dustSecretKey = ledger.DustSecretKey.fromSeed(dustSeed);
+    wallet = await facade.WalletFacade.init({
+      configuration: sdkConfig,
+      shielded: () => shielded.ShieldedWallet(sdkConfig).startWithSeed(shieldedSeed),
+      unshielded: () => unshielded.UnshieldedWallet(sdkConfig).startWithPublicKey(unshielded.PublicKey.fromKeyStore(keystore)),
+      dust: () => dust.DustWallet({ ...sdkConfig,
+        costParameters: { ...sdkConfig.costParameters, ledgerParams: ledger.LedgerParameters.initialParameters() } })
+        .startWithSeed(dustSeed, ledger.LedgerParameters.initialParameters().dust),
+    });
+    report.coinPublicKeyHex = Buffer.from(shieldedSecretKeys.coinPublicKey).toString('hex');
+    try {
+      await wallet.start(shieldedSecretKeys, dustSecretKey);
+    } catch { throw new Error('environment'); }
+    const syncMs = Math.min(options.syncSeconds, profile.timeouts.walletSyncSeconds) * 1000;
+    report.code = CLASSES.PENDING;
+    const synced = await rx.firstValueFrom(wallet.state().pipe(
+      rx.filter((s) => strictComplete(s.shielded.state.progress) && strictComplete(s.unshielded.progress) && strictComplete(s.dust.state.progress)),
+      rx.timeout({ first: Math.max(1, syncMs) }))).catch(() => null);
+    if (synced === null || controller.signal.aborted) throw new Error(signalAborted ? 'aborted' : 'pending');
+    report.synced = true;
+    const token = ledger.nativeToken().raw;
+    const state = await rx.firstValueFrom(wallet.state());
+    const night = (lane) => { const v = state[lane]?.balances?.[token]; return typeof v === 'bigint' ? v.toString(10) : null; };
+    report.nightUnshielded = night('unshielded');
+    report.nightShielded = night('shielded');
+    const dustNow = await rx.firstValueFrom(wallet.state());
+    report.dustCoins = Number.isSafeInteger(dustNow.dust?.availableCoins.length) ? dustNow.dust.availableCoins.length : null;
+    const dustBalance = dustNow.dust?.balance(new Date());
+    report.dustBalance = typeof dustBalance === 'bigint' ? dustBalance.toString(10) : null;
+    if (report.nightUnshielded === null || report.dustCoins === null || report.dustBalance === null) throw new Error('environment');
+    const unregistered = (dustNow.unshielded?.availableCoins ?? []).filter((c) => c?.meta?.registeredForDustGeneration === false);
+    report.needsRegistration = unregistered.length > 0 && report.dustCoins < 1;
+    if (report.needsRegistration && options.register) {
+      const recipe = await wallet.registerNightUtxosForDustGeneration(
+        unregistered, keystore.getPublicKey(), (payload) => keystore.signData(payload));
+      report.registerTxId = await wallet.submitTransaction(await wallet.finalizeRecipe(recipe));
+      report.registered = unregistered.length;
+      const dustReady = await rx.firstValueFrom(wallet.state().pipe(
+        rx.filter((s) => (s.dust?.availableCoins.length ?? 0) >= 1),
+        rx.timeout({ first: Math.max(1, options.dustSeconds * 1000) }))).catch(() => null);
+      if (dustReady === null || controller.signal.aborted) throw new Error(signalAborted ? 'aborted' : 'pending');
+      const after = await rx.firstValueFrom(wallet.state());
+      report.dustCoins = after.dust.availableCoins.length;
+      const afterBalance = after.dust?.balance(new Date());
+      report.dustBalance = typeof afterBalance === 'bigint' ? afterBalance.toString(10) : report.dustBalance;
+    }
+    report.ok = report.synced && BigInt(report.nightUnshielded) + BigInt(report.nightShielded) > 0n && report.dustCoins >= 1 && !signalAborted;
+    report.code = report.ok ? 'READY' : signalAborted ? CLASSES.PENDING : CLASSES.ENVIRONMENT;
+    exitCode = report.ok ? 0 : 1;
+  } catch (error) {
+    // Fixed safe classes only: usage/input refusals (incl. preprod and
+    // non-loopback) exit 2; nothing secret or vendor-textured is reported.
+    if (error instanceof Error && error.message === 'usage') { report.code = CLASSES.INPUT; exitCode = 2; }
+    else if (error instanceof Error && error.message === 'pending') { report.code = CLASSES.PENDING; exitCode = 1; }
+    else if (error instanceof Error && error.message === 'aborted') { report.code = CLASSES.PENDING; exitCode = 1; }
+    else { report.code = report.code === CLASSES.INPUT ? CLASSES.INPUT : CLASSES.ENVIRONMENT; exitCode = report.code === CLASSES.INPUT ? 2 : 1; }
+    report.ok = false;
+  } finally {
+    try { await wallet?.stop(); } catch { if (report.ok) { report.ok = false; exitCode = 1; } }
+    try { importer?.close(); } catch { if (report.ok) { report.ok = false; exitCode = 1; } }
+    process.removeListener('SIGTERM', abort); process.removeListener('SIGINT', abort);
+  }
+  const line = JSON.stringify(report) + '\n';
+  if (reportFile !== null) {
+    try {
+      const fd = openSync(reportFile, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
+      try { let offset = 0; const bytes = Buffer.from(line); while (offset < bytes.length) offset += writeSync(fd, bytes, offset); }
+      finally { closeSync(fd); }
+    } catch { exitCode = exitCode === 0 ? 1 : exitCode; report.ok = false; }
+  }
+  output(line, () => process.exit(signalAborted ? 1 : exitCode));
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await main(process.argv.slice(2));
