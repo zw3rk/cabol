@@ -415,12 +415,14 @@ async function main() {
         "export * as contracts from '@midnight-ntwrk/midnight-js-contracts';",
         "export * as proofHttp from '@midnight-ntwrk/midnight-js-http-client-proof-provider';",
         "export * as types from '@midnight-ntwrk/midnight-js-types';",
+        "export * as network from '@midnight-ntwrk/midnight-js-network-id';",
         "export * as ledger from '@midnight-ntwrk/ledger-v8';",
         "export * as runtime from '@midnight-ntwrk/compact-runtime';",
         '',
       ].join('\n'));
       const sdk = await withDeadline(deadlineMs, () => import(pathToFileURL(path.join(temporary, 'sdk-loader.mjs')).href), 'sdk-load-timeout');
       metadata.stage = 'sdk-loaded';
+      sdk.network.setNetworkId(networkId);
       const probe = createRequire(path.join(nodeModules, 'runtime-probe.cjs'));
       const RT = probe('@midnight-ntwrk/compact-runtime');
       const module = await withDeadline(deadlineMs,
@@ -667,6 +669,14 @@ async function main() {
     // scratch removed above; sync metadata is already on disk.
     process.exit(0);
   } catch (error) {
+    // Report code locations only: error messages may contain private inputs.
+    metadata.errorLocations = String(error?.stack ?? '').split('\n')
+      .filter((line) => /^\s+at\s/.test(line))
+      .flatMap((line) => {
+        const location = line.match(/\/([A-Za-z0-9_.-]+\.m?js):(\d+):(\d+)/);
+        return location ? [{ file: location[1], line: Number(location[2]),
+          column: Number(location[3]) }] : [];
+      }).slice(0, 4);
     if (options.metadataOut && error?.harnessExit !== 2) {
       try {
         metadata.outcome = error?.harnessKind ?? 'environment-failure';
