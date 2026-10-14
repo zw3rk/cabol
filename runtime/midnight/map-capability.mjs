@@ -87,10 +87,14 @@ export function checkMapStorageRow(row) {
   return true;
 }
 
-/** Scalar argument/result rows must stay scalar. Maps, wrong widths and raw
- * DATA refuse here; the existing scalar codec owns the exact widths. */
+/** Scalar argument/result rows must stay scalar. Maps, wrong widths and any
+ * raw DATA refuse here; the existing scalar codec owns the exact widths. */
 export function checkScalarWireRow(row) {
   if (isMapStorageRow(row)) fail('Map arguments and results are unsupported');
+  if (row?.usage === 'DATA' || row?.returnUsage === 'DATA' ||
+      row?.fieldPayloadKind === 'raw-data' || row?.returnFieldPayloadKind === 'raw-data') {
+    fail('Raw data boundaries are unsupported');
+  }
   scalarType({ type: row });
   return true;
 }
@@ -105,11 +109,20 @@ function descriptorById(descriptors, id) {
   return found;
 }
 
+/** Narrow descriptor vocabulary for the enrolled C1 shape, as OCaml policy:
+ * exactly Bytes<32>, Uint<64>, the single map and the Uint<8> cell index. */
 function checkScalarDescriptor(desc) {
-  if (!desc || typeof desc !== 'object') fail('Unsupported descriptor');
+  if (!desc || typeof desc !== 'object' || Array.isArray(desc)) fail('Unsupported descriptor');
   if (desc.kind === 'map' || isMapCompactType(desc.compactType)) {
     fail('Map shape is outside the enrolled subset');
   }
+  const bytes32 = desc.kind === 'bytes' && desc.compactType === MAP_KEY_COMPACT &&
+    desc.length === MAP_KEY_WIDTH;
+  const uint64 = desc.kind === 'uint' && desc.compactType === MAP_VALUE_COMPACT &&
+    desc.bits === 64 && desc.max === '18446744073709551615';
+  const uint8cell = desc.kind === 'uint' && desc.compactType === 'Uint<8>' &&
+    desc.bits === 8 && desc.max === '255';
+  if (!bytes32 && !uint64 && !uint8cell) fail('Map shape is outside the enrolled subset');
 }
 
 /** Validate exec descriptors for the single enrolled map plus its exact
@@ -117,6 +130,10 @@ function checkScalarDescriptor(desc) {
 function checkDescriptors(descriptors) {
   if (!Array.isArray(descriptors)) fail('Unsupported descriptor');
   uniqueIds(descriptors.map((d) => d?.id), 'Duplicate descriptor');
+  for (const desc of descriptors) {
+    if (!desc || typeof desc !== 'object' || Array.isArray(desc)) fail('Unsupported descriptor');
+    if (desc.kind !== 'map' && !isMapCompactType(desc.compactType)) checkScalarDescriptor(desc);
+  }
   const maps = descriptors.filter((d) => d?.kind === 'map' || isMapCompactType(d?.compactType));
   if (maps.length !== 1) fail('Map shape is outside the enrolled subset');
   const map = maps[0];
@@ -179,36 +196,68 @@ function wireTypeOf(wires, id) {
 }
 
 /** Admit exactly one present read, or one disclosed insert followed by one
- * present read of the same cell and key wire, returning the read result.
- * Only pure reference-copy eval steps are allowed alongside the map queries;
- * computed keys, branches, witnesses, extra or mixed queries refuse. Graph
- * and operand identity decide; circuit names never do. */
-function circuitQueryShape({ circuit, cell, mapId }) {
+ * present read of the same cell and public key root, returning the read
+ * result. The narrow OCaml-aligned rule: eval/query-read outputs assign a
+ * wire exactly once and never overwrite a public, constant, ledger or
+ * already-defined wire; exactly one return closes the body. Key, value and
+ * return identity resolve through pure reference-copy aliases to the public
+ * input at the actual query position, so alias wire IDs may differ while the
+ * public key root stays identical. Required args are exactly [Bytes<32>] for
+ * a read and [Bytes<32>, Uint<64>] for an insert-read, with wire public
+ * roles, descriptor/ABI type and order verified. No unused inputs, witness
+ * callbacks, branches, computed keys or extra/mixed queries. Graph and
+ * operand identity decide; circuit names never do. */
+function circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args }) {
   const wires = wireTable(circuit);
+  for (const wire of wires.values()) {
+    if ((wire?.type === MAP_COMPACT || isMapCompactType(wire?.type)) && wire?.constant != null) {
+      fail('Map wires carry no constant');
+    }
+  }
   const ledgerMaps = [...wires.values()].filter((w) => w?.type === MAP_COMPACT && w?.role === 'ledger');
   if (ledgerMaps.length !== 1) fail('Map shape is outside the enrolled subset');
   if (ledgerMaps[0]?.descriptor !== mapId) fail('Inconsistent ABI and execution metadata');
+  const ledgerId = ledgerMaps[0].id;
   const publicInputs = circuit?.publicInputs;
   if (!Array.isArray(publicInputs)) fail('Unsupported execution step');
+  if (circuit?.returnType !== MAP_VALUE_COMPACT) fail('Map shape is outside the enrolled subset');
+  const publicWires = new Set();
   for (const input of publicInputs) {
     const wire = wires.get(input?.wire);
     if (!wire) fail('Unknown execution wire');
+    if (wire.role !== 'public-input') fail('Map shape is outside the enrolled subset');
     if (wireTypeOf(wires, input.wire) === MAP_COMPACT || isMapCompactType(input?.descriptor)) {
       fail('Map public inputs are outside the enrolled subset');
     }
+    publicWires.add(input.wire);
   }
-  if (circuit?.returnType !== MAP_VALUE_COMPACT) fail('Map shape is outside the enrolled subset');
   const body = circuit?.body;
   if (!Array.isArray(body) || body.length === 0) fail('Unsupported execution step');
-  let reads = [];
-  let inserts = [];
-  const bound = new Set();
-  for (const input of publicInputs) bound.add(input.wire);
-  bound.add(ledgerMaps[0].id);
+  const reads = [];
+  const inserts = [];
+  const returns = [];
+  const bound = new Set(publicWires);
+  const defined = new Set();
+  const copies = new Map();
+  for (const wire of wires.values()) {
+    if (wire?.role !== 'ledger' && wire?.constant != null && typeof wire?.id === 'string') {
+      bound.add(wire.id);
+    }
+  }
   const requireBound = (id) => {
-    if (!bound.has(id)) fail('Execution reads an unbound wire');
+    if (typeof id !== 'string' || !bound.has(id)) fail('Execution reads an unbound wire');
   };
-  for (const step of body) {
+  const requireFreshOutput = (id) => {
+    if (typeof id !== 'string' || !wires.has(id)) fail('Unknown execution wire');
+    if (publicWires.has(id) || defined.has(id)) {
+      fail('Map shape rebinds an already-defined wire');
+    }
+    const wire = wires.get(id);
+    if (wire?.role === 'ledger' || wire?.constant != null) {
+      fail('Map shape rebinds an already-defined wire');
+    }
+  };
+  body.forEach((step, index) => {
     switch (step?.step) {
       case 'eval': {
         const expr = step?.expr;
@@ -216,10 +265,15 @@ function circuitQueryShape({ circuit, cell, mapId }) {
             typeof step.into !== 'string') {
           fail('Map values never flow through scalar operators');
         }
-        requireBound(expr.wire);
+        // A reference to the ledger-map wire binds the non-readable cell
+        // marker without reading a value; every other eval reads.
+        if (expr.wire !== ledgerId) requireBound(expr.wire);
+        requireFreshOutput(step.into);
         if (wireTypeOf(wires, step.into) !== wireTypeOf(wires, expr.wire)) {
           fail('Map shape is outside the enrolled subset');
         }
+        copies.set(step.into, expr.wire);
+        defined.add(step.into);
         bound.add(step.into);
         break;
       }
@@ -230,8 +284,10 @@ function circuitQueryShape({ circuit, cell, mapId }) {
         if (wireTypeOf(wires, step.keyWire) !== MAP_KEY_COMPACT) fail('Unsupported map key wire');
         if (wireTypeOf(wires, step.into) !== MAP_VALUE_COMPACT) fail('Unsupported map value wire');
         requireBound(step.keyWire);
+        requireFreshOutput(step.into);
+        defined.add(step.into);
         bound.add(step.into);
-        reads.push(step);
+        reads.push({ step, index });
         break;
       }
       case 'query-map-insert': {
@@ -246,47 +302,139 @@ function circuitQueryShape({ circuit, cell, mapId }) {
         }
         requireBound(step.keyWire);
         requireBound(step.valueWire);
-        inserts.push(step);
+        inserts.push({ step, index });
         break;
       }
       case 'return': {
         if (typeof step.wire !== 'string') fail('Unsupported execution step');
         requireBound(step.wire);
+        if (step.returnType !== undefined && step.returnType !== MAP_VALUE_COMPACT) {
+          fail('Map shape is outside the enrolled subset');
+        }
+        if (step.returnDescriptor !== undefined && step.returnDescriptor !== valueId) {
+          fail('Inconsistent ABI and execution metadata');
+        }
+        returns.push({ step, index });
         break;
       }
       default:
         fail('Unsupported execution step');
     }
-  }
+  });
   if (reads.length !== 1 || inserts.length > 1) fail('Map shape is outside the enrolled subset');
-  const read = reads[0];
-  const last = body[body.length - 1];
-  if (last?.step !== 'return' || last?.wire !== read.into) {
+  if (returns.length !== 1 || returns[0].index !== body.length - 1) {
+    fail('Map circuits return exactly once at the body end');
+  }
+  const [{ step: read }] = reads;
+  const queryShape = inserts.length === 1 ? 'insert-present-read' : 'present-read';
+  if (inserts.length === 1 && inserts[0].index > reads[0].index) {
     fail('Map shape is outside the enrolled subset');
   }
-  if (inserts.length === 1) {
-    const insert = inserts[0];
-    if (body.indexOf(insert) > body.indexOf(read)) fail('Map shape is outside the enrolled subset');
-    if (insert.keyWire !== read.keyWire) fail('Map shape is outside the enrolled subset');
-    if (insert.cell !== read.cell) fail('Map shape is outside the enrolled subset');
-    return 'insert-present-read';
+  const expectedArgs = queryShape === 'insert-present-read'
+    ? [MAP_KEY_COMPACT, MAP_VALUE_COMPACT]
+    : [MAP_KEY_COMPACT];
+  if (!Array.isArray(args) || args.length !== expectedArgs.length ||
+      publicInputs.length !== expectedArgs.length) {
+    fail('Map shape is outside the enrolled subset');
   }
-  return 'present-read';
+  args.forEach((arg, order) => {
+    if (arg?.compactType !== expectedArgs[order]) fail('Map shape is outside the enrolled subset');
+  });
+  const keyInput = publicInputs[0];
+  if (keyInput?.descriptor !== keyId || wireTypeOf(wires, keyInput.wire) !== MAP_KEY_COMPACT) {
+    fail('Inconsistent ABI and execution metadata');
+  }
+  let valueInput = null;
+  if (queryShape === 'insert-present-read') {
+    valueInput = publicInputs[1];
+    if (valueInput?.descriptor !== valueId || wireTypeOf(wires, valueInput.wire) !== MAP_VALUE_COMPACT) {
+      fail('Inconsistent ABI and execution metadata');
+    }
+  }
+  // Reference origin resolves through the pure-copy aliases defined before
+  // the actual query position to the public input identity.
+  const origin = (id) => {
+    let current = id;
+    while (copies.has(current)) current = copies.get(current);
+    return current;
+  };
+  if (origin(read.keyWire) !== keyInput.wire) fail('Map query key is not the public key input');
+  const consumed = new Set([keyInput.wire]);
+  if (queryShape === 'insert-present-read') {
+    const [{ step: insert }] = inserts;
+    if (insert.cell !== read.cell) fail('Map shape is outside the enrolled subset');
+    if (origin(insert.keyWire) !== keyInput.wire) fail('Map query key is not the public key input');
+    if (origin(insert.valueWire) !== valueInput.wire) {
+      fail('Map insert value is not the second public input');
+    }
+    consumed.add(valueInput.wire);
+  }
+  for (const input of publicInputs) {
+    if (!consumed.has(input.wire)) fail('Map circuit leaves a public input unused');
+  }
+  if (origin(returns[0].step.wire) !== read.into) {
+    fail('Map shape is outside the enrolled subset');
+  }
+  checkTranscriptOrder({ circuit, body, publicInputs, reads, inserts, returns });
+  return queryShape;
+}
+
+/** The emitted transcript order restates the actual body: public inputs in
+ * order, then each map query and the single return at its body index. */
+function checkTranscriptOrder({ circuit, body, publicInputs, reads, inserts, returns }) {
+  const expected = publicInputs.map((input, seq) => ({
+    seq, kind: 'input', wire: input.wire, descriptor: input.descriptor,
+  }));
+  const queries = new Map([...reads, ...inserts].map(({ step, index }) => [index, step]));
+  body.forEach((step, index) => {
+    if (queries.has(index)) {
+      expected.push({ seq: expected.length, kind: step.step, cell: step.cell,
+        stepIndex: `body[${index}]` });
+    } else if (index === returns[0].index) {
+      expected.push({ seq: expected.length, kind: 'return', stepIndex: `body[${index}]` });
+    }
+  });
+  const actual = circuit?.transcriptOrder;
+  if (!Array.isArray(actual) || actual.length !== expected.length) {
+    fail('Inconsistent execution transcript');
+  }
+  actual.forEach((entry, index) => {
+    const want = expected[index];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      fail('Inconsistent execution transcript');
+    }
+    if (JSON.stringify(Object.keys(entry).sort()) !== JSON.stringify(Object.keys(want).sort())) {
+      fail('Inconsistent execution transcript');
+    }
+    for (const key of Object.keys(want)) {
+      if (entry[key] !== want[key]) fail('Inconsistent execution transcript');
+    }
+  });
+  return true;
 }
 
 /** Reconstruct the exact shared capability from validated ABI+exec. Scalar
  * contracts return null; anything outside the single enrolled cell refuses. */
 export function deriveMapCapability({ abi, exec } = {}) {
-  const storage = abi?.declarationAbi?.storage;
-  const entries = abi?.declarationAbi?.entries;
+  const decl = abi?.declarationAbi;
+  const storage = decl?.storage;
+  const entries = decl?.entries;
   if (!Array.isArray(storage) || !Array.isArray(entries)) fail('Missing ABI declarations');
+  if (!Array.isArray(decl?.witnessCallbacks) || decl.witnessCallbacks.length !== 0) {
+    fail('Witness callbacks are outside the enrolled subset');
+  }
   const descriptors = exec?.descriptors;
   const cells = exec?.cells;
   const circuits = exec?.circuits;
   if (!Array.isArray(descriptors) || !Array.isArray(cells) || !Array.isArray(circuits)) {
     fail('Unsupported descriptor');
   }
-  const { mapId } = checkDescriptors(descriptors);
+  const { mapId, keyId, valueId } = checkDescriptors(descriptors);
+  const dcell = descriptors.find((d) => d?.id === 'dcell');
+  if (!dcell || dcell.kind !== 'uint' || dcell.compactType !== 'Uint<8>' ||
+      dcell.bits !== 8 || dcell.max !== '255') {
+    fail('Map shape is outside the enrolled subset');
+  }
   const cell = checkCells(cells, { mapId });
   const ledgerRows = storage.filter((row) => row?.storage === 'ledger');
   if (ledgerRows.length !== 1) fail('Map shape is outside the enrolled subset');
@@ -312,7 +460,7 @@ export function deriveMapCapability({ abi, exec } = {}) {
     const entry = entries.find((row) => row?.compactName === compactName);
     if (!entry) fail('Missing matching ABI row');
     if (entry.returnType !== MAP_VALUE_COMPACT) fail('Map arguments and results are unsupported');
-    checkScalarWireRow({ compactType: entry.returnType });
+    checkScalarWireRow(entry);
     const args = entry.publicArgs;
     if (!Array.isArray(args)) fail('Missing public argument declarations');
     for (const arg of args) checkScalarWireRow(arg);
@@ -325,7 +473,7 @@ export function deriveMapCapability({ abi, exec } = {}) {
         fail('Inconsistent ABI and execution metadata');
       }
     });
-    const queryShape = circuitQueryShape({ circuit, cell, mapId });
+    const queryShape = circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args });
     return { compactName, queryShape };
   });
   return {

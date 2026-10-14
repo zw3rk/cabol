@@ -78,14 +78,17 @@ const profile = { format: 'cabol-midnight-profile', version: 1, name: 'test',
 const manifestProfile = { networkId: 'devnet', irMinor: 0, runtime: { ...profile.runtime },
   serializer: { ...profile.serializer }, zkir: { ...profile.zkir } };
 
-async function readWith({ accessor: acc, env, mapCapability: mapCap }) {
+async function readWith({ accessor: acc, env, mapCapability: mapCap, onProvider } = {}) {
   const loaded = { abi: { storage: [mapRow()] }, mapCapability: mapCap,
     packageDigest: 'a'.repeat(64), module: { ledger: () => ({ balances: acc }) } };
   return read({ env, loaded, profile, validatedBundle: { manifest: { profile: manifestProfile } },
     contractAddress: 'b'.repeat(64), deadlineEpochMs: Date.now() + 60000,
     dependencies: {
       loadCheckedContract: async () => loaded,
-      createPublicDataProvider: async () => ({ queryContractState: async () => ({ data: null }) }),
+      createPublicDataProvider: async () => {
+        onProvider?.();
+        return { queryContractState: async () => ({ data: null }) };
+      },
       verifyDeployedIdentity: async () => {},
     } });
 }
@@ -107,4 +110,32 @@ test('read refuses with the flag off, without capability, or on duplicate keys',
     { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
   await assert.rejects(readWith({ accessor: accessor([[keyA(), 1n], [keyA(), 2n]]), env: ON, mapCapability: capability }),
     { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+});
+
+test('refused map reads create no provider; the scalar route still does', async () => {
+  let providerCalls = 0;
+  const onProvider = () => { providerCalls += 1; };
+  await assert.rejects(readWith({ accessor: accessor([[keyA(), 1n]]),
+    env: OFF, mapCapability: capability, onProvider }), { code: 'MIDNIGHT-PRODUCT-INPUT' });
+  await assert.rejects(readWith({ accessor: accessor([[keyA(), 1n]]),
+    env: ON, mapCapability: null, onProvider }), { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
+  assert.equal(providerCalls, 0);
+  const scalarRow = { sourceName: 'COUNT', compactName: 'count',
+    storage: 'ledger', compactType: 'Uint<64>' };
+  const loaded = { abi: { storage: [scalarRow] }, mapCapability: null,
+    packageDigest: 'a'.repeat(64), module: { ledger: () => ({ count: 7n }) } };
+  const out = await read({ env: OFF, loaded, profile,
+    validatedBundle: { manifest: { profile: manifestProfile } },
+    contractAddress: 'b'.repeat(64), deadlineEpochMs: Date.now() + 60000,
+    dependencies: {
+      loadCheckedContract: async () => loaded,
+      createPublicDataProvider: async () => {
+        onProvider();
+        return { queryContractState: async () => ({ data: null }) };
+      },
+      verifyDeployedIdentity: async () => {},
+    } });
+  assert.equal(providerCalls, 1);
+  assert.deepEqual(out.ledger, [{ sourceName: 'COUNT', compactName: 'count',
+    value: { kind: 'uint', decimal: '7' } }]);
 });

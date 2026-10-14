@@ -36,14 +36,14 @@ export async function publicContract({ loaded, profile, contractAddress, deadlin
 export async function read(options) {
   const env = options?.env ?? process.env;
   const loaded = await checkedContract(options);
-  const { contractState } = await publicContract({ ...options, loaded });
-  const ledger = loaded.module.ledger(contractState.data);
   const rows = loaded.abi.storage.filter((row) => row.storage === 'ledger');
   if (rows.some((row) => isMapStorageRow(row))) {
     if (!mapReadsOptIn({ env })) fail('INPUT');
     if (!loaded.mapCapability) fail('PACKAGE');
     if (rows.filter((row) => isMapStorageRow(row)).length !== 1) fail('PACKAGE');
   }
+  const { contractState } = await publicContract({ ...options, loaded });
+  const ledger = loaded.module.ledger(contractState.data);
   const fields = rows.map((row) => {
     if (!Object.hasOwn(ledger, row.compactName)) fail('PACKAGE');
     if (isMapStorageRow(row)) {

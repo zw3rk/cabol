@@ -81,6 +81,11 @@ const presentRead = (compactName) => ({
     { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0003', into: 'wire-0004' },
     { step: 'return', wire: 'wire-0004', returnType: 'Uint<64>', returnDescriptor: 'd1' },
   ],
+  transcriptOrder: [
+    { seq: 0, kind: 'input', wire: 'wire-0001', descriptor: 'd0' },
+    { seq: 1, kind: 'query-map-read', cell: 0, stepIndex: 'body[2]' },
+    { seq: 2, kind: 'return', stepIndex: 'body[3]' },
+  ],
   status: 'ready', unavailable: null,
 });
 
@@ -111,6 +116,13 @@ const insertPresentRead = (compactName) => ({
     { step: 'eval', into: 'wire-0007', expr: { kind: 'reference', wire: 'wire-0003' } },
     { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'wire-0004', into: 'wire-0006' },
     { step: 'return', wire: 'wire-0006', returnType: 'Uint<64>', returnDescriptor: 'd1' },
+  ],
+  transcriptOrder: [
+    { seq: 0, kind: 'input', wire: 'wire-0001', descriptor: 'd0' },
+    { seq: 1, kind: 'input', wire: 'wire-0002', descriptor: 'd1' },
+    { seq: 2, kind: 'query-map-insert', cell: 0, stepIndex: 'body[2]' },
+    { seq: 3, kind: 'query-map-read', cell: 0, stepIndex: 'body[4]' },
+    { seq: 4, kind: 'return', stepIndex: 'body[5]' },
   ],
   status: 'ready', unavailable: null,
 });
@@ -210,9 +222,9 @@ test('deriveMapCapability rejects computed keys, branches, witnesses and extra q
   const silent = validExec();
   silent.circuits[0].body[2].disclosure = false;
   cases.push(silent);
-  const rekeyed = validExec();
-  rekeyed.circuits[0].body[4].keyWire = 'wire-0001';
-  cases.push(rekeyed);
+  // Reading through the public wire directly (wire-0001 instead of its
+  // wire-0004 alias) stays admitted: identity is the public key root, not
+  // the alias wire string. Constant-rooted keys refuse (covered below).
   for (const exec of cases) {
     assert.throws(() => deriveMapCapability(
       { abi: { declarationAbi: validAbi().declarationAbi }, exec }));
@@ -269,6 +281,205 @@ test('loader refuses maps with the flag off and loads the exact capability with 
   const loaded = await loadCheckedContract({ validatedBundle: good, env: ON });
   assert.deepEqual(loaded.mapCapability, capability);
   t.after(() => rm(good.root, { recursive: true, force: true }).catch(() => {}));
+});
+
+// Fully renamed operand graph: alias wire IDs differ from the source shape,
+// the insert key travels a two-hop copy chain, the read uses the public key
+// wire directly, and the return flows through a copy alias. Identity is the
+// public input root, so the same capability derives.
+const aliasInsertRead = (compactName) => ({
+  sourceName: 'WRITE', compactName, returnType: 'Uint<64>', returnDescriptor: 'd1',
+  publicInputs: [
+    { name: 'ACCOUNT-KEY', compactName: 'account_key', descriptor: 'd0', wire: 'k0', order: 0 },
+    { name: 'NEW-BALANCE', compactName: 'new_balance', descriptor: 'd1', wire: 'v0', order: 1 },
+  ],
+  wires: [
+    { id: 'k0', type: 'Bytes<32>', role: 'public-input', storage: 'linkage',
+      constant: null, name: 'account_key', descriptor: 'd0' },
+    { id: 'v0', type: 'Uint<64>', role: 'public-input', storage: 'linkage',
+      constant: null, name: 'new_balance', descriptor: 'd1' },
+    { id: 'm0', type: 'Map<Bytes<32>, Uint<64>>', role: 'ledger',
+      storage: 'ledger', constant: null, name: 'balances', descriptor: 'd2' },
+    { id: 'ka', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+    { id: 'kb', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+    { id: 'va', type: 'Uint<64>', role: null, storage: null, constant: null, descriptor: 'd1' },
+    { id: 'r0', type: 'Uint<64>', role: null, storage: null, constant: null, descriptor: 'd1' },
+    { id: 'mm', type: 'Map<Bytes<32>, Uint<64>>', role: null,
+      storage: null, constant: null, descriptor: 'd2' },
+  ],
+  body: [
+    { step: 'eval', into: 'ka', expr: { kind: 'reference', wire: 'k0' } },
+    { step: 'eval', into: 'kb', expr: { kind: 'reference', wire: 'ka' } },
+    { step: 'eval', into: 'va', expr: { kind: 'reference', wire: 'v0' } },
+    { step: 'query-map-insert', cell: 0, descriptor: 'd2', keyWire: 'kb',
+      valueWire: 'va', mapWrite: { operation: 'insert', readModifyWrite: false }, disclosure: true },
+    { step: 'eval', into: 'mm', expr: { kind: 'reference', wire: 'm0' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'k0', into: 'r0' },
+    { step: 'return', wire: 'r0', returnType: 'Uint<64>', returnDescriptor: 'd1' },
+  ],
+  transcriptOrder: [
+    { seq: 0, kind: 'input', wire: 'k0', descriptor: 'd0' },
+    { seq: 1, kind: 'input', wire: 'v0', descriptor: 'd1' },
+    { seq: 2, kind: 'query-map-insert', cell: 0, stepIndex: 'body[3]' },
+    { seq: 3, kind: 'query-map-read', cell: 0, stepIndex: 'body[5]' },
+    { seq: 4, kind: 'return', stepIndex: 'body[6]' },
+  ],
+  status: 'ready', unavailable: null,
+});
+
+const aliasPresentRead = (compactName) => ({
+  sourceName: 'READ', compactName, returnType: 'Uint<64>', returnDescriptor: 'd1',
+  publicInputs: [{ name: 'ACCOUNT-KEY', compactName: 'account_key',
+    descriptor: 'd0', wire: 'k0', order: 0 }],
+  wires: [
+    { id: 'k0', type: 'Bytes<32>', role: 'public-input', storage: 'linkage',
+      constant: null, name: 'account_key', descriptor: 'd0' },
+    { id: 'm0', type: 'Map<Bytes<32>, Uint<64>>', role: 'ledger',
+      storage: 'ledger', constant: null, name: 'balances', descriptor: 'd2' },
+    { id: 'ka', type: 'Bytes<32>', role: null, storage: null, constant: null, descriptor: 'd0' },
+    { id: 'r0', type: 'Uint<64>', role: null, storage: null, constant: null, descriptor: 'd1' },
+    { id: 'ra', type: 'Uint<64>', role: null, storage: null, constant: null, descriptor: 'd1' },
+    { id: 'mm', type: 'Map<Bytes<32>, Uint<64>>', role: null,
+      storage: null, constant: null, descriptor: 'd2' },
+  ],
+  body: [
+    { step: 'eval', into: 'mm', expr: { kind: 'reference', wire: 'm0' } },
+    { step: 'eval', into: 'ka', expr: { kind: 'reference', wire: 'k0' } },
+    { step: 'query-map-read', cell: 0, descriptor: 'd2', keyWire: 'ka', into: 'r0' },
+    { step: 'eval', into: 'ra', expr: { kind: 'reference', wire: 'r0' } },
+    { step: 'return', wire: 'ra', returnType: 'Uint<64>', returnDescriptor: 'd1' },
+  ],
+  transcriptOrder: [
+    { seq: 0, kind: 'input', wire: 'k0', descriptor: 'd0' },
+    { seq: 1, kind: 'query-map-read', cell: 0, stepIndex: 'body[2]' },
+    { seq: 2, kind: 'return', stepIndex: 'body[4]' },
+  ],
+  status: 'ready', unavailable: null,
+});
+
+test('renamed alias-copy operands derive the identical capability', () => {
+  const exec = validExec();
+  exec.circuits = [aliasInsertRead('alpha_write'), aliasPresentRead('beta_read')];
+  assert.deepEqual(deriveMapCapability({ abi: { declarationAbi: validAbi().declarationAbi }, exec }), {
+    id: MAP_CAPABILITY_ID, cell: 0, keyWidth: 32, valueWidth: 8,
+    circuits: [
+      { compactName: 'alpha_write', queryShape: 'insert-present-read' },
+      { compactName: 'beta_read', queryShape: 'present-read' },
+    ],
+  });
+});
+
+test('single assignment refuses rebinding public, ledger and defined wires', () => {
+  const intoDefined = validExec();
+  intoDefined.circuits[1].body[1].into = 'wire-0005';
+  const intoPublic = validExec();
+  intoPublic.circuits[1].body[1].into = 'wire-0001';
+  const intoLedger = validExec();
+  intoLedger.circuits[1].body[0].into = 'wire-0002';
+  for (const exec of [intoDefined, intoPublic, intoLedger]) {
+    assert.throws(() => deriveMapCapability(
+      { abi: { declarationAbi: validAbi().declarationAbi }, exec }), /already-defined/);
+  }
+});
+
+test('early returns and dead queries refuse: exactly one return at the end', () => {
+  const early = validExec();
+  early.circuits[1].body.splice(2, 0,
+    { step: 'return', wire: 'wire-0003', returnType: 'Uint<64>', returnDescriptor: 'd1' });
+  const trailing = validExec();
+  trailing.circuits[1].body = [trailing.circuits[1].body[0], trailing.circuits[1].body[1],
+    trailing.circuits[1].body[3], trailing.circuits[1].body[2]];
+  assert.throws(() => deriveMapCapability(
+    { abi: { declarationAbi: validAbi().declarationAbi }, exec: early }), /exactly once/);
+  // The dead query after the early return never produces the returned wire.
+  assert.throws(() => deriveMapCapability(
+    { abi: { declarationAbi: validAbi().declarationAbi }, exec: trailing }), /unbound wire/);
+});
+
+test('constant-rooted keys refuse: the key must be the public key input', () => {
+  const direct = validExec();
+  direct.circuits[1].wires.push({ id: 'ck', type: 'Bytes<32>', role: null,
+    storage: null, constant: { kind: 'bytes', hex: '00'.repeat(32) }, descriptor: 'd0' });
+  direct.circuits[1].body[2].keyWire = 'ck';
+  const alias = validExec();
+  alias.circuits[1].wires.push({ id: 'ck', type: 'Bytes<32>', role: null,
+    storage: null, constant: { kind: 'bytes', hex: '00'.repeat(32) }, descriptor: 'd0' });
+  alias.circuits[1].body[1].expr.wire = 'ck';
+  for (const exec of [direct, alias]) {
+    assert.throws(() => deriveMapCapability(
+      { abi: { declarationAbi: validAbi().declarationAbi }, exec }), /not the public key input/);
+  }
+});
+
+test('required args are exactly [Bytes32] and [Bytes32, Uint64]', () => {
+  const readAbi = validAbi();
+  readAbi.declarationAbi.entries[1].publicArgs = [keyArg(), valArg()];
+  const readExec = validExec();
+  readExec.circuits[1].wires.push({ id: 'wx', type: 'Uint<64>', role: 'public-input',
+    storage: 'linkage', constant: null, name: 'new_balance', descriptor: 'd1' });
+  readExec.circuits[1].publicInputs.push({ name: 'NEW-BALANCE',
+    compactName: 'new_balance', descriptor: 'd1', wire: 'wx', order: 1 });
+  assert.throws(() => deriveMapCapability(
+    { abi: { declarationAbi: readAbi.declarationAbi }, exec: readExec }),
+  /outside the enrolled subset/);
+  const writeAbi = validAbi();
+  writeAbi.declarationAbi.entries[0].publicArgs = [keyArg(), valArg(), { ...keyArg(),
+    sourceName: 'ACCOUNT-KEY-2', compactName: 'account_key_2' }];
+  const writeExec = validExec();
+  writeExec.circuits[0].wires.push({ id: 'wx', type: 'Bytes<32>', role: 'public-input',
+    storage: 'linkage', constant: null, name: 'account_key_2', descriptor: 'd0' });
+  writeExec.circuits[0].publicInputs.push({ name: 'ACCOUNT-KEY-2',
+    compactName: 'account_key_2', descriptor: 'd0', wire: 'wx', order: 2 });
+  assert.throws(() => deriveMapCapability(
+    { abi: { declarationAbi: writeAbi.declarationAbi }, exec: writeExec }),
+  /outside the enrolled subset/);
+});
+
+test('witness callbacks refuse globally', () => {
+  const abi = validAbi();
+  abi.declarationAbi.witnessCallbacks = [{ sourceName: 'CB', compactName: 'cb',
+    returnType: 'Uint<64>', arguments: [] }];
+  assert.throws(() => deriveMapCapability(
+    { abi: { declarationAbi: abi.declarationAbi }, exec: validExec() }),
+  /Witness callbacks/);
+});
+
+test('changed transcripts refuse: inputs, indexes, kinds and return', () => {
+  const cases = [];
+  const missing = validExec();
+  delete missing.circuits[1].transcriptOrder;
+  cases.push(missing);
+  const index = validExec();
+  index.circuits[1].transcriptOrder[1].stepIndex = 'body[9]';
+  cases.push(index);
+  const swapped = validExec();
+  swapped.circuits[1].transcriptOrder = [swapped.circuits[1].transcriptOrder[0],
+    swapped.circuits[1].transcriptOrder[2], swapped.circuits[1].transcriptOrder[1]];
+  cases.push(swapped);
+  const dropped = validExec();
+  dropped.circuits[0].transcriptOrder = dropped.circuits[0].transcriptOrder.slice(0, 4);
+  cases.push(dropped);
+  const kind = validExec();
+  kind.circuits[1].transcriptOrder[1].kind = 'query-read';
+  cases.push(kind);
+  for (const exec of cases) {
+    assert.throws(() => deriveMapCapability(
+      { abi: { declarationAbi: validAbi().declarationAbi }, exec }), /transcript/);
+  }
+});
+
+test('loader refuses maps with raw DATA returns before importing', async (t) => {
+  const abi = validAbi();
+  abi.declarationAbi.entries[1] = { ...abi.declarationAbi.entries[1],
+    returnUsage: 'DATA', returnFieldPayloadKind: 'raw-data' };
+  const exec = validExec();
+  const capability = deriveMapCapability({ abi: { declarationAbi: validAbi().declarationAbi }, exec });
+  const roots = [];
+  t.after(() => Promise.all(roots.map((r) => rm(r, { recursive: true, force: true }))));
+  const raw = await bundleFixture({ abi, exec, capability });
+  roots.push(raw.root);
+  await assert.rejects(loadCheckedContract({ validatedBundle: raw, env: ON }),
+    { code: 'MIDNIGHT-PRODUCT-PACKAGE' });
 });
 
 test('loader refuses absent and conflicting capabilities', async (t) => {
