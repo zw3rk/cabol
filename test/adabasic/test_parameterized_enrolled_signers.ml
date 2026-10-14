@@ -24,13 +24,6 @@ let unit_success label outcome =
     (label ^ " expected unit success, got " ^ E.string_of_outcome outcome)
     (E.is_unit_success outcome)
 
-let overflow_reject label outcome =
-  assert_bool
-    (label
-     ^ " expected overflow Failure (authorized key present), got "
-     ^ E.string_of_outcome outcome)
-    (E.is_failure outcome)
-
 let compile_language ~filename source =
   let outcome = Adabasic_canonical_cli.compile_source ~filename source in
   let diagnostics =
@@ -103,8 +96,13 @@ let compile_claim () =
   compile_language ~filename:"parameterized-claim.abas" claim_source
 
 let test_enrolled_max_is_eight _ =
-  assert_equal ~msg:"language path shares enrolled S=8" ~printer:string_of_int
-    8 Enrolled.bounds.max_signatories
+  (* The historical record is still readable. Constructors do not apply it.
+     Limit removal, 2026-10-14. The nine-signer cases below are the law. *)
+  assert_equal ~printer:string_of_int 8 Enrolled.bounds.max_signatories;
+  let artifacts = compile_claim () in
+  unit_success "record is not a walk cap: nine signers accept"
+    (eval_applied artifacts claim_parameters
+       (claim_ctx (nine_late "beneficiary")))
 
 let test_claim_eight_accepts _ =
   let artifacts = compile_claim () in
@@ -112,12 +110,12 @@ let test_claim_eight_accepts _ =
     (eval_applied artifacts claim_parameters
        (claim_ctx (eight_with "beneficiary")))
 
-let test_claim_nine_overflow_rejects _ =
+let test_claim_nine_accepts _ =
   let artifacts = compile_claim () in
-  overflow_reject "parameterized Claim nine late"
+  unit_success "parameterized Claim nine late"
     (eval_applied artifacts claim_parameters
        (claim_ctx (nine_late "beneficiary")));
-  overflow_reject "parameterized Claim nine early"
+  unit_success "parameterized Claim nine early"
     (eval_applied artifacts claim_parameters
        (claim_ctx (nine_early "beneficiary")))
 
@@ -147,12 +145,12 @@ let test_cancel_eight_accepts _ =
     (eval_applied artifacts [ U.ByteString custodian ]
        (cancel_ctx (eight_with "custodian")))
 
-let test_cancel_nine_overflow_rejects _ =
+let test_cancel_nine_accepts _ =
   let artifacts = compile_cancel () in
-  overflow_reject "parameterized Cancel nine late"
+  unit_success "parameterized Cancel nine late"
     (eval_applied artifacts [ U.ByteString custodian ]
        (cancel_ctx (nine_late "custodian")));
-  overflow_reject "parameterized Cancel nine early"
+  unit_success "parameterized Cancel nine early"
     (eval_applied artifacts [ U.ByteString custodian ]
        (cancel_ctx (nine_early "custodian")))
 
@@ -186,12 +184,12 @@ let test_refund_eight_accepts _ =
     (eval_applied artifacts refund_parameters
        (refund_ctx (eight_with "seller")))
 
-let test_refund_nine_overflow_rejects _ =
+let test_refund_nine_accepts _ =
   let artifacts = compile_refund () in
-  overflow_reject "parameterized Refund nine late"
+  unit_success "parameterized Refund nine late"
     (eval_applied artifacts refund_parameters
        (refund_ctx (nine_late "seller")));
-  overflow_reject "parameterized Refund nine early"
+  unit_success "parameterized Refund nine early"
     (eval_applied artifacts refund_parameters
        (refund_ctx (nine_early "seller")))
 
@@ -200,12 +198,12 @@ let suite =
   >::: [ "enrolled max_signatories is 8" >:: test_enrolled_max_is_eight;
          "parameterized Claim eight accepts" >:: test_claim_eight_accepts;
          "parameterized Claim nine overflow rejects"
-         >:: test_claim_nine_overflow_rejects;
+         >:: test_claim_nine_accepts;
          "parameterized Cancel eight accepts" >:: test_cancel_eight_accepts;
          "parameterized Cancel nine overflow rejects"
-         >:: test_cancel_nine_overflow_rejects;
+         >:: test_cancel_nine_accepts;
          "parameterized Refund eight accepts" >:: test_refund_eight_accepts;
          "parameterized Refund nine overflow rejects"
-         >:: test_refund_nine_overflow_rejects ]
+         >:: test_refund_nine_accepts ]
 
 let () = run_test_tt_main suite

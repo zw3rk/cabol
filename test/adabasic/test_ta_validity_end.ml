@@ -14,7 +14,7 @@
      sentinel), and the fence does not read the lower bound (lower-closure
      noninterference).
    - signer legs: mixed signer+fence bodies (the campaign's FC01 shape),
-     keyhash-literal signers, complete-list MAX 8 bound before membership.
+     keyhash-literal signers, whole-list signer walk (no length cap).
    - additive-only route pins (round-2 review F1): a body that uses no new
      form keeps its base route — a signer-only body (bare or wrapped datum
      WITH) is never adopted by the lane route; the bare shape is owned only
@@ -473,17 +473,16 @@ let test_signer_keyhash_literal _ =
        (interval ~lower:0 ~lower_closed:true (bound (ext_finite 9001) ~closed:false)))
 
 let test_signer_list_bound_before_membership _ =
-  (* ABA-15 law: the complete signatory list is bounded (MAX 8) BEFORE
-     membership, so nine signatories reject even when the first matches.
-     The body carries a fence leg: a signer-only body stays on the base
-     CONTEXT route (round-2 F1), and this pin is about the lane route's
-     signer walk. *)
+  (* Limit removal, 2026-10-14: the lane signer walk reads the whole list,
+     so nine signatories accept when the owner is first. A missing owner
+     still rejects. The body carries a fence leg: a signer-only body stays
+     on the base CONTEXT route (round-2 F1). *)
   let src =
     source [ "TRANSACTION_SIGNED_BY(Owner)"; fence_line "<=" ]
   in
   let arts = compile_artifacts ~label:"ve-signer-bound" src in
   let nine = owner :: List.init 8 (fun i -> String.make 28 (Char.chr (65 + i))) in
-  assert_reject ~label:"nine signatories overflow (first matches)" arts
+  assert_accept ~label:"nine signatories accept (first matches)" arts
     (ctx_with_validity ~signatories:nine ~datum:(datum ~owner ~close:close_ms)
        (interval ~lower:0 ~lower_closed:true (bound (ext_finite 9001) ~closed:false)));
   let eight = [ owner; other_party ] in

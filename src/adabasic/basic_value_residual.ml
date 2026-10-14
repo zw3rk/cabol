@@ -103,15 +103,6 @@ let error_at span code message = Error (mk_error span code message)
 
 let ( let* ) = Result.bind
 
-(* Enrolled profile limits for the walked collections. *)
-let max_outputs = 8
-let max_inputs = 64
-let max_policies = 64
-
-let outputs_overflow = "AdaBasic value predicate output overflow"
-let inputs_overflow = "AdaBasic value predicate input overflow"
-let mint_overflow = "AdaBasic value predicate mint policy overflow"
-
 type supply = {
   mutable next : int;
   mutable locations : (string * Cabol_common.Ast.loc) list;
@@ -261,11 +252,9 @@ let nonnegative_guard supply span ~var ~reject body =
 
 (* Quantity of (policy_term, name_term) inside one Value Data, delivered to
    [found qty_var]; an absent asset delivers 0. A non-Map Value fails the
-   PUnMapData builtin (fail closed). The outer policy walk is bounded
-   (exceeding the budget errors), the inner token-name walk is unbounded,
-   mirroring the enrolled Value walk. *)
-let value_lookup supply span ~policy_term ~name_term ~value_data ~bound
-    ~reject ~found =
+   PUnMapData builtin (fail closed). Both the policy walk and the inner
+   token-name walk read the whole map. *)
+let value_lookup supply span ~policy_term ~name_term ~value_data ~found =
   let sp = sp_of span in
   let qty_k = fresh supply "value_qty_k" span in
   let q = fresh supply "value_qty" span in
@@ -276,17 +265,12 @@ let value_lookup supply span ~policy_term ~name_term ~value_data ~bound
   let sym_self = fresh supply "value_sym_self" span in
   let sym_xs = fresh supply "value_sym_xs" span in
   let sym_acc = fresh supply "value_sym_acc" span in
-  let sym_remaining = fresh supply "value_sym_remaining" span in
   let sym_null_k = fresh supply "value_sym_null_k" span in
   let sym_nil = fresh supply "value_sym_nil" span in
-  let sym_overflow_k = fresh supply "value_sym_overflow_k" span in
-  let sym_exhausted = fresh supply "value_sym_exhausted" span in
   let sym_head_k = fresh supply "value_sym_head_k" span in
   let sym_head = fresh supply "value_sym_head" span in
   let outer_tail_k = fresh supply "value_outer_tail_k" span in
   let outer_tail = fresh supply "value_outer_tail" span in
-  let decrement_k = fresh supply "value_sym_decrement_k" span in
-  let next_remaining = fresh supply "value_sym_next" span in
   let sym_data_k = fresh supply "value_sym_data_k" span in
   let sym_data = fresh supply "value_sym_data" span in
   let inner_data_k = fresh supply "value_inner_data_k" span in
@@ -350,82 +334,66 @@ let value_lookup supply span ~policy_term ~name_term ~value_data ~bound
   in
   (* Outer walk over CurrencySymbol → (Map TokenName Integer): a policy
      match hands the inner map to the token walk; otherwise recurse on the
-     tail with the budget decremented. *)
+     tail. The walk ends when the map is null. *)
   let sym_walk_body =
     Builder.letcont sp sym_null_k [ sym_nil ]
       (Builder.if_ sp (v sp sym_nil)
          (Builder.cont_app sp qty_k [ v sp sym_acc ])
-         (Builder.letcont sp sym_overflow_k [ sym_exhausted ]
-            (Builder.if_ sp (v sp sym_exhausted)
-               (Builder.error sp reject)
-               (Builder.letcont sp sym_head_k [ sym_head ]
-                  (Builder.letcont sp outer_tail_k [ outer_tail ]
-                     (Builder.letcont sp decrement_k [ next_remaining ]
-                        (Builder.letcont sp sym_data_k [ sym_data ]
-                           (Builder.letcont sp sym_k [ sym ]
-                              (Builder.letcont sp sym_ok_k [ sym_ok ]
-                                 (Builder.if_ sp (v sp sym_ok)
-                                    (* The entry's token map arrives as raw
-                                       Data (PSndPair) and is unwrapped by
-                                       PUnMapData into [inner_map]; a CPS
-                                       continuation's parameters scope over
-                                       its body only, so the producer is a
-                                       separate continuation. *)
-                                    (Builder.letcont sp inner_data_k
-                                       [ inner_data ]
-                                       (Builder.letcont sp inner_map_k
-                                          [ inner_map ]
-                                          (Builder.let_ sp tn_loop tn_walk
-                                             (Builder.app sp (C.TVar tn_loop)
-                                                [ v sp inner_map;
-                                                  v sp sym_acc ]))
-                                          (Builder.prim sp C.PUnMapData
-                                             [ v sp inner_data ]
-                                             inner_map_k))
-                                       (Builder.prim sp C.PSndPair
-                                          [ v sp sym_head ] inner_data_k))
-                                    (Builder.app sp (C.TVar sym_self)
-                                       [ v sp outer_tail; v sp sym_acc;
-                                         v sp next_remaining ]))
-                                 (Builder.prim sp C.PEqualsByteString
-                                    [ policy_term; v sp sym ] sym_ok_k))
-                              (Builder.prim sp C.PUnBData
-                                 [ v sp sym_data ] sym_k))
-                           (Builder.prim sp C.PFstPair
-                              [ v sp sym_head ] sym_data_k))
-                        (Builder.prim sp C.PSub
-                           [ v sp sym_remaining; i sp 1 ] decrement_k))
-                     (Builder.prim sp C.PTailList
-                        [ v sp sym_xs ] outer_tail_k))
-                  (Builder.prim sp C.PHeadList
-                     [ v sp sym_xs ] sym_head_k)))
-            (Builder.prim sp C.PLte
-               [ v sp sym_remaining; i sp 0 ] sym_overflow_k)))
+         (Builder.letcont sp sym_head_k [ sym_head ]
+            (Builder.letcont sp outer_tail_k [ outer_tail ]
+               (Builder.letcont sp sym_data_k [ sym_data ]
+                  (Builder.letcont sp sym_k [ sym ]
+                     (Builder.letcont sp sym_ok_k [ sym_ok ]
+                        (Builder.if_ sp (v sp sym_ok)
+                           (* The entry's token map arrives as raw
+                              Data (PSndPair) and is unwrapped by
+                              PUnMapData into [inner_map]; a CPS
+                              continuation's parameters scope over
+                              its body only, so the producer is a
+                              separate continuation. *)
+                           (Builder.letcont sp inner_data_k
+                              [ inner_data ]
+                              (Builder.letcont sp inner_map_k
+                                 [ inner_map ]
+                                 (Builder.let_ sp tn_loop tn_walk
+                                    (Builder.app sp (C.TVar tn_loop)
+                                       [ v sp inner_map;
+                                         v sp sym_acc ]))
+                                 (Builder.prim sp C.PUnMapData
+                                    [ v sp inner_data ]
+                                    inner_map_k))
+                              (Builder.prim sp C.PSndPair
+                                 [ v sp sym_head ] inner_data_k))
+                           (Builder.app sp (C.TVar sym_self)
+                              [ v sp outer_tail; v sp sym_acc ]))
+                        (Builder.prim sp C.PEqualsByteString
+                           [ policy_term; v sp sym ] sym_ok_k))
+                     (Builder.prim sp C.PUnBData
+                        [ v sp sym_data ] sym_k))
+                  (Builder.prim sp C.PFstPair
+                     [ v sp sym_head ] sym_data_k))
+               (Builder.prim sp C.PTailList
+                  [ v sp sym_xs ] outer_tail_k))
+            (Builder.prim sp C.PHeadList
+               [ v sp sym_xs ] sym_head_k)))
       (Builder.prim sp C.PNullList [ v sp sym_xs ] sym_null_k)
   in
   let sym_walk =
-    fix
-      (lambda sym_self
-         (lambda sym_xs
-            (lambda sym_acc (lambda sym_remaining sym_walk_body))))
+    fix (lambda sym_self (lambda sym_xs (lambda sym_acc sym_walk_body)))
   in
   Builder.letcont sp qty_k [ q ] (found q)
     (Builder.letcont sp outer_k [ outer_map ]
        (Builder.let_ sp sym_loop sym_walk
           (Builder.app sp (C.TVar sym_loop)
-             [ v sp outer_map; i sp 0; i sp bound ]))
+             [ v sp outer_map; i sp 0 ]))
        (Builder.prim sp C.PUnMapData [ v sp value_data ] outer_k))
 
-(* Bounded fold over a Data list, as a fix-self loop (the shared-decoder
-   pattern): a continuation's body is generated before the continuation
-   itself is bound, so per-element recursion goes through the loop's own fix
-   binder, never back into a continuation being defined.
-   loop(self, xs, acc, remaining):
+(* Fold a Data list until it is null. There is no length cap.
+   loop(self, xs, acc):
      nil → on_nil acc
-     remaining <= 0 → error overflow_message
      head → per_element head tail acc advance
-       where advance acc' recurses on the tail with the budget decremented. *)
-let bounded_fold supply span ~label ~list_data ~bound ~overflow_message
+       where advance acc' recurses on the tail. *)
+let bounded_fold supply span ~label ~list_data
     ~(on_nil : string -> C.term)
     ~(per_element :
        head:string -> tail:string -> acc:string ->
@@ -437,44 +405,30 @@ let bounded_fold supply span ~label ~list_data ~bound ~overflow_message
   let self = fresh supply (label ^ "_self") span in
   let xs = fresh supply (label ^ "_xs") span in
   let acc = fresh supply (label ^ "_acc") span in
-  let remaining = fresh supply (label ^ "_remaining") span in
   let null_k = fresh supply (label ^ "_null_k") span in
   let is_nil = fresh supply (label ^ "_is_null") span in
-  let overflow_k = fresh supply (label ^ "_overflow_k") span in
-  let exhausted = fresh supply (label ^ "_exhausted") span in
   let head_k = fresh supply (label ^ "_head_k") span in
   let head = fresh supply (label ^ "_head") span in
   let tail_k = fresh supply (label ^ "_tail_k") span in
   let tail = fresh supply (label ^ "_tail") span in
-  let dec_k = fresh supply (label ^ "_dec_k") span in
-  let decremented = fresh supply (label ^ "_decremented") span in
   let advance acc_next =
-    Builder.letcont sp dec_k [ decremented ]
-      (Builder.app sp (C.TVar self)
-         [ v sp tail; v sp acc_next; v sp decremented ])
-      (Builder.prim sp C.PSub [ v sp remaining; i sp 1 ] dec_k)
+    Builder.app sp (C.TVar self) [ v sp tail; v sp acc_next ]
   in
   let walk_body =
     Builder.letcont sp null_k [ is_nil ]
       (Builder.if_ sp (v sp is_nil)
          (on_nil acc)
-         (Builder.letcont sp overflow_k [ exhausted ]
-            (Builder.if_ sp (v sp exhausted)
-               (Builder.error sp overflow_message)
-               (Builder.letcont sp head_k [ head ]
-                  (Builder.letcont sp tail_k [ tail ]
-                     (per_element ~head ~tail ~acc ~advance)
-                     (Builder.prim sp C.PTailList [ v sp xs ] tail_k))
-                  (Builder.prim sp C.PHeadList [ v sp xs ] head_k)))
-            (Builder.prim sp C.PLte [ v sp remaining; i sp 0 ] overflow_k)))
+         (Builder.letcont sp head_k [ head ]
+            (Builder.letcont sp tail_k [ tail ]
+               (per_element ~head ~tail ~acc ~advance)
+               (Builder.prim sp C.PTailList [ v sp xs ] tail_k))
+            (Builder.prim sp C.PHeadList [ v sp xs ] head_k)))
       (Builder.prim sp C.PNullList [ v sp xs ] null_k)
   in
   Builder.letcont sp list_k [ list_var ]
     (Builder.let_ sp loop
-       (fix
-          (lambda self
-             (lambda xs (lambda acc (lambda remaining walk_body)))))
-       (Builder.app sp (C.TVar loop) [ v sp list_var; i sp 0; i sp bound ]))
+       (fix (lambda self (lambda xs (lambda acc walk_body))))
+       (Builder.app sp (C.TVar loop) [ v sp list_var; i sp 0 ]))
     (Builder.prim sp C.PUnListData [ v sp list_data ] list_k)
 
 (* TxOut decode: Constr 0 [Address, Value, OutputDatum, Maybe Script]; a
@@ -742,8 +696,6 @@ let own_credential_parts supply span ~txinfo_fields_var ~script_info_var
     list_field supply span ~label:"own-inputs" ~from_var:txinfo_fields_var
       ~index:Layout.TxInfo.inputs ~field_var:inputs_data
       (bounded_fold supply span ~label:"own-input" ~list_data:inputs_data
-         ~bound:max_inputs
-         ~overflow_message:"AdaBasic own-script identity input overflow"
          ~on_nil:(fun _ ->
             Builder.error sp "AdaBasic own-script identity input not found")
          ~per_element:(fun ~head ~tail ~acc ~advance ->
@@ -779,7 +731,6 @@ let outputs_leg supply span ~txinfo_fields_var ~beneficiary_term ~policy_term
   list_field supply span ~label:"outputs" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.outputs ~field_var:outputs_data
     (bounded_fold supply span ~label:"outputs" ~list_data:outputs_data
-       ~bound:max_outputs ~overflow_message:outputs_overflow
        ~on_nil:(fun acc ->
           threshold supply span ~lhs_term:bound_term ~rhs_var:acc ~reject
             ~success)
@@ -795,7 +746,7 @@ let outputs_leg supply span ~txinfo_fields_var ~beneficiary_term ~policy_term
                     Builder.letcont sp matches_k [ matches ]
                        (Builder.if_ sp (v sp matches)
                           (value_lookup supply span ~policy_term ~name_term
-                             ~value_data ~bound:max_policies ~reject
+                             ~value_data
                              ~found:(fun q ->
                                let acc2 = fresh supply "outputs_acc2" span in
                                let add_k = fresh supply "outputs_add_k" span in
@@ -817,7 +768,6 @@ let inputs_leg supply span ~txinfo_fields_var ~policy_term ~name_term
   list_field supply span ~label:"inputs" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.inputs ~field_var:inputs_data
     (bounded_fold supply span ~label:"inputs" ~list_data:inputs_data
-       ~bound:max_inputs ~overflow_message:inputs_overflow
        ~on_nil:(fun acc ->
           threshold supply span ~lhs_term:bound_term ~rhs_var:acc ~reject
             ~success)
@@ -839,7 +789,7 @@ let inputs_leg supply span ~txinfo_fields_var ~policy_term ~name_term
                      ~body:(fun ~addr_data ~value_data ->
                         ignore addr_data;
                         value_lookup supply span ~policy_term ~name_term
-                          ~value_data ~bound:max_policies ~reject
+                          ~value_data
                           ~found:(fun q ->
                             let acc2 = fresh supply "inputs_acc2" span in
                             let add_k = fresh supply "inputs_add_k" span in
@@ -856,7 +806,6 @@ let mint_leg supply span ~txinfo_fields_var ~policy_term ~name_term
   list_field supply span ~label:"mint" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.mint ~field_var:mint_data
     (value_lookup supply span ~policy_term ~name_term ~value_data:mint_data
-       ~bound:max_policies ~reject:mint_overflow
        ~found:(fun q ->
           threshold supply span ~lhs_term:bound_term ~rhs_var:q ~reject
             ~success))
@@ -871,7 +820,6 @@ let mint_exact_leg supply span ~txinfo_fields_var ~policy_term ~name_term
   list_field supply span ~label:"mint" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.mint ~field_var:mint_data
     (value_lookup supply span ~policy_term ~name_term ~value_data:mint_data
-       ~bound:max_policies ~reject:mint_overflow
        ~found:(fun q ->
           let eq_k = fresh supply "mint_exact_k" span in
           let eq = fresh supply "mint_exact" span in
@@ -889,8 +837,7 @@ let presence_leg supply span ~txinfo_fields_var ~beneficiary_term
     ~from_var:txinfo_fields_var ~index:Layout.TxInfo.outputs
     ~field_var:outputs_data
     (bounded_fold supply span ~label:"presence-outputs"
-       ~list_data:outputs_data ~bound:max_outputs
-       ~overflow_message:outputs_overflow
+       ~list_data:outputs_data
        ~on_nil:(fun _acc -> Builder.error sp reject)
        ~per_element:(fun ~head ~tail ~acc ~advance ->
           ignore tail;
@@ -904,7 +851,7 @@ let presence_leg supply span ~txinfo_fields_var ~beneficiary_term
                     Builder.letcont sp matches_k [ matches ]
                       (Builder.if_ sp (v sp matches)
                          (value_lookup supply span ~policy_term ~name_term
-                            ~value_data ~bound:max_policies ~reject
+                            ~value_data
                             ~found:(fun q ->
                               let any_k = fresh supply "presence_any_k" span in
                               let any = fresh supply "presence_any" span in
@@ -981,8 +928,7 @@ let outputs_own_leg supply span ~txinfo_fields_var ~own_var ~policy_term
   list_field supply span ~label:"own-outputs" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.outputs ~field_var:outputs_data
     (bounded_fold supply span ~label:"own-outputs"
-       ~list_data:outputs_data ~bound:max_outputs
-       ~overflow_message:outputs_overflow
+       ~list_data:outputs_data
        ~on_nil:(fun acc ->
           threshold supply span ~lhs_term:bound_term ~rhs_var:acc ~reject
             ~success)
@@ -1002,7 +948,7 @@ let outputs_own_leg supply span ~txinfo_fields_var ~own_var ~policy_term
                     Builder.letcont sp matches_k [ matches ]
                        (Builder.if_ sp (v sp matches)
                           (value_lookup supply span ~policy_term ~name_term
-                             ~value_data ~bound:max_policies ~reject
+                             ~value_data
                              ~found:(fun q ->
                                let acc2 =
                                  fresh supply "own_outputs_acc2" span
@@ -1028,8 +974,7 @@ let presence_own_leg supply span ~txinfo_fields_var ~own_var ~policy_term
     ~from_var:txinfo_fields_var ~index:Layout.TxInfo.outputs
     ~field_var:outputs_data
     (bounded_fold supply span ~label:"own-presence-outputs"
-       ~list_data:outputs_data ~bound:max_outputs
-       ~overflow_message:outputs_overflow
+       ~list_data:outputs_data
        ~on_nil:(fun _acc -> Builder.error sp reject)
        ~per_element:(fun ~head ~tail ~acc ~advance ->
           ignore tail;
@@ -1049,7 +994,7 @@ let presence_own_leg supply span ~txinfo_fields_var ~own_var ~policy_term
                     Builder.letcont sp matches_k [ matches ]
                       (Builder.if_ sp (v sp matches)
                          (value_lookup supply span ~policy_term ~name_term
-                            ~value_data ~bound:max_policies ~reject
+                            ~value_data
                             ~found:(fun q ->
                               let any_k =
                                 fresh supply "own_presence_any_k" span
