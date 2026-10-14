@@ -1003,3 +1003,17 @@ do not help a reader either. The project rule asks for a source map that
 is consistent with the generated code and for precise locations. Details:
 `lode/critical-review/cost-autoresearch/optflag/REVIEW.md` on the branch
 `family/cost-optflag` (section "Inherited observations").
+
+### DEBT-SPAWN-SESSION-RACE: the secure-spawn session check fails when a child exits quickly
+
+Found 2026-10-14 in the full gate of the evaluator pin (staging `709db3e69`).
+`adabasic-rb01:0` ("retained installed route matrix") failed once with
+`confirm_spawned_session[pid=...;sid=-1;sid_errno=3;...;waitid=0;...;wait_pid=0](.../pluc): No such process`:
+the spawn helper asks for the session of the evaluator process, the process
+has already exited, and `getsid` answers ESRCH, which the helper treats as a
+failure. The same test passed three times when run alone, and a strictness
+lane saw the same failure once with the old evaluator while the host was
+loaded. The new evaluator exits faster, so the race may show more often. Fix
+in the spawn helper (treat an exited child as confirmed, or let the child
+wait until the parent has checked its session), with a stage test in
+`test/secure_spawn/`. Not a failure of the evaluator or of a compiler.
