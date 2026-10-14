@@ -259,6 +259,136 @@ let circuit_body circuit = match circuit with
       | _ -> assert_failure "circuit body is not an array")
   | _ -> assert_failure "circuit is not an object"
 
+let circuit_wires circuit = match circuit with
+  | `Assoc fields -> (
+      match List.assoc_opt "wires" fields with
+      | Some (`List wires) -> wires
+      | _ -> assert_failure "circuit wires is not an array")
+  | _ -> assert_failure "circuit is not an object"
+
+let set_wires circuit wires = match circuit with
+  | `Assoc fields ->
+      `Assoc (List.map (fun (k, v) -> if k = "wires" then (k, `List wires) else (k, v)) fields)
+  | _ -> assert_failure "circuit is not an object"
+
+let set_transcript circuit transcript = match circuit with
+  | `Assoc fields ->
+      `Assoc
+        (List.map
+           (fun (k, v) -> if k = "transcriptOrder" then (k, transcript) else (k, v))
+           fields)
+  | _ -> assert_failure "circuit is not an object"
+
+let circuit_inputs circuit =
+  match circuit with
+  | `Assoc fields -> (
+      match List.assoc_opt "publicInputs" fields with
+      | Some (`List rows) ->
+          List.map
+            (fun p ->
+              match p with
+              | `Assoc kv -> (
+                  match (List.assoc_opt "wire" kv, List.assoc_opt "descriptor" kv) with
+                  | Some (`String wire), Some (`String desc) -> (wire, desc)
+                  | _ -> assert_failure "public input row shape")
+              | _ -> assert_failure "public input row shape")
+            rows
+      | _ -> assert_failure "circuit publicInputs is not an array")
+  | _ -> assert_failure "circuit is not an object"
+
+let body_prefix body n = List.filteri (fun i _ -> i < n) body
+
+let body_from body n = List.filteri (fun i _ -> i >= n) body
+
+let replace_step body index step =
+  List.mapi (fun i s -> if i = index then step else s) body
+
+let set_step_field step key value = match step with
+  | `Assoc fields ->
+      `Assoc (List.map (fun (k, v) -> if k = key then (k, value) else (k, v)) fields)
+  | _ -> assert_failure "step is not an object"
+
+(* Transcript rows truthful to the edited body: inputs in order, then each
+   query at its actual body index, then the final return. The broad audit
+   ignores transcriptOrder, so a mutation that keeps it consistent still
+   passes the baseline; only the narrow positional/single-assignment rules
+   below can refuse it. *)
+let transcript ~inputs ~queries ~return_index =
+  let rows =
+    List.mapi
+      (fun seq (wire, desc) ->
+        `Assoc
+          [
+            ("seq", `Int seq);
+            ("kind", `String "input");
+            ("wire", `String wire);
+            ("descriptor", `String desc);
+          ])
+      inputs
+  in
+  let rows =
+    List.fold_left
+      (fun rows (kind, cell, step_index) ->
+        let seq = List.length rows in
+        rows
+        @ [
+            `Assoc
+              [
+                ("seq", `Int seq);
+                ("kind", `String kind);
+                ("cell", `Int cell);
+                ("stepIndex", `String (Printf.sprintf "body[%d]" step_index));
+              ];
+          ])
+      rows queries
+  in
+  let seq = List.length rows in
+  `List
+    (rows
+    @ [
+        `Assoc
+          [
+            ("seq", `Int seq);
+            ("kind", `String "return");
+            ("stepIndex", `String (Printf.sprintf "body[%d]" return_index));
+          ];
+      ])
+
+let const_bytes32_wire id =
+  `Assoc
+    [
+      ("id", `String id);
+      ("type", `String "Bytes<32>");
+      ("role", `Null);
+      ("storage", `Null);
+      ("constant", `Assoc [ ("kind", `String "bytes"); ("hex", `String (String.make 64 '0')) ]);
+      ("descriptor", `String "d0");
+    ]
+
+let const_u64_wire id =
+  `Assoc
+    [
+      ("id", `String id);
+      ("type", `String "Uint<64>");
+      ("role", `Null);
+      ("storage", `Null);
+      ("constant", `Assoc [ ("kind", `String "uint"); ("value", `String "7") ]);
+      ("descriptor", `String "d1");
+    ]
+
+let ref_copy ~into ~src =
+  `Assoc
+    [
+      ("step", `String "eval");
+      ("into", `String into);
+      ("expr", `Assoc [ ("kind", `String "reference"); ("wire", `String src) ]);
+    ]
+
+let assert_audit_admits label abi exec =
+  match Cabol_midnight.Direct_executor_template.validate_map_audit ~abi ~exec with
+  | Ok _ -> ()
+  | Error e -> assert_failure (label ^ ": baseline audit refused mutation: " ^ e.detail)
+
 let tests =
   "Midnight map promotion" >::: [
     "scalar control passes with flag off, on and malformed" >:: (fun _ ->
@@ -520,6 +650,120 @@ let tests =
                 descs
             in
             assert_policy_refuses "wrong key width" abi (set_descriptors exec narrowed)));
+    "key rebinding refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            (* Overwrite the insert key wire with a constant after the
+               insert: the broad audit tracks boundness only and admits
+               the rebinding, but the narrow policy resolves each query
+               at its own position under single assignment. Transcript is
+               unchanged and stays truthful to the edited body. *)
+            let rebound = ref_copy ~into:"wire-0004" ~src:"wire-0008" in
+            let mutated_body = replace_step body 3 rebound in
+            let with_wires =
+              set_wires first (circuit_wires first @ [ const_bytes32_wire "wire-0008" ])
+            in
+            let mutated =
+              set_circuits exec (set_body with_wires (`List mutated_body) :: List.tl circuits)
+            in
+            assert_audit_admits "key rebinding" abi mutated;
+            assert_policy_refuses "key rebinding" abi mutated));
+    "read result overwrite refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            (* Redefine the read destination after the read and return the
+               overwritten wire: boundness-only audit admits, narrow
+               single assignment refuses. Transcript rows point at the
+               actual query and final-return positions. *)
+            let overwrite = ref_copy ~into:"wire-0006" ~src:"wire-0002" in
+            let mutated_body = body_prefix body 5 @ [ overwrite; List.nth body 5 ] in
+            let mutated_circuit =
+              set_transcript
+                (set_body first (`List mutated_body))
+                (transcript ~inputs:(circuit_inputs first)
+                   ~queries:[ ("query-map-insert", 0, 2); ("query-map-read", 0, 4) ]
+                   ~return_index:6)
+            in
+            let mutated = set_circuits exec (mutated_circuit :: List.tl circuits) in
+            assert_audit_admits "read overwrite" abi mutated;
+            assert_policy_refuses "read overwrite" abi mutated));
+    "early return with live queries refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            (* Return the bound insert value before the read: the broad
+               audit stops at the first return and admits the shape-valid
+               tail as dead code, but the narrow policy requires exactly
+               one return at the body end. Transcript rows point at the
+               actual query and final-return positions. *)
+            let early =
+              `Assoc
+                [
+                  ("step", `String "return");
+                  ("wire", `String "wire-0005");
+                  ("returnType", `String "Uint<64>");
+                  ("returnDescriptor", `String "d1");
+                ]
+            in
+            let mutated_body = body_prefix body 3 @ [ early ] @ body_from body 3 in
+            let mutated_circuit =
+              set_transcript
+                (set_body first (`List mutated_body))
+                (transcript ~inputs:(circuit_inputs first)
+                   ~queries:[ ("query-map-insert", 0, 2); ("query-map-read", 0, 5) ]
+                   ~return_index:6)
+            in
+            let mutated = set_circuits exec (mutated_circuit :: List.tl circuits) in
+            assert_audit_admits "early return" abi mutated;
+            assert_policy_refuses "early return" abi mutated));
+    "constant insert key refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            (* Point the insert key at constant metadata: the broad audit
+               admits the bound constant wire, but the narrow policy
+               requires each query origin to resolve to a public input.
+               Transcript is unchanged and stays truthful. *)
+            let insert = set_step_field (List.nth body 2) "keyWire" (`String "wire-0008") in
+            let mutated_body = replace_step body 2 insert in
+            let with_wires =
+              set_wires first (circuit_wires first @ [ const_bytes32_wire "wire-0008" ])
+            in
+            let mutated =
+              set_circuits exec (set_body with_wires (`List mutated_body) :: List.tl circuits)
+            in
+            assert_audit_admits "constant key" abi mutated;
+            assert_policy_refuses "constant key" abi mutated));
+    "constant insert value refuses with flag 1" >:: (fun _ ->
+        with_map_flag "1" (fun () ->
+            let _, abi, exec = lower_abi_exec map_insert_read in
+            let circuits = exec_circuits exec in
+            let first = List.hd circuits in
+            let body = circuit_body first in
+            (* Point the insert value at constant metadata: the broad audit
+               admits the bound constant wire, but the narrow policy
+               requires each query origin to resolve to a public input.
+               Transcript is unchanged and stays truthful. *)
+            let insert = set_step_field (List.nth body 2) "valueWire" (`String "wire-0009") in
+            let mutated_body = replace_step body 2 insert in
+            let with_wires =
+              set_wires first (circuit_wires first @ [ const_u64_wire "wire-0009" ])
+            in
+            let mutated =
+              set_circuits exec (set_body with_wires (`List mutated_body) :: List.tl circuits)
+            in
+            assert_audit_admits "constant value" abi mutated;
+            assert_policy_refuses "constant value" abi mutated));
     "stale conflicting ABI/exec metadata refuses with flag on" >:: (fun _ ->
         with_map_flag "1" (fun () ->
             let program = parse (read_file board_source) in

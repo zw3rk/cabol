@@ -9,6 +9,9 @@
     source/circuit/wire names. Only pure reference-copy [eval] steps are
     allowed; computed keys, branches, witnesses, extra/mixed queries,
     repeated reads, multiple cells, wrong widths and raw DATA are rejected.
+    Eval and read destinations are single-assignment (public, constant and
+    ledger wires are never overwritten), each query origin is checked at
+    its own position, and each body holds exactly one return at its end.
     The broader [Direct_executor_template.validate_map_audit] remains a
     private helper: passing it is necessary but never sufficient.
 

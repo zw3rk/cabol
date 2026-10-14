@@ -115,11 +115,6 @@ let is_public_input table id =
   | Some (_, _, Some "public-input", _) -> true
   | _ -> false
 
-let is_ledger_map table id =
-  match List.find_opt (fun (wid, _, _, _) -> wid = id) table with
-  | Some (_, t, Some "ledger", _) -> t = enrolled_map_compact
-  | _ -> false
-
 let public_input_types ~exec_table circuit =
   let inputs = ls "publicInputs" circuit in
   List.map
@@ -191,8 +186,28 @@ let classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
   let input_wires = List.map (fun p -> (ss "wire" p, ss "descriptor" p)) inputs in
   let body = ls "body" circuit in
   if body = [] then fail "Promoted map circuit body is empty";
+  (* Single-assignment destinations: public inputs, constant-carrying wires
+     and ledger wires already hold values, so each eval/query-read
+     destination must be fresh and is recorded once. Immutable definitions
+     make resolving a query origin at its own position final: a later
+     rebinding cannot retroactively change what a query read, and no dead
+     step after a return can hide. *)
+  let defined = ref [] in
+  List.iter
+    (fun (id, _, role, w) ->
+      let carries_constant =
+        match opt "constant" w with None | Some `Null -> false | Some _ -> true
+      in
+      if role = Some "public-input" || role = Some "ledger" || carries_constant then
+        defined := id :: !defined)
+    wtable;
+  let claim_fresh what id =
+    if List.mem id !defined then fail ("Promoted map wires are assigned once: " ^ what);
+    defined := id :: !defined
+  in
   let alias_map = ref [] in
   let queries = ref [] in
+  let returns = ref [] in
   List.iteri
     (fun index step ->
       match ss "step" step with
@@ -203,13 +218,58 @@ let classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
           let src = ss "wire" expr in
           ignore (wire_type wtable src);
           ignore (wire_type wtable into);
+          (* Copies of the ledger-map marker (the authentic C1 shape aliases
+             the live cell wire without reading it) are recorded like any
+             other reference copy. Query origins below must still resolve to
+             public inputs at their own position, never to the marker, a
+             constant or a computed wire. *)
+          claim_fresh "eval destination" into;
           alias_map := (into, src) :: !alias_map
       | "query-map-insert" | "query-map-read" as kind ->
           let cell = nn "cell" step in
           if cell <> 0 then fail "Promoted map cell must be index 0";
           if ss "descriptor" step <> map_desc_id then fail "Promoted map descriptor mismatch";
-          queries := !queries @ [ (kind, cell, index) ]
-      | "return" -> ()
+          let key = ss "keyWire" step in
+          if wire_type wtable key <> enrolled_map_key then fail "Promoted map key width mismatch";
+          let key_root = resolve_alias !alias_map key in
+          if not (is_public_input wtable key_root) then fail "Promoted map key is a public input";
+          let value_root =
+            match kind with
+            | "query-map-insert" ->
+                let value = ss "valueWire" step in
+                if wire_type wtable value <> enrolled_map_value
+                then fail "Promoted map value width mismatch";
+                (match get "disclosure" step with
+                | `Bool true -> ()
+                | _ -> fail "Map insert requires disclosure=true");
+                (match opt "mapWrite" step with
+                | Some (`Assoc kv) -> (
+                    (match List.assoc_opt "operation" kv with
+                    | Some (`String "insert") -> ()
+                    | _ -> fail "Promotion admits insert operations only");
+                    match List.assoc_opt "readModifyWrite" kv with
+                    | Some (`Bool false) -> ()
+                    | _ -> fail "Promotion admits plain inserts only")
+                | _ -> fail "Map insert needs its write semantics");
+                let root = resolve_alias !alias_map value in
+                if not (is_public_input wtable root)
+                then fail "Promoted map value is a public input";
+                if root = key_root then fail "Promoted map key and value are distinct inputs";
+                Some root
+            | _ -> None
+          in
+          let into =
+            match kind with
+            | "query-map-read" ->
+                let into = ss "into" step in
+                if wire_type wtable into <> enrolled_map_value
+                then fail "Promoted map value width mismatch";
+                claim_fresh "read destination" into;
+                Some into
+            | _ -> None
+          in
+          queries := !queries @ [ (kind, cell, index, key_root, value_root, into) ]
+      | "return" -> returns := !returns @ [ index ]
       | "query-read" | "query-write" -> fail "Scalar ledger codecs cannot carry map state"
       | "witness" -> fail "Promoted map circuits carry no witnesses"
       | "if" -> fail "Promoted map circuits carry no branches"
@@ -217,68 +277,37 @@ let classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
       | "fail" -> fail "Promoted map circuits carry no rejection"
       | _ -> fail "Unsupported execution step")
     body;
-  let query_kinds = List.map (fun (k, _, _) -> k) !queries in
   let query_shape =
-    match query_kinds with
+    match List.map (fun (k, _, _, _, _, _) -> k) !queries with
     | [ "query-map-read" ] -> "present-read"
     | [ "query-map-insert"; "query-map-read" ] -> "insert-present-read"
     | _ -> fail "Promoted map circuits hold one read or one insert then one read"
   in
-  let detail_of kind index =
-    let step = List.nth body index in
-    (kind, step)
+  let read_key, read_into =
+    match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-read") !queries with
+    | Some (_, _, _, key, _, Some into) -> (key, into)
+    | _ -> fail "Promoted map circuit has no present read"
   in
-  let read_step =
-    match List.find_opt (fun (k, _, _) -> k = "query-map-read") !queries with
-    | Some (_, _, index) -> List.nth body index
-    | None -> fail "Promoted map circuit has no present read"
-  in
-  let read_key = ss "keyWire" read_step in
-  let read_into = ss "into" read_step in
-  if wire_type wtable read_key <> enrolled_map_key then fail "Promoted map key width mismatch";
-  if wire_type wtable read_into <> enrolled_map_value then fail "Promoted map value width mismatch";
   (match query_shape with
-  | "insert-present-read" ->
-      let insert_step =
-        match List.find_opt (fun (k, _, _) -> k = "query-map-insert") !queries with
-        | Some (_, _, index) -> List.nth body index
-        | None -> fail "Promoted insert circuit has no insert"
-      in
-      let insert_key = ss "keyWire" insert_step in
-      let insert_value = ss "valueWire" insert_step in
-      if wire_type wtable insert_key <> enrolled_map_key then fail "Promoted map key width mismatch";
-      if wire_type wtable insert_value <> enrolled_map_value then fail "Promoted map value width mismatch";
-      (match get "disclosure" insert_step with
-      | `Bool true -> ()
-      | _ -> fail "Map insert requires disclosure=true");
-      (match opt "mapWrite" insert_step with
-      | Some (`Assoc kv) -> (
-          (match List.assoc_opt "operation" kv with
-          | Some (`String "insert") -> ()
-          | _ -> fail "Promotion admits insert operations only");
-          match List.assoc_opt "readModifyWrite" kv with
-          | Some (`Bool false) -> ()
-          | _ -> fail "Promotion admits plain inserts only")
-      | _ -> fail "Map insert needs its write semantics");
-      let read_root = resolve_alias !alias_map read_key in
-      let insert_root = resolve_alias !alias_map insert_key in
-      if read_root <> insert_root then fail "Insert and read share one disclosed key";
-      if not (is_public_input wtable read_root) then fail "Promoted map key is a public input";
-      let value_root = resolve_alias !alias_map insert_value in
-      if not (is_public_input wtable value_root) then fail "Promoted map value is a public input";
-      if value_root = read_root then fail "Promoted map key and value are distinct inputs";
-      ignore (detail_of query_shape 0)
-  | _ ->
-      let read_root = resolve_alias !alias_map read_key in
-      if not (is_public_input wtable read_root) then fail "Promoted map key is a public input");
+  | "insert-present-read" -> (
+      match List.find_opt (fun (k, _, _, _, _, _) -> k = "query-map-insert") !queries with
+      | Some (_, _, _, insert_key, _, _) ->
+          if read_key <> insert_key then fail "Insert and read share one disclosed key"
+      | None -> fail "Promoted insert circuit has no insert")
+  | _ -> ());
+  (* Exactly one return, at the body end: an early return cannot bypass the
+     queries above while later body steps mimic the admitted shape, and no
+     dead query survives after the result. *)
+  (match !returns with
+  | [ index ] when index = List.length body - 1 -> ()
+  | _ -> fail "Promoted map circuit returns once at its body end");
   let return_step = List.nth body (List.length body - 1) in
-  if ss "step" return_step <> "return" then fail "Promoted map circuit returns its read result";
   let return_wire =
     match get "wire" return_step with `String w -> w | _ -> fail "Promoted map circuit returns its read result"
   in
   if resolve_alias !alias_map return_wire <> read_into then fail "Promoted map circuit returns its read result";
   check_transcript_order ~circuit ~public_inputs:input_wires
-    ~queries:(List.map (fun (k, c, i) -> (k, c, i)) !queries);
+    ~queries:(List.map (fun (k, c, i, _, _, _) -> (k, c, i)) !queries);
   ignore (public_input_types ~exec_table circuit);
   query_shape
 
