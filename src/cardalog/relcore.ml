@@ -1937,8 +1937,8 @@ let eval_residual_sc_sum_threshold_with ?requested_optimization ?config ~(name :
     - Value is only [Map CurrencySymbol (Map TokenName Integer)];
     - ScriptContext / TxInfo / TxOut / Spending shapes are exact and taken
       from [Cabol_kernel.Script_context.Layout] (no private ledger table);
-    - [max_outputs] is required; omitted → [CLOG-E2830], negative →
-      [CLOG-E2831], no unbounded live path;
+    - omitted [max_outputs] reads the whole output list; negative →
+      [CLOG-E2831]; an explicit non-negative bound is an author cap;
     - the full output list is preflighted before semantic success;
     - duplicate outputs and matching ADA entries use Bag/list sum.
 
@@ -1974,9 +1974,10 @@ let residual_sc_outputs_sum_body (sp : Cps_builder.span)
     "residual sc-outputs-sum: unbounded body is closed; compile with max_outputs"
 
 (** Compile a residual that walks canonical V3 nested-Map Value, enforces
-    exact ScriptContext/TxInfo/TxOut/Spending shapes, preflights
-    [max_outputs], and accepts iff [threshold ≤ ADA sum]. Omitted
-    [max_outputs] is [CLOG-E2830]; a negative bound is [CLOG-E2831]. *)
+    exact ScriptContext/TxInfo/TxOut/Spending shapes, and accepts iff
+    [threshold ≤ ADA sum]. Omitted [max_outputs] reads the whole output
+    list. A negative bound is [CLOG-E2831]. An explicit non-negative bound
+    is an author cap and preflights the list. *)
 let compile_residual_sc_outputs_sum_with ?requested_optimization ?config ?max_outputs ~(name : string)
     ~(threshold : int) () : Compile.compile_outcome =
   let bound_error ~code ~message () : Compile.compile_outcome =
@@ -1990,19 +1991,13 @@ let compile_residual_sc_outputs_sum_with ?requested_optimization ?config ?max_ou
     }
   in
   match max_outputs with
-  | None ->
-      bound_error ~code:"CLOG-E2830"
-        ~message:
-          "max_outputs is required for the residual ScriptContext \
-           outputs-sum path; omitted bound produces no artifact"
-        ()
   | Some n when n < 0 ->
       bound_error ~code:"CLOG-E2831"
         ~message:
           "max_outputs must be non-negative; negative bound produces no \
            artifact"
         ()
-  | Some max_outputs ->
+  | _ ->
       let sp = span_for name in
       let reject_message =
         Printf.sprintf

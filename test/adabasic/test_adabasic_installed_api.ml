@@ -146,7 +146,9 @@ let baseline_interfaces =
     (* EP-ADABASIC M3: Redeemer_constr_tag joins expr_node (bindless
        SELECT CASE dispatch over the synthesized tag). Additive only;
        digest re-pinned on purpose. *)
-    ("basic_core.mli", "4b71957abb67c49dbc67c538bb66e775");
+    (* Ruling 23, 2026-10-14: Transaction_outputs.max_outputs is a
+       Z.t option. Omitted UP TO is None. Digest re-pinned. *)
+    ("basic_core.mli", "e2f28aa6fc327e3960a5ce6a5b15576f");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     ("basic_fc01_residual.mli", "89aba6cc0336bfb61dded6159311a394");
     (* DEF-I-04 regression: configured_parameters and the policy type are
@@ -175,7 +177,9 @@ let baseline_interfaces =
        comments; validator gains locked_header (format keeps comments
        and the locked spelling). Additive only; digest re-pinned on
        purpose. *)
-    ("syntax_ast.mli", "4bc6c2e2acc22e0855092ae44a0509b5");
+    (* Ruling 23, 2026-10-14: Transaction_outputs carries Z.t option.
+       Digest re-pinned. *)
+    ("syntax_ast.mli", "8d89a6b4f66e31d05abdde106f806818");
     ("syntax_expression_parser.mli", "c1df50df46e9eb0b918a2f54574b410c");
     ("syntax_for_parser.mli", "2c76211e36db133b8f8542ee59b80005");
     ("syntax_format.mli", "2682e047bb37e9451cc5a82578837027");

@@ -31,6 +31,16 @@ let purpose_name = Basic_core.purpose_name
 
 let binding_type (binding : Basic_core.binding) = type_name binding.typ
 
+let transaction_outputs_text max_outputs =
+  match max_outputs with
+  | Some cap -> "TRANSACTION OUTPUTS UP TO " ^ Z.to_string cap
+  | None -> "TRANSACTION OUTPUTS"
+
+let transaction_outputs_bound_text max_outputs =
+  match max_outputs with
+  | Some cap -> Z.to_string cap
+  | None -> "none"
+
 let binary_operator = function
   | Basic_core.Multiply -> "*"
   | Divide -> "/"
@@ -220,7 +230,7 @@ let rec expression ?(parent_precedence = 0) (value : Basic_core.expr) =
         in
         Printf.sprintf "PROPOSAL_ACTION_IS(%s)" kind_name
     | Transaction_outputs { max_outputs; _ } ->
-        Printf.sprintf "TRANSACTION OUTPUTS UP TO %s" (Z.to_string max_outputs)
+        transaction_outputs_text max_outputs
     | Call (signature, arguments) ->
         Printf.sprintf "%s(%s)" signature.name
           (String.concat ", " (List.map expression arguments))
@@ -385,9 +395,8 @@ and render_statement ~level (statement : Basic_core.statement) =
              (Printf.sprintf "[statement %d] %s" statement.id text))
       in
       [loop_at
-         (Printf.sprintf "FOR EACH %s IN TRANSACTION OUTPUTS UP TO %s"
-            reduction.output.declared_name
-            (Z.to_string reduction.max_outputs));
+         (Printf.sprintf "FOR EACH %s IN %s" reduction.output.declared_name
+            (transaction_outputs_text reduction.max_outputs));
        line ~level:(level + 2)
          (located reduction.output.span
             (Printf.sprintf "REM CHECKED OUTPUT %s AS %s"
@@ -396,7 +405,7 @@ and render_statement ~level (statement : Basic_core.statement) =
        line ~level:(level + 2)
          (located reduction.bound_span
             (Printf.sprintf "REM CHECKED BOUND %s"
-               (Z.to_string reduction.max_outputs)));
+               (transaction_outputs_bound_text reduction.max_outputs)));
        line ~level:(level + 2)
          (located reduction.predicate.span
             (Printf.sprintf "IF %s THEN" (expression reduction.predicate)));

@@ -438,12 +438,17 @@ let execute ?context declarations function_index (validator : Basic_core.validat
              | None -> fail trace e.span malformed_core
                          "TRANSACTION OUTPUTS requires a transaction context"
              | Some context ->
+                 let max_size =
+                   match max_outputs with
+                   | Some cap -> cap
+                   | None -> Z.of_int (List.length context.outputs)
+                 in
                  ok trace
                    (List { type_name = "TransactionOutputs";
                            elements =
                              List.map (fun output -> TxOutput output)
                                context.outputs;
-                           max_size = max_outputs }))
+                           max_size }))
         | Basic_core.Parenthesized inner ->
             expression depth environment trace inner
         | Basic_core.Name binding ->
@@ -795,14 +800,19 @@ let execute ?context declarations function_index (validator : Basic_core.validat
                                           (key accumulator.declared_name) slot
                                           environment)
                                        (event loop_statement "live-loop-complete" trace))
-                            | _ :: _ when Z.gt (Z.of_int index) max_outputs ->
+                            | _ :: _
+                              when
+                                (match max_outputs with
+                                 | Some cap -> Z.gt (Z.of_int index) cap
+                                 | None -> false) ->
+                                let cap = Option.get max_outputs in
                                 fail
                                   (event { statement with span = bound_span }
                                      "live-overflow" trace)
                                      bound_span malformed_core
                                   (Printf.sprintf
                                      "transaction output overflow: bound %s exceeded before decoding output %d"
-                                     (Z.to_string max_outputs) index)
+                                     (Z.to_string cap) index)
                             | output_value :: rest ->
                                 let row_trace =
                                   event statement

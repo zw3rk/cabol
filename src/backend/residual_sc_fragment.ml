@@ -12,7 +12,7 @@ module C = Cps_ast
 
 type list_bound =
   | Walk_unbounded
-  | Walk_at_most of int
+  | Walk_at_most of Z.t
 
 type remaining_counter_names = {
   remaining : string;
@@ -124,11 +124,14 @@ let error_message e = e.message
 
 let error ~code message = Error { code; message }
 
-let validate_optional_max ~code ~label ~minimum = function
+let validate_optional_z_max ~code ~label ~minimum = function
   | None -> Ok Walk_unbounded
-  | Some n when n < minimum ->
+  | Some n when Z.lt n (Z.of_int minimum) ->
       error ~code (Printf.sprintf "A4g %s must be at least %d" label minimum)
   | Some n -> Ok (Walk_at_most n)
+
+let validate_optional_max ~code ~label ~minimum maximum =
+  validate_optional_z_max ~code ~label ~minimum (Option.map Z.of_int maximum)
 
 let make_scope stable_name =
   if String.trim stable_name = "" then
@@ -455,6 +458,7 @@ let finish ?(owner = None) ?spending_guard b body =
 
 let v sp name = Cps_builder.var sp name
 let i sp n = Cps_builder.int sp n
+let iz sp z = Cps_builder.integer sp z
 let bytes sp value = Cps_builder.value sp (C.VByteString (Bytes.copy value))
 
 let lambda name body =
@@ -513,7 +517,7 @@ let list_walk_null ?overflow_sp ~sp ~xs ~null_k ~is_nil ~on_null ~on_element
 
 let start_list_walk ~sp ~loop ~xs_term extra = function
   | Walk_unbounded -> C.TApp (C.TVar loop, xs_term :: extra)
-  | Walk_at_most n -> C.TApp (C.TVar loop, (xs_term :: i sp n :: extra))
+  | Walk_at_most n -> C.TApp (C.TVar loop, (xs_term :: iz sp n :: extra))
 
 type context_names = {
   sc_uc_k : string;
@@ -4379,7 +4383,7 @@ let[@warning "-16"] bounded_authorized_signer_count_at_least_in_context ~context
   let* () = validate_message "overflow" overflow_reject in
   let* () = validate_authorized authorized in
   let* bound =
-    validate_optional_max ~code:"A4G-E-MAX-SIGNATORIES"
+    validate_optional_z_max ~code:"A4G-E-MAX-SIGNATORIES"
       ~label:"max_signatories" ~minimum:0 max_signatories
   in
   if threshold < 0 || threshold > List.length authorized then
@@ -6594,7 +6598,7 @@ let bounded_value_paid_to_at_least_core ~loop_site ~projection_site
     let sp = loop_sp in
     match bound with
     | Walk_unbounded -> [ v sp outputs; v sp acc0; v sp seen_init ]
-    | Walk_at_most n -> [ v sp outputs; v sp acc0; v sp seen_init; i sp n ]
+    | Walk_at_most n -> [ v sp outputs; v sp acc0; v sp seen_init; iz sp n ]
   in
   let recursive_loop_binding =
     let sp = loop_sp in
@@ -6631,7 +6635,7 @@ let[@warning "-16"] bounded_value_paid_to_at_least_in_context ~context
   let* () = validate_message "reject" reject in
   let* () = validate_message "overflow" overflow_reject in
   let* bound =
-    validate_optional_max ~code:"A4G-E-MAX-OUTPUTS" ~label:"max_outputs"
+    validate_optional_z_max ~code:"A4G-E-MAX-OUTPUTS" ~label:"max_outputs"
       ~minimum:0 max_outputs
   in
   if minimum < 0 then
@@ -6683,7 +6687,7 @@ let[@warning "-16"] bounded_value_paid_to_at_least_bound_in_context ~context
   let* () = validate_context beneficiary_var in
   let* () = validate_context minimum_var in
   let* bound =
-    validate_optional_max ~code:"A4G-E-MAX-OUTPUTS" ~label:"max_outputs"
+    validate_optional_z_max ~code:"A4G-E-MAX-OUTPUTS" ~label:"max_outputs"
       ~minimum:0 max_outputs
   in
   let* b =

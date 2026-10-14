@@ -1,33 +1,21 @@
-(* RB-01 — strict sealed bounds on all enrolled PasCard routes.
+(* Enrolled PasCard walks read the whole list. A transaction is not rejected
+   because a signatory, output, input, or minting-policy list is long.
+   Limit removal, 2026-10-14.
 
-   RED boundary (current tree must fail this suite): every enrolled route
-   consumes the approved sealed Cabol_backend.Enrolled_sc_fragment.bounds
-   profile (S=8 signatories, O=8 outputs, I=64 inputs, P=64 outer mint
-   policies) on every variable ledger walk, proved by executing the one
-   retained artifact compiled through the shipped public route:
+   Proved on the retained artifact from the shipped public route:
 
-   - S=8: required signer last at 8 accepts; last at 9 rejects; required
-     signer first plus an unrelated ninth rejects;
-   - O=8: required payment last at 8 accepts; last at 9 rejects; early
-     sufficient payment plus a ninth output rejects; FC05 Cancel with nine
-     outputs still accepts (Cancel does not inspect outputs);
-   - I=64: authority last at 64 accepts; last at 65 rejects; authority
-     first plus an over-bound tail rejects;
-   - P=64: current policy last at 64 accepts; last at 65 rejects; valid
-     current policy first plus an over-bound tail rejects; the current
-     policy's inner token map keeps its exact-singleton rule;
-   - FC03's parsed `bounded 8` is a language assertion that must agree with
-     the sealed S=8; `bounded 9` must refuse with an owned diagnostic;
-   - FC00 has no variable walk: nine outputs and nine signatories still
-     accept (no dummy on-chain walk), and the Spending purpose gate stays
-     (the 10x5 wrong-purpose matrix lives in the route consolidation suite
-     and is not duplicated here);
-   - every enrolled source, purpose-mutated, fails with one owned located
-     PasCard diagnostic and no artifact;
-   - installed/shipped-route artifact bytes equal the direct lowerer
-     artifact bytes for each of the ten routes.
-
-   Do not weaken these to keep an unbounded walk green. *)
+   - a required signer last among 9, or first with eight fillers, accepts;
+     the same list without that signer rejects;
+   - a required payment in output 9 accepts; nine outputs without it reject;
+   - an authority input last among 65 accepts; a missing authority rejects;
+   - the current policy last among 65 accepts; two tokens or quantity two
+     still reject;
+   - FC03 with no `bounded` reads every signer: two authorized keys accept
+     at the end of 9, and one authorized key rejects. `bounded 0` is
+     PASC-P5-E010. `bounded 9` compiles;
+   - FC00 still has no variable walk;
+   - a purpose mutation still fails with an owned located diagnostic;
+   - installed and direct artifacts stay equal. *)
 
 open OUnit2
 
@@ -364,11 +352,10 @@ let filler_signers count prefix =
 let distinct_outputs count prefix =
   List.init count (fun index -> (prefix, index + 1))
 
-(* —— S=8 signatory boundary matrix —— *)
+(* —— Signatory list: no profile cap —— *)
 
-(* FC01-refund-style literal signer walk: required signer LAST at 8 accepts;
-   LAST at 9 rejects; required signer FIRST plus an unrelated ninth
-   rejects. *)
+(* Required signer last among 9 accepts, first with eight fillers accepts,
+   and a list of fillers without that signer rejects. *)
 let literal_signer_boundary ~route ~label ~required ~arts () =
   with_retained ~label:route arts (fun arts ->
       let data signers = with_signatories signers (spending_base ()) in
@@ -376,14 +363,18 @@ let literal_signer_boundary ~route ~label ~required ~arts () =
         ~label:(route ^ "/" ^ label ^ ": required signer last at 8")
         arts
         (data (filler_signers 7 (label ^ "-filler") @ [ required ]));
-      reject
+      accept
         ~label:(route ^ "/" ^ label ^ ": required signer last at 9")
         arts
         (data (filler_signers 8 (label ^ "-filler") @ [ required ]));
-      reject
-        ~label:(route ^ "/" ^ label ^ ": required signer first + ninth rejects")
+      accept
+        ~label:(route ^ "/" ^ label ^ ": required signer first + ninth accepts")
         arts
-        (data (required :: filler_signers 8 (label ^ "-filler"))))
+        (data (required :: filler_signers 8 (label ^ "-filler")));
+      reject
+        ~label:(route ^ "/" ^ label ^ ": required signer absent rejects")
+        arts
+        (data (filler_signers 9 (label ^ "-filler"))))
 
 let fc02_owner =
   hex_bytes "0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898"
@@ -406,12 +397,16 @@ let test_s8_signer_boundaries _ =
           in
           accept ~label:(route ^ ": beneficiary last at 8") arts
             (data (filler_signers 7 (route ^ "-f") @ [ "ben" ]));
-          reject ~label:(route ^ ": beneficiary last at 9") arts
+          accept ~label:(route ^ ": beneficiary last at 9") arts
             (data (filler_signers 8 (route ^ "-f") @ [ "ben" ]));
-          reject
-            ~label:(route ^ ": beneficiary first + ninth rejects")
+          accept
+            ~label:(route ^ ": beneficiary first + ninth accepts")
             arts
-            (data ("ben" :: filler_signers 8 (route ^ "-f")))))
+            (data ("ben" :: filler_signers 8 (route ^ "-f")));
+          reject
+            ~label:(route ^ ": beneficiary absent rejects")
+            arts
+            (data (filler_signers 9 (route ^ "-f")))))
     [ ("FC01-claim", rel_fc01_claim); ("FC01-port", rel_fc01_port) ];
   (* FC01-refund: literal custodian signer walk. *)
   literal_signer_boundary ~route:"FC01-refund" ~label:"cust"
@@ -427,10 +422,12 @@ let test_s8_signer_boundaries _ =
       in
       accept ~label:"FC02: owner last at 8" arts
         (data (filler_signers 7 "fc02-f" @ [ fc02_owner ]));
-      reject ~label:"FC02: owner last at 9" arts
+      accept ~label:"FC02: owner last at 9" arts
         (data (filler_signers 8 "fc02-f" @ [ fc02_owner ]));
-      reject ~label:"FC02: owner first + ninth rejects" arts
-        (data (fc02_owner :: filler_signers 8 "fc02-f")))
+      accept ~label:"FC02: owner first + ninth accepts" arts
+        (data (fc02_owner :: filler_signers 8 "fc02-f"));
+      reject ~label:"FC02: owner absent rejects" arts
+        (data (filler_signers 9 "fc02-f")))
 
 (* —— O=8 output boundary matrix (FC05 family Claim payment walk) —— *)
 
@@ -450,14 +447,19 @@ let test_o8_output_boundaries _ =
       accept ~label:"FC05 claim: required payment last at 8" arts
         (fc05_claim_data ~signatories:[ "ben" ]
            ~outputs:(unrelated @ [ ("ben", 40) ]));
-      reject ~label:"FC05 claim: required payment last at 9" arts
+      accept ~label:"FC05 claim: required payment last at 9" arts
         (fc05_claim_data ~signatories:[ "ben" ]
            ~outputs:(distinct_outputs 8 "fc05-o" @ [ ("ben", 40) ]));
-      reject
-        ~label:"FC05 claim: sufficient payment first + ninth output rejects"
+      accept
+        ~label:"FC05 claim: sufficient payment first + ninth output accepts"
         arts
         (fc05_claim_data ~signatories:[ "ben" ]
            ~outputs:(("ben", 40) :: distinct_outputs 8 "fc05-o"));
+      reject
+        ~label:"FC05 claim: nine outputs without the payment rejects"
+        arts
+        (fc05_claim_data ~signatories:[ "ben" ]
+           ~outputs:(distinct_outputs 9 "fc05-o"));
       accept ~label:"FC05 claim: eight outputs with payment first" arts
         (fc05_claim_data ~signatories:[ "ben" ]
            ~outputs:(("ben", 40) :: distinct_outputs 7 "fc05-o"));
@@ -495,11 +497,11 @@ let test_i64_input_boundaries _ =
         (minting_base ~policy:current_policy
            ~input_refs:(filler_refs 63 "fc04-itx" @ [ (authority_txid, 0) ])
            ());
-      reject ~label:"FC04: authority last at 65 inputs" arts
+      accept ~label:"FC04: authority last at 65 inputs" arts
         (minting_base ~policy:current_policy
            ~input_refs:(filler_refs 64 "fc04-itx" @ [ (authority_txid, 0) ])
            ());
-      reject ~label:"FC04: authority first + over-bound tail" arts
+      accept ~label:"FC04: authority first + long tail accepts" arts
         (minting_base ~policy:current_policy
            ~input_refs:((authority_txid, 0) :: filler_refs 64 "fc04-itx")
            ());
@@ -520,11 +522,11 @@ let test_p64_policy_boundaries _ =
         (minting_base ~policy:current_policy
            ~entries:(filler_policies 63 @ [ (current_policy, [ ("nft", 1) ]) ])
            ());
-      reject ~label:"FC04: current policy last at 65" arts
+      accept ~label:"FC04: current policy last at 65" arts
         (minting_base ~policy:current_policy
            ~entries:(filler_policies 64 @ [ (current_policy, [ ("nft", 1) ]) ])
            ());
-      reject ~label:"FC04: current policy first + over-bound tail" arts
+      accept ~label:"FC04: current policy first + long tail accepts" arts
         (minting_base ~policy:current_policy
            ~entries:((current_policy, [ ("nft", 1) ]) :: filler_policies 64)
            ());
@@ -553,11 +555,14 @@ let test_fc03_s8_threshold_boundaries _ =
       (* Required authorized signers as the LAST two of exactly 8 accept. *)
       accept ~label:"FC03: required signers last two of 8" arts
         (data (filler_signers 6 "fc03-f" @ [ a1; a2 ]));
-      (* Last two of 9, or first two plus seven fillers, both reject. *)
-      reject ~label:"FC03: required signers last two of 9" arts
+      (* No author cap on the port: nine signers accept when both keys are
+         present, including at the end. One authorized key still rejects. *)
+      accept ~label:"FC03: required signers last two of 9" arts
         (data (filler_signers 7 "fc03-f" @ [ a1; a2 ]));
-      reject ~label:"FC03: required signers first + seventh filler" arts
-        (data (a1 :: a2 :: filler_signers 7 "fc03-f")))
+      accept ~label:"FC03: required signers first + seventh filler" arts
+        (data (a1 :: a2 :: filler_signers 7 "fc03-f"));
+      reject ~label:"FC03: one authorized signer rejects" arts
+        (data [ a1 ]))
 
 let fc06_hashlock =
   hex_bytes "095025ec13296556e1d2e7d32f9711fd03062eca03fcd192f4ea485c55f77365"
@@ -577,10 +582,12 @@ let test_fc06_s8_signer_boundaries _ =
       in
       accept ~label:"FC06 claim: buyer last at 8" arts
         (claim (filler_signers 7 "fc06-f" @ [ "buyer" ]));
-      reject ~label:"FC06 claim: buyer last at 9" arts
+      accept ~label:"FC06 claim: buyer last at 9" arts
         (claim (filler_signers 8 "fc06-f" @ [ "buyer" ]));
-      reject ~label:"FC06 claim: buyer first + ninth rejects" arts
+      accept ~label:"FC06 claim: buyer first + ninth accepts" arts
         (claim ("buyer" :: filler_signers 8 "fc06-f"));
+      reject ~label:"FC06 claim: buyer absent rejects" arts
+        (claim (filler_signers 9 "fc06-f"));
       let refund signers =
         spending_with_datum ~datum:(fc06_htlc_datum ())
           ~redeemer:(data_constr 1 []) ~signatories:signers
@@ -588,10 +595,12 @@ let test_fc06_s8_signer_boundaries _ =
       in
       accept ~label:"FC06 refund: seller last at 8" arts
         (refund (filler_signers 7 "fc06-rf" @ [ "seller" ]));
-      reject ~label:"FC06 refund: seller last at 9" arts
+      accept ~label:"FC06 refund: seller last at 9" arts
         (refund (filler_signers 8 "fc06-rf" @ [ "seller" ]));
-      reject ~label:"FC06 refund: seller first + ninth rejects" arts
-        (refund ("seller" :: filler_signers 8 "fc06-rf")))
+      accept ~label:"FC06 refund: seller first + ninth accepts" arts
+        (refund ("seller" :: filler_signers 8 "fc06-rf"));
+      reject ~label:"FC06 refund: seller absent rejects" arts
+        (refund (filler_signers 9 "fc06-rf")))
 
 (* —— FC05 Claim/Cancel signer walks and FC07 record signer walk —— *)
 
@@ -602,28 +611,37 @@ let test_fc05_fc07_s8_signer_boundaries _ =
         (fc05_claim_data
            ~signatories:(filler_signers 7 "fc05-f" @ [ "ben" ])
            ~outputs:[ ("ben", 40) ]);
-      reject ~label:"FC05 claim: beneficiary last at 9" arts
+      accept ~label:"FC05 claim: beneficiary last at 9" arts
         (fc05_claim_data
            ~signatories:(filler_signers 8 "fc05-f" @ [ "ben" ])
            ~outputs:[ ("ben", 40) ]);
-      reject ~label:"FC05 claim: beneficiary first + ninth rejects" arts
+      accept ~label:"FC05 claim: beneficiary first + ninth accepts" arts
         (fc05_claim_data
            ~signatories:("ben" :: filler_signers 8 "fc05-f")
+           ~outputs:[ ("ben", 40) ]);
+      reject ~label:"FC05 claim: beneficiary absent rejects" arts
+        (fc05_claim_data
+           ~signatories:(filler_signers 9 "fc05-f")
            ~outputs:[ ("ben", 40) ]);
       accept ~label:"FC05 cancel: custodian last at 8" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
            ~signatories:(filler_signers 7 "fc05-cf" @ [ "cust" ])
            ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
-      reject ~label:"FC05 cancel: custodian last at 9" arts
+      accept ~label:"FC05 cancel: custodian last at 9" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
            ~signatories:(filler_signers 8 "fc05-cf" @ [ "cust" ])
            ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
-      reject ~label:"FC05 cancel: custodian with ninth signer rejects" arts
+      accept ~label:"FC05 cancel: custodian with ninth signer accepts" arts
         (spending_with_datum ~datum:(fc05_vault_datum ())
            ~redeemer:(data_constr 1 [])
            ~signatories:("cust" :: filler_signers 8 "fc05-cf")
+           ~outputs:[ ("other", 0) ] ~validity_lower:0 ());
+      reject ~label:"FC05 cancel: custodian absent rejects" arts
+        (spending_with_datum ~datum:(fc05_vault_datum ())
+           ~redeemer:(data_constr 1 [])
+           ~signatories:(filler_signers 9 "fc05-cf")
            ~outputs:[ ("other", 0) ] ~validity_lower:0 ()));
   let fc07 = compile_route ~label:"FC07" (abs rel_fc07) in
   with_retained ~label:"FC07-S" fc07 (fun arts ->
@@ -650,7 +668,7 @@ let test_fc00_has_no_dummy_walk _ =
       accept ~label:"FC00: nine signatories accept (no signer walk)" arts
         (with_signatories (filler_signers 9 "fc00-s") (spending_base ())))
 
-(* —— FC03 `bounded 8` is a language assertion bound to the sealed S=8 —— *)
+(* —— FC03 `bounded N` is an author cap; N < 1 is PASC-P5-E010 —— *)
 
 let replace_first source needle replacement =
   let rec find index =
@@ -668,9 +686,12 @@ let replace_first source needle replacement =
 
 let test_fc03_bounded_assertion_agrees_with_sealed_profile _ =
   let source = read_text (abs rel_fc03) in
-  let refuse label replacement =
-    let mutated = replace_first source "bounded 8" replacement in
-    let outcome = P.compile_source mutated in
+  let with_bound n =
+    replace_first source "Signatories in"
+      ("Signatories bounded " ^ string_of_int n ^ " in")
+  in
+  let refuse label source =
+    let outcome = P.compile_source source in
     assert_equal ~msg:(label ^ ": no artifacts") None outcome.Compile.artifacts;
     let errors =
       List.filter
@@ -679,17 +700,22 @@ let test_fc03_bounded_assertion_agrees_with_sealed_profile _ =
     in
     assert_bool (label ^ ": one owned error") (errors <> []);
     let diagnostic = List.hd errors in
-    assert_bool (label ^ ": owned pascard code")
-      (String.length diagnostic.Diag.code > 0);
+    assert_equal ~msg:label "PASC-P5-E010" diagnostic.Diag.code;
     match diagnostic.Diag.primary with
     | None -> assert_failure (label ^ ": primary span")
     | Some loc ->
         assert_bool (label ^ ": primary line") (loc.Diag.line_start >= 1)
   in
-  (* A second runtime profile (S=9) must be refused, not honored. *)
-  refuse "bounded 9" "bounded 9";
-  (* Degenerate bounds stay refused (existing PASC-P5-E010 family). *)
-  refuse "bounded 0" "bounded 0"
+  (* N >= 1 is an author cap and compiles. N < 1 is PASC-P5-E010. *)
+  let nine = P.compile_source (with_bound 9) in
+  assert_bool "bounded 9 compiles"
+    (nine.Compile.artifacts <> None
+    && not
+         (List.exists
+            (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+            nine.Compile.diagnostics));
+  refuse "bounded 0" (with_bound 0);
+  refuse "bounded -1" (with_bound (-1))
 
 (* —— Source-purpose mutations: owned refusal, no artifact —— *)
 

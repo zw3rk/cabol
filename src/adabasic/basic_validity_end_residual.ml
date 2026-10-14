@@ -77,10 +77,6 @@ let error_at span code message = Error (mk_error span code message)
 
 let ( let* ) = Result.bind
 
-(* Enrolled profile limit mirrored from the shared signer walks. *)
-let max_signatories = 8
-
-let signer_overflow = "AdaBasic signatory list exceeds approved MAX 8"
 let validity_reject = "AdaBasic validity-end REQUIRE failed"
 let signer_reject = "AdaBasic signer REQUIRE failed"
 
@@ -429,50 +425,12 @@ let signer_leg supply span ~txinfo_fields_var ~signer_term ~reject ~success =
   let sp = sp_of span in
   let sigs_data = fresh supply "signatories_data" span in
   let sigs = fresh supply "signatories" span in
-  let bound_loop = fresh supply "signatories_bound_loop" span in
-  let bound_self = fresh supply "signatories_bound_self" span in
-  let bound_xs = fresh supply "signatories_bound_xs" span in
-  let remaining = fresh supply "signatories_bound_remaining" span in
-  let null_k = fresh supply "signatories_bound_null_k" span in
-  let is_nil = fresh supply "signatories_bound_is_null" span in
-  let overflow_k = fresh supply "signatories_bound_overflow_k" span in
-  let exhausted = fresh supply "signatories_bound_exhausted" span in
-  let head_k = fresh supply "signatories_bound_head_k" span in
-  let head = fresh supply "signatories_bound_head" span in
-  let tail_k = fresh supply "signatories_bound_tail_k" span in
-  let tail = fresh supply "signatories_bound_tail" span in
-  let dec_k = fresh supply "signatories_bound_dec_k" span in
-  let decremented = fresh supply "signatories_bound_decremented" span in
   let decoded_k = fresh supply "signatories_decoded_k" span in
-  let bound_walk_body =
-    Builder.letcont sp null_k [ is_nil ]
-      (Builder.if_ sp (v sp is_nil)
-         (signer_membership supply span ~sigs_var:sigs ~signer_term
-            ~reject ~success)
-         (Builder.letcont sp overflow_k [ exhausted ]
-            (Builder.if_ sp (v sp exhausted)
-               (Builder.error sp signer_overflow)
-               (Builder.letcont sp head_k [ head ]
-                  (Builder.letcont sp tail_k [ tail ]
-                     (Builder.letcont sp dec_k [ decremented ]
-                        (Builder.app sp (C.TVar bound_self)
-                           [ v sp tail; v sp decremented ])
-                        (Builder.prim sp C.PSub
-                           [ v sp remaining; i sp 1 ] dec_k))
-                     (Builder.prim sp C.PTailList [ v sp bound_xs ] tail_k))
-                  (Builder.prim sp C.PHeadList [ v sp bound_xs ] head_k)))
-            (Builder.prim sp C.PLte [ v sp remaining; i sp 0 ] overflow_k)))
-      (Builder.prim sp C.PNullList [ v sp bound_xs ] null_k)
-  in
-  let bound_loop_term =
-    fix (lambda bound_self (lambda bound_xs (lambda remaining bound_walk_body)))
-  in
   list_field supply span ~label:"signatories" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.signatories ~field_var:sigs_data
     (Builder.letcont sp decoded_k [ sigs ]
-       (Builder.let_ sp bound_loop bound_loop_term
-          (Builder.app sp (C.TVar bound_loop)
-             [ v sp sigs; i sp max_signatories ]))
+       (signer_membership supply span ~sigs_var:sigs ~signer_term ~reject
+          ~success)
        (Builder.prim sp C.PUnListData [ v sp sigs_data ] decoded_k))
 
 (* ------------------------------------------------------------------ *)

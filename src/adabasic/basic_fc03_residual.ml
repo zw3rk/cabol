@@ -419,7 +419,7 @@ let policy_identity plan =
             | Some purpose -> Core.purpose_name purpose
             | None -> "NONE");
             plan.validator.name;
-            "threshold=2"; "max-signatories=8"]
+            "threshold=2"; "max-signatories=none"]
            @ parameters @ sites
            @ ["SignerA=" ^ digest plan.policy.signer_a;
               "SignerB=" ^ digest plan.policy.signer_b;
@@ -449,7 +449,8 @@ let artifact_evidence compiled =
   { validator_name = compiled.plan.validator.name; purpose = "Spending";
     residual_mode = "Residual"; runtime_parameters = ["ctx"];
     configured_parameters = ["SignerA"; "SignerB"; "SignerC"];
-    threshold = 2; max_signatories = Enrolled.bounds.max_signatories;
+    (* No signatory-list maximum. The field stays on the evidence record. *)
+    threshold = 2; max_signatories = 0;
     semantic_sites; unemitted_sites = [];
     generated_names; generated_locations; policy_identity = policy_identity compiled.plan;
     source_filename = compiled.plan.filename; source_content = compiled.plan.source;

@@ -2032,7 +2032,7 @@ let compile_signer_count_with ?requested_optimization ?(residual_mode = Arts.Res
     Fragment.bounded_authorized_signer_count_at_least ~scope
       ~context_var:"ctx"
       ~authorized:(List.map Bytes.of_string authorized)
-      ~threshold ~max_signatories:8 ~loop_site:(site "fc03-count-loop" 2)
+      ~threshold ?max_signatories:None ~loop_site:(site "fc03-count-loop" 2)
       ~membership_site:(site "fc03-count-membership" 3)
       ~sum_site:(site "fc03-count-sum" 4)
       ~threshold_site:(site "fc03-count-threshold" 5)

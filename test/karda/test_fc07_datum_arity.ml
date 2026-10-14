@@ -168,11 +168,12 @@ let test_same_artifact_exact_shape_purpose_and_max8 _ =
   let cases =
     cases
     @ [ ("MAX8 signatories", true, with_signatories eight fc07);
+        (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
         ( "MAX8 + 1 signatories / beneficiary first",
-          false,
+          true,
           with_signatories (eight @ [ "overflow" ]) fc07 );
         ( "MAX8 + 1 signatories / beneficiary last",
-          false,
+          true,
           with_signatories
             (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
             @ [ beneficiary_string ])

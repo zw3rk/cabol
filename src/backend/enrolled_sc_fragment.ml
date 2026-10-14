@@ -1,4 +1,4 @@
-(** RB-01 enrolled route profile; see the interface for its fixed boundary. *)
+(** Enrolled contract walks. Constructors do not apply a list maximum. *)
 module F = Residual_sc_fragment
 module K = Cabol_kernel.Script_context
 
@@ -9,6 +9,8 @@ type bounds = {
   max_policies : int;
 }
 
+(* Retained so existing callers that read the record still typecheck.
+   Constructors ignore these numbers: a walk reads the whole list. *)
 let bounds =
   { max_signatories = 8; max_outputs = 8; max_inputs = 64; max_policies = 64 }
 
@@ -20,40 +22,73 @@ let purpose_shapes =
       | None -> invalid_arg "enrolled route: unknown kernel ScriptInfo purpose")
     Cabol_common.Ledger_v3.script_info
 
-(* Partial application fixes each required limit before the caller supplies
-   source operands. No enrolled constructor can omit or override its bound. *)
-let signer_present ~bounds =
-  F.signer_present_with_max ~max_signatories:bounds.max_signatories
+(* Pass each optional maximum as [None]. A later label does not erase it,
+   so the enrolled type stays a finished [result]. [None] is the unbounded
+   walk: the list is read until it is null. *)
+let signer_present ~bounds:_ ~overflow_site:_ ~overflow_reject:_ =
+  F.signer_present
 
-let signer_present_bound ~bounds =
-  F.signer_present_bound_with_max ~max_signatories:bounds.max_signatories
+let signer_present_bound ~bounds:_ ~overflow_site:_ ~overflow_reject:_ =
+  F.signer_present_bound
 
-let signer_present_in_context ~bounds =
-  F.signer_present_in_context ~max_signatories:bounds.max_signatories
+let signer_present_in_context ~bounds:_ ?overflow_site ?overflow_reject ~context
+    ~pkh ~site ~reject ~success () =
+  F.signer_present_in_context ?overflow_site ?overflow_reject ~context ~pkh
+    ~site ~reject ~success ()
 
-let signer_present_bound_in_context ~bounds =
-  F.signer_present_bound_in_context ~max_signatories:bounds.max_signatories
+let signer_present_bound_in_context ~bounds:_ ?overflow_site ?overflow_reject
+    ~context ~pkh_var ~site ~reject ~success () =
+  F.signer_present_bound_in_context ?overflow_site ?overflow_reject ~context
+    ~pkh_var ~site ~reject ~success ()
 
-let bounded_authorized_signer_count_at_least ~bounds =
-  F.bounded_authorized_signer_count_at_least ~max_signatories:bounds.max_signatories
+let bounded_authorized_signer_count_at_least ~bounds:_ ~scope ~context_var
+    ~authorized ~threshold ~loop_site ~membership_site ~sum_site ~threshold_site
+    ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_authorized_signer_count_at_least ~scope ~context_var ~authorized
+    ~threshold ?max_signatories:None ~loop_site ~membership_site ~sum_site
+    ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
-let bounded_authorized_signer_count_at_least_in_context ~bounds =
-  F.bounded_authorized_signer_count_at_least_in_context ~max_signatories:bounds.max_signatories
+let bounded_authorized_signer_count_at_least_in_context ~bounds:_ ~context
+    ~authorized ~threshold ~loop_site ~membership_site ~sum_site ~threshold_site
+    ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_authorized_signer_count_at_least_in_context ~context ~authorized
+    ~threshold ?max_signatories:None ~loop_site ~membership_site ~sum_site
+    ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
-let bounded_value_paid_to_at_least ~bounds =
-  F.bounded_value_paid_to_at_least ~max_outputs:bounds.max_outputs
+let bounded_value_paid_to_at_least ~bounds:_ ~scope ~context_var
+    ~beneficiary_credential ~minimum ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_value_paid_to_at_least ~scope ~context_var ~beneficiary_credential
+    ~minimum ?max_outputs:None ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
-let bounded_value_paid_to_at_least_bound ~bounds =
-  F.bounded_value_paid_to_at_least_bound ~max_outputs:bounds.max_outputs
+let bounded_value_paid_to_at_least_bound ~bounds:_ ~scope ~context_var
+    ~beneficiary_var ~minimum_var ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_value_paid_to_at_least_bound ~scope ~context_var ~beneficiary_var
+    ~minimum_var ?max_outputs:None ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
-let bounded_value_paid_to_at_least_in_context ~bounds =
-  F.bounded_value_paid_to_at_least_in_context ~max_outputs:bounds.max_outputs
+let bounded_value_paid_to_at_least_in_context ~bounds:_ ~context
+    ~beneficiary_credential ~minimum ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_value_paid_to_at_least_in_context ~context ~beneficiary_credential
+    ~minimum ?max_outputs:None ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
-let bounded_value_paid_to_at_least_bound_in_context ~bounds =
-  F.bounded_value_paid_to_at_least_bound_in_context ~max_outputs:bounds.max_outputs
+let bounded_value_paid_to_at_least_bound_in_context ~bounds:_ ~context
+    ~beneficiary_var ~minimum_var ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success =
+  F.bounded_value_paid_to_at_least_bound_in_context ~context ~beneficiary_var
+    ~minimum_var ?max_outputs:None ~loop_site ~projection_site ~filter_site
+    ~sum_site ~threshold_site ~overflow_site ~reject ~overflow_reject ~success
 
-let minting_authority_input_spent ~bounds =
-  F.minting_authority_input_spent ~max_inputs:bounds.max_inputs
+let minting_authority_input_spent ~bounds:_ ~scope ~context_var ~tx_id ~index
+    ~site ~reject ~success =
+  F.minting_authority_input_spent ~scope ~context_var ~tx_id ~index
+    ?max_inputs:None ~site ~reject ~success
 
-let minting_exactly_one_token ~bounds =
-  F.minting_exactly_one_token ~max_policies:bounds.max_policies
+let minting_exactly_one_token ~bounds:_ ~scope ~context_var ~site ~reject
+    ~success =
+  F.minting_exactly_one_token ~scope ~context_var ?max_policies:None ~site
+    ~reject ~success

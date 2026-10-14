@@ -68,11 +68,6 @@ let error_at span code message = Error (mk_error span code message)
 
 let ( let* ) = Result.bind
 
-(* Enrolled profile limit for the walked output collection. *)
-let max_outputs = 8
-
-let outputs_overflow = "AdaBasic continuation-datum output overflow"
-
 type supply = {
   mutable next : int;
   mutable locations : (string * Cabol_common.Ast.loc) list;
@@ -212,16 +207,12 @@ let nonnegative_guard supply span ~var ~reject body =
        (Builder.error sp reject))
     (Builder.prim sp C.PLte [ i sp 0; v sp var ] ok_k)
 
-(* Bounded fold over a Data list, as a fix-self loop (the shared-decoder
-   pattern): a continuation's body is generated before the continuation
-   itself is bound, so per-element recursion goes through the loop's own fix
-   binder, never back into a continuation being defined.
-   loop(self, xs, acc, remaining):
+(* Fold a Data list until it is null. There is no length cap.
+   loop(self, xs, acc):
      nil → on_nil acc
-     remaining <= 0 → error overflow_message
      head → per_element head tail acc advance
-       where advance acc' recurses on the tail with the budget decremented. *)
-let bounded_fold supply span ~label ~list_data ~bound ~overflow_message
+       where advance acc' recurses on the tail. *)
+let bounded_fold supply span ~label ~list_data
     ~(on_nil : string -> C.term)
     ~(per_element :
        head:string -> tail:string -> acc:string ->
@@ -233,44 +224,30 @@ let bounded_fold supply span ~label ~list_data ~bound ~overflow_message
   let self = fresh supply (label ^ "_self") span in
   let xs = fresh supply (label ^ "_xs") span in
   let acc = fresh supply (label ^ "_acc") span in
-  let remaining = fresh supply (label ^ "_remaining") span in
   let null_k = fresh supply (label ^ "_null_k") span in
   let is_nil = fresh supply (label ^ "_is_null") span in
-  let overflow_k = fresh supply (label ^ "_overflow_k") span in
-  let exhausted = fresh supply (label ^ "_exhausted") span in
   let head_k = fresh supply (label ^ "_head_k") span in
   let head = fresh supply (label ^ "_head") span in
   let tail_k = fresh supply (label ^ "_tail_k") span in
   let tail = fresh supply (label ^ "_tail") span in
-  let dec_k = fresh supply (label ^ "_dec_k") span in
-  let decremented = fresh supply (label ^ "_decremented") span in
   let advance acc_next =
-    Builder.letcont sp dec_k [ decremented ]
-      (Builder.app sp (C.TVar self)
-         [ v sp tail; v sp acc_next; v sp decremented ])
-      (Builder.prim sp C.PSub [ v sp remaining; i sp 1 ] dec_k)
+    Builder.app sp (C.TVar self) [ v sp tail; v sp acc_next ]
   in
   let walk_body =
     Builder.letcont sp null_k [ is_nil ]
       (Builder.if_ sp (v sp is_nil)
          (on_nil acc)
-         (Builder.letcont sp overflow_k [ exhausted ]
-            (Builder.if_ sp (v sp exhausted)
-               (Builder.error sp overflow_message)
-               (Builder.letcont sp head_k [ head ]
-                  (Builder.letcont sp tail_k [ tail ]
-                     (per_element ~head ~tail ~acc ~advance)
-                     (Builder.prim sp C.PTailList [ v sp xs ] tail_k))
-                  (Builder.prim sp C.PHeadList [ v sp xs ] head_k)))
-            (Builder.prim sp C.PLte [ v sp remaining; i sp 0 ] overflow_k)))
+         (Builder.letcont sp head_k [ head ]
+            (Builder.letcont sp tail_k [ tail ]
+               (per_element ~head ~tail ~acc ~advance)
+               (Builder.prim sp C.PTailList [ v sp xs ] tail_k))
+            (Builder.prim sp C.PHeadList [ v sp xs ] head_k)))
       (Builder.prim sp C.PNullList [ v sp xs ] null_k)
   in
   Builder.letcont sp list_k [ list_var ]
     (Builder.let_ sp loop
-       (fix
-          (lambda self
-             (lambda xs (lambda acc (lambda remaining walk_body)))))
-       (Builder.app sp (C.TVar loop) [ v sp list_var; i sp 0; i sp bound ]))
+       (fix (lambda self (lambda xs (lambda acc walk_body))))
+       (Builder.app sp (C.TVar loop) [ v sp list_var; i sp 0 ]))
     (Builder.prim sp C.PUnListData [ v sp list_data ] list_k)
 
 (* TxOut decode: Constr 0 [Address, Value, OutputDatum, Maybe Script]; a
@@ -645,7 +622,6 @@ let continuation_leg supply span ~txinfo_fields_var (leg : resolved_leg)
     ~from_var:txinfo_fields_var ~index:Layout.TxInfo.outputs
     ~field_var:outputs_data
     (bounded_fold supply span ~label:"cont-datum" ~list_data:outputs_data
-       ~bound:max_outputs ~overflow_message:outputs_overflow
        ~on_nil:(fun _acc -> Builder.error sp reject)
        ~per_element:(fun ~head ~tail ~acc ~advance ->
           ignore tail;

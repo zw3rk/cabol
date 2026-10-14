@@ -42,12 +42,14 @@
       UnIData, Credential → raw Data decoded by the equality leg). A missing
       or malformed payload fails closed before any leg runs — no partly
       decoded payload reaches the policy.
-    - The withdrawals walk is bounded by the enrolled profile (8 entries;
-      exceeding the budget errors rather than truncating). StakingCredential
+    - The withdrawals walk reads the whole wdrl map. The source writes no
+      collection cap, and the compiler does not insert one. StakingCredential
       entries are [Constr 0 [Credential]] (base) or [Constr 1 [pointer]];
       pointer-keyed entries cannot equal a base reward credential and skip,
-      any other tag fails closed. The entry's lovelace must decode as an
-      integer or the shape fails closed.
+      any other tag fails closed. A base credential that is not the reward
+      credential fails the credential check. The entry's lovelace must decode
+      as an integer or the shape fails closed. An exhausted map with no
+      match rejects.
 
     It does not inspect source paths, source bytes, contract names, or
     validator names. Every REWARDING CONTEXT validator is claimed (fail
@@ -84,11 +86,6 @@ let mk_error span code message = { Syntax.code = code; span; message }
 let error_at span code message = Error (mk_error span code message)
 
 let ( let* ) = Result.bind
-
-(* Enrolled profile limit for the walked withdrawals map. *)
-let max_withdrawals = 8
-
-let withdrawals_overflow = "AdaBasic rewarding withdrawals overflow"
 
 (* The named runtime rejects (all fail closed). *)
 let purpose_reject = "AdaBasic rewarding validator requires a REWARDING script purpose"
@@ -384,20 +381,19 @@ let reward_pays_to_key_leg supply span ~reward_tag_var ~reward_payload_var
        (Builder.error sp reject))
     (Builder.prim sp C.PEq [ v sp reward_tag_var; i sp 0 ] is_pub_k)
 
-(* The withdrawals walk: bounded fold over the wdrl map's entries.
-   loop(self, entries, acc, remaining):
+(* The withdrawals walk reads the whole wdrl map. There is no compiler cap.
+   loop(self, entries, acc):
      nil → on_nil acc
-     remaining <= 0 → error withdrawals_overflow
      head pair → StakingCredential (fst) decode:
        Constr 0 [Credential] → credential equals the reward credential?
          yes → qty = UnIData (snd) → on_match qty acc advance
-         no  → advance acc
+         no  → error withdrawals_reject (the credential check)
        Constr 1 (pointer key) → advance acc (cannot equal a base credential)
        other tag → error withdrawals_reject (fail closed)
    The entry's lovelace must decode as an integer or the shape fails
    closed. *)
 let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
-    ~bound ~on_nil ~on_match =
+    ~on_nil ~on_match =
   let sp = sp_of span in
   let wdrl_data = fresh supply "rew-wdrl_data" span in
   let list_k = fresh supply "rew-wdrl_list_k" span in
@@ -406,26 +402,18 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
   let self = fresh supply "rew-wdrl_self" span in
   let xs = fresh supply "rew-wdrl_xs" span in
   let acc = fresh supply "rew-wdrl_acc" span in
-  let remaining = fresh supply "rew-wdrl_remaining" span in
   let null_k = fresh supply "rew-wdrl_null_k" span in
   let is_nil = fresh supply "rew-wdrl_is_null" span in
-  let overflow_k = fresh supply "rew-wdrl_overflow_k" span in
-  let exhausted = fresh supply "rew-wdrl_exhausted" span in
   let head_k = fresh supply "rew-wdrl_head_k" span in
   let head = fresh supply "rew-wdrl_head" span in
   let tail_k = fresh supply "rew-wdrl_tail_k" span in
   let tail = fresh supply "rew-wdrl_tail" span in
-  let dec_k = fresh supply "rew-wdrl_dec_k" span in
-  let decremented = fresh supply "rew-wdrl_decremented" span in
   let key_data_k = fresh supply "rew-wdrl_key_data_k" span in
   let key_data = fresh supply "rew-wdrl_key_data" span in
   let value_data_k = fresh supply "rew-wdrl_value_data_k" span in
   let value_data = fresh supply "rew-wdrl_value_data" span in
   let advance acc_next =
-    Builder.letcont sp dec_k [ decremented ]
-      (Builder.app sp (C.TVar self)
-         [ v sp tail; v sp acc_next; v sp decremented ])
-      (Builder.prim sp C.PSub [ v sp remaining; i sp 1 ] dec_k)
+    Builder.app sp (C.TVar self) [ v sp tail; v sp acc_next ]
   in
   (* The StakingCredential keyed by this entry: Constr 0 [Credential] is the
      base form and can equal the reward credential; Constr 1 (pointer) can
@@ -488,21 +476,17 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
     Builder.letcont sp null_k [ is_nil ]
       (Builder.if_ sp (v sp is_nil)
          (on_nil acc)
-         (Builder.letcont sp overflow_k [ exhausted ]
-            (Builder.if_ sp (v sp exhausted)
-               (Builder.error sp withdrawals_overflow)
-               (Builder.letcont sp head_k [ head ]
-                  (Builder.letcont sp tail_k [ tail ]
-                     (Builder.letcont sp key_data_k [ key_data ]
-                        (Builder.letcont sp value_data_k [ value_data ]
-                           (staking_key_body ())
-                           (Builder.prim sp C.PSndPair
-                              [ v sp head ] value_data_k))
-                        (Builder.prim sp C.PFstPair
-                           [ v sp head ] key_data_k))
-                     (Builder.prim sp C.PTailList [ v sp xs ] tail_k))
-                  (Builder.prim sp C.PHeadList [ v sp xs ] head_k)))
-            (Builder.prim sp C.PLte [ v sp remaining; i sp 0 ] overflow_k)))
+         (Builder.letcont sp head_k [ head ]
+            (Builder.letcont sp tail_k [ tail ]
+               (Builder.letcont sp key_data_k [ key_data ]
+                  (Builder.letcont sp value_data_k [ value_data ]
+                     (staking_key_body ())
+                     (Builder.prim sp C.PSndPair
+                        [ v sp head ] value_data_k))
+                  (Builder.prim sp C.PFstPair
+                     [ v sp head ] key_data_k))
+               (Builder.prim sp C.PTailList [ v sp xs ] tail_k))
+            (Builder.prim sp C.PHeadList [ v sp xs ] head_k)))
       (Builder.prim sp C.PNullList [ v sp xs ] null_k)
   in
   let unmap_walk =
@@ -510,8 +494,8 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
       (Builder.let_ sp loop
          (fix
             (lambda self
-               (lambda xs (lambda acc (lambda remaining walk_body)))))
-         (Builder.app sp (C.TVar loop) [ v sp entries; i sp 0; i sp bound ]))
+               (lambda xs (lambda acc walk_body))))
+         (Builder.app sp (C.TVar loop) [ v sp entries; i sp 0 ]))
       (Builder.prim sp C.PUnMapData [ v sp wdrl_data ] list_k)
   in
   (* Wiring: the withdrawals view is TxInfo field 6, a Map. *)
@@ -525,7 +509,6 @@ let reward_withdrawn_present_leg supply span ~txinfo_fields_var
     ~reward_payload_var ~reject ~success =
   let sp = sp_of span in
   withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
-    ~bound:max_withdrawals
     ~on_nil:(fun _acc -> Builder.error sp reject)
     ~on_match:(fun ~qty ~acc ~advance ->
        ignore qty;
@@ -539,7 +522,6 @@ let reward_withdrawn_at_least_leg supply span ~txinfo_fields_var
     ~reward_payload_var ~bound_term ~reject ~success =
   let sp = sp_of span in
   withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
-    ~bound:max_withdrawals
     ~on_nil:(fun acc ->
        threshold supply span ~lhs_term:bound_term ~rhs_var:acc ~reject
          ~success)

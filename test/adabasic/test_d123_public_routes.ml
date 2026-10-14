@@ -524,10 +524,11 @@ let test_fc04_minting_authority_public_route _ =
   assert_unit_success "FC04 accepts authority last at I64" artifacts
     (fc04_context ~entries:one_token
        ~input_refs:(unrelated_inputs 63 @ [ authority ]));
-  assert_validator_failure "FC04 rejects authority last at I65" artifacts
+  (* Limit removal, 2026-10-14: 65 inputs are not a length reject. *)
+  assert_unit_success "FC04 accepts authority last at I65" artifacts
     (fc04_context ~entries:one_token
        ~input_refs:(unrelated_inputs 64 @ [ authority ]));
-  assert_validator_failure "FC04 rejects early authority with an I65 tail" artifacts
+  assert_unit_success "FC04 accepts early authority with an I65 tail" artifacts
     (fc04_context ~entries:one_token
        ~input_refs:(authority :: unrelated_inputs 64));
   let unrelated_policies count =
@@ -546,11 +547,12 @@ let test_fc04_minting_authority_public_route _ =
     (fc04_context
        ~entries:(unrelated_policies 63 @ one_token)
        ~input_refs:[ authority ]);
-  assert_validator_failure "FC04 rejects current policy last at P65" artifacts
+  (* Limit removal, 2026-10-14: 65 policies are not a length reject. *)
+  assert_unit_success "FC04 accepts current policy last at P65" artifacts
     (fc04_context
        ~entries:(unrelated_policies 64 @ one_token)
        ~input_refs:[ authority ]);
-  assert_validator_failure "FC04 rejects early current policy with a P65 tail" artifacts
+  assert_unit_success "FC04 accepts early current policy with a P65 tail" artifacts
     (fc04_context
        ~entries:(one_token @ unrelated_policies 64)
        ~input_refs:[ authority ])
@@ -564,7 +566,8 @@ let test_fc07_datum_beneficiary_public_route _ =
   assert_frozen_vectors ~route ~policy:"FC07" ~variant:"gift-simple" artifacts;
   assert_unit_success "FC07 direct datum accepts exactly MAX8 signatories"
     artifacts (fc07_context (List.init 8 (fun _ -> fc07_beneficiary)));
-  assert_validator_failure "FC07 direct datum rejects MAX8+1 signatories"
+  (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
+  assert_unit_success "FC07 direct datum accepts MAX8+1 signatories"
     artifacts (fc07_context (List.init 9 (fun _ -> fc07_beneficiary)));
   assert_validator_failure "FC07 direct datum rejects absent datum" artifacts
     (replace_fc07_datum (Constr (Z.one, [])) [ fc07_beneficiary ]);

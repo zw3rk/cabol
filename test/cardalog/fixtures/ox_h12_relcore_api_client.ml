@@ -1,7 +1,8 @@
 (* External installed-library client for OX-H12.
    Build this test-owned fixture against [cabol.cardalog] after
    [dune build @install]. It pins optional [?max_outputs] on the
-   exported Relcore outputs-sum path and the CLOG-E2830/E2831 refusals. *)
+   exported Relcore outputs-sum path. Omitted max_outputs compiles.
+   A negative bound is still CLOG-E2831. Limit removal, 2026-10-14. *)
 
 module Rel = Cabol_cardalog.Relcore
 module Compile = Cabol_backend.Compile
@@ -15,8 +16,8 @@ let () =
     Rel.compile_residual_sc_outputs_sum ~name:"ox-h12-install-omit" ~threshold:10
       ()
   in
-  assert (Option.is_none omitted.Compile.artifacts);
-  assert (has_code omitted "CLOG-E2830");
+  assert (Option.is_some omitted.Compile.artifacts);
+  assert (not (has_code omitted "CLOG-E2830"));
   let negative =
     Rel.compile_residual_sc_outputs_sum ~name:"ox-h12-install-neg" ~threshold:10
       ~max_outputs:(-1) ()

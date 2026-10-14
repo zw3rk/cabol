@@ -768,15 +768,15 @@ let test_signatory_matrix _ =
           case (prefix_key :: filler 6 @ [ needed ]) Accept
             "S=8 threshold completes at 8";
           case (prefix_key :: seven) Reject "S=8 threshold never completes";
-          case (prefix_key :: seven @ [ needed ]) Reject
+          case (prefix_key :: seven @ [ needed ]) Accept
             "S+1 threshold completes only at 9";
           case (prefix_key :: needed :: List.tl seven @ [ unrelated_ninth ])
-            Reject "S+1 prefix success plus unrelated ninth"
+            Accept "S+1 prefix success plus unrelated ninth"
       | None ->
           case (seven @ [ needed ]) Accept "S=8 needed at 8";
           case eight Reject "S=8 needed absent";
-          case (eight @ [ needed ]) Reject "S+1 needed only at 9";
-          case (needed :: seven @ [ unrelated_ninth ]) Reject
+          case (eight @ [ needed ]) Accept "S+1 needed only at 9";
+          case (needed :: seven @ [ unrelated_ninth ]) Accept
             "S+1 prefix success plus unrelated ninth");
       signatory_count := !signatory_count + 4)
     signatory_behaviors
@@ -807,14 +807,14 @@ let test_fc05_outputs _ =
     "O=8 sufficient payment only at 8";
   case (List.init 7 unrelated_output @ [ zero_payment ]) Reject
     "O=8 insufficient payment";
-  case (List.init 7 unrelated_output @ [ zero_payment; payment ]) Reject
+  case (List.init 7 unrelated_output @ [ zero_payment; payment ]) Accept
     "O+1 sufficient payment only at 9";
   case
     (payment
     :: List.init 7 unrelated_output
     @ [ with_output_credential ~what:"fc05 ninth output" ~key:unrelated_ninth
           payment ])
-    Reject "O+1 prefix payment plus unrelated ninth";
+    Accept "O+1 prefix payment plus unrelated ninth";
   output_count := !output_count + 4;
   (* Cancel arm control: the output bound applies only to the branch that
      walks outputs. A valid custodian signature with nine unrelated
@@ -848,10 +848,10 @@ let test_fc04_inputs _ =
   case (List.init 64 (fun _ -> unrelated_input)) Reject "I=64 authority absent";
   case
     (List.init 64 (fun _ -> unrelated_input) @ [ authority ])
-    Reject "I+1 authority last";
+    Accept "I+1 authority last";
   case
     (authority :: List.init 64 (fun _ -> unrelated_input))
-    Reject "authority first plus over-bound tail";
+    Accept "authority first plus over-bound tail";
   input_count := !input_count + 4
 
 let test_fc04_policies _ =
@@ -881,11 +881,11 @@ let test_fc04_policies _ =
   case
     (mint_of
        (List.init 64 unrelated_entry @ [ mint_entry current frozen_inner ]))
-    Reject "P+1 current policy last";
+    Accept "P+1 current policy last";
   case
     (mint_of
        (mint_entry current frozen_inner :: List.init 64 unrelated_entry))
-    Reject "current policy first plus over-bound tail";
+    Accept "current policy first plus over-bound tail";
   policy_count := !policy_count + 4;
   (* Current-policy inner exact-singleton rule retained: a second inner
      asset — even at quantity zero — rejects within the bound. *)

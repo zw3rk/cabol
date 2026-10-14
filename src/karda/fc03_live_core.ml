@@ -9,7 +9,6 @@ module T = Typed
 module I = Array_ir
 module R = Fc03_residual_core
 module F = Cabol_backend.Residual_sc_fragment
-module E = Cabol_backend.Enrolled_sc_fragment
 module Cps_builder = Cabol_backend.Cps_builder
 
 type plan = {
@@ -231,13 +230,11 @@ let build_fragment plan extracted =
             | Error error -> fragment_error plan error
             | Ok success ->
                 (match
-                   (match plan.maximum with
-                    | None -> E.bounded_authorized_signer_count_at_least ~bounds:E.bounds
-                    | Some n when Z.equal n (Z.of_int E.bounds.max_signatories) ->
-                        E.bounded_authorized_signer_count_at_least ~bounds:E.bounds
-                    | Some n -> F.bounded_authorized_signer_count_at_least
-                        ~max_signatories:(Z.to_int n))
-                     ~scope ~context_var:"ctx"
+                   (* [None] reads the whole signatory list. [Some n] is
+                      the author's cap, including a cap of 8. *)
+                   F.bounded_authorized_signer_count_at_least ~scope
+                     ~context_var:"ctx"
+                     ?max_signatories:(Option.map Z.to_int plan.maximum)
                      ~authorized:(List.map Bytes.of_string (R.authorized extracted))
                      ~threshold:(Z.to_int (R.threshold extracted))
                      ~loop_site:(site ~path "signed-live-fused" (I.span signed_op))

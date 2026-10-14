@@ -394,7 +394,9 @@ let build_fragment plan extracted =
                                     F.bounded_value_paid_to_at_least_bound_in_context
                                       ~context ~beneficiary_var ~minimum_var
                                       ?max_outputs:
-                                        (Option.map Z.to_int plan.maximum)
+                                        (Option.map
+                                           (fun n -> Z.of_int (Z.to_int n))
+                                           plan.maximum)
                                       ~loop_site:
                                         (site ~path "selected"
                                            (I.span extracted.selected))

@@ -1,9 +1,12 @@
 (** Strict ledger walks for the enrolled four-language contract routes.
 
-    The private immutable profile is fixed by RB-01. Callers cannot construct
-    an alternative profile, and strict constructors have no optional maximum.
-    Legacy optional/unbounded constructors in [Residual_sc_fragment] remain
-    available for compatibility and teaching; they do not qualify a route. *)
+    Constructors do not apply a list maximum. A walk reads the whole list, so
+    a transaction is never rejected because a signatory, output, input, or
+    minting-policy list is long. An author-chosen cap is an explicit argument
+    of the matching constructor in [Residual_sc_fragment].
+
+    [bounds] is retained so existing callers keep typechecking. Constructors
+    ignore it. *)
 
 open Residual_sc_fragment
 
@@ -15,7 +18,7 @@ type bounds = private {
 }
 
 val bounds : bounds
-(** The approved S=8, O=8, I=64, P=64 profile. *)
+(** Historical profile constants. Constructors do not apply them. *)
 
 val purpose_shapes : (Cabol_kernel.Script_context.purpose * int * int) list
 (** All six kernel purposes, canonical constructor tags and exact arities,

@@ -210,21 +210,6 @@ let expected_public_use_sites = [
     fixed_use_site "signer" "signer_loop" 0 15 1 15 43;
     fixed_use_site "signer" "signer_list_k" 0 15 1 15 43;
     fixed_use_site "signer" "signer_list" 0 15 1 15 43;
-    (* Enrolled S=8 signatory remaining-counter (T2). *)
-    fixed_use_site "signer" "signer_bound_null_k" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_is_nil" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_tail_k" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_tail" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_self" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_xs" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_loop" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_list_k" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_bound_list" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_remaining" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_remaining2" 0 15 1 15 43;
-    fixed_use_site "signer" "signer_decrement_k" 0 15 1 15 43;
-    fixed_use_site "signer-overflow" "signer_overflow_bound_k" 0 15 1 15 43;
-    fixed_use_site "signer-overflow" "signer_overflow_bound" 0 15 1 15 43;
     fixed_use_site "validity" "validity_range_unconstr_k" 0 16 1 16 58;
     fixed_use_site "validity" "validity_range_pair" 0 16 1 16 58;
     fixed_use_site "validity" "validity_range_tag_k" 0 16 1 16 58;
@@ -454,9 +439,10 @@ let expected_v3_public_use_sites =
   List.filter
     (fun (expected : expected_use_site) ->
       not (String.ends_with ~suffix:"_k" expected.role)
-      (* three value binders the v3 writer does not map: the redeemer
-         head and two literals/continuation-only params *)
-      && not (List.mem expected.role [ "redeemer"; "paid_sum_identity";
+      (* Two continuation-only params stay unmapped. The signer redeemer
+         binder is mapped: the unbounded signer walk uses it.
+         Limit removal, 2026-10-14. *)
+      && not (List.mem expected.role [ "paid_sum_identity";
                                         "paid_threshold_ok" ]))
     expected_public_use_sites
 
@@ -573,6 +559,8 @@ let test_authorized_first_malformed_signer_tail _ =
     (succeeds cancel (malformed_after "custodian" valid_cancel))
 
 let test_ninth_signer_reject _ =
+  (* Limit removal, 2026-10-14: the signer walk has no length cap.
+     UP TO on outputs is still the author's cap. *)
   let eight =
     "beneficiary" :: List.init 7 (fun index -> Printf.sprintf "extra-%d" index)
   in
@@ -582,8 +570,10 @@ let test_ninth_signer_reject _ =
   let claim = compile_claim () in
   assert_bool "Claim accepts eight signatories when the authorized key is present"
     (succeeds claim (spending_context ~signatories:eight [10]));
-  assert_bool "Claim overflow-rejects a ninth signer even when the authorized key is present"
-    (fails claim (spending_context ~signatories:nine [10]));
+  assert_bool "Claim accepts a ninth signer when the authorized key is present"
+    (succeeds claim (spending_context ~signatories:nine [10]));
+  assert_bool "Claim still rejects a missing beneficiary"
+    (fails claim (spending_context ~signatories:(List.tl nine) [10]));
   let cancel = compile_cancel () in
   let cancel_eight =
     "custodian" :: List.init 7 (fun index -> Printf.sprintf "extra-%d" index)
@@ -593,8 +583,10 @@ let test_ninth_signer_reject _ =
   in
   assert_bool "Cancel accepts eight signatories when the authorized key is present"
     (succeeds cancel (spending_context ~signatories:cancel_eight []));
-  assert_bool "Cancel overflow-rejects a ninth signer even when the authorized key is present"
-    (fails cancel (spending_context ~signatories:cancel_signers []))
+  assert_bool "Cancel accepts a ninth signer when the authorized key is present"
+    (succeeds cancel (spending_context ~signatories:cancel_signers []));
+  assert_bool "Cancel still rejects a missing custodian"
+    (fails cancel (spending_context ~signatories:(List.tl cancel_signers) []))
 
 let test_claim_context_shape_validation _ =
   let compiled = compile_claim () in
@@ -764,8 +756,10 @@ let test_evidence_and_determinism _ =
      EQ re-pin: the spending boundary checks the spent output reference
      (Basic_spent_ref); pretty 233,447 -> 275,894.
      Strict Bool closure on the shared lower walk: pretty 275,894 ->
-     287,391 (the new measured value). *)
-  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 287391)
+     287,391.
+     Limit removal, 2026-10-14: the signer walk has no remaining-counter.
+     Measured Claim pretty 287,391 -> 271,878. *)
+  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 271878)
 
 let test_negative_parameters _ =
   match F.compile_claim_source ~filename:"recovery_vault_fc05.abas" ~source
@@ -806,8 +800,10 @@ let test_measure_accepting_context _ =
       (* EQ re-pin: flat 1,968 -> 2,138, double 1,974 -> 2,144.
          Strict Bool closure: flat 2,138 -> 2,207, double 2,144 -> 2,213
          (the new measured values). *)
-      assert_available_under "Claim flat" 2207 sizes.flat_uplc_bytes;
-      assert_available_under "Claim double-CBOR" 2213 sizes.double_cbor_bytes;
+      (* Limit removal, 2026-10-14: measured Claim flat 2,207 -> 2,132,
+         double-CBOR 2,213 -> 2,138. *)
+      assert_available_under "Claim flat" 2132 sizes.flat_uplc_bytes;
+      assert_available_under "Claim double-CBOR" 2138 sizes.double_cbor_bytes;
       assert_measured_cost "Claim cost" measurement.execution_cost
 
 let test_measure_cancel _ =
@@ -831,20 +827,22 @@ let test_measure_cancel _ =
          | F.Cost_unavailable reason -> "unavailable:" ^ reason);
       (* Enrolled S=8 remaining-counter: measured pretty 29,434. *)
       (* EQ re-pin: pretty 29,434 -> 43,110, compact -> 22,328, flat -> 641,
-         double -> 647 (the new measured values). *)
+         double -> 647.
+         Limit removal, 2026-10-14: measured Cancel pretty 43,110 -> 35,060,
+         compact 22,328 -> 18,516, flat 641 -> 567, double-CBOR 647 -> 573. *)
       assert_bool "cancel pretty ceiling"
-        (measurement.sizes.pretty_uplc_bytes <= 43110);
-      assert_available_under "cancel compact" 22328 measurement.sizes.compact_uplc_bytes;
+        (measurement.sizes.pretty_uplc_bytes <= 35060);
+      assert_available_under "cancel compact" 18516 measurement.sizes.compact_uplc_bytes;
       (match measurement.sizes.compact_uplc_bytes with
        | F.Available value when value > 16000 ->
-           Printf.printf "%s: %d bytes; hard ceiling remains 22328 bytes\n%!"
+           Printf.printf "%s: %d bytes; hard ceiling remains 18516 bytes\n%!"
              cancel_compact_margin_limitation value
        | F.Available _ -> ()
        | F.Unavailable reason ->
            assert_failure ("cancel compact unavailable: " ^ reason));
       assert_available_under "cancel source map" 30000 measurement.sizes.source_map_bytes;
-      assert_available_under "cancel flat" 641 measurement.sizes.flat_uplc_bytes;
-      assert_available_under "cancel double-CBOR" 647 measurement.sizes.double_cbor_bytes;
+      assert_available_under "cancel flat" 567 measurement.sizes.flat_uplc_bytes;
+      assert_available_under "cancel double-CBOR" 573 measurement.sizes.double_cbor_bytes;
       assert_measured_cost "cancel cost" measurement.execution_cost
 
 let test_cancel_artifact_and_live_terms _ =
@@ -855,9 +853,10 @@ let test_cancel_artifact_and_live_terms _ =
   assert_equal "Cancel" evidence.validator_name;
   assert_equal "Spending" evidence.purpose;
   assert_equal "Residual" evidence.residual_mode;
+  (* Limit removal, 2026-10-14: measured Cancel compact 18,516. *)
   assert_bool "cancel compact ceiling"
     (match evidence.sizes.compact_uplc_bytes with
-     | F.Available value -> value <= 22328
+     | F.Available value -> value <= 18516
      | F.Unavailable _ -> false);
   assert_bool "claim has live context decoding"
     (let text = claim_evidence.cps_text in
@@ -1324,13 +1323,15 @@ let test_all_size_ceilings _ =
   (* Enrolled S=8 remaining-counter: measured pretty 231,827 / compact 100,551. *)
   (* EQ re-pin: Claim pretty 275,894; Cancel pretty 43,110, compact 22,328;
      flat/double below (the new measured values).
-     Strict Bool closure: Claim pretty 287,391. Cancel is unchanged. *)
-  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 287391);
+     Strict Bool closure: Claim pretty 287,391.
+     Limit removal, 2026-10-14: measured Claim pretty 271,878; Cancel
+     pretty 35,060. *)
+  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 271878);
   assert_available_under "Claim compact" 110000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
   (* Enrolled S=8 remaining-counter: measured pretty 29,434. *)
-  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 43110);
-  assert_available_under "Cancel compact" 22328 cancel_evidence.sizes.compact_uplc_bytes;
+  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 35060);
+  assert_available_under "Cancel compact" 18516 cancel_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Cancel source map" 30000 cancel_evidence.sizes.source_map_bytes;
   List.iter
     (fun (label, compiled, flat_cap, double_cap, context) ->
@@ -1344,9 +1345,11 @@ let test_all_size_ceilings _ =
           (match measurement.execution_cost with
            | cost -> assert_measured_cost (label ^ " cost") cost))
     (* S1 rebased: measured Claim flat/double 1,783/1,789.
-       Strict Bool closure: measured Claim flat/double 2,207/2,213. *)
-    [ ("Claim", claim, 2207, 2213, spending_context [10]);
-      ("Cancel", cancel, 641, 647,
+       Strict Bool closure: measured Claim flat/double 2,207/2,213.
+       Limit removal, 2026-10-14: Claim flat/double 2,132/2,138;
+       Cancel flat/double 567/573. *)
+    [ ("Claim", claim, 2132, 2138, spending_context [10]);
+      ("Cancel", cancel, 567, 573,
        spending_context ~signatories:["custodian"] []) ]
 
 (* 2026-08-22 adversarial review item 5: reordered Claim REQUIREs refuse
@@ -1374,10 +1377,113 @@ let test_require_order_near_miss_message _ =
     (includes "TRANSACTION_SIGNED_BY(Beneficiary),");
   assert_bool "says reordering is unsupported" (includes "reordering")
 
+let print_bound = function
+  | None -> "none"
+  | Some bound -> Z.to_string bound
+
+let compile_named ~filename source =
+  match F.compile_claim_source ~filename ~source
+          ~beneficiary:(Bytes.of_string "beneficiary")
+          ~deadline:(Z.of_int 100) ~minimum:(Z.of_int 10) with
+  | Ok value -> value
+  | Error error -> assert_failure (F.error_to_string error)
+
+let output_rows rows =
+  let addresses = List.map fst rows in
+  let lovelaces = List.map snd rows in
+  spending_context ~addresses lovelaces
+
+let paid_at count index =
+  List.init count (fun i ->
+      if i = index then ("beneficiary", 10) else ("other", i + 1))
+
+let unpaid count = List.init count (fun i -> ("other", i + 1))
+
+let assert_reads_every_output label compiled =
+  assert_equal ~printer:print_bound ~msg:(label ^ " source bound") None
+    (F.artifact_evidence compiled).source_bound;
+  assert_bool (label ^ " 3 outputs paid in #2 accept")
+    (succeeds compiled (output_rows (paid_at 3 1)));
+  assert_bool (label ^ " 9 outputs paid in #9 accept")
+    (succeeds compiled (output_rows (paid_at 9 8)));
+  assert_bool (label ^ " 9 unpaid outputs reject")
+    (fails compiled (output_rows (unpaid 9)))
+
+let repo_file relative =
+  let rec search directory =
+    let marker = Filename.concat directory "dune-project" in
+    if Sys.file_exists marker
+       && Sys.file_exists (Filename.concat directory ".git") then
+      Filename.concat directory relative
+    else
+      let parent = Filename.dirname directory in
+      if String.equal parent directory then
+        assert_failure "could not find the source root"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+let read_text path = In_channel.with_open_bin path In_channel.input_all
+
+let contains text needle =
+  let length = String.length needle in
+  let rec has index =
+    index + length <= String.length text
+    && (String.sub text index length = needle || has (index + 1))
+  in
+  has 0
+
+let test_omitted_up_to_reads_every_output _ =
+  (* Ruling 23, 2026-10-14: omitted UP TO reads the whole list. A written
+     UP TO 12 still rejects a longer list, including when output #2 already
+     pays the minimum. *)
+  let omitted =
+    Str.global_replace (Str.regexp_string " UP TO 8") "" source
+  in
+  assert_reads_every_output "inline"
+    (compile_named ~filename:"claim-omitted.abas" omitted);
+  List.iter
+    (fun relative ->
+       let path = repo_file relative in
+       let text = read_text path in
+       assert_bool (relative ^ " drops UP TO") (not (contains text "UP TO"));
+       assert_reads_every_output relative
+         (compile_named ~filename:relative text))
+    [ "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas";
+      "examples/adabasic/identity/recovery_vault_fc05.abas" ];
+  let capped =
+    compile_named ~filename:"claim-up-to-12.abas"
+      (Str.global_replace (Str.regexp_string " UP TO 8") " UP TO 12" source)
+  in
+  assert_equal ~printer:print_bound (Some (Z.of_int 12))
+    (F.artifact_evidence capped).source_bound;
+  assert_bool "UP TO 12 accepts 12 outputs when the payment is last"
+    (succeeds capped (output_rows (paid_at 12 11)));
+  assert_bool "UP TO 12 rejects 13 outputs when #2 already pays"
+    (fails capped (output_rows (paid_at 13 1)))
+
+let test_up_to_above_host_int _ =
+  (* 2^62 does not fit a host int. It is still an author cap. A short
+     accepting context accepts. Zero, non-integer, and malformed clauses
+     stay on their existing codes. *)
+  let huge = "4611686018427387904" in
+  let compiled =
+    compile_named ~filename:"claim-up-to-huge.abas"
+      (Str.global_replace (Str.regexp_string " UP TO 8") (" UP TO " ^ huge) source)
+  in
+  assert_equal ~printer:print_bound (Some (Z.of_string huge))
+    (F.artifact_evidence compiled).source_bound;
+  assert_bool "huge cap accepts one paid output"
+    (succeeds compiled (output_rows (paid_at 1 0)));
+  assert_bool "huge cap accepts three outputs paid last"
+    (succeeds compiled (output_rows (paid_at 3 2)))
+
 let suite = "a4g-fc05-residual" >::: [
   "require-order-near-miss-message" >:: test_require_order_near_miss_message;
   "claim same artifact" >:: test_claim_same_artifact;
   "source bound" >:: test_bound_is_source_bound;
+  "omitted UP TO reads every output" >:: test_omitted_up_to_reads_every_output;
+  "UP TO above host int" >:: test_up_to_above_host_int;
   "cancel separate" >:: test_cancel_is_separate;
   "authorized first malformed signer tail" >::
     test_authorized_first_malformed_signer_tail;

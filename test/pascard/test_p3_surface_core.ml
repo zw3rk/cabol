@@ -649,7 +649,7 @@ let test_bridge_fc01_fc03_and_formatter _ =
         { requirement = S.V2_unique_count_at_least u; span = requirement_span };
       S.V2_accept accept_span ] ->
       assert_equal (Z.of_int 2) u.threshold;
-      assert_equal (Z.of_int 8) u.runtime_bound;
+      assert_equal (Some (Z.of_int 8)) u.runtime_bound;
       assert_equal "Authorizers" u.set_name.spelling;
       assert_equal "Context" u.context.spelling;
       assert_equal "fixtures/fc03.pascard" u.threshold_span.filename;

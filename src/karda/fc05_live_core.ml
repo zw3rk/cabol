@@ -586,7 +586,9 @@ let build_fragment value =
                                                ~context ~beneficiary_var
                                                ~minimum_var
                                                ?max_outputs:
-                                                 (Option.map Z.to_int
+                                                 (Option.map
+                                                    (fun n ->
+                                                      Z.of_int (Z.to_int n))
                                                     value.output_maximum)
                                                ~loop_site:
                                                  (site ~path

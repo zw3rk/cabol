@@ -6407,7 +6407,9 @@ let rec a2a_expr_shape (expression : Syntax_ast.expr) =
       ^ String.concat "," (List.map a2a_expr_shape arguments)
       ^ ")"
   | Syntax_ast.Transaction_outputs (bound, _) ->
-      "TXOUTPUTS:" ^ Z.to_string bound
+      (match bound with
+       | Some value -> "TXOUTPUTS:" ^ Z.to_string value
+       | None -> "TXOUTPUTS")
   | Syntax_ast.Field_projection (receiver, field) ->
       "F(" ^ a2a_expr_shape receiver ^ "." ^ field.spelling ^ ")"
   | Syntax_ast.Parenthesized inner -> "P(" ^ a2a_expr_shape inner ^ ")"
@@ -8332,7 +8334,9 @@ let rec a3c_expression_shape (expression : Syntax_ast.expr) =
       ^ String.concat "," (List.map a3c_expression_shape arguments)
       ^ ")"
   | Syntax_ast.Transaction_outputs (bound, _) ->
-      "TRANSACTION_OUTPUTS(" ^ Z.to_string bound ^ ")"
+      (match bound with
+       | Some value -> "TRANSACTION_OUTPUTS(" ^ Z.to_string value ^ ")"
+       | None -> "TRANSACTION_OUTPUTS")
   | Syntax_ast.Field_projection (receiver, field) ->
       "FIELD(" ^ a3c_expression_shape receiver ^ "." ^ field.spelling ^ ")"
   | Syntax_ast.Parenthesized inner ->

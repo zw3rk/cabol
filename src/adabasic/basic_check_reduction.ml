@@ -104,11 +104,12 @@ let check ~check_expr ~(functions : function_environment)
     | Ok iterable ->
         (match (iterable : Basic_core.expr).node with
          | Basic_core.Transaction_outputs { max_outputs; bound_span } ->
-             if max_outputs <>
-                  (match (iterable_source : Syntax_ast.expr).node with
-                   | Syntax_ast.Transaction_outputs (bound, _) -> bound
-                   | _ -> Z.minus_one)
-             then
+             let source_bound =
+               match (iterable_source : Syntax_ast.expr).node with
+               | Syntax_ast.Transaction_outputs (bound, _) -> bound
+               | _ -> Some Z.minus_one
+             in
+             if max_outputs <> source_bound then
                error_at bound_span "ABAS-A4G-BOUND-MISMATCH"
                  "checked live-output bound does not match its source literal"
              else

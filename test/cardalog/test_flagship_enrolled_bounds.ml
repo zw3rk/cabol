@@ -1,10 +1,8 @@
-(** T7/T2 — --flagship FC01/FC03/FC05 honour enrolled O=8 / S=8 walk bounds.
+(** T7/T2 — --flagship FC01/FC03/FC05 read the whole list.
 
-    Public [--source] already uses [Enrolled.bounds] (see
-    [test_rb01_installed.ml]). Flagship live CPS must reject the ninth
-    output or signatory the same way. These cases are red on a tree that
-    still passes [?max_outputs:None] / [?max_signatories:None] /
-    unbounded [signer_present_in_context]. *)
+    A transaction is never rejected for the length of an output or
+    signatory list. The needed element in position 9 accepts. Absence
+    of the payment or signer still rejects. Limit removal, 2026-10-14. *)
 
 open OUnit2
 
@@ -179,40 +177,46 @@ let test_fc01_flagship_output_bounds _ =
   let compiled = fc01_compiled () in
   assert_equal ~msg:"--flagship fc01 matches live CPS compact"
     (Fc01_cps.artifacts compiled).compact_uplc artifact.compact_uplc;
-  assert_bool "CPS program text records the output overflow reject"
-    (contains (Fc01_cps.program_text compiled) "FC01 output bound exceeded");
+  assert_bool "limit removal: FC01 has no output-length reject"
+    (not (contains (Fc01_cps.program_text compiled) "FC01 output bound exceeded"));
   let required = output_values fc01_base in
   check "FC01 O8 needed last" true
     (Fc01_cps.evaluate compiled
        (with_outputs fc01_base (late 8 ~required ~filler:filler_output)));
-  check "FC01 O9 needed last" false
+  check "FC01 O9 needed last" true
     (Fc01_cps.evaluate compiled
        (with_outputs fc01_base (late 9 ~required ~filler:filler_output)));
-  check "FC01 O9 early success" false
+  check "FC01 O9 early success" true
     (Fc01_cps.evaluate compiled
        (with_outputs fc01_base
           (required
-          @ List.init (9 - List.length required) (fun _ -> filler_output))))
+          @ List.init (9 - List.length required) (fun _ -> filler_output))));
+  check "FC01 payment absent" false
+    (Fc01_cps.evaluate compiled
+       (with_outputs fc01_base (List.init 9 (fun _ -> filler_output))))
 
 let test_fc03_flagship_signer_bounds _ =
   let artifact = compile_flagship Tooling.Fc03 Fc03_plan.canonical_source in
   let compiled = fc03_compiled () in
   assert_equal ~msg:"--flagship fc03 matches live CPS compact"
     (Fc03_cps.artifacts compiled).compact_uplc artifact.compact_uplc;
-  assert_bool "CPS program text records the signatory overflow reject"
-    (contains (Fc03_cps.program_text compiled) "FC03 signatory bound exceeded");
+  assert_bool "limit removal: FC03 has no signatory-length reject"
+    (not (contains (Fc03_cps.program_text compiled) "FC03 signatory bound exceeded"));
   let required = signer_values fc03_base in
   check "FC03 S8 needed last" true
     (Fc03_cps.evaluate compiled
        (with_signers fc03_base (late 8 ~required ~filler:filler_signer)));
-  check "FC03 S9 needed last" false
+  check "FC03 S9 needed last" true
     (Fc03_cps.evaluate compiled
        (with_signers fc03_base (late 9 ~required ~filler:filler_signer)));
-  check "FC03 S9 early success" false
+  check "FC03 S9 early success" true
     (Fc03_cps.evaluate compiled
        (with_signers fc03_base
           (required
-          @ List.init (9 - List.length required) (fun _ -> filler_signer))))
+          @ List.init (9 - List.length required) (fun _ -> filler_signer))));
+  check "FC03 one authorized rejects" false
+    (Fc03_cps.evaluate compiled
+       (with_signers fc03_base [ List.hd required; filler_signer ]))
 
 let test_fc05_flagship_output_and_signer_bounds _ =
   let artifact = compile_flagship Tooling.Fc05 Fc05_plan.canonical_source in
@@ -220,22 +224,22 @@ let test_fc05_flagship_output_and_signer_bounds _ =
   assert_equal ~msg:"--flagship fc05 matches live CPS compact"
     (Fc05_cps.artifacts compiled).compact_uplc artifact.compact_uplc;
   let program = Fc05_cps.program_text compiled in
-  assert_bool "CPS program text records the claim output overflow reject"
-    (contains program "C5 output bound exceeded");
-  assert_bool "CPS program text records the claim signer overflow reject"
-    (contains program "C5 signatories exceed enrolled bound");
-  assert_bool "CPS program text records the cancel signer overflow reject"
-    (contains program "FC05 cancel signatories exceed enrolled bound");
+  assert_bool "limit removal: FC05 has no output-length reject"
+    (not (contains program "C5 output bound exceeded"));
+  assert_bool "limit removal: FC05 has no claim signatory-length reject"
+    (not (contains program "C5 signatories exceed enrolled bound"));
+  assert_bool "limit removal: FC05 has no cancel signatory-length reject"
+    (not (contains program "FC05 cancel signatories exceed enrolled bound"));
   let required_outputs = output_values fc05_claim_base in
   check "FC05 claim O8 needed last" true
     (Fc05_cps.evaluate compiled
        (with_outputs fc05_claim_base
           (late 8 ~required:required_outputs ~filler:filler_output)));
-  check "FC05 claim O9 needed last" false
+  check "FC05 claim O9 needed last" true
     (Fc05_cps.evaluate compiled
        (with_outputs fc05_claim_base
           (late 9 ~required:required_outputs ~filler:filler_output)));
-  check "FC05 claim O9 early success" false
+  check "FC05 claim O9 early success" true
     (Fc05_cps.evaluate compiled
        (with_outputs fc05_claim_base
           (required_outputs
@@ -247,11 +251,11 @@ let test_fc05_flagship_output_and_signer_bounds _ =
     (Fc05_cps.evaluate compiled
        (with_signers fc05_claim_base
           (late 8 ~required:required_signers ~filler:filler_signer)));
-  check "FC05 claim S9 needed last" false
+  check "FC05 claim S9 needed last" true
     (Fc05_cps.evaluate compiled
        (with_signers fc05_claim_base
           (late 9 ~required:required_signers ~filler:filler_signer)));
-  check "FC05 claim S9 early success" false
+  check "FC05 claim S9 early success" true
     (Fc05_cps.evaluate compiled
        (with_signers fc05_claim_base
           (required_signers
@@ -263,7 +267,7 @@ let test_fc05_flagship_output_and_signer_bounds _ =
     (Fc05_cps.evaluate compiled
        (with_signers fc05_cancel_base
           (late 8 ~required:cancel_signers ~filler:filler_signer)));
-  check "FC05 cancel S9 needed last" false
+  check "FC05 cancel S9 needed last" true
     (Fc05_cps.evaluate compiled
        (with_signers fc05_cancel_base
           (late 9 ~required:cancel_signers ~filler:filler_signer)));

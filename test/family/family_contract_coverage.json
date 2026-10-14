@@ -1114,8 +1114,8 @@
   [
    "source-003",
    "examples/adabasic/identity/recovery_vault_fc05.abas",
-   660,
-   "72346e5c940764397776146cc71e1f3378e38010d74e62a00267769f77f6d813",
+   652,
+   "b43986006c0faaf41eb70fcae542aee41b6ce0c2821ef33157bfaffd8a09508e",
    "showcase",
    null,
    [],
@@ -2129,8 +2129,8 @@
   [
    "source-063",
    "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
-   415,
-   "80ff71031341a3f6dcf305b3c31c406efe47a7666b5e5727335b0fbd7443d780",
+   405,
+   "dc8bc39350c84f35fde0e942ece6c2f0b49e1fc67ef8c9907b871d5fcde4b584",
    "frontend",
    "FC03",
    [
@@ -2273,8 +2273,8 @@
   [
    "source-071",
    "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
-   537,
-   "332b75c1c1b6d885e0683705e3e56f82552af226a379e5c19cbbb83fd09c5b96",
+   529,
+   "02116f5f172196ffc7aeee3b3786e1190ba513a71f5af8c74c076c107b61e027",
    "frontend",
    "FC05",
    [
@@ -2918,8 +2918,8 @@
   [
    "source-108",
    "examples/pascard/canonical_threshold_v2.pascard",
-   244,
-   "d261c0b50e6b6283826ec3e95c0111616c6e54fb65ed25ec1823ba46a9e30fe2",
+   234,
+   "95fcfa678370798595e46fdb683d88e78bad169fe2218e81517bf951b0d626e2",
    "showcase",
    null,
    [],
@@ -3622,8 +3622,8 @@
   [
    "source-152",
    "examples/pascard/shared_signer_count.pascard",
-   306,
-   "1c17ada55382fd34e567163d502af8b091b4da160ed0a8668586323de660a97e",
+   296,
+   "76dc232269e047264eaa59694723b4e27b26f1e1810257b970f176c623b3bf32",
    "frontend",
    null,
    [],
