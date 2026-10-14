@@ -1,0 +1,243 @@
+(** M4 C1 lane: disclosed Bytes32-key/Uint64-value insert then present read.
+
+    Authentic source lowering only (parser → [Midnight_ir.lower_program] →
+    execution IR plus native ZKIR). No synthesized dictionaries or
+    hand-built output expectations: every expectation below is derived
+    from the lowered IR and its rendered artifacts.
+
+    Contract under test (exact C1 shape):
+    - ledger [BALANCES] is [MAP-OF BYTESTRING TO INTEGER], i.e.
+      [Map<Bytes<32>, Uint<64>>] at native level;
+    - [insert_and_read] discloses one insert then returns the present
+      read of the same key: a read-your-write, which must stay
+      transcript-ordered (read program after the insert program) and
+      must NOT fail with [official-irsource-query-order-interleaved];
+    - scalar read-after-write and cross-cell map interleavings still
+      refuse with [official-irsource-query-order-interleaved].
+
+    Provenance: the positive case lowers the committed golden source
+    [test/golden/midnight/map_read_js/map_read_js.cabol]; the negative
+    cases use inline authentic sources in the same CABOL shape. *)
+
+open OUnit2
+
+let interleave_blocker = "official-irsource-query-order-interleaved"
+
+let read_file path =
+  let input = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr input)
+    (fun () ->
+      let length = in_channel_length input in
+      really_input_string input length)
+
+let assoc_list = function
+  | `Assoc fields -> fields
+  | _ -> []
+
+let field name json = List.assoc_opt name (assoc_list json)
+
+let string_field name json =
+  match field name json with
+  | Some (`String value) -> Some value
+  | _ -> None
+
+let int_field name json =
+  match field name json with
+  | Some (`Int value) -> Some value
+  | _ -> None
+
+let list_field name json =
+  match field name json with
+  | Some (`List values) -> values
+  | _ -> []
+
+let bool_field name json =
+  match field name json with
+  | Some (`Bool value) -> value
+  | _ -> false
+
+let find_row ~what ~key ~value rows =
+  match
+    List.find_opt
+      (fun row -> string_field key row = Some value)
+      rows
+  with
+  | Some row -> row
+  | None -> assert_failure ("missing " ^ what ^ " " ^ value)
+
+let lower_source ~filename source =
+  let program =
+    match Cabol_parser.Parse.parse_string ~filename source with
+    | Ok program -> program
+    | Error error ->
+        assert_failure (Cabol_parser.Parse.format_error error)
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"authentic source lowers without diagnostics" []
+    ir.Cabol_midnight.Midnight_ir.diagnostics;
+  ir
+
+let lower_golden ~family =
+  lower_source
+    ~filename:(family ^ ".cabol")
+    (read_file
+       (Filename.concat
+          (Filename.concat "test/golden/midnight" family)
+          (family ^ ".cabol")))
+
+let official_rows ir =
+  let json =
+    Yojson.Safe.from_string
+      (Cabol_midnight.Direct_zkir_emit.render_official_text ir)
+  in
+  list_field "circuits" json
+
+let exec_circuits ir =
+  let json =
+    Yojson.Safe.from_string (Cabol_midnight.Exec_ir_emit.render ir)
+  in
+  list_field "circuits" json
+
+let assert_blocker_present ~what row =
+  let blockers =
+    List.filter_map
+      (function `String value -> Some value | _ -> None)
+      (list_field "officialIrSourceJsonCandidateBlockers" row)
+  in
+  assert_bool
+    ("expected " ^ interleave_blocker ^ " in " ^ what ^ ": "
+    ^ String.concat "," blockers)
+    (List.mem interleave_blocker blockers)
+
+let assert_no_interleave_blocker ~what row =
+  let blockers =
+    List.filter_map
+      (function `String value -> Some value | _ -> None)
+      (list_field "officialIrSourceJsonCandidateBlockers" row)
+  in
+  assert_bool
+    ("unexpected " ^ interleave_blocker ^ " in " ^ what ^ ": "
+    ^ String.concat "," blockers)
+    (not (List.mem interleave_blocker blockers))
+
+(* C1 positive: the committed map_read_js source. insert_and_read must be
+   IrSource-ready with no interleave blocker; the untouched read_balance
+   circuit stays ready (regression control). *)
+let test_insert_then_present_read_ready _ =
+  let ir = lower_golden ~family:"map_read_js" in
+  let rows = official_rows ir in
+  let insert_and_read =
+    find_row ~what:"official circuit" ~key:"compactName"
+      ~value:"insert_and_read" rows
+  in
+  assert_bool "insert_and_read IrSource candidate is ready"
+    (bool_field "officialIrSourceJsonCandidateReady" insert_and_read);
+  assert_no_interleave_blocker ~what:"insert_and_read" insert_and_read;
+  let read_balance =
+    find_row ~what:"official circuit" ~key:"compactName"
+      ~value:"read_balance" rows
+  in
+  assert_bool "read_balance IrSource candidate stays ready"
+    (bool_field "officialIrSourceJsonCandidateReady" read_balance);
+  (* Execution IR: the insert step precedes the present-read step on the
+     same ledger cell. *)
+  let exec_row =
+    find_row ~what:"exec circuit" ~key:"compactName"
+      ~value:"insert_and_read" (exec_circuits ir)
+  in
+  let entries = list_field "transcriptOrder" exec_row in
+  let positions = Hashtbl.create 8 in
+  List.iter
+    (fun entry ->
+      match (string_field "kind" entry, int_field "seq") with
+      | Some kind, Some seq
+        when kind = "query-map-insert" || kind = "query-map-read" ->
+          let cell =
+            match field "cell" entry with
+            | Some (`Int index) -> index
+            | _ -> assert_failure ("map step without cell: " ^ kind)
+          in
+          Hashtbl.replace positions kind (seq, cell)
+      | _ -> ())
+    entries;
+  let insert_seq, insert_cell =
+    try Hashtbl.find positions "query-map-insert"
+    with Not_found -> assert_failure "exec lacks query-map-insert"
+  in
+  let read_seq, read_cell =
+    try Hashtbl.find positions "query-map-read"
+    with Not_found -> assert_failure "exec lacks query-map-read"
+  in
+  assert_equal ~msg:"insert and present read share one ledger cell"
+    insert_cell read_cell;
+  assert_bool
+    (Printf.sprintf "insert (seq %d) precedes present read (seq %d)"
+       insert_seq read_seq)
+    (insert_seq < read_seq)
+
+(* Cross-cell interleave: insert into BALANCES-A then read BALANCES-B.
+   Different cells, so the reads-before-writes refusal must hold. *)
+let two_map_interleave_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. TWO-MAPS-INTERLEAVE.\n"
+  ^ "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\n"
+  ^ "LEDGER-STORAGE SECTION.\n"
+  ^ "01 BALANCES-A MAP-OF BYTESTRING TO INTEGER.\n"
+  ^ "01 BALANCES-B MAP-OF BYTESTRING TO INTEGER.\nLINKAGE SECTION.\n"
+  ^ "01 RUN-INPUTS.\n"
+  ^ "    05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.\n"
+  ^ "    05 NEW-BALANCE PIC 9.\nPROCEDURE DIVISION.\n"
+  ^ "ENTRY-POINT TOUCH-BOTH USING ACCOUNT-KEY NEW-BALANCE.\n"
+  ^ "    MOVE NEW-BALANCE TO BALANCES-A(ACCOUNT-KEY) WITH DISCLOSURE.\n"
+  ^ "    GOBACK RETURNING BALANCES-B(ACCOUNT-KEY).\n"
+  ^ "END CONTRACT TWO-MAPS-INTERLEAVE.\n"
+
+let test_cross_cell_interleave_refuses _ =
+  let ir =
+    lower_source ~filename:"two-maps-interleave.cabol"
+      two_map_interleave_source
+  in
+  let row =
+    find_row ~what:"official circuit" ~key:"compactName"
+      ~value:"touch_both" (official_rows ir)
+  in
+  assert_bool "cross-cell insert-then-read is not IrSource-ready"
+    (not (bool_field "officialIrSourceJsonCandidateReady" row));
+  assert_blocker_present ~what:"touch_both" row
+
+(* Scalar control: a disclosed scalar write followed by a present read of
+   the same cell still refuses. C1 narrows ordering for same-cell map
+   read-your-write only; scalar behavior is unchanged. *)
+let scalar_write_then_read_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. SCALAR-WRITE-THEN-READ.\n"
+  ^ "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\n"
+  ^ "LEDGER-STORAGE SECTION.\n01 COUNTER PIC 9.\nLINKAGE SECTION.\n"
+  ^ "01 RUN-INPUTS.\n   05 NEW-VALUE PIC 9.\nPROCEDURE DIVISION.\n"
+  ^ "ENTRY-POINT TOUCH-COUNTER USING NEW-VALUE.\n"
+  ^ "    MOVE NEW-VALUE TO COUNTER WITH DISCLOSURE.\n"
+  ^ "    GOBACK RETURNING COUNTER.\n"
+  ^ "END CONTRACT SCALAR-WRITE-THEN-READ.\n"
+
+let test_scalar_read_after_write_refuses _ =
+  let ir =
+    lower_source ~filename:"scalar-write-then-read.cabol"
+      scalar_write_then_read_source
+  in
+  let row =
+    find_row ~what:"official circuit" ~key:"compactName"
+      ~value:"touch_counter" (official_rows ir)
+  in
+  assert_bool "scalar write-then-read is not IrSource-ready"
+    (not (bool_field "officialIrSourceJsonCandidateReady" row));
+  assert_blocker_present ~what:"touch_counter" row
+
+let () =
+  run_test_tt_main
+    ("native map insert-then-present-read" >:::
+     [
+       "insert then present read is ready" >:: test_insert_then_present_read_ready;
+       "cross-cell interleave still refuses" >:: test_cross_cell_interleave_refuses;
+       "scalar read after write still refuses" >:: test_scalar_read_after_write_refuses;
+     ])

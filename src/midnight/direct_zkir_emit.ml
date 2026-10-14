@@ -12088,6 +12088,13 @@ let collect_transcript_queries circuit ledger_cells =
   let order_ok = ref true in
   let shared_ok = ref true in
   let seen_write = ref false in
+  (* M4 C1: ledger cells written by a prior disclosed map insert in walk
+     order. A map present-read of an inserted cell is a read-your-write:
+     it stays transcript-ordered (read program emitted after the insert
+     program, see deferred_map_read_ids) instead of failing with
+     query-order-interleaved. Scalar reads-after-writes and cross-cell
+     map reads still refuse. *)
+  let inserted_map_cells = Hashtbl.create 8 in
   let branch_blockers = ref [] in
   let synth_targets = Hashtbl.create 8 in
   let plain_targets = Hashtbl.create 8 in
@@ -12111,11 +12118,23 @@ let collect_transcript_queries circuit ledger_cells =
                  scalar reads. Read programs emit in the prologue and
                  write programs in the epilogue, so map reads obey the
                  same reads-before-writes discipline (a read pulled after
-                 any write would emit misordered vs gather op order). *)
+                 any write would emit misordered vs gather op order).
+                 M4 C1 narrows this for one shape only: a present-read
+                 of a cell written by a prior disclosed map insert is a
+                 read-your-write (emitted after the insert, see
+                 deferred_map_read_ids). Every other read-after-write —
+                 scalar reads and cross-cell map reads — still refuses. *)
               match map_lookup_pull ref_instruction with
               | None -> ()
               | Some query ->
-                  if !seen_write then order_ok := false;
+                  let read_after_unwritten_cell =
+                    match query with
+                    | Q_map_read { cell; _ } ->
+                        !seen_write
+                        && not (Hashtbl.mem inserted_map_cells cell)
+                    | _ -> !seen_write
+                  in
+                  if read_after_unwritten_cell then order_ok := false;
                   if
                     Hashtbl.mem pulled_in_closure ref_instruction.instruction_id
                   then shared_ok := false
@@ -12188,10 +12207,16 @@ let collect_transcript_queries circuit ledger_cells =
         | Wire_map_insert -> (
             (* Lane M2b/E3: map inserts are transcript writes — the
                push/push/ins/ins program emits in the epilogue, so they
-               set the same seen_write order flag as scalar writes. *)
+               set the same seen_write order flag as scalar writes.
+               M4 C1: record the written cell so a later present-read
+               of the same cell classifies as read-your-write. *)
             match map_insert_pull instruction with
             | None -> ()
             | Some query ->
+                (match query with
+                | Q_map_insert { cell; _ } ->
+                    Hashtbl.replace inserted_map_cells cell ()
+                | _ -> ());
                 seen_write := true;
                 pull query)
         | _ -> ())))
@@ -12359,12 +12384,36 @@ let transcript_bound_memory ctx circuit wire_id =
       | Some indices -> Ok indices
       | None -> Error "official-irsource-map-transcript-value-unbound")
 
+(* M4 C1: read-your-write map reads, keyed by the map-lookup instruction
+   id. A Q_map_read whose cell was written by a prior Q_map_insert in
+   query order must emit its read program AFTER the insert program to
+   match gather op order — so the prologue binds it (public-input result
+   vars, constraints, wire memory; lowering requires the output bound)
+   but defers block emission to the epilogue, which walks queries in
+   order. Non-deferred reads emit in the prologue exactly as before.
+   This is the same classification as the walk's inserted_map_cells rule;
+   both derive from query order over cells, so they always agree. *)
+let deferred_map_read_ids queries =
+  let inserted = Hashtbl.create 8 in
+  let deferred = Hashtbl.create 8 in
+  List.iter
+    (function
+      | Q_map_insert { cell; _ } -> Hashtbl.replace inserted cell ()
+      | Q_map_read { ref_instruction; cell; _ } ->
+          if Hashtbl.mem inserted cell then
+            Hashtbl.replace deferred ref_instruction.instruction_id ()
+      | _ -> ())
+    queries;
+  deferred
+
 (* Lane S: skeleton prologue — bind ledger reads via PublicInput ops and
    witness returns via PrivateInput ops (in query order), constrain them,
    and declare every read program. Write programs wait for the epilogue
    (their value vars bind during lowering). Returns the guard var. *)
 let emit_transcript_skeleton_prologue ctx circuit queries =
   let guard = emit_load_imm ctx "01" in
+  (* M4 C1: read-your-write map reads bind here but emit in the epilogue. *)
+  let deferred_reads = deferred_map_read_ids queries in
   let widths_or_blocker wire_id typ =
     match transcript_query_widths_for_wire circuit wire_id typ with
     | Error reason ->
@@ -12394,7 +12443,21 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
                 ~byte_length:(transcript_alignment_length widths)
                 result_vars)
       | Q_map_read
-          { key_wire_id; key_type; output_wire_id; value_type; cell; _ } -> (
+          {
+            ref_instruction;
+            key_wire_id;
+            key_type;
+            output_wire_id;
+            value_type;
+            cell;
+            _;
+          } -> (
+          (* M4 C1: a deferred read-your-write binds exactly as a normal
+             read (result vars, constraints, wire memory) but its program
+             block emits in the epilogue, after the insert program. *)
+          let deferred =
+            Hashtbl.mem deferred_reads ref_instruction.instruction_id
+          in
           match
             (widths_or_blocker key_wire_id key_type,
              widths_or_blocker output_wire_id value_type)
@@ -12416,11 +12479,12 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
                   constrain_all result_vars value_widths;
                   set_wire_memory ctx ~binding_kind:"ledger-read-public-input"
                     circuit output_wire_id value_widths result_vars;
-                  emit_transcript_map_read_block ctx ~guard ~cell
-                    ~key_byte_length:(transcript_alignment_length key_widths)
-                    ~value_byte_length:
-                      (transcript_alignment_length value_widths)
-                    key_vars result_vars)
+                  if not deferred then
+                    emit_transcript_map_read_block ctx ~guard ~cell
+                      ~key_byte_length:(transcript_alignment_length key_widths)
+                      ~value_byte_length:
+                        (transcript_alignment_length value_widths)
+                      key_vars result_vars)
           | _ -> ())
       | Q_witness { wire_id; typ; _ } -> (
           match widths_or_blocker wire_id typ with
@@ -12451,6 +12515,9 @@ let emit_transcript_skeleton_epilogue ctx circuit guard queries =
         None
     | Ok widths -> Some widths
   in
+  (* M4 C1: read-your-write map reads deferred by the prologue emit here,
+     in query order — after the insert program they follow. *)
+  let deferred_reads = deferred_map_read_ids queries in
   List.iter
     (function
       | Q_write
@@ -12539,7 +12606,60 @@ let emit_transcript_skeleton_epilogue ctx circuit guard queries =
                         (transcript_alignment_length value_widths)
                       key_vars value_vars)
           | _ -> ())
-      | _ -> ())
+      | Q_map_read
+          {
+            ref_instruction;
+            key_wire_id;
+            key_type;
+            output_wire_id;
+            value_type;
+            cell;
+            _;
+          } -> (
+          (* M4 C1: only deferred read-your-writes emit here; ordinary
+             reads already emitted in the prologue. The output wire was
+             bound (with constraints) in the prologue, so re-derive the
+             same widths/vars and emit the read program in query order,
+             after the insert program. *)
+          if Hashtbl.mem deferred_reads ref_instruction.instruction_id then
+            match
+              ( widths_or_insert_blocker key_wire_id key_type,
+                widths_or_insert_blocker output_wire_id value_type )
+            with
+            | Some key_widths, Some value_widths -> (
+                match
+                  ( transcript_bound_memory ctx circuit key_wire_id,
+                    wire_memory ctx output_wire_id )
+                with
+                | Error reason, _ | _, Error reason ->
+                    add_ir_source_blocker ctx reason
+                | Ok key_vars, Ok result_vars ->
+                    if
+                      List.length key_vars
+                      <> transcript_field_count key_widths
+                    then
+                      add_ir_source_blocker ctx
+                        "official-irsource-map-read-key-width-mismatch";
+                    if
+                      List.length result_vars
+                      <> transcript_field_count value_widths
+                    then
+                      add_ir_source_blocker ctx
+                        "official-irsource-map-read-value-width-mismatch";
+                    if
+                      List.length key_vars
+                      = transcript_field_count key_widths
+                      && List.length result_vars
+                         = transcript_field_count value_widths
+                    then
+                      emit_transcript_map_read_block ctx ~guard ~cell
+                        ~key_byte_length:
+                          (transcript_alignment_length key_widths)
+                        ~value_byte_length:
+                          (transcript_alignment_length value_widths)
+                        key_vars result_vars)
+            | _ -> ())
+      | Q_read _ | Q_witness _ -> ())
     queries
 
 (* Lane S: index-access over a transcript-bound value (ledger read or
