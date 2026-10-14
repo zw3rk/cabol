@@ -10,6 +10,19 @@ let guard action = try Ok (action ()) with
   | Sys_error _ | Unix.Unix_error _ | Yojson.Json_error _ | Invalid_argument _ | Failure _ ->
       Error (error "ENVIRONMENT")
 let print_json value = Printf.printf "%s\n%!" (Yojson.Safe.to_string value)
+let print_checked_errors errors =
+  List.iter (fun (diag : Cabol_midnight.Checked_input.diagnostic) ->
+    Printf.eprintf "%s:%d:%d: error: [%s] %s\n%!" diag.span.filename
+      diag.span.line_start diag.span.col_start diag.code diag.message) errors;
+  fail "INPUT"
+let print_privacy_errors errors =
+  List.iter (fun (diag : Cabol_midnight.Privacy_input.diagnostic) ->
+    Printf.eprintf "%s:%d:%d: error: [%s] %s\n%!" diag.span.filename
+      diag.span.line_start diag.span.col_start diag.code diag.message) errors;
+  fail "INPUT"
+let prepared = function
+  | Ok value -> value
+  | Error errors -> print_checked_errors errors
 let error_json (error:error) = `Assoc (
   ["format",`String "cabol-midnight-product-result";"version",`Int 1;
    "ok",`Bool false;"error",`Assoc ["code",`String error.code;
@@ -27,17 +40,17 @@ let lowered program =
         diag.loc.line_start diag.loc.col_start diag.code diag.message) ir.diagnostics;
   if List.exists (fun (diag:Cabol_midnight.Midnight_ir.diagnostic) ->
     diag.severity = Cabol_midnight.Midnight_ir.Error) ir.diagnostics then fail "INPUT";
-  let result = match Cabol_midnight.Cabol_boolean_adapter.of_ir ir with
-    | Checked checked -> Cabol_midnight.Product_service.prepare_checked checked
-    | Outside_subset -> Cabol_midnight.Product_service.prepare_legacy ir
-    | Invalid errors -> Error errors in
-  match result with
-  | Ok prepared -> prepared
-  | Error errors ->
-      List.iter (fun (diag:Cabol_midnight.Checked_input.diagnostic) ->
-        Printf.eprintf "%s:%d:%d: error: [%s] %s\n%!" diag.span.filename
-          diag.span.line_start diag.span.col_start diag.code diag.message) errors;
-      fail "INPUT"
+  match Cabol_midnight.Cabol_boolean_adapter.of_ir ir with
+  | Cabol_midnight.Cabol_boolean_adapter.Checked checked ->
+      prepared (Cabol_midnight.Product_service.prepare_checked checked)
+  | Cabol_midnight.Cabol_boolean_adapter.Invalid errors -> print_checked_errors errors
+  | Cabol_midnight.Cabol_boolean_adapter.Outside_subset ->
+      (match Cabol_midnight.Cabol_privacy_adapter.of_ir ir with
+       | Cabol_midnight.Cabol_privacy_adapter.Checked checked ->
+           prepared (Cabol_midnight.Product_service.prepare_privacy checked)
+       | Cabol_midnight.Cabol_privacy_adapter.Invalid errors -> print_privacy_errors errors
+       | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
+           prepared (Cabol_midnight.Product_service.prepare_legacy ir))
 let check_source ~copy_dirs path =
   match Cabol_parser.Parse.parse_and_validate_file ~copy_dirs path with
   | Error err -> Cabol_parser.Parse.print_error err; Error (error "INPUT")

@@ -63,6 +63,28 @@ let prepare_checked checked =
         | _ -> assert false in
       Ok {prepared with abi_text=Yojson.Safe.pretty_to_string abi ^ "\n"}
 
+let prepare_privacy checked =
+  match prepare_legacy (Privacy_input_lower.lower checked) with
+  | Error errors -> Error errors
+  | Ok prepared ->
+      let abi = Yojson.Safe.from_string prepared.abi_text in
+      let original_names = List.map (fun (d : Privacy_input.declaration) ->
+        Privacy_input.compact_name d.name) (Privacy_input.contract checked).declarations in
+      let captures = List.filter (fun (d : Midnight_ir.declaration) ->
+        d.storage = Midnight_ir.Working && not (List.mem d.compact_name original_names))
+        prepared.ir.declarations in
+      let lowering = if captures = [] then [] else ["frontendLowering", `Assoc [
+        "syntheticLocals", `List (List.map (fun (d : Midnight_ir.declaration) -> `Assoc [
+          "compactName", `String d.compact_name;
+          "synthetic", `Bool true;
+          "kind", `String "privacy-ledger-snapshot";
+          "sourceSpan", Midnight_ir.loc_to_yojson d.loc]) captures)]] in
+      let abi = match abi with
+        | `Assoc fields -> `Assoc (("frontendProvenance", Privacy_input.provenance checked)
+            :: lowering @ fields)
+        | _ -> assert false in
+      Ok {prepared with abi_text=Yojson.Safe.pretty_to_string abi ^ "\n"}
+
 let source_check_json p = `Assoc [
   "format",`String "cabol-source-check";"version",`Int 1;"kind",`String "source";
   "target",`String "MIDNIGHT-ZKIR-V1";"sourceChecked",`Bool true;

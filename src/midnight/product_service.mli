@@ -6,6 +6,10 @@ type diagnostic = Checked_input.diagnostic
 val prepare_checked : Checked_input.checked -> (prepared, diagnostic list) result
 (** Family route. Always uses shared typed admission's immutable result. *)
 
+val prepare_privacy : Privacy_input.checked -> (prepared, diagnostic list) result
+(** Family route for the typed privacy boundary. Always lowers the immutable
+    checked result and records its source-only provenance in the ABI. *)
+
 val prepare_legacy : Midnight_ir.t -> (prepared, diagnostic list) result
 (** Trusted compatibility route for existing checked CABOL capabilities outside
     the migrated Boolean input. Family adapters must use [prepare_checked]. *)
