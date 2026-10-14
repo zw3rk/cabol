@@ -17,9 +17,12 @@ are only recorded as deferred to Root qualification; without the exact flag
 the file is refused before any map work.
 
 Every report row comes from a real subprocess invocation in its own process
-group (killed on timeout). Missing binaries, failed versions, or unexpected
-check behavior are recorded in the report and yield exit 1; usage errors yield
-exit 2; nothing is synthesized to fill a gap.
+group (bounded SIGTERM grace, then SIGKILL of survivors, on timeout; the
+group is also reaped when the leader exits early and on outer interruption).
+Missing binaries, failed versions, or unexpected check behavior are recorded
+in the report and yield exit 1; usage errors yield exit 2; nothing is
+synthesized to fill a gap. Row and report invocation counts record actual
+subprocess runs: a version failure means one, not two.
 """
 import argparse
 import hashlib
@@ -32,7 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORT_FORMAT = "cabol-midnight-family-installed"
-REPORT_VERSION = 2
+REPORT_VERSION = 3
 
 CASES = [
     ("cabol", "test/midnight_product/boolean/boolean_transition.cabol"),
@@ -47,6 +50,8 @@ MAP_FLAG = "CABOL_MIDNIGHT_MAP_READS"
 MIN_TIMEOUT = 1
 MAX_TIMEOUT = 120
 TOTAL_BUDGET = 900
+TERMINATE_GRACE = 2.0
+REAP_TIMEOUT = 10
 VERSION_LINE_LIMIT = 120
 MAP_CASES_LIMIT = 65536
 MAP_CASES_MAX_ENTRIES = 64
@@ -59,19 +64,63 @@ def clean_env():
     return {"PATH": path}
 
 
-def kill_process_group(proc):
-    """Kill the owned child group created by run(); never touches others."""
+def group_alive(pid):
+    """True while the owned child group still has members; never probes others."""
+    try:
+        os.killpg(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def terminate_group(proc, grace=TERMINATE_GRACE):
+    """Bounded TERM-then-KILL of the owned child group only.
+
+    SIGTERM first with a bounded grace so well-behaved children exit cleanly;
+    group inspection afterwards catches a TERM-ignoring grandchild surviving
+    an early leader exit, and SIGKILL removes those survivors. Never touches
+    any group except the one owned by proc.
+    """
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+    else:
+        try:
+            proc.wait(timeout=grace)
+        except subprocess.TimeoutExpired:
+            pass
+        except OSError:
+            pass
+    if not group_alive(proc.pid):
+        return
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError, OSError):
         pass
+    try:
+        proc.wait(timeout=5)
+    except (subprocess.TimeoutExpired, OSError):
+        pass
+
+
+def kill_process_group(proc):
+    """Legacy alias for terminate_group; kept for driver callers."""
+    terminate_group(proc)
 
 
 def run(argv, timeout):
-    """Run argv with a PATH-only env in its own session; kill group on timeout.
+    """Run argv with a PATH-only env in its own session; clean group on exit.
 
     Returns (returncode, stdout, stderr). returncode is None on timeout and
-    the string "spawn-failed" when the executable cannot start.
+    the string "spawn-failed" when the executable cannot start. The owned
+    group is terminated on timeout, when the leader exits early leaving
+    grandchildren, and on any outer interruption (SIGINT/KeyboardInterrupt
+    included) via re-raise after cleanup, so no owned job is orphaned.
     """
     try:
         proc = subprocess.Popen(
@@ -86,16 +135,26 @@ def run(argv, timeout):
     except OSError:
         return "spawn-failed", "", "spawn-failed"
     try:
-        stdout, stderr = proc.communicate(timeout=timeout)
-        return proc.returncode, stdout or "", stderr or ""
-    except subprocess.TimeoutExpired:
-        kill_process_group(proc)
         try:
-            stdout, stderr = proc.communicate(timeout=10)
+            stdout, stderr = proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
-            kill_process_group(proc)
-            stdout, stderr = proc.communicate()
-        return None, stdout or "", "timeout"
+            terminate_group(proc)
+            try:
+                stdout, stderr = proc.communicate(timeout=REAP_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                terminate_group(proc)
+                stdout, stderr = proc.communicate()
+            return None, stdout or "", "timeout"
+        if group_alive(proc.pid):
+            terminate_group(proc)
+        return proc.returncode, stdout or "", stderr or ""
+    except BaseException:
+        terminate_group(proc)
+        try:
+            proc.communicate(timeout=5)
+        except Exception:
+            pass
+        raise
 
 
 def sha256_file(path):
@@ -169,24 +228,29 @@ def probe_cli(name, cli, source_rel, timeout):
     row["sourceSha256"] = sha256_file(source) if source.is_file() else None
     if not row["present"]:
         row["status"] = "missing-cli"
+        row["invocations"] = 0
         return row, False
     if not source.is_file():
         row["status"] = "fixture-missing"
+        row["invocations"] = 0
         return row, False
     version_code, version_out, _ = run(version_argv(cli), timeout)
     row["versionReturncode"] = version_code
     if version_code != 0:
         row["status"] = ("version-timeout" if version_code is None
                          else "version-failed")
+        row["invocations"] = row_invocations(row)
         return row, False
     first_line = version_out.splitlines()[0] if version_out.splitlines() else ""
     if not first_line.strip():
         row["status"] = "version-failed"
+        row["invocations"] = row_invocations(row)
         return row, False
     row["versionLine"] = first_line[:VERSION_LINE_LIMIT]
     check_code, check_out, _ = run(check_argv(cli, source), timeout)
     row["checkReturncode"] = check_code
     row["checkStdoutBytes"] = len(check_out.encode())
+    row["invocations"] = row_invocations(row)
     if check_code is None:
         row["status"] = "check-timeout"
         return row, False
@@ -195,9 +259,10 @@ def probe_cli(name, cli, source_rel, timeout):
             payload = json.loads(check_out) if check_out else None
         except (json.JSONDecodeError, ValueError):
             payload = None
-        error = (payload or {}).get("error") or {}
-        if isinstance(error.get("code"), str):
-            row["errorCode"] = error["code"][:VERSION_LINE_LIMIT]
+        if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
+            code = payload["error"].get("code")
+            if isinstance(code, str):
+                row["errorCode"] = code[:VERSION_LINE_LIMIT]
         row["status"] = "check-nonzero"
         return row, False
     try:
@@ -207,17 +272,30 @@ def probe_cli(name, cli, source_rel, timeout):
     if not isinstance(checked, dict):
         row["status"] = "unparseable-check"
         return row, False
-    row["sourceChecked"] = bool(checked.get("sourceChecked"))
+    source_checked = checked.get("sourceChecked") is True
+    row["sourceChecked"] = source_checked
     target = checked.get("target")
     row["target"] = target if isinstance(target, str) else None
     proof = checked.get("proofVerified")
     row["proofVerified"] = proof if isinstance(proof, str) else None
-    if (row["sourceChecked"] and row["target"] == EXPECTED_TARGET
+    if (source_checked and row["target"] == EXPECTED_TARGET
             and row["proofVerified"] == "not-requested"):
         row["status"] = "pass"
         return row, True
     row["status"] = "unexpected-check"
     return row, False
+
+
+def row_invocations(row):
+    """Actual subprocess runs behind a row: version failure means one."""
+    status = row.get("status")
+    if status in ("missing-cli", "fixture-missing"):
+        return 0
+    if status in ("version-failed", "version-timeout"):
+        return 0 if row.get("versionReturncode") == "spawn-failed" else 1
+    if row.get("checkReturncode") == "spawn-failed":
+        return 1
+    return 2
 
 
 def probe_map_cases(map_cases_path, map_flag_exact):
@@ -286,9 +364,7 @@ def probe(install_root, runtime_root, timeout, map_cases=None,
             "network": "not-contacted",
             "privateDir": "none",
             "perInvocationTimeout": timeout,
-            "invocations": sum(1 for row in rows
-                               if row.get("status") not in
-                               ("missing-cli", "fixture-missing")) * 2,
+            "invocations": sum(row_invocations(row) for row in rows),
         },
     }
     return report, ok

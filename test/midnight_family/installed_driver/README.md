@@ -38,4 +38,13 @@ Mocks assert PATH is present and no inherited secret/config key reaches the
 child (no `CABOL_*`, `*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `AWS_*`).
 Row statuses: `pass`, `missing-cli`, `fixture-missing`, `version-failed`,
 `version-timeout`, `check-nonzero`, `check-timeout`, `unparseable-check`,
-`unexpected-check`.
+`unexpected-check`. `sourceChecked` passes only when the check payload holds
+JSON `true` (truthy strings/numbers are `unexpected-check`); nonzero check
+output that is a list, scalar, or non-object error still records
+`check-nonzero` without crashing. Row `invocations` and
+`limits.invocations` count actual subprocess runs (version failure means one
+run, missing CLI means zero). Each `run()` child lives in its own session:
+timeout uses a bounded SIGTERM grace then SIGKILL of survivors, an early
+leader exit still reaps TERM-ignoring grandchildren, and outer interruption
+re-raises only after the owned group is terminated. Report format version is
+3 (added per-row `invocations`, strict `sourceChecked`, actual-run counts).

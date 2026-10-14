@@ -70,6 +70,27 @@ if fault == "unchecked":
 if fault == "unparseable":
     print("not json")
     sys.exit(0)
+if fault == "truthy-string":
+    print(json.dumps({"sourceChecked": "yes",
+                      "target": "MIDNIGHT-ZKIR-V1",
+                      "proofVerified": "not-requested"}))
+    sys.exit(0)
+if fault == "truthy-one":
+    print(json.dumps({"sourceChecked": 1, "target": "MIDNIGHT-ZKIR-V1",
+                      "proofVerified": "not-requested"}))
+    sys.exit(0)
+if fault == "nonzero-list":
+    print(json.dumps([1, 2]))
+    sys.exit(3)
+if fault == "nonzero-scalar":
+    print(json.dumps(5))
+    sys.exit(3)
+if fault == "nonzero-error-string":
+    print(json.dumps({"error": "boom"}))
+    sys.exit(3)
+if fault == "nonzero-error-list":
+    print(json.dumps({"error": ["x"]}))
+    sys.exit(3)
 print(json.dumps({"sourceChecked": True, "target": "MIDNIGHT-ZKIR-V1",
                   "proofVerified": "not-requested"}))
 sys.exit(0)
@@ -145,7 +166,7 @@ class PassTests(unittest.TestCase):
                                     "--timeout", "10"])
             self.assertEqual(code, 0)
             report = json.loads(report_path.read_text())
-            self.assertEqual(report["version"], 2)
+            self.assertEqual(report["version"], 3)
             self.assertEqual(len(report["languages"]), 5)
             for row in report["languages"]:
                 self.assertEqual(row["status"], "pass")
@@ -369,6 +390,197 @@ class MapCasesTests(unittest.TestCase):
                 {"CABOL_MIDNIGHT_MAP_READS": "1"})
             self.assertEqual(code, 1)
             self.assertEqual(report["mapCases"]["status"], "map-cases-invalid")
+
+
+class StrictSourceCheckedTests(unittest.TestCase):
+    def run_probe(self, place, faults):
+        install, runtime = make_roots(place, faults=faults)
+        report_path = place / "report.json"
+        code = driver.main(["--install-root", str(install),
+                            "--runtime-root", str(runtime),
+                            "--report", str(report_path),
+                            "--timeout", "10"])
+        return code, json.loads(report_path.read_text())
+
+    def test_truthy_string_source_checked_is_unexpected(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-truthy-") as tmp:
+            code, report = self.run_probe(
+                Path(tmp), {"cabol": "truthy-string"})
+            self.assertEqual(code, 1)
+            row = next(r for r in report["languages"]
+                       if r["frontend"] == "cabol")
+            self.assertEqual(row["status"], "unexpected-check")
+            self.assertIs(row["sourceChecked"], False)
+
+    def test_truthy_number_source_checked_is_unexpected(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-truthy-") as tmp:
+            code, report = self.run_probe(Path(tmp), {"karda": "truthy-one"})
+            self.assertEqual(code, 1)
+            row = next(r for r in report["languages"] if r["frontend"] == "karda")
+            self.assertEqual(row["status"], "unexpected-check")
+            self.assertIs(row["sourceChecked"], False)
+
+
+class MalformedNonzeroTests(unittest.TestCase):
+    def run_probe(self, place, faults):
+        install, runtime = make_roots(place, faults=faults)
+        report_path = place / "report.json"
+        code = driver.main(["--install-root", str(install),
+                            "--runtime-root", str(runtime),
+                            "--report", str(report_path),
+                            "--timeout", "10"])
+        return code, json.loads(report_path.read_text())
+
+    def test_nonzero_list_scalar_and_nonobject_error_record_failure(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-malformed-") as tmp:
+            place = Path(tmp)
+            code, report = self.run_probe(place, {
+                "cabol": "nonzero-list",
+                "adabasic": "nonzero-scalar",
+                "pascard": "nonzero-error-string",
+                "karda": "nonzero-error-list",
+            })
+            self.assertEqual(code, 1)
+            by_name = {r["frontend"]: r for r in report["languages"]}
+            for name in ("cabol", "adabasic", "pascard", "karda"):
+                with self.subTest(frontend=name):
+                    self.assertEqual(by_name[name]["status"], "check-nonzero")
+                    self.assertNotIn("errorCode", by_name[name])
+
+
+class InvocationCountTests(unittest.TestCase):
+    def run_probe(self, place, faults=None, missing=()):
+        install, runtime = make_roots(place, faults=faults, missing=missing)
+        report_path = place / "report.json"
+        code = driver.main(["--install-root", str(install),
+                            "--runtime-root", str(runtime),
+                            "--report", str(report_path),
+                            "--timeout", "10"])
+        return code, json.loads(report_path.read_text())
+
+    def test_all_pass_counts_two_runs_each(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-invoc-") as tmp:
+            code, report = self.run_probe(Path(tmp))
+            self.assertEqual(code, 0)
+            self.assertEqual(report["limits"]["invocations"], 10)
+            for row in report["languages"]:
+                self.assertEqual(row["invocations"], 2, row["frontend"])
+
+    def test_version_failure_counts_only_one_run(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-invoc-") as tmp:
+            code, report = self.run_probe(
+                Path(tmp), faults={"karda": "version-nonzero"})
+            self.assertEqual(code, 1)
+            self.assertEqual(report["limits"]["invocations"], 9)
+            by_name = {r["frontend"]: r for r in report["languages"]}
+            self.assertEqual(by_name["karda"]["invocations"], 1)
+            for name in ("cabol", "adabasic", "pascard", "cardalog"):
+                self.assertEqual(by_name[name]["invocations"], 2, name)
+
+    def test_missing_cli_counts_zero_runs(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-invoc-") as tmp:
+            code, report = self.run_probe(Path(tmp), missing=("cardalog",))
+            self.assertEqual(code, 1)
+            self.assertEqual(report["limits"]["invocations"], 8)
+            row = next(r for r in report["languages"]
+                       if r["frontend"] == "cardalog")
+            self.assertEqual(row["invocations"], 0)
+
+
+TERM_IGNORING_SLEEPER = """#!/usr/bin/env python3
+import os
+import signal
+import time
+from pathlib import Path
+Path(__file__).with_name("sleeper.pid").write_text(str(os.getpid()))
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+time.sleep(60)
+"""
+
+EARLY_EXIT_SPAWNER = """#!/usr/bin/env python3
+import signal
+import subprocess
+import sys
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+subprocess.Popen(
+    [sys.executable, "-c",
+     "import signal, time; "
+     "signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"],
+    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL)
+sys.exit(0)
+"""
+
+
+def write_executable(path, text):
+    path.write_text(text)
+    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return path
+
+
+def wait_group_dead(pid, seconds=10):
+    """Poll until the owned group is gone; SIGKILL delivery is async."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if not driver.group_alive(pid):
+            return True
+        time.sleep(0.05)
+    return not driver.group_alive(pid)
+
+
+class LiveProcessTests(unittest.TestCase):
+    def test_run_timeout_kills_term_ignoring_child(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-live-") as tmp:
+            place = Path(tmp)
+            sleeper = write_executable(place / "sleeper", TERM_IGNORING_SLEEPER)
+            code, _, _ = driver.run([str(sleeper)], timeout=2)
+            self.assertIsNone(code)
+            pid = int((place / "sleeper.pid").read_text().strip())
+            self.assertTrue(wait_group_dead(pid),
+                            "TERM-ignoring owned child survived timeout")
+
+    def test_leader_exit_early_grandchild_reaped(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-live-") as tmp:
+            place = Path(tmp)
+            spawner = write_executable(place / "spawner", EARLY_EXIT_SPAWNER)
+            seen = []
+            real_popen = driver.subprocess.Popen
+
+            class RecPopen(real_popen):
+                def __init__(self, *args, **kwargs):
+                    super().__init__(*args, **kwargs)
+                    seen.append(self.pid)
+
+            with patch.object(driver.subprocess, "Popen", RecPopen):
+                code, _, _ = driver.run([str(spawner)], timeout=30)
+            self.assertEqual(code, 0)
+            self.assertTrue(seen)
+            for pid in seen:
+                self.assertTrue(
+                    wait_group_dead(pid),
+                    "TERM-ignoring grandchild survived early leader exit")
+
+    def test_outer_interruption_cleans_owned_group(self):
+        with tempfile.TemporaryDirectory(prefix="installed-driver-live-"):
+            seen = []
+            real_popen = driver.subprocess.Popen
+
+            class RecPopen(real_popen):
+                def __init__(self, *args, **kwargs):
+                    super().__init__(*args, **kwargs)
+                    seen.append(self.pid)
+
+                def communicate(self, *args, **kwargs):
+                    raise KeyboardInterrupt("simulated outer interruption")
+
+            with patch.object(driver.subprocess, "Popen", RecPopen):
+                with self.assertRaises(KeyboardInterrupt):
+                    driver.run([sys.executable, "-c",
+                                "import time; time.sleep(60)"], timeout=30)
+            self.assertTrue(seen)
+            for pid in seen:
+                self.assertTrue(wait_group_dead(pid),
+                                "owned group orphaned by outer interruption")
 
 
 if __name__ == "__main__":
