@@ -1,0 +1,53 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts.midnight import preprod_cardano
+
+
+class PublicInputCacheTests(unittest.TestCase):
+    def test_download_writes_provenance_and_reuses_verified_bytes(self):
+        body = b'{"NetworkName":"preprod"}\n'
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            with patch.object(preprod_cardano, "_request", return_value=(body, {})) as request:
+                path, checksum, parsed, fetched_at = preprod_cardano._write_public_input(
+                    directory, "db-sync-config.json"
+                )
+                self.assertEqual(parsed, {"NetworkName": "preprod"})
+                self.assertEqual(checksum, hashlib.sha256(body).hexdigest())
+                self.assertTrue(fetched_at.endswith("Z"))
+                self.assertEqual(request.call_count, 1)
+                path2, checksum2, parsed2, fetched_at2 = preprod_cardano._write_public_input(
+                    directory, "db-sync-config.json"
+                )
+                self.assertEqual((path2, checksum2, parsed2, fetched_at2), (path, checksum, parsed, fetched_at))
+                self.assertEqual(request.call_count, 1)
+
+    def test_changed_cached_source_is_refused_without_overwrite(self):
+        body = b'{"NetworkName":"preprod"}\n'
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            with patch.object(preprod_cardano, "_request", return_value=(body, {})):
+                path, _, _, _ = preprod_cardano._write_public_input(directory, "config.json")
+            path.write_bytes(b'{"NetworkName":"mainnet"}\n')
+            with self.assertRaisesRegex(preprod_cardano.PreparationError, "mismatched provenance"):
+                preprod_cardano._write_public_input(directory, "config.json")
+            self.assertEqual(path.read_bytes(), b'{"NetworkName":"mainnet"}\n')
+
+    def test_existing_untracked_file_is_never_replaced(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            path = directory / "config.json"
+            path.write_text('{"operator":"local"}\n', encoding="utf-8")
+            with patch.object(preprod_cardano, "_request") as request:
+                with self.assertRaisesRegex(preprod_cardano.PreparationError, "incomplete existing"):
+                    preprod_cardano._write_public_input(directory, "config.json")
+                request.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
