@@ -1147,7 +1147,11 @@ let map_lookup_args scope (span : Builder.span) (loc : Syntax.span) bound name
 (* EP-F1 M3: the `data_constr_field` builtin reads the field at a
    bound index off a Constr Data value, decoding it to the declared
    value type. A non-constructor is a plain failure of the goal. A
-   negative index or an index past the last field fails the same way. *)
+   negative index or an index past the last field fails the same way.
+   The selected field is user-chosen Data. A fold, a count, a sum, or
+   a negation (which counts) tests that field's kind before the unwrap.
+   The wrong kind is the mode's ordinary failure, not a builtin fault.
+   A boolean goal already tests the kind in [decode_to]. *)
 let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
     (loc : Syntax.span) bound name args
     (signature : Locked_core.signature) k =
@@ -1190,9 +1194,26 @@ let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
                       let* at_field =
                         with_prim scope span C.PHeadList [ Builder.var span rest ]
                           (fun field ->
-                            decode_to scope ~mode span val_rep field (fun value ->
-                                out_unify scope ~mode span loc bound val_arg
-                                  val_rep value k))
+                            let use value =
+                              out_unify scope ~mode span loc bound val_arg
+                                val_rep value k
+                            in
+                            match mode with
+                            | Bool -> decode_to scope ~mode span val_rep field use
+                            | Fold _ | Count _ -> (
+                                match val_rep with
+                                | RInt ->
+                                    expect_data_tag scope span mode field
+                                      data_tag_int (fun () ->
+                                        decode_unchecked scope span val_rep field
+                                          use)
+                                | RBytes ->
+                                    expect_data_tag scope span mode field
+                                      data_tag_bytes (fun () ->
+                                        decode_unchecked scope span val_rep field
+                                          use)
+                                | RData ->
+                                    decode_unchecked scope span val_rep field use))
                       in
                       let* past_field =
                         with_prim scope span C.PLt
