@@ -27,7 +27,7 @@ const safeWrite = (name, data) => {
   const fd = fs.openSync(target, 'wx', 0o600);
   try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
 };
-function assertInputRefusal(loaded, entrypoint, args) {
+function assertInputRefusal(checkedCall, loaded, entrypoint, args) {
   try { checkedCall({ loaded, entrypoint, arguments: args }); }
   catch (error) {
     if (error?.code === 'MIDNIGHT-PRODUCT-INPUT') return;
@@ -90,8 +90,8 @@ try {
   const balanceValue = { kind: 'uint', decimal: '171205' };
   const insert = checkedCall({ loaded, entrypoint: insertEntry.sourceName, arguments: [keyValue, balanceValue] });
   const readCall = checkedCall({ loaded, entrypoint: readEntry.sourceName, arguments: [keyValue] });
-  assertInputRefusal(loaded, insertEntry.sourceName, [{ kind: 'bytes', hex: '00' }, balanceValue]);
-  assertInputRefusal(loaded, insertEntry.sourceName, [keyValue,
+  assertInputRefusal(checkedCall, loaded, insertEntry.sourceName, [{ kind: 'bytes', hex: '00' }, balanceValue]);
+  assertInputRefusal(checkedCall, loaded, insertEntry.sourceName, [keyValue,
     { kind: 'uint', decimal: '18446744073709551616' }]);
 
   const witnessSetup = await prepareWitnesses({ abi, initialPrivateState: {} });
