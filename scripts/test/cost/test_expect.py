@@ -105,10 +105,10 @@ class ExpectCasesTest(unittest.TestCase):
         by_id = {case.id: case for case in cases()}
         expected = {
             "rewarding-cabol": "test/contracts/blaster_stake_credential_key_hash_accepts_theorem_test.cabol",
-            "rewarding-pascard": "examples/family/purpose/rewarding.pascard",
-            "rewarding-adabasic": "examples/family/purpose/rewarding.abas",
-            "rewarding-karda": "examples/family/purpose/rewarding.karda",
-            "rewarding-cardalog": "examples/family/purpose/rewarding.clog",
+            "rewarding-pascard": "scripts/cost/programs/rewarding.pascard",
+            "rewarding-adabasic": "scripts/cost/programs/rewarding.abas",
+            "rewarding-karda": "scripts/cost/programs/rewarding.karda",
+            "rewarding-cardalog": "scripts/cost/programs/rewarding.clog",
         }
         for case_id, source in expected.items():
             case = by_id[case_id]
