@@ -479,9 +479,9 @@ let test_a2_strict_envelope _ =
    beneficiary rejects on the fixture, accepts on the older port; (3) the
    same length law for declared datum key hashes (tested through
    test_eq_total_decode.ml, which has a program that never reads the key);
-   (4) the signer limit of eight (LD-A3) is removed on this route: nine
-   signers with the beneficiary first or last accept on the fixture and
-   reject on the older port, which keeps the limit. *)
+   (4) the signer limit of eight is removed on both routes (rulings 14
+   and 21, 2026-10-14): nine signers with the beneficiary first or last
+   accept on the fixture and on the older port. *)
 let test_a2_probe_parity _ =
   let arts = compile_fixture () in
   let old = compile_older_port () in
@@ -529,17 +529,15 @@ let test_a2_probe_parity _ =
   List.iter
     (fun (label, context) -> assert_same_verdict label arts old context)
     equal_cases;
-  (* Intended difference (4): the signer limit is removed on the fixture's
-     route; the older port keeps it (user ruling of 2026-10-14). *)
+  (* Limit removal, 2026-10-14: both routes read the whole signatory list. *)
   List.iter
     (fun (label, signatories) ->
       let ctx = vesting_ctx ~signatories () in
       Ctx.accept arts ("fixture accepts " ^ label) ctx;
-      (match
-         Cabol_backend.Eval_reference.evaluate_validator_with_data old ctx
-       with
-      | Cabol_backend.Eval_reference.Failure _ -> ()
-      | _ -> assert_failure ("older port keeps the limit: " ^ label)))
+      assert_bool
+        ("older port reads the whole list: " ^ label)
+        (Cabol_backend.Eval_reference.is_unit_success
+           (Cabol_backend.Eval_reference.evaluate_validator_with_data old ctx)))
     [ ("9 signers, beneficiary first", nine_first);
       ("9 signers, beneficiary last", nine_last) ];
   (* A-3, an intended difference. *)

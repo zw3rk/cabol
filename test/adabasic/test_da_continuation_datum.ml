@@ -341,8 +341,8 @@ let test_int_fail_closed _ =
     (int_context ~lock_until:0
        ~outputs:
          [ d_script_output ~lovelace:1_000_000 ~output_datum:d_no_output_datum ]);
-  (* Exceeding the enrolled output-walk bound (8) errors rather than
-     truncating: the satisfying 9th output must not be reachable. *)
+  (* Limit removal, 2026-10-14: the output walk reads the satisfying
+     ninth output. Length is not a reject. *)
   let saturating =
     List.init 8 (fun _ ->
         d_txout ~pkh:beneficiary ~lovelace:1
@@ -354,7 +354,7 @@ let test_int_fail_closed _ =
       ~output_datum:
         (d_inline_datum (continuation_datum ~f0:beneficiary ~f1:9_999))
   in
-  assert_reject ~label:"int output-walk overflow errors" arts
+  assert_accept ~label:"int ninth output is read" arts
     (int_context ~lock_until:5_000 ~outputs:(saturating @ [ ninth ]))
 
 (* ------------------------------------------------------------------ *)
