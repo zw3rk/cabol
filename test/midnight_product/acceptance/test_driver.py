@@ -256,8 +256,13 @@ class DriverTests(unittest.TestCase):
         profile["zkir"]["sha256"] = driver.digest(self.binary)
         profile["wallet"] = {"seedFile": str(self.root / "unread seed"), "passwordFile": str(self.root / "unread password")}
         self.profile.write_text(json.dumps(profile))
-        for name in ("witness", "wrong-witness", "board-scenarios", "scalar-scenarios"):
+        for name in ("witness", "wrong-witness"):
             (self.root / name).write_text("{}")
+        private_state = {"secretKey": {"kind": "bytes", "hex": os.urandom(32).hex()}}
+        (self.root / "board-scenarios").write_text(json.dumps({"format": "cabol-midnight-proof-scenarios", "version": 1,
+            "scenarios": [{"privateState": private_state, "calls": [{"entrypoint": "POST-MESSAGE", "arguments": []}]}]}))
+        (self.root / "scalar-scenarios").write_text(json.dumps({"format": "cabol-midnight-proof-scenarios", "version": 1,
+            "scenarios": [{"privateState": {}, "calls": [{"entrypoint": "SET-COUNTER", "arguments": []}]}]}))
         self.args = driver.parser().parse_args([
             "--mode", "offline", "--network", "devnet", "--installed-cli", str(self.binary),
             "--profile", str(self.profile), "--state-dir", str(self.root / "state"),
@@ -310,6 +315,9 @@ class DriverTests(unittest.TestCase):
         self.assertFalse(report["transactions"])
         self.assertEqual(len(report["steps"]), 18)
         work = self.root / "state/acceptance" / report["runId"]
+        board_scenarios = json.loads((self.root / "board-scenarios").read_text())
+        vacant = json.loads((work / "vacant-clear-scenarios.json").read_text())
+        self.assertEqual(vacant["scenarios"][0]["privateState"], board_scenarios["scenarios"][0]["privateState"])
         for family in ("board", "scalar"):
             self.assertEqual(driver.digest(work / (family + " bundle $ literal") / "manifest.json"), report["packages"][family])
 

@@ -709,8 +709,16 @@ class Acceptance:
             write_json(empty, {"format": "cabol-midnight-proof-scenarios", "version": 1, "scenarios": []})
             self.command("empty-replay-rejected", ["check", str(bundles["scalar"]), "--prove", str(empty)], expected=2)
             vacant = self.work / "vacant-clear-scenarios.json"
+            board_scenarios = load_json(Path(self.args.scenarios).resolve(strict=True))
+            require(board_scenarios.get("format") == "cabol-midnight-proof-scenarios" and
+                    board_scenarios.get("version") == 1 and isinstance(board_scenarios.get("scenarios"), list) and
+                    bool(board_scenarios["scenarios"]), "Missing valid board scenario for vacant replay")
+            witness_state = board_scenarios["scenarios"][0].get("privateState")
+            require(isinstance(witness_state, dict) and bool(witness_state),
+                    "Board scenario has no private witness state for vacant replay")
             write_json(vacant, {"format": "cabol-midnight-proof-scenarios", "version": 1,
-                "scenarios": [{"privateState": {}, "calls": [{"entrypoint": "CLEAR-MESSAGE", "arguments": []}]}]})
+                "scenarios": [{"privateState": witness_state,
+                               "calls": [{"entrypoint": "CLEAR-MESSAGE", "arguments": []}]}]})
             self.command("board-vacant-replay-rejected", ["check", str(bundles["board"]), "--prove", str(vacant)],
                          expected=5, witness=self.args.witness_config)
             for family, bundle in bundles.items():
