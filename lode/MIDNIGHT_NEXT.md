@@ -317,32 +317,37 @@ as they land. The user approved all four complete privacy proposals on
   is treated as admission policy.
 - The pinned SDK executes six map runtime cases: empty-map initialization,
   insert/read, repeated distinct inserts, absence in empty/nonempty state,
-  and wide/asymmetric values with overflow/width rejection. Wrong-claim,
-  changed-state, exact request capture and multicell legs remain pending.
+  and wide/asymmetric values with overflow/width rejection. Actual captured
+  native read controls now reject changed claims, keys, target state and
+  absent state. Product multicell admission remains outside the C1 audit.
 - The independent upstream VM executes twelve cases, including exact
   semantic rejection variants and measured/tiny gas controls. Four checker
   regression probes pass. Actual gpt-6-astra accepted the executed capture
   and provenance; this does not establish native proof or preimage parity.
-- The actual pinned SDK now captures the exact `insert_and_read` `/check`
-  request, generates a native proof and passes strict local ledger verification.
-  The code-owned Rust registry enrolls only that exact source/ABI/exec/layout
-  and four native artifact hashes. Exact ordered upstream transcript equality,
-  all-and-only ledger extraction and verify-mode VM replay are implemented;
-  direct Rust proof qualification is still pending. `read_balance` remains
-  unenrolled pending its own authentic SDK proof. Neither enrollment enables
-  ordinary product map admission.
+- Both exact C1 circuits (`insert_and_read` and `read_balance`) now pass real
+  SDK capture/proof/strict local ledger verification and independent native
+  Rust check/replay/prove/key verification. The read uses asymmetric value
+  `171205`. The code-owned registry binds all eight source/layout/artifact
+  identities. Seventy-two Rust tests and twelve live request/artifact/state
+  rejection controls pass. Astra accepted the narrow insert audit claim.
+  A pinned typed payload probe confirms the SDK applies a different final
+  transaction binding than the original `/check` preimage. Two Muse lanes
+  are adding paired SDK proof-response capture and explicit verification of
+  that final statement; this parity claim remains pending. Neither enrollment
+  enables ordinary product map admission.
 - Fifteen proof-service harness controls pass offline. An actual endpoint
   probe observes 8.1.0 against profile 8.0.3 and records mismatch-unqualified.
   Matching a caller-supplied version never qualifies the service.
-- The user approved all four privacy proposals below. Four isolated Muse
-  frontend parser/checker writers proceed in parallel. Astra accepted the
-  corrected shared privacy semantics (bounded Uint public arguments refuse;
-  byte equality preserves exact widths). The CABOL bridge and public CLI
-  compile both circuits and generate native keys. The actual SDK cycle passes
-  two accepted calls and three expected contract refusals, with fresh witness
-  calls and unchanged public state on refusal. Local native proof qualification
-  is pending. Four frontend adapters are in real-dependency compilation and
-  focused review; they are not yet promoted as qualified public capability.
+- All five privacy references pass public source checking and native
+  compilation, the real SDK state cycle, and two locally verified proofs each.
+  Every SDK cycle has two accepted calls, three declared contract refusals,
+  three fresh witness invocations and unchanged state on refusal. Astra
+  accepted the shared privacy, dispatch, scoped-name, byte-codec and frontend
+  corrections. The integrated family offline gate and eighteen native byte
+  value/width checks pass. A broader product check exposed a no-ledger pure
+  CABOL compatibility-selection regression; its focused repair is underway.
+  [Executed public evidence](critical-review/midnight-native-integration-2026-10-14/privacy-family-native-results.json)
+  records the ten proofs separately from chain submission and service identity.
 
 ## Native map completion
 
@@ -354,13 +359,11 @@ serialized IR 2.0 and the current SDK/runtime locks. Record the implementation
 candidate and exact tools for the new checks. The historical G5 source pin
 stays historical; qualify the actual current source used by each new test.
 
-Add a bounded Nix development/build path for
-`src/midnight_audit/proof_adapter`, with Rust supporting edition 2024 and its
-locked dependencies. Cargo/rustc are absent from the current shell and the
-flake does not currently declare this adapter. Keep its Cargo.lock/upstream
-revision fixed while establishing build and existing adapter tests. Use an
-explicit task build directory and wall-clock timeout. Restore only caches
-needed by the active work; the retired cache archive was intentionally deleted.
+The baseline now has a dedicated `nix develop .#midnight-proof-adapter` shell
+with Rust 1.95.0, the locked upstream graph and bounded Make wrappers.
+Keep that graph fixed, use an explicit task build directory and wall-clock
+timeout, and restore only caches needed by active work. The retired cache
+archive was intentionally deleted.
 
 Trace a current map source through public `cabol check` and `cabol compile`,
 the product ABI, execution IR, native candidate, serialized artifact and SDK
@@ -832,8 +835,8 @@ as F2, plus discriminating shape/determinism/duplicate-effect controls.
 ### F4 privacy source proposals for agreement (2026-10-14)
 
 The user approved all four complete privacy source forms on 2026-10-14.
-Parallel frontend parser/checker implementation follows; runtime qualification
-waits for the shared CABOL privacy vertical.
+The shared CABOL vertical and all four frontend references now pass native
+compilation, SDK execution and local proof verification as recorded above.
 Actual gpt-6-astra reviewed the examples. The consolidation applies its final
 text corrections: domain contents and named board guards are reference tests,
 not general admission rules; CardaLog uses a generic typed rejecting equality.
