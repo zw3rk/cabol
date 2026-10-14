@@ -40,10 +40,11 @@
       FALSE — the REQUIRE fails and the validator rejects. Fail closed,
       never wall-clock, never a sentinel (WO-T-A constraint 2). A malformed
       interval shape (wrong tags) likewise rejects: no defaults.
-    - One deliberate tightening against the shared lower-bound decode: a
-      Closure tag outside 0/1 rejects instead of silently reading as open —
-      letting garbage closure data shift the effective bound by one tick is
-      exactly the corner class this lane closes.
+    - The closure of a finite upper bound is a Bool: Constr 0 [] is open
+      (eff = t - 1) and Constr 1 [] is closed (eff = t). Another tag, a
+      constructor with fields, or a value that is not a constructor is the
+      script error. It is never read as open and never left to a builtin
+      fault.
     - Bounds read from datum fields are decoded integers; literal bounds
       must fit the CPS integer (an out-of-range posix-ms literal is a
       located refusal at the literal, the ABAS-E2403 law).
@@ -230,8 +231,9 @@ let decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body =
    the fence is FALSE and the validator rejects (fail closed; no
    wall-clock, no sentinel). The closure boolean honours the kernel
    interval.ml effective-endpoint semantics: closed t -> eff = t ("valid
-   through t"), open t -> eff = t - 1. A closure tag outside 0/1 is
-   malformed Data and rejects (no defaults, no silent tick shift). *)
+   through t"), open t -> eff = t - 1. The closure must be Constr 0 [] or
+   Constr 1 []. Another tag, a field, or a non-constructor is the script
+   error (no defaults, no silent tick shift, no builtin fault). *)
 let validity_end_leg supply span ~txinfo_fields_var ~bound_term ~strict
     ~reject ~success =
   let sp = sp_of span in
@@ -263,6 +265,14 @@ let validity_end_leg supply span ~txinfo_fields_var ~bound_term ~strict
   let is_closed = fresh supply "validity_is_closed" span in
   let is_open_k = fresh supply "validity_is_open_k" span in
   let is_open = fresh supply "validity_is_open" span in
+  let closure_fields_k = fresh supply "upper_closure_fields_k" span in
+  let closure_fields = fresh supply "upper_closure_fields" span in
+  let closure_empty_k = fresh supply "upper_closure_empty_k" span in
+  let closure_empty = fresh supply "upper_closure_empty" span in
+  let closure_kind_k = fresh supply "upper_closure_kind_k" span in
+  let closure_kind = fresh supply "upper_closure_kind" span in
+  let closure_kind_eq_k = fresh supply "upper_closure_kind_eq_k" span in
+  let closure_kind_eq = fresh supply "upper_closure_kind_eq" span in
   (* Effective-endpoint join and comparison. *)
   let eff_k = fresh supply "validity_eff_k" span in
   let eff = fresh supply "validity_eff" span in
@@ -278,31 +288,50 @@ let validity_end_leg supply span ~txinfo_fields_var ~bound_term ~strict
       (Builder.prim sp (if strict then C.PLt else C.PLte)
          [ v sp eff; bound_term ] compare_k)
   in
-  (* Closure three-way feeding the effective-endpoint join: tag 1 closed ->
-     eff = t; tag 0 open -> eff = t - 1; anything else is malformed Data and
-     rejects (no defaults, no silent tick shift). Mirrors the shared
-     closed_body/eff_body continuation discipline: the join continuation is
-     defined inside the closure-test continuation's body, where the decoded
-     value [t] and the closure verdicts are in scope. *)
-  let closure_body =
+  (* Closure of a finite upper bound. Constr 1 [] is closed (eff = t);
+     Constr 0 [] is open (eff = t - 1). The kind is tested before
+     unConstrData, and the field list must be empty. Another tag, a field,
+     or a non-constructor is [reject]. The join continuation sits inside
+     the closure test, where [t] and the closure verdicts are in scope. *)
+  let closure_tag_body =
+    Builder.letcont sp closure_tag_k [ closure_tag ]
+      (Builder.letcont sp is_closed_k [ is_closed ]
+         (Builder.letcont sp eff_k [ eff ] compare_body
+            (Builder.if_ sp (v sp is_closed)
+               (Builder.cont_app sp eff_k [ v sp t ])
+               (Builder.letcont sp is_open_k [ is_open ]
+                  (Builder.if_ sp (v sp is_open)
+                     (Builder.letcont sp open_sub_k [ open_eff ]
+                        (Builder.cont_app sp eff_k [ v sp open_eff ])
+                        (Builder.prim sp C.PSub [ v sp t; i sp 1 ] open_sub_k))
+                     (Builder.error sp reject))
+                  (Builder.prim sp C.PEq [ v sp closure_tag; i sp 0 ]
+                     is_open_k))))
+         (Builder.prim sp C.PEq [ v sp closure_tag; i sp 1 ] is_closed_k))
+      (Builder.prim sp C.PFstPair [ v sp closure_pair ] closure_tag_k)
+  in
+  let closure_decode =
     Builder.letcont sp closure_pair_k [ closure_pair ]
-      (Builder.letcont sp closure_tag_k [ closure_tag ]
-         (Builder.letcont sp is_closed_k [ is_closed ]
-            (Builder.letcont sp eff_k [ eff ] compare_body
-               (Builder.if_ sp (v sp is_closed)
-                  (Builder.cont_app sp eff_k [ v sp t ])
-                  (Builder.letcont sp is_open_k [ is_open ]
-                     (Builder.if_ sp (v sp is_open)
-                        (Builder.letcont sp open_sub_k [ open_eff ]
-                           (Builder.cont_app sp eff_k [ v sp open_eff ])
-                           (Builder.prim sp C.PSub [ v sp t; i sp 1 ]
-                              open_sub_k))
-                        (Builder.error sp reject))
-                     (Builder.prim sp C.PEq
-                        [ v sp closure_tag; i sp 0 ] is_open_k))))
-            (Builder.prim sp C.PEq [ v sp closure_tag; i sp 1 ] is_closed_k))
-         (Builder.prim sp C.PFstPair [ v sp closure_pair ] closure_tag_k))
+      (Builder.letcont sp closure_fields_k [ closure_fields ]
+         (Builder.letcont sp closure_empty_k [ closure_empty ]
+            (Builder.if_ sp (v sp closure_empty) closure_tag_body
+               (Builder.error sp reject))
+            (Builder.prim sp C.PNullList [ v sp closure_fields ]
+               closure_empty_k))
+         (Builder.prim sp C.PSndPair [ v sp closure_pair ] closure_fields_k))
       (Builder.prim sp C.PUnConstrData [ v sp closure_data ] closure_pair_k)
+  in
+  let closure_body =
+    Builder.letcont sp closure_kind_k [ closure_kind ]
+      (Builder.letcont sp closure_kind_eq_k [ closure_kind_eq ]
+         (Builder.if_ sp (v sp closure_kind_eq) closure_decode
+            (Builder.error sp reject))
+         (Builder.prim sp C.PEq [ v sp closure_kind; i sp 0 ]
+            closure_kind_eq_k))
+      (Builder.prim sp C.PChooseData
+         [ v sp closure_data;
+           i sp 0; i sp 1; i sp 2; i sp 3; i sp 4; i sp 5 ]
+         closure_kind_k)
   in
   (* Only a Finite upper bound is decidable: infinite (either direction) or
      malformed makes the fence FALSE — error [reject], fail closed. *)
