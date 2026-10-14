@@ -73,6 +73,7 @@ SUPPORTED_RUNTIME = {
 SUPPORTED_ZKIR_VERSION = "2.1.0"
 SUPPORTED_SERIALIZER = {"kind": "cabol-ocaml", "format": "ir-source-v2",
                         "major": 2, "minor": 0}
+SERIALIZER_REVISION = "b3551952593f44e82308ca4802bfb849453ea199"
 
 MAX_BODY_BYTES = 4096
 MAX_VERSION_CHARS = 128
@@ -153,28 +154,63 @@ def check_profile(profile):
                          "observed": observed, "ok": observed == expected})
 
     if not isinstance(profile, dict):
+        record("profile.object", "object", type(profile).__name__)
         return findings, {}
     # Accept both the bare profile object and the protocol wrapper that nests
     # it under "profile" (e.g. protocol-v1.json).
     container = profile
     if "runtime" not in container and isinstance(container.get("profile"), dict):
         container = container["profile"]
-    runtime = container.get("runtime", {})
-    if not isinstance(runtime, dict):
-        return findings, {}
-    for key, expected in SUPPORTED_RUNTIME.items():
-        record(f"profile.runtime.{key}", expected, runtime.get(key))
-    zkir = container.get("zkir", {})
-    if isinstance(zkir, dict):
-        record("profile.zkir.version", SUPPORTED_ZKIR_VERSION, zkir.get("version"))
-    serializer = container.get("serializer", {})
-    if isinstance(serializer, dict):
+    runtime = container.get("runtime")
+    runtime_is_object = isinstance(runtime, dict)
+    record("profile.runtime.object", "object",
+           "object" if runtime_is_object else type(runtime).__name__
+           if "runtime" in container else "missing")
+    if runtime_is_object:
+        for key, expected in SUPPORTED_RUNTIME.items():
+            observed = runtime.get(key)
+            if not isinstance(observed, (str, int)) or isinstance(observed, bool):
+                observed = type(observed).__name__ if key in runtime else "missing"
+            record(f"profile.runtime.{key}", expected, observed)
+
+    zkir = container.get("zkir")
+    zkir_is_object = isinstance(zkir, dict)
+    record("profile.zkir.object", "object",
+           "object" if zkir_is_object else type(zkir).__name__
+           if "zkir" in container else "missing")
+    if zkir_is_object:
+        zkir_version = zkir.get("version")
+        observed = (zkir_version if isinstance(zkir_version, str)
+                    else type(zkir_version).__name__ if "version" in zkir
+                    else "missing")
+        record("profile.zkir.version", SUPPORTED_ZKIR_VERSION, observed)
+
+    serializer = container.get("serializer")
+    serializer_is_object = isinstance(serializer, dict)
+    record("profile.serializer.object", "object",
+           "object" if serializer_is_object else type(serializer).__name__
+           if "serializer" in container else "missing")
+    serializer_pins = {}
+    if serializer_is_object:
         for key, expected in SUPPORTED_SERIALIZER.items():
-            record(f"profile.serializer.{key}", expected, serializer.get(key))
-    pins = {"proofServer": runtime.get("proofServer"),
-            "zkir": zkir.get("version") if isinstance(zkir, dict) else None,
-            "serializer": {k: serializer.get(k) for k in SUPPORTED_SERIALIZER}
-            if isinstance(serializer, dict) else {}}
+            observed = serializer.get(key)
+            if not isinstance(observed, (str, int)) or isinstance(observed, bool):
+                observed = type(observed).__name__ if key in serializer else "missing"
+            record(f"profile.serializer.{key}", expected, observed)
+            serializer_pins[key] = serializer.get(key)
+        # Older profile templates omit revision and rely on the released
+        # serializer default. When supplied, it must match that actual pin.
+        if "revision" in serializer:
+            revision = serializer["revision"]
+            safe_revision = (revision if isinstance(revision, str)
+                             else type(revision).__name__)
+            record("profile.serializer.revision", SERIALIZER_REVISION,
+                   safe_revision)
+            serializer_pins["revision"] = revision
+    pins = {"proofServer": runtime.get("proofServer")
+            if runtime_is_object else None,
+            "zkir": zkir.get("version") if zkir_is_object else None,
+            "serializer": serializer_pins}
     return findings, pins
 
 
@@ -471,6 +507,34 @@ def run_self_test():
     cases.append(("malformed-profile-part-refused",
                   malformed["status"] == "profile-incompatible"
                   and not malformed["serviceIdentityMatched"]))
+
+    for section in ("runtime", "zkir", "serializer"):
+        for label, malformed_value in (("array", []), ("null", None),
+                                       ("string", "bad"),
+                                       ("missing", "__MISSING__")):
+            malformed_profile = json.loads(json.dumps(base))
+            if malformed_value == "__MISSING__":
+                malformed_profile.pop(section)
+            else:
+                malformed_profile[section] = malformed_value
+            report = qualify("8.0.3", malformed_profile,
+                             observed_provenance="endpoint-probe")
+            cases.append((f"profile-{section}-{label}-refused",
+                          report["status"] == "profile-incompatible"
+                          and not report["serviceIdentityMatched"]))
+
+    revision_profile = json.loads(json.dumps(base))
+    revision_profile["serializer"]["revision"] = SERIALIZER_REVISION
+    report = qualify("8.0.3", revision_profile,
+                     observed_provenance="endpoint-probe")
+    cases.append(("explicit-canonical-serializer-revision-accepted",
+                  report["status"] == "identity-matched"))
+    revision_profile["serializer"]["revision"] = None
+    report = qualify("8.0.3", revision_profile,
+                     observed_provenance="endpoint-probe")
+    cases.append(("explicit-null-serializer-revision-refused",
+                  report["status"] == "profile-incompatible"))
+
     non_dict = qualify("8.0.3", ["not", "a", "dict"],
                        observed_provenance="endpoint-probe")
     cases.append(("non-dict-profile-refused",
