@@ -31,6 +31,10 @@ let lower source filename =
 let reference_path = "examples/midnight/privacy_bulletin_board.cabol"
 let reference = read reference_path
 
+let pure_unit_path = "pure-unit.cabol"
+let pure_unit_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. UNIT-CHECK.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n    COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\nPROCEDURE DIVISION.\nENTRY-POINT DONE.\n    EXIT-CIRCUIT.\nEND CONTRACT UNIT-CHECK.\n"
+
 let adapter source =
   Cabol_midnight.Cabol_privacy_adapter.of_ir (lower source reference_path)
 
@@ -206,6 +210,40 @@ let test_ir_errors_are_invalid () =
       | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
           fail "IR carrying errors fell back as an unsupported feature")
 
+let test_pure_unit_source_stays_outside () =
+  match Cabol_midnight.Cabol_privacy_adapter.of_ir (lower pure_unit_source pure_unit_path) with
+  | Cabol_midnight.Cabol_privacy_adapter.Outside_subset -> ()
+  | Cabol_midnight.Cabol_privacy_adapter.Invalid diagnostics ->
+      fail
+        ("pure unit source was claimed by privacy lowering: "
+        ^ String.concat "; " (List.map (fun d -> d.Cabol_midnight.Privacy_input.code) diagnostics))
+  | Cabol_midnight.Cabol_privacy_adapter.Checked _ ->
+      fail "pure unit source reached the privacy contract boundary"
+
+let test_pure_unit_ir_errors_remain_invalid () =
+  let ir = lower pure_unit_source pure_unit_path in
+  match ir.circuits with
+  | [] -> fail "pure unit source lowered to no circuits"
+  | circuit :: _ ->
+      let error : Cabol_midnight.Midnight_ir.diagnostic =
+        { severity = Cabol_midnight.Midnight_ir.Error;
+          code = "MIDNIGHT-UNIT-TEST-ERROR";
+          message = "injected lowering error";
+          loc = circuit.loc }
+      in
+      (match Cabol_midnight.Cabol_privacy_adapter.of_ir { ir with diagnostics = [ error ] } with
+      | Cabol_midnight.Cabol_privacy_adapter.Invalid diagnostics ->
+          check
+            (List.exists
+               (fun (d : Cabol_midnight.Privacy_input.diagnostic) ->
+                 d.code = "MIDNIGHT-UNIT-TEST-ERROR")
+               diagnostics)
+            "pure unit lowering error was not preserved"
+      | Cabol_midnight.Cabol_privacy_adapter.Checked _ ->
+          fail "pure unit IR carrying errors was admitted"
+      | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
+          fail "pure unit IR carrying errors fell back as unsupported")
+
 let test_exact_bytes_end_to_end () =
   (* Exact init and clear bytes survive the bridge: SPACES arrives as the
      empty message (native zero fill) and LOW-VALUES as 32 zero bytes. *)
@@ -288,6 +326,8 @@ let () =
   test_enrolled_callback_args_are_invalid ();
   test_enrolled_callback_missing_return_is_invalid ();
   test_ir_errors_are_invalid ();
+  test_pure_unit_source_stays_outside ();
+  test_pure_unit_ir_errors_remain_invalid ();
   test_exact_bytes_end_to_end ();
   test_uint_linkage_is_outside ();
   print_endline "CABOL privacy adapter: checked reference, renamed reference, invalid writes/references/callbacks, preserved IR errors and exact bytes passed"

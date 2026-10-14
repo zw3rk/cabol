@@ -477,6 +477,13 @@ let ir_errors (ir : Midnight_ir.t) : Privacy_input.diagnostic list =
 let of_ir (ir : Midnight_ir.t) =
   match ir_errors ir with
   | errors when errors <> [] -> Invalid errors
+  | _
+    when not
+           (List.exists
+              (fun (decl : Midnight_ir.declaration) ->
+                decl.storage = Midnight_ir.Ledger)
+              ir.declarations) ->
+      Outside_subset
   | _ -> (match ir.circuits with
   | [] -> Outside_subset
   | circuits
