@@ -48,6 +48,41 @@ val map_lookup_transcript_replay_input_for :
   contract_name:string -> circuit_name:string -> map_name:string ->
   Yojson.Safe.t -> (string, string list) Stdlib.result
 
+(** Strict map replay public metadata: the code-owned public side of the
+    prove-map-and-verify enrollment. [cell] is resolved from the live
+    ABI full ledger order; an explicit cell must equal that layout cell
+    (requests cannot self-enroll arbitrary cells). Only the exact C1
+    shape is enrolled: a [bytes]/32 key boundary (Bytes32) and a
+    [uint]/8 value boundary (Uint64); anything else is [Error].
+    [transcript_fields] carries the decimal [field_repr] encoding of the
+    actual op program built over the same wire data the positive replay
+    builder binds. Public-only: no witness, preimage or secret material
+    appears in the record or its JSON. *)
+type map_read_public_metadata = {
+  contract_name : string;
+  circuit_name : string;
+  map_name : string;
+  enrollment_key : string;
+  cell : int;
+  ledger_layout : (string * string * string * string) list;
+  key_compact_type : string;
+  key_width : int;
+  value_compact_type : string;
+  value_width : int;
+  selected_key_hex : string;
+  claim_integer : string;
+  op_vocabulary : string list;
+  transcript_fields : string list;
+}
+val map_read_public_metadata_enrollment_key :
+  contract_name:string -> circuit_name:string -> map_name:string -> string
+val map_read_public_metadata_for :
+  ?selected_key_hex:string -> ?claimed_integer:string -> ?cell:int ->
+  contract_name:string -> circuit_name:string -> map_name:string ->
+  Yojson.Safe.t -> (map_read_public_metadata, string list) Stdlib.result
+val map_read_public_metadata_json :
+  map_read_public_metadata -> Yojson.Safe.t
+
 (** Build map-read transcript replay input from live ABI-shaped wire values.
     The default cell is resolved from the full ledger layout. An explicit cell
     supports existing replay controls; replay validation still checks it
