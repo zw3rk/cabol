@@ -5,23 +5,17 @@
      name:{[tx;proposal] ...};
      c:PlutusV3.proposingValidator[Module.Type; policy];
 
-   The declared record Module.Type is the DATUM-DECLARED PROPOSAL
-   PROCEDURE: the proposing ScriptInfo is Constr 5 [Integer;
-   ProposalProcedure] (src/common/plutus_v3.ml ScriptInfo.proposing_tag),
-   the combinator fixes the ScriptInfo shape (tag 5, exact arity 2) and
-   the declared record's Constr tag + exact arity against the
-   ProposalProcedure (field 1) — the V3 ProposalProcedure is itself
-   Constr 0 [deposit; returnAddr; governanceAction]
-   (src/cps/transform.ml:5548), so a tag-0 three-field record declares
-   exactly the procedure shape, and the policy's second parameter reads
-   the procedure's declared fields.  The lane declares TimeLockDatumV1.
-   TimeLockDatum = Constr 0 [lockUntil; owner; beneficiary] — field ORDER
-   maps the procedure: lockUntil (a PosixTime/Integer width) reads the
-   deposit, owner (PubKeyHash) reads the return-address key hash — the
-   context-only signatory membership leg — and beneficiary carries the
-   governance action, an opaque nested Constr: no shape views exist on
-   this surface, and a concrete use of that declared field fails the
-   CEK, fail-closed.
+   The declared record is synthetic. TimeLockDatumV1.TimeLockDatum is
+   Constr 0 with lockUntil (POSIXTime), owner (PubKeyHash), and
+   beneficiary (PubKeyHash). It is not the ledger ProposalProcedure,
+   whose fields are a deposit, a return address, and a governance
+   action. The proposing ScriptInfo is Constr 5 [Integer; procedure]
+   (src/common/plutus_v3.ml ScriptInfo.proposing_tag). The combinator
+   fixes that ScriptInfo shape (tag 5, exact arity 2) and checks the
+   declared record's tag and exact field count against field 1. The
+   deposit test compares the integer in lockUntil. The signer test
+   looks up owner in the signatories. A constructor in beneficiary is
+   a malformed PubKeyHash and the cast rejects with the error term.
 
    Per test kind (the MK minting exemplar test_karda_minting_route.ml):
 
@@ -34,17 +28,16 @@
        message names the proposing spelling), missing export, double
        purpose combinator, cross-unit ordering;
    (c) value semantics — compiled residuals evaluated (BE-009 CEK) on
-       concrete teaching V3 ScriptContexts carrying a REAL proposing
-       ScriptInfo: the deposit matrix (>= fence accept/reject on
-       concrete lovelace deposits), the return-address signatory leg
-       (accept/reject on concrete keys), the governance-action boundary
-       (a concrete int use of the opaque slot fails the CEK), the 0b
-       boundary, the WRONG-PURPOSE cases in BOTH directions (the
-       proposing residual rejects spending/rewarding/minting/
-       certifying/voting ScriptInfos; the spending residual rejects a
-       proposing ScriptInfo), a declared arity the proposing shape
-       cannot have (a one-field record under the three-field
-       ProposalProcedure) rejecting on every context, and a malformed
+       concrete teaching V3 ScriptContexts carrying a proposing
+       ScriptInfo: the deposit comparison (accept and reject on the
+       integer in lockUntil), the owner signatory leg (accept and
+       reject on concrete keys), a constructor in the declared
+       beneficiary PubKeyHash (the error term), the 0b boundary, the
+       WRONG-PURPOSE cases in BOTH directions (the proposing residual
+       rejects spending/rewarding/minting/certifying/voting
+       ScriptInfos; the spending residual rejects a proposing
+       ScriptInfo), a one-field declared record against the three-field
+       TimeLock record rejecting on every context, and a malformed
        (non-Constr) ScriptInfo failing the decode. *)
 
 open OUnit2
@@ -116,13 +109,9 @@ let txinfo ~(signatories : U.data list) () =
       nothing; (* 14 treasury *)
       nothing (* 15 donation *) ]
 
-(** V3 ProposalProcedure teaching shape (PlutusLedgerApi.V3 field order,
-    transform.ml:5548): ProposalProcedure = Constr 0 [deposit;
-    returnAddr; governanceAction].  The governance action is an opaque
-    nested Constr (teaching shape: an empty-tag Constr). *)
-let proposal_procedure ~(deposit : int) ~(return_addr : string) : U.data =
-  (* owner and beneficiary are declared PubKeyHashes: 28 bytes each.
-     The governance-action constructor is not that declaration. *)
+(** A synthetic TimeLock record: Constr 0 [integer; 28-byte owner;
+    28-byte beneficiary]. It is not a ledger ProposalProcedure. *)
+let synthetic_record ~(deposit : int) ~(return_addr : string) : U.data =
   constr 0 [ i deposit; b return_addr; b (String.make 28 'b') ]
 
 let prop_key = String.make 28 'p'
@@ -194,6 +183,13 @@ let assert_reject ~label arts ctx =
        (Eval.string_of_outcome outcome))
     (Eval.is_failure outcome)
 
+let assert_error_term ~label arts ctx =
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected Failure(\"error term\"), got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.string_of_outcome outcome = "Failure(\"error term\")")
+
 let contains_sub ~sub text =
   let rec find idx =
     idx + String.length sub <= String.length text
@@ -234,12 +230,9 @@ let assert_refusal_at ~label ~code ~line ~contains src =
 (* ------------------------------------------------------------------ *)
 
 (** The proposing four-part module form, parameterized per test.  The
-    declared record TimeLockDatumV1.TimeLockDatum = Constr 0, three
-    fields (lockUntil:PosixTime; owner:PubKeyHash; beneficiary:PubKeyHash)
-    — exactly the ProposalProcedure's own Constr shape (Constr 0
-    [deposit; returnAddr; governanceAction]): lockUntil reads the
-    deposit, owner reads the return-address key, beneficiary carries the
-    opaque governance action (a concrete use fails the CEK). *)
+    declared record TimeLockDatumV1.TimeLockDatum is a synthetic Constr 0
+    of lockUntil (POSIXTime), owner (PubKeyHash), and beneficiary
+    (PubKeyHash). It is not the ledger ProposalProcedure. *)
 let proposing_source ?(comment = "/ proposing policy: the proposal is of this declared shape.")
     ?(imports = "imports:`PlutusV3`TimeLockDatumV1;")
     ?(body = "  1b\n")
@@ -262,35 +255,31 @@ let proposing_source ?(comment = "/ proposing policy: the proposal is of this de
 let atoms_source = proposing_source ()
 
 let deposit_source =
-  (* the deposit leg: the declared lockUntil field IS the procedure's
-     lovelace deposit — a bare Integer, comparable (PosixTime is an
-     integer width, KRD-09) *)
+  (* lockUntil is the integer in the synthetic record. POSIXTime is an
+     integer, so the comparison is the deposit assertion. *)
   proposing_source ~policy_name:"depositFence"
     ~body:"  require[\"deposit too small\";proposal`lockUntil>=500];\n  1b\n"
     ()
 
 let proposer_source =
-  (* the context-only identity leg: the return-address key must be among
-     the transaction's signatories *)
+  (* owner is the 28-byte key in the synthetic record. Membership tests
+     that key against the signatories. *)
   proposing_source ~policy_name:"proposerSigns"
     ~body:"  require[\"the proposer did not sign\";proposal`owner in tx`signatories];\n  1b\n"
     ()
 
-let gov_action_source =
-  (* the governance-action boundary: the declared beneficiary field
-     carries the opaque governance-action Constr — the check passes (a
-     bytes-typed declared field; an integer ordering would refuse the
-     like-units law, KARD-E2823), and the concrete byte-equality use
-     runs on the raw Data cell: a Constr is never byte-equal, so the
-     policy rejects fail-closed on every context *)
-  proposing_source ~policy_name:"govAction"
+let malformed_field_source =
+  (* beneficiary is a declared PubKeyHash. The source comparison
+     typechecks. A constructor in that field is malformed and the cast
+     rejects with the error term, before the comparison. *)
+  proposing_source ~policy_name:"fieldCheck"
     ~body:(Printf.sprintf
              "  require[\"unreachable\";proposal`beneficiary=\"%s\"];\n  1b\n"
              pkh_a)
     ()
 
 let arity1_source =
-  (* a ONE-field declared record under the three-field ProposalProcedure:
+  (* a one-field declared record against the three-field TimeLock record:
      the declared shape can never match — fail-closed on every context *)
   proposing_source
     ~imports:"imports:`PlutusV3`BeneficiaryDatumV1;"
@@ -317,10 +306,9 @@ let test_form_proposing_atoms _ =
 let test_form_proposing_legs _ =
   assert_check_positive "form-prop-deposit" deposit_source;
   assert_check_positive "form-prop-signer" proposer_source;
-  (* the governance action is an opaque declared field: the equality
-     CHECK passes (bytes), the boundary is runtime (pinned in the value
-     section) *)
-  assert_check_positive "form-prop-gov-action" gov_action_source
+  (* the beneficiary comparison typechecks. The malformed constructor
+     is a runtime field, asserted in the value section. *)
+  assert_check_positive "form-prop-malformed-field" malformed_field_source
 
 (* ------------------------------------------------------------------ *)
 (* (b) Located diagnostics                                             *)
@@ -429,42 +417,41 @@ let test_diag_cross_unit_ordering _ =
 (* ------------------------------------------------------------------ *)
 
 let test_eval_deposit_matrix _ =
-  (* the deposit leg: the declared lockUntil field reads the
-     procedure's lovelace deposit (a bare Integer) — the fence compares
-     the REAL deposit *)
+  (* lockUntil is the integer of the synthetic record. 1000 accepts the
+     fence and 100 rejects it. *)
   let label = "eval-prop-deposit" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") deposit_source) in
   assert_accept ~label:(label ^ "-at-1000") arts
-    (proposing_ctx ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
+    (proposing_ctx ~procedure:(synthetic_record ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[] ());
   assert_reject ~label:(label ^ "-at-100") arts
-    (proposing_ctx ~procedure:(proposal_procedure ~deposit:100 ~return_addr:prop_key)
+    (proposing_ctx ~procedure:(synthetic_record ~deposit:100 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[] ())
 
 let test_eval_proposer_leg _ =
-  (* the context-only identity leg: the return-address key read (the
-     declared TimeLockDatum.owner field) is a B cell — membership against the
-     tx signatories runs on the REAL bytes *)
+  (* owner is the 28-byte key of the synthetic record. Membership
+     accepts when that key signs and rejects when it does not. *)
   let label = "eval-prop-signer" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") proposer_source) in
   assert_accept ~label:(label ^ "-signs") arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
+       ~procedure:(synthetic_record ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[ b other_key; b prop_key ] ());
   assert_reject ~label:(label ^ "-did-not-sign") arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
+       ~procedure:(synthetic_record ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[ b other_key ] ())
 
-let test_eval_gov_action_boundary _ =
-  (* The declared beneficiary is a PubKeyHash. A constructor in that
-     field is rejected by the cast, before the byte comparison. *)
-  let label = "eval-prop-gov-action" in
-  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") gov_action_source) in
-  let procedure =
-    constr 0 [ i 1_000; b prop_key; constr 0 [] ]
+let test_eval_malformed_beneficiary _ =
+  (* beneficiary is a declared PubKeyHash. A constructor in that field
+     is malformed. The cast rejects with the error term. *)
+  let label = "eval-prop-malformed-field" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") malformed_field_source)
   in
-  assert_reject ~label:(label ^ "-constr-never-byte-equal") arts
+  let procedure = constr 0 [ i 1_000; b prop_key; constr 0 [] ] in
+  assert_error_term ~label:(label ^ "-constructor-in-pubkeyhash") arts
     (proposing_ctx ~procedure ~script_info_tag:None ~signatories:[] ())
 
 let test_eval_boolean_boundary _ =
@@ -475,7 +462,7 @@ let test_eval_boolean_boundary _ =
   in
   assert_reject ~label:(label ^ "-rejects") arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
+       ~procedure:(synthetic_record ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[] ())
 
 let test_eval_wrong_purpose _ =
@@ -518,18 +505,18 @@ let test_eval_wrong_purpose _ =
   in
   assert_reject ~label:(label ^ "-spend-on-proposing") spend_arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
+       ~procedure:(synthetic_record ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[ fb pkh_a ] ())
 
 let test_eval_declared_shape_failclosed _ =
-  (* a one-field declared record under the three-field ProposalProcedure
+  (* a one-field declared record against the three-field TimeLock record
      rejects on every context (arity 1 ≠ 3), and a non-Constr procedure
      fails the decode *)
   let label = "eval-prop-shape" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") arity1_source) in
   assert_reject ~label:(label ^ "-arity-1") arts
     (proposing_ctx
-       ~procedure:(proposal_procedure ~deposit:1_000 ~return_addr:prop_key)
+       ~procedure:(synthetic_record ~deposit:1_000 ~return_addr:prop_key)
        ~script_info_tag:None ~signatories:[] ());
   (* a malformed procedure: raw bytes, not a Constr *)
   assert_reject ~label:(label ^ "-proc-not-constr") arts
@@ -564,7 +551,7 @@ let () =
          TestList
            [ "deposit-matrix" >:: test_eval_deposit_matrix;
              "proposer-leg" >:: test_eval_proposer_leg;
-             "governance-action-boundary" >:: test_eval_gov_action_boundary;
+             "malformed-beneficiary-field" >:: test_eval_malformed_beneficiary;
              "boolean-boundary" >:: test_eval_boolean_boundary;
              "wrong-purpose-both-directions" >:: test_eval_wrong_purpose;
              "declared-shape-fail-closed" >::

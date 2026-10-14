@@ -5,17 +5,15 @@
      name:{[tx;cert] ...};
      c:PlutusV3.certifyingValidator[Module.Type; policy];
 
-   The declared record Module.Type is the DATUM-DECLARED CERTIFICATE: the
-   certifying ScriptInfo is Constr 3 [Integer; TxCert]
-   (src/common/plutus_v3.ml ScriptInfo.certifying_tag), the combinator
-   fixes the ScriptInfo shape (tag 3, exact arity 2) and the declared
-   record's Constr tag + exact arity against the TxCert (field 1) — the
-   declared shape IS the runtime predicate ("which cert kind": RegStaking
-   Constr 0 [Credential; Maybe Lovelace] vs UnRegStaking Constr 1 /
-   DelegStaking Constr 2), and the policy's second parameter reads the
-   TxCert's declared fields (a Credential payload is itself a nested
-   Constr: bytewise uses run on the raw Data cell and fail closed on a
-   non-conforming shape).
+   The declared record is synthetic. PartiesDatumV1.Parties is Constr 0
+   with two PubKeyHash fields (owner, recipient). It is not the ledger
+   RegStaking certificate, whose fields are a Credential and a Maybe
+   Lovelace. The certifying ScriptInfo is Constr 3 [Integer; certificate]
+   (src/common/plutus_v3.ml ScriptInfo.certifying_tag). The combinator
+   fixes that ScriptInfo shape (tag 3, exact arity 2) and checks the
+   declared record's tag and exact field count against field 1. The
+   policy reads the two declared hashes. Equality and inequality compare
+   owner bytes with a different 28-byte literal.
 
    The lane's definition of done, per test kind (the MK minting exemplar
    test_karda_minting_route.ml):
@@ -32,18 +30,17 @@
        export, double purpose combinator, the parser's combinator-name
        refusal (the full spelling list), and cross-unit ordering;
    (c) value semantics — compiled residuals evaluated (BE-009 CEK) on
-       concrete teaching V3 ScriptContexts carrying a REAL certifying
-       ScriptInfo: the cert-kind accept/reject matrix (declared RegStaking
-       shape under RegStaking/UnRegStaking/DelegStaking certificates), the
-       raw-credential read law (bytewise equality against a nested Constr
-       runs and is false — <> accepts, = rejects), the validity fence
+       concrete teaching V3 ScriptContexts carrying a certifying
+       ScriptInfo: the declared two-hash record accepts, and constructor
+       tags 1 and 2 reject; owner equality against a different 28-byte
+       literal rejects and inequality accepts; the validity fence
        under the certifying purpose, the 0b boundary, the WRONG-PURPOSE
        cases in BOTH directions (the certifying residual rejects
        spending/rewarding/minting/voting/proposing ScriptInfos; the
        spending residual rejects a certifying ScriptInfo), the
        ScriptInfo-arity law (a one-field Constr 3 fails the exact-arity
        check), a declared arity the certifying shape cannot have (a
-       three-field record under the two-field TxCert) rejecting on every
+       three-field record under the two-field declared record) rejecting on every
        context, a malformed (non-Constr) ScriptInfo failing the decode,
        and the mint view under the certifying purpose failing closed
        (no derivable own policy id — FAM-2). *)
@@ -123,18 +120,15 @@ let txinfo ~(signatories : U.data list) () =
       nothing; (* 14 treasury *)
       nothing (* 15 donation *) ]
 
-(** V3 TxCert teaching shapes (PlutusLedgerApi.V3 order):
-    RegStaking = Constr 0 [Credential; Maybe Lovelace], UnRegStaking =
-    Constr 1, DelegStaking = Constr 2 [Credential; Delegatee].  A
-    Credential is itself a Constr (PubKey = Constr 0 [B]). *)
+(** The positive payload is a synthetic Parties record: Constr 0 with
+    two 28-byte hashes. It is not ledger RegStaking. Tag 1 and tag 2
+    are other constructors, used only to reject the declared tag. *)
 let pubkey_credential = constr 0 [ fb pkh_a ]
-(* Parties declares two PubKeyHash fields. The teaching registration
-   carries those hashes; a credential constructor is not that declaration. *)
-let reg_staking_cert = constr 0 [ fb pkh_b; fb pkh_a ]
-let unreg_staking_cert = constr 1 [ pubkey_credential; just (i 2_000_000) ]
-let deleg_staking_cert = constr 2 [ pubkey_credential; constr 0 [ fb pkh_b ] ]
+let declared_two_hashes = constr 0 [ fb pkh_b; fb pkh_a ]
+let other_tag_one = constr 1 [ pubkey_credential; just (i 2_000_000) ]
+let other_tag_two = constr 2 [ pubkey_credential; constr 0 [ fb pkh_b ] ]
 
-(** A certifying ScriptContext: ScriptInfo = Constr 3 [index; TxCert].
+(** A certifying ScriptContext: ScriptInfo = Constr 3 [index; certificate].
     [script_info_tag] swaps the whole purpose tag for the wrong-purpose
     fail-closed cases; [si_arity_one] builds the malformed one-field
     certifying shape for the exact-arity law. *)
@@ -242,10 +236,10 @@ let assert_refusal_at ~label ~code ~line ~contains src =
 (* ------------------------------------------------------------------ *)
 
 (** The certifying four-part module form, parameterized per test.  The
-    declared record PartiesDatumV1.Parties = Constr 0, two key-hash
-    fields (owner; recipient): exactly the RegStaking TxCert's own Constr
-    shape (Constr 0, arity 2). *)
-let certifying_source ?(comment = "/ certifying policy: the cert is a registration of this shape.")
+    declared record PartiesDatumV1.Parties is a synthetic Constr 0 of
+    two PubKeyHash fields (owner, recipient). It is not ledger
+    RegStaking. *)
+let certifying_source ?(comment = "/ certifying policy: the certificate is this declared two-hash record.")
     ?(imports = "imports:`PlutusV3`PartiesDatumV1;")
     ?(body = "  1b\n")
     ?(combinator = "")
@@ -285,7 +279,7 @@ let fence_source =
     ~body:"  require[\"too early\";tx[`validity;`from]>=1000];\n  1b\n" ()
 
 let arity3_source =
-  (* a THREE-field declared record under the two-field RegStaking TxCert:
+  (* a three-field declared record against the two-field Parties record:
      the declared shape can never match — fail-closed on every context *)
   certifying_source
     ~imports:"imports:`PlutusV3`ListingDatumV1;"
@@ -460,39 +454,39 @@ let test_diag_cross_unit_ordering _ =
 (* ------------------------------------------------------------------ *)
 
 let test_eval_cert_kind_matrix _ =
-  (* the declared record (Constr 0, arity 2) IS the cert-kind predicate:
-     a RegStaking certificate accepts; UnRegStaking (Constr 1) and
-     DelegStaking (Constr 2) fail the declared shape *)
+  (* The declared record is Constr 0 with two hashes. That payload
+     accepts. Constructor tag 1 and tag 2 reject the declared tag.
+     These payloads are not ledger RegStaking, UnRegStaking, or
+     DelegStaking. *)
   let label = "eval-cert-kind" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") atoms_source) in
-  assert_accept ~label:(label ^ "-reg-staking") arts
-    (certifying_ctx ~cert:reg_staking_cert ~script_info_tag:None
+  assert_accept ~label:(label ^ "-declared-two-hash") arts
+    (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~signatories:[] ());
-  assert_reject ~label:(label ^ "-unreg-staking") arts
-    (certifying_ctx ~cert:unreg_staking_cert ~script_info_tag:None
+  assert_reject ~label:(label ^ "-tag-1") arts
+    (certifying_ctx ~cert:other_tag_one ~script_info_tag:None
        ~signatories:[] ());
-  assert_reject ~label:(label ^ "-deleg-staking") arts
-    (certifying_ctx ~cert:deleg_staking_cert ~script_info_tag:None
+  assert_reject ~label:(label ^ "-tag-2") arts
+    (certifying_ctx ~cert:other_tag_two ~script_info_tag:None
        ~signatories:[] ())
 
 let test_eval_field_read_law _ =
-  (* the declared field read yields the RAW Data cell: the RegStaking
-     credential is a nested Constr, so bytewise equality against a
-     key-hash literal is FALSE (reject) and its negation accepts *)
+  (* owner is 28 bytes of 0xbb. Equality with 28 ASCII 'a's rejects.
+     Inequality with the same literal accepts. *)
   let label = "eval-cert-field" in
   let eq_arts =
     artifacts_of ~label:(label ^ "-eq")
       (compile_auto ~path:(label ^ "-eq.karda") field_read_source)
   in
-  assert_reject ~label:(label ^ "-eq-constr-vs-bytes") eq_arts
-    (certifying_ctx ~cert:reg_staking_cert ~script_info_tag:None
+  assert_reject ~label:(label ^ "-eq-distinct-bytes") eq_arts
+    (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~signatories:[] ());
   let ne_arts =
     artifacts_of ~label:(label ^ "-ne")
       (compile_auto ~path:(label ^ "-ne.karda") field_ne_source)
   in
   assert_accept ~label:(label ^ "-ne") ne_arts
-    (certifying_ctx ~cert:reg_staking_cert ~script_info_tag:None
+    (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~signatories:[] ())
 
 let test_eval_fence_matrix _ =
@@ -501,7 +495,7 @@ let test_eval_fence_matrix _ =
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") fence_source) in
   let ctx ?(lower_closed = true) (lower : extended) =
     let script_info =
-      constr P.ScriptInfo.certifying_tag [ i 0; reg_staking_cert ]
+      constr P.ScriptInfo.certifying_tag [ i 0; declared_two_hashes ]
     in
     let txinfo_data =
       match txinfo ~signatories:[] () with
@@ -530,7 +524,7 @@ let test_eval_boolean_boundary _ =
       (compile_auto ~path:(label ^ ".karda") (certifying_source ~body:"  0b\n" ()))
   in
   assert_reject ~label:(label ^ "-rejects") arts
-    (certifying_ctx ~cert:reg_staking_cert ~script_info_tag:None
+    (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~signatories:[] ())
 
 let test_eval_wrong_purpose _ =
@@ -572,7 +566,7 @@ let test_eval_wrong_purpose _ =
       (compile_auto ~path:(label ^ "-spend.karda") spending_source)
   in
   assert_reject ~label:(label ^ "-spend-on-certifying") spend_arts
-    (certifying_ctx ~cert:reg_staking_cert ~script_info_tag:None
+    (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~signatories:[ fb pkh_a ] ())
 
 let test_eval_script_info_arity_law _ =
@@ -582,17 +576,17 @@ let test_eval_script_info_arity_law _ =
   let label = "eval-cert-si-arity" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") atoms_source) in
   assert_reject ~label:(label ^ "-one-field") arts
-    (certifying_ctx ~cert:reg_staking_cert ~script_info_tag:None
+    (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~si_arity_one:true ~signatories:[] ())
 
 let test_eval_declared_shape_failclosed _ =
-  (* a three-field declared record under the two-field RegStaking TxCert
+  (* a three-field declared record against the two-field Parties record
      rejects on every context (arity 3 ≠ 2), and a non-Constr certificate
      fails the decode *)
   let label = "eval-cert-shape" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") arity3_source) in
   assert_reject ~label:(label ^ "-arity-3") arts
-    (certifying_ctx ~cert:reg_staking_cert ~script_info_tag:None
+    (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~signatories:[] ());
   (* a malformed certificate: raw bytes, not a Constr *)
   assert_reject ~label:(label ^ "-not-constr") arts
@@ -619,7 +613,7 @@ let test_eval_mint_view_fails_closed _ =
             ()))
   in
   assert_reject ~label:(label ^ "-no-own-policy") arts
-    (certifying_ctx ~cert:reg_staking_cert ~script_info_tag:None
+    (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~signatories:[] ())
 
 (* ------------------------------------------------------------------ *)
