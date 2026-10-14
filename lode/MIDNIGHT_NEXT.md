@@ -14,12 +14,13 @@ should exercise a Boolean ledger transition; privacy and maps follow as
 separate increments. The existing Cardano CPS-to-UPLC route remains the
 Cardano route.
 
-The checked interface and Boolean adapters for all five languages are complete.
-All five privacy references now pass the public native compile path, SDK state
-cycle and two local proofs each. The exact C1 audit circuits also pass native
-proofs and SDK-bound final-statement verification. Current work is the narrow
-N4 opt-in promotion through ordinary package loading and public map readback.
-Family map syntax and new network outcomes remain separate milestones.
+The checked interface, Boolean adapters and approved privacy references for all
+five languages are complete. Each privacy reference passes public native
+compilation, an SDK state cycle and two local proofs. The exact C1 audit circuits
+also pass native proofs and SDK-bound final-statement verification. The narrow
+ordinary C1 map path now passes its exact-opt-in public package/runtime check,
+including strict local proof verification and readback. Family map syntax and
+new network outcomes remain separate milestones.
 
 ## Established deployments and qualification
 
@@ -46,8 +47,8 @@ and [remaining-gates record](midnight-product-work-orders/H-remaining-gates-curr
 
 | Area | Implemented today | Remaining work |
 | --- | --- | --- |
-| CABOL native product | Direct scalar source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Public product admission still refuses maps; map runtime/proof completion and installed-product preprod readiness remain separate |
-| Map emission and replay | Full layout/encoding checks, independent upstream VM replay and both exact C1 circuits proved natively against captured SDK final statements | Ordinary opt-in C1 package/runtime promotion; wider shapes remain outside the qualified subset |
+| CABOL native product | Direct scalar source compilation, native serialization and keys, execution package, ABI checks, deploy/call/read/status workflow; historical G4/G5 cycles above | Opt-in ordinary C1 map path is locally qualified; broader map shapes and installed-product preprod readiness remain separate |
+| Map emission and replay | Full layout/encoding checks, independent upstream VM replay, both exact C1 circuits proved natively against captured SDK final statements, and ordinary opt-in C1 package/runtime/readback qualification | Wider map shapes remain outside the qualified subset; network deployment requires separate authorization |
 | AdaBasic and PasCard | Public Midnight Boolean and approved privacy source check/compile, SDK state cycles and local ledger-verified proofs through checked interfaces; existing Cardano routes | Broader scalar types and maps; installed/deployed qualification |
 | Karda | Approved q-style Boolean and privacy actions, public native commands, SDK state cycles and local ledger-verified proofs; existing Cardano routes | Arrays and maps on Midnight; installed/deployed qualification |
 | CardaLog | Approved ground Boolean and privacy relations, set deduplication, ordered writes after success, public native commands, SDK state cycles and local ledger-verified proofs | Broader finite rules and maps; existing checked-but-unlowered Cardano forms remain gaps |
@@ -227,12 +228,13 @@ Its exact Rust source, graph, command and hashes are retained. The original
 unexecuted draft/provenance remain verbatim historical evidence. This is field
 encoding evidence, not VM execution, map proof/preimage parity or public admission.
 
-Continue with **N2**: enroll an explicit map request/profile and boundary in the
-Rust adapter while preserving the frozen certified commit boundary. Compare the
-actual C1 transcript/preimage with pinned upstream operations and execute verify-mode
-replay. **N3/N4** still require authentic map runtime/proof/replay checks before
-product map admission. Wider scalar types and privacy follow separate family
-increments; Minocrab/Minokawa ledger-v9 remains a later retarget/comparison lane.
+N2 enrolled an explicit map request/profile and boundary in the Rust adapter
+while preserving the frozen certified commit boundary. The actual C1 transcript
+and preimage were compared with pinned upstream operations and verify-mode replay.
+N3 completed native emission, SDK capture/proof verification and replay checks.
+N4 now admits only the exact opt-in C1 product shape described below. Wider
+scalar types and privacy follow separate family increments; Minocrab/Minokawa
+ledger-v9 remains a later retarget/comparison lane.
 
 Consolidation completed at merge `47f09d35d`. Its tree exactly matches the
 qualified author candidate; the merge introduced no executable changes.
@@ -342,6 +344,8 @@ as they land. The user approved all four complete privacy proposals on
   [Public SDK-bound evidence](critical-review/midnight-native-integration-2026-10-14/map-sdk-bound-evidence.json)
   contains capture hashes and verdicts; raw payloads remain outside Git.
   Neither audit enrollment enables ordinary product map admission by itself.
+  The separate ordinary path is described under N4: it checks an exact opt-in
+  capability derived from the package ABI/exec before contacting SDK providers.
 - Fifteen proof-service harness controls pass offline. An actual endpoint
   probe observes 8.1.0 against profile 8.0.3 and records mismatch-unqualified.
   Matching a caller-supplied version never qualifies the service.
@@ -472,27 +476,42 @@ canonical replay fixtures and preserved scalar compatibility.
 
 ### N4 Complete M5 and qualify the supported map subset
 
-Replace current phantom-field inventory entries with actual completion and
-failure conditions. Apply the approved first-wave `CABOL_MIDNIGHT_MAP_READS=1`
-policy at the shared admission/promotion boundary, before tool or network work.
-Check public CLI, internal IR entry points, package metadata and runtime paths
-for bypasses. Define the gate for newly qualified reads without casually
-removing established insert-only capabilities. Test flag off/on and conflicting
-or stale packages.
+N4 promotes exactly one opt-in C1 subset through the ordinary CABOL product
+route. Both source admission and runtime loading require the exact value
+`CABOL_MIDNIGHT_MAP_READS=1`. The checked capability is derived from the actual
+package ABI and execution IR and validated before SDK providers are contacted.
+The admitted contract has one initially empty `Map<Bytes32, Uint64>` cell and
+either a public one-`Bytes32`-argument read-only entry or a same-key
+`Bytes32`/`Uint64` insert-then-read entry; both return `Uint64`. Additional
+witnesses, branches, queries, raw `Data`, multiple cells, and family map forms
+remain outside this subset. Unsupported inputs refuse before provider work.
 
-Keep source acceptance, native candidate eligibility, artifact readiness, proof
-verification and chain outcomes distinct. `Direct_lifecycle.compile` currently
-reports `proof_verified="not-requested"`; successful compilation retains that
-meaning. Promote only the cases whose N1–N3 conditions hold.
+The public qualification run used the production CLI, package descriptor
+checker, installed runtime and SDK. It completed two accepted native proofs
+with strict local ledger verification, the empty read, exact absent-key
+`REJECT` with unchanged state, and readback of the asymmetric value `171205`.
+Compilation still reports `proofVerified: not-requested`; proof and runtime
+outcomes are recorded separately. The run did not submit a transaction or
+contact a network. See the [public C1 qualification record](critical-review/midnight-native-integration-2026-10-14/c1-public-qualification.json).
 
-Run the full relevant integrated Midnight checks once. When an implementation
-and network scope are authorized, complete one native local-devnet map cycle,
-including rejection and state readback. Public preprod confirmation is a later
-explicit deployment step with wallet/prerequisite checks. It does not depend on
-redoing the historical G5 milestone or enlarging this task into mainnet work.
+Re-run with a profile, installed runtime share directory, generated C1 audit
+bundle and a new private directory outside Git:
 
-**Exit:** truthful map capability and rejection records, opt-in tests, current
-integrated checks, and separately scoped live confirmation where claimed.
+```bash
+MIDNIGHT_C1_PROFILE=/absolute/profile.json \
+MIDNIGHT_RUNTIME_ROOT=/absolute/runtime/share/cabol/midnight \
+MIDNIGHT_C1_AUDIT_ROOT=/absolute/c1-audit-bundle \
+MIDNIGHT_C1_PRIVATE_DIR=/absolute/private/fresh-c1-run \
+MIDNIGHT_C1_REPORT=build/midnight-c1-public/results.json \
+  nix develop -c make test-midnight-c1-public
+```
+
+The Make target bounds the build and qualification runner. Private proof inputs
+and runtime state stay in the supplied private directory; the public report
+contains qualification results, not witness bytes. Exact proof-server 8.0.3
+service qualification remains open: the local server was 8.1.0 against a
+profile pinned to 8.0.3. A network map deployment requires a separate authorized
+step. Wider scalar/map support and family map syntax remain future work.
 
 ## One shared Midnight interface
 
@@ -1084,7 +1103,13 @@ admission is narrower. Preserve signedness, width, overflow/zero-divisor
 behavior and division semantics, or reject unsupported forms precisely.
 Field arithmetic and fixed-width bytes remain separate semantic domains.
 
-## Dependencies and execution
+## Original dependency plan (historical sequence)
+
+This table and the original next-step paragraph preserve the implementation
+order before the current results above; N0–N3, the opt-in C1 portion of N4,
+F1–F3, and the privacy portion of F4 have since completed for their stated
+slices. Remaining scope is listed in the current boundaries and N4 outcome,
+not in these historical sequencing notes.
 
 | Work | Depends on | Can proceed independently |
 | --- | --- | --- |

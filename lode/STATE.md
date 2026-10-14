@@ -85,7 +85,7 @@
   qualification and map-emission continuation are recorded below and in
   `lode/MIDNIGHT_NEXT.md`.
 
-## Midnight product integration and qualification record (2026-10-04)
+## Midnight product integration and qualification record
 
 The core product workflow is implemented and integrated into
 `integration/corpus-idiomatic-translation-20260917`.
@@ -162,15 +162,19 @@ gate remains incomplete. These scopes are distinct. G4/G5 evidence and the
 exact deployed G5 source are preserved in their dossiers.
 
 Map status reflects the October MRE: the claimed upstream named membership
-binding fields were absent; reads use public transcript operations and on-chain
-replay. The October 14 native batch fixes full ledger-cell binding and byte
-encoding, executes the pinned independent VM, and verifies both exact C1 map
-circuits against captured SDK final statements. Ordinary opt-in map admission
-and runtime readback are being integrated separately. Generic DATA, member
-source syntax, multiple-cell promotion and exact proof-server 8.0.3 qualification
-remain open. All five Boolean and approved privacy references pass public native
+binding fields were absent; reads use public transcript operations and
+verify-mode replay. The October 14 native batch binds the complete ledger cell
+and byte encoding, executes the pinned independent VM, and verifies both exact
+C1 map circuits against captured SDK final statements. The public ordinary
+runtime path now accepts the exact opt-in C1 subset and has passed local
+SDK/proof/readback qualification. Generic DATA, member source syntax,
+multiple-cell promotion and exact proof-server 8.0.3 qualification remain open.
+All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,
 commands, public evidence and remaining gates live in `lode/MIDNIGHT_NEXT.md`.
+The section retains historical 2026-10-04 installed-product results alongside
+the current 2026-10-14 map qualification; those records use distinct sources
+and tool qualifications.
 Historical deployment and readiness records above remain tied to their original
 sources and tool pins. `SCRATCH/` is disposable; durable captures are tracked in
 `lode/critical-review/`.

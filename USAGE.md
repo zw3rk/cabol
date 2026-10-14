@@ -1487,9 +1487,42 @@ python3 /absolute/integration/scripts/midnight/workflow.py heavy \
 
 Keep Dune/Cargo at one build job and OUnit sequential. The helper bounds both
 lock waiting and execution; it forwards live output and stops only its own
-child process group on timeout. Ordinary public map admission remains refused
-until the map qualification/promotion milestone; an audit artifact is not an
-installable product bundle.
+child process group on timeout. These transcript checks cover encoding/replay;
+ordinary public map admission is limited to the exact opt-in C1 subset below.
+An audit artifact is not itself an installable product bundle.
+
+#### Opt-in C1 map package qualification
+
+The ordinary CABOL product route supports only one exact map shape when
+`CABOL_MIDNIGHT_MAP_READS=1` is set: one initially empty
+`Map<Bytes32, Uint64>` cell and either a public read taking one `Bytes32`
+argument or a same-key `Bytes32`/`Uint64` insert followed by a read. Both entry
+forms return `Uint64`. Witnesses, branches, extra queries, raw `Data`, multiple
+cells and family map forms remain unsupported. The runtime derives its
+capability from the actual package ABI/execution IR and validates it before
+contacting SDK providers. A successful compile still reports
+`proofVerified: not-requested`; qualification executes proof checks separately.
+
+Run the bounded local qualification using the pinned profile, installed runtime
+share directory, previously generated C1 audit bundle, and a fresh private
+directory outside Git:
+
+```bash
+MIDNIGHT_C1_PROFILE=/absolute/profile.json \
+MIDNIGHT_RUNTIME_ROOT=/absolute/runtime/share/cabol/midnight \
+MIDNIGHT_C1_AUDIT_ROOT=/absolute/c1-audit-bundle \
+MIDNIGHT_C1_PRIVATE_DIR=/absolute/private/fresh-c1-run \
+MIDNIGHT_C1_REPORT=build/midnight-c1-public/results.json \
+  nix develop -c make test-midnight-c1-public
+```
+
+The check exercises the production CLI, package descriptor validator, installed
+runtime and SDK, including empty read, exact absent-key `REJECT` with unchanged
+state, two accepted proofs with strict local ledger verification, and public
+readback of asymmetric value `171205`. Private proof inputs stay outside Git.
+It does not submit a transaction. The current profile names proof-server
+8.0.3 while the locally tested upstream server is 8.1.0, so that run is a
+local compatibility result rather than 8.0.3 service qualification.
 
 ### Midnight product commands
 
