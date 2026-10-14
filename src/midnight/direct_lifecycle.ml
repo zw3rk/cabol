@@ -12,7 +12,6 @@ let guard f=try Ok(f()) with
  | Yojson.Json_error _|Yojson.Safe.Util.Type_error _|Invalid_argument _|Failure _|End_of_file->Error{code="lifecycle-input";detail="Invalid lowered artifact"}
 let tool_result=function Ok x->x|Error(e:Direct_toolchain.error)->fail e.code e.detail
 let checked_result=function Ok x->x|Error(e:Direct_package_check.error)->fail e.code e.detail
-let template_result=function Ok x->x|Error(e:Direct_executor_template.error)->fail e.code e.detail
 let policy_result ~abi ~exec =
   match Midnight_map_policy.validate_for_product ~abi ~exec with
   | Ok (circuits, _) -> circuits

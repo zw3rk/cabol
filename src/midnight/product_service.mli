@@ -20,6 +20,7 @@ val circuits : prepared -> Direct_executor_template.circuit list
 val map_capability : prepared -> Yojson.Safe.t option
 (** Derived C1 map capability for promoted bundles; [None] for scalar
     bundles, whose manifests omit the field and stay byte-compatible. *)
+
 val source_check_json : prepared -> Yojson.Safe.t
 
 val compile : ?timeout_seconds:int -> ?on_diagnostic:(string -> unit) ->
