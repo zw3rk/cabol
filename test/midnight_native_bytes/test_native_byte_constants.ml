@@ -14,7 +14,7 @@
     [Exec_ir_emit.parse_pad] used to drop the backslash and keep the
     literal characters [xHH], producing wrong bytes and spurious
     constant-pad-overflow. The emitter now decodes exactly the escapes
-    the escaper emits ([\\], [\"], [\xHH]) and fails closed on anything
+    the escaper emits ([\\], an escaped double quote, [\xHH]) and fails closed on anything
     else.
 
     Provenance: inline authentic CABOL sources in the committed

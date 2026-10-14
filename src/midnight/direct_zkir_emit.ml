@@ -3833,7 +3833,7 @@ let trim_ascii text = String.trim text
 
 (* Decode one Compact string-literal body produced by
    [Midnight_ir.compact_string_escaped] (midnight_ir.ml:907): the only escapes
-   the escaper emits are [\\], [\"], and [\xHH] (case-insensitive hex) for
+   the escaper emits are [\\], an escaped double quote, and [\xHH] (case-insensitive hex) for
    control / non-ASCII bytes. Anything else after a backslash, a trailing
    backslash, or [\x] not followed by two hex digits is malformed and fails
    closed — never silently kept or dropped. This mirrors the

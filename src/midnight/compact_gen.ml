@@ -68,7 +68,7 @@ let rhs_for_target (ir : t) target source =
                      Compact literal in the IR is produced through
                      [Midnight_ir.literal_to_compact], which escapes via
                      [Midnight_ir.compact_string_escaped]. Re-escaping
-                     would double-encode [\xHH]/[\\]/[\"], corrupting
+                     would double-encode [\xHH]/[\\]/an escaped double quote, corrupting
                      general binary literals. Splice it as-is. *)
                   Printf.sprintf "pad(%s, %s)" width compact
               | None -> source.compact_checked)))
