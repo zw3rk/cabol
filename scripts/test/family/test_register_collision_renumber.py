@@ -436,5 +436,130 @@ class BlameParser(unittest.TestCase):
         ])
 
 
+def quiet_blame(text):
+    rows = [("e" * 40, "docs: a note with no lane")] * (text.count("\n") + 2)
+
+    def blame(_root, _rel):
+        return rows
+
+    return blame
+
+
+class NotePlacement(unittest.TestCase):
+    def test_three_line_bold_heading_keeps_its_text(self):
+        reg = """# Synthetic
+
+## W1
+
+Applied verbatim from lane VC's REGISTER PROPOSAL (review-ACCEPTed).
+
+**CBL-31 — Value probes are CALL spellings, not invented syntax.**
+
+## W2
+
+Applied verbatim from lane MC's REGISTER PROPOSAL (review-ACCEPTed).
+
+**CBL-31 — Wrapped heading keeps its words together
+across the second physical line and closes on the
+third line.** Body starts here.
+
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries two entries numbered CBL-31: Value probes are CALL
+spellings (lane VC, line 7); Wrapped heading keeps its words together
+(lane MC, line 13). Cite them by title or lane, not by number alone.
+"""
+        repo = Repo(reg=reg)
+        self.addCleanup(repo.close)
+        R.run(repo.root, True, blame_fn=quiet_blame(reg), out=io.StringIO())
+        text = repo.read()
+        self.assertIn(
+            "**CBL-32 — Wrapped heading keeps its words together\n"
+            "across the second physical line and closes on the\n"
+            "third line.** (renumbered from CBL-31 on 2026-10-14, ruling 12) "
+            "Body starts here.",
+            text)
+        self.assertNotIn("renumbered from CBL-31 on 2026-10-14, ruling 12\n", text)
+        snap = text
+        R.run(repo.root, True, blame_fn=quiet_blame(snap), out=io.StringIO())
+        self.assertEqual(snap, repo.read())
+
+    def test_blockquote_heading_keeps_its_prefix(self):
+        reg = """# Synthetic
+
+## W1
+
+Applied verbatim from lane VC's REGISTER PROPOSAL (review-ACCEPTed).
+
+**CBL-31 — Value probes are CALL spellings, not invented syntax.**
+
+## W2
+
+Applied verbatim from lane TC's REGISTER PROPOSAL (review-ACCEPTed).
+
+> **CBL-31 — Quoted fences stay one blockquote heading
+> and close on this bound.** The fence reads the range.
+
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries two entries numbered CBL-31: Value probes are CALL
+spellings (lane VC, line 7); Quoted fences stay one blockquote heading
+(lane TC, line 13). Cite them by title or lane, not by number alone.
+"""
+        repo = Repo(reg=reg)
+        self.addCleanup(repo.close)
+        R.run(repo.root, True, blame_fn=quiet_blame(reg), out=io.StringIO())
+        text = repo.read()
+        self.assertIn(
+            "> **CBL-32 — Quoted fences stay one blockquote heading\n"
+            "> and close on this bound.** (renumbered from CBL-31 "
+            "on 2026-10-14, ruling 12) The fence reads the range.",
+            text)
+        self.assertNotIn("> renumbered from", text)
+        self.assertNotIn("\nrenumbered from", text)
+
+    def test_atx_heading_gets_an_italic_paragraph(self):
+        reg = """# Synthetic
+
+### PAS-22 — Value token predicates keep the original number
+
+### PAS-22 — Typed redeemer payload reads stay an ATX heading
+
+**DO** — read the payload.
+
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries two entries numbered PAS-22: Value token predicates
+(lane VP, line 3); Typed redeemer payload reads (lane RP, line 5).
+Cite them by title or lane, not by number alone.
+"""
+        repo = Repo(reg=reg)
+        self.addCleanup(repo.close)
+        R.run(repo.root, True, blame_fn=quiet_blame(reg), out=io.StringIO())
+        text = repo.read()
+        italic = "*Renumbered from PAS-22 on 2026-10-14 (ruling 12).*"
+        self.assertIn(
+            "### PAS-23 — Typed redeemer payload reads stay an ATX heading\n"
+            "\n"
+            + italic + "\n"
+            "\n"
+            "**DO** — read the payload.",
+            text)
+        self.assertEqual(R.scan_text("p.md", italic + "\n", [], [], "md"), [])
+        snap = text
+        R.run(repo.root, True, blame_fn=quiet_blame(snap), out=io.StringIO())
+        self.assertEqual(snap, repo.read())
+
+    def test_inline_note_is_not_a_citation(self):
+        noted = (
+            "**CBL-32 — COMPUTE arithmetic: glyph and word.** "
+            "(renumbered from CBL-31 on 2026-10-14, ruling 12)\n")
+        self.assertEqual(R.scan_text("n.md", noted, [], [], "md"), [])
+        both = noted.rstrip("\n") + " See CBL-31 probes.\n"
+        occs = R.scan_text("n.md", both, [], [], "md")
+        self.assertEqual(len(occs), 1)
+        cited = occs[0]["line_text"][occs[0]["start"]:occs[0]["end"]]
+        self.assertEqual(cited, "CBL-31")
+        self.assertIn("probes", occs[0]["line_text"][occs[0]["end"]:])
+        self.assertLess(both.index("renumbered"), occs[0]["start"])
+
+
 if __name__ == "__main__":
     unittest.main()
