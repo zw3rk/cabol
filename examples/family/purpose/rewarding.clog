@@ -1,0 +1,12 @@
+% No .clog program declares a rewarding purpose. The head is the locked
+% rewarding script_context/3 from test/cardalog/test_locked_purpose.ml.
+% tx_signer/2, pkh/1, and the traversal bound are the locked surface.
+:- module(reward_gate, [claim/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+claim(script_context(Tx, _Redeemer, rewarding_script(_Cred))) :-
+    tx_signer(Tx, pkh('72727272727272727272727272727272727272727272727272727272')).

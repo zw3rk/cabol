@@ -1,0 +1,14 @@
+/ Purpose combinator copied from test/family/locked_fc01/family_vesting_claim.karda
+/ (`spendingValidator`), with rewardingValidator. BeneficiaryDatumV1 is the
+/ stake-credential record used by the Karda rewarding route. No existing
+/ .karda program declares a rewarding validator.
+imports:`PlutusV3`BeneficiaryDatumV1;
+claimReward:{[tx;cred]
+  require["unauthorized";cred`beneficiary in tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.rewardingValidator[
+  BeneficiaryDatumV1.BeneficiaryDatum;
+  claimReward
+ ];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

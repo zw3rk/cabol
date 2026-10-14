@@ -1,0 +1,10 @@
+(** Purpose line copied from examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+    (`purpose spending`). No existing PasCard program declares rewarding. *)
+program RewardGate;
+params Context
+purpose rewarding;
+const target: PaymentKeyHash = "72727272727272727272727272727272727272727272727272727272";
+begin
+  require Context.RewardCredIs(target);
+  accept
+end.

@@ -199,4 +199,37 @@ _FAMILY_CASES: tuple[Case, ...] = (
     _case("examples/family/contracts/FC07-gift-simple/cardalog/port.clog", case_id="fc07-cardalog-port", accepting=("gift_locked",), rejecting=("gift_unsigned",), profile="cardalog-source"),
     _case("examples/family/contracts/FC07-gift-simple/karda/port.karda", case_id="fc07-karda-port", accepting=("gift_locked",), rejecting=("gift_unsigned",)),
     _case("examples/family/contracts/FC07-gift-simple/pascard/port.pascard", case_id="fc07-pascard-port", accepting=("gift_locked",), rejecting=("gift_unsigned",)),
+    # One REWARDING accept per language. The spending control is the same
+    # transaction with a spending ScriptInfo. The other control breaks the
+    # check that program actually performs.
+    _case(
+        "test/contracts/blaster_stake_credential_key_hash_accepts_theorem_test.cabol",
+        case_id="rewarding-cabol",
+        accepting=("reward_cabol",),
+        rejecting=("reward_cabol_spending", "reward_cabol_other"),
+    ),
+    _case(
+        "examples/family/purpose/rewarding.pascard",
+        case_id="rewarding-pascard",
+        accepting=("reward_pascard",),
+        rejecting=("reward_pascard_spending", "reward_pascard_other"),
+    ),
+    _case(
+        "examples/family/purpose/rewarding.abas",
+        case_id="rewarding-adabasic",
+        accepting=("reward_adabasic",),
+        rejecting=("reward_adabasic_spending", "reward_adabasic_other"),
+    ),
+    _case(
+        "examples/family/purpose/rewarding.karda",
+        case_id="rewarding-karda",
+        accepting=("reward_signed",),
+        rejecting=("reward_signed_spending", "reward_unsigned"),
+    ),
+    _case(
+        "examples/family/purpose/rewarding.clog",
+        case_id="rewarding-cardalog",
+        accepting=("reward_signed",),
+        rejecting=("reward_signed_spending", "reward_unsigned"),
+    ),
 )
