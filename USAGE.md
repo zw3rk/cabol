@@ -1404,8 +1404,8 @@ cabol check build/cardalog-transition --prove scenarios.json \
 
 `adabasic`, `pascard` and `karda` use the same `check` and `compile` options
 with their corresponding fixture. `make test-midnight-family-ocaml` runs the
-focused offline frontend and CLI checks; it does not run a proof. This admitted
-slice does not claim privacy features, maps, arrays or advanced relations.
+focused offline frontend and CLI checks; it does not run a proof. Maps, arrays
+and advanced relations remain outside the family subset.
 The pinned profile still identifies the deployed proof-server 8.0.3 line; the
 locally built upstream 8.1.0 server is a source-revision compatibility probe,
 not qualification of that deployed service.
@@ -1422,6 +1422,35 @@ MIDNIGHT_RUNTIME_ROOT=/absolute/installed/runtime \
 The target writes public validation results to
 `build/midnight-family-native/results.json` and leaves private proof evidence in
 the configured runtime state directory.
+
+The approved privacy forms use a separate checked boundary for exact bytes,
+fresh `GET-LOCAL-WITNESS` callbacks, persistent hashing, rejecting authorization
+guards and ordered disclosed writes. The complete references are
+[AdaBasic](test/midnight_family/fixtures/privacy_bulletin_board.abas),
+[PasCard](test/midnight_family/fixtures/privacy_bulletin_board.pas),
+[Karda](test/midnight_family/fixtures/privacy_bulletin_board.karda) and
+[CardaLog](test/midnight_family/fixtures/privacy_bulletin_board.clog).
+They use the same public `check` and `compile` commands. A claimed privacy
+source receives its own located diagnostics and cannot fall back to Boolean
+admission. Post-write reads remain outside this subset.
+
+Run the real privacy batch with a fresh private directory outside Git:
+
+```bash
+MIDNIGHT_FAMILY_PROFILE=/absolute/local-profile.json \
+MIDNIGHT_RUNTIME_ROOT=/absolute/installed/runtime/share/cabol/midnight \
+MIDNIGHT_FAMILY_PRIVATE_DIR=/absolute/private/fresh-run \
+  nix develop -c make test-midnight-privacy-family-native
+```
+
+The driver checks all three public cells, contract refusals and witness
+freshness, then requests two locally verified proofs per language. It keeps
+scenarios, witnesses and encrypted evidence outside Git, and writes an
+allowlisted public report to `build/midnight-privacy-family-native/results.json`.
+The profile needs an evidence password file and a running local proof server.
+Use `--language` with `scripts/test/midnight_privacy_family_native.py` for a
+single reference. See [current execution results](lode/MIDNIGHT_NEXT.md#executed-results-and-remaining-work-2026-10-14)
+for qualification status; a passing local batch does not submit a transaction.
 
 ### Concurrent Midnight implementation workflow
 

@@ -466,6 +466,12 @@ test-midnight-family-native: ## Compile and prove the five Boolean references wi
 	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe
 	@timeout --kill-after=30s 900 python3 scripts/test/midnight_family_native.py --profile "$(MIDNIGHT_FAMILY_PROFILE)" --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --report build/midnight-family-native/results.json
 
+.PHONY: test-midnight-privacy-family-native
+test-midnight-privacy-family-native: ## Compile, execute and locally prove the five privacy references
+	@test -n "$(MIDNIGHT_FAMILY_PROFILE)" -a -n "$(MIDNIGHT_RUNTIME_ROOT)" -a -n "$(MIDNIGHT_FAMILY_PRIVATE_DIR)" || { echo "Set MIDNIGHT_FAMILY_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_FAMILY_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe
+	@timeout --kill-after=30s 1500 python3 scripts/test/midnight_privacy_family_native.py --profile "$(MIDNIGHT_FAMILY_PROFILE)" --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --private-dir "$(MIDNIGHT_FAMILY_PRIVATE_DIR)" --report build/midnight-privacy-family-native/results.json --command-timeout 240 --total-timeout 1400
+
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe

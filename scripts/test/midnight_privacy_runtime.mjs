@@ -162,7 +162,7 @@ try {
       const value = current[cell.compactName];
       if (value instanceof Uint8Array) return { name: cell.sourceName, kind: 'bytes', hex: privateBytes(value) };
       if (typeof value === 'bigint') return { name: cell.sourceName, kind: 'uint', decimal: value.toString() };
-      if (typeof value === 'boolean') return { name: cell.sourceName, kind: 'bool', value };
+      if (typeof value === 'boolean') return { name: cell.sourceName, kind: 'boolean', value };
       throw new Error(`unsupported mapped public cell type: ${cell.sourceName}`);
     });
     return rows;
