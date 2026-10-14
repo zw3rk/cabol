@@ -142,7 +142,12 @@ let test_cabol_adapter_refuses_inconsistent_projection () =
   let argument = List.find (fun (d : M.declaration) -> d.value_type.compact_type = "Uint<64>") circuit.public_args in
   let altered_argument = { argument with value_type = {
     M.picture = Some "X(32)"; usage = Some Cabol_common.Ast.OctetVector; compact_type = "Bytes<32>" } } in
-  let altered_circuit = { circuit with public_args = altered_argument :: List.tl circuit.public_args } in
+  (match Cabol_midnight.Cabol_map_adapter.of_ir
+      ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
+   | Cabol_midnight.Cabol_map_adapter.Checked _ -> ()
+   | _ -> fail "baseline CABOL public argument projection was not accepted");
+  let altered_circuit = { circuit with public_args = List.map (fun (d : M.declaration) ->
+    if d.compact_name = argument.compact_name then altered_argument else d) circuit.public_args } in
   let altered_ir = { ir with circuits = List.map (fun (c : M.circuit) ->
     if c.compact_name = circuit.compact_name then altered_circuit else c) ir.circuits } in
   (match Cabol_midnight.Cabol_map_adapter.of_ir
