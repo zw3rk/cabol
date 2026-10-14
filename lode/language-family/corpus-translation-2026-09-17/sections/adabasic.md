@@ -601,8 +601,7 @@ Numbering continues after ABA-24.
 ---
 
 **ABA-45 — Continuation output-datum reads (typed predicates in REQUIRE
-renumbered from ABA-25 on 2026-10-14, ruling 12
-position).** An advancing arm may verify its own next state through two
+position).** (renumbered from ABA-25 on 2026-10-14, ruling 12) An advancing arm may verify its own next state through two
 sanctioned typed predicates over the transaction outputs' inline datums:
 `CONTINUATION_DATUM_INT_AT_LEAST(Party, Tag, Arity, Field, Bound)` and
 `CONTINUATION_DATUM_BYTES_EQUAL(Party, Tag, Arity, Field, Expected)`.
@@ -666,8 +665,7 @@ LD-A3 names it but fixes no spelling | Gap until spelled"):
 | Full validity interval access | Upper bound sanctioned 2026-10-04 on the pre-lock surface: `Ctx.ValidityEnd` (PosixTime) + `<=`/`<` fences (ABA-46); lower bound stays `TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER/_AFTER` (ABA-14/ABA-21) | Spell fences per ABA-46 |
 
 **ABA-46 — Validity-upper-bound fences read `Ctx.ValidityEnd`; the helper
-renumbered from ABA-25 on 2026-10-14, ruling 12
-pins the strictness.** The pre-lock surface exposes the validity interval's
+pins the strictness.** (renumbered from ABA-25 on 2026-10-14, ruling 12) The pre-lock surface exposes the validity interval's
 UPPER bound as the readable projection `Ctx.ValidityEnd` (type PosixTime),
 decidable only inside a `REQUIRE` fence against a PosixTime bound:
 `REQUIRE Ctx.ValidityEnd < t` (strict) and `REQUIRE Ctx.ValidityEnd <= t`
@@ -717,8 +715,7 @@ number after ABA-24):
 ---
 
 **ABA-47 — Integer arithmetic is a typed `COMPUTE` statement, never
-renumbered from ABA-25 on 2026-10-14, ruling 12
-inline policy math; `MOD` pairs with floor `/`.** Fee/price/bond
+inline policy math; `MOD` pairs with floor `/`.** (renumbered from ABA-25 on 2026-10-14, ruling 12) Fee/price/bond
 arithmetic is spelled as linear typed statements whose operands are
 parameters, integer literals, previously COMPUTEd locals, or `+ - * /
 MOD` over them (gap-closure 2026-10-03 lane M-A). `/` is **floor**

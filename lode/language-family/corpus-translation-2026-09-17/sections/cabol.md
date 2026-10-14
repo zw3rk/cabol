@@ -531,8 +531,7 @@ compile-time rejects) or where *another* party's script identity is
 needed."
 
 **CBL-51 — Own-script identity comes from the context, never a
-renumbered from CBL-31 on 2026-10-14, ruling 12
-literal.** State the running validator's own credential/hash with the
+literal.** (renumbered from CBL-31 on 2026-10-14, ruling 12) State the running validator's own credential/hash with the
 five I-C CALL forms; never `SELECT`-deploy or hardcode the contract's
 own script hash to approximate it (FAM-2: the compiler never hashes a
 label to invent an identity).
@@ -593,9 +592,8 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/TC-REPORT.md`).
 **New rule CBL-52 — Validity upper-bound fences and the finite-bound law.**
 
 > **CBL-52 — Upper-bound fences are `IS BEFORE` (strict) and
-> renumbered from CBL-31 on 2026-10-14, ruling 12
 > `IS AT OR BEFORE` (inclusive); they are FALSE on a non-finite upper
-> bound.** The upper fence reads the transaction validity range's
+> bound.** (renumbered from CBL-31 on 2026-10-14, ruling 12) The upper fence reads the transaction validity range's
 > effective inclusive upper endpoint — a closed upper bound `v` counts as
 > "valid through v" (endpoint `v`), a strict upper bound `v` as endpoint
 > `v-1` — and compares it against a POSIX-ms bound operand: `IS BEFORE t`
@@ -648,8 +646,7 @@ apply verbatim (controller-owned file; numbering continues after CBL-30):
 ---
 
 **CBL-53 — COMPUTE arithmetic: glyph `*` and `/`, word `MOD`; zero-divisor
-renumbered from CBL-31 on 2026-10-14, ruling 12
-law.** Fee/price/bond arithmetic is expressed in COMPUTE expressions (and
+law.** (renumbered from CBL-31 on 2026-10-14, ruling 12) Fee/price/bond arithmetic is expressed in COMPUTE expressions (and
 the same expressions inside IF conditions) with the glyph operators
 `COMPUTE WS-TOTAL = WS-PRICE * WS-QTY.` / `COMPUTE WS-SHARE = WS-POT /
 WS-N.` and the COBOL word form `COMPUTE WS-PARITY = WS-N MOD 2.` — `MOD`
@@ -705,8 +702,7 @@ it when the FE lanes land mixed-leg composition.
 ---
 
 **CBL-54 — Substrate composition seam is not surface; mixed-leg programs
-renumbered from CBL-31 on 2026-10-14, ruling 12
-cite their lanes, not the backend.** The backend fragment module now exposes
+cite their lanes, not the backend.** (renumbered from CBL-31 on 2026-10-14, ruling 12) The backend fragment module now exposes
 a leaf-fragment constructor (`Residual_sc_fragment.leaf_term`), bound-vs-bound
 integer comparisons (`bound_int_at_least`, `bound_int_greater_than`), and a
 CountUnique threshold-from-bound-variable combinator
@@ -748,8 +744,7 @@ CBL-01..CBL-30):
 
 ```markdown
 **CBL-55 — Datum-schema references resolve against the mined product
-renumbered from CBL-31 on 2026-10-14, ruling 12
-library.** A cabol artifact that names a corpus datum module spells the
+library.** (renumbered from CBL-31 on 2026-10-14, ruling 12) A cabol artifact that names a corpus datum module spells the
 reference as a CALL literal in the datum-schema family:
 `CALL "datum-schema-<module>" RETURNING <var>.` where `<module>` is the
 mined module in either spelling (CamelCase `<T>DatumV1` as

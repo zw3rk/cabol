@@ -610,8 +610,7 @@ evidence in `lode/language-family/gap-closure-2026-10-03/lanes/DK-REPORT.md`).
 ---
 
 **KRD-40 — Continuation datum reads are checked `tx[...]` views, fail-closed
-renumbered from KRD-20 on 2026-10-14, ruling 12
-and exactly-one.** DO: read the unique datum-carrying output at a party
+and exactly-one.** (renumbered from KRD-20 on 2026-10-14, ruling 12) DO: read the unique datum-carrying output at a party
 credential as a checked view — ``tx[`outputs;`datum_tag_at("cred56")]`` for
 the datum's Constr tag, ``tx[`outputs;`datum_field_at("cred56"; tag; index;
 `int)]`` for a declared-typed integer field — and consume it in `require` as
@@ -682,8 +681,7 @@ KRD-41 — the controller owns the file and final numbering).
 
 ```markdown
 **KRD-41 — Validity upper-bound view and fences (post gap-closure
-renumbered from KRD-20 on 2026-10-14, ruling 12
-2026-10-03).** The checked-view idiom covers both validity endpoints:
+2026-10-03).** (renumbered from KRD-20 on 2026-10-14, ruling 12) The checked-view idiom covers both validity endpoints:
 ``tx[`validity;`to]`` reads the effective *finite* upper bound in POSIX ms
 — closed ``t`` ("valid through ``t``") reads as ``t``, open ``t`` ("valid
 before ``t``") reads as ``t−1`` — the mirror of ``tx[`validity;`from]``
@@ -732,8 +730,7 @@ nowhere else):
 
 ---
 
-**KRD-42 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** DO: state
-renumbered from KRD-21 on 2026-10-14, ruling 12
+**KRD-42 — Integer arithmetic `` * `` / `` / `` / `` mod ``.** (renumbered from KRD-21 on 2026-10-14, ruling 12) DO: state
 fee/price/bond math as integer-width arithmetic in `require` comparisons
 over checked views (KRD-20), with the bound a literal, a name bound to
 one, an integer view, or arithmetic over those:

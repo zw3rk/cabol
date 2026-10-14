@@ -689,7 +689,8 @@ full evidence in `lode/language-family/gap-closure-2026-10-03/lanes/RP-REPORT.md
 ---
 
 ### PAS-33 — Typed redeemer payload reads: `Context.Redeemer.Tag`, `IntField(n)`, `BytesField(n)`
-renumbered from PAS-22 on 2026-10-14, ruling 12
+
+*Renumbered from PAS-22 on 2026-10-14 (ruling 12).*
 
 **DO** — read a Constr redeemer's typed payload as **operands of existing
 predicates** through the dotted accessor family (amends PAS-13's
@@ -972,8 +973,7 @@ Verbatim-ready amendment for
 >     arithmetic in bytes slots, `CountUnique` thresholds,
 >     `AuthoritySpent` indices, or `const`/set-member initializers.
 
-**Add PAS-34 — Integer arithmetic in `>=` operand slots** (new sanctioned
-renumbered from PAS-22 on 2026-10-14, ruling 12
+**Add PAS-34 — Integer arithmetic in `>=` operand slots** (renumbered from PAS-22 on 2026-10-14, ruling 12) (new sanctioned
 rule):
 
 **DO** — write fee/price/bond math inline in an Integer operand slot of
