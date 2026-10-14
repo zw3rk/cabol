@@ -9,9 +9,10 @@
 //! the pinned upstream VM and the actual preimage → pinned tagged check-body
 //! decode → genuine upstream `check`/`prove`/client-side `verify`.
 //!
-//! Status: the code-owned registry enrolls exactly one row (`MAP-READ-JS` /
-//! `insert_and_read`, actual SDK-observed C1 digests); every other triple
-//! still fails closed at `map-enrollment-missing`. The stages
+//! Status: the code-owned registry enrolls exactly two rows (`MAP-READ-JS` /
+//! `insert_and_read` and `MAP-READ-JS` / `read_balance`, actual SDK-observed
+//! C1 digests); every other triple still fails closed at
+//! `map-enrollment-missing`. The stages
 //! after enrollment are REAL upstream calls, not stubs: the enrolled native
 //! circuit digest checks, the real source/ABI/exec byte verification with the
 //! ABI-derived authoritative ledger order, the typed
@@ -759,7 +760,7 @@ fn exec_cell_rows(exec_bytes: &[u8]) -> Result<Vec<(u64, String, String)>, AppEr
 /// with each other and equal the enrolled `ledger_cells` exactly, and the
 /// canonical layout freeze must equal `ledger_layout_sha256`. Runs before
 /// any check/prove/verify; every mismatch fails closed. No hashes are
-/// invented here: only the enrolled `insert_and_read` row reaches this.
+/// invented here: only the two enrolled rows reach this.
 fn verify_enrolled_source_identity(
     out_dir: &Path,
     enrollment: &MapEnrollment,
@@ -1727,8 +1728,8 @@ mod tests {
 
     fn synthetic_enrollment() -> MapEnrollment {
         // Test-only enrollment row: clearly synthetic digests, never enrolled
-        // in the code-owned registry (which enrolls only the real
-        // `insert_and_read` row).
+        // in the code-owned registry (which enrolls only the two real C1
+        // rows).
         const DIGEST: &str =
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         const CELLS: &[crate::map_registry::LedgerCellRow] =
