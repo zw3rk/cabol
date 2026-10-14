@@ -49,7 +49,7 @@
  (names test_backend)
  (modules test_backend)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
-            cabol.parser ounit2 str)
+            cabol.parser ounit2 str unix)
  (package cabol))
 
 (test

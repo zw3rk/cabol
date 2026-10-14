@@ -870,7 +870,7 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (name test_ta_validity_end)
  (modules test_ta_validity_end)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
-   ounit2))
+   ounit2 unix))
 
 (test
  (name test_ra_select_case_binds)

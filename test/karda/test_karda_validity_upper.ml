@@ -689,6 +689,111 @@ let test_projection_spelling_unchanged _ctx =
       | _ -> assert_failure "projection-spelling: unexpected AST")
   | Ok _ -> assert_failure "projection-spelling: unexpected statement count"
 
+(* Strict Bool closure through the compiler and pluc. Tags are 0, 1, 3
+   and 127. A fielded constructor and an integer are the shapes the
+   loose view accepted or left to the evaluator. *)
+
+module Pluc = Cabol_backend.Pluc_process
+
+let pluc_run ~label program data =
+  assert_bool (label ^ ": pluc is required")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  match
+    Pluc.with_temp_files ~prefix:"karda_closure_" (fun input _output ->
+        match Pluc.try_write_text input program with
+        | Error message -> Error message
+        | Ok () -> (
+            match
+              Pluc.run_contained ~program:"pluc"
+                ~argv:[| "pluc"; "--arg"; Pluc.data_constant data; input |]
+                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
+                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                ~output_bytes:Pluc.max_output_bytes
+            with
+            | Error failure -> Error (Pluc.contained_failure_message failure)
+            | Ok result -> Ok result))
+  with
+  | Error message -> assert_failure (label ^ ": " ^ message)
+  | Ok result -> result
+
+let pluc_blob result =
+  Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
+
+let assert_pluc_accept ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected unit accept, output %s" label
+       (String.escaped output))
+    (result.Pluc.status = Pluc.Exited 0
+    && contains_sub ~sub:"(con unit ())" output)
+
+let assert_pluc_check ~label program data =
+  let result = pluc_run ~label program data in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected the script error term, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0
+    && contains_sub ~sub:"Encountered error term" output)
+
+let finite_bound time closure =
+  constr P.Interval.Bound.constr_tag
+    [ constr P.Interval.Extended.finite_tag [ i time ]; closure ]
+
+let range_ctx lower upper =
+  script_context
+    (txinfo
+       ~valid_range:(constr P.Interval.constr_tag [ lower; upper ])
+       ~outputs:(no_outputs ()) ())
+
+let test_strict_closure_bool _ctx =
+  let from_arts =
+    artifacts_of ~label:"closure-from"
+      (compile_auto ~path:"closure-from.karda" (starts_at_or_after_source 1000))
+  in
+  let to_arts =
+    artifacts_of ~label:"closure-to"
+      (compile_auto ~path:"closure-to.karda" (expires_at_or_before_source 4999))
+  in
+  let from_program = from_arts.Backend_artifacts.uplc_text in
+  let to_program = to_arts.Backend_artifacts.uplc_text in
+  let upper_ok = finite_bound 9000 (closure_data true) in
+  let lower_ok = finite_bound 0 (closure_data true) in
+  let accept_from label time closure =
+    assert_pluc_accept ~label from_program
+      (range_ctx (finite_bound time closure) upper_ok)
+  in
+  let check_from label time closure =
+    assert_pluc_check ~label from_program
+      (range_ctx (finite_bound time closure) upper_ok)
+  in
+  let accept_to label time closure =
+    assert_pluc_accept ~label to_program
+      (range_ctx lower_ok (finite_bound time closure))
+  in
+  let check_to label time closure =
+    assert_pluc_check ~label to_program
+      (range_ctx lower_ok (finite_bound time closure))
+  in
+  accept_from "from closed 1000" 1000 (closure_data true);
+  accept_from "from open 999" 999 (closure_data false);
+  check_from "from closed 999" 999 (closure_data true);
+  check_from "from tag 3" 1000 (constr 3 []);
+  check_from "from tag 127" 1000 (constr 127 []);
+  check_from "from constr 0 with a field" 1000 (constr 0 [ i 5 ]);
+  check_from "from constr 1 with a field" 1000 (constr 1 [ i 5 ]);
+  check_from "from integer closure" 1000 (i 5);
+  accept_to "to closed 4999" 4999 (closure_data true);
+  accept_to "to open 5000" 5000 (closure_data false);
+  check_to "to closed 5000" 5000 (closure_data true);
+  check_to "to tag 3" 4999 (constr 3 []);
+  check_to "to tag 127" 4999 (constr 127 []);
+  check_to "to constr 0 with a field" 5000 (constr 0 [ i 5 ]);
+  check_to "to constr 1 with a field" 4999 (constr 1 [ i 5 ]);
+  check_to "to integer closure" 4999 (i 5)
+
 let suite =
   "karda validity upper bound + strict fences (gap-closure T-K)" >::: [
     "upper non-strict fence, closed bound (t-1/t/t+1)" >::
@@ -720,6 +825,7 @@ let suite =
     "located diagnostics for malformed uses" >:: test_located_diagnostics;
     "projection spelling tx`validity`from unchanged" >::
     test_projection_spelling_unchanged;
+    "strict closure bool" >:: test_strict_closure_bool;
   ]
 
 let () = run_test_tt_main suite
