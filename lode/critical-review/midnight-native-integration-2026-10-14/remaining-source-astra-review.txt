@@ -1,0 +1,25 @@
+Reviewer: actual GPT-6 Astra subagent /root/remaining_plan_astra
+Scope: remaining workflow source review, final message on 2026-10-14.
+The following reviewer response is preserved verbatim.
+
+Actual Astra scoped source-review verdict: **ACCEPT**.
+
+Latest deltas:
+
+- `f10ee89e7` uses CABOL’s supported `--help` route and labels its evidence honestly; other frontend version probes remain unchanged.
+- `4bccee4fc` extracts the pinned SDK address through `.asString()` and rejects invalid results.
+
+Aggregate accepted remaining batch:
+
+- Typed map lowering and metadata/name hardening: `d329d426f`; CABOL dispatch: `6e83610da`.
+- Frontend corrections: AdaBasic `ded06056f`, PasCard `c4562cf45`, Karda `0e2d0c6fc`, CardaLog `9baf20855`.
+- Installed compiler wiring: `0c2e8e760`, `483464002`, `afd6a0a1a`.
+- Generalized driver fixes and production identity: `998c559a0`, `937c13955`.
+- Installed probe corrections: `ea551dc26`, `9cda68a2f`, `ede79ebe7`, `f10ee89e7`.
+- Chain cleanup, ABI validation, and invocation correction: `f0ece6be7`, `34d06e363`, `b54b71b8b`, `136ae05a9`.
+- Replay fixture repair: `669fce016`, preserving expected rejection exit 5.
+- Devnet readiness corrections: `79df1f9a5`, `fc9755150`, `bffed64b1`, `4bccee4fc`.
+
+The previously reviewed exact-service bootstrap/profile checks remain accepted; service observations must stay bound to the actual launch and binary evidence.
+
+No remaining source blockers in this reviewed scope. This verdict does **not** independently certify builds, SDK proofs, wallet readiness, replay execution, or live chain submission. Root’s execution records qualify those outcomes separately; historical evidence remains unchanged.

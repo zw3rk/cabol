@@ -166,9 +166,15 @@ binding fields were absent; reads use public transcript operations and
 verify-mode replay. The October 14 native batch binds the complete ledger cell
 and byte encoding, executes the pinned independent VM, and verifies both exact
 C1 map circuits against captured SDK final statements. The public ordinary
-runtime path now accepts the exact opt-in C1 subset and has passed local
-SDK/proof/readback qualification. Generic DATA, member source syntax,
-multiple-cell promotion and exact proof-server 8.0.3 qualification remain open.
+runtime path now accepts the exact opt-in C1 subset. All five installed
+language routes pass native SDK qualification against the observed official
+proof-server 8.0.3 (20 proofs), with a renamed PasCard source adding two proofs.
+The installed CABOL C1 map completes a fresh local-devnet cycle with three
+confirmed transactions and actual indexer readback. Current installed
+Boolean checks and board/scalar offline/SDK/replay compatibility gates pass.
+Generic DATA, member source syntax and multiple-cell promotion remain future
+slices. A current public-Preprod map run still needs provider access and wallet
+readiness; the local Docker indexer has local-devnet data only.
 All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,
 commands, public evidence and remaining gates live in `lode/MIDNIGHT_NEXT.md`.

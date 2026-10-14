@@ -1546,12 +1546,27 @@ those artifact hashes to newly compiled family sources.
 Boolean routes; it requires `MIDNIGHT_COMPILER_OUTPUT` and
 `MIDNIGHT_RUNTIME_ROOT` pointing to package output roots. Native map proofs are
 qualified separately by the map-family driver.
+The CABOL identity probe uses `--help`; the family CLIs use `version`.
+The report records the probe kind and actual installed bytes separately.
 
 A live map cycle uses `scripts/test/midnight_map_chain_cycle.py --live` with an
 installed compiler, already compiled bundle, explicit profile/network/private
 state, and source-name mapping. It drives ordinary `deploy`, `contract --read`,
 entry calls and `transaction status|resume`, requiring confirmed receipts and
 unchanged-state refusals. Use `--help` for required paths and deadlines.
+The bounded reference cycle uses `171205`, tests empty/nonempty absent reads,
+and rejects wrong-width keys and Uint64 overflow before submission. Runtime
+proofs and local-devnet chain receipts are recorded separately in
+`lode/MIDNIGHT_NEXT.md`.
+
+`scripts/test/midnight_devnet_wallet_ready.mjs` checks the local genesis wallet
+using the installed runtime package root, an explicit devnet profile and a
+fresh private directory outside Git. It requires positive NIGHT and spendable
+DUST after all three SDK sync streams complete. `--register` explicitly allows
+registration when needed; no funding transfer is performed. The source header
+documents required paths and bounded sync/dust waits. Password
+files used by the private-state SDK must meet its password policy; use fresh
+private state when changing an ephemeral password.
 
 Preprod's old Midnight-hosted endpoints retired on October 9, 2026. The public
 replacement is Blockfrost; a Midnight Preprod project token is required.
@@ -1572,6 +1587,11 @@ Use `https://rpc.midnight-preprod.blockfrost.io`,
 embed token values in saved URLs or reports. A local devnet indexer queries
 only its local chain. Running a separate Preprod node/indexer is also supported;
 see [Midnight's network guide](https://docs.midnight.network/guides/networks-and-environments).
+NightForge documents a public REST explorer API. The October 14 live Preprod
+probe returned May 26 data and the retired hosted RPC URL; no compatible
+NightForge RPC/GraphQL provider was established. Explorer REST endpoints
+cannot be placed directly in the SDK's GraphQL indexer configuration. The
+current connection findings and execution limits are in `lode/MIDNIGHT_NEXT.md`.
 
 ### Midnight product commands
 

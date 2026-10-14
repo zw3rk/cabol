@@ -473,29 +473,94 @@ That evidence binds the original compiler candidate f43f9458ef; the integrated
 family candidate is a separate qualification. The original 8.1.0 compatibility
 record remains unchanged.
 
-R1/R2 are integrated: the immutable map seam, CABOL production dispatch and
-all four approved language implementations have received actual GPT-6 Astra
-source acceptance after their author fixes. The canonical family focused gate
-passed before those final fixes; the final combined check/proof batch remains
-pending. Five-CLI cold installation exposed a private PasCard CMI dependency;
-a small clean Dune reproducer now passes with its explicit dependency, and
-the full Nix package is being rebuilt. Compilation is not proof qualification.
+R1/R2 are integrated and checked: the immutable map seam, CABOL production
+dispatch and all four approved language implementations received actual GPT-6
+Astra source acceptance after their author fixes. The combined
+`nix develop -c make test-midnight-family-ocaml` gate passed, including map,
+Boolean/privacy and Cardano refusal controls. Five-CLI cold installation first
+exposed a private PasCard CMI dependency. Its explicit private dependency and
+preprocessing fix passed the small clean reproducer and the full cold Nix
+build. The installed compiler output is
+`/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product`,
+from the compiler fileset at `afd6a0a1a`; later changes affect drivers/docs,
+not those compiler bytes. Runtime output remains
+`/nix/store/7qpicky4q5zw3a2zy1wpv08jxgrzky1k-cabol-midnight-runtime-1.0.0`.
+
+R3 passed through all five actual installed source/compile/package/SDK routes.
+Each reference produced four strictly verified native proofs: insert/read of
+`171205`, then insert/read of maximum Uint64. Both empty/nonempty missing-key
+refusals preserve state; exact width, overflow and flag-off controls pass.
+A renamed PasCard source independently produced two verified proofs, with
+its own declared entry/cell names. The
+[installed family map evidence](critical-review/midnight-native-integration-2026-10-14/family-map-installed-qualification.json)
+records the 20 family proofs and two renamed-source proofs against observed
+official 8.0.3 service identity. These local SDK proofs submit no chain
+transactions and do not enroll new artifacts into the frozen audit registry.
+
+R4 passed the installed and local-chain routes. All five immutable installed
+CLIs execute their actual identity probe and Boolean source check; CABOL uses
+its supported `--help`, while the four family CLIs use `version`. The actual
+probe ran ten CLI invocations; its 29 focused controls pass. Existing installed
+compatibility gates passed 11 runtime tests, 12 offline steps, six SDK
+composition tests with zero skips, and 18 replay steps with three real proofs.
+The initial replay setup failure came from an ephemeral password that did
+not satisfy the pinned SDK policy, before providers or circuits ran. A fresh
+compliant private password/profile and fresh state restore the expected
+vacant rejection (exit 5); durable wallet profiles remain untouched. The
+[installed compatibility evidence](critical-review/midnight-native-integration-2026-10-14/installed-compatibility-qualification.json)
+keeps these existing board/scalar routes separate from native family maps.
+
+The installed native CABOL map then completed the ordinary local-devnet
+deploy/insert/read-only-call cycle: three distinct confirmed transactions at
+blocks 61, 67, and 72, with idempotent transaction status/resume observations.
+Actual indexer reads establish the empty map, `171205` after insertion,
+unchanged state after empty/nonempty absent-key refusal, and final readback.
+Narrow keys and overflow fail INPUT without creating an operation. The
+[native map devnet evidence](critical-review/midnight-native-integration-2026-10-14/native-map-devnet-qualification.json)
+binds the installed CLI, runtime, package, actual indexer response and owned
+node/indexer/proof-service identities. This is one shared native CABOL chain
+vertical; the other four frontends have installed native SDK qualification,
+not four additional chain deployments. Chain-driver controls pass 10/10.
 
 Both wallets survived outside Git under the existing durable product directory.
 The recovered preprod SDK-derived NIGHT address matches G5. Its saved state
 cache is empty; current balances remain unknown. The old indexer returns
-HTTP410: Midnight retired its hosted preprod endpoints on October9,2026.
+HTTP 410: Midnight retired its hosted preprod endpoints on October 9, 2026.
 The replacement Blockfrost endpoints require a Midnight Preprod project token,
 which was absent from the scoped saved profiles/credential locations. The
 runtime already supports token-file query references. A separate preprod
 node/indexer is an alternative; the local Docker indexer has devnet data only.
 See the [official network guide](https://docs.midnight.network/guides/networks-and-environments).
 
-The fresh owned local devnet node/indexer served actual blocks. Its SDK genesis
-wallet completed all three sync streams and observed positive NIGHT and
-spendable DUST, with five DUST coins; no funding/registration transaction was
-needed. This is a readiness observation, not a completed map deployment.
-Private profiles, wallet material and raw SDK output remain outside Git.
+The current devnet readiness helper completed all three SDK sync streams and
+observed positive shielded/unshielded NIGHT and spendable DUST, with five DUST
+coins. It records the SDK coin public key as hex and the separate NIGHT
+address through `MidnightBech32m.asString()`. Its 13 focused controls pass.
+No funding/registration transaction was needed. Private profiles, wallet
+material and raw SDK output remain outside Git. The owned local services have
+bounded lifetimes; private chain data and transaction journals survive cleanup.
+
+R5 remains pending a usable public Preprod connection. No replacement
+Blockfrost token file was found or supplied, and no self-hosted Preprod stack
+is synced. Our Docker indexer follows local devnet only. The user proposed
+NightForge; actual bounded, read-only HTTP queries of its Preprod API returned
+block 951464 dated May 26, 2026, and `/api/network` still names the retired
+`wss://rpc.preprod.midnight.network` endpoint and ledger 7. Its published API
+documents REST explorer routes, not a current NightForge-hosted RPC and
+GraphQL indexer pair. The
+[provider readiness receipt](critical-review/midnight-native-integration-2026-10-14/preprod-provider-readiness.json)
+records the actual responses and limits; no wallet material/viewing keys were
+sent and no wallet sync or submission was attempted there. Separate supported
+NightForge endpoints, if available, need their own verification. R5 requires
+a working Preprod provider: Blockfrost credentials, an independently synced
+node/indexer, or another compatible RPC/GraphQL pair. Do not silently switch
+to Preview or reuse local balances as Preprod funds. Current Preprod balances
+and a new map deployment remain unverified.
+
+Final scoped [GPT-6 Astra source acceptance](critical-review/midnight-native-integration-2026-10-14/remaining-source-astra-review.txt)
+is preserved verbatim. It covers the consequential compiler/frontend/service
+and driver changes; execution evidence above qualifies runtime outcomes.
+No source-review verdict alone establishes a build, proof or deployment.
 
 R6 concludes **keep the deployed v8 pins and current native compiler path**.
 MinoCrab at `7e7f8c3d6688d439187dc73e7ad744a8f29a101b` is a Rust eDSL,
@@ -512,9 +577,35 @@ R7 recovered both preserved dirty author worktrees. Their exact reviewed WIP
 was archived as `midnight/archive-f-karda-20261014` (`26c1879e4`) and
 `midnight/archive-f-cardalog-20261014` (`dcfa2fb1f`). The original author
 branches remain at their old tips; both clean worktrees were normally removed.
-No stale shared-support regression was merged. Active author worktrees remain
-until their fixes and the integrated qualification finish. Nothing was pushed;
-master remains unchanged.
+No stale shared-support regression was merged. Eight finished Muse worktrees
+were normally retired with their branches retained; the readiness author was
+briefly recreated for its actual SDK address fix. Four redundant root-owned
+Dune edits were preserved in `midnight/archive-remaining-design-{adabasic,pascard,karda,cardalog}-20261014`.
+The untracked retarget recipe notes were preserved byte-for-byte under ignored
+`build/control/recovery/retarget-comparison/` before retirement. After final
+author fixes and local qualification, all nine remaining task worktrees were
+normally retired (including the recreated readiness author). All branch tips
+remain; only the canonical Midnight integration worktree remains registered.
+The owned local node/indexer and official proof server were stopped and
+removed after qualification; their private chain data and journals remain.
+Nothing was pushed; master remains unchanged.
+
+One retirement mistake deleted the ignored service-author
+`build/wallet-recovery.md` before it was preserved. Its original bytes were
+not recovered. The original author reconstructed and reverified these useful
+facts without printing secret values: durable profiles live under
+`/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/{preprod,devnet}.json`,
+with corresponding `secrets/{network}-seed.hex` and
+`secrets/{network}-password.txt` references, all mode 0600; durable state
+directories are mode 0700. Both public addresses re-derive through the pinned
+SDK. Preprod is
+`mn_addr_preprod12mekyplhc3s8k6z762mjv2jvcslkn7exhw43twgcu6d03j2zgwms2g8hu7`,
+matching historical G5. Durable devnet is
+`mn_addr_undeployed1nqhdatus5d6tvye57q854kdrs6ur2ytsl8yaygzfsdy2e3tvtmesdcgp8m`.
+These facts establish recoverable wallet references, not current funds.
+The current local qualification used the separate genesis wallet recorded in
+its receipt. Historical Preprod metrics were inconclusive; a bounded sync
+ended without a completion record. No current funding claim follows.
 
 ### R2 complete map source proposals
 
