@@ -17,10 +17,9 @@ if (![bundleArg, runtimeArg, privateArg, checkedArg, profileArg].every(Boolean))
 const bundle = fs.realpathSync(bundleArg), runtimeRoot = path.resolve(runtimeArg);
 const privateDir = path.resolve(privateArg);
 const checked = JSON.parse(fs.readFileSync(checkedArg, 'utf8'));
-const profile = JSON.parse(fs.readFileSync(profileArg, 'utf8'));
 const runtime = (name) => import(pathToFileURL(path.join(runtimeRoot, name)).href);
 const { loadCheckedContract } = await runtime('loader.mjs');
-const { sdkNetworkId, RuntimeError, localTransactionError } = await runtime('config.mjs');
+const { sdkNetworkId, RuntimeError, localTransactionError, loadProfile } = await runtime('config.mjs');
 
 const fail = (kind) => { const e = new Error(kind); e.kind = kind; throw e; };
 const safeWrite = (name, data) => {
@@ -58,6 +57,8 @@ try {
     fail('runtime-flag-control-not-refused');
   }
   if (mode !== undefined) fail('unknown-mode');
+  const profile = await loadProfile({ stateDirectory: privateDir,
+    profilePath: path.resolve(profileArg), requireWallet: false });
   const loaded = await loadCheckedContract({ validatedBundle });
   const sdkImporterPath = path.join(privateDir, 'sdk-importer.mjs');
   if (!fs.existsSync(path.join(privateDir, 'node_modules')))
