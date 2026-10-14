@@ -18,7 +18,8 @@
     - [:- new_ledger(Cell, map(bytes32, uint64), empty_map).]: exactly one
       initially empty public map cell. Every other type/init shape stays on
       its own route.
-    - [:- predicate(E).], [:- argument(E, Pos, Type, in).],
+    - [:- predicate(E).] with exactly one indicator argument,
+      [:- argument(E, Pos, Type, in).],
       [:- determinism(E, det).]: per-entry ownership; positions are exactly
       [(1, bytes32)] for arity 1 and [(1, bytes32), (2, uint64)] for arity
       2, each declared once, all [in].
@@ -40,9 +41,11 @@
     - Universal Horn facts, specialized at validated ground entry calls:
       exactly one alpha-equivalence class per export of empty-body fact
       with distinct named variables covering all [in] positions
-      (alpha-renamed duplicates collapse). Constants, repeated variables,
-      clause bodies, facts on unexported predicates and missing/empty fact
-      sets are refused.
+      (alpha-renamed duplicates collapse). The anonymous variable [_] is
+      not a named variable and is refused; a named underscore-prefixed
+      variable such as [_Key] remains admitted per language convention.
+      Constants, repeated variables, clause bodies, facts on unexported
+      predicates and missing/empty fact sets are refused.
 
     The existing generic finite planner is never invoked here: it starts
     unbound and rejects these universal heads, and the Uint64 domain is

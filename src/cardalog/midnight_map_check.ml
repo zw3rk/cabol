@@ -329,7 +329,11 @@ let check_source ~filename ~source =
                   ("Entry " ^ entry.name ^ " declares " ^ what
                  ^ " more than once")
           in
-          let _predicate = exactly_once "predicate" "predicate/1" in
+          let predicate_directive =
+            exactly_once "predicate" "predicate/1"
+          in
+          expect_arity predicate_directive.span "predicate/1"
+            predicate_directive.arguments 1;
           let argument_directives = find "argument" in
           let expected_positions =
             List.init entry.arity (fun position -> position + 1)
@@ -570,7 +574,14 @@ let check_source ~filename ~source =
                       List.map
                         (fun argument ->
                           match node argument with
-                          | T.Variable name -> name
+                          | T.Variable name ->
+                              if String.equal name "_" then
+                                refuse argument.span
+                                  "CARDALOG-MIDNIGHT-MAP-FACT"
+                                  ("Entry " ^ entry.name
+                                 ^ " binds every head position to a distinct \
+                                    named variable");
+                              name
                           | _ ->
                               refuse argument.span
                                 "CARDALOG-MIDNIGHT-MAP-FACT"

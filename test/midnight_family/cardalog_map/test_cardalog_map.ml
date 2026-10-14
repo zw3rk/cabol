@@ -435,6 +435,16 @@ let test_duplicate_effects_collapse () =
   let read_fact = "read_balance(Key).\n" in
   let renamed = replace_once text read_fact "read_balance(Other).\n" in
   let _ = checked renamed in
+  let underscore =
+    replace_once text read_fact "read_balance(_Key).\n"
+  in
+  let _ = checked underscore in
+  let underscore_insert =
+    replace_once underscore "insert_and_read(Key, Value)."
+      "insert_and_read(_Key, _Value)."
+  in
+  let _ = checked underscore_insert in
+  let _ = prepared underscore_insert in
   ()
 
 let test_rejections () =
@@ -497,6 +507,21 @@ let test_rejections () =
     (replace_once text "insert_and_read(Key, Value)."
        "insert_and_read(Key, Key).")
     "repeated fact variable";
+  assert_code "CARDALOG-MIDNIGHT-MAP-ARITY"
+    (replace_once text ":- predicate(read_balance/1)."
+       ":- predicate(read_balance/1, unexpected).")
+    "extra predicate argument";
+  assert_code "CARDALOG-MIDNIGHT-MAP-FACT"
+    (replace_once text "read_balance(Key)." "read_balance(_).")
+    "anonymous read fact variable";
+  assert_code "CARDALOG-MIDNIGHT-MAP-FACT"
+    (replace_once text "insert_and_read(Key, Value)."
+       "insert_and_read(_, Value).")
+    "anonymous insert key variable";
+  assert_code "CARDALOG-MIDNIGHT-MAP-FACT"
+    (replace_once text "insert_and_read(Key, Value)."
+       "insert_and_read(Key, _).")
+    "anonymous insert value variable";
   assert_code "CARDALOG-MIDNIGHT-MAP-RULE-BODY"
     (replace_once text "read_balance(Key)." "read_balance(Key) :- true.")
     "fact with body";
