@@ -411,7 +411,7 @@ let test_rhs_for_target_no_double_encode _ =
   in
   assert_equal
     ~msg:"rhs_for_target must not double-encode the escaped literal"
-    {|pad(8, "\x00\xffA\xc3\xa9\xed\x7f\"")|}
+    {|pad(32, "\x00\xffA\xc3\xa9\xed\x7f\"")|}
     (Cabol_midnight.Compact_gen.rhs_for_target ir target source)
 
 (* For this fixture's known bytes the trigram backslash-backslash-x

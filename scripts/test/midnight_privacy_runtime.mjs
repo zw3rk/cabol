@@ -101,10 +101,17 @@ try {
     assert(circuit, `ABI must identify contract interface circuit ${entry.sourceName}`);
     const rows = circuit.machineDiagnostics?.filter((row) =>
       row.contractRejectCode === code && row.sourceName === entry.sourceName && row.phase === 'contract-reject') ?? [];
-    assert.equal(rows.length, 1, `ABI must identify one rejection guard for ${entry.sourceName}/${code}`);
-    assert.equal(rows[0].diagnosticKind, 'declared-contract-reject-point');
-    assert.equal(rows[0].observedFailure, false, 'ABI guard metadata must remain declarative');
-    assert.equal(typeof rows[0].humanMessage, 'string');
+    assert(rows.length > 0, `ABI must identify a rejection guard for ${entry.sourceName}/${code}`);
+    for (const row of rows) {
+      assert.equal(row.diagnosticKind, 'declared-contract-reject-point');
+      assert.equal(row.observedFailure, false, 'ABI guard metadata must remain declarative');
+      assert.equal(typeof row.humanMessage, 'string');
+    }
+    // Some source languages give several REQUIRE statements the same public
+    // code and message. Those guards have one observable rejection identity;
+    // the scenario's state and arguments distinguish the exercised condition.
+    assert.equal(new Set(rows.map((row) => row.humanMessage)).size, 1,
+      `ABI rejection reasons must be unambiguous for ${entry.sourceName}/${code}`);
     return { code, reason: rows[0].humanMessage };
   };
   const guards = {

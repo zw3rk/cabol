@@ -3,9 +3,9 @@
 //! Provenance: `lode/MIDNIGHT_NEXT.md` N2 (E4 map boundary); brief pins upstream
 //! revision `b3551952593f44e82308ca4802bfb849453ea199`, ZKIR 2.1.0, serialized
 //! IR 2.0. This module is additive: the frozen v1 `prove-and-verify` contract
-//! in `lib.rs` is unchanged. Actual C1 artifacts are not enrolled yet, so every
-//! validated request still fails closed downstream in `map_registry` /
-//! `map_adapter`. No artifact hashes are invented here.
+//! in `lib.rs` is unchanged. The code-owned registry enrolls the exact
+//! SDK-proved C1 `insert_and_read` artifacts; other circuits still fail closed
+//! downstream. Requests cannot supply enrollment identities.
 //!
 //! C1 actual source: `test/golden/midnight/map_read_js/map_read_js.cabol`
 //! (`MAP-READ-JS`), circuits `insert_and_read` (5 insert ops + 4 read ops) and
