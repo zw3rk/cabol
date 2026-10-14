@@ -593,6 +593,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Upper extended point: a non-constructor is the script error.
+; Constructor 0 is an infinite fence. Constructor 2 is probed outside
+; this suite, because the pinned evaluator misclassifies that tag.
+(test
+ (name test_karda_upper_kind)
+ (modules test_karda_upper_kind)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Membership's element contract follows the list's declaration.
 ; A declared list Bytes and a raw Data list accept any byte width.
 ; Signatories and a declared list PubKeyHash require 28 bytes.

@@ -10,12 +10,7 @@ module Schema = Locked_prim.Schema
 
 (** [chooseData] reports 0 constructor, 1 map, 2 list, 3 integer, 4 bytes.
     The sixth branch is the backend's unreachable string case. A miss is
-    the script error, never a builtin fault.
-
-    A constructor whose tag is 2 is still a constructor to [unConstrData].
-    The pluc that runs the guard classifies that tag as the list branch of
-    [chooseData]. Positive infinity is that constructor, so a path that
-    must accept it stays on [unConstrData]. *)
+    the script error, never a builtin fault. *)
 let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
     (body : C.term) : C.term =
   let got = H.fresh_var "lk_dk" in
@@ -110,13 +105,15 @@ let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
 
     The view reads one bound. The interval is a constructor of tag 0 with
     exactly two fields; the other bound is counted and not decoded.
-    That bound is a constructor of tag 0 with exactly two fields. A lower
-    extended point must be Finite with one integer; negative infinity,
-    positive infinity and any other tag reject. An upper extended point
-    stays on [unConstrData] so positive infinity (constructor tag 2) still
-    fences on the guard's pluc. The closure is a constructor with no
-    fields: the closed tag keeps the time, and every other tag adjusts
-    by one. *)
+    That bound is a constructor of tag 0 with exactly two fields. Both
+    extended points are tested with [chooseData] before [unConstrData].
+    A lower point must be Finite with one integer; any other tag rejects.
+    An upper point that is Finite has one integer. Constructor 0 and
+    constructor 2 are infinite: the fence is false, and a bare read
+    rejects. Their fields and closure are not checked. Any other tag
+    rejects. A non-constructor is the script error. The closure of a
+    finite point is a constructor with no fields: the closed tag keeps
+    the time, and every other tag adjusts by one. *)
 let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : C.term) : C.term =
   let malformed_msg =
@@ -149,8 +146,8 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     let is_finite = H.fresh_var "lk_is_finite" in
     let is_posinf = H.fresh_var "lk_is_posinf" in
     let is_neginf = H.fresh_var "lk_is_neginf" in
-    (* [unConstrData], not [chooseData]: positive infinity is Constr 2. *)
-    H.bind_primop C.PUnConstrData [ C.TVar ext ] pair
+    expect_data_kind ~cell:ext ~want:0 ~reject:malformed_msg
+      (H.bind_primop C.PUnConstrData [ C.TVar ext ] pair
       (H.bind_primop C.PFstPair [ C.TVar pair ] tag
          (H.bind_primop
             C.PEq
@@ -174,7 +171,7 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
                             C.TValue
                               (C.VInt Schema.Interval.Extended.neg_inf_tag) ]
                           is_neginf
-                          (C.TIf (C.TVar is_neginf, infinite, C.TError infinite_msg)) ))))))
+                          (C.TIf (C.TVar is_neginf, infinite, C.TError infinite_msg)) )))))))
   in
   let decode_bound (bound_d : C.var) : C.term =
     expect_constr ~cell:bound_d ~tag:Schema.Interval.Bound.constr_tag ~arity:2
@@ -185,10 +182,7 @@ let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
         | [ ext; clos ] ->
             if upper then upper_extended ~ext ~clos
             else
-              (* A lower point that is not Finite rejects. [chooseData]
-                 does that for a non-constructor and for positive infinity
-                 on the guard's pluc; the tag test does it for every
-                 other evaluator. *)
+              (* A lower point that is not Finite rejects. *)
               expect_data_kind ~cell:ext ~want:0 ~reject:malformed_msg
                 (let pair = H.fresh_var "lk_lo_pair" in
                  let tag = H.fresh_var "lk_lo_tag" in
