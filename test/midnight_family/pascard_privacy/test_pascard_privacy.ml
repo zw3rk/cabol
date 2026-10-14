@@ -398,6 +398,80 @@ let test_comments_and_trailing_tokens () =
   assert_true (invalid_source (source ^ " trailing"))
     "trailing source tokens were silently ignored"
 
+let first_line_of text marker =
+  (* 1-based line of the first occurrence of [marker]; the lexer counts
+     lines from 1, so a located diagnostic can be pinned to it. *)
+  let marker_length = String.length marker
+  and text_length = String.length text in
+  let rec find index =
+    if index + marker_length > text_length then
+      fail ("marker not found: " ^ marker)
+    else if String.sub text index marker_length = marker then index
+    else find (index + 1)
+  in
+  let offset = find 0 in
+  let lines = ref 1 in
+  for index = 0 to offset - 1 do
+    if text.[index] = '\n' then incr lines
+  done;
+  !lines
+
+let test_partial_privacy_claims () =
+  let claims text =
+    Cabol_pascard.Midnight_privacy_check.claims_source ~filename:"selector.pas"
+      ~source:text
+  in
+  let errors_of text =
+    match
+      Cabol_pascard.Midnight_privacy_check.check_source ~filename:"board.pas"
+        ~source:text
+    with
+    | Ok _ -> []
+    | Error errors -> errors
+  in
+  (* A witness-free privacy source still claims the route: the circuit
+     headers, byte-typed ledgers and Midnight calls are unmistakable,
+     and the checker rejects the undeclared witness use with its source
+     location instead of falling through to the Boolean route. *)
+  let missing_witness =
+    replace_once source "witness secretKey: Bytes32;\n\n" ""
+  in
+  assert_true (claims missing_witness)
+    "witness-free privacy source missed the privacy route";
+  let fetch_line =
+    first_line_of missing_witness "secretKey := MidnightV1.getLocalWitness();"
+  in
+  let undeclared =
+    List.filter
+      (fun e ->
+        e.Cabol_midnight.Checked_input.code
+        = "PASCARD-PRIVACY-UNKNOWN-REFERENCE")
+      (errors_of missing_witness)
+  in
+  assert_true (undeclared <> [])
+    "witness-free privacy source was not rejected for its undeclared witness";
+  assert_true
+    (List.exists
+       (fun e ->
+         let span = e.Cabol_midnight.Checked_input.span in
+         span.filename = "board.pas" && span.line_start = fetch_line)
+       undeclared)
+    "undeclared-witness rejection lost its source location";
+  (* An incomplete witness declaration still claims the route even
+     though the program is no longer complete: the privacy parser
+     reports the located syntax failure. *)
+  let incomplete_decl =
+    replace_once source "witness secretKey: Bytes32;" "witness secretKey"
+  in
+  assert_true (claims incomplete_decl)
+    "privacy source with an incomplete declaration missed the privacy route";
+  assert_rejected_code "PASCARD-PRIVACY-SYNTAX" incomplete_decl;
+  assert_true
+    (List.exists
+       (fun e -> e.Cabol_midnight.Checked_input.span.filename = "board.pas")
+       (errors_of incomplete_decl))
+    "incomplete-declaration rejection lost its source file"
+
 let test_selection () =
   let claims text =
     Cabol_pascard.Midnight_privacy_check.claims_source ~filename:"selector.pas"
@@ -497,5 +571,6 @@ let () =
   test_fixture ();
   test_comments_and_trailing_tokens ();
   test_selection ();
+  test_partial_privacy_claims ();
   print_endline
     "PasCard privacy syntax/checker: complete post/clear, typed effects and rejection controls passed"

@@ -660,10 +660,14 @@ let claims_source ~filename ~source =
      tokens. Disclosure, target and validation markers are never
      dispatch rules: a disclosure-free, wrong-target or otherwise
      invalid privacy source still routes here so this checker reports
-     the failure instead of falling back to the Boolean route. An
-     identifier name alone is never enough: a Boolean source whose
-     argument is renamed to [witness] still has no witness declaration,
-     no byte ledger and no other privacy marker. *)
+     the failure instead of falling back to the Boolean route. A
+     partial program still routes here: the circuit header and a
+     Midnight call frame the family, and either privacy declaration
+     (a witness head at a declaration boundary or a byte-typed ledger)
+     completes the claim. An identifier name alone is never enough: a
+     Boolean source whose argument is renamed to [witness] carries
+     neither declaration form, so its circuit/call frame alone stays
+     on the Boolean route. *)
   let privacy_grammar tokens =
     let tokens = Array.of_list tokens in
     let count = Array.length tokens in
@@ -740,8 +744,8 @@ let claims_source ~filename ~source =
       done;
       !found
     in
-    has_circuit_header && has_witness_decl && has_byte_ledger
-    && has_midnight_call
+    has_circuit_header && has_midnight_call
+    && (has_witness_decl || has_byte_ledger)
   in
   (* Best-effort comment/string stripper for lex-broken sources: the
      lexer failed, so no token stream exists. Line ([//], [#]), brace
@@ -918,8 +922,8 @@ let claims_source ~filename ~source =
           && is_name (index + 2)
           && punct (index + 3) Lparen)
     in
-    has_circuit_header && has_witness_decl && has_byte_ledger
-    && has_midnight_call
+    has_circuit_header && has_midnight_call
+    && (has_witness_decl || has_byte_ledger)
   in
   match Ep_lex.tokenize ~file:filename source with
   | Ok tokens -> privacy_grammar tokens

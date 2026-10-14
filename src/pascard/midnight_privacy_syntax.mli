@@ -145,9 +145,10 @@ val suffix_width_bytes : string -> int option
 val expression_span : expression -> span
 val statement_span : statement -> span
 (** Lexical privacy-grammar dispatch over comment/string-free tokens:
-    a [circuit] header, a [witness] declaration at a declaration
-    boundary, a byte-typed [ledger], and a [MidnightV1] call. An
-    identifier name alone never dispatches. Disclosure, target and
-    validation markers are never dispatch rules, and lex-broken sources
-    fall back to a comment/string-aware scan. Never manufactures typed
-    output. *)
+    a [circuit] header and a [MidnightV1] call, plus a privacy
+    declaration: a [witness] declaration at a declaration boundary or a
+    byte-typed [ledger]. Partial programs missing one declaration form
+    still dispatch; an identifier name alone never does. Disclosure,
+    target and validation markers are never dispatch rules, and
+    lex-broken sources fall back to a comment/string-aware scan. Never
+    manufactures typed output. *)
