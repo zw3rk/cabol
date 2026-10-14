@@ -811,6 +811,41 @@ let test_declared_closure_tags _ =
   assert_error_term "closure tag -1" arts
     (wide ~lower:(constr 0 [ constr 1 [ i 1000 ]; constr (-1) [] ]) ())
 
+(* A literal output used to be copied from the first alternative onto
+   the others, and the opened alternative's variable disappeared.
+   `tx_validity_start(Tx, 1000)` compiles. Closed 1000 and opened 999
+   accept; closed 999, opened 1000, an integer bound, and closure tag
+   3 reject. Tag 3 is the unknown closure in this suite. *)
+let test_literal_endpoint_thresholds _ =
+  let arts = boundary_ok "literal_endpoint.clog" in
+  let unknown = constr 0 [ constr 1 [ i 1000 ]; constr 3 [] ] in
+  assert_unit "closed 1000" arts (wide ~lower:(fin 1000) ());
+  assert_unit "opened 999" arts (wide ~lower:(fin ~closed:false 999) ());
+  assert_error_term "closed 999" arts (wide ~lower:(fin 999) ());
+  assert_error_term "opened 1000" arts (wide ~lower:(fin ~closed:false 1000) ());
+  assert_error_term "integer bound" arts (wide ~lower:(i 9) ());
+  assert_error_term "closure tag 3" arts (wide ~lower:unknown ())
+
+(* `pick(Box, 5)` rewrites the closed clause's repeated `X` to the
+   literal 5 and leaves the opened clause's first field a variable.
+   The opened datum accepts either integer in that field. *)
+let attack_box a b tag = constr 0 [ i a; i b; constr tag [] ]
+
+let attack_info a b tag = datum_info [ attack_box a b tag ]
+
+let test_opened_alternative_keeps_its_variable _ =
+  let arts = boundary_ok "share_bindings.clog" in
+  let check label accept a b tag =
+    let ctx = wide ~info:(attack_info a b tag) () in
+    if accept then assert_unit label arts ctx else assert_error_term label arts ctx
+  in
+  check "opened 1 5" true 1 5 0;
+  check "opened 4 5" true 4 5 0;
+  check "closed 5 5" true 5 5 1;
+  check "closed 1 5" false 1 5 1;
+  check "opened 5 1" false 5 1 0;
+  check "closure tag 3" false 1 5 3
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -849,6 +884,8 @@ let suite =
       "literal of the declared width accepts" >:: test_width_literal_accepts;
       "well-typed literals accept" >:: test_well_typed_literals_accept;
       "only declared closure tags succeed" >:: test_declared_closure_tags;
+      "literal validity endpoint keeps both alternatives" >:: test_literal_endpoint_thresholds;
+      "opened alternative keeps its own variable" >:: test_opened_alternative_keeps_its_variable;
     ]
 
 let () = run_test_tt_main suite

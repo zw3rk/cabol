@@ -222,17 +222,29 @@ let lower_primitive scope (span : Builder.span) (loc : Syntax.span) bound
       lower_error loc
         (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"
            (Locked_primitive.to_string builtin))
-(* Two clause heads that decode one record and differ only by a
-   0-arity constructor tag (opened versus closed). The shared spine is
-   decoded once; the tag is tested after that prefix. *)
+(* Two patterns after the call has substituted into both clauses.
+   They agree when the constructor spine is the same and exactly one
+   0-arity tag differs. A variable agrees with a variable of the same
+   type, whatever its name. A literal agrees only with the same
+   literal. A variable does not agree with a literal: that literal is
+   one clause's own check, and the other clause's variable is still
+   a binding. *)
 type shape_diff =
   | Shape_equal
   | Shape_fork of int list
   | Shape_other
 
+let same_binding_type left right =
+  match (left, right) with
+  | Some left_typ, Some right_typ -> left_typ = right_typ
+  | _ -> false
+
 let rec walk_shape left right path =
   match (left, right) with
-  | T.P_ignore, T.P_ignore | T.P_var _, T.P_var _ -> Shape_equal
+  | T.P_ignore, T.P_ignore -> Shape_equal
+  | T.P_var { typ = left_typ; _ }, T.P_var { typ = right_typ; _ }
+    when same_binding_type left_typ right_typ ->
+      Shape_equal
   | T.P_int { value = left_value; _ }, T.P_int { value = right_value; _ }
     when Z.equal left_value right_value ->
       Shape_equal
@@ -343,6 +355,21 @@ let sole_constructor (clause : T.clause) =
   in
   find None 0 clause.T.head
 
+(* [Some path] when every pattern agrees with [first] at the same
+   single 0-arity fork. [None] when they do not: the caller keeps the
+   clause-by-clause lowering. *)
+let agreed_fork first others =
+  let fork =
+    List.fold_left
+      (fun found other ->
+        match (found, walk_shape first other []) with
+        | Some path, Shape_fork fork when path = fork -> Some path
+        | None, Shape_fork fork -> Some fork
+        | _ -> Some [ -1 ])
+      None others
+  in
+  match fork with Some path when path <> [ -1 ] -> Some path | _ -> None
+
 let shared_fork (clauses : T.clause list) =
   match clauses with
   | [] | [ _ ] -> None
@@ -360,18 +387,9 @@ let shared_fork (clauses : T.clause list) =
               in
               if List.length others <> List.length rest then None
               else
-                let fork =
-                  List.fold_left
-                    (fun found other ->
-                      match (found, walk_shape first_pattern other []) with
-                      | Some path, Shape_fork fork when path = fork -> Some path
-                      | None, Shape_fork fork -> Some fork
-                      | _ -> Some [ -1 ])
-                    None others
-                in
-                match fork with
-                | Some path when path <> [ -1 ] -> Some (position, path)
-                | _ -> None)
+                match agreed_fork first_pattern others with
+                | Some path -> Some (position, path)
+                | None -> None)
       | _ -> None)
 
 let distinct_ints indexes =
@@ -455,15 +473,22 @@ and inline_call scope (span : Builder.span) (loc : Syntax.span) bound name arity
   | Some [] -> Ok (false_term span)
   | Some clauses -> inline_clauses scope span loc bound clauses actuals k
 
-(* Share one checked decomposition when every clause matches the same
-   constructor spine and the clauses differ by one 0-arity tag. The
-   integer fields of that spine are bound once; each tag runs its own
-   body. Anything else keeps the clause-by-clause disjunction. *)
+(* Share one checked decomposition when, after this call's
+   substitution, every rewritten pattern has the same constructor
+   spine and the patterns differ by one 0-arity tag. Common literals
+   stay in that spine. Each clause keeps its own variable names (a
+   repeated name is that clause's equality), prefix tests, body, and
+   suffix, and the clauses run in source order. The original heads
+   are only a candidate: the decision is [agreed_fork] on the
+   rewritten patterns. Anything else, including a literal the others
+   do not share or a variable the first pattern no longer has,
+   returns [None] so the clause-by-clause lowering runs. Disagreement
+   is not a compile refusal. *)
 and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bound
     (clauses : T.clause list) actuals k =
   match shared_fork clauses with
   | None -> None
-  | Some (_position, fork) -> (
+  | Some (_position, _) -> (
       let prefixes_result =
         List.fold_left
           (fun result clause ->
@@ -495,6 +520,12 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                         | _ -> false)
                       rewritten -> (
               let patterns = List.map (fun (pattern, _, _) -> pattern) rewritten in
+              (* The fork and the field checks come from the substituted
+                 patterns. The first clause's literals are common only
+                 when [agreed_fork] says every clause has them. *)
+              match agreed_fork first_pattern (List.tl patterns) with
+              | None -> None
+              | Some fork ->
               let indexes = List.filter_map (zero_index_at fork) patterns in
               let var_sites = List.rev (collect_vars [] [] first_pattern) in
               let shared_vars =
@@ -517,10 +548,7 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                 || List.exists
                      (fun names -> List.length names <> List.length var_sites)
                      clause_vars
-              then
-                Some
-                  (lower_error loc
-                     "cannot lower: shared record alternatives do not agree on the tag or the fields")
+              then None
               else
                 let closure_name = fresh_src scope "closure" in
                 let shared_pattern =
@@ -578,10 +606,7 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                                   clause_vars prefixes)
                            in
                            branch_zero_ctor scope span closure_term alts)))
-          | _ ->
-              Some
-                (lower_error loc
-                   "cannot lower: shared record alternatives do not match one scrutinee")))
+          | _ -> None))
 
 and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
     (clauses : T.clause list) actuals k =
