@@ -2163,8 +2163,10 @@ mod tests {
         // preimage vectors are ever compared.
         let mut request = synthetic_request();
         request.account_key = [0x00u8; MAP_KEY_WIDTH_BYTES];
-        let error = validated_typed_programs(&request)
-            .expect_err("wrong key must refuse");
+        let error = match validated_typed_programs(&request) {
+            Ok(_) => panic!("wrong key must refuse"),
+            Err(error) => error,
+        };
         assert_eq!(error.code, "map-program-mismatch");
     }
 
@@ -2174,8 +2176,10 @@ mod tests {
         // against its own code-owned row before any preimage is consulted.
         let mut request = synthetic_request();
         request.claimed_value = 11;
-        let error = validated_typed_programs(&request)
-            .expect_err("lying claim must refuse");
+        let error = match validated_typed_programs(&request) {
+            Ok(_) => panic!("lying claim must refuse"),
+            Err(error) => error,
+        };
         assert_eq!(error.code, "map-program-mismatch");
     }
 
@@ -2186,8 +2190,10 @@ mod tests {
         // preimage, yet the requested program differs from the proven one.
         let mut request = synthetic_request();
         request.transcript_ops[1] = request.transcript_ops[2].clone();
-        let error = validated_typed_programs(&request)
-            .expect_err("wrong cell must refuse despite unchanged key/value");
+        let error = match validated_typed_programs(&request) {
+            Ok(_) => panic!("wrong cell must refuse despite unchanged key/value"),
+            Err(error) => error,
+        };
         assert_eq!(error.code, "map-program-mismatch");
     }
 
