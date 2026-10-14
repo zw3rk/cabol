@@ -105,8 +105,12 @@ let check_retained ~label ~path ~expected context =
     assert_equal ~msg:(label ^ " must return unit")
       "(program 1.1.0 (con unit ()))" (String.trim (Bytes.to_string result.stdout)))
   else (
+    (* pluc exits 6 for an evaluation error (its failure classes: 2 parse,
+       3 timeout, 4 resource, 5 I/O, 6 evaluation; 1 is usage only). The
+       stderr assertion below still insists the failure is the CEK error
+       term. Before the pluc pin of 2026-10-14 every failure exited 1. *)
     assert_equal ~msg:(label ^ ": " ^ Bytes.to_string result.stderr)
-      (Pluc.Exited 1) result.status;
+      (Pluc.Exited 6) result.status;
     assert_bool (label ^ " must fail in CEK, not parsing/tool setup: " ^ Bytes.to_string result.stderr)
       (contains (Bytes.to_string result.stderr) "Evaluation error: Encountered error term"))
 
