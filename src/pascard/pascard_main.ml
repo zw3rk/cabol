@@ -48,7 +48,8 @@ let usage () =
     \  pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]\n\
     \  pascard cost FILE.pascard\n\
     \  pascard version\n\
-    \  pascard help"
+    \  pascard help\n\
+    \  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0."
 
 module Atomic = Pascard_cli_support.Cli_atomic_publish
 

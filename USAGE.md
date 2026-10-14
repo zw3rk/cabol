@@ -44,11 +44,11 @@ cabol compile --source-map --pretty contract.cabol
 cabol compile --no-optimize contract.cabol
 ```
 
-### Optimization level on the other four languages
-`pascard`, `adabasic`, `karda` and `cardalog` take the same two options on
-`compile` as `cabol`: `-O LEVEL` (0, 1, 2, 3) and `--no-optimize` (same as
-`-O0`). Without them every route keeps its own level (O1 on the locked
-routes), so output is unchanged.
+### Optimization level
+`cabol`, `pascard`, `adabasic`, `karda` and `cardalog` compile at O3 when
+neither `-O` nor `--no-optimize` is given. `-O LEVEL` (0, 1, 2, 3) and
+`--no-optimize` (same as `-O0`) are unchanged. The four languages take those
+two options on `compile`, as `cabol` does.
 ```bash
 pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
 adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]
@@ -412,7 +412,7 @@ Options:
   --stdout                 Output to stdout
   --source-map             Generate source map file
   --source-map-file FILE   Write source map to FILE
-  -O LEVEL                 Set optimization level (0, 1, 2, 3)
+  -O LEVEL                 Set optimization level (0, 1, 2, 3; default 3)
   --no-optimize            Disable optimizations (same as -O0)
   --compact                Use compact output format (no indentation)
   --pretty                 Multi-line UPLC with indentation (works with --source-map)

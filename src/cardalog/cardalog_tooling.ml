@@ -2316,7 +2316,7 @@ let public_typed_compile ~requested_optimization ~input_file ~source ~output_fil
       | Error error -> Error (checked_failure error)
       | Ok checked ->
           Cardalog_public_private.with_compile ~checked ~output_file
-            ~optimization:Cabol_common.Optimization_level.O0 (fun () ->
+            ~optimization:Cabol_common.Optimization_level.default (fun () ->
           match
             Bounded_auth_plan.build_structured ~filename:input_file source
           with
@@ -2377,11 +2377,11 @@ let public_narrowing_compile ~requested_optimization ~input_file ~source ~output
                 try
                   Ok
                     (Cardalog_public_private.with_compile ~checked ~output_file
-                       ~optimization:Cabol_common.Optimization_level.O0
+                       ~optimization:Cabol_common.Optimization_level.default
                        (fun () ->
                          Cardalog_public_private.with_output ~syntax
                            ~source_file:input_file ~source ~output_file
-                           ~optimization:Cabol_common.Optimization_level.O0
+                           ~optimization:Cabol_common.Optimization_level.default
                            (fun () -> Residual_sc_narrowing.compile_with ?requested_optimization program)))
                 with Invalid_argument message -> Error message
               in

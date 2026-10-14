@@ -30,6 +30,7 @@ let usage () =
     \    [-O LEVEL]\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [-O LEVEL | --no-optimize]\n\
+    \  (no -O and no --no-optimize compiles at O3; -O LEVEL is 0..3; --no-optimize is -O0)\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
     \    [--params SIDECAR]\n\
     \    [--mode residual|fixture-residual]\n\

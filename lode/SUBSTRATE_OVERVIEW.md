@@ -148,7 +148,7 @@ ScriptInfo layouts).
 
 ### 3.2 Optimization levels (live truth)
 
-Source: `src/common/optimization_level.ml`. **Default = O1.** CLI:
+Source: `src/common/optimization_level.ml`. **Default = O3.** CLI:
 `-O 0..3`, `--no-optimize` ≡ O0.
 
 | Level | CPS | UPLC |
