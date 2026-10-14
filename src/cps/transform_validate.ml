@@ -69,6 +69,13 @@ let is_empty_literal_operand = function
     flag instead of the strict one was the inverted version of this
     arithmetic (caught by the 2026-08-21 adversarial validator).
 
+    When [closure_tag] is supplied, the caller has already proved it is
+    0 or 1 and that the constructor has no fields (the declared
+    POSIX-TIME-RANGE boundary). Tag 0 shifts; the other admitted tag
+    keeps [value_var]. When the tag is decoded here, the closure must
+    be Constr 0 [] or Constr 1 []. Another tag, a field, or a
+    non-constructor is the script error, never a closed reading.
+
     The strict/closed test is a Bool consumed by [TIf]; the ±1 lives in
     the branches as integer [addInteger]/[subtractInteger] — the Bool
     itself must never be an arithmetic operand (UPLC [addInteger] on a
@@ -93,21 +100,13 @@ let bound_effective_endpoint ?closure_tag ~(bound_fields : string)
   match closure_tag with
   | Some tag_var -> decide tag_var
   | None ->
-  bind_primop PTailList [ TVar bound_fields ] (prefix ^ "_cl_tail") (
-    bind_primop PHeadList [ TVar (prefix ^ "_cl_tail") ] (prefix ^ "_cl_data") (
-      bind_primop PUnConstrData [ TVar (prefix ^ "_cl_data") ] (prefix ^ "_cl_pair") (
-        bind_primop PFstPair [ TVar (prefix ^ "_cl_pair") ] (prefix ^ "_cl_tag") (
-          bind_primop PEq
-            [ TVar (prefix ^ "_cl_tag"); mk_value (VInt 0) ]
-            strict
-            (TIf
-               ( TVar strict,
-                 (* strict: effective = value ± 1 *)
-                 bind_primop shift
-                   [ TVar value_var; mk_value (VInt 1) ]
-                   eff (inner eff),
-                 (* closed: effective = value, unshifted *)
-                 inner value_var ))))))
+      let closure_data = prefix ^ "_cl_data" in
+      bind_primop PTailList [ TVar bound_fields ] (prefix ^ "_cl_tail")
+        (bind_primop PHeadList
+           [ TVar (prefix ^ "_cl_tail") ]
+           closure_data
+           (Transform_v3_helpers.bound_closure_bool ~closure_data ~prefix
+              ~value_var ~dir ~reject:"validity closure is not a Bool" inner))
 
 let signatories_occurs_bound linkage_records =
   let target = Cabol_common.Plutus_v3.TxInfo.signatories in
