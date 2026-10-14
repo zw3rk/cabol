@@ -8,9 +8,9 @@ type value_type =
   | Unit
 type target = Midnight_zkir_v1 | Unsupported_target of string
 type storage = Public_ledger | Public_argument | Local | Witness
-type initializer = Bool of bool | Uint_lit of int | Bytes_lit of string | Absent
+type initial_value = Bool of bool | Uint_lit of int | Bytes_lit of string | Absent
 type declaration = { id : declaration_id; name : string; value_type : value_type;
-  storage : storage; initial_value : initializer; span : span }
+  storage : storage; initial_value : initial_value; span : span }
 type expression =
   | Bool_lit of bool * span | Uint_lit of int * span | Bytes_lit of string * span
   | Reference of declaration_id * span
@@ -430,7 +430,9 @@ let check (c : contract) =
             fail span "MIDNIGHT-READ-AFTER-WRITE"
               "Public reads after a public write on one path are refused. Order guards before writes." in
           let wrote = match statement with
-            | Require e | Reject_if e ->
+            | Require e ->
+                if reads e.condition then refuse e.span; wrote
+            | Reject_if e ->
                 if reads e.condition then refuse e.span; wrote
             | If e ->
                 if reads e.condition then refuse e.span;

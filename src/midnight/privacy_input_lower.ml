@@ -27,6 +27,11 @@ let mdecl (d:declaration) : M.declaration =
     | Absent -> None
     | Bool b -> Some (Cabol_common.Ast.OpBool b)
     | Uint_lit n -> Some (Cabol_common.Ast.OpInteger n)
+    | Bytes_lit text when String.for_all (fun ch -> ch='\000') text ->
+        Some (Cabol_common.Ast.OpIdentifier "LOW-VALUES")
+    (* Keep the source literal length here. The established ABI/exec emitters
+       apply the declared width's zero padding; storing an already padded
+       literal would pad it a second time. *)
     | Bytes_lit text -> Some (Cabol_common.Ast.OpLiteral text) in
   {
     source_name=d.name; compact_name=compact_name d.name; group_path=[];
@@ -61,7 +66,10 @@ let lower checked =
            sub-expressions have no effects, so De Morgan preserves the value. *)
         render (Not (And (Not(a,span),Not(b,span),span),span))
     | Hash {args; _} ->
-        let rendered = List.map operand args in
+        (* The canonical CABOL Compact call keeps tuple arguments as direct
+           operands; parentheses around each reference are not part of the
+           native persistentHash input representation. *)
+        let rendered = List.map render args in
         let types = List.map (fun arg -> match arg with
           | Bool_lit _ -> "Boolean" | Uint_lit _ -> "Uint<64>"
           | Bytes_lit (text,_) -> Printf.sprintf "Bytes<%d>" (String.length text)
@@ -89,6 +97,11 @@ let lower checked =
      native pad owns the fill. Admission already enforced the boundary. *)
   let expr_at_width width e =
     match e with
+    | Bytes_lit (text,_) when String.for_all (fun ch -> ch='\000') text ->
+        (* LOW-VALUES is the established native spelling for an all-zero
+           byte value; the empty pad operand avoids escaping NUL bytes into
+           the Compact expression parser. *)
+        M.expression "LOW-VALUES" (Printf.sprintf "pad(%d, \"\")" width)
     | Bytes_lit (text,_) ->
         M.expression ("\""^escaped text^"\"") (Printf.sprintf "pad(%d, \"%s\")" width (escaped text))
     | _ -> expr e in

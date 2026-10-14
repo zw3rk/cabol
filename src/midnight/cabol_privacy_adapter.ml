@@ -85,11 +85,11 @@ let split_top_level text delimiter =
     parts := String.sub text !start (index - !start) :: !parts;
     start := index + 1 in
   String.iteri (fun index ch ->
-    if !in_string then
+    if !in_string then (
       if !escaped then escaped := false
       else if ch = '\\' then escaped := true
       else if ch = '"' then in_string := false
-    else match ch with
+    ) else match ch with
       | '"' -> in_string := true
       | '(' -> incr depth_paren
       | ')' -> decr depth_paren
@@ -333,12 +333,12 @@ let parse_expression ~loc ids compact =
                         | None ->
                         if not (is_valid_compact_identifier compact) then
                           invalid loc "MIDNIGHT-CABOL-PRIVACY-EXPRESSION"
-                            "CABOL privacy expression is not a supported typed literal, hash or reference";
+                            ("CABOL privacy expression is not a supported typed literal, hash or reference: " ^ compact);
                         (match Hashtbl.find_opt ids compact with
                         | Some id -> Privacy_input.Reference (id, span loc)
                         | None ->
                             invalid loc "MIDNIGHT-CABOL-PRIVACY-REFERENCE"
-                              ("Unresolved CABOL privacy reference " ^ compact)))))))
+                              ("Unresolved CABOL privacy reference " ^ compact))))))
   in
   parse compact
 
@@ -399,7 +399,7 @@ let rec translate_statements ~decls ~ids statements =
       | Midnight_ir.Reject { code; reason; loc = _ } ->
           [ Privacy_input.Reject
               { code; message = Option.value reason ~default:"Transaction rejected"; span = source_span } ]
-      | Midnight_ir.HostCall { target; args; arg_types; returning; loc } ->
+      | Midnight_ir.HostCall { target; args; arg_types; returning; loc; _ } ->
           if not (is_fetch_callback target) then raise Outside;
           if args <> [] || arg_types <> [] then
             invalid loc "MIDNIGHT-CABOL-PRIVACY-CALLBACK"

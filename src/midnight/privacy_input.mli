@@ -52,7 +52,7 @@ type storage = Public_ledger | Public_argument | Local | Witness
 (** [Local] is private working storage; [Witness] is private
     callback/hash-derived storage. Both are tainted by construction. *)
 
-type initializer =
+type initial_value =
   | Bool of bool
   | Uint_lit of int
   | Bytes_lit of string
@@ -60,7 +60,7 @@ type initializer =
 
 type declaration = {
   id : declaration_id; name : string; value_type : value_type;
-  storage : storage; initial_value : initializer; span : span;
+  storage : storage; initial_value : initial_value; span : span;
 }
 
 type expression =

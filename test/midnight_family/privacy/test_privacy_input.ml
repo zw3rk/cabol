@@ -325,7 +325,13 @@ let test_exact_bytes _ =
   assert_bool "author reset writes 32 zero bytes" (is_zero_key (value_of author.id));
   (* The lowering discloses all three writes and renders the native
      zero-right-padding for the byte resets. *)
-  let lowered = Cabol_midnight.Privacy_input_lower.lower ok in
+  let prepared = match Cabol_midnight.Product_service.prepare_privacy ok with
+    | Ok prepared -> prepared
+    | Error errors -> assert_failure ("accepted privacy contract failed product preparation: " ^
+        String.concat "; " (List.map (fun d ->
+          Printf.sprintf "%s:%d:%d [%s] %s" d.Cabol_midnight.Checked_input.span.filename
+            d.span.line_start d.span.col_start d.code d.message) errors)) in
+  let lowered = Cabol_midnight.Product_service.ir prepared in
   let open Cabol_midnight.Midnight_ir in
   let clear_circuit = List.find (fun circuit -> circuit.source_name = "ClearMessage") lowered.circuits in
   let disclosed = List.filter_map (function
@@ -337,7 +343,7 @@ let test_exact_bytes _ =
   assert_bool "message reset renders pad(64, zero fill)" (List.mem "pad(64, \"\")" compacts);
   assert_bool "author reset renders pad(32, zero fill)"
     (List.exists (fun compact ->
-      String.length compact > 9 && String.sub compact 0 9 = "pad(32, \"") compacts)
+      compact = "pad(32, \"\")") compacts)
 
 let ()=run_test_tt_main("typed privacy boundary" >::: [
   "reference bulletin-board shape with ordered disclosure writes" >:: test_reference;

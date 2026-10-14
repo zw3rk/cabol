@@ -41,7 +41,9 @@ let checked_contract source =
   | Cabol_midnight.Cabol_privacy_adapter.Invalid diagnostics ->
       fail
         ("expected checked privacy input, got: "
-        ^ String.concat "; " (List.map (fun d -> d.Cabol_midnight.Privacy_input.code) diagnostics))
+        ^ String.concat "; " (List.map (fun d ->
+            Printf.sprintf "%s:%d:%d [%s] %s" d.Cabol_midnight.Privacy_input.span.filename
+              d.span.line_start d.span.col_start d.code d.message) diagnostics))
   | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
       fail "expected source to be within the privacy adapter subset"
 
@@ -113,14 +115,17 @@ let test_unenrolled_callback_is_outside () =
   | Cabol_midnight.Cabol_privacy_adapter.Checked _ ->
       fail "unenrolled callback reached the typed privacy input"
 
-let test_tainted_display_is_outside () =
+let test_tainted_display_preserves_ir_error () =
   let source =
     replace_once reference "           EXIT-CIRCUIT." "           DISPLAY DERIVED-KEY.\n           EXIT-CIRCUIT."
   in
   match adapter source with
-  | Cabol_midnight.Cabol_privacy_adapter.Outside_subset -> ()
-  | Cabol_midnight.Cabol_privacy_adapter.Invalid _ ->
-      fail "tainted display was claimed by the privacy adapter"
+  | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
+      fail "DISPLAY IR error was downgraded to an unsupported-slice result"
+  | Cabol_midnight.Cabol_privacy_adapter.Invalid diagnostics ->
+      check (List.exists (fun d -> d.Cabol_midnight.Privacy_input.code = "MIDNIGHT-PRIVACY-001") diagnostics)
+        ("tainted DISPLAY did not preserve its original IR diagnostic: " ^
+         String.concat "; " (List.map (fun (d : Cabol_midnight.Privacy_input.diagnostic) -> d.code ^ ": " ^ d.message) diagnostics))
   | Cabol_midnight.Cabol_privacy_adapter.Checked _ ->
       fail "tainted display reached the typed privacy input"
 
@@ -234,8 +239,8 @@ let test_exact_bytes_end_to_end () =
     | Cabol_midnight.Privacy_input.Uint_lit (0, _) -> true
     | _ -> false
   in
-  let is_empty_message = function
-    | Cabol_midnight.Privacy_input.Bytes_lit ("", _) -> true
+  let is_zero_message = function
+    | Cabol_midnight.Privacy_input.Bytes_lit (text, _) -> text = String.make 64 '\000'
     | _ -> false
   in
   let is_zero_key = function
@@ -248,7 +253,7 @@ let test_exact_bytes_end_to_end () =
     | None -> fail ("CLEAR-MESSAGE lost its write to " ^ name)
   in
   check (is_uint_zero (value_of "BOARD-STATUS")) "status reset is not 0";
-  check (is_empty_message (value_of "CURRENT-MESSAGE")) "message reset is not the empty SPACES value";
+  check (is_zero_message (value_of "CURRENT-MESSAGE")) "message reset is not 64 zero bytes";
   check (is_zero_key (value_of "AUTHOR-PUBLIC-KEY")) "author reset is not 32 zero bytes"
 
 let test_uint_linkage_is_outside () =
@@ -277,7 +282,7 @@ let () =
   test_renamed_reference ();
   test_undisclosed_write_is_invalid ();
   test_unenrolled_callback_is_outside ();
-  test_tainted_display_is_outside ();
+  test_tainted_display_preserves_ir_error ();
   test_initialized_witness_is_outside ();
   test_wrong_reference_is_invalid ();
   test_enrolled_callback_args_are_invalid ();
