@@ -116,6 +116,13 @@ let parse_cell_type (t : T.term T.located) =
   let name =
     match t.node with
     | T.Atom name when T.is_lower_identifier name -> name
+    | T.Atom name
+      when String.length name > 5
+           && String.equal (String.sub name 0 5) "bytes" ->
+        (* Bytes-like words route to width validation even when the suffix
+           breaks lowercase syntax, so a malformed width is a precise TYPE
+           refusal rather than a generic TERM refusal. *)
+        name
     | T.Atom _ ->
         refuse t.span "CARDALOG-MIDNIGHT-PRIVACY-TERM"
           "Expected a type atom using lowercase CardaLog identifier syntax"
@@ -183,8 +190,8 @@ let privacy_value_type = function
   | Bytes { width; padded } ->
       Privacy.Bytes
         {
-          Privacy.width = width;
-          Privacy.policy =
+          width;
+          policy =
             (if padded then Privacy.Padded else Privacy.Exact);
         }
 
@@ -308,13 +315,15 @@ let check_source ~filename ~source =
         | [] -> fallback_span filename
       in
       let run () =
-        let statements = List.map (fun st -> st.node) program in
+        let statements =
+          List.map (fun (st : T.statement T.located) -> st.node) program
+        in
         let directives, clauses =
           List.fold_left
             (fun (directives, clauses) -> function
-              | S.Directive directive -> directive :: directives, clauses
-              | S.Clause clause -> directives, clause :: clauses
-              | S.Query (_, span) ->
+              | T.Directive directive -> directive :: directives, clauses
+              | T.Clause clause -> directives, clause :: clauses
+              | T.Query (_, span) ->
                   refuse span "CARDALOG-MIDNIGHT-PRIVACY-QUERY"
                     "Queries are not entries in a Midnight privacy source")
             ([], []) statements
@@ -589,7 +598,7 @@ let check_source ~filename ~source =
               match d.arguments with
               | first :: second :: _ -> (
                   match first.node, second.node with
-                  | T.Indicator (candidate, arity), T.Atom other
+                  | T.Indicator (_candidate, arity), T.Atom other
                     when Z.equal arity Z.one
                          && T.is_lower_identifier other
                          && String.equal other local_name ->
@@ -724,7 +733,7 @@ let check_source ~filename ~source =
                  ^ " declares each local exactly once");
               let rec resolve_locals earlier = function
                 | [] -> []
-                | (d, local_name) :: rest ->
+                | ((d : T.directive), local_name) :: rest ->
                     let typ =
                       parse_cell_type (List.nth d.arguments 2)
                     in
@@ -767,7 +776,8 @@ let check_source ~filename ~source =
                                   "CARDALOG-MIDNIGHT-PRIVACY-HASH"
                                   "Persistent hashing requires at least one \
                                    bytes argument";
-                              let resolve_hash_argument arg =
+                              let resolve_hash_argument
+                                  (arg : T.term T.located) =
                                 match arg.node with
                                 | T.String text -> Hash_bytes text
                                 | T.Atom name -> (
@@ -953,7 +963,7 @@ let check_source ~filename ~source =
                   (fun local -> String.equal local.local_name local_name)
                   locals
               in
-              let resolve_literal t =
+              let resolve_literal (t : T.term T.located) =
                 match t.node with
                 | T.Atom name
                   when T.is_lower_identifier name
@@ -977,7 +987,7 @@ let check_source ~filename ~source =
                     refuse t.span "CARDALOG-MIDNIGHT-PRIVACY-TERM"
                       "Literals are true, false, zero<N> or string literals"
               in
-              let resolve_side t =
+              let resolve_side (t : T.term T.located) =
                 match t.node with
                 | T.Call (constant, [ literal ])
                   when String.equal constant.node "constant" ->
@@ -1320,12 +1330,12 @@ let check_source ~filename ~source =
               let guard =
                 Privacy.Reject_if
                   {
-                    Privacy.condition =
+                    condition =
                       Privacy.Not (relation_match, condition_span);
-                    Privacy.code = "CARDALOG-RELATION-FAILURE";
-                    Privacy.message =
+                    code = "CARDALOG-RELATION-FAILURE";
+                    message =
                       "The finite relation has no matching case";
-                    Privacy.span = condition_span;
+                    span = condition_span;
                   }
               in
               let staged_locals =
@@ -1341,9 +1351,9 @@ let check_source ~filename ~source =
                         Some
                           (Privacy.Fetch_witness
                              {
-                               Privacy.callback = callback_name;
-                               Privacy.target = target;
-                               Privacy.span = at;
+                               callback = callback_name;
+                               target;
+                               span = at;
                              })
                     | Derived_hash hash_args ->
                         let arguments =
@@ -1363,12 +1373,12 @@ let check_source ~filename ~source =
                         Some
                           (Privacy.Assign_local
                              {
-                               Privacy.target = target;
-                               Privacy.value =
+                               target;
+                               value =
                                  Privacy.Hash
-                                   { Privacy.args = arguments;
-                                     Privacy.span = at };
-                               Privacy.span = at;
+                                   { args = arguments;
+                                     span = at };
+                               span = at;
                              }))
                   model.locals
               in
@@ -1380,16 +1390,16 @@ let check_source ~filename ~source =
                     let left, right = req.req_condition in
                     Privacy.Require
                       {
-                        Privacy.condition =
+                        condition =
                           Privacy.Equal
                             ( expression_of_value model.entry_name at left,
                               expression_of_value model.entry_name at
                                 right,
                               at );
-                        Privacy.code = req.req_code;
-                        Privacy.message =
+                        code = req.req_code;
+                        message =
                           "CardaLog post-success requirement failed";
-                        Privacy.span = at;
+                        span = at;
                       })
                   model.requirements
               in
@@ -1399,11 +1409,11 @@ let check_source ~filename ~source =
                     let at = to_privacy write.write_span in
                     Privacy.Write_public
                       {
-                        Privacy.target = ledger_id write.write_cell;
-                        Privacy.value =
+                        target = ledger_id write.write_cell;
+                        value =
                           expression_of_value model.entry_name at
                             write.write_value;
-                        Privacy.span = at;
+                        span = at;
                       })
                   model.writes
               in

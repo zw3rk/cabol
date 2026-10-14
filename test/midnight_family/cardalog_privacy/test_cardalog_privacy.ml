@@ -64,7 +64,7 @@ let rejected text =
   | Error _ -> true
   | Ok _ -> false
 
-let rejection_codes text =
+let _rejection_codes text =
   match K.check_source ~filename ~source:text with
   | Error errors -> List.map (fun d -> d.C.code) errors
   | Ok _ -> fail "mutated source was accepted"
@@ -184,8 +184,8 @@ let test_admission () =
   (match post.P.effects with
   | [
     P.Reject_if _;
-    P.Fetch_witness { P.callback = callback; _ };
-    P.Assign_local { P.value = P.Hash _; _ };
+    P.Fetch_witness { callback; _ };
+    P.Assign_local { value = P.Hash _; _ };
     P.Write_public _;
     P.Write_public _;
     P.Write_public _;
@@ -212,8 +212,8 @@ let test_admission () =
   | [
     P.Reject_if _;
     P.Fetch_witness _;
-    P.Assign_local { P.value = P.Hash _; _ };
-    P.Require { P.code = code; _ };
+    P.Assign_local { value = P.Hash _; _ };
+    P.Require { code; _ };
     P.Write_public _;
     P.Write_public _;
     P.Write_public _;
@@ -526,25 +526,25 @@ let test_shared_taint_law () =
       P.effects =
         [
           P.Fetch_witness
-            { P.callback = "GET-LOCAL-WITNESS"; P.target = secret.P.id;
-              P.span = span };
+            { callback = "GET-LOCAL-WITNESS"; target = secret.P.id;
+              span };
           P.Assign_local
-            { P.target = flag.P.id; P.value = tainted_condition;
-              P.span = span };
+            { target = flag.P.id; value = tainted_condition;
+              span };
           P.If
             {
-              P.condition = P.Reference (flag.P.id, span);
-              P.then_body =
+              condition = P.Reference (flag.P.id, span);
+              then_body =
                 [
                   P.Write_public
                     {
-                      P.target = status.P.id;
-                      P.value = P.Bool_lit (true, span);
-                      P.span = span;
+                      target = status.P.id;
+                      value = P.Bool_lit (true, span);
+                      span;
                     };
                 ];
-              P.else_body = [];
-              P.span = span;
+              else_body = [];
+              span;
             };
           P.Return_unit span;
         ];
