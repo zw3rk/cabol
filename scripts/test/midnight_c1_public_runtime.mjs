@@ -206,6 +206,14 @@ try {
   safeWrite('runtime-result.json', JSON.stringify(report) + '\n');
   process.stdout.write(JSON.stringify(report) + '\n');
 } catch (error) {
+  // Code locations identify an API/setup boundary without exposing SDK messages.
+  const locations = String(error?.stack ?? '').split('\n')
+    .filter((line) => /^\s+at\s/.test(line))
+    .flatMap((line) => {
+      const match = line.match(/\/([A-Za-z0-9_.-]+\.m?js):(\d+):(\d+)/);
+      return match ? [{ file: match[1], line: Number(match[2]), column: Number(match[3]) }] : [];
+    }).slice(0, 5);
+  safeWrite('runtime-error-locations.json', JSON.stringify({ stage, locations }) + '\n');
   process.stderr.write(`midnight_c1_public_runtime: failed stage=${stage} kind=${error?.kind ?? error?.code ?? 'unknown'}\n`);
   process.exitCode = 1;
 }
