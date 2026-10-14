@@ -22,8 +22,12 @@ Evidence, all mechanical:
   effect. A later markdown heading, or a later rule heading, ends it.
   ``**New rule`` is a lead-in, not a new entry, so it does not end it.
 * nearby title: a word sequence taken from that entry's heading and from
-  no other entry of the same number, within eight tokens of the citation.
-  A single word counts only when it sits next to the number.
+  no other entry of the same number. A word counts only when it is at
+  least six letters and sits next to the number; two such words may sit
+  a little further out. Function words and short words do not count.
+* nearby lane: a lane token within 40 characters of the number.
+  A section banner for a different lane blocks the commit and the
+  subject, so a merge commit cannot rename another lane's text.
 
 If the signals that fire do not intersect in exactly one entry, the
 citation is undecidable. Default is a dry run. ``--apply --yes`` writes.
@@ -344,14 +348,31 @@ def build_phrases(entries):
 # A title phrase counts only this close to the number. A long JSON
 # proposal or table row must not be decided by a phrase at the other end.
 TITLE_RADIUS = 8
+# A content word is at least this long. Shorter heading words ("bound",
+# "upper", "value", "is a") are not a link to that entry.
+CONTENT_MIN = 6
+# One content word must sit next to the number. Two content words may sit
+# anywhere inside TITLE_RADIUS.
+SINGLE_RADIUS = 3
+
+
+def _content_at(ng, start):
+    return [start + k for k, tok in enumerate(ng)
+            if len(tok) >= CONTENT_MIN and tok not in STOP]
+
+
+def phrase_accepted(ng, start, id_at):
+    """True when this unique phrase is close enough to count as a title link."""
+    at = _content_at(ng, start)
+    if len(at) >= 2:
+        return min(abs(p - id_at) for p in at) <= TITLE_RADIUS
+    if len(at) == 1:
+        return abs(at[0] - id_at) <= SINGLE_RADIUS
+    return False
 
 
 def phrase_hits(entry_group, window_tokens, id_at):
-    """Entries whose unique phrase sits next to the number.
-
-    Multi-word phrases match within TITLE_RADIUS tokens. A single word
-    matches only within two tokens, so a distant 'value' does not decide.
-    """
+    """Entries whose unique heading phrase sits next to the number."""
     lo = max(0, id_at - TITLE_RADIUS)
     hi = min(len(window_tokens), id_at + TITLE_RADIUS + 2)
     near = window_tokens[lo:hi]
@@ -361,11 +382,10 @@ def phrase_hits(entry_group, window_tokens, id_at):
         ok = False
         for ng in e.phrases:
             n = len(ng)
-            limit = 2 if n == 1 else TITLE_RADIUS
             for i in range(0, len(near) - n + 1):
                 if tuple(near[i:i + n]) != ng:
                     continue
-                if abs(i - near_at) <= limit:
+                if phrase_accepted(ng, i, near_at):
                     ok = True
                     break
             if ok:
@@ -408,6 +428,10 @@ def decide(old_id, prev, line, start, end, blame_commit, blame_subject,
 
     if blame_commit:
         same = [e for e in group if e.intro_commit and e.intro_commit == blame_commit]
+        # The open section is another lane's text. The merge commit that
+        # introduced both does not decide this number.
+        if same and banner and not any(e.lane == banner for e in same):
+            same = []
         if same:
             signals.append(("commit", same))
     if blame_subject:
@@ -425,8 +449,20 @@ def decide(old_id, prev, line, start, end, blame_commit, blame_subject,
         nearby = set(wtoks[max(0, id_at - 6):id_at + 8])
         if uniq and "another" in nearby and not any(e.lane in nearby or e.lane_raw.lower() in nearby for e in uniq):
             uniq = []
+        if uniq and banner and banner not in {e.lane for e in uniq}:
+            uniq = []
         if uniq:
             signals.append(("subject", uniq))
+    near_named = []
+    seen_near = set()
+    snippet = line[max(0, start - 40):min(len(line), end + 40)]
+    for lane in lanes_in(snippet):
+        for e in by_lane.get(lane, []):
+            if e.key not in seen_near:
+                seen_near.add(e.key)
+                near_named.append(e)
+    if near_named:
+        signals.append(("nearby", near_named))
     if banner and by_lane.get(banner):
         signals.append(("section", by_lane[banner]))
     if active is not None and active.catalogue_old == old_id:

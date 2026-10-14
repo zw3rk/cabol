@@ -200,6 +200,51 @@ class Attribution(unittest.TestCase):
             repo.read_extra("notes/cite.md"),
             "CBL-310 and XCBL-31 and CBL-32 arithmetic\n")
 
+    def test_phrase_needs_a_long_word_next_to_the_number(self):
+        self.assertFalse(R.phrase_accepted(("bound",), 0, 2))
+        self.assertFalse(R.phrase_accepted(("is", "a"), 0, 5))
+        self.assertFalse(R.phrase_accepted(("the", "context"), 0, 6))
+        self.assertTrue(R.phrase_accepted(("strict",), 0, 2))
+        self.assertTrue(R.phrase_accepted(("probes",), 0, 3))
+        self.assertFalse(R.phrase_accepted(("probes",), 0, 4))
+        self.assertTrue(R.phrase_accepted(("compute", "arithmetic"), 1, 5))
+
+    def test_other_lanes_banner_blocks_the_subject(self):
+        repo = Repo({"notes/cite.md": (
+            "Applied verbatim from lane IP's REGISTER PROPOSAL "
+            "(review-ACCEPTed).\n"
+            "\n"
+            "a new positive rule is inserted after CBL-31.\n")})
+        self.addCleanup(repo.close)
+
+        def blame(_root, rel):
+            if os.path.basename(rel) == "cabol.md":
+                return cabol_blame(_root, rel)
+            return [("c" * 40, "gap-closure(M-C): lane report")] * 8
+
+        result = R.run(repo.root, True, blame_fn=blame, out=io.StringIO())
+        self.assertIn("after CBL-31.\n", repo.read_extra("notes/cite.md"))
+        cited = [o for o in result["occs"] if o["rel"].endswith("cite.md")]
+        self.assertEqual(len(cited), 1)
+        self.assertIsNone(cited[0]["entry"])
+
+    def test_nearby_lane_token_decides(self):
+        repo = Repo({"notes/cite.md": "see the CBL-31 (M-C) note in the margin\n"})
+        self.addCleanup(repo.close)
+
+        def blame(_root, rel):
+            if os.path.basename(rel) == "cabol.md":
+                return cabol_blame(_root, rel)
+            return [("e" * 40, "docs: a note with no lane")] * 5
+
+        result = R.run(repo.root, True, blame_fn=blame, out=io.StringIO())
+        self.assertEqual(
+            repo.read_extra("notes/cite.md"),
+            "see the CBL-32 (M-C) note in the margin\n")
+        cited = [o for o in result["occs"] if o["rel"].endswith("cite.md")]
+        self.assertEqual(cited[0]["entry"].lane, "MC")
+        self.assertIn("nearby=MC", cited[0]["evidence"])
+
     def test_title_within_radius_decides_and_a_distant_title_does_not(self):
         near = "the COMPUTE arithmetic law is CBL-31 today\n"
         far = (
