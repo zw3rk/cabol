@@ -289,8 +289,9 @@ def main() -> int:
         env=flag_off_env, cwd=ROOT, private=private, expected=0, timeout=args.timeout)
     if (runtime_gate.get("format") != "cabol-midnight-c1-runtime-gate" or
             runtime_gate.get("refused") is not True or
-            runtime_gate.get("errorCode") != "MIDNIGHT-PRODUCT-PACKAGE" or
-            runtime_gate.get("sdkProviderInitialized") is not False):
+            runtime_gate.get("errorCode") != "MIDNIGHT-PRODUCT-INPUT" or
+            runtime_gate.get("sdkProviderInitialized") is not False or
+            runtime_gate.get("sdkImportStarted") is not False):
         raise QualificationError("runtime map flag refusal did not occur before provider initialization")
     result = run("ordinary-sdk-cycle", [str(node), str(ROOT / "scripts/test/midnight_c1_public_runtime.mjs"),
         str(output_bundle), str(runtime), str(private), str(descriptor), str(profile)],
