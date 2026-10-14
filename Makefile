@@ -24,6 +24,7 @@ MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/offlin
 MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/replay.json
 MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE ?= $(CURDIR)/build/midnight-product-evidence/devnet/devnet.json
 MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS = $(filter-out $(wildcard test/midnight_product/runtime/sdk-*.test.mjs),$(wildcard test/midnight_product/runtime/*.test.mjs))
+MIDNIGHT_PRODUCT_MAP_UNIT_TESTS = $(wildcard scripts/test/runtime/c1-map-*.test.mjs)
 
 # Expand user paths from the environment in the shell, never as command text.
 export MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS
@@ -99,7 +100,7 @@ test-midnight-product-ocaml-environment: ## Check public OCaml environment isola
 test-midnight-product-node: ## Run runtime unit checks with the pinned installed Node and native lock
 	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
 	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
-	env -i PATH="$$PATH" CABOL_MIDNIGHT_SDK_ROOT="$$runtime_output/share/cabol/midnight" CABOL_TEST_SDK_ROOT="$$runtime_output/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$$runtime_output/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$$runtime_output/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs $(MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS) test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
+	env -i PATH="$$PATH" CABOL_MIDNIGHT_SDK_ROOT="$$runtime_output/share/cabol/midnight" CABOL_TEST_SDK_ROOT="$$runtime_output/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$$runtime_output/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$$runtime_output/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs $(MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS) $(MIDNIGHT_PRODUCT_MAP_UNIT_TESTS) test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
 
 test-midnight-product-schema: ## Validate frozen positive/negative schemas through production seams offline
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }

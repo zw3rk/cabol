@@ -134,7 +134,7 @@ try {
       createPublicDataProvider: async () => ({ queryContractState: async () => contractState }),
     } });
   stage = 'empty-read';
-  const empty = await readCurrent(compactRuntime.ContractState.deserialize(state.serialize()));
+  const empty = await readCurrent(state);
   if (!Array.isArray(empty.ledger) || empty.ledger.length !== 1 ||
       empty.ledger[0].sourceName !== mapCell.sourceName || empty.ledger[0].value?.kind !== 'map' ||
       !Array.isArray(empty.ledger[0].value.entries) || empty.ledger[0].value.entries.length !== 0)
@@ -189,7 +189,7 @@ try {
     if (!state) fail('accepted-state-missing');
   }
   stage = 'public-readback';
-  const final = await readCurrent(compactRuntime.ContractState.deserialize(state.serialize()));
+  const final = await readCurrent(state);
   const finalCells = final.ledger;
   if (!Array.isArray(finalCells) || finalCells.length !== 1 || finalCells[0].sourceName !== mapCell.sourceName)
     fail('unexpected-public-ledger-shape');
