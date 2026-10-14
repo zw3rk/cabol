@@ -92,29 +92,44 @@ name/flag pins); `OutOfGas` is a resource control and can never satisfy a
 semantic negative. `test_check_map_oracle.py` covers the three historical
 false-success probes.
 
-## 6. Execution status: NOT YET RUN
+## 6. Execution status: EXECUTED 2026-10-14 (root-run, lane-recorded)
 
-No heavyweight build or run has been performed in this lane (shared heavy
-gate pending). The proposed commands for controller scheduling are:
+The controller root executed source commit `0aad69b53` through the shared
+heavy gate: pinned six-rlib plus blst hashes verified exactly, actual
+`rustc` 1.95 compile succeeded, and the VM oracle ran 12/12 cases with
+exact pinned variants. The author lane performed no heavy build or run;
+it recorded the resulting public capture with lightweight Python only.
+Authoritative root commands are retained at
+`../cabol-midnight-native-integration-20261013/build/midnight-workflow-20261014/{oracle-compile-argv.json,compile-oracle.py,capture-oracle.py}`.
 
-1. Verify pinned rlib hashes (read-only):
-   `sha256sum <proof-server-checkout>/build/midnight-proof-server/target/debug/deps/libmidnight_{base_crypto,transient_crypto,serde_json→libserde_json,onchain_vm,onchain_state,storage}-*.rlib`
-   against `cabol-midnight-oracle-ops-executed-provenance.json` rows, plus
-   `libblst.a`.
-2. Compile (one `rustc`, timeout 180, same shape as the provenance
-   `compileCommand` with identical `--extern` set):
-   `rustc --edition=2024 --crate-name cabol_midnight_map_oracle_vm
-   scripts/midnight/map_oracle/map_oracle_vm.rs -L dependency=<deps>
-   -L native=<blst-out> --extern base_crypto=… --extern transient_crypto=…
-   --extern serde_json=… --extern onchain_vm=… --extern runtime_state=…
-   --extern storage=… -o /tmp/cabol-midnight-map-oracle-vm`
-3. Run (timeout 60): `/tmp/cabol-midnight-map-oracle-vm | tee
-   scripts/midnight/map_oracle/captures/<date>/map-oracle-vm.json`;
-   exit nonzero on any case failure.
-4. Check: `python3 scripts/midnight/map_oracle/check_map_oracle.py
-   scripts/midnight/map_oracle/captures/<date>/map-oracle-vm.json
-   --cases scripts/midnight/map_oracle/fixtures/cases.json`.
-5. Record provenance (commands, hashes, exit statuses) next to the capture.
+- Capture: `captures/2026-10-14/map-oracle-vm.json`
+  (sha256 `cab0b40abf39bdbea7acb6843f53502f521999f86b715816fbead6676f4d74ad`,
+  42065 bytes; byte-identical to the root-placed `build/map-oracle-vm.actual.json`).
+- Provenance: `captures/2026-10-14/map-oracle-vm.provenance.json`
+  (source/executable/capture digests, root-reported compile/run exits,
+  lane-observed checker/unittest outcomes, linked dependency authority).
+- Measured outcomes (12 cases, `allPassed: true`):
+  6 ok (insert, read, second insert 171205, second read, coexistence
+  reread, measured-limit reread with gas identical to the unbounded
+  present read); 5 semantic negatives with pinned variants
+  (`ReadMismatch` x2 for wrong claim / wrong-value state, `ExpectedCell`
+  for the absent key, `TypeError` for the wrong cell, `Decode` for the
+  wrong op order); 1 resource control (`OutOfGas` on the tiny-limit row
+  only).
+- Checks: `check_map_oracle.py` on the committed capture exits 0
+  (`MAP-ORACLE-CHECK-OK: 12 cases`); `test_check_map_oracle.py` 4/4 pass
+  (valid 12-row shape accepted; the 3 historical false-success probes —
+  wrong-claim `OutOfGas` smuggle, unrelated variant, removed gas rows —
+  all rejected with exit 2).
+- Gas sample (`RunningCost`, `gas_limit None` runs): insert
+  read=170000000/compute=195029125; present read read=255000000/
+  compute=264495191; second insert read=170000000/compute=195026589;
+  second-pair read read=340000000/compute=349490467. Rejections carry no
+  `gasCost`.
+
+This is verify-mode VM execution evidence, not map proof/preimage parity
+and not public admission. Old evidence under
+`lode/.../captured/upstream-aligned-2026-10-13/` is preserved verbatim.
 
 ## 7. Direct dependencies / lock requirements (report; no changes made)
 
@@ -134,7 +149,10 @@ gate pending). The proposed commands for controller scheduling are:
 
 ## Files
 
-- `map_oracle_vm.rs` — harness source (unexecuted until §6 runs).
+- `map_oracle_vm.rs` — harness source (executed 2026-10-14 at `0aad69b53`, §6).
 - `check_map_oracle.py` — structural outcome-class checker (no expected bytes).
+- `test_check_map_oracle.py` — focused checker rejection tests (3 false-success probes).
 - `fixtures/keys.json` — raw public key/value vectors.
 - `fixtures/cases.json` — required case matrix with outcome classes.
+- `captures/2026-10-14/map-oracle-vm.json` — actual executed 12-case capture.
+- `captures/2026-10-14/map-oracle-vm.provenance.json` — executed provenance record.
