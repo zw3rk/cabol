@@ -23,6 +23,8 @@ import {
   atomicWrite,
   classifyProxyError,
   deriveCallActuals,
+  parseArgs,
+  parseCallValue,
   startCaptureProxy,
   valueToString,
   withDeadline,
@@ -77,6 +79,40 @@ test('deriveCallActuals pins the enrolled C1 call and refuses shape drift', () =
   assert.throws(() => assertEnrolledC1(drifted, 'insert_and_read'));
 });
 
+test('enrolled gate admits read_balance read-only and parameterized exact-u64 values', () => {
+  assert.doesNotThrow(() => assertEnrolledC1(c1Exec, 'insert_and_read'));
+  assert.doesNotThrow(() => assertEnrolledC1(c1Exec, 'read_balance'));
+  assert.throws(() => assertEnrolledC1(c1Exec, 'missing_circuit'),
+    (error) => error.harnessKind === 'circuit-outside-enrolled-subset' && error.harnessExit === 2);
+  const withInsert = JSON.parse(JSON.stringify(c1Exec));
+  const read = withInsert.circuits.find((c) => c.compactName === 'read_balance');
+  read.body.push({ step: 'query-map-insert', cell: 0, descriptor: 'd2' });
+  assert.throws(() => assertEnrolledC1(withInsert, 'read_balance'));
+  const readActuals = deriveCallActuals(c1Exec, 'read_balance');
+  assert.equal(readActuals.length, 1);
+  assert.equal(readActuals[0].input.compactName, 'account_key');
+  const wide = deriveCallActuals(c1Exec, 'insert_and_read', 171205n);
+  assert.equal(wide[1].value, 171205n);
+  const max = deriveCallActuals(c1Exec, 'insert_and_read', 18446744073709551615n);
+  assert.equal(max[1].value, 18446744073709551615n);
+  assert.throws(() => deriveCallActuals(c1Exec, 'insert_and_read', -1n));
+  assert.throws(() => deriveCallActuals(c1Exec, 'insert_and_read', 18446744073709551616n));
+});
+
+test('parseCallValue defaults exact-u64 and refuses out-of-range', () => {
+  assert.equal(parseCallValue(null), 10n);
+  assert.equal(parseCallValue(undefined), 10n);
+  assert.equal(parseCallValue('171205'), 171205n);
+  assert.equal(parseCallValue('18446744073709551615'), 18446744073709551615n);
+  assert.throws(() => parseCallValue('18446744073709551616'));
+  assert.throws(() => parseCallValue('-1'));
+  assert.throws(() => parseCallValue('10.5'));
+  const parsed = parseArgs(['b', 'r', 'p', '--profile', 'x', '--metadata-out', 'y',
+    '--circuit', 'read_balance', '--call-value', '171205']);
+  assert.equal(parsed.circuit, 'read_balance');
+  assert.equal(parsed.callValue, 171205n);
+});
+
 test('valueToString renders public call strings without payloads', () => {
   assert.equal(valueToString(new Uint8Array([0, 255])), '00ff');
   assert.equal(valueToString(10n), '10');
@@ -125,6 +161,54 @@ test('capture proxy saves exact /check bytes mode 600 before forwarding', async 
   const missing = await fetch(`${proxy.url}status`, { method: 'GET' });
   assert.equal(missing.status, 404);
   await missing.arrayBuffer();
+});
+
+test('capture proxy saves exact /prove bytes mode 600 separately before forwarding', async (t) => {
+  const upstreamReceived = [];
+  const upstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      upstreamReceived.push({ url: req.url, body: Buffer.concat(chunks) });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.end(Buffer.from([7, 7]));
+    });
+  });
+  const upstreamPort = await bindLoopback(t, upstream);
+  if (upstreamPort === null) return;
+  t.after(() => new Promise((resolve) => upstream.close(() => resolve())));
+  const privateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-map-proxy-test-'));
+  t.after(() => fs.rmSync(privateDir, { recursive: true, force: true }));
+  const proxy = await startCaptureProxy({
+    upstream: new URL(`http://127.0.0.1:${upstreamPort}/`),
+    headerAuth: null,
+    queryAuth: null,
+    privateResolved: privateDir,
+    fileName: 'check-read_balance.bin',
+    proveFileName: 'prove-read_balance.bin',
+    sizeLimit: CHECK_BODY_SIZE_LIMIT,
+  });
+  t.after(() => proxy.close());
+  const sentCheck = Buffer.from([5, 6]);
+  const sentProve = Buffer.from([8, 9, 10]);
+  const checkRes = await fetch(`${proxy.url}check`, {
+    method: 'POST', body: sentCheck, headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(checkRes.status, 200);
+  await checkRes.arrayBuffer();
+  const proveRes = await fetch(`${proxy.url}prove`, {
+    method: 'POST', body: sentProve, headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  assert.equal(proveRes.status, 200);
+  await proveRes.arrayBuffer();
+  assert.equal(proxy.checkSaved, true);
+  assert.equal(proxy.proveSaved, true);
+  assert.equal(proxy.proveCount, 1);
+  assert.deepEqual(fs.readFileSync(path.join(privateDir, 'check-read_balance.bin')), sentCheck);
+  assert.deepEqual(fs.readFileSync(path.join(privateDir, 'prove-read_balance.bin')), sentProve);
+  assert.equal(fs.statSync(path.join(privateDir, 'prove-read_balance.bin')).mode & 0o777, 0o600);
+  assert.deepEqual(upstreamReceived[1].body, sentProve);
 });
 
 test('capture proxy bounds bodies and routes', async (t) => {

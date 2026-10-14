@@ -388,19 +388,30 @@ def phase_c(bundle, runtime_root, private_dir):
                 "newCaptures": len(captures)}}
 
 
-def phase_d(bundle, runtime_root, private_dir, profile, metadata_out):
+def phase_d(bundle, runtime_root, private_dir, profile, metadata_out,
+             circuit="insert_and_read", call_value=None):
     """Run the standalone bounded capture+proof harness (controller-scheduled).
 
-    The harness writes raw /check bytes only into the private directory and a
-    public metadata file to metadata_out. Only the public metadata (parsed
-    JSON, never payloads) is embedded below; stderr text is never recorded.
+    The harness writes raw /check and /prove bytes only into the private
+    directory and a public metadata file to metadata_out. Only the public
+    metadata (parsed JSON, never payloads) is embedded below; stderr text is
+    never recorded. Each run proves exactly one desired circuit:
+    insert_and_read from the empty state, or read_balance seeded by an
+    authentic direct-provider insert (seed bodies never enter the capture).
     """
     if not outside_checkout(private_dir):
         raise AuditFailure("private capture directory must live outside any checkout")
-    completed = subprocess.run(
-        ["node", str(CAPTURE), str(bundle), str(runtime_root), str(private_dir),
-         "--profile", str(profile), "--metadata-out", str(metadata_out)],
-        cwd=ROOT, capture_output=True, text=True, timeout=600)
+    if circuit not in ("insert_and_read", "read_balance"):
+        raise AuditFailure("capture circuit is outside the enrolled subset")
+    if call_value is not None:
+        if not call_value.isdigit() or int(call_value) < 0 or int(call_value) > 2**64 - 1:
+            raise AuditFailure("capture call value is outside exact Uint64")
+    cmd = ["node", str(CAPTURE), str(bundle), str(runtime_root), str(private_dir),
+           "--profile", str(profile), "--metadata-out", str(metadata_out),
+           "--circuit", circuit]
+    if call_value is not None:
+        cmd += ["--call-value", call_value]
+    completed = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=600)
     metadata = None
     try:
         metadata = json.loads(Path(metadata_out).read_text())
@@ -415,8 +426,11 @@ def phase_d(bundle, runtime_root, private_dir, profile, metadata_out):
                    "bzkir", "keySizes", "keyHashes", "sourceSha256", "initialState",
                    "stateValueType", "bundleCircuits", "bundleOperations",
                    "ledgerLayout", "publicInitialState", "call", "callArguments",
-                   "callInputs", "checkObserved", "checkCount", "check", "proveOk",
-                   "verifyOk", "outcome", "stage", "proofServerHost", "endpoints"}
+                   "callInputs", "callValue", "checkObserved", "checkCount", "check",
+                   "proveObserved", "proveCount", "prove", "bindingOverride",
+                   "seedApplied", "proveOk",
+                   "verifyOk", "outcome", "stage", "proofServerHost", "endpoints",
+                   "errorLocations"}
         metadata = {key: metadata[key] for key in allowed if key in metadata}
     return {"returncode": completed.returncode, "metadata": metadata,
             "failure": None if completed.returncode == 0 else {
@@ -436,6 +450,8 @@ def main():
     parser.add_argument("--private-dir", type=Path)
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--capture-metadata", type=Path)
+    parser.add_argument("--capture-circuit", default="insert_and_read")
+    parser.add_argument("--call-value", default=None)
     options = parser.parse_args()
     rows = phase_a()
     print(f"phase A: enrolled-shape audit over {len(rows)} golden/mutation cases passed",
@@ -457,8 +473,10 @@ def main():
             raise AuditFailure("--profile and --capture-metadata require "
                                "--bundle, --runtime-root and --private-dir together")
         capture = phase_d(options.bundle, options.runtime_root, options.private_dir,
-                          options.profile, options.capture_metadata)
-        print(f"phase D: capture harness returncode={capture['returncode']} "
+                          options.profile, options.capture_metadata,
+                          circuit=options.capture_circuit, call_value=options.call_value)
+        print(f"phase D: capture harness circuit={options.capture_circuit} "
+              f"returncode={capture['returncode']} "
               f"checkObserved={bool(isinstance(capture.get('metadata'), dict) and capture['metadata'].get('checkObserved'))}",
               flush=True)
         capture_failed = capture["returncode"] != 0

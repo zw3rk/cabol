@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // M5 map-native bounded capture+proof harness (test-only audit path).
 //
-// Runs the enrolled C1 `insert_and_read` call (key 00..1f, value 10 — the
-// M1/C1 enrolled capture also exercised by the scoped matrix) through the
-// actual pinned SDK serializer and proof provider, intercepts the exact SDK
-// `/check` request body without reconstruction, saves those raw bytes ONLY
-// into the outside-checkout private directory (atomic write, mode 600), then
-// runs the actual `/prove` and a local ledger verification with contract and
-// native proofs enforced.
+// Runs one desired enrolled C1 circuit per invocation — `insert_and_read`
+// (key 00..1f, default value 10) or `read_balance` seeded by an authentic
+// insert — through the actual pinned SDK serializer and proof provider,
+// intercepts the exact SDK `/check` and `/prove` request bodies without
+// reconstruction, saves those raw bytes ONLY into the outside-checkout
+// private directory (atomic writes, mode 600, separate files), then runs
+// the actual `/prove` and a local ledger verification with contract and
+// native proofs enforced. For `read_balance`, the seed insert proves
+// through the direct upstream provider so its `/check` body can never
+// masquerade as the read capture; only the read's bodies are saved.
 //
 // Privacy rules: the `/check` body, witnesses, preimages and credential
 // material never enter stdout, the metadata file, logs or Git — only the
@@ -45,15 +48,19 @@ const ENROLLED_MAP = 'Map<Bytes<32>, Uint<64>>';
 const ENROLLED_KEY = 'Bytes<32>';
 const ENROLLED_VALUE = 'Uint<64>';
 const ENROLLED_CIRCUIT = 'insert_and_read';
+const ENROLLED_READ_CIRCUIT = 'read_balance';
 // Deployment registers every bundle operation, so key material covers both
-// code-owned bundle circuits; the proof call itself stays gated to C1.
+// code-owned bundle circuits; each run proves exactly one desired circuit.
 const ENROLLED_DEPLOY_CIRCUITS = ['insert_and_read', 'read_balance'];
+const ENROLLED_PROOF_CIRCUITS = ['insert_and_read', 'read_balance'];
 // Fixed enrolled call arguments (M1/C1 capture, scoped matrix keyA/value).
 const CALL_KEY_HEX = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const CALL_VALUE = 10n;
+const U64_MAX = 18446744073709551615n;
 const ZERO_COIN_HEX = '00'.repeat(32);
 const INITIAL_STATE_SIZE_LIMIT = 1 << 20;
 const CHECK_BODY_SIZE_LIMIT = 10 << 20;
+const PROVE_BODY_SIZE_LIMIT = 10 << 20;
 
 function fail(kind, exitCode) {
   const error = new Error(kind);
@@ -64,20 +71,36 @@ function fail(kind, exitCode) {
 
 function usage() {
   return ('usage: midnight_map_native_capture.mjs BUNDLE RUNTIME-ROOT PRIVATE-DIR'
-    + ' --profile PROFILE --metadata-out PATH [--timeout-ms N] [--circuit insert_and_read]');
+    + ' --profile PROFILE --metadata-out PATH [--timeout-ms N]'
+    + ' [--circuit insert_and_read|read_balance] [--call-value U64DEC]');
+}
+
+function parseCallValue(raw) {
+  if (raw === null || raw === undefined) return CALL_VALUE;
+  if (typeof raw !== 'string' || !/^[0-9]{1,20}$/.test(raw)) fail('invalid-argument', 2);
+  let value = null;
+  try {
+    value = BigInt(raw);
+  } catch {
+    fail('invalid-argument', 2);
+  }
+  if (value < 0n || value > U64_MAX) fail('invalid-argument', 2);
+  return value;
 }
 
 function parseArgs(argv) {
-  const options = { positionals: [], profile: null, metadataOut: null, timeoutMs: 120000, circuit: ENROLLED_CIRCUIT };
+  const options = { positionals: [], profile: null, metadataOut: null, timeoutMs: 120000, circuit: ENROLLED_CIRCUIT, callValueRaw: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--profile') options.profile = argv[++i] ?? null;
     else if (arg === '--metadata-out') options.metadataOut = argv[++i] ?? null;
     else if (arg === '--timeout-ms') options.timeoutMs = Number(argv[++i]);
     else if (arg === '--circuit') options.circuit = argv[++i] ?? null;
+    else if (arg === '--call-value') options.callValueRaw = argv[++i] ?? null;
     else if (arg.startsWith('--')) fail('invalid-argument', 2);
     else options.positionals.push(arg);
   }
+  options.callValue = parseCallValue(options.callValueRaw);
   return options;
 }
 
@@ -141,13 +164,16 @@ function readProxyBody(req, limit) {
 // Bounded ephemeral localhost capture proxy. The pinned provider imports
 // cross-fetch/fetch-retry directly, so globalThis.fetch patching cannot see
 // its traffic; the SDK is instead pointed at this proxy, which saves the
-// raw `/check` body to the private directory (atomic, mode 600) BEFORE
-// forwarding the exact unchanged bytes upstream, then relays the upstream
-// response bytes untouched. Only POST /check and /prove are served; every
-// other route gets 404. Only counts/statuses are recorded — never bodies.
-async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResolved, fileName, sizeLimit }) {
+// raw `/check` and `/prove` bodies to the private directory (atomic,
+// mode 600, separate files) BEFORE forwarding the exact unchanged bytes
+// upstream, then relays the upstream response bytes untouched. Only
+// POST /check and /prove are served; every other route gets 404. Only
+// counts/statuses are recorded — never bodies.
+async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResolved, fileName, proveFileName, sizeLimit }) {
   let checkCount = 0;
   let checkSaved = false;
+  let proveCount = 0;
+  let proveSaved = false;
   const endpointStatus = [];
   const seen = new Set();
   const record = (endpoint, status) => {
@@ -185,6 +211,17 @@ async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResol
             return;
           }
           checkSaved = true;
+        }
+      } else if (pathname === '/prove') {
+        proveCount += 1;
+        if (!proveSaved && proveFileName) {
+          try {
+            atomicWrite(path.join(privateResolved, proveFileName), body, 0o600);
+          } catch {
+            try { res.statusCode = 500; res.end(); } catch { /* bounded */ }
+            return;
+          }
+          proveSaved = true;
         }
       }
       const target = upstream.href.replace(/\/$/, '') + pathname
@@ -229,6 +266,8 @@ async function startCaptureProxy({ upstream, headerAuth, queryAuth, privateResol
     url: `http://127.0.0.1:${port}/`,
     get checkCount() { return checkCount; },
     get checkSaved() { return checkSaved; },
+    get proveCount() { return proveCount; },
+    get proveSaved() { return proveSaved; },
     endpointStatus,
     async close() {
       try { if (server.closeAllConnections) server.closeAllConnections(); } catch { /* bounded */ }
@@ -261,9 +300,12 @@ function classifyProxyError(error, proxy, phase) {
 
 // Structural enrolled-C1 gate only (shape, not artifact enrollment).
 // Mirrors Direct_executor_template.validate_map_audit; the OCaml validator
-// and the Rust enrollment own qualification.
+// and the Rust enrollment own qualification. Exact C1 artifact/dialect
+// shape is preserved: one map cell, empty-map constructor, C1 key/value
+// widths. Both code-owned bundle circuits keep their deployment keys;
+// each run admits exactly one desired proof circuit.
 function assertEnrolledC1(execIr, circuit) {
-  if (circuit !== ENROLLED_CIRCUIT) fail('circuit-outside-enrolled-subset', 2);
+  if (!ENROLLED_PROOF_CIRCUITS.includes(circuit)) fail('circuit-outside-enrolled-subset', 2);
   const byId = new Map((execIr.descriptors ?? []).map((d) => [d.id, d]));
   const dcell = byId.get('dcell');
   if (!dcell || dcell.compactType !== 'Uint<8>') fail('enrolled-shape-refused', 2);
@@ -285,8 +327,16 @@ function assertEnrolledC1(execIr, circuit) {
   }
   const entry = (execIr.circuits ?? []).find((c) => c.compactName === circuit);
   if (!entry || entry.status !== 'ready') fail('enrolled-shape-refused', 2);
-  const insert = entry.body.find((s) => s.step === 'query-map-insert');
-  if (!insert || insert.disclosure !== true) fail('enrolled-shape-refused', 2);
+  if (circuit === ENROLLED_CIRCUIT) {
+    const insert = entry.body.find((s) => s.step === 'query-map-insert');
+    if (!insert || insert.disclosure !== true) fail('enrolled-shape-refused', 2);
+    if ((entry.publicInputs ?? []).length !== 2) fail('enrolled-shape-refused', 2);
+  } else {
+    const read = entry.body.find((s) => s.step === 'query-map-read');
+    if (!read) fail('enrolled-shape-refused', 2);
+    if (entry.body.some((s) => s.step === 'query-map-insert')) fail('enrolled-shape-refused', 2);
+    if ((entry.publicInputs ?? []).length !== 1) fail('enrolled-shape-refused', 2);
+  }
   return { mapId: map.id, cellIndex: cell.index };
 }
 
@@ -299,19 +349,23 @@ function atomicWrite(file, bytes, mode) {
 
 // Derive the fixed enrolled call actuals positionally from the enrolled
 // circuit's declared public inputs: the single Bytes<32> input takes the
-// fixed key, every Uint<64> input takes the fixed value. Anything else
-// (unknown descriptor, wrong arity) refuses: requests cannot self-enroll
-// new call shapes.
-function deriveCallActuals(execIr, circuit) {
+// fixed key, every Uint<64> input takes the parameterized exact-u64 value
+// (default 10; --call-value selects 171205/Uint64max bounded cases).
+// Anything else (unknown descriptor, wrong arity) refuses: requests cannot
+// self-enroll new call shapes.
+function deriveCallActuals(execIr, circuit, callValue = CALL_VALUE) {
   const entry = (execIr.circuits ?? []).find((c) => c.compactName === circuit);
   const inputs = [...(entry?.publicInputs ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const byId = new Map((execIr.descriptors ?? []).map((d) => [d.id, d]));
   if (inputs.length < 1 || inputs.length > 4) fail('call-arity-unexpected', 2);
+  if (typeof callValue !== 'bigint' || callValue < 0n || callValue > U64_MAX) {
+    fail('call-arity-unexpected', 2);
+  }
   const keyBytes = new Uint8Array(Buffer.from(CALL_KEY_HEX, 'hex'));
   return inputs.map((input) => {
     const descriptor = byId.get(input.descriptor);
     if (descriptor?.compactType === ENROLLED_KEY) return { input, value: keyBytes };
-    if (descriptor?.compactType === ENROLLED_VALUE) return { input, value: CALL_VALUE };
+    if (descriptor?.compactType === ENROLLED_VALUE) return { input, value: callValue };
     fail('call-arity-unexpected', 2);
   });
 }
@@ -323,7 +377,15 @@ function valueToString(value) {
 }
 
 async function main() {
-  const options = parseArgs(process.argv.slice(2));
+  let options = null;
+  try {
+    options = parseArgs(process.argv.slice(2));
+  } catch (error) {
+    // Sanitized: argument-shape failures never dump stacks or payloads.
+    process.stderr.write(
+      `midnight_map_native_capture: FAIL ${error?.harnessKind ?? 'invalid-argument'} stage=argument-validation\n`);
+    process.exit(error?.harnessExit ?? 2);
+  }
   const [bundleRoot, runtimeRoot, privateDir] = options.positionals;
   const metadata = {
     format: 'cabol-midnight-map-native-capture', version: 1, enrolled: ENROLLED_MAP,
@@ -475,10 +537,13 @@ async function main() {
       }
       metadata.stage = 'initial-state-recorded';
       // Fixed enrolled call actuals, derived from the enrolled circuit's
-      // declared inputs (account_key/new_balance for the C1 bundle).
-      const actuals = deriveCallActuals(execIr, options.circuit);
+      // declared inputs (account_key/new_balance for insert; account_key
+      // only for read). Uint64 inputs take the parameterized exact-u64
+      // --call-value (default 10; 171205/Uint64max are bounded cases).
+      const actuals = deriveCallActuals(execIr, options.circuit, options.callValue);
       const args = actuals.map((actual) => actual.value);
       metadata.call = { circuitId: options.circuit, argKinds: ['bytes32', 'uint64'], keyWidth: 32, valueBits: 64 };
+      metadata.callValue = valueToString(options.callValue);
       metadata.callArguments = {};
       metadata.callInputs = [];
       for (const { input, value } of actuals) {
@@ -489,13 +554,19 @@ async function main() {
         });
       }
       // Canonical M1 aliases: the C1 insert-then-present-read claims the
-      // inserted value back, so claimedValue equals newBalance here.
+      // inserted value back, so claimedValue equals newBalance here. The
+      // read_balance call carries only account_key; its claimed value is
+      // the seeded exact-u64 call value reported for M1.
       if (metadata.callArguments.account_key !== undefined) {
         metadata.callArguments.accountKey = metadata.callArguments.account_key;
       }
       if (metadata.callArguments.new_balance !== undefined) {
         metadata.callArguments.newBalance = metadata.callArguments.new_balance;
         metadata.callArguments.claimedValue = metadata.callArguments.new_balance;
+      } else if (options.circuit === ENROLLED_READ_CIRCUIT) {
+        const expected = valueToString(options.callValue);
+        metadata.callArguments.newBalance = expected;
+        metadata.callArguments.claimedValue = expected;
       }
       // Real SDK key provider: the pinned getKeyMaterial calls .get, which
       // the SDK base class derives from the three branded artifact methods.
@@ -546,119 +617,315 @@ async function main() {
         fail('invalid-profile', 2);
       }
       const fileName = `check-${options.circuit}.bin`;
-      const proxy = await startCaptureProxy({
-        upstream: proofUrl, headerAuth, queryAuth,
-        privateResolved, fileName, sizeLimit: CHECK_BODY_SIZE_LIMIT,
-      });
-      metadata.stage = 'proxy-ready';
-      try {
-        const timeout = Math.max(1, deadlineMs - Date.now());
-        // The SDK base proving provider carries the actual createCheckPayload
-        // / createProvingPayload serializers; the proxy URL keeps every byte
-        // on the real path while exposing the raw `/check` body.
-        const baseProvingProvider = sdk.proofHttp.httpClientProvingProvider(
-          proxy.url, zkConfigProvider, { timeout, headers: {} });
-        const coinPublicKey = ZERO_COIN_HEX;
-        const encryptionPublicKey = ZERO_COIN_HEX;
-        const deployment = await withDeadline(deadlineMs, () => sdk.contracts
-          .createUnprovenDeployTxFromVerifierKeys(zkConfigProvider, coinPublicKey,
-            { compiledContract: compiled, initialPrivateState: {} }, encryptionPublicKey),
-        'deploy-prepare-timeout');
-        metadata.stage = 'deploy-prepared';
-        const ledger = sdk.ledger;
-        const runtime = sdk.runtime;
-        let chain = ledger.LedgerState.blank(networkId);
-        const strictness = new ledger.WellFormedStrictness();
-        strictness.enforceBalancing = false;
-        strictness.verifySignatures = false;
-        strictness.verifyContractProofs = true;
-        strictness.verifyNativeProofs = true;
-        strictness.enforceLimits = true;
-        const verifyAndApply = (transaction) => {
-          const now = new Date();
-          const seconds = BigInt(Math.floor(now.getTime() / 1000));
-          const verified = transaction.wellFormed(chain, strictness, now);
-          const context = new ledger.TransactionContext(chain, {
-            secondsSinceEpoch: seconds, secondsSinceEpochErr: 0,
-            parentBlockHash: ZERO_COIN_HEX, lastBlockTime: seconds });
-          const [next, result] = chain.apply(verified, context);
-          if (result.type !== 'success') fail('ledger-apply-not-success', 5);
-          chain = next;
-        };
-        const constructorTx = deployment.private.unprovenTx;
-        verifyAndApply(constructorTx.eraseProofs());
-        const contractAddress = deployment.public.contractAddress;
-        const state = chain.index(contractAddress);
-        if (!state) fail('deploy-state-missing', 4);
-        metadata.stage = 'ledger-setup';
-        const prepared = await withDeadline(deadlineMs, () => sdk.contracts
-          .createUnprovenCallTxFromInitialStates(zkConfigProvider, {
-            compiledContract: compiled, contractAddress, coinPublicKey,
-            circuitId: options.circuit, args,
-            initialContractState: runtime.ContractState.deserialize(state.serialize()),
-            initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
-            ledgerParameters: chain.parameters, initialPrivateState: structuredClone({}),
-          }, encryptionPublicKey), 'call-prepare-timeout');
-        metadata.stage = 'call-prepared';
-        // unprovenTx.prove only calls the base provider's prove, never its
-        // check. The wrapper runs the actual SDK check with the EXACT same
-        // preimage bytes the SDK produced for prove (same opening and
-        // binding inputs, nothing handcrafted), then delegates to prove.
-        const wrappedBaseProvingProvider = {
-          check: (...checkArgs) => baseProvingProvider.check(...checkArgs),
+      const proveFileName = `prove-${options.circuit}.bin`;
+      const isRead = options.circuit === ENROLLED_READ_CIRCUIT;
+      // Shared strict local-ledger setup: real SDK constructor, isolated
+      // limits only (balancing/signatures disabled, contract/native proofs
+      // and limits enforced). No wallet, chain, or submission.
+      const ledger = sdk.ledger;
+      const runtime = sdk.runtime;
+      const strictness = new ledger.WellFormedStrictness();
+      strictness.enforceBalancing = false;
+      strictness.verifySignatures = false;
+      strictness.verifyContractProofs = true;
+      strictness.verifyNativeProofs = true;
+      strictness.enforceLimits = true;
+      let chain = ledger.LedgerState.blank(networkId);
+      const verifyAndApply = (transaction) => {
+        const now = new Date();
+        const seconds = BigInt(Math.floor(now.getTime() / 1000));
+        const verified = transaction.wellFormed(chain, strictness, now);
+        const context = new ledger.TransactionContext(chain, {
+          secondsSinceEpoch: seconds, secondsSinceEpochErr: 0,
+          parentBlockHash: ZERO_COIN_HEX, lastBlockTime: seconds });
+        const [next, result] = chain.apply(verified, context);
+        if (result.type !== 'success') fail('ledger-apply-not-success', 5);
+        chain = next;
+      };
+      const recordEntries = (contractState) => {
+        const balances = module.ledger(contractState.data).balances;
+        const entries = [];
+        let count = 0;
+        for (const [entryKey, entryValue] of balances) {
+          if (count >= 1024) fail('initial-state-out-of-bounds', 2);
+          if (entries.length < 64) {
+            entries.push({
+              key: Buffer.from(entryKey).toString('hex'),
+              value: String(entryValue),
+            });
+          }
+          count += 1;
+        }
+        return { entries, count };
+      };
+      const timeout = Math.max(1, deadlineMs - Date.now());
+      const directHeaders = headerAuth ? { [headerAuth.name]: headerAuth.value } : {};
+      let directUrl = proofUrl.href;
+      if (queryAuth) {
+        const separator = directUrl.includes('?') ? '&' : '?';
+        directUrl = `${directUrl.replace(/\?$/, '')}${separator}${queryAuth.name}=${encodeURIComponent(queryAuth.value)}`;
+      }
+      // Direct upstream provider for the read seed only: its /check body
+      // never touches the capture proxy and cannot masquerade as the read.
+      const directBase = sdk.proofHttp.httpClientProvingProvider(
+        directUrl, zkConfigProvider, { timeout, headers: directHeaders });
+      const directStubProxy = { endpointStatus: [] };
+      const proveSeedWithDirect = async (preparedSeed) => {
+        const wrappedDirect = {
+          check: (...checkArgs) => directBase.check(...checkArgs),
           async prove(serializedPreimage, keyLocation, overwriteBindingInput) {
             try {
               await withDeadline(deadlineMs,
-                () => baseProvingProvider.check(serializedPreimage, keyLocation), 'check-timeout');
+                () => directBase.check(serializedPreimage, keyLocation), 'seed-check-timeout');
             } catch (error) {
-              throw classifyProxyError(error, proxy, 'check');
+              throw classifyProxyError(error, directStubProxy, 'check');
             }
             try {
               return await withDeadline(deadlineMs,
-                () => baseProvingProvider.prove(serializedPreimage, keyLocation, overwriteBindingInput),
-                'prove-timeout');
+                () => directBase.prove(serializedPreimage, keyLocation, overwriteBindingInput),
+                'seed-prove-timeout');
             } catch (error) {
-              throw classifyProxyError(error, proxy, 'prove');
+              throw classifyProxyError(error, directStubProxy, 'prove');
             }
           },
         };
-        let transaction = null;
         try {
-          transaction = await withDeadline(deadlineMs,
-            () => prepared.private.unprovenTx.prove(
-              wrappedBaseProvingProvider, ledger.CostModel.initialCostModel()),
-            'prove-timeout');
+          return await withDeadline(deadlineMs,
+            () => preparedSeed.private.unprovenTx.prove(
+              wrappedDirect, ledger.CostModel.initialCostModel()),
+            'seed-prove-timeout');
         } catch (error) {
-          throw classifyProxyError(error, proxy, 'prove');
+          if (error?.harnessKind) throw error;
+          throw classifyProxyError(error, directStubProxy, 'prove');
         }
-        metadata.stage = 'proved';
-        if (!proxy.checkSaved) fail('check-body-missing', 3);
-        const savedStat = fs.statSync(path.join(privateResolved, fileName));
-        if (savedStat.size === 0 || savedStat.size > CHECK_BODY_SIZE_LIMIT) {
-          fail('check-body-out-of-bounds', 3);
+      };
+      const coinPublicKey = ZERO_COIN_HEX;
+      const encryptionPublicKey = ZERO_COIN_HEX;
+      const deployment = await withDeadline(deadlineMs, () => sdk.contracts
+        .createUnprovenDeployTxFromVerifierKeys(zkConfigProvider, coinPublicKey,
+          { compiledContract: compiled, initialPrivateState: {} }, encryptionPublicKey),
+      'deploy-prepare-timeout');
+      metadata.stage = 'deploy-prepared';
+      const constructorTx = deployment.private.unprovenTx;
+      verifyAndApply(constructorTx.eraseProofs());
+      const contractAddress = deployment.public.contractAddress;
+      const deployState = chain.index(contractAddress);
+      if (!deployState) fail('deploy-state-missing', 4);
+      metadata.stage = 'ledger-setup';
+      // Honest binding-override observation (bool/type only, never values):
+      // records whether the SDK prove path supplied overwriteBindingInput.
+      const bindingObservation = { present: false, type: 'undefined' };
+      let proxy = null;
+      let prepared = null;
+      if (isRead) {
+        // Authentic seed: actual insert proof through the direct provider,
+        // verified and applied, before the desired read.
+        metadata.stage = 'seed-preparing';
+        const seedActuals = deriveCallActuals(execIr, ENROLLED_CIRCUIT, options.callValue);
+        const seedArgs = seedActuals.map((actual) => actual.value);
+        const preparedSeed = await withDeadline(deadlineMs, () => sdk.contracts
+          .createUnprovenCallTxFromInitialStates(zkConfigProvider, {
+            compiledContract: compiled, contractAddress, coinPublicKey,
+            circuitId: ENROLLED_CIRCUIT, args: seedArgs,
+            initialContractState: runtime.ContractState.deserialize(deployState.serialize()),
+            initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
+            ledgerParameters: chain.parameters, initialPrivateState: structuredClone({}),
+          }, encryptionPublicKey), 'seed-prepare-timeout');
+        metadata.stage = 'seed-prepared';
+        const seedTx = await proveSeedWithDirect(preparedSeed);
+        metadata.stage = 'seed-proved';
+        verifyAndApply(seedTx);
+        metadata.seedApplied = true;
+        metadata.stage = 'seed-applied';
+        // Public initial state for the read is the actual ledger state
+        // immediately BEFORE the read (one entry: key 00..1f, seeded value).
+        const seededState = chain.index(contractAddress);
+        if (!seededState) fail('deploy-state-missing', 4);
+        const seededContractState = runtime.ContractState.deserialize(seededState.serialize());
+        try {
+          metadata.publicInitialState = recordEntries(seededContractState);
+        } catch (error) {
+          if (error?.harnessKind) throw error;
+          fail('initial-state-unexpected', 2);
         }
-        const savedBytes = fs.readFileSync(path.join(privateResolved, fileName));
-        metadata.checkObserved = true;
-        metadata.checkCount = proxy.checkCount;
-        metadata.check = { file: fileName, size: savedStat.size, sha256: sha256(savedBytes) };
-        metadata.proveOk = true;
-        const calls = [...(transaction.intents?.values() ?? [])].flatMap((intent) => intent.actions)
-          .filter((action) => action instanceof ledger.ContractCall);
-        if (!calls.length || calls.some((action) => !(action.proof instanceof ledger.Proof))) {
-          fail('proof-attachment-missing', 5);
+        metadata.stage = 'read-state-recorded';
+        proxy = await startCaptureProxy({
+          upstream: proofUrl, headerAuth, queryAuth,
+          privateResolved, fileName, proveFileName, sizeLimit: CHECK_BODY_SIZE_LIMIT,
+        });
+        metadata.stage = 'proxy-ready';
+        try {
+          const baseProvingProvider = sdk.proofHttp.httpClientProvingProvider(
+            proxy.url, zkConfigProvider, { timeout, headers: {} });
+          prepared = await withDeadline(deadlineMs, () => sdk.contracts
+            .createUnprovenCallTxFromInitialStates(zkConfigProvider, {
+              compiledContract: compiled, contractAddress, coinPublicKey,
+              circuitId: options.circuit, args,
+              initialContractState: runtime.ContractState.deserialize(seededState.serialize()),
+              initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
+              ledgerParameters: chain.parameters, initialPrivateState: structuredClone({}),
+            }, encryptionPublicKey), 'call-prepare-timeout');
+          metadata.stage = 'call-prepared';
+          const wrappedBaseProvingProvider = {
+            check: (...checkArgs) => baseProvingProvider.check(...checkArgs),
+            async prove(serializedPreimage, keyLocation, overwriteBindingInput) {
+              bindingObservation.present = arguments.length >= 3 && overwriteBindingInput !== undefined;
+              bindingObservation.type = typeof overwriteBindingInput;
+              try {
+                await withDeadline(deadlineMs,
+                  () => baseProvingProvider.check(serializedPreimage, keyLocation), 'check-timeout');
+              } catch (error) {
+                throw classifyProxyError(error, proxy, 'check');
+              }
+              try {
+                return await withDeadline(deadlineMs,
+                  () => baseProvingProvider.prove(serializedPreimage, keyLocation, overwriteBindingInput),
+                  'prove-timeout');
+              } catch (error) {
+                throw classifyProxyError(error, proxy, 'prove');
+              }
+            },
+          };
+          let transaction = null;
+          try {
+            transaction = await withDeadline(deadlineMs,
+              () => prepared.private.unprovenTx.prove(
+                wrappedBaseProvingProvider, ledger.CostModel.initialCostModel()),
+              'prove-timeout');
+          } catch (error) {
+            throw classifyProxyError(error, proxy, 'prove');
+          }
+          metadata.stage = 'proved';
+          if (!proxy.checkSaved) fail('check-body-missing', 3);
+          const savedStat = fs.statSync(path.join(privateResolved, fileName));
+          if (savedStat.size === 0 || savedStat.size > CHECK_BODY_SIZE_LIMIT) {
+            fail('check-body-out-of-bounds', 3);
+          }
+          const savedBytes = fs.readFileSync(path.join(privateResolved, fileName));
+          metadata.checkObserved = true;
+          metadata.checkCount = proxy.checkCount;
+          metadata.check = { file: fileName, size: savedStat.size, sha256: sha256(savedBytes) };
+          if (proxy.proveSaved) {
+            const proveStat = fs.statSync(path.join(privateResolved, proveFileName));
+            if (proveStat.size > 0 && proveStat.size <= PROVE_BODY_SIZE_LIMIT) {
+              const proveBytes = fs.readFileSync(path.join(privateResolved, proveFileName));
+              metadata.proveObserved = true;
+              metadata.proveCount = proxy.proveCount;
+              metadata.prove = { file: proveFileName, size: proveStat.size, sha256: sha256(proveBytes) };
+            }
+          }
+          metadata.bindingOverride = { present: bindingObservation.present, type: bindingObservation.type };
+          metadata.proveOk = true;
+          const readCalls = [...(transaction.intents?.values() ?? [])].flatMap((intent) => intent.actions)
+            .filter((action) => action instanceof ledger.ContractCall);
+          if (!readCalls.length || readCalls.some((action) => !(action.proof instanceof ledger.Proof))) {
+            fail('proof-attachment-missing', 5);
+          }
+          if (!Buffer.from(transaction.eraseProofs().serialize()).equals(
+            Buffer.from(prepared.private.unprovenTx.eraseProofs().serialize()))) {
+            fail('proof-binding-mismatch', 5);
+          }
+          verifyAndApply(transaction);
+          metadata.verifyOk = true;
+          metadata.stage = 'done';
+          metadata.outcome = 'captured-proved-verified';
+          metadata.proofServerHost = proofUrl.host;
+          metadata.endpoints = proxy.endpointStatus.map(({ endpoint, status }) => ({ endpoint, status }));
+        } finally {
+          try { await proxy.close(); } catch { /* bounded cleanup */ }
         }
-        if (!Buffer.from(transaction.eraseProofs().serialize()).equals(
-          Buffer.from(prepared.private.unprovenTx.eraseProofs().serialize()))) {
-          fail('proof-binding-mismatch', 5);
+      } else {
+        // First-insert path: desired proof directly from the empty initial
+        // state (publicInitialState entries already recorded as empty).
+        proxy = await startCaptureProxy({
+          upstream: proofUrl, headerAuth, queryAuth,
+          privateResolved, fileName, proveFileName, sizeLimit: CHECK_BODY_SIZE_LIMIT,
+        });
+        metadata.stage = 'proxy-ready';
+        try {
+          const baseProvingProvider = sdk.proofHttp.httpClientProvingProvider(
+            proxy.url, zkConfigProvider, { timeout, headers: {} });
+          prepared = await withDeadline(deadlineMs, () => sdk.contracts
+            .createUnprovenCallTxFromInitialStates(zkConfigProvider, {
+              compiledContract: compiled, contractAddress, coinPublicKey,
+              circuitId: options.circuit, args,
+              initialContractState: runtime.ContractState.deserialize(deployState.serialize()),
+              initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
+              ledgerParameters: chain.parameters, initialPrivateState: structuredClone({}),
+            }, encryptionPublicKey), 'call-prepare-timeout');
+          metadata.stage = 'call-prepared';
+          // unprovenTx.prove only calls the base provider's prove, never its
+          // check. The wrapper runs the actual SDK check with the EXACT same
+          // preimage bytes the SDK produced for prove (same opening and
+          // binding inputs, nothing handcrafted), then delegates to prove.
+          const wrappedBaseProvingProvider = {
+            check: (...checkArgs) => baseProvingProvider.check(...checkArgs),
+            async prove(serializedPreimage, keyLocation, overwriteBindingInput) {
+              bindingObservation.present = arguments.length >= 3 && overwriteBindingInput !== undefined;
+              bindingObservation.type = typeof overwriteBindingInput;
+              try {
+                await withDeadline(deadlineMs,
+                  () => baseProvingProvider.check(serializedPreimage, keyLocation), 'check-timeout');
+              } catch (error) {
+                throw classifyProxyError(error, proxy, 'check');
+              }
+              try {
+                return await withDeadline(deadlineMs,
+                  () => baseProvingProvider.prove(serializedPreimage, keyLocation, overwriteBindingInput),
+                  'prove-timeout');
+              } catch (error) {
+                throw classifyProxyError(error, proxy, 'prove');
+              }
+            },
+          };
+          let transaction = null;
+          try {
+            transaction = await withDeadline(deadlineMs,
+              () => prepared.private.unprovenTx.prove(
+                wrappedBaseProvingProvider, ledger.CostModel.initialCostModel()),
+              'prove-timeout');
+          } catch (error) {
+            throw classifyProxyError(error, proxy, 'prove');
+          }
+          metadata.stage = 'proved';
+          if (!proxy.checkSaved) fail('check-body-missing', 3);
+          const savedStat = fs.statSync(path.join(privateResolved, fileName));
+          if (savedStat.size === 0 || savedStat.size > CHECK_BODY_SIZE_LIMIT) {
+            fail('check-body-out-of-bounds', 3);
+          }
+          const savedBytes = fs.readFileSync(path.join(privateResolved, fileName));
+          metadata.checkObserved = true;
+          metadata.checkCount = proxy.checkCount;
+          metadata.check = { file: fileName, size: savedStat.size, sha256: sha256(savedBytes) };
+          if (proxy.proveSaved) {
+            const proveStat = fs.statSync(path.join(privateResolved, proveFileName));
+            if (proveStat.size > 0 && proveStat.size <= PROVE_BODY_SIZE_LIMIT) {
+              const proveBytes = fs.readFileSync(path.join(privateResolved, proveFileName));
+              metadata.proveObserved = true;
+              metadata.proveCount = proxy.proveCount;
+              metadata.prove = { file: proveFileName, size: proveStat.size, sha256: sha256(proveBytes) };
+            }
+          }
+          metadata.bindingOverride = { present: bindingObservation.present, type: bindingObservation.type };
+          metadata.proveOk = true;
+          const calls = [...(transaction.intents?.values() ?? [])].flatMap((intent) => intent.actions)
+            .filter((action) => action instanceof ledger.ContractCall);
+          if (!calls.length || calls.some((action) => !(action.proof instanceof ledger.Proof))) {
+            fail('proof-attachment-missing', 5);
+          }
+          if (!Buffer.from(transaction.eraseProofs().serialize()).equals(
+            Buffer.from(prepared.private.unprovenTx.eraseProofs().serialize()))) {
+            fail('proof-binding-mismatch', 5);
+          }
+          verifyAndApply(transaction);
+          metadata.verifyOk = true;
+          metadata.stage = 'done';
+          metadata.outcome = 'captured-proved-verified';
+          metadata.proofServerHost = proofUrl.host;
+          metadata.endpoints = proxy.endpointStatus.map(({ endpoint, status }) => ({ endpoint, status }));
+        } finally {
+          try { await proxy.close(); } catch { /* bounded cleanup */ }
         }
-        verifyAndApply(transaction);
-        metadata.verifyOk = true;
-        metadata.stage = 'done';
-        metadata.outcome = 'captured-proved-verified';
-        metadata.proofServerHost = proofUrl.host;
-        metadata.endpoints = proxy.endpointStatus.map(({ endpoint, status }) => ({ endpoint, status }));
-      } finally {
-        try { await proxy.close(); } catch { /* bounded cleanup */ }
       }
     } finally {
       try { fs.rmSync(temporary, { recursive: true, force: true }); } catch { /* scratch only */ }
@@ -697,9 +964,11 @@ async function main() {
 }
 
 export {
-  ENROLLED_MAP, ENROLLED_KEY, ENROLLED_VALUE, ENROLLED_CIRCUIT, ENROLLED_DEPLOY_CIRCUITS,
-  CALL_KEY_HEX, CALL_VALUE, CHECK_BODY_SIZE_LIMIT, INITIAL_STATE_SIZE_LIMIT,
-  fail, parseArgs, outsideCheckout, sha256, withDeadline, assertEnrolledC1,
+  ENROLLED_MAP, ENROLLED_KEY, ENROLLED_VALUE, ENROLLED_CIRCUIT, ENROLLED_READ_CIRCUIT,
+  ENROLLED_DEPLOY_CIRCUITS, ENROLLED_PROOF_CIRCUITS,
+  CALL_KEY_HEX, CALL_VALUE, U64_MAX, CHECK_BODY_SIZE_LIMIT, PROVE_BODY_SIZE_LIMIT,
+  INITIAL_STATE_SIZE_LIMIT,
+  fail, parseArgs, parseCallValue, outsideCheckout, sha256, withDeadline, assertEnrolledC1,
   atomicWrite, deriveCallActuals, valueToString, readProxyBody, startCaptureProxy,
   classifyProxyError,
 };
