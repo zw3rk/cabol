@@ -66,7 +66,7 @@ let vesting_datum ~beneficiary ~deadline =
     (Z.zero, [ U.B (Bytes.of_string beneficiary); U.I (Z.of_int deadline) ])
 
 let base_ctx () =
-  let beneficiary = "ben" in
+  let beneficiary = String.make 28 'b' in
   let deadline = 1_000 in
   let ctx =
     Ctx.spending_data ~signatories:[ beneficiary ]

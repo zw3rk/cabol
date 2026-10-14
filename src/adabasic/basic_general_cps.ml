@@ -318,25 +318,31 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
                 | None -> body_of []
                 | Some record ->
                     Decode.with_datum_fields supply span
-                      ~scriptinfo:decoded.Decode.scriptinfo ~record
+                      ~si_fields:
+                        (match decoded.Decode.si_fields with
+                         | Some fields -> fields
+                         | None ->
+                             invalid_arg
+                               "datum read needs a purpose-checked ScriptInfo")
+                      ~record
                       ~body:body_of
               in
               let with_signers decoded body_of =
                 if needs.signers then
-                  Decode.with_signers supply span ~txinfo:decoded.Decode.txinfo
+                  Decode.with_signers supply span ~txinfo_fields:decoded.Decode.txinfo_fields
                     ~body:body_of
                 else body_of ""
               in
               let with_lower decoded body_of =
                 if needs.validity_start then
                   Decode.with_validity_lower supply span
-                    ~txinfo:decoded.Decode.txinfo ~body:body_of
+                    ~txinfo_fields:decoded.Decode.txinfo_fields ~body:body_of
                 else body_of ""
               in
               let with_upper decoded body_of =
                 if needs.validity_end then
                   Decode.with_validity_upper supply span
-                    ~txinfo:decoded.Decode.txinfo ~body:body_of
+                    ~txinfo_fields:decoded.Decode.txinfo_fields ~body:body_of
                 else body_of "" ""
               in
               let with_redeemer decoded body_of =

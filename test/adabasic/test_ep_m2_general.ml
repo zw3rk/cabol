@@ -149,10 +149,10 @@ let spending_outref_and_datum = function
       (outref, maybe)
   | _ -> assert_failure "expected Spending ScriptInfo Constr"
 
-(* The M2 matrix contexts. Deadline 1_000; beneficiary "ben". *)
+(* The M2 matrix contexts. Deadline 1_000; beneficiary a 28-byte key hash (a declared PaymentKeyHash). *)
 let deadline = 1_000
 
-let beneficiary = "ben"
+let beneficiary = String.make 28 'b'
 
 let base_spending =
   Ctx.spending_data ~signatories:[ beneficiary ] ~outputs:[ (beneficiary, 40) ] ()
@@ -472,9 +472,16 @@ let test_a2_strict_envelope _ =
     (U.I Z.zero)
 
 (* The review probe's locked-vs-older cases, committed. All agree except
-   the LD-A3 whole-list validation (A-3, intended): a non-bytes signatory
-   after the beneficiary rejects on the fixture and accepts on the older
-   port. *)
+   four intended differences of the fixture's (general) route, each asserted
+   below: (1) whole-list validation (A-3): a non-bytes signatory after the
+   beneficiary rejects on the fixture and accepts on the older port;
+   (2) a declared PaymentKeyHash is 28 bytes: a 27-byte signer after the
+   beneficiary rejects on the fixture, accepts on the older port; (3) the
+   same length law for declared datum key hashes (tested through
+   test_eq_total_decode.ml, which has a program that never reads the key);
+   (4) the signer limit of eight (LD-A3) is removed on this route: nine
+   signers with the beneficiary first or last accept on the fixture and
+   reject on the older port, which keeps the limit. *)
 let test_a2_probe_parity _ =
   let arts = compile_fixture () in
   let old = compile_older_port () in
@@ -488,14 +495,8 @@ let test_a2_probe_parity _ =
     [ ("two signers, beneficiary second",
         vesting_ctx ~signatories:[ other 0; beneficiary ] ());
       ("8 signers, beneficiary last", vesting_ctx ~signatories:eight_last ());
-      ("9 signers, beneficiary first", vesting_ctx ~signatories:nine_first ());
-      ("9 signers, beneficiary last", vesting_ctx ~signatories:nine_last ());
       ("open lower at deadline - 2",
         vesting_ctx ~lower:(open_finite (deadline - 2)) ());
-      ("27-byte signer after the beneficiary",
-        vesting_ctx () |> with_signatories_data
-          [ U.B (Bytes.of_string beneficiary);
-            U.B (Bytes.of_string (String.make 27 'x')) ]);
       ("datum with a third field",
         vesting_ctx
           ~maybe:
@@ -528,7 +529,20 @@ let test_a2_probe_parity _ =
   List.iter
     (fun (label, context) -> assert_same_verdict label arts old context)
     equal_cases;
-  (* A-3, the one intended difference. *)
+  (* Intended difference (4): the signer limit is removed on the fixture's
+     route; the older port keeps it (user ruling of 2026-10-14). *)
+  List.iter
+    (fun (label, signatories) ->
+      let ctx = vesting_ctx ~signatories () in
+      Ctx.accept arts ("fixture accepts " ^ label) ctx;
+      (match
+         Cabol_backend.Eval_reference.evaluate_validator_with_data old ctx
+       with
+      | Cabol_backend.Eval_reference.Failure _ -> ()
+      | _ -> assert_failure ("older port keeps the limit: " ^ label)))
+    [ ("9 signers, beneficiary first", nine_first);
+      ("9 signers, beneficiary last", nine_last) ];
+  (* A-3, an intended difference. *)
   let non_bytes =
     vesting_ctx () |> with_signatories_data
       [ U.B (Bytes.of_string beneficiary); U.I (Z.of_int 7) ]
@@ -540,7 +554,24 @@ let test_a2_probe_parity _ =
   | Cabol_backend.Eval_reference.Success
       (Cabol_backend.Eval_reference.VConst U.Unit) ->
       ()
-  | _ -> assert_failure "older port accepts a non-bytes signatory")
+  | _ -> assert_failure "older port accepts a non-bytes signatory");
+  (* EQ identical-matrices round: a declared PaymentKeyHash is 28 bytes, so
+     the fixture also rejects a 27-byte signer after the beneficiary (as
+     PasCard does); the older port, which has no length check, still
+     accepts. This case used to be an equal-verdict case. *)
+  let short_signer =
+    vesting_ctx () |> with_signatories_data
+      [ U.B (Bytes.of_string beneficiary);
+        U.B (Bytes.of_string (String.make 27 'x')) ]
+  in
+  Ctx.reject arts "fixture rejects a 27-byte signatory" short_signer;
+  (match
+     Cabol_backend.Eval_reference.evaluate_validator_with_data old short_signer
+   with
+  | Cabol_backend.Eval_reference.Success
+      (Cabol_backend.Eval_reference.VConst U.Unit) ->
+      ()
+  | _ -> assert_failure "older port accepts a 27-byte signatory")
 
 (* ------------------------------------------------------------------ *)
 (* LD-A2: no lowering, no check                                         *)

@@ -443,6 +443,11 @@ type contract = {
   span : Syntax.span;
 }
 
+(* The compiler-private nominal name of the type of [Ctx.Signers]. No
+   AdaBasic identifier can spell it (identifiers are letters, digits and
+   underscore), so no source-declared list type is ever the same type. *)
+let context_signers_name = "<context-signers>"
+
 let typ_name = function
   | Integer -> "Integer"
   | Boolean -> "Boolean"
@@ -457,6 +462,9 @@ let typ_name = function
   | Enum reference -> reference.name
   | Record reference -> reference.name
   | Constr reference -> reference.name
+  | List (reference, _, _) when String.equal reference.name context_signers_name ->
+      (* Never show the private name: say what the value is. *)
+      "the context signer view (LIST OF PaymentKeyHash)"
   | List (reference, _, max_size) ->
       Printf.sprintf "%s (LIST MAX %s)" reference.name (Z.to_string max_size)
 
