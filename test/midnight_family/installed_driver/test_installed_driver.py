@@ -13,7 +13,9 @@ import hashlib
 import importlib.util
 import json
 import os
+import signal
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -512,6 +514,35 @@ sys.exit(0)
 """
 
 
+SIGTERM_SPAWNER = """#!/usr/bin/env python3
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+grandchild = subprocess.Popen(
+    [sys.executable, "-c",
+     "import signal, time; "
+     "signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"],
+    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL)
+(Path(__file__).with_name("sigterm-grandchild.pid")).write_text(
+    str(grandchild.pid))
+time.sleep(60)
+"""
+
+VICTIM = """#!/usr/bin/env python3
+import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location(
+    "midnight_family_installed", sys.argv[1])
+victim_driver = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(victim_driver)
+victim_driver.run([sys.argv[2]], timeout=60)
+"""
+
+
 def write_executable(path, text):
     path.write_text(text)
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -581,6 +612,76 @@ class LiveProcessTests(unittest.TestCase):
             for pid in seen:
                 self.assertTrue(wait_group_dead(pid),
                                 "owned group orphaned by outer interruption")
+
+
+class SigtermLifecycleTests(unittest.TestCase):
+    def test_os_sigterm_cleans_term_ignoring_grandchild(self):
+        """Real OS SIGTERM to a live driver process must not orphan jobs.
+
+        A victim process runs driver.run() against a mock CLI that spawns
+        a TERM-ignoring grandchild and sleeps. Sending the victim a real
+        SIGTERM (not a faked KeyboardInterrupt) must leave the victim dead
+        by signal and the grandchild's owned group gone. Before the
+        driver's bounded SIGTERM handler this fails: default SIGTERM
+        disposition kills the victim instantly and the grandchild sleeps
+        on, orphaned.
+        """
+        with tempfile.TemporaryDirectory(prefix="installed-driver-sigterm-") as tmp:
+            place = Path(tmp)
+            spawner = write_executable(place / "spawner", SIGTERM_SPAWNER)
+            victim = write_executable(place / "victim", VICTIM)
+            driver_path = str(ROOT / "scripts/test/midnight_family_installed.py")
+            proc = subprocess.Popen(
+                [sys.executable, str(victim), driver_path, str(spawner)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                start_new_session=True,
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+            grandchild_pid = None
+            pgid = None
+            try:
+                pid_file = place / "sigterm-grandchild.pid"
+                deadline = time.monotonic() + 20
+                while not pid_file.exists() and time.monotonic() < deadline:
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(pid_file.exists(),
+                                "mock grandchild never started under victim")
+                grandchild_pid = int(pid_file.read_text().strip())
+                try:
+                    pgid = os.getpgid(grandchild_pid)
+                except ProcessLookupError:
+                    self.fail("mock grandchild died before SIGTERM")
+                os.kill(proc.pid, signal.SIGTERM)
+                try:
+                    proc.communicate(timeout=30)
+                except subprocess.TimeoutExpired:
+                    self.fail("victim survived OS SIGTERM")
+                self.assertEqual(proc.returncode, -signal.SIGTERM,
+                                 "victim did not die by SIGTERM")
+                self.assertTrue(wait_group_dead(pgid, seconds=10),
+                                "TERM-ignoring grandchild survived driver SIGTERM")
+            finally:
+                if proc.poll() is None:
+                    try:
+                        os.kill(proc.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                    try:
+                        proc.communicate(timeout=10)
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        proc.communicate(timeout=10)
+                    except Exception:
+                        pass
+                if pgid is not None and driver.group_alive(pgid):
+                    try:
+                        os.killpg(pgid, signal.SIGKILL)
+                    except OSError:
+                        pass
 
 
 if __name__ == "__main__":

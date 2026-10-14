@@ -31,6 +31,8 @@ import os
 import signal
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -113,48 +115,128 @@ def kill_process_group(proc):
     terminate_group(proc)
 
 
+_ACTIVE_GROUPS = set()
+_ACTIVE_LOCK = threading.Lock()
+
+
+def _register_group(pgid):
+    with _ACTIVE_LOCK:
+        _ACTIVE_GROUPS.add(pgid)
+
+
+def _unregister_group(pgid):
+    with _ACTIVE_LOCK:
+        _ACTIVE_GROUPS.discard(pgid)
+
+
+def _sigterm_cleanup_handler(signum, frame):
+    """Bounded OS-SIGTERM cleanup for actually ACTIVE owned child groups.
+
+    Default SIGTERM disposition terminates this process immediately without
+    running run()'s BaseException path (which only sees KeyboardInterrupt
+    style delivery), orphaning live owned groups. This handler applies the
+    same bounded TERM-grace/KILL discipline as terminate_group to every
+    ACTIVE owned group, then restores the default disposition and
+    re-delivers SIGTERM to this process so the exit status still reflects
+    signal termination. It uses killpg/poll only (never Popen.wait, which
+    can deadlock against communicate()'s internal lock from inside a
+    signal handler) and touches no group outside _ACTIVE_GROUPS.
+    """
+    with _ACTIVE_LOCK:
+        pgids = sorted(_ACTIVE_GROUPS)
+    for pgid in pgids:
+        try:
+            os.killpg(pgid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError, OSError):
+            continue
+    deadline = time.monotonic() + TERMINATE_GRACE
+    while time.monotonic() < deadline:
+        if not any(group_alive(pgid) for pgid in pgids):
+            break
+        time.sleep(0.05)
+    for pgid in pgids:
+        if group_alive(pgid):
+            try:
+                os.killpg(pgid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError, OSError):
+                pass
+    try:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    except (ValueError, OSError, RuntimeError):
+        pass
+    try:
+        os.kill(os.getpid(), signal.SIGTERM)
+    except OSError:
+        pass
+    raise SystemExit(128 + signal.SIGTERM)
+
+
 def run(argv, timeout):
     """Run argv with a PATH-only env in its own session; clean group on exit.
 
     Returns (returncode, stdout, stderr). returncode is None on timeout and
     the string "spawn-failed" when the executable cannot start. The owned
     group is terminated on timeout, when the leader exits early leaving
-    grandchildren, and on any outer interruption (SIGINT/KeyboardInterrupt
-    included) via re-raise after cleanup, so no owned job is orphaned.
+    grandchildren, and on any outer interruption. SIGINT/KeyboardInterrupt
+    reaches the BaseException path below, which terminates then re-raises;
+    default OS SIGTERM delivery would bypass that path, so run() installs
+    a bounded SIGTERM handler for the call duration (preserved/restored in
+    finally) that cleans the actually ACTIVE owned group before letting
+    this process die by signal. No owned job is orphaned either way.
     """
-    try:
-        proc = subprocess.Popen(
-            list(map(str, argv)),
-            cwd=ROOT,
-            env=clean_env(),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            start_new_session=True,
-        )
-    except OSError:
-        return "spawn-failed", "", "spawn-failed"
+    old_sigterm = None
+    sigterm_installed = False
+    if threading.current_thread() is threading.main_thread():
+        try:
+            old_sigterm = signal.getsignal(signal.SIGTERM)
+            signal.signal(signal.SIGTERM, _sigterm_cleanup_handler)
+            sigterm_installed = True
+        except (ValueError, OSError, RuntimeError):
+            old_sigterm = None
+            sigterm_installed = False
     try:
         try:
-            stdout, stderr = proc.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            terminate_group(proc)
+            proc = subprocess.Popen(
+                list(map(str, argv)),
+                cwd=ROOT,
+                env=clean_env(),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                start_new_session=True,
+            )
+        except OSError:
+            return "spawn-failed", "", "spawn-failed"
+        _register_group(proc.pid)
+        try:
             try:
-                stdout, stderr = proc.communicate(timeout=REAP_TIMEOUT)
+                stdout, stderr = proc.communicate(timeout=timeout)
             except subprocess.TimeoutExpired:
                 terminate_group(proc)
-                stdout, stderr = proc.communicate()
-            return None, stdout or "", "timeout"
-        if group_alive(proc.pid):
+                try:
+                    stdout, stderr = proc.communicate(timeout=REAP_TIMEOUT)
+                except subprocess.TimeoutExpired:
+                    terminate_group(proc)
+                    stdout, stderr = proc.communicate()
+                return None, stdout or "", "timeout"
+            if group_alive(proc.pid):
+                terminate_group(proc)
+            return proc.returncode, stdout or "", stderr or ""
+        except BaseException:
             terminate_group(proc)
-        return proc.returncode, stdout or "", stderr or ""
-    except BaseException:
-        terminate_group(proc)
-        try:
-            proc.communicate(timeout=5)
-        except Exception:
-            pass
-        raise
+            try:
+                proc.communicate(timeout=5)
+            except Exception:
+                pass
+            raise
+        finally:
+            _unregister_group(proc.pid)
+    finally:
+        if sigterm_installed:
+            try:
+                signal.signal(signal.SIGTERM, old_sigterm)
+            except (ValueError, OSError, RuntimeError):
+                pass
 
 
 def sha256_file(path):

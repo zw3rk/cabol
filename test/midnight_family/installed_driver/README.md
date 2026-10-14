@@ -46,5 +46,10 @@ output that is a list, scalar, or non-object error still records
 run, missing CLI means zero). Each `run()` child lives in its own session:
 timeout uses a bounded SIGTERM grace then SIGKILL of survivors, an early
 leader exit still reaps TERM-ignoring grandchildren, and outer interruption
-re-raises only after the owned group is terminated. Report format version is
+re-raises only after the owned group is terminated. Because default OS
+SIGTERM delivery bypasses `BaseException` handling, `run()` additionally
+installs a bounded SIGTERM handler for the call duration (preserved/restored
+in `finally`) that cleans the actually ACTIVE owned group with killpg/poll
+discipline, then restores the default disposition and lets the process die
+by signal. Report format version is
 3 (added per-row `invocations`, strict `sourceChecked`, actual-run counts).
