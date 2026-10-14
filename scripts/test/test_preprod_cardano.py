@@ -17,6 +17,7 @@ class PublicInputCacheTests(unittest.TestCase):
         self.assertIn("-d \"$db\"", command)
         self.assertIn("SELECT 1", command)
         self.assertNotIn("pg_isready", command)
+        self.assertEqual(preprod_cardano.POSTGRES_INITDB_ARGS, "--auth-host=scram-sha-256")
 
     def test_download_writes_provenance_and_reuses_verified_bytes(self):
         body = b'{"NetworkName":"preprod"}\n'

@@ -35,6 +35,7 @@ CONFIG_FILES = (
 CARDANO_NODE_TAG = "11.1.3"
 DB_SYNC_TAG = "13.7.2.1"
 POSTGRES_TAG = "17-alpine"
+POSTGRES_INITDB_ARGS = "--auth-host=scram-sha-256"
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 TIMEOUT_SECONDS = 10
 POSTGRES_DATA_DIRECTORY = "/var/lib/postgresql/data/pgdata"
@@ -345,6 +346,9 @@ def prepare(base: Path) -> dict[str, Any]:
                 "POSTGRES_DB_FILE": "/run/secrets/postgres_db",
                 "POSTGRES_USER_FILE": "/run/secrets/postgres_user",
                 "POSTGRES_PASSWORD_FILE": "/run/secrets/postgres_password",
+                # PostgreSQL's default local socket trust is container-local;
+                # all host connections, including health checks, require SCRAM.
+                "POSTGRES_INITDB_ARGS": POSTGRES_INITDB_ARGS,
                 "PGDATA": POSTGRES_DATA_DIRECTORY,
             },
             "secrets": list(secret_paths),
