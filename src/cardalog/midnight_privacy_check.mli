@@ -29,7 +29,11 @@
       declaration order. [Source] is [public_input] (a public argument),
       [witness(Callback)] (a zero-argument fetch into fixed bytes), or
       [derived(persistent_hash(Domain, ...))] where every hash argument is a
-      string literal of any bytes length, [local(Name)] or [ledger(Cell)].
+      string literal of any bytes length, a bare earlier-declared local atom
+      in the sanctioned spelling [persistent_hash("bboard:pk:", secret_key)],
+      [local(Name)] or [ledger(Cell)]. A bare atom naming a ledger cell is
+      refused (write [ledger(Cell)] explicitly) so a misspelled local cannot
+      silently bind a cell; non-bytes locals are refused as hash arguments.
       Locals never cross entries; a derived source may only use
       earlier-declared locals of the same entry (use before assignment is
       refused).
@@ -54,6 +58,15 @@
     - Ground Boolean facts [entry(false).]/[entry(true).] per entry,
       order-independent. Failed relations use the generic relation-failure
       diagnostic; no predicate name supplies a board-specific code.
+
+    Entry-scoped directives ([predicate], [argument], [determinism],
+    [ledger_argument], [entry_local], [require_after_success],
+    [write_after_success], [entry]) are ownership-validated before any
+    per-entry filtering: an unknown entry name, a wrong-arity indicator or a
+    malformed indicator is a refusal, so a misspelled guard or write can
+    never be silently dropped. Fixed-bytes and [zero<N>] widths are validated
+    before any allocation (bound 4096 bytes); oversized or malformed widths
+    are located refusals.
 
     There is no fallback from this typed route to CABOL text or the legacy
     MIR: a claimed source that leaves the subset is an error. No new

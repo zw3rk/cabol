@@ -69,6 +69,24 @@ let rejection_codes text =
   | Error errors -> List.map (fun d -> d.C.code) errors
   | Ok _ -> fail "mutated source was accepted"
 
+let first_code text =
+  match K.check_source ~filename ~source:text with
+  | Error (first :: _) -> first.C.code
+  | Error [] -> fail "empty diagnostic list"
+  | Ok _ -> fail "mutated source was accepted"
+
+let assert_code expected text label =
+  let got = first_code text in
+  assert_true
+    (String.equal got expected)
+    (label ^ ": expected rejection " ^ expected ^ " but got " ^ got)
+
+let first_span_filename text =
+  match K.check_source ~filename ~source:text with
+  | Error (first :: _) -> first.C.span.C.filename
+  | Error [] -> fail "empty diagnostic list"
+  | Ok _ -> fail "mutated source was accepted"
+
 let test_claims () =
   let source = read_fixture () in
   assert_true
@@ -321,6 +339,137 @@ let test_rejections () =
         "rejection span lost the source filename"
   | _ -> fail "numeric widening case was accepted")
 
+let test_bare_local_hash_form () =
+  (* The sanctioned bare-local hash atom resolves through the entry's typed
+     scope; the explicit local(...) wrapper resolves to the same contract
+     shape. Only earlier locals of the same entry resolve. *)
+  let source = read_fixture () in
+  let declaration contract name =
+    match
+      List.find_opt
+        (fun (d : P.declaration) -> String.equal d.P.name name)
+        contract.P.declarations
+    with
+    | Some d -> d
+    | None -> fail ("declaration not found: " ^ name)
+  in
+  let contract = P.contract (checked source) in
+  let derived = declaration contract "derived_key" in
+  assert_true
+    (derived.P.storage = P.Local
+    && derived.P.value_type = P.Bytes { width = 32; policy = P.Exact })
+    "bare-local derived key is not the bytes32 hash local";
+  let wrapped =
+    replace_all source "persistent_hash(\"bboard:pk:\", secret_key)"
+      "persistent_hash(\"bboard:pk:\", local(secret_key))"
+  in
+  let wrapped_contract = P.contract (checked wrapped) in
+  assert_true
+    (List.length wrapped_contract.P.declarations
+     = List.length contract.P.declarations
+    && List.length wrapped_contract.P.entries = 2)
+    "explicit local(...) hash form diverged from the bare-local form";
+  let post_derivation =
+    "entry_local(post_message/1, derived_key, bytes32, \
+     derived(persistent_hash(\"bboard:pk:\", secret_key)))"
+  in
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-HASH-ARGUMENT"
+    (replace_once source post_derivation
+       "entry_local(post_message/1, derived_key, bytes32, \
+        derived(persistent_hash(\"bboard:pk:\", nosuch_local)))")
+    "unknown bare hash atom";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-DEFINITE-ASSIGNMENT"
+    (replace_once source post_derivation
+       "entry_local(post_message/1, derived_key, bytes32, \
+        derived(persistent_hash(\"bboard:pk:\", derived_key)))")
+    "forward bare hash atom";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-HASH-ARGUMENT"
+    (replace_once source post_derivation
+       "entry_local(post_message/1, derived_key, bytes32, \
+        derived(persistent_hash(\"bboard:pk:\", author_key)))")
+    "bare ledger hash atom";
+  let clear_derivation =
+    "entry_local(clear_message/1, derived_key, bytes32, \
+     derived(persistent_hash(\"bboard:pk:\", secret_key)))"
+  in
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-SCOPE"
+    (replace_once source clear_derivation
+       "entry_local(clear_message/1, derived_key, bytes32, \
+        derived(persistent_hash(\"bboard:pk:\", passing_message)))")
+    "cross-entry bare hash atom"
+
+let test_entry_directive_ownership () =
+  (* A misspelled entry name must never silently drop its guard or write:
+     the authorization stays checked. *)
+  let source = read_fixture () in
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-REFERENCE"
+    (replace_once source "require_after_success(clear_message/1,"
+       "require_after_success(clear_mesage/1,")
+    "misspelled require entry";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-REFERENCE"
+    (replace_once source
+       "write_after_success(clear_message/1, board_status,"
+       "write_after_success(clear_mesage/1, board_status,")
+    "misspelled write entry";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-REFERENCE"
+    (source
+     ^ ":- entry_local(nosuch_entry/1, extra, bytes32, \
+        witness('GET-LOCAL-WITNESS')).\n")
+    "unknown entry local";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-PREDICATE-ARITY"
+    (replace_once source
+       "ledger_argument(post_message/1, 1, board_status)"
+       "ledger_argument(post_message/2, 1, board_status)")
+    "wrong-arity indicator"
+
+let test_width_bounds () =
+  (* Widths are validated before any allocation: oversized, zero and
+     malformed widths are located refusals, never a String.make. *)
+  let source = read_fixture () in
+  let ledger = ":- new_ledger(author_key, bytes32, zero32)." in
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+    (replace_once source ledger
+       ":- new_ledger(author_key, bytes5000, zero5000).")
+    "oversized bytes type";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+    (replace_once source ledger
+       ":- new_ledger(author_key, bytes32, zero5000).")
+    "oversized zero initializer";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+    (replace_once source ledger
+       ":- new_ledger(author_key, bytes0, zero0).")
+    "zero bytes width";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+    (replace_once source "constant(zero64)" "constant(zero0)")
+    "zero0 literal";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-TYPE"
+    (replace_once source ledger
+       ":- new_ledger(author_key, bytesXYZ, zero32).")
+    "malformed bytes width";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+    (replace_once source "persistent_hash(\"bboard:pk:\", secret_key)"
+       "persistent_hash(\"bboard:pk:\", zero5000)")
+    "oversized zero hash argument";
+  assert_true
+    (String.equal
+       (first_span_filename
+          (replace_once source ledger
+             ":- new_ledger(author_key, bytes32, zero5000)."))
+       filename)
+    "width rejection span lost the source filename"
+
+let test_wrong_target_refused () =
+  (* A wrong-target privacy source is recognizably refused: it stays inside
+     the privacy grammar and never falls back to the Boolean route. *)
+  let source =
+    replace_once (read_fixture ()) ":- target(midnight_zkir_v1)."
+      ":- target(midnight_zkir_v2)."
+  in
+  assert_true
+    (S.claims_source ~filename ~source)
+    "wrong-target privacy source left the privacy grammar";
+  assert_code "CARDALOG-MIDNIGHT-PRIVACY-TARGET" source "wrong target"
+
 let test_shared_taint_law () =
   (* The declarative subset cannot express private branching, but the shared
      boundary behind this adapter still refuses it: a witness-tainted
@@ -423,7 +572,12 @@ let () =
   test_renamed_board_admits ();
   test_duplicate_write_collapses ();
   test_rejections ();
+  test_bare_local_hash_form ();
+  test_entry_directive_ownership ();
+  test_width_bounds ();
+  test_wrong_target_refused ();
   test_shared_taint_law ();
   print_endline
     "CardaLog Midnight privacy source: bulletin-board admission, \
-     generalization and rejection controls passed"
+     generalization, bare-local scopes, entry ownership, width bounds and \
+     rejection controls passed"

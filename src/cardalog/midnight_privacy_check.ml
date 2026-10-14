@@ -58,6 +58,60 @@ type cell_type = Boolean | Bytes of { width : int; padded : bool }
 
 type cell_init = Bool_init of bool | Bytes_init of string
 
+(* Fixed-bytes widths are validated before any allocation or integer
+   conversion: digit shapes are checked first, overlong digit strings are
+   refused without conversion, and only then is the bounded integer parsed.
+   Oversized or malformed widths are located diagnostics, never [String.make]. *)
+let max_fixed_bytes = 4096
+
+let decimal_digits text =
+  let rec loop index =
+    index >= String.length text
+    || (match text.[index] with '0' .. '9' -> loop (index + 1) | _ -> false)
+  in
+  String.length text > 0 && loop 0
+
+let parse_bounded_width span digits ~what =
+  if not (decimal_digits digits) then
+    refuse span "CARDALOG-MIDNIGHT-PRIVACY-TYPE"
+      (what ^ " need a positive width such as bytes32")
+  else if String.length digits > 4 then
+    refuse span "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+      (Printf.sprintf "%s width %s exceeds the %d-byte bound" what digits
+         max_fixed_bytes)
+  else
+    match int_of_string_opt digits with
+    | Some width when width >= 1 && width <= max_fixed_bytes -> width
+    | _ ->
+        refuse span "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+          (Printf.sprintf "%s width %s is outside the 1..%d byte bound" what
+             digits max_fixed_bytes)
+
+(* [zero<N>] literals are validated before any allocation: non-digit suffixes
+   are not zero literals (callers fall through to their own located
+   refusal), while digit suffixes outside 1..[max_fixed_bytes] are located
+   refusals rather than a [String.make] of source-chosen size. *)
+let zero_bytes span name =
+  if
+    String.length name <= 4
+    || not (String.equal (String.sub name 0 4) "zero")
+  then None
+  else
+    let digits = String.sub name 4 (String.length name - 4) in
+    if not (decimal_digits digits) then None
+    else if String.length digits > 4 then
+      refuse span "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+        (Printf.sprintf "zero%s exceeds the %d-byte allocation bound" digits
+           max_fixed_bytes)
+    else
+      match int_of_string_opt digits with
+      | Some width when width >= 1 && width <= max_fixed_bytes ->
+          Some (String.make width '\000')
+      | _ ->
+          refuse span "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
+            (Printf.sprintf "zero%s is outside the 1..%d byte bound" digits
+               max_fixed_bytes)
+
 let parse_cell_type (t : T.term T.located) =
   let name =
     match t.node with
@@ -72,25 +126,18 @@ let parse_cell_type (t : T.term T.located) =
   if String.equal name "boolean" then Boolean
   else if
     String.length name > 5 && String.equal (String.sub name 0 5) "bytes"
-  then (
-    match
-      int_of_string_opt (String.sub name 5 (String.length name - 5))
-    with
-    | Some width when width >= 1 ->
-        Bytes { width; padded = width = 64 }
-    | _ ->
-        refuse t.span "CARDALOG-MIDNIGHT-PRIVACY-TYPE"
-          "Fixed-bytes types need a positive width such as bytes32")
+  then
+    let width =
+      parse_bounded_width t.span
+        (String.sub name 5 (String.length name - 5))
+        ~what:"Fixed-bytes types"
+    in
+    Bytes { width; padded = width = 64 }
   else
     refuse t.span "CARDALOG-MIDNIGHT-PRIVACY-TYPE"
       ("Type " ^ name
      ^ " is outside the CardaLog privacy subset: Boolean and fixed bytes \
         only; scalar and wider forms retain their own routes")
-
-let zero_literal_width name =
-  if String.length name > 4 && String.equal (String.sub name 0 4) "zero"
-  then int_of_string_opt (String.sub name 4 (String.length name - 4))
-  else None
 
 let parse_cell_init (typ : cell_type) (t : T.term T.located) =
   match typ, t.node with
@@ -102,14 +149,13 @@ let parse_cell_init (typ : cell_type) (t : T.term T.located) =
       refuse t.span "CARDALOG-MIDNIGHT-PRIVACY-INITIALIZER"
         "Boolean ledger cells initialize with true or false"
   | Bytes { width; padded = _ }, T.Atom name -> (
-      match zero_literal_width name with
-      | Some got when got = width ->
-          Bytes_init (String.make width '\000')
-      | Some got ->
+      match zero_bytes t.span name with
+      | Some bytes when String.length bytes = width -> Bytes_init bytes
+      | Some bytes ->
           refuse t.span "CARDALOG-MIDNIGHT-PRIVACY-WIDTH"
             (Printf.sprintf
-               "zero%d does not match the declared bytes<%d> width" got
-               width)
+               "zero%d does not match the declared bytes<%d> width"
+               (String.length bytes) width)
       | None ->
           refuse t.span "CARDALOG-MIDNIGHT-PRIVACY-INITIALIZER"
             "Bytes cells initialize with zero<N> of matching width or a \
@@ -353,6 +399,64 @@ let check_source ~filename ~source =
         if List.length seen_names <> List.length export_names then
           refuse export_term.span "CARDALOG-MIDNIGHT-PRIVACY-DUPLICATE"
             "Module exports must name each entry exactly once";
+        (* Every entry-scoped directive names its owning entry explicitly.
+           Ownership and indicator shape are validated here, before any
+           per-entry filtering, so a misspelled entry (a
+           require_after_success(clear_mesage/1, ...) quietly dropping its
+           authorization), a wrong-arity indicator or a malformed indicator
+           can never be silently ignored. *)
+        let entry_scoped =
+          [
+            "predicate";
+            "argument";
+            "determinism";
+            "ledger_argument";
+            "entry_local";
+            "require_after_success";
+            "write_after_success";
+            "entry";
+          ]
+        in
+        List.iter
+          (fun (d : S.directive) ->
+            if
+              List.exists
+                (fun scoped -> String.equal scoped d.name.node)
+                entry_scoped
+            then
+              match d.arguments with
+              | [] ->
+                  refuse d.span "CARDALOG-MIDNIGHT-PRIVACY-ARITY"
+                    (d.name.node
+                   ^ " requires an entry indicator such as post_message/1 \
+                      as its first argument")
+              | first :: _ -> (
+                  match first.node with
+                  | T.Indicator (candidate, arity) ->
+                      if not (Z.equal arity Z.one) then
+                        refuse first.span
+                          "CARDALOG-MIDNIGHT-PRIVACY-PREDICATE-ARITY"
+                          ("Privacy entries carry exactly one ledger-bound \
+                            Boolean argument: expected " ^ candidate ^ "/1")
+                      else if
+                        not
+                          (List.exists
+                             (fun exported ->
+                               String.equal exported candidate)
+                             export_names)
+                      then
+                        refuse first.span
+                          "CARDALOG-MIDNIGHT-PRIVACY-REFERENCE"
+                          ("Entry-scoped directive " ^ d.name.node
+                         ^ " names unknown entry " ^ candidate
+                         ^ ": expected one of "
+                          ^ String.concat ", " export_names)
+                  | _ ->
+                      refuse first.span
+                        "CARDALOG-MIDNIGHT-PRIVACY-PREDICATE"
+                        "Expected a predicate indicator such as \
+                         post_message/1"))
+          directives;
         let use_module = one_global "use_module" in
         expect_arity use_module.span "use_module/1" use_module.arguments 1;
         if
@@ -667,49 +771,125 @@ let check_source ~filename ~source =
                                 match arg.node with
                                 | T.String text -> Hash_bytes text
                                 | T.Atom name -> (
-                                    match zero_literal_width name with
-                                    | Some width ->
-                                        Hash_bytes
-                                          (String.make width '\000')
-                                    | None ->
-                                        refuse arg.span
-                                          "CARDALOG-MIDNIGHT-PRIVACY-HASH-ARGUMENT"
-                                          "Hash arguments are string \
-                                           literals, local(Name) or \
-                                           ledger(Cell)")
+                                    match zero_bytes arg.span name with
+                                    | Some bytes -> Hash_bytes bytes
+                                    | None -> (
+                                        (* Sanctioned bare-local spelling:
+                                           persistent_hash("bboard:pk:",
+                                           secret_key). Bare atoms resolve
+                                           through the existing typed scopes
+                                           only: an earlier-declared local
+                                           of this entry. Anything else
+                                           keeps its located refusal below,
+                                           so the sanctioned syntax is
+                                           unchanged. *)
+                                        match
+                                          List.find_opt
+                                            (fun local ->
+                                              String.equal local.local_name
+                                                name)
+                                            earlier
+                                        with
+                                        | Some local -> (
+                                            match local.local_type with
+                                            | Bytes _ -> Hash_local name
+                                            | Boolean ->
+                                                refuse arg.span
+                                                  "CARDALOG-MIDNIGHT-PRIVACY-HASH-TYPE"
+                                                  "Persistent hashing takes \
+                                                   fixed-bytes arguments")
+                                        | None -> (
+                                            match local_owner name with
+                                            | Some owner
+                                              when not
+                                                     (String.equal
+                                                        (owner_entry owner)
+                                                        entry_name) ->
+                                                refuse arg.span
+                                                  "CARDALOG-MIDNIGHT-PRIVACY-SCOPE"
+                                                  ("Entry-local " ^ name
+                                                 ^ " belongs to entry "
+                                                  ^ owner_entry owner
+                                                  ^ " and never crosses \
+                                                     entries")
+                                            | Some _ ->
+                                                refuse arg.span
+                                                  "CARDALOG-MIDNIGHT-PRIVACY-DEFINITE-ASSIGNMENT"
+                                                  ("Entry-local " ^ name
+                                                 ^ " is read before any \
+                                                    ordered fetch or \
+                                                    assignment dominates \
+                                                    this use")
+                                            | None -> (
+                                                (* A bare atom naming a
+                                                   ledger cell is not a
+                                                   sanctioned hash form: the
+                                                   explicit ledger(Cell)
+                                                   wrapper keeps ledger reads
+                                                   distinct from local reads,
+                                                   so a misspelled local
+                                                   cannot silently bind a
+                                                   cell. *)
+                                                match find_ledger name with
+                                                | Some _ ->
+                                                    refuse arg.span
+                                                      "CARDALOG-MIDNIGHT-PRIVACY-HASH-ARGUMENT"
+                                                      ("Hash argument "
+                                                     ^ name
+                                                     ^ " names a ledger \
+                                                        cell: write ledger("
+                                                      ^ name
+                                                      ^ ") so ledger reads \
+                                                         stay explicit")
+                                                | None ->
+                                                    refuse arg.span
+                                                      "CARDALOG-MIDNIGHT-PRIVACY-HASH-ARGUMENT"
+                                                      "Hash arguments are \
+                                                       string literals, \
+                                                       bare earlier locals, \
+                                                       local(Name) or \
+                                                       ledger(Cell)"))))
                                 | T.Call (wrapper, [ inner ])
                                   when String.equal wrapper.node "local"
                                   -> (
                                     let inner_name =
                                       lower_atom inner
                                     in
-                                    if
-                                      List.exists
+                                    match
+                                      List.find_opt
                                         (fun local ->
                                           String.equal local.local_name
                                             inner_name)
                                         earlier
-                                    then Hash_local inner_name
-                                    else
-                                      match local_owner inner_name with
-                                      | Some owner
-                                        when not
-                                               (String.equal
-                                                  (owner_entry owner)
-                                                  entry_name) ->
-                                          refuse inner.span
-                                            "CARDALOG-MIDNIGHT-PRIVACY-SCOPE"
-                                            ("Entry-local " ^ inner_name
-                                           ^ " belongs to entry "
-                                            ^ owner_entry owner
-                                            ^ " and never crosses entries")
-                                      | _ ->
-                                          refuse inner.span
-                                            "CARDALOG-MIDNIGHT-PRIVACY-DEFINITE-ASSIGNMENT"
-                                            ("Entry-local " ^ inner_name
-                                           ^ " is read before any ordered \
-                                              fetch or assignment dominates \
-                                              this use"))
+                                    with
+                                    | Some local -> (
+                                        match local.local_type with
+                                        | Bytes _ -> Hash_local inner_name
+                                        | Boolean ->
+                                            refuse inner.span
+                                              "CARDALOG-MIDNIGHT-PRIVACY-HASH-TYPE"
+                                              "Persistent hashing takes \
+                                               fixed-bytes arguments")
+                                    | None -> (
+                                        match local_owner inner_name with
+                                        | Some owner
+                                          when not
+                                                 (String.equal
+                                                    (owner_entry owner)
+                                                    entry_name) ->
+                                            refuse inner.span
+                                              "CARDALOG-MIDNIGHT-PRIVACY-SCOPE"
+                                              ("Entry-local " ^ inner_name
+                                             ^ " belongs to entry "
+                                              ^ owner_entry owner
+                                              ^ " and never crosses entries")
+                                        | _ ->
+                                            refuse inner.span
+                                              "CARDALOG-MIDNIGHT-PRIVACY-DEFINITE-ASSIGNMENT"
+                                              ("Entry-local " ^ inner_name
+                                             ^ " is read before any ordered \
+                                                fetch or assignment \
+                                                dominates this use")))
                                 | T.Call (wrapper, [ inner ])
                                   when String.equal wrapper.node "ledger"
                                   -> (
@@ -726,7 +906,8 @@ let check_source ~filename ~source =
                                     refuse arg.span
                                       "CARDALOG-MIDNIGHT-PRIVACY-HASH-ARGUMENT"
                                       "Hash arguments are string literals, \
-                                       local(Name) or ledger(Cell)"
+                                       bare earlier locals, local(Name) or \
+                                       ledger(Cell)"
                               in
                               let resolved =
                                 List.map resolve_hash_argument hash_args
@@ -780,9 +961,8 @@ let check_source ~filename ~source =
                          || String.equal name "false") ->
                     Const_bool (String.equal name "true")
                 | T.Atom name -> (
-                    match zero_literal_width name with
-                    | Some width ->
-                        Const_bytes (String.make width '\000')
+                    match zero_bytes t.span name with
+                    | Some bytes -> Const_bytes bytes
                     | None ->
                         refuse t.span
                           "CARDALOG-MIDNIGHT-PRIVACY-TERM"
