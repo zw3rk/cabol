@@ -974,7 +974,7 @@ let backend_config version =
     residual_mode = Some Artifacts.Residual;
   }
 
-let lower ~output_file ~filename ~source (contract : Core.contract)
+let lower_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) (record : Core.record_declaration)
     (family : family) legs accept_span =
   let span = validator.Core.span in
@@ -1053,10 +1053,13 @@ let lower ~output_file ~filename ~source (contract : Core.contract)
       source_map_locs = Some locs;
     }
   in
-  Ok (Compile.compile_from_cps (backend_config version) input)
+  Ok (Compile.compile_from_cps ?requested_optimization (backend_config version) input)
 
 (* ------------------------------------------------------------------ *)
 (* Recognition                                                          *)
+
+let lower ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 =
+  lower_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6
 
 let is_governance_expression (expression : Core.expr) : family option =
   match (strip expression).Core.node with
@@ -1103,7 +1106,7 @@ let find_record (contract : Core.contract) (reference : Core.type_ref) =
       | _ -> None)
     contract.type_declarations
 
-let try_compile ~output_file ~filename ~source (contract : Core.contract)
+let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
   match (validator.Core.purpose, validator.Core.context) with
   | (Some (Core.Certifying | Core.Voting | Core.Proposing), Some _) -> (
@@ -1147,7 +1150,7 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
               match find_record contract reference with
               | Some record -> (
                   match
-                    lower ~output_file ~filename ~source contract validator
+                    lower_with ?requested_optimization ~output_file ~filename ~source contract validator
                       record family legs accept_span
                   with
                   | Ok outcome -> Compiled outcome
@@ -1157,3 +1160,6 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
                     (Printf.sprintf "unknown payload record %S"
                        reference.Core.name))))
   | _ -> Not_applicable
+let try_compile ~output_file ~filename ~source __p1 __p2 =
+  try_compile_with ~output_file ~filename ~source __p1 __p2
+

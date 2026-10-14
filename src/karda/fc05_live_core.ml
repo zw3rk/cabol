@@ -778,7 +778,7 @@ let cross_validate_specialization value artifact =
 
 
 
-let compile ?(output_file : string option) value =
+let compile_with ?requested_optimization ?(output_file : string option) value =
   let output_file =
     Option.value output_file ~default:(value.path ^ ".uplc")
   in
@@ -814,7 +814,7 @@ let compile ?(output_file : string option) value =
                residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
                emit_source_map = true }
            in
-           let outcome = Cabol_backend.Compile.compile_from_cps config input in
+           let outcome = Cabol_backend.Compile.compile_from_cps ?requested_optimization config input in
            match outcome.artifacts with
            | None ->
                let diagnostics =
@@ -839,6 +839,9 @@ let compile ?(output_file : string option) value =
                      | None ->
                          error "KARD-E2457" (program_span value)
                            "FC05 live backend produced no residual mode")))
+
+let compile ?output_file __p1 =
+  compile_with ?output_file __p1
 
 let evaluate value data =
   Cabol_backend.Eval_reference.evaluate_validator_with_data value.artifact data

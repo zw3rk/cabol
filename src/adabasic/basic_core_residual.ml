@@ -68,7 +68,7 @@ let backend_config () =
     emit_source_map = true;
     residual_mode = Some Artifacts.Residual }
 
-let compile_fragment ~output_file ~filename ~source
+let compile_fragment_with ?requested_optimization ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) fragment =
   let* explicit =
     fragment_result validator.span
@@ -99,7 +99,10 @@ let compile_fragment ~output_file ~filename ~source
       purpose = Some (kernel_purpose validator.purpose);
       source_map_locs = Some locs }
   in
-  Ok (Compile.compile_from_cps (backend_config ()) input)
+  Ok (Compile.compile_from_cps ?requested_optimization (backend_config ()) input)
+
+let compile_fragment ~output_file ~filename ~source __p1 __p2 __p3 =
+  compile_fragment_with ~output_file ~filename ~source __p1 __p2 __p3
 
 let rec strip (expression : Core.expr) =
   match expression.node with
@@ -356,7 +359,7 @@ let lower_requirement ~scope (statement : Core.statement) requirement success =
            ~site:require_site
            ~reject:"AdaBasic sha256 REQUIRE failed" ~success)
 
-let lower_requirement_body ~output_file ~filename ~source
+let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~source
     (contract : Core.contract) (validator : Core.validator) requirements
     signer accept_span =
   let* scope =
@@ -397,7 +400,10 @@ let lower_requirement_body ~output_file ~filename ~source
          ~scope ~context_var:"ctx" ~site:(site "purpose" validator.span)
          ~reject:"AdaBasic validator purpose mismatch" ~success:bounded)
   in
-  compile_fragment ~output_file ~filename ~source contract validator fragment
+  compile_fragment_with ?requested_optimization ~output_file ~filename ~source contract validator fragment
+
+let lower_requirement_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
+  lower_requirement_body_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5
 
 type name_supply = {
   mutable next : int;
@@ -669,7 +675,7 @@ let decode_signatories supply span ~context_var ~signers_var body =
     (Builder.prim sp Cabol_cps.Cps_ast.PUnConstrData
        [ Builder.var sp context_var ] sc_pair_k)
 
-let compile_boolean ~output_file ~filename ~source (contract : Core.contract)
+let compile_boolean_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) condition require_span accept_span =
   let supply = { next = 0; locations = [] } in
   let context_var = "ctx" in
@@ -722,7 +728,10 @@ let compile_boolean ~output_file ~filename ~source (contract : Core.contract)
       purpose = Some Cabol_kernel.Script_context.Spending;
       source_map_locs = Some locs }
   in
-  Compile.compile_from_cps (backend_config ()) input
+  Compile.compile_from_cps ?requested_optimization (backend_config ()) input
+
+let compile_boolean ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
+  compile_boolean_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5
 
 type enrolled_leg =
   | Signer of bytes
@@ -1041,7 +1050,7 @@ let inline_helpers (contract : Core.contract) =
   { contract with
     validators = List.map (inline_validator functions) contract.validators }
 
-let lower_if_body ~output_file ~filename ~source (contract : Core.contract)
+let lower_if_body_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) (if_statement : Core.statement) condition
     then_requires accept_span else_message =
   let* scope =
@@ -1068,9 +1077,12 @@ let lower_if_body ~output_file ~filename ~source (contract : Core.contract)
     lower_enrolled_leg ~scope ~prefix:"if-cond" ~reject:else_message
       if_statement condition then_fragment
   in
-  compile_fragment ~output_file ~filename ~source contract validator fragment
+  compile_fragment_with ?requested_optimization ~output_file ~filename ~source contract validator fragment
 
-let try_compile ~output_file ~filename ~source (contract : Core.contract)
+let lower_if_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 __p7 =
+  lower_if_body_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 __p6 __p7
+
+let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) =
   let validator = inline_validator contract.functions validator in
   match if_body validator with
@@ -1080,7 +1092,7 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
       with
       | Some condition, Some (then_requires, accept_span), Some else_message -> (
           match
-            lower_if_body ~output_file ~filename ~source contract validator
+            lower_if_body_with ?requested_optimization ~output_file ~filename ~source contract validator
               if_statement condition then_requires accept_span else_message
           with
           | Ok outcome -> Compiled outcome
@@ -1090,15 +1102,18 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
   match boolean_body validator with
   | Some (condition, _keys, require_span, accept_span) ->
       Compiled
-        (compile_boolean ~output_file ~filename ~source contract validator
+        (compile_boolean_with ?requested_optimization ~output_file ~filename ~source contract validator
            condition require_span accept_span)
   | None -> (
   match enrolled_requirement_body validator with
   | Some (requirements, signer, accept_span) -> (
       match
-        lower_requirement_body ~output_file ~filename ~source contract validator
+        lower_requirement_body_with ?requested_optimization ~output_file ~filename ~source contract validator
           requirements signer accept_span
       with
       | Ok outcome -> Compiled outcome
       | Error error -> Lowering_error error)
   | None -> Not_applicable))
+let try_compile ~output_file ~filename ~source __p1 __p2 =
+  try_compile_with ~output_file ~filename ~source __p1 __p2
+

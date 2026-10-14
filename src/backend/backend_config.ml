@@ -47,3 +47,97 @@ let default () =
     residual_mode = None;
     script_params = [];
   }
+
+(* CLI spelling shared by the four language compilers; same meaning and
+   messages as the CABOL flags ([src/cli_args.ml]): [-O LEVEL] with LEVEL in
+   0..3, [--no-optimize] = [-O0], an explicit [-O] wins over [--no-optimize],
+   the last [-O] wins.
+
+   The two options are recognised only at flag positions of the command's
+   own grammar: [value_options] names the options of the selected route that
+   take a value, and the token after each is copied untouched (so a file
+   named [-O], or [-o --no-optimize], keeps its old meaning). Nothing after a
+   literal [--] is considered. Exit statuses follow CABOL: 2 for a missing
+   level (Arg's "needs an argument"), 1 for an invalid one. *)
+let extract_optimization_flags ~value_options args =
+  let rec go level no_opt acc = function
+    | [] ->
+        let level =
+          match (level, no_opt) with
+          | Some l, _ -> Some l
+          | None, true -> Some Cabol_common.Optimization_level.O0
+          | None, false -> None
+        in
+        Ok (level, List.rev acc)
+    | "--" :: _ as rest -> go_finish level no_opt acc rest
+    | "-O" :: [] -> Error (2, "option '-O' needs an argument.")
+    | "-O" :: value :: rest -> (
+        match Cabol_common.Optimization_level.of_string value with
+        | l -> go (Some l) no_opt acc rest
+        | exception Failure message -> Error (1, message))
+    | "--no-optimize" :: rest -> go level true acc rest
+    | opt :: value :: rest when List.mem opt value_options ->
+        go level no_opt (value :: opt :: acc) rest
+    | arg :: rest -> go level no_opt (arg :: acc) rest
+  and go_finish level no_opt acc rest =
+    let level =
+      match (level, no_opt) with
+      | Some l, _ -> Some l
+      | None, true -> Some Cabol_common.Optimization_level.O0
+      | None, false -> None
+    in
+    Ok (level, List.rev_append acc rest)
+  in
+  go None false [] args
+
+(* The route is the public profile when [--source] occurs at a flag position
+   of the union grammar (never as another option's value). *)
+let flag_position_mem flag ~value_options args =
+  let rec loop = function
+    | [] -> false
+    | "--" :: _ -> false
+    | token :: rest ->
+        if String.equal token flag then true
+        else if List.mem token value_options then
+          (match rest with [] -> false | _ :: tail -> loop tail)
+        else loop rest
+  in
+  loop args
+
+(* Public-profile (five-output) value-taking options, shared by all four. *)
+let public_profile_value_options =
+  [ "--source"; "--out"; "--compact-out"; "--map"; "--fingerprint";
+    "--blueprint" ]
+
+(* The one wrapper each language's [compile] command uses. [legacy_values]
+   are the value-taking options of the language's legacy [compile FILE]
+   grammar. Returns the requested level and the remaining arguments, or the
+   exit status after printing the diagnostic. *)
+let parse_optimization_flags ~tool ~legacy_values args =
+  let union = legacy_values @ public_profile_value_options in
+  let value_options =
+    if flag_position_mem "--source" ~value_options:union args then
+      public_profile_value_options
+    else legacy_values
+  in
+  match extract_optimization_flags ~value_options args with
+  | Error (code, message) ->
+      prerr_endline (Printf.sprintf "%s: %s" tool message);
+      Error code
+  | Ok _ as ok -> ok
+
+(* Said on stderr when a route finished at a level other than the one
+   requested (it never reached the shared backend with the request), so a
+   request can never be ignored silently. *)
+let warn_if_not_applied ~tool ~requested
+    (artifacts : Backend_artifacts.t option) =
+  match (requested, artifacts) with
+  | Some level, Some (a : Backend_artifacts.t)
+    when a.effective_optimization <> level ->
+      prerr_endline
+        (Printf.sprintf
+           "%s: warning: -O %s was not applied: this route compiled at %s"
+           tool
+           (Cabol_common.Optimization_level.to_string level)
+           (Cabol_common.Optimization_level.to_string a.effective_optimization))
+  | _ -> ()

@@ -587,7 +587,7 @@ type compiled_request =
   | Authorize_compiled of F3.compiled
   | Vesting_compiled of F1.compiled
 
-let compile_request request source =
+let compile_request ?requested_optimization request source =
   match request.policy with
   (* L35: unreachable through [prepare_request] (source-named validators
      are prepared separately). The old arm escaped as an invalid_arg; it is
@@ -604,18 +604,18 @@ let compile_request request source =
         }
   | Claim_policy { beneficiary; deadline; minimum } ->
       Result.map (fun value -> Legacy_compiled value)
-        (F.compile_claim_source ~filename:request.contract_source ~source
+        (F.compile_claim_source_with ~requested_optimization ~filename:request.contract_source ~source
            ~beneficiary ~deadline ~minimum)
   | Cancel_policy { custodian } ->
       Result.map (fun value -> Legacy_compiled value)
-        (F.compile_cancel_source ~filename:request.contract_source ~source ~custodian)
+        (F.compile_cancel_source_with ~requested_optimization ~filename:request.contract_source ~source ~custodian)
   | Authorize_policy { signer_a; signer_b; signer_c } ->
       Result.map (fun value -> Authorize_compiled value)
-        (F3.compile_source ~filename:request.contract_source ~source
+        (F3.compile_source_with ~requested_optimization ~filename:request.contract_source ~source
            ~signer_a ~signer_b ~signer_c)
   | Vesting_policy { beneficiary; deadline } ->
       Result.map (fun value -> Vesting_compiled value)
-        (F1.compile_source ~filename:request.contract_source ~source
+        (F1.compile_source_with ~requested_optimization ~filename:request.contract_source ~source
            ~beneficiary ~deadline)
 
 let rec strip_expr (expression : Core.expr) =
@@ -841,7 +841,7 @@ let resolve_pending_catalog request (validator_name, missing_flag) source =
           cli_error "ABAS-CLI-CONTRACT-MISSING"
             (missing_flag ^ " is required"))
 
-let prepare_source_validator request named source =
+let prepare_source_validator ?requested_optimization request named source =
   match Canonical.check_source ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
   | Ok contract -> (
@@ -857,7 +857,7 @@ let prepare_source_validator request named source =
           | Error message -> Error message
           | Ok () -> (
               let outcome =
-                Canonical.compile_source_for_output
+                Canonical.compile_source_for_output_with ?requested_optimization
                   ~output_file:(compile_output_file request)
                   ~filename:request.contract_source source
               in
@@ -877,12 +877,12 @@ let prepare_source_validator request named source =
                        "adabasic compile-contract: source validator did not compile"
                      else text))))
 
-let prepare_request request source =
+let prepare_request ?requested_optimization request source =
   match request.policy with
   | Pending_catalog pending -> resolve_pending_catalog request pending source
-  | Source_validator named -> prepare_source_validator request named source
+  | Source_validator named -> prepare_source_validator ?requested_optimization request named source
   | Claim_policy _ | Cancel_policy _ | Authorize_policy _ | Vesting_policy _ ->
-      (match compile_request request source with
+      (match compile_request ?requested_optimization request source with
        | Error error ->
            Error
              (match request.policy with
@@ -1043,7 +1043,7 @@ let run_format args =
                         ^ "examples/adabasic/legacy/");
                      1)))
 
-let run_explain args =
+let run_explain ?requested_optimization args =
   match parse_args Explain args with
   | Error message -> prerr_endline message; 1
   | Ok request ->
@@ -1060,7 +1060,7 @@ let run_explain args =
                      prerr_endline (Syntax.error_to_string error);
                      1
                  | Ok contract ->
-                     (match prepare_request request source with
+                     (match prepare_request ?requested_optimization request source with
                       | Error message -> prerr_endline message; 1
                       | Ok prepared -> explain_prepared contract prepared))))
 
@@ -1403,16 +1403,16 @@ let summary_source request validator (artifacts : Arts.t) =
     (size_string artifacts.Arts.uplc_text) (size_string compact)
     map_size artifacts.Arts.build_fingerprint output
 
-let run ?(operation = Compile) args =
+let run_with ?requested_optimization ?(operation = Compile) args =
   if operation = Format then run_format args
-  else if operation = Explain then run_explain args
+  else if operation = Explain then run_explain ?requested_optimization args
   else match parse_args operation args with
   | Error message -> prerr_endline message; 1
   | Ok request ->
       (match read_binary request.contract_source with
        | Error message -> prerr_endline message; 1
        | Ok source ->
-           (match prepare_request request source with
+           (match prepare_request ?requested_optimization request source with
             | Error message -> prerr_endline message; 1
             | Ok prepared ->
                 match operation, prepared with
@@ -1454,3 +1454,6 @@ let run ?(operation = Compile) args =
                     prerr_endline
                       "format and explain use their dedicated routes";
                     1))
+let run ?operation __p1 =
+  run_with ?operation __p1
+

@@ -41,6 +41,14 @@ val compile_vector_sc :
   vector_sc ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_vector_sc] with an explicit optimization request for this call. *)
+val compile_vector_sc_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  vector_sc ->
+  Cabol_backend.Compile.compile_outcome
+
 val compile_vector_sc_legs :
   ?name:string ->
   ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
@@ -48,7 +56,28 @@ val compile_vector_sc_legs :
   vector_sc_legs ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_vector_sc_legs] with an explicit optimization request for this call. *)
+val compile_vector_sc_legs_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?path:string ->
+  vector_sc_legs ->
+  Cabol_backend.Compile.compile_outcome
+
 val compile_auto :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?params_sidecar:string * string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_auto] with an explicit optimization request for this call. *)
+val compile_auto_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?name:string ->
   ?path:string ->
   ?fc01_specialization:Fc01_live.specialization ->
@@ -67,6 +96,17 @@ val compile_auto :
     with no artifacts. *)
 
 val compile_located :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_located] with an explicit optimization request for this call. *)
+val compile_located_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?name:string ->
   ?path:string ->
   ?fc01_specialization:Fc01_live.specialization ->
@@ -93,6 +133,18 @@ val compile_located_for_output :
   string ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_located_for_output] with an explicit optimization request for this call. *)
+val compile_located_for_output_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  output_file:string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
 type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
 
 (** Additive one-pass entry for an explicitly owned flagship route. Parses,
@@ -100,6 +152,16 @@ type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
     [Invalid_argument] like {!compile_auto}. Owned Expected routes do not
     consume [name] or [residual_mode] (vector-only); those options are omitted. *)
 val compile_expected_route :
+  expected_route:expected_route ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_expected_route] with an explicit optimization request for this call. *)
+val compile_expected_route_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   expected_route:expected_route ->
   ?path:string ->
   ?fc01_specialization:Fc01_live.specialization ->
@@ -128,6 +190,18 @@ val compile_without_header :
   string ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_without_header] with an explicit optimization request for this call. *)
+val compile_without_header_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?params_sidecar:string * string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Whether the source declares a KRD-29 parameter block (the honesty gate the
     CLI verbs that cannot value parameters run: [eval] / [cost] / the public
     compile profile refuse such sources rather than mis-reporting an audit
@@ -141,7 +215,23 @@ val compile_minting_legs :
   vector_sc_legs ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_minting_legs] with an explicit optimization request for this call. *)
+val compile_minting_legs_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  path:string ->
+  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  vector_sc_legs ->
+  Cabol_backend.Compile.compile_outcome
+
 val compile_redeemer_legs :
+  path:string ->
+  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  vector_sc_legs ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_redeemer_legs] with an explicit optimization request for this call. *)
+val compile_redeemer_legs_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   path:string ->
   residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
   vector_sc_legs ->
@@ -153,7 +243,23 @@ val compile_datum_deadline_legs :
   vector_sc_legs ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_datum_deadline_legs] with an explicit optimization request for this call. *)
+val compile_datum_deadline_legs_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  path:string ->
+  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  vector_sc_legs ->
+  Cabol_backend.Compile.compile_outcome
+
 val compile_family_datum_bound :
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  path:string ->
+  Family_policy.legs ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_family_datum_bound] with an explicit optimization request for this call. *)
+val compile_family_datum_bound_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
   path:string ->
   Family_policy.legs ->

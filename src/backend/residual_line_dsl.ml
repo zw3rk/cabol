@@ -188,7 +188,7 @@ let get = function
 
 (* Common tail of every route: wrap the fragment in the one-argument program
    and lower it. Byte-for-byte the tail the three forks each carried. *)
-let finish_route (fe : fe) ~route ~(purpose : Cabol_kernel.Script_context.purpose)
+let finish_route_with ?requested_optimization (fe : fe) ~route ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(residual_mode : Arts.residual_mode) (fragment : Fragment.fragment) :
     Compile.compile_outcome =
   let program =
@@ -217,7 +217,7 @@ let finish_route (fe : fe) ~route ~(purpose : Cabol_kernel.Script_context.purpos
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 let run_route (fe : fe) (build : unit -> Compile.compile_outcome) :
     Compile.compile_outcome =
@@ -225,7 +225,7 @@ let run_route (fe : fe) (build : unit -> Compile.compile_outcome) :
   | Route_refusal message ->
       error_outcome ~code:fe.fe_diag_code ~language_id:fe.fe_id message
 
-let compile_redeemer_route (fe : fe) ~(residual_mode : Arts.residual_mode)
+let compile_redeemer_route_with ?requested_optimization (fe : fe) ~(residual_mode : Arts.residual_mode)
     ~(signers : string list) ?message ?digest () : Compile.compile_outcome =
   run_route fe (fun () ->
       let site = site_of ~filename:fe.fe_filename in
@@ -270,10 +270,13 @@ let compile_redeemer_route (fe : fe) ~(residual_mode : Arts.residual_mode)
                  ~reject:(fe.fe_id ^ ": redeemer message does not match")
                  ~success:inner)
       in
-      finish_route fe ~route ~purpose:Cabol_kernel.Script_context.Spending
+      finish_route_with ?requested_optimization fe ~route ~purpose:Cabol_kernel.Script_context.Spending
         ~residual_mode fragment)
 
-let compile_datum_deadline_route (fe : fe) ~(filename : string option)
+let compile_redeemer_route __p1 ~residual_mode ~signers ?message ?digest __p2 =
+  compile_redeemer_route_with __p1 ~residual_mode ~signers ?message ?digest __p2
+
+let compile_datum_deadline_route_with ?requested_optimization (fe : fe) ~(filename : string option)
     ~(residual_mode : Arts.residual_mode) ~(signers : string list) () :
     Compile.compile_outcome =
   run_route fe (fun () ->
@@ -309,10 +312,13 @@ let compile_datum_deadline_route (fe : fe) ~(filename : string option)
                 ^ ": validity lower bound is before the datum deadline")
              ~success:(with_signers success))
       in
-      finish_route fe ~route ~purpose:Cabol_kernel.Script_context.Spending
+      finish_route_with ?requested_optimization fe ~route ~purpose:Cabol_kernel.Script_context.Spending
         ~residual_mode fragment)
 
-let compile_mint_route (fe : fe) ~(residual_mode : Arts.residual_mode)
+let compile_datum_deadline_route __p1 ~filename ~residual_mode ~signers __p2 =
+  compile_datum_deadline_route_with __p1 ~filename ~residual_mode ~signers __p2
+
+let compile_mint_route_with ?requested_optimization (fe : fe) ~(residual_mode : Arts.residual_mode)
     ~(mint_one : bool) ~(authority : (string * int) option) () :
     Compile.compile_outcome =
   run_route fe (fun () ->
@@ -344,12 +350,15 @@ let compile_mint_route (fe : fe) ~(residual_mode : Arts.residual_mode)
                  ~success:inner)
       in
       let fragment = with_authority (with_mint success) in
-      finish_route fe ~route ~purpose:Cabol_kernel.Script_context.Minting
+      finish_route_with ?requested_optimization fe ~route ~purpose:Cabol_kernel.Script_context.Minting
         ~residual_mode fragment)
 
 (* -------------------------------------------------------------------------- *)
 (* Source-literal keyhash parity                                               *)
 (* -------------------------------------------------------------------------- *)
+
+let compile_mint_route __p1 ~residual_mode ~mint_one ~authority __p2 =
+  compile_mint_route_with __p1 ~residual_mode ~mint_one ~authority __p2
 
 let normalize_source_keyhash ~(line : int) (literal : string) :
     (string, string * int) result =

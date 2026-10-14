@@ -53,25 +53,54 @@ val parse_in_membership : string list -> (string * string list) option
 val parse_membership_expr : string list -> (string * string list) option
 val then_reject_rest : string list -> bool
 val parse_legs_lines : (int * string) list -> parse_result
+val compile_redeemer_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Arts.residual_mode ->
+  leg list -> Cabol_backend.Compile.compile_outcome
 val compile_redeemer :
+  ?residual_mode:Arts.residual_mode ->
+  leg list -> Cabol_backend.Compile.compile_outcome
+val compile_datum_deadline_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Arts.residual_mode ->
   leg list -> Cabol_backend.Compile.compile_outcome
 val compile_datum_deadline :
   ?residual_mode:Arts.residual_mode ->
   leg list -> Cabol_backend.Compile.compile_outcome
+val compile_datum_bound_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Arts.residual_mode ->
+  leg list -> Cabol_backend.Compile.compile_outcome
 val compile_datum_bound :
+  ?residual_mode:Arts.residual_mode ->
+  leg list -> Cabol_backend.Compile.compile_outcome
+val compile_legs_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Arts.residual_mode ->
   leg list -> Cabol_backend.Compile.compile_outcome
 val compile_legs :
   ?residual_mode:Arts.residual_mode ->
   leg list -> Cabol_backend.Compile.compile_outcome
+val compile_count_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Arts.residual_mode ->
+  count_clause -> Cabol_backend.Compile.compile_outcome
 val compile_count :
   ?residual_mode:Arts.residual_mode ->
   count_clause -> Cabol_backend.Compile.compile_outcome
+val compile_signer_count_ge_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Arts.residual_mode ->
+  authorized:string list ->
+  threshold:int -> unit -> Cabol_backend.Compile.compile_outcome
 val compile_signer_count_ge :
   ?residual_mode:Arts.residual_mode ->
   authorized:string list ->
   threshold:int -> unit -> Cabol_backend.Compile.compile_outcome
+val compile_mint_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Arts.residual_mode ->
+  mint_clause -> Cabol_backend.Compile.compile_outcome
 val compile_mint :
   ?residual_mode:Arts.residual_mode ->
   mint_clause -> Cabol_backend.Compile.compile_outcome
@@ -128,6 +157,10 @@ type record_projection =
 val classify_projection : string -> record_projection
 val parse_record_program :
   (int * string) list -> (record_program, string * int option) result
+val compile_record_program_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Arts.residual_mode ->
+  record_program -> Cabol_backend.Compile.compile_outcome
 val compile_record_program :
   ?residual_mode:Arts.residual_mode ->
   record_program -> Cabol_backend.Compile.compile_outcome
@@ -249,6 +282,13 @@ type narrow_binders =
   b_ref_index : string option;
   b_policy : string option;
 }
+val compile_narrowing_program_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Arts.residual_mode ->
+  ?output_file:string ->
+  ?filename:string ->
+  ?source:string ->
+  resolved_narrowing -> Cabol_backend.Compile.compile_outcome
 val compile_narrowing_program :
   ?residual_mode:Arts.residual_mode ->
   ?output_file:string ->
@@ -259,6 +299,11 @@ val error_outcome :
   ?line:int ->
   ?code:string ->
   ?filename:string -> string -> Cabol_backend.Compile.compile_outcome
+val try_compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?residual_mode:Arts.residual_mode ->
+  ?output_file:string ->
+  ?filename:string -> string -> Cabol_backend.Compile.compile_outcome option
 val try_compile :
   ?residual_mode:Arts.residual_mode ->
   ?output_file:string ->

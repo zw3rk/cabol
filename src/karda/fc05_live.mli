@@ -49,6 +49,11 @@ val output_maximum : plan -> Z.t option
 val signer_maximum : plan -> Z.t option
 
 val compile : plan -> (compiled, error) result
+
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  plan -> (compiled, error) result
 val plan : compiled -> plan
 val cps_program : compiled -> Cabol_cps.Cps_ast.program
 val input : compiled -> Cabol_backend.Backend_input.t

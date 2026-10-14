@@ -108,7 +108,7 @@ let config ~optimization =
     optimization;
     emit_source_map = true; pretty = true; residual_mode = Some Backend.Backend_artifacts.Residual }
 
-let compile_internal ?output_file ~optimization ~validate plan =
+let compile_internal ?requested_optimization ?output_file ~optimization ~validate plan =
   let* () = if validate then Plan.validate plan else Ok () in
   let* program, locs = build_lowered ?output_file ~validate:false plan in
   let input : Backend.Backend_input.t =
@@ -119,7 +119,7 @@ let compile_internal ?output_file ~optimization ~validate plan =
       purpose = Some Cabol_kernel.Script_context.Spending;
       source_map_locs = Some (Cardalog_public_private.node_source_map_locs locs) }
   in
-  let outcome = Backend.Compile.compile_from_cps (config ~optimization) input in
+  let outcome = Backend.Compile.compile_from_cps ?requested_optimization (config ~optimization) input in
   match outcome.Backend.Compile.artifacts with
   | None ->
       let message =
@@ -164,16 +164,21 @@ let compile_internal ?output_file ~optimization ~validate plan =
               }
                : Plan.error))
 
-let compile plan =
+let compile_with ?requested_optimization plan =
   match Cardalog_public_private.current () with
   | Some context ->
-      compile_internal ~output_file:context.output_file
+      compile_internal ?requested_optimization ~output_file:context.output_file
         ~optimization:context.optimization ~validate:false plan
   | None ->
-      compile_internal ~optimization:Cabol_common.Optimization_level.O1
+      compile_internal ?requested_optimization ~optimization:Cabol_common.Optimization_level.O1
         ~validate:true plan
 
-let compile_plan = compile
+let compile __p1 =
+  compile_with __p1
+
+let compile_plan_with ?requested_optimization = compile_with ?requested_optimization
+let compile_plan = compile_plan_with ?requested_optimization:None
+
 let evaluate compiled data =
   match compiled.outcome.Backend.Compile.artifacts with
   | Some artifact -> Backend.Eval_reference.evaluate_validator_with_data artifact data

@@ -673,7 +673,7 @@ let cardalog_residual_config () : Backend_config.t =
     the relational query to a single [bool], then this emits a
     [halt unit] (accept) or [error] (reject) program under [No_fields].
     On-chain code does no relational search. *)
-let compile_decision ?config ~(name : string) ~(holds : bool)
+let compile_decision_with ?requested_optimization ?config ~(name : string) ~(holds : bool)
     ~(reject_message : string) () : Compile.compile_outcome =
   let program =
     let sp = span_for name in
@@ -698,7 +698,7 @@ let compile_decision ?config ~(name : string) ~(holds : bool)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** Compile an accept/reject decision from a saturated base and a goal.
 
@@ -706,16 +706,22 @@ let compile_decision ?config ~(name : string) ~(holds : bool)
     relation is derived host-side from the fact base + rule set, then a
     plain accept/reject program is compiled via [compile_decision] under
     [No_fields]. On-chain code does no relational search. *)
-let compile_policy ?config ~(name : string) (base : fact_base) (rules : rule list)
+let compile_decision ?config ~name ~holds ~reject_message __p1 =
+  compile_decision_with ?config ~name ~holds ~reject_message __p1
+
+let compile_policy_with ?requested_optimization ?config ~(name : string) (base : fact_base) (rules : rule list)
     ~(goal_pred : pred) ~(goal_args : term list)
     ~(reject_message : string) : Compile.compile_outcome =
   let base' = saturate base rules in
   let holds = goal_holds base' ~pred:goal_pred ~args:goal_args in
-  compile_decision ?config ~name ~holds ~reject_message ()
+  compile_decision_with ?requested_optimization ?config ~name ~holds ~reject_message ()
 
 (** Same as [compile_policy] but the reject message embeds the witness
     label for the missing goal. *)
-let compile_policy_with_witness ?config ~(name : string) (base : fact_base)
+let compile_policy ?config ~name __p1 __p2 ~goal_pred ~goal_args ~reject_message =
+  compile_policy_with ?config ~name __p1 __p2 ~goal_pred ~goal_args ~reject_message
+
+let compile_policy_with_witness_with ?requested_optimization ?config ~(name : string) (base : fact_base)
     (rules : rule list) ~(goal_pred : pred) ~(goal_args : term list) :
     Compile.compile_outcome =
   let base' = saturate base rules in
@@ -724,7 +730,7 @@ let compile_policy_with_witness ?config ~(name : string) (base : fact_base)
     if holds then ""
     else "not proven: " ^ witness_label base' ~pred:goal_pred ~args:goal_args
   in
-  compile_policy ?config ~name base rules ~goal_pred ~goal_args
+  compile_policy_with ?requested_optimization ?config ~name base rules ~goal_pred ~goal_args
     ~reject_message:reject
 
 (** {1 M3 fixtures} *)
@@ -736,6 +742,9 @@ let compile_policy_with_witness ?config ~(name : string) (base : fact_base)
 
     [Who] is bound by the first goal and consumed by the second; this
     is a genuine (nested-loop, finite) join. *)
+let compile_policy_with_witness ?config ~name __p1 __p2 ~goal_pred ~goal_args =
+  compile_policy_with_witness_with ?config ~name __p1 __p2 ~goal_pred ~goal_args
+
 let rule_signer_role : rule =
   {
     name = "signer_role";
@@ -811,10 +820,10 @@ let fixture_recovery_vault () : fact_base =
   assert_fact b { pred = "recovery_open"; args = [ TStr "v1" ] }
 
 (** Compile the recovery-vault accept policy for [(Vault, Who)]. *)
-let compile_recovery_vault ?config ~(name : string) ~(vault : string)
+let compile_recovery_vault_with ?requested_optimization ?config ~(name : string) ~(vault : string)
     ~(who : string) () : Compile.compile_outcome =
   let base = fixture_recovery_vault () in
-  compile_policy_with_witness ?config ~name base [ rule_vault_recover ]
+  compile_policy_with_witness_with ?requested_optimization ?config ~name base [ rule_vault_recover ]
     ~goal_pred:"vault_recover"
     ~goal_args:[ TStr vault; TStr who ]
 
@@ -827,10 +836,13 @@ let compile_recovery_vault ?config ~(name : string) ~(vault : string)
     genuine nested-loop join with a SHARED variable ([Who]) bound by the
     first goal and consumed by the second. Accept/reject are compiled by
     the same [compile_policy_with_witness] lowering used for the vault. *)
-let compile_signer_role ?config ~(name : string) ~(role : string)
+let compile_recovery_vault ?config ~name ~vault ~who __p1 =
+  compile_recovery_vault_with ?config ~name ~vault ~who __p1
+
+let compile_signer_role_with ?requested_optimization ?config ~(name : string) ~(role : string)
     ~(who : string) () : Compile.compile_outcome =
   let base = fixture_signer_role () in
-  compile_policy_with_witness ?config ~name base [ rule_signer_role ]
+  compile_policy_with_witness_with ?requested_optimization ?config ~name base [ rule_signer_role ]
     ~goal_pred:"signer_role"
     ~goal_args:[ TStr role; TStr who ]
 
@@ -847,6 +859,9 @@ let compile_signer_role ?config ~(name : string) ~(role : string)
     Sum of the amount column (col 1) is [100 + 40 + 60 = 200]. Used by
     the count/sum aggregate tests. SET semantics: atoms are distinct by
     (id, amount). *)
+let compile_signer_role ?config ~name ~role ~who __p1 =
+  compile_signer_role_with ?config ~name ~role ~who __p1
+
 let fixture_payments () : fact_base =
   empty_base
   |> fun b -> assert_fact b { pred = "payment"; args = [ TInt 1; TInt 100 ] }
@@ -868,7 +883,7 @@ let fixture_scores () : fact_base =
     Accepts iff [sum_int_column payments ~col:1 >= threshold]; rejects
     otherwise. The sum is computed host-side and the residual is a plain
     [compile_decision] accept/reject program. *)
-let compile_payment_sum_threshold ?config ~(name : string) ~(threshold : int) ()
+let compile_payment_sum_threshold_with ?requested_optimization ?config ~(name : string) ~(threshold : int) ()
     : Compile.compile_outcome =
   let base = fixture_payments () in
   let total = sum_int_column base "payment" ~col:1 in
@@ -876,13 +891,16 @@ let compile_payment_sum_threshold ?config ~(name : string) ~(threshold : int) ()
   let reject_message =
     Printf.sprintf "payment sum %d below threshold %d" total threshold
   in
-  compile_decision ?config ~name ~holds ~reject_message ()
+  compile_decision_with ?requested_optimization ?config ~name ~holds ~reject_message ()
 
 (** Count-threshold accept policy on the payments fixture.
 
     Accepts iff [count_atoms payments >= needed]; rejects otherwise.
     Distinct from the sum policy: counts atoms (rows), not amounts. *)
-let compile_payment_count_threshold ?config ~(name : string) ~(needed : int) ()
+let compile_payment_sum_threshold ?config ~name ~threshold __p1 =
+  compile_payment_sum_threshold_with ?config ~name ~threshold __p1
+
+let compile_payment_count_threshold_with ?requested_optimization ?config ~(name : string) ~(needed : int) ()
     : Compile.compile_outcome =
   let base = fixture_payments () in
   let n = count_atoms base "payment" in
@@ -890,7 +908,7 @@ let compile_payment_count_threshold ?config ~(name : string) ~(needed : int) ()
   let reject_message =
     Printf.sprintf "payment count %d below needed %d" n needed
   in
-  compile_decision ?config ~name ~holds ~reject_message ()
+  compile_decision_with ?requested_optimization ?config ~name ~holds ~reject_message ()
 
 (** Fixture: a finite BAG of payment obligations with multiplicity.
 
@@ -898,6 +916,9 @@ let compile_payment_count_threshold ?config ~(name : string) ~(needed : int) ()
 
     Bag count of [obligation] = 4; distinct count = 2; bag sum of col 1
     = 10+10+10+20 = 50. Used by the CLOG-3 bag residual. *)
+let compile_payment_count_threshold ?config ~name ~needed __p1 =
+  compile_payment_count_threshold_with ?config ~name ~needed __p1
+
 let fixture_obligation_bag () : fact_base =
   let row who amt =
     { pred = "obligation"; args = [ TStr who; TInt amt ] }
@@ -913,7 +934,7 @@ let fixture_obligation_bag () : fact_base =
     Host evaluates [count_bag_atoms] over [fixture_obligation_bag]; the
     residual is a plain [compile_decision] program (no bag engine in
     UPLC). *)
-let compile_obligation_bag_count_threshold ?config ~(name : string)
+let compile_obligation_bag_count_threshold_with ?requested_optimization ?config ~(name : string)
     ~(needed : int) () : Compile.compile_outcome =
   let base = fixture_obligation_bag () in
   let n = count_bag_atoms base "obligation" in
@@ -921,7 +942,7 @@ let compile_obligation_bag_count_threshold ?config ~(name : string)
   let reject_message =
     Printf.sprintf "obligation bag count %d below needed %d" n needed
   in
-  compile_decision ?config ~name ~holds ~reject_message ()
+  compile_decision_with ?requested_optimization ?config ~name ~holds ~reject_message ()
 
 (** {1 CLOG-3 — host all/any quantifiers over finite relations}
 
@@ -938,6 +959,9 @@ let compile_obligation_bag_count_threshold ?config ~(name : string)
 (** [all_holds base ~pred ~col] iff EVERY atom of [pred] has [TBool true] at
     [col]. Vacuously [true] on an empty relation (the closed-world reading:
     nothing contradicts the universal). *)
+let compile_obligation_bag_count_threshold ?config ~name ~needed __p1 =
+  compile_obligation_bag_count_threshold_with ?config ~name ~needed __p1
+
 let all_holds (base : fact_base) ~(pred : pred) ~(col : int) : bool =
   List.for_all
     (fun (a : atom) ->
@@ -991,7 +1015,7 @@ let fixture_gates () : fact_base =
     quantification; the host reduces the relation to a single [bool].
 
     [kind = `All] → accept iff [all_holds]; [`Any] → accept iff [any_holds]. *)
-let compile_quantifier ?config ~(name : string) (base : fact_base)
+let compile_quantifier_with ?requested_optimization ?config ~(name : string) (base : fact_base)
     ~(kind : [ `All | `Any ]) ~(pred : pred) ~(col : int) () :
     Compile.compile_outcome =
   let holds =
@@ -1002,7 +1026,7 @@ let compile_quantifier ?config ~(name : string) (base : fact_base)
       (match kind with `All -> "all" | `Any -> "any")
       pred col
   in
-  compile_decision ?config ~name ~holds ~reject_message ()
+  compile_decision_with ?requested_optimization ?config ~name ~holds ~reject_message ()
 
 (** {1 W6 — residual bag/relation sum under BE-009}
 
@@ -1023,6 +1047,9 @@ let compile_quantifier ?config ~(name : string) (base : fact_base)
     which already uses [Cps_ast] unqualified (it does [open Cabol_cps]).
     This module does NOT open [Cabol_cps], so the alias scopes the name to
     the residual section only. *)
+let compile_quantifier ?config ~name __p1 ~kind ~pred ~col __p2 =
+  compile_quantifier_with ?config ~name __p1 ~kind ~pred ~col __p2
+
 module Cps_ast = Cabol_cps.Cps_ast
 
 (** Hard cap on the unrolled residual list-walk fold. Mirrors the bound in
@@ -1150,7 +1177,7 @@ let amounts_of_column (base : fact_base) (p : pred) ~(col : int) : int list =
     only projects the amount column; it does NOT compute the boolean. N ≤
     [max_residual_sum_n] (unrolled walk); longer lists raise [Invalid_argument]
     rather than silently truncating or falling back to a host decision. *)
-let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
+let compile_residual_sum_threshold_with ?requested_optimization ?config ~(name : string) (base : fact_base)
     ~(pred : pred) ~(col : int) ~(threshold : int) () : Compile.compile_outcome =
   let amounts = amounts_of_column base pred ~col in
   let n = List.length amounts in
@@ -1180,7 +1207,7 @@ let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 R4-P1 — deployment-parameter threshold (CLG-28 carrier, SUB-PARAM-1)}
 
@@ -1215,6 +1242,9 @@ let compile_residual_sum_threshold ?config ~(name : string) (base : fact_base)
     unwraps the integer with [PUnIData] — the same read every fact row gets
     in the walk above. A non-integer deployment value fails the [unIData]
     at evaluation (the policy's type expectation, not the channel's). *)
+let compile_residual_sum_threshold ?config ~name __p1 ~pred ~col ~threshold __p2 =
+  compile_residual_sum_threshold_with ?config ~name __p1 ~pred ~col ~threshold __p2
+
 let residual_param_threshold_check (sp : Cps_builder.span)
     ~(reject_message : string) ~(param_name : string) (acc_var : string) :
     Cps_ast.term =
@@ -1278,7 +1308,7 @@ let rec residual_param_walk_sum (sp : Cps_builder.span)
 
     Same N ≤ [max_residual_sum_n] bound as the frozen W6 walker; longer
     amount lists raise [Invalid_argument] rather than truncating. *)
-let compile_residual_param_threshold ?config ~(name : string)
+let compile_residual_param_threshold_with ?requested_optimization ?config ~(name : string)
     (base : fact_base) ~(pred : pred) ~(col : int) ~(param_name : string) () :
     Compile.compile_outcome =
   let amounts = amounts_of_column base pred ~col in
@@ -1321,7 +1351,7 @@ let compile_residual_param_threshold ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 DEF-009 — N>8 residual sum via recursive X6 (Tier-12 product-hard)}
 
@@ -1363,31 +1393,37 @@ let compile_residual_param_threshold ?config ~(name : string)
     residual, not CardaLog-specific); the N≤8 residual is CardaLog-stamped.
     This language-tag split is documented, not hidden: the decision shape
     (amount→sum→threshold) is identical on both paths. *)
-let compile_sum_threshold_any_n ?config ~(name : string) (base : fact_base)
+let compile_residual_param_threshold ?config ~name __p1 ~pred ~col ~param_name __p2 =
+  compile_residual_param_threshold_with ?config ~name __p1 ~pred ~col ~param_name __p2
+
+let compile_sum_threshold_any_n_with ?requested_optimization ?config ~(name : string) (base : fact_base)
     ~(pred : pred) ~(col : int) ~(threshold : int) () : Compile.compile_outcome =
   let amounts = amounts_of_column base pred ~col in
   let n = List.length amounts in
   if n <= max_residual_sum_n then
     (* N≤8 path: the proven unrolled W6 walker, unchanged. *)
-    compile_residual_sum_threshold ?config ~name base ~pred ~col ~threshold ()
+    compile_residual_sum_threshold_with ?requested_optimization ?config ~name base ~pred ~col ~threshold ()
   else
     (* N>8 path: recursive X6 Z-combinator fold (substrate residual). *)
     let reject_message =
       Printf.sprintf "residual sum-threshold (X6) %s/%d: sum < %d" pred col
         threshold
     in
-    Residual_list_rec.compile_recursive_fold ~name ~reject_message ~threshold
+    Residual_list_rec.compile_recursive_fold_with ?requested_optimization ~name ~reject_message ~threshold
       ~items:amounts ()
 
 (** BE-009 observational (DEF-009 recursive N>8): evaluate the residual
     against a dummy Unit arg. The recursive fold closes the amount list into
     the program (no SC Data arg), so [Eval_reference.evaluate_validator] is
     the right entry. Used by the DEF-009 N=12 accept/reject tests. *)
-let eval_sum_threshold_any_n ?config ~(name : string) (base : fact_base)
+let compile_sum_threshold_any_n ?config ~name __p1 ~pred ~col ~threshold __p2 =
+  compile_sum_threshold_any_n_with ?config ~name __p1 ~pred ~col ~threshold __p2
+
+let eval_sum_threshold_any_n_with ?requested_optimization ?config ~(name : string) (base : fact_base)
     ~(pred : pred) ~(col : int) ~(threshold : int) () :
     Compile.compile_outcome * Eval_reference.t =
   let out =
-    compile_sum_threshold_any_n ?config ~name base ~pred ~col ~threshold ()
+    compile_sum_threshold_any_n_with ?requested_optimization ?config ~name base ~pred ~col ~threshold ()
   in
   let ev =
     match out.artifacts with
@@ -1431,6 +1467,9 @@ let eval_sum_threshold_any_n ?config ~(name : string) (base : fact_base)
     stay frozen. *)
 
 (** Same hard cap as W6: two unrolled walks share the per-list bound. *)
+let eval_sum_threshold_any_n ?config ~name __p1 ~pred ~col ~threshold __p2 =
+  eval_sum_threshold_any_n_with ?config ~name __p1 ~pred ~col ~threshold __p2
+
 let max_residual_join_n = max_residual_sum_n
 
 (** Build a name-tagged fixed [List Data] of [IData] integers in CPS.
@@ -1535,7 +1574,7 @@ let residual_int_compare_finish (sp : Cps_builder.span)
     Each list is capped at [max_residual_join_n] (unrolled walk); longer
     lists raise [Invalid_argument] rather than silently truncating or
     falling back to a host decision. *)
-let compile_residual_conservation ?config ~(name : string) (base : fact_base)
+let compile_residual_conservation_with ?requested_optimization ?config ~(name : string) (base : fact_base)
     ~(in_pred : pred) ~(in_col : int) ~(out_pred : pred) ~(out_col : int) () :
     Compile.compile_outcome =
   let ins = amounts_of_column base in_pred ~col:in_col in
@@ -1577,7 +1616,7 @@ let compile_residual_conservation ?config ~(name : string) (base : fact_base)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** Residual two-bag join-sum obligation policy under BE-009.
 
@@ -1591,7 +1630,10 @@ let compile_residual_conservation ?config ~(name : string) (base : fact_base)
     Each list is capped at [max_residual_join_n] (unrolled walk); longer
     lists raise [Invalid_argument] rather than silently truncating or
     falling back to a host decision. *)
-let compile_residual_join_obligation ?config ~(name : string)
+let compile_residual_conservation ?config ~name __p1 ~in_pred ~in_col ~out_pred ~out_col __p2 =
+  compile_residual_conservation_with ?config ~name __p1 ~in_pred ~in_col ~out_pred ~out_col __p2
+
+let compile_residual_join_obligation_with ?requested_optimization ?config ~(name : string)
     (base : fact_base) ~(obl_pred : pred) ~(obl_col : int)
     ~(out_pred : pred) ~(out_col : int) () : Compile.compile_outcome =
   let obligations = amounts_of_column base obl_pred ~col:obl_col in
@@ -1631,7 +1673,7 @@ let compile_residual_join_obligation ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W9 — residual NAF stand-in (sum-threshold AND forbidden-bag null check)}
 
@@ -1672,6 +1714,9 @@ let compile_residual_join_obligation ?config ~(name : string)
     [residual_build_list_tagged] so a forbid build never collides with
     the allow walk's ["a"]-tagged names. Empty list builds [nil] then
     null-checks it (the build + [nullList] still appear in UPLC). *)
+let compile_residual_join_obligation ?config ~name __p1 ~obl_pred ~obl_col ~out_pred ~out_col __p2 =
+  compile_residual_join_obligation_with ?config ~name __p1 ~obl_pred ~obl_col ~out_pred ~out_col __p2
+
 let residual_forbid_null_check (sp : Cps_builder.span) ~(reject_message : string)
     (forbids : int list) : Cps_ast.term =
   match forbids with
@@ -1706,7 +1751,7 @@ let residual_forbid_null_check (sp : Cps_builder.span) ~(reject_message : string
     Each list is capped at [max_residual_sum_n] (unrolled walk/build);
     longer lists raise [Invalid_argument] rather than silently truncating
     or falling back to a host decision. *)
-let compile_residual_naf_stand_in ?config ~(name : string) (base : fact_base)
+let compile_residual_naf_stand_in_with ?requested_optimization ?config ~(name : string) (base : fact_base)
     ~(allow_pred : pred) ~(allow_col : int) ~(threshold : int)
     ~(forbid_pred : pred) ~(forbid_col : int) () : Compile.compile_outcome =
   let allows = amounts_of_column base allow_pred ~col:allow_col in
@@ -1755,7 +1800,7 @@ let compile_residual_naf_stand_in ?config ~(name : string) (base : fact_base)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 L2 — SC-residual sum-threshold under BE-009 (Tier-12 W1)}
 
@@ -1796,6 +1841,9 @@ v}
     projected from the SC Data blob at UPLC runtime satisfies
     [threshold ≤ redeemer_int]. *)
 
+let compile_residual_naf_stand_in ?config ~name __p1 ~allow_pred ~allow_col ~threshold ~forbid_pred ~forbid_col __p2 =
+  compile_residual_naf_stand_in_with ?config ~name __p1 ~allow_pred ~allow_col ~threshold ~forbid_pred ~forbid_col __p2
+
 let residual_sc_redeemer_body (sp : Cps_builder.span) ~(reject_message : string)
     ~(threshold : int) : Cps_ast.term =
   Cps_builder.letcont sp "k_l2_sc_uc" [ "sc_pair" ]
@@ -1831,7 +1879,7 @@ let residual_sc_redeemer_body (sp : Cps_builder.span) ~(reject_message : string)
     AT UPLC RUNTIME and accepts iff [threshold ≤ redeemer_int]. The host does
     NOT fold the redeemer; the decision term is residual (every primop is
     reduced by BE-009 [Eval_reference]). Stamped [language_id = "cardalog"]. *)
-let compile_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int)
+let compile_residual_sc_sum_threshold_with ?requested_optimization ?config ~(name : string) ~(threshold : int)
     () : Compile.compile_outcome =
   let sp = span_for name in
   let reject_message =
@@ -1851,7 +1899,7 @@ let compile_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** BE-009 observational (L2 SC residual relations): compile the SC-redeemer
     residual then evaluate it against a [Sc_fixture.t] ScriptContext [Data]
@@ -1862,10 +1910,13 @@ let compile_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int
     host-folded W6 sum-threshold (which builds a [List Data] of host
     integers), this residual reads the redeemer off the SC [Data] blob at
     UPLC runtime — the CardaLog SC residual relations path. *)
-let eval_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int)
+let compile_residual_sc_sum_threshold ?config ~name ~threshold __p1 =
+  compile_residual_sc_sum_threshold_with ?config ~name ~threshold __p1
+
+let eval_residual_sc_sum_threshold_with ?requested_optimization ?config ~(name : string) ~(threshold : int)
     (fx : Cabol_kernel.Sc_fixture.t) :
     Compile.compile_outcome * Eval_reference.t =
-  let out = compile_residual_sc_sum_threshold ?config ~name ~threshold () in
+  let out = compile_residual_sc_sum_threshold_with ?requested_optimization ?config ~name ~threshold () in
   let ev =
     match out.artifacts with
     | None -> Eval_reference.Failure "CardaLog SC residual compile failed"
@@ -1899,6 +1950,9 @@ let eval_residual_sc_sum_threshold ?config ~(name : string) ~(threshold : int)
     unbounded outputs list. The live bounded walk lives in the private
     [Residual_sc_outputs_sum_cps] module. *)
 
+let eval_residual_sc_sum_threshold ?config ~name ~threshold __p1 =
+  eval_residual_sc_sum_threshold_with ?config ~name ~threshold __p1
+
 let residual_sc_outputs_list (sp : Cps_builder.span)
     (k_list : string -> Cps_ast.term) : Cps_ast.term =
   ignore k_list;
@@ -1923,7 +1977,7 @@ let residual_sc_outputs_sum_body (sp : Cps_builder.span)
     exact ScriptContext/TxInfo/TxOut/Spending shapes, preflights
     [max_outputs], and accepts iff [threshold ≤ ADA sum]. Omitted
     [max_outputs] is [CLOG-E2830]; a negative bound is [CLOG-E2831]. *)
-let compile_residual_sc_outputs_sum ?config ?max_outputs ~(name : string)
+let compile_residual_sc_outputs_sum_with ?requested_optimization ?config ?max_outputs ~(name : string)
     ~(threshold : int) () : Compile.compile_outcome =
   let bound_error ~code ~message () : Compile.compile_outcome =
     {
@@ -1971,15 +2025,18 @@ let compile_residual_sc_outputs_sum ?config ?max_outputs ~(name : string)
           source_map_locs = None;
         }
       in
-      Compile.compile_from_cps config input
+      Compile.compile_from_cps ?requested_optimization config input
 
 (** BE-009 observational (DEF-003 / OX-H12 SC outputs-list ADA sum). *)
-let eval_residual_sc_outputs_sum ?config ?max_outputs ~(name : string)
+let compile_residual_sc_outputs_sum ?config ?max_outputs ~name ~threshold __p1 =
+  compile_residual_sc_outputs_sum_with ?config ?max_outputs ~name ~threshold __p1
+
+let eval_residual_sc_outputs_sum_with ?requested_optimization ?config ?max_outputs ~(name : string)
     ~(threshold : int) (fx : Cabol_kernel.Sc_fixture.t)
     ~(output_lovelaces : int list) :
     Compile.compile_outcome * Eval_reference.t =
   let out =
-    compile_residual_sc_outputs_sum ?config ?max_outputs ~name ~threshold ()
+    compile_residual_sc_outputs_sum_with ?requested_optimization ?config ?max_outputs ~name ~threshold ()
   in
   let ev =
     match out.artifacts with
@@ -2007,6 +2064,9 @@ let eval_residual_sc_outputs_sum ?config ?max_outputs ~(name : string)
     test after [Who] is bound by [person]. The UPLC residual remains a
     plain accept/reject program — no NAF engine on-chain. *)
 
+let eval_residual_sc_outputs_sum ?config ?max_outputs ~name ~threshold __p1 ~output_lovelaces =
+  eval_residual_sc_outputs_sum_with ?config ?max_outputs ~name ~threshold __p1 ~output_lovelaces
+
 let rule_safe : rule =
   {
     name = "safe";
@@ -2032,10 +2092,10 @@ let fixture_safe_people () : fact_base =
 
     Host saturates [rule_safe] over [fixture_safe_people], then lowers
     the membership decision via [compile_policy_with_witness]. *)
-let compile_safe ?config ~(name : string) ~(who : string) () :
+let compile_safe_with ?requested_optimization ?config ~(name : string) ~(who : string) () :
     Compile.compile_outcome =
   let base = fixture_safe_people () in
-  compile_policy_with_witness ?config ~name base [ rule_safe ]
+  compile_policy_with_witness_with ?requested_optimization ?config ~name base [ rule_safe ]
     ~goal_pred:"safe" ~goal_args:[ TStr who ]
 
 (** CLOG-4 second stratified NAF policy — distinct from [safe/1].
@@ -2048,6 +2108,9 @@ let compile_safe ?config ~(name : string) ~(who : string) () :
     finite facts; [Who] is bound by [member] before the negated [banned]
     literal consumes it, so the negated check is a single closed-world
     membership test. The UPLC residual stays a plain accept/reject program. *)
+let compile_safe ?config ~name ~who __p1 =
+  compile_safe_with ?config ~name ~who __p1
+
 let rule_eligible : rule =
   {
     name = "eligible";
@@ -2074,10 +2137,10 @@ let fixture_members () : fact_base =
     Host saturates [rule_eligible] over [fixture_members], then lowers the
     membership decision via [compile_policy_with_witness]. Mirrors
     [compile_safe] on a distinct fixture/predicate set. *)
-let compile_eligible ?config ~(name : string) ~(who : string) () :
+let compile_eligible_with ?requested_optimization ?config ~(name : string) ~(who : string) () :
     Compile.compile_outcome =
   let base = fixture_members () in
-  compile_policy_with_witness ?config ~name base [ rule_eligible ]
+  compile_policy_with_witness_with ?requested_optimization ?config ~name base [ rule_eligible ]
     ~goal_pred:"eligible" ~goal_args:[ TStr who ]
 
 (** {1 CLOG-5 — bounded transitive closure on a finite graph}
@@ -2102,6 +2165,9 @@ let compile_eligible ?config ~(name : string) ~(who : string) () :
     UNDISCOVERED node, so more nodes may lie beyond the bound. The flag
     is honest: a post-loop probe reports [`HitBound] only when further
     reachable nodes genuinely exist past the cap. *)
+let compile_eligible ?config ~name ~who __p1 =
+  compile_eligible_with ?config ~name ~who __p1
+
 type closure_status = [ `Converged | `HitBound ]
 
 (** [bounded_reachability ~max_depth base ~edge_pred ~from] returns the
@@ -2246,7 +2312,7 @@ let fixture_delegation () : fact_base =
     [compile_decision]. A too-tight bound (e.g. [max_depth = 1] for
     alice → bob → carol) honestly REJECTS the reach goal: the on-chain
     residual reports the miss, it never performs a partial graph search. *)
-let compile_delegation_reach ?config ~(name : string) ~(max_depth : int)
+let compile_delegation_reach_with ?requested_optimization ?config ~(name : string) ~(max_depth : int)
     ~(from : string) ~(target : string) () : Compile.compile_outcome =
   let base = fixture_delegation () in
   let base', _status =
@@ -2260,7 +2326,7 @@ let compile_delegation_reach ?config ~(name : string) ~(max_depth : int)
     Printf.sprintf "not reachable within depth %d: %s -> %s" max_depth from
       target
   in
-  compile_decision ?config ~name ~holds ~reject_message ()
+  compile_decision_with ?requested_optimization ?config ~name ~holds ~reject_message ()
 
 (** {1 CLOG-6 seed — planner string over a rule set}
 
@@ -2280,6 +2346,9 @@ let compile_delegation_reach ?config ~(name : string) ~(max_depth : int)
     this surfaces the code (not the whole message) so a plan line stays
     short while still distinguishing ok from fail. Falls back to a generic
     [reject] marker when no code token is found. *)
+let compile_delegation_reach ?config ~name ~max_depth ~from ~target __p1 =
+  compile_delegation_reach_with ?config ~name ~max_depth ~from ~target __p1
+
 let mode_marker (r : rule) : string =
   match check_mode r with
   | Ok () -> "mode=ok"
@@ -2505,12 +2574,12 @@ let pluc_cost_of_outcome ?(apply : string option) (out : Compile.compile_outcome
     proving the UPLC the backend emits parses + reduces under pluc (real
     UPLC, not just bracket text). Mirrors [pluc_cost_of_residual] in Karda /
     AdaBasic. Returns [Error] when [pluc] is missing or the compile failed. *)
-let pluc_cost_of_residual ?name ?(apply : string option) (base : fact_base)
+let pluc_cost_of_residual_with ?requested_optimization ?name ?(apply : string option) (base : fact_base)
     ~(in_pred : pred) ~(in_col : int) ~(out_pred : pred) ~(out_col : int) () :
     (pluc_cost, string) result =
   let name = Option.value name ~default:"cardalog-L5-conservation" in
   let out =
-    compile_residual_conservation ~name base ~in_pred ~in_col ~out_pred
+    compile_residual_conservation_with ?requested_optimization ~name base ~in_pred ~in_col ~out_pred
       ~out_col ()
   in
   let apply = Option.value apply ~default:"(con unit ())" in
@@ -2519,6 +2588,9 @@ let pluc_cost_of_residual ?name ?(apply : string option) (base : fact_base)
 (** Render a measured cost as ["cpu=N mem=N"], or ["?"] when both axes are
     [None] (when both are [None]). Pure; pairs with [pluc_cost_of_residual].
     Mirrors [string_of_pluc_cost] in Karda / AdaBasic. *)
+let pluc_cost_of_residual ?name ?apply __p1 ~in_pred ~in_col ~out_pred ~out_col __p2 =
+  pluc_cost_of_residual_with ?name ?apply __p1 ~in_pred ~in_col ~out_pred ~out_col __p2
+
 let string_of_pluc_cost (c : pluc_cost) : string =
   match (c.cpu, c.mem) with
   | Some cpu, Some mem -> Printf.sprintf "cpu=%d mem=%d" cpu mem

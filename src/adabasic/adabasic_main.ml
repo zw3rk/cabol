@@ -52,8 +52,8 @@ let version_string =
 let usage () =
   List.iter prerr_endline
     [ "Usage:";
-      "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual] [--params SIDECAR.json]";
-      "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT";
+      "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual] [--params SIDECAR.json] [-O LEVEL | --no-optimize]";
+      "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]";
       "  adabasic contract compile FILE.abas --validator NAME [policy flags] -o OUT.uplc [--emit-flat]";
       "  adabasic contract check FILE.abas --validator VALIDATOR [policy flags]";
       "  adabasic contract eval FILE.abas --validator VALIDATOR [policy flags] [live-context flags]";
@@ -361,7 +361,7 @@ let cmd_format path =
     [mode=residual], while a constant [REQUIRE x > 0] host-fold reports
     [mode=host-fold]. When [--mode=host|residual] is set, a program whose
     stamped mode does not match is rejected with exit 1. *)
-let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
+let cmd_compile ?requested_optimization ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
     ~family_diagnostic ~params_path =
   match read_file path with
   | Error msg ->
@@ -381,12 +381,15 @@ let cmd_compile ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
       let out =
         match uplc_path with
         | Some output ->
-            Adabasic_canonical_cli.compile_source_for_output ~output_file:output
+            Adabasic_canonical_cli.compile_source_for_output_with ?requested_optimization
+              ~output_file:output
               ~filename:path ?script_params_path:params_path src
         | None ->
-            Adabasic_canonical_cli.compile_source ~filename:path
-              ?script_params_path:params_path src
+            Adabasic_canonical_cli.compile_source_with ?requested_optimization
+              ~filename:path ?script_params_path:params_path src
       in
+      Backend_config.warn_if_not_applied ~tool:"adabasic compile"
+        ~requested:requested_optimization out.artifacts;
       let emit_blueprint () =
         if blueprint then
           match Adabasic.blueprint_stub_json ~title:(Filename.basename path) out
@@ -554,9 +557,9 @@ let without_compiler_chatter action =
       Unix.dup2 null_stderr Unix.stderr;
       action ())
 
-let compile_public_source (profile : public_compile_profile) source =
+let compile_public_source ?requested_optimization (profile : public_compile_profile) source =
   without_compiler_chatter (fun () ->
-      Adabasic_canonical_cli.compile_source_for_output
+      Adabasic_canonical_cli.compile_source_for_output_with ?requested_optimization
         ~output_file:profile.pretty ~filename:profile.source source)
 
 let public_blueprint ~title artifacts compiled_code =
@@ -570,7 +573,7 @@ let public_blueprint ~title artifacts compiled_code =
 (** Compile the exact installed family profile and publish its five outputs as
     one transaction.  Compilation, compact/map/blueprint validation, and
     destination preflight all finish before the first destination changes. *)
-let cmd_compile_public_profile (profile : public_compile_profile) =
+let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
@@ -580,7 +583,7 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
       prerr_endline message;
       2
   | Ok source ->
-      let outcome = compile_public_source profile source in
+      let outcome = compile_public_source ?requested_optimization profile source in
       if Diagnostic.has_error outcome.diagnostics then (
         emit_machine_diagnostic outcome.diagnostics;
         2)
@@ -591,6 +594,8 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
               "adabasic: public compile produced no artifacts without Error diagnostics";
             2
         | Some artifacts ->
+            Backend_config.warn_if_not_applied ~tool:"adabasic compile"
+              ~requested:requested_optimization outcome.artifacts;
             (match
                Public_profile.validate_public_source_map ~source:profile.source
                  ~pretty:profile.pretty artifacts
@@ -1015,14 +1020,33 @@ let parse_public_compile_args (args : string list) :
   in
   loop None None None None None None false args
 
-let run_legacy_compile ~command args =
+let run_legacy_compile ?requested_optimization ~command args =
   match parse_compile_args args with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok (path, out_opt, source_map, blueprint, mode, family_diagnostic, params_path) ->
-      cmd_compile ~command path out_opt ~source_map ~blueprint ~mode
+      cmd_compile ?requested_optimization ~command path out_opt ~source_map ~blueprint ~mode
         ~family_diagnostic ~params_path
+
+(* Value-taking options of the legacy [compile FILE] grammar and of the
+   contract compile grammar; the optimization flags are recognised only
+   outside their values. *)
+let legacy_compile_values = [ "-o"; "--params"; "--mode" ]
+
+let contract_compile_values =
+  [ "--validator"; "-o"; "--beneficiary-hex"; "--deadline"; "--minimum";
+    "--custodian-hex"; "--signer-a-hex"; "--signer-b-hex"; "--signer-c-hex";
+    "--tx-signer-hex"; "--tx-validity-lower"; "--tx-output" ]
+
+let contract_compile_with_flags ~tool rest =
+  match
+    Backend_config.parse_optimization_flags ~tool
+      ~legacy_values:contract_compile_values rest
+  with
+  | Error status -> status
+  | Ok (requested_optimization, rest) ->
+      Adabasic_contract_cli.run_with ?requested_optimization rest
 
 let main () =
   match Array.to_list Sys.argv with
@@ -1060,7 +1084,8 @@ let main () =
   | _ :: "cost" :: _ ->
       prerr_endline "Usage: adabasic cost FILE.abas";
       1
-  | _ :: "contract" :: "compile" :: rest -> Adabasic_contract_cli.run rest
+  | _ :: "contract" :: "compile" :: rest ->
+      contract_compile_with_flags ~tool:"adabasic contract compile" rest
   | _ :: "contract" :: "check" :: rest ->
       Adabasic_contract_cli.run ~operation:Adabasic_contract_cli.Check rest
   | _ :: "contract" :: "eval" :: rest ->
@@ -1080,17 +1105,35 @@ let main () =
       cmd_check path ~family_diagnostic:false
   | _ :: "program" :: "eval" :: path :: rest -> cmd_eval path rest
   | _ :: "program" :: "cost" :: path :: [] -> cmd_cost path
-  | _ :: "program" :: "compile" :: rest ->
-      run_legacy_compile ~command:"program compile" rest
-  | _ :: "compile" :: rest ->
-      if List.mem "--source" rest then
-        (match parse_public_compile_args rest with
-        | Error message ->
-            prerr_endline message;
-            2
-        | Ok profile -> cmd_compile_public_profile profile)
-      else run_legacy_compile ~command:"compile" rest
-  | _ :: "compile-contract" :: rest -> Adabasic_contract_cli.run rest
+  | _ :: "program" :: "compile" :: rest -> (
+      match
+        Backend_config.parse_optimization_flags
+          ~tool:"adabasic program compile" ~legacy_values:legacy_compile_values
+          rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
+          run_legacy_compile ?requested_optimization
+            ~command:"program compile" rest)
+  | _ :: "compile" :: rest -> (
+      match
+        Backend_config.parse_optimization_flags ~tool:"adabasic compile"
+          ~legacy_values:legacy_compile_values rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
+          if List.mem "--source" rest then
+            (match parse_public_compile_args rest with
+            | Error message ->
+                prerr_endline message;
+                2
+            | Ok profile ->
+                cmd_compile_public_profile ?requested_optimization profile)
+          else
+            run_legacy_compile ?requested_optimization ~command:"compile"
+              rest)
+  | _ :: "compile-contract" :: rest ->
+      contract_compile_with_flags ~tool:"adabasic compile-contract" rest
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "adabasic: unknown command %S" other);
       usage ();

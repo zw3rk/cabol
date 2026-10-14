@@ -39,10 +39,10 @@ let usage () =
     "Usage:\n\
     \  pascard compile FILE.pascard [-o OUT.uplc] [--params SIDECAR.json] \
      [--source-map] \
-     [--cost-report] [--blueprint]\n\
+     [--cost-report] [--blueprint] [-O LEVEL | --no-optimize]\n\
     \  pascard compile --family-diagnostic --source FILE.pascard \
      --out PRETTY --compact-out COMPACT --map MAP \
-     --fingerprint FINGERPRINT --blueprint BLUEPRINT\n\
+     --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]\n\
     \  pascard check FILE.pascard\n\
     \  pascard parse FILE.pascard\n\
     \  pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]\n\
@@ -179,7 +179,7 @@ let cmd_parse path =
     [Backend_config.script_params] and the compile emits the applied
     instance (SUB-PARAM-1). A missing/unreadable sidecar file is a CLI
     usage error (exit 2) before the source is read. *)
-let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnostic
+let cmd_compile ?requested_optimization path out_opt ~source_map ~cost_report ~blueprint ~family_diagnostic
     ~params_sidecar =
   let output_file =
     match out_opt with
@@ -188,7 +188,7 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
   in
   let out =
     match params_sidecar with
-    | None -> Pascard.compile_file ?output_file path
+    | None -> Pascard.compile_file_with ?requested_optimization ?output_file path
     | Some sidecar_path -> (
         match
           ( try
@@ -211,7 +211,8 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
                 ];
             }
         | Ok text ->
-            Pascard.compile_file ?output_file ~params_sidecar:(sidecar_path, text) path)
+            Pascard.compile_file_with ?requested_optimization ?output_file
+              ~params_sidecar:(sidecar_path, text) path)
   in
   let emit_stubs () =
     if cost_report then print_endline (Pascard.cost_report_json out);
@@ -240,6 +241,8 @@ let cmd_compile path out_opt ~source_map ~cost_report ~blueprint ~family_diagnos
         print_diagnostics out.diagnostics;
         1
     | Some arts ->
+        Backend_config.warn_if_not_applied ~tool:"pascard compile"
+          ~requested:requested_optimization out.artifacts;
         let uplc_path =
           match out_opt with
           | Some p -> Some p
@@ -465,7 +468,7 @@ let with_silenced_stderr f =
       Unix.close saved)
     f
 
-let cmd_compile_public_profile (profile : public_compile_profile) =
+let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
@@ -473,7 +476,8 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
   | Ok () -> (
   let outcome =
     with_silenced_stderr (fun () ->
-        Pascard.compile_file ~output_file:profile.pretty profile.source)
+        Pascard.compile_file_with ?requested_optimization ~output_file:profile.pretty
+          profile.source)
   in
   if Diagnostic.has_error outcome.diagnostics then (
     emit_machine_diagnostic outcome.diagnostics;
@@ -485,6 +489,8 @@ let cmd_compile_public_profile (profile : public_compile_profile) =
           "pascard: public compile produced no artifacts without Error diagnostics";
         2
     | Some artifacts -> (
+        Backend_config.warn_if_not_applied ~tool:"pascard compile"
+          ~requested:requested_optimization outcome.artifacts;
         match
           ( artifacts.uplc_compact_text,
             artifacts.source_map_v3,
@@ -758,7 +764,13 @@ let main () =
   | _ :: "eval" :: _ -> prerr_endline "Usage: pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]"; 1
   | _ :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "cost" :: _ -> prerr_endline "Usage: pascard cost FILE.pascard"; 1
-  | _ :: "compile" :: rest ->
+  | _ :: "compile" :: rest -> (
+      match
+        Backend_config.parse_optimization_flags ~tool:"pascard compile"
+          ~legacy_values:[ "-o"; "--params" ] rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
       (* DEF-H-08: route the public profile by flag position — ["--source"]
          must appear as a flag, never as another flag's value. Both compile
          grammars' value-taking flags consume the following token. *)
@@ -767,7 +779,8 @@ let main () =
         | Error msg ->
             prerr_endline msg;
             2
-        | Ok profile -> cmd_compile_public_profile profile)
+        | Ok profile ->
+            cmd_compile_public_profile ?requested_optimization profile)
       else
         (match parse_compile_args rest with
         | Error msg ->
@@ -781,8 +794,8 @@ let main () =
               cost_report,
               blueprint,
               family_diagnostic ) ->
-            cmd_compile path out_opt ~source_map ~cost_report ~blueprint
-              ~family_diagnostic ~params_sidecar)
+            cmd_compile ?requested_optimization path out_opt ~source_map
+              ~cost_report ~blueprint ~family_diagnostic ~params_sidecar))
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

@@ -1348,7 +1348,7 @@ let config ~optimization =
     residual_mode = Some Backend.Backend_artifacts.Residual;
   }
 
-let compile ?output_file
+let compile ?requested_optimization ?output_file
     ?(optimization = Cabol_common.Optimization_level.O1) ~filename ~source
     (program : Checked.program) =
   let outcome_of ~span built =
@@ -1363,7 +1363,7 @@ let compile ?output_file
         source_map_locs = Some (Cardalog_public_private.node_source_map_locs built.source_map_locs);
       }
     in
-    let outcome = Backend.Compile.compile_from_cps (config ~optimization) input in
+    let outcome = Backend.Compile.compile_from_cps ?requested_optimization (config ~optimization) input in
     match outcome.Backend.Compile.artifacts with
     | Some _ -> outcome
     | None ->
@@ -1451,12 +1451,15 @@ let compile ?output_file
   | Ok (dispatch, dispatch_span) -> outcome_of ~span:dispatch_span dispatch
   | Error e -> program_error e
 
-let try_compile ~filename ~source (program : Checked.program) =
+let try_compile_with ?requested_optimization ~filename ~source (program : Checked.program) =
   if not (is_dispatch_port program) then None
   else
     match Cardalog_public_private.current () with
     | Some context ->
         Some
-          (compile ~output_file:context.output_file
+          (compile ?requested_optimization ~output_file:context.output_file
              ~optimization:context.optimization ~filename ~source program)
-    | None -> Some (compile ~filename ~source program)
+    | None -> Some (compile ?requested_optimization ~filename ~source program)
+let try_compile ~filename ~source __p1 =
+  try_compile_with ~filename ~source __p1
+

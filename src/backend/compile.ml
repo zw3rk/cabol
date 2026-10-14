@@ -272,7 +272,7 @@ let outcome_ok ~(artifacts : Backend_artifacts.t)
 
 (** Unlocked body of [compile_from_cps]. Caller holds the shared
     [Transform_utils] compiler-state lock. *)
-let compile_from_cps_body (config : Backend_config.t)
+let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   (* 0–1. Reset process-global name/span counters for this call. *)
   reset_per_call_state ();
@@ -369,13 +369,17 @@ let compile_from_cps_body (config : Backend_config.t)
        The raise is now honest: whenever the effective level exceeds the
        request, a BE-OPT-FORCE info diagnostic documents it and the
        artifact stamps the level actually used. *)
-    let requested_optimization = config.optimization in
+    let explicit_request = requested_optimization in
+    let requested_optimization =
+      Option.value explicit_request ~default:config.optimization
+    in
     let optimization =
-      match (config.residual_mode, config.emit_source_map) with
-      | Some Backend_artifacts.Residual, false ->
+      match (explicit_request, config.residual_mode, config.emit_source_map) with
+      | Some level, _, _ -> level
+      | None, Some Backend_artifacts.Residual, false ->
           Cabol_common.Optimization_level.at_least
             Cabol_common.Optimization_level.O3 config.optimization
-      | _ -> config.optimization
+      | None, _, _ -> config.optimization
     in
     let opt_diags =
       if Cabol_common.Optimization_level.rank optimization
@@ -568,10 +572,10 @@ let compile_from_cps_body (config : Backend_config.t)
                     in
                     outcome_ok ~artifacts !diags_acc)
 
-let compile_from_cps (config : Backend_config.t) (input : Backend_input.t)
-    : compile_outcome =
+let compile_from_cps ?requested_optimization (config : Backend_config.t)
+    (input : Backend_input.t) : compile_outcome =
   (* Serialize concurrent in-process compiles so process-global name
      supplies are not interleaved. Unlock on every exit path (success
      or exception). Full per-call supplies remain a future redesign. *)
   Transform_utils.with_compiler_state_lock
-    (fun () -> compile_from_cps_body config input)
+    (fun () -> compile_from_cps_body ?requested_optimization config input)

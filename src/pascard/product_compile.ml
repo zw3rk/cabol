@@ -158,10 +158,10 @@ let default_config () : Backend_config.t =
 
     Returns the full [Compile.compile_outcome]. Callers (tests) assert
     [artifacts = Some _] and no [Error]-severity diagnostics. *)
-let compile_smoke ?config () : Compile.compile_outcome =
+let compile_smoke_with ?requested_optimization ?config () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
   let input = make_input (smoke_program ()) in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (* -------------------------------------------------------------------------- *)
 (* Host-AST fixtures (Gate 3 deepen)                                          *)
@@ -173,6 +173,9 @@ let compile_smoke ?config () : Compile.compile_outcome =
     override applies only when the program declares none. Omitting [~purpose]
     on a purpose-less program still defaults to [Some Spending], and an
     explicit [~purpose:None] still means "no purpose". *)
+let compile_smoke ?config __p1 =
+  compile_smoke_with ?config __p1
+
 let effective_purpose ?purpose (prog : Ast.program) :
     Cabol_kernel.Script_context.purpose option =
   match prog.purpose with
@@ -203,20 +206,20 @@ let gate_written_purpose prog cps =
         cps
   | Some _, None | None, _ -> cps
 
-let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
+let compile_cardano_plan_with ?requested_optimization ?config ?filename ?output_file ?source ?plutus_primary
     (plan : Lower.cardano_plan) : Compile.compile_outcome =
   match plan with
   | Lower.Scalar { signers; deadline; paid } ->
-      Cabol_backend.Residual_sc_pred.compile_residual_sc_legs ~signers
+      Cabol_backend.Residual_sc_pred.compile_residual_sc_legs_with ?requested_optimization ~signers
         ?deadline ?paid ()
   | Lower.Threshold { threshold; authorized } ->
-      Cabol_backend.Residual_sc_pred.compile_signer_count_ge ~authorized
+      Cabol_backend.Residual_sc_pred.compile_signer_count_ge_with ?requested_optimization ~authorized
         ~threshold ()
   | Lower.Always_accept ->
       (* Still a residual, and still gated: compile_accept_all goes through
          compile_program, so the program reads the ScriptContext and refuses a
          non-Spending purpose. It imposes no condition of its own. *)
-      Cabol_backend.Residual_sc_pred.compile_accept_all ()
+      Cabol_backend.Residual_sc_pred.compile_accept_all_with ?requested_optimization ()
   | Lower.Redeemer { message; sha256; signers } -> (
       (* Hex is validated here rather than in the grammar so the error names
          the policy, not the token. adv0821 S6: validation returns a located
@@ -247,7 +250,7 @@ let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
              would be a naming artefact masquerading as independent lowering,
              and would pollute the one signal that tracks real frontend
              independence. *)
-          Cabol_backend.Residual_sc_pred.compile_redeemer_legs
+          Cabol_backend.Residual_sc_pred.compile_redeemer_legs_with ?requested_optimization
             ~scope_name:"pascard-fc02-redeemer" ~accept_site:"fc02-accept"
             ~signer_site:"fc02-signer"
             ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
@@ -255,12 +258,12 @@ let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
   | Lower.Minting { authority; mints_one } ->
       (* Same names the line-scanner route used, for the same reason as the
          redeemer legs: the lowering is identical, so the artifact must be. *)
-      Cabol_backend.Residual_sc_pred.compile_minting_legs
+      Cabol_backend.Residual_sc_pred.compile_minting_legs_with ?requested_optimization
         ~scope_name:"pascard-fc04-mint" ~accept_site:"fc04-accept"
         ~mint_site:"fc04-mint-one" ~authority_site:"fc04-authority"
         ~mint_one:mints_one ?authority ()
   | Lower.Datum_bound { beneficiary; deadline } ->
-      Datum_bound.compile ~beneficiary ~deadline ()
+      Datum_bound.compile_with ?requested_optimization ~beneficiary ~deadline ()
   | Lower.Script_record { purpose; target; redeemer; signer; validity; gated } ->
       (* The declared purpose/target are facts about the program, not
          overrides: [compile_program] routes here before the legacy
@@ -271,13 +274,13 @@ let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
          by [with ctx.script as … do], is the gate. *)
       (match (filename, source) with
       | Some filename, Some source ->
-          Script_record_core.compile_with_source_config ?config ~purpose ~target
+          Script_record_core.compile_with_source_config ?requested_optimization ?config ~purpose ~target
             ~redeemer ~gated ~signer ~validity ~filename
             ~output_file:(Option.value output_file ~default:"out.uplc") ~source
             ~plutus_primary:(Option.value plutus_primary
               ~default:(Script_record_core.default_plutus_primary ~filename)) ()
       | _ ->
-          Script_record_core.compile_with_source_config ?config ~purpose ~target
+          Script_record_core.compile_with_source_config ?requested_optimization ?config ~purpose ~target
             ~redeemer ~gated ~signer ~validity
             ~filename:"pascard-script-record.pascard" ~output_file:"out.uplc" ~source:""
             ~plutus_primary:(Script_record_core.default_plutus_primary ~filename:"pascard-script-record.pascard") ())
@@ -294,6 +297,9 @@ let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary
    [test_p3_surface_core] and drives the V2 route via [Canonical_v2]. *)
 
 (** Map the source-declared target onto the backend's spelling. *)
+let compile_cardano_plan ?config ?filename ?output_file ?source ?plutus_primary __p1 =
+  compile_cardano_plan_with ?config ?filename ?output_file ?source ?plutus_primary __p1
+
 let backend_target_of (t : Ast.target_version) : Backend_config.target =
   match t with
   | Ast.Cardano_uplc_v1 -> Backend_config.Cardano_uplc_v1
@@ -368,7 +374,7 @@ let unsupported_target_outcome (t : Ast.target_version) :
 
     Like [compile_program], but threads source path / text for residual
     source-map sites (OX-E10 script-record). *)
-let compile_program_with_source_located ?config ?purpose ~filename ?output_file
+let compile_program_with_source_located_with ?requested_optimization ?config ?purpose ~filename ?output_file
     ~source ~(plutus_primary : Diagnostic.loc) (prog : Ast.program) :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -392,11 +398,11 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
             { config with Backend_config.target = backend_target_of t }
         | None -> config
       in
-      Compile.compile_from_cps config input
+      Compile.compile_from_cps ?requested_optimization config input
   | Ok (Lower.Cardano plan) -> (
       match plan with
       | Lower.Script_record _ ->
-          compile_cardano_plan ~config ~filename ?output_file ~source
+          compile_cardano_plan_with ~config ?requested_optimization ~filename ?output_file ~source
             ~plutus_primary plan
       | _ -> (
           match prog.target with
@@ -412,7 +418,7 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
                      unchanged. *)
                   match minting_plan_purpose_ok ?purpose prog with
                   | Ok () ->
-                      compile_cardano_plan ~config ~filename ?output_file
+                      compile_cardano_plan_with ~config ?requested_optimization ~filename ?output_file
                         ~source plan
                   | Error msg ->
                       {
@@ -440,14 +446,17 @@ let compile_program_with_source_located ?config ?purpose ~filename ?output_file
                         ];
                     }
                   else
-                    compile_cardano_plan ~config ~filename ?output_file ~source
+                    compile_cardano_plan_with ~config ?requested_optimization ~filename ?output_file ~source
                       plan)))
 
 (** Like [compile_program], but threads source path / text for residual
     source-map sites (OX-E10 script-record). Pre-review public signature. *)
-let compile_program_with_source ?config ?purpose ~filename ?output_file ~source
+let compile_program_with_source_located ?config ?purpose ~filename ?output_file ~source ~plutus_primary __p1 =
+  compile_program_with_source_located_with ?config ?purpose ~filename ?output_file ~source ~plutus_primary __p1
+
+let compile_program_with_source_with ?requested_optimization ?config ?purpose ~filename ?output_file ~source
     (prog : Ast.program) : Compile.compile_outcome =
-  compile_program_with_source_located ?config ?purpose ~filename ?output_file
+  compile_program_with_source_located_with ?requested_optimization ?config ?purpose ~filename ?output_file
     ~source
     ~plutus_primary:
       {
@@ -459,7 +468,10 @@ let compile_program_with_source ?config ?purpose ~filename ?output_file ~source
       }
     prog
 
-let compile_program ?config ?purpose (prog : Ast.program) :
+let compile_program_with_source ?config ?purpose ~filename ?output_file ~source __p1 =
+  compile_program_with_source_with ?config ?purpose ~filename ?output_file ~source __p1
+
+let compile_program_with ?requested_optimization ?config ?purpose (prog : Ast.program) :
     Compile.compile_outcome =
   (* Bare compile keeps HEAD behavior: no source path / text threaded. *)
   let config = Option.value config ~default:(default_config ()) in
@@ -483,10 +495,10 @@ let compile_program ?config ?purpose (prog : Ast.program) :
             { config with Backend_config.target = backend_target_of t }
         | None -> config
       in
-      Compile.compile_from_cps config input
+      Compile.compile_from_cps ?requested_optimization config input
   | Ok (Lower.Cardano plan) -> (
       match plan with
-      | Lower.Script_record _ -> compile_cardano_plan ~config plan
+      | Lower.Script_record _ -> compile_cardano_plan_with ~config ?requested_optimization plan
       | _ -> (
           match prog.target with
           | Some ((Ast.Cardano_uplc_v1 | Ast.Cardano_uplc_v2) as t) ->
@@ -497,7 +509,7 @@ let compile_program ?config ?purpose (prog : Ast.program) :
                   (* R3 mint wave: same minting purpose law as the
                      source-threaded route above. *)
                   match minting_plan_purpose_ok ?purpose prog with
-                  | Ok () -> compile_cardano_plan ~config plan
+                  | Ok () -> compile_cardano_plan_with ~config ?requested_optimization plan
                   | Error msg ->
                       {
                         artifacts = None;
@@ -523,9 +535,12 @@ let compile_program ?config ?purpose (prog : Ast.program) :
                             ~language_id ~origin:Diagnostic.Lowering ();
                         ];
                     }
-                  else compile_cardano_plan ~config plan)))
+                  else compile_cardano_plan_with ~config ?requested_optimization plan)))
 
-let compile_parsed_source ?config ?purpose ?(filename = "<input>") ?output_file
+let compile_program ?config ?purpose __p1 =
+  compile_program_with ?config ?purpose __p1
+
+let compile_parsed_source_with ?requested_optimization ?config ?purpose ?(filename = "<input>") ?output_file
     ?detailed (src : string) (prog : Ast.program) : Compile.compile_outcome =
   let diags =
     match detailed with
@@ -542,14 +557,17 @@ let compile_parsed_source ?config ?purpose ?(filename = "<input>") ?output_file
      final — no recovery-vault, canonical-v2, or residual fallback. *)
   match detailed with
   | Some d ->
-      compile_program_with_source_located ?config ?purpose ~filename
+      compile_program_with_source_located_with ?requested_optimization ?config ?purpose ~filename
         ?output_file ~source:src
         ~plutus_primary:
           (Parse_checked.plutus_primary_of_detailed ~filename d)
         prog
   | None ->
-      compile_program_with_source ?config ?purpose ~filename ?output_file
+      compile_program_with_source_with ?requested_optimization ?config ?purpose ~filename ?output_file
         ~source:src prog
+
+let compile_parsed_source ?config ?purpose ?filename ?output_file ?detailed __p1 __p2 =
+  compile_parsed_source_with ?config ?purpose ?filename ?output_file ?detailed __p1 __p2
 
 let nongoal_outcome (hit : Nongoal.hit) : Compile.compile_outcome =
   let span = hit.Nongoal.span in
@@ -721,7 +739,7 @@ let select_current_route ~(filename : string) (src : string) :
          then Route_script_record
          else Route_canonical_current)
 
-let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
+let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename = "<input>") ?output_file
     ?(params_sidecar : (string * string) option)
     (src : string) : Compile.compile_outcome =
   (* Singular v2 owner (OX-E03/E09): [select_current_route], then exactly
@@ -773,7 +791,7 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
          sidecar; a sidecar entry for a program that declares none is a
          BE-PARAM-ARITY refusal. *)
       if Ep_compile.is_locked_surface src then
-        Ep_compile.compile_source ?config ?purpose ?params_sidecar ~filename
+        Ep_compile.compile_source_with ?requested_optimization ?config ?purpose ?params_sidecar ~filename
           ?output_file src
       else
         (* No Menhir-route surface declares script parameters. *)
@@ -784,7 +802,7 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
           (fun () ->
             match Parse_checked.menhir_of_string_detailed ~filename src with
             | Ok d ->
-                compile_parsed_source ?config ?purpose ~filename ?output_file
+                compile_parsed_source_with ?requested_optimization ?config ?purpose ~filename ?output_file
                   ~detailed:d src (Parse_checked.program_of_detailed d)
             | Error err ->
                 {
@@ -795,17 +813,23 @@ let compile_source_v2 ?config ?purpose ?(filename = "<input>") ?output_file
       with_no_declared_params
         ~surface:"the canonical v2 surface has no params line"
         (fun () ->
-          Canonical_v2.compile_source ?config ?purpose ~filename ?output_file
+          Canonical_v2.compile_source_with ?requested_optimization ?config ?purpose ~filename ?output_file
             src)
 
-let compile_source ?config ?purpose ?params_sidecar (src : string) =
-  compile_source_v2 ?config ?purpose ?params_sidecar src
+let compile_source_v2 ?config ?purpose ?filename ?output_file ?params_sidecar __p1 =
+  compile_source_v2_with ?config ?purpose ?filename ?output_file ?params_sidecar __p1
+
+let compile_source_with ?requested_optimization ?config ?purpose ?params_sidecar (src : string) =
+  compile_source_v2_with ?requested_optimization ?config ?purpose ?params_sidecar src
 
 (** Static admission check — no backend compile / no UPLC emit.
 
     Script-argument: structured Menhir [Parse_diag] + Typing + (when applicable)
     [Script_record.check_with_source]. Non-script: [Canonical_v2.check_source]
     admit seam (not bare parse→[]). Never scans formatted parse-exception text. *)
+let compile_source ?config ?purpose ?params_sidecar __p1 =
+  compile_source_with ?config ?purpose ?params_sidecar __p1
+
 let diagnostics_of_bridge_error ~(filename : string)
     (error : Surface_bridge.error) : Diagnostic.t list =
   match error with
@@ -952,7 +976,7 @@ let check_file (path : string) : Diagnostic.t list =
       ]
   | Ok src -> check_source ~filename:path src
 
-let compile_file ?config ?purpose ?output_file
+let compile_file_with ?requested_optimization ?config ?purpose ?output_file
     ?(params_sidecar : (string * string) option)
     (path : string) : Compile.compile_outcome =
   match
@@ -978,8 +1002,11 @@ let compile_file ?config ?purpose ?output_file
           ];
       }
   | Ok src ->
-      compile_source_v2 ?config ?purpose ~filename:path ?output_file
+      compile_source_v2_with ?requested_optimization ?config ?purpose ~filename:path ?output_file
         ?params_sidecar src
+
+let compile_file ?config ?purpose ?output_file ?params_sidecar __p1 =
+  compile_file_with ?config ?purpose ?output_file ?params_sidecar __p1
 
 let program_backend_input ?purpose (prog : Ast.program) :
     (Backend_input.t, string) result =
@@ -1367,7 +1394,7 @@ let residual_project_three_axes_cps
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
-let compile_residual_project_three_axes ?config () :
+let compile_residual_project_three_axes_with ?requested_optimization ?config () :
     Compile.compile_outcome =
   let config =
     Option.value config
@@ -1392,7 +1419,10 @@ let compile_residual_project_three_axes ?config () :
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
+
+let compile_residual_project_three_axes ?config __p1 =
+  compile_residual_project_three_axes_with ?config __p1
 
 let eval_residual_project_three_axes (fx : Cabol_kernel.Sc_fixture.t) :
     Compile.compile_outcome * Eval_reference.t =

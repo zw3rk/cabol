@@ -149,7 +149,7 @@ type line_predicate =
   | Authority of string * int
   | Mints_one
 
-let compile_cardano_program_public ~filename ~source ~output_file
+let compile_cardano_program_public_with ?requested_optimization ~filename ~source ~output_file
     (program : (line_predicate * int) list) :
     Cabol_backend.Compile.compile_outcome option =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
@@ -348,4 +348,7 @@ let compile_cardano_program_public ~filename ~source ~output_file
                 purpose = Some purpose;
                 source_map_locs = Some (node_source_map_locs source_map_locs) }
             in
-            Some (Cabol_backend.Compile.compile_from_cps config input))
+            Some (Cabol_backend.Compile.compile_from_cps ?requested_optimization config input))
+let compile_cardano_program_public ~filename ~source ~output_file __p1 =
+  compile_cardano_program_public_with ~filename ~source ~output_file __p1
+

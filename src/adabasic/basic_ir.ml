@@ -1127,7 +1127,7 @@ let residual_config_for (name : string) : Backend_config.t =
     residual_mode = Some Backend_artifacts.Residual;
   }
 
-let compile_residual_with_continuation (p : program) ~residual:(r : Cps_ast.program)
+let compile_residual_with_continuation_with ?requested_optimization (p : program) ~residual:(r : Cps_ast.program)
     ~(cont : stmt) ~(purpose : Cabol_kernel.Script_context.purpose) :
     Compile.compile_outcome =
   match to_cps { p with body = cont } with
@@ -1155,7 +1155,7 @@ let compile_residual_with_continuation (p : program) ~residual:(r : Cps_ast.prog
           source_map_locs = None;
         }
       in
-      Compile.compile_from_cps (residual_config_for r.name) input
+      Compile.compile_from_cps ?requested_optimization (residual_config_for r.name) input
 
 (** Compile a fully host-folded BasicIR program through the pure backend.
 
@@ -1170,7 +1170,10 @@ let compile_residual_with_continuation (p : program) ~residual:(r : Cps_ast.prog
     This is the surface/IR entry that reaches the residual — not host-fold
     alone. A non-top-level [Residual_sum] falls through to [to_cps], whose host
     fold reduces it to a plain Accept/Reject program. *)
-let compile_program ?config (p : program) : Compile.compile_outcome =
+let compile_residual_with_continuation __p1 ~residual:__p2 ~cont ~purpose =
+  compile_residual_with_continuation_with __p1 ~residual:__p2 ~cont ~purpose
+
+let compile_program_with ?requested_optimization ?config (p : program) : Compile.compile_outcome =
   (* Peel a top-level host-declaration wrapper ([Map_dim] / [Tx_output_dim]):
      a [DIM m AS MAP …] / [DIM outs AS TX_OUTPUTS …] is a pure host declaration
      (no runtime effect), so the residual route looks through it to reach an
@@ -1210,7 +1213,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
               }
         | Ok c ->
             Some
-              (compile_residual_with_continuation p ~cont
+              (compile_residual_with_continuation_with ?requested_optimization p ~cont
                  ~residual:
                    (Residual.compile_bounded_sum_residual ?reject_message
                       ~threshold c)
@@ -1241,7 +1244,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
               walk over the range — [compile_bounded_for_residual] is the named
               CPS-level entry that backs this. *)
            Some
-             (compile_residual_with_continuation p ~cont
+             (compile_residual_with_continuation_with ?requested_optimization p ~cont
                 ~residual:
                   (Residual.compile_bounded_for_residual ?reject_message
                      ~threshold c)
@@ -1286,7 +1289,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
                     }
               | Ok c ->
                   Some
-                    (compile_residual_with_continuation p ~cont
+                    (compile_residual_with_continuation_with ?requested_optimization p ~cont
                        ~residual:
                          (Residual.compile_bounded_sum_residual ?reject_message
                             ~threshold c)
@@ -1298,7 +1301,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
             ~default:Cabol_kernel.Script_context.Spending
         in
         Some
-          (compile_residual_with_continuation p ~cont ~purpose
+          (compile_residual_with_continuation_with ?requested_optimization p ~cont ~purpose
              ~residual:
                (Residual.compile_tx_outputs_foreach_cps ?reject_message
                   ~need:threshold ()))
@@ -1346,7 +1349,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
                     }
               | Ok c ->
                   Some
-                    (compile_residual_with_continuation p ~cont
+                    (compile_residual_with_continuation_with ?requested_optimization p ~cont
                        ~residual:
                          (Residual.compile_bounded_sum_residual ?reject_message
                             ~threshold c)
@@ -1401,7 +1404,7 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
           source_map_locs = None;
         }
       in
-      Compile.compile_from_cps config input)
+      Compile.compile_from_cps ?requested_optimization config input)
 
 (** BE-009 observational: compile then [Eval_reference.evaluate_validator].
 
@@ -1409,13 +1412,19 @@ let compile_program ?config (p : program) : Compile.compile_outcome =
     top-level [Residual_sum] routes through the residual compile path, so the
     accept/reject decision is made by the on-chain list walk — not a host
     fold — and is observed here via [Eval_reference]. *)
-let evaluate_program ?config (p : program) : Eval_reference.t =
-  let out = compile_program ?config p in
+let compile_program ?config __p1 =
+  compile_program_with ?config __p1
+
+let evaluate_program_with ?requested_optimization ?config (p : program) : Eval_reference.t =
+  let out = compile_program_with ?requested_optimization ?config p in
   match out.artifacts with
   | None -> Eval_reference.Failure "AdaBasic compile failed before eval"
   | Some arts -> Eval_reference.evaluate_validator arts
 
 (** Fixture: [DIM x AS INT = n; REQUIRE x > 0; ACCEPT]. *)
+let evaluate_program ?config __p1 =
+  evaluate_program_with ?config __p1
+
 let require_positive ~(name : string) ~(x : int) : program =
   {
     name;

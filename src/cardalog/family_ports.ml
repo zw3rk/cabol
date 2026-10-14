@@ -18,17 +18,20 @@ let typed_shape src =
 
 let bounded_outcome compiled = BAC.compile_outcome compiled
 
-let try_bounded ~filename src =
+let try_bounded_with ?requested_optimization ~filename src =
   match BA.build ~filename src with
   | Error _ -> None
   | Ok plan -> (
-      match BAC.compile plan with
+      match BAC.compile_with ?requested_optimization plan with
       | Error _ -> None
       | Ok compiled -> Some (bounded_outcome compiled))
 
 (** A located family-port refusal: the program was RECOGNISED as this port's
     shape, so it must not fall through to the generic typed-port boundary
     error — it is refused here, with the precise reason. *)
+let try_bounded ~filename __p1 =
+  try_bounded_with ~filename __p1
+
 let refused ~code ~span message =
   let column value = max 0 (value - 1) in
   let primary =
@@ -624,7 +627,7 @@ let family_fragment_config_exact ~seed ~optimization =
     residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
   }
 
-let compile_family_fragment_exact ?output_file
+let compile_family_fragment_exact ?requested_optimization ?output_file
     ?(optimization = Cabol_common.Optimization_level.O1)
     ?(purpose = Cabol_kernel.Script_context.Spending) ~filename ~source ~seed
     ~program_name ~params ~body ~error_span fragment =
@@ -649,10 +652,10 @@ let compile_family_fragment_exact ?output_file
           source_map_locs = Some (Cardalog_public_private.node_source_map_locs locs);
         }
       in
-      Cabol_backend.Compile.compile_from_cps
+      Cabol_backend.Compile.compile_from_cps ?requested_optimization
         (family_fragment_config_exact ~seed ~optimization) input
 
-let compile_fc05_cancel_fragment_exact ?output_file ?optimization ~filename ~source
+let compile_fc05_cancel_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(sig_goal : Checked.goal) ~cust =
   let site = fragment_site ~input_file:filename in
   (* Host-resolved custodian credential; named map sites use exact predicate
@@ -694,14 +697,14 @@ let compile_fc05_cancel_fragment_exact ?output_file ?optimization ~filename ~sou
                   (Fragment.error_code e) (Fragment.error_message e)))
       | Ok fragment ->
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-fc05-cancel-v1"
                ~program_name:"CardaLog-family-FC05-cancel"
                ~params:[ "fc05_cancel" ]
                ~body:(Fragment.term fragment) ~error_span:rule.head.span
                fragment))
 
-let compile_signer_count_fragment_exact ?output_file ?optimization ~filename ~source
+let compile_signer_count_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     ~(present_rule : Checked.rule) ~(threshold_rule : Checked.rule)
     ~(auth_goal : Checked.goal) ~(sig_goal : Checked.goal)
     ~(count_span : Syntax.span) ~(cmp_span : Syntax.span) ~authorized ~threshold
@@ -767,13 +770,13 @@ let compile_signer_count_fragment_exact ?output_file ?optimization ~filename ~so
                  [ Cps_builder.var threshold_sp "threshold_met" ])
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-signer-count-v1"
                ~program_name:"CardaLog-family-signer-count"
                ~params:[ "threshold_met" ] ~body
                ~error_span:present_rule.head.span fragment))
 
-let compile_custodian_cancel_fragment_exact ?output_file ?optimization ~filename
+let compile_custodian_cancel_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(sig_goal : Checked.goal) ~cust =
   let site = fragment_site ~input_file:filename in
   (* Host-resolved custodian credential; named map sites use exact predicate
@@ -824,13 +827,13 @@ let compile_custodian_cancel_fragment_exact ?output_file ?optimization ~filename
                  [ Cps_builder.var head_sp "cancel" ])
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-custodian-cancel-v1"
                ~program_name:"CardaLog-family-custodian-cancel"
                ~params:[ "cancel" ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_signer_only_fragment_exact ?output_file ?optimization ~filename ~source
+let compile_signer_only_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(sig_goal : Checked.goal) ~signer =
   let site = fragment_site ~input_file:filename in
   let head_param = head_name rule in
@@ -880,13 +883,13 @@ let compile_signer_only_fragment_exact ?output_file ?optimization ~filename ~sou
                  [ Cps_builder.var head_sp head_param ])
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-signer-only-v1"
                ~program_name:"CardaLog-family-signer-only"
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_mints_exactly_one_fragment_exact ?output_file ?optimization ~filename
+let compile_mints_exactly_one_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(mint_goal : Checked.goal) =
   let site = fragment_site ~input_file:filename in
   let head_param = head_name rule in
@@ -928,7 +931,7 @@ let compile_mints_exactly_one_fragment_exact ?output_file ?optimization ~filenam
                  [ Cps_builder.var head_sp head_param ])
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
                ~source ~seed:"cardalog-family-mints-exactly-one-v1"
                ~program_name:("CardaLog-family-" ^ head_param)
                ~params:[ head_param ] ~body ~error_span:rule.head.span
@@ -937,7 +940,7 @@ let compile_mints_exactly_one_fragment_exact ?output_file ?optimization ~filenam
 (** GEN-7/GEN-10: empty enrolled conjunction under a user head. Default
     purpose is Spending (same S-02 gate as line-oriented [always_accept.]).
     A Cardano purpose atom selects another ScriptInfo constructor. *)
-let compile_user_head_always_accept_fragment_exact ?output_file ?optimization
+let compile_user_head_always_accept_fragment_exact ?requested_optimization ?output_file ?optimization
     ?(purpose = Cabol_kernel.Script_context.Spending) ~filename ~source ~head
     ~head_span ~error_span () =
   let site = fragment_site ~input_file:filename in
@@ -975,13 +978,13 @@ let compile_user_head_always_accept_fragment_exact ?output_file ?optimization
                   (Fragment.error_code e) (Fragment.error_message e)))
       | Ok fragment ->
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
                ~source ~seed
                ~program_name:("CardaLog-family-" ^ head)
                ~params:[ head ]
                ~body:(Fragment.term fragment) ~error_span ~purpose fragment))
 
-let compile_validity_only_fragment_exact ?output_file ?optimization ~filename ~source
+let compile_validity_only_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(lower_goal : Checked.goal) ~deadline
     ~(cmp_operator_span : Syntax.span) =
   let site = fragment_site ~input_file:filename in
@@ -1038,7 +1041,7 @@ let compile_validity_only_fragment_exact ?output_file ?optimization ~filename ~s
                     [ Cps_builder.var head_sp "shared_valid_from" ]))
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-validity-only-v1"
                ~program_name:"CardaLog-family-validity-only"
                ~params:[ "shared_valid_from" ] ~body
@@ -1082,7 +1085,7 @@ let live_identity_body ~filename ~head_param ~head_span ~context_var
         (Cps_builder.cont_app head_sp first_k
            [ Cps_builder.var head_sp head_param ])
 
-let compile_signer_and_validity_fragment_exact ?output_file ?optimization ~filename
+let compile_signer_and_validity_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source ~seed ~program_name ~head_param ~(rule : Checked.rule)
     ~(sig_goal : Checked.goal)
     ~(lower_goal : Checked.goal) ~signer ~deadline
@@ -1144,16 +1147,16 @@ let compile_signer_and_validity_fragment_exact ?output_file ?optimization ~filen
               fragment
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
                ~seed ~program_name
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_signer_validity_fragment_exact ?output_file ?optimization ~filename
+let compile_signer_validity_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
     ~(lower_goal : Checked.goal) ~signer ~deadline
     ~(cmp_operator_span : Syntax.span) =
-  compile_signer_and_validity_fragment_exact ?output_file ?optimization ~filename
+  compile_signer_and_validity_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source
     ~seed:"cardalog-family-signer-validity-v1"
     ~program_name:"CardaLog-family-signer-validity"
@@ -1163,11 +1166,11 @@ let compile_signer_validity_fragment_exact ?output_file ?optimization ~filename
     ~reject_validity:"signer-validity: validity lower before bound"
     ~scope_name:"cardalog-family-signer-validity" ()
 
-let compile_fc06_refund_fragment_exact ?output_file ?optimization ~filename ~source
+let compile_fc06_refund_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(sig_goal : Checked.goal)
     ~(lower_goal : Checked.goal) ~signer ~deadline
     ~(cmp_operator_span : Syntax.span) =
-  compile_signer_and_validity_fragment_exact ?output_file ?optimization ~filename
+  compile_signer_and_validity_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source
     ~seed:"cardalog-family-fc06-refund-v1"
     ~program_name:"CardaLog-family-FC06-refund" ~head_param:"fc06_refund" ~rule
@@ -1176,7 +1179,7 @@ let compile_fc06_refund_fragment_exact ?output_file ?optimization ~filename ~sou
     ~reject_validity:"FC06 refund: validity lower before bound"
     ~scope_name:"cardalog-family-fc06-refund" ()
 
-let compile_paid_sum_fragment_exact ?output_file ?optimization ~filename ~source
+let compile_paid_sum_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(sum_goal : Checked.goal) ~payee ~minimum
     ~(sum_span : Syntax.span) ~(cmp_operator_span : Syntax.span) =
   let site = fragment_site ~input_file:filename in
@@ -1234,13 +1237,13 @@ let compile_paid_sum_fragment_exact ?output_file ?optimization ~filename ~source
               fragment
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-paid-sum-v1"
                ~program_name:"CardaLog-family-paid-sum"
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~source
+let compile_fc05_claim_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (rule : Checked.rule)
     ~(sig_goal : Checked.goal) ~(sum_goal : Checked.goal)
     ~(lower_goal : Checked.goal) ~beneficiary ~minimum ~deadline
@@ -1335,13 +1338,13 @@ let compile_fc05_claim_fragment_exact ?output_file ?optimization ~filename ~sour
               fragment
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename ~source
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
                ~seed:"cardalog-family-fc05-claim-v1"
                ~program_name:"CardaLog-family-FC05-claim"
                ~params:[ head_param ] ~body ~error_span:rule.head.span
                fragment))
 
-let compile_signer_paid_fragment_exact ?output_file ?optimization ~filename
+let compile_signer_paid_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
     ~(sum_goal : Checked.goal) ~payee ~minimum ~(sum_span : Syntax.span)
     ~(paid_cmp_operator_span : Syntax.span) =
@@ -1414,7 +1417,7 @@ let compile_signer_paid_fragment_exact ?output_file ?optimization ~filename
               fragment
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
                ~source ~seed:"cardalog-family-signer-paid-v1"
                ~program_name:"CardaLog-family-signer-paid"
                ~params:[ head_param ] ~body ~error_span:rule.head.span
@@ -1486,7 +1489,7 @@ let sha256_extra_middles extras =
              ("tx_output", p.sum_goal.atom.source.predicate.span);
            ])
 
-let compile_sha256_signer_fragment_exact ?output_file ?optimization ~filename
+let compile_sha256_signer_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(hash_goal : Checked.goal)
     ~(sig_goal : Checked.goal) ~signer ~digest ~extras ~seed
     ~program_name ~scope_name ~reject_signer ~reject_hash ~label =
@@ -1588,15 +1591,15 @@ let compile_sha256_signer_fragment_exact ?output_file ?optimization ~filename
                           fragment
                       in
                       Some
-                        (compile_family_fragment_exact ?output_file
+                        (compile_family_fragment_exact ?requested_optimization ?output_file
                            ?optimization ~filename ~source ~seed ~program_name
                            ~params:[ head_param ] ~body
                            ~error_span:rule.head.span fragment)))))
 
-let compile_fc06_claim_fragment_exact ?output_file ?optimization ~filename ~source
+let compile_fc06_claim_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(hash_goal : Checked.goal)
     ~(sig_goal : Checked.goal) ~buyer ~digest =
-  compile_sha256_signer_fragment_exact ?output_file ?optimization ~filename
+  compile_sha256_signer_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source rule ~hash_goal ~sig_goal ~signer:buyer ~digest ~extras:[]
     ~seed:"cardalog-family-fc06-claim-v1"
     ~program_name:"CardaLog-family-FC06-claim"
@@ -1604,7 +1607,7 @@ let compile_fc06_claim_fragment_exact ?output_file ?optimization ~filename ~sour
     ~reject_signer:"FC06 claim: buyer did not sign"
     ~reject_hash:"FC06 claim: redeemer hashlock mismatch" ~label:"FC06 claim"
 
-let try_signer_count_exact ?output_file ?optimization ~filename ~source
+let try_signer_count_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   (* Frozen FC03-shaped teaching residual with term flow:
      present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
@@ -1722,7 +1725,7 @@ let try_signer_count_exact ?output_file ?optimization ~filename ~source
             | Some (auth_goal, sig_goal), Some (n, count_span, cmp_span) -> (
                 match int_of_z_finite n with
                 | Some threshold ->
-                    compile_signer_count_fragment_exact ?output_file ?optimization
+                    compile_signer_count_fragment_exact ?requested_optimization ?output_file ?optimization
                       ~filename ~source
                       ~present_rule ~threshold_rule ~auth_goal ~sig_goal
                       ~count_span ~cmp_span ~authorized ~threshold ()
@@ -1733,7 +1736,7 @@ let try_signer_count_exact ?output_file ?optimization ~filename ~source
             | _ -> None)
         | _ -> None)
 
-let try_fc05_claim_exact ?output_file ?optimization ~filename ~source
+let try_fc05_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   (* Named [beneficiary] / [fc05_claim] remain a fallback of this same slot
      graph. Any unary [payment_key_hash::in] fact and any non-tx_* binary
@@ -1818,7 +1821,7 @@ let try_fc05_claim_exact ?output_file ?optimization ~filename ~source
                 when String.equal ben ben_fact -> (
                   match int_of_z_finite bound, int_of_z_finite paid_amt with
                   | Some deadline, Some paid ->
-                      compile_fc05_claim_fragment_exact ?output_file ?optimization
+                      compile_fc05_claim_fragment_exact ?requested_optimization ?output_file ?optimization
                         ~filename ~source rule
                         ~sig_goal ~sum_goal ~lower_goal ~beneficiary:ben
                         ~minimum:paid ~deadline ~sum_span
@@ -1992,7 +1995,7 @@ let parse_sha256_extras ~signer_key ~signer rest =
     the hashlock+signer fragment; mint and unexplained extras stay unmatched
     so they cannot drop a stated leg. The residual hashes live redeemer
     bytes (W10-D004). *)
-let try_sha256_signer_exact ?output_file ?optimization ~filename ~source
+let try_sha256_signer_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match unary_pkh_facts checked, unary_string_facts checked, rules checked with
   | ( [ (pkh_pred, signer_fact) ],
@@ -2086,7 +2089,7 @@ let try_sha256_signer_exact ?output_file ?optimization ~filename ~source
                                 else
                                   match Dsl.decode_hex digest_hex with
                                   | Some digest when Bytes.length digest = 32 ->
-                                      compile_sha256_signer_fragment_exact
+                                      compile_sha256_signer_fragment_exact ?requested_optimization
                                         ?output_file ?optimization ~filename
                                         ~source rule ~hash_goal ~sig_goal
                                         ~signer ~digest ~extras
@@ -2115,7 +2118,7 @@ let try_sha256_signer_exact ?output_file ?optimization ~filename ~source
     redeemer bytes on chain (W10-D004), so supplying the digest itself as the
     preimage rejects. Named matcher: GEN-6 admits the same slot graph under
     user names via [try_sha256_signer_exact]. *)
-let try_fc06_claim_exact ?output_file ?optimization ~filename ~source
+let try_fc06_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match
     ( pkh_atoms (facts checked "buyer"),
@@ -2207,7 +2210,7 @@ let try_fc06_claim_exact ?output_file ?optimization ~filename ~source
                       else
                         match Dsl.decode_hex digest_hex with
                         | Some digest when Bytes.length digest = 32 ->
-                            compile_fc06_claim_fragment_exact ?output_file ?optimization
+                            compile_fc06_claim_fragment_exact ?requested_optimization ?output_file ?optimization
                               ~filename ~source rule
                               ~hash_goal ~sig_goal ~buyer ~digest
                         | _ -> Some (invalid_fact ())))
@@ -2217,7 +2220,7 @@ let try_fc06_claim_exact ?output_file ?optimization ~filename ~source
   | _ -> None
 
 (** FC06 refund — after the deadline + seller signed, typed Horn. *)
-let try_fc06_refund_exact ?output_file ?optimization ~filename ~source
+let try_fc06_refund_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match pkh_atoms (facts checked "seller"), rules checked with
   | [ seller_fact ], [ rule ]
@@ -2288,7 +2291,7 @@ let try_fc06_refund_exact ?output_file ?optimization ~filename ~source
                 when String.equal seller seller_fact -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      compile_fc06_refund_fragment_exact ?output_file ?optimization
+                      compile_fc06_refund_fragment_exact ?requested_optimization ?output_file ?optimization
                         ~filename ~source rule
                         ~sig_goal ~lower_goal ~signer:seller ~deadline
                         ~cmp_operator_span:cmp_source.operator.span
@@ -2305,7 +2308,7 @@ let try_fc06_refund_exact ?output_file ?optimization ~filename ~source
       fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).
     Body order is custodian then signatory (opposite of the teaching
     [cancel] fallback). *)
-let try_fc05_cancel_exact ?output_file ?optimization ~filename ~source
+let try_fc05_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match pkh_atoms (facts checked "custodian"), rules checked with
   | [ cust_fact ], [ rule ]
@@ -2345,14 +2348,14 @@ let try_fc05_cancel_exact ?output_file ?optimization ~filename ~source
             when same_term head_key cust_key && same_term head_key sig_key -> (
               match resolve_key ~fact_pred:"custodian" checked head_key with
               | Some cust when String.equal cust cust_fact ->
-                  compile_fc05_cancel_fragment_exact ?output_file ?optimization
+                  compile_fc05_cancel_fragment_exact ?requested_optimization ?output_file ?optimization
                     ~filename ~source rule ~sig_goal ~cust
               | _ -> None)
           | _ -> None)
       | _ -> None)
   | _ -> None
 
-let try_custodian_cancel_exact ?output_file ?optimization ~filename ~source
+let try_custodian_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   (* Retained fallback positive admits only [cancel]. Shipped [fc05_cancel]
      uses [try_fc05_cancel_exact] (custodian then tx_signatory body order). *)
@@ -2394,14 +2397,14 @@ let try_custodian_cancel_exact ?output_file ?optimization ~filename ~source
             when same_term head_key sig_key && same_term head_key cust_key -> (
               match resolve_key ~fact_pred:"custodian" checked head_key with
               | Some cust when String.equal cust cust_fact ->
-                  compile_custodian_cancel_fragment_exact ?output_file ?optimization
+                  compile_custodian_cancel_fragment_exact ?requested_optimization ?output_file ?optimization
                     ~filename ~source rule ~sig_goal ~cust
               | _ -> None)
           | _ -> None)
       | _ -> None)
   | _ -> None
 
-let try_signer_validity_exact ?output_file ?optimization ~filename ~source
+let try_signer_validity_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match rules checked with
   | [ rule ]
@@ -2446,7 +2449,7 @@ let try_signer_validity_exact ?output_file ?optimization ~filename ~source
               | Some signer, Some bound -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      compile_signer_validity_fragment_exact ?output_file ?optimization
+                      compile_signer_validity_fragment_exact ?requested_optimization ?output_file ?optimization
                         ~filename ~source rule ~sig_goal ~lower_goal ~signer
                         ~deadline
                         ~cmp_operator_span:cmp_source.operator.span
@@ -2471,7 +2474,7 @@ let bound_hex_pkh_goals ~fact_pred (rule : Checked.rule) =
       | _ -> None)
   | _ -> None
 
-let try_signer_only_exact ?output_file ?optimization ~filename ~source
+let try_signer_only_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match rules checked with
   | [ rule ]
@@ -2491,14 +2494,14 @@ let try_signer_only_exact ?output_file ?optimization ~filename ~source
           | Some sig_key when same_term head_key sig_key -> (
               match key_bytes sig_key with
               | Some signer ->
-                  compile_signer_only_fragment_exact ?output_file ?optimization
+                  compile_signer_only_fragment_exact ?requested_optimization ?output_file ?optimization
                     ~filename ~source rule ~sig_goal ~signer
               | None -> None)
           | _ -> None)
       | _ -> None)
   | _ -> None
 
-let try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
+let try_mints_exactly_one_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   (* User head [go :- mints_exactly_one] (or any non-enrolled 0-arity name).
      No [fc04_*] / [oneshot] / [authority_spent] catalog is required. A
@@ -2526,7 +2529,7 @@ let try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
       | [], [ mint_goal ]
         when String.equal mint_goal.atom.predicate "mints_exactly_one"
              && mint_goal.atom.arguments = [] ->
-          compile_mints_exactly_one_fragment_exact ?output_file ?optimization
+          compile_mints_exactly_one_fragment_exact ?requested_optimization ?output_file ?optimization
             ~filename ~source rule ~mint_goal
       | _ -> None)
   | _ -> None
@@ -2556,7 +2559,7 @@ let user_head_inventory_ok checked ~declaration_sigs ~fact_predicates ~rule_coun
 (** GEN-7: [pred go() is semidet. go.] / [:- go.] / [go :- always_accept]
     compile as Spending always-accept. Extra unexplained Horn stays
     unmatched, so it fail-closes at the typed-port boundary. *)
-let try_user_head_always_accept_exact ?output_file ?optimization ~filename
+let try_user_head_always_accept_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source (checked : Checked.program) =
   let queries =
     List.filter_map
@@ -2565,7 +2568,7 @@ let try_user_head_always_accept_exact ?output_file ?optimization ~filename
       checked
   in
   let emit ~head ~head_span ~error_span =
-    compile_user_head_always_accept_fragment_exact ?output_file ?optimization
+    compile_user_head_always_accept_fragment_exact ?requested_optimization ?output_file ?optimization
       ~filename ~source ~head ~head_span ~error_span ()
   in
   match rules checked, queries with
@@ -2706,7 +2709,7 @@ let purpose_decl_sigs checked purpose_pred head_sigs =
     nullary user head compile as purpose-gated always-accept. Catalog
     spellings [purpose("fc00")] / [purpose(fc00)] fail closed here rather
     than silently Spending. Extra unexplained Horn is owned and refused. *)
-let try_user_head_purpose_always_accept_exact ?output_file ?optimization
+let try_user_head_purpose_always_accept_exact ?requested_optimization ?output_file ?optimization
     ~filename ~source (checked : Checked.program) =
   match purpose_facts checked with
   | [] -> None
@@ -2715,7 +2718,7 @@ let try_user_head_purpose_always_accept_exact ?output_file ?optimization
         Some (refused ~code:"CLOG-E2783" ~span message)
       in
       let emit ~head ~head_span ~error_span purpose =
-        compile_user_head_always_accept_fragment_exact ?output_file
+        compile_user_head_always_accept_fragment_exact ?requested_optimization ?output_file
           ?optimization ~purpose ~filename ~source ~head ~head_span ~error_span
           ()
       in
@@ -2851,7 +2854,7 @@ let try_user_head_purpose_always_accept_exact ?output_file ?optimization
             "purpose unstated: extra unexplained Horn accompanies the \
              purpose fact")
 
-let compile_signer_message_fragment_exact ?output_file ?optimization ~filename
+let compile_signer_message_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
     ~source (rule : Checked.rule) ~(sig_goal : Checked.goal)
     ~(msg_goal : Checked.goal) ~signer ~message =
   let site = fragment_site ~input_file:filename in
@@ -2909,12 +2912,12 @@ let compile_signer_message_fragment_exact ?output_file ?optimization ~filename
               fragment
           in
           Some
-            (compile_family_fragment_exact ?output_file ?optimization ~filename
+            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
                ~source ~seed:"cardalog-family-signer-message-v1"
                ~program_name:("CardaLog-family-" ^ head_param)
                ~params:[ head_param ] ~body ~error_span:rule.head.span fragment))
 
-let try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
+let try_bound_hex_pkh_policy ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match unary_hex_pkh_facts checked, rules checked with
   | [ (fact_pred, signer) ], [ rule ] ->
@@ -2951,7 +2954,7 @@ let try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
                         | Some head_key when same_term head_key fact_key -> true
                         | _ -> false)
                   then
-                    compile_signer_only_fragment_exact ?output_file ?optimization
+                    compile_signer_only_fragment_exact ?requested_optimization ?output_file ?optimization
                       ~filename ~source rule ~sig_goal ~signer
                   else None
               | [ lower_goal; cmp_goal ] -> (
@@ -2986,7 +2989,7 @@ let try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
                       | Some bound -> (
                           match int_of_z_finite bound with
                           | Some deadline ->
-                              compile_signer_validity_fragment_exact
+                              compile_signer_validity_fragment_exact ?requested_optimization
                                 ?output_file ?optimization ~filename ~source
                                 rule ~sig_goal ~lower_goal ~signer ~deadline
                                 ~cmp_operator_span:cmp_source.operator.span
@@ -3022,7 +3025,7 @@ let try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
                               (fun () -> true) -> (
                       match string_literal_term msg_term with
                       | Some message ->
-                          compile_signer_message_fragment_exact ?output_file
+                          compile_signer_message_fragment_exact ?requested_optimization ?output_file
                             ?optimization ~filename ~source rule ~sig_goal
                             ~msg_goal ~signer ~message
                       | None -> None)
@@ -3031,7 +3034,7 @@ let try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
          | _ -> None)
   | _ -> None
 
-let try_paid_sum_exact ?output_file ?optimization ~filename ~source
+let try_paid_sum_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   (* Named [shared_paid_to] remains a fallback of this same slot graph.
      Any non-tx_* unary integer head with [sum(tx_output(Payee, Amount),
@@ -3075,7 +3078,7 @@ let try_paid_sum_exact ?output_file ?optimization ~filename ~source
               | Some payee_name, Some amount -> (
                   match int_of_z_finite amount with
                   | Some paid ->
-                      compile_paid_sum_fragment_exact ?output_file ?optimization
+                      compile_paid_sum_fragment_exact ?requested_optimization ?output_file ?optimization
                         ~filename ~source rule ~sum_goal ~payee:payee_name
                         ~minimum:paid ~sum_span
                         ~cmp_operator_span:cmp_source.operator.span
@@ -3088,7 +3091,7 @@ let try_paid_sum_exact ?output_file ?optimization ~filename ~source
       | _ -> None)
   | _ -> None
 
-let try_signer_paid_exact ?output_file ?optimization ~filename ~source
+let try_signer_paid_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   (* Signer+paid without validity. Weaker than [try_fc05_claim_exact];
      [residual_program_ok] exact-body checks keep this port from stealing a
@@ -3156,7 +3159,7 @@ let try_signer_paid_exact ?output_file ?optimization ~filename ~source
                 when String.equal payee signer_fact -> (
                   match int_of_z_finite paid_amt with
                   | Some paid ->
-                      compile_signer_paid_fragment_exact ?output_file
+                      compile_signer_paid_fragment_exact ?requested_optimization ?output_file
                         ?optimization ~filename ~source rule ~sig_goal ~sum_goal
                         ~payee ~minimum:paid ~sum_span
                         ~paid_cmp_operator_span:paid_cmp_source.operator.span
@@ -3169,7 +3172,7 @@ let try_signer_paid_exact ?output_file ?optimization ~filename ~source
       | _ -> None)
   | _ -> None
 
-let try_validity_only_exact ?output_file ?optimization ~filename ~source
+let try_validity_only_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (checked : Checked.program) =
   match rules checked with
   | [ rule ]
@@ -3213,7 +3216,7 @@ let try_validity_only_exact ?output_file ?optimization ~filename ~source
               | Some bound -> (
                   match int_of_z_finite bound with
                   | Some deadline ->
-                      compile_validity_only_fragment_exact ?output_file ?optimization
+                      compile_validity_only_fragment_exact ?requested_optimization ?output_file ?optimization
                         ~filename ~source rule ~lower_goal ~deadline
                         ~cmp_operator_span:cmp_source.operator.span
                   | None ->
@@ -3317,41 +3320,77 @@ let compile_fc06_claim_fragment ~filename ~source rule ~hash_goal ~sig_goal
   compile_fc06_claim_fragment_exact ~filename ~source rule ~hash_goal ~sig_goal
     ~buyer ~digest
 
-let try_signer_count ~filename ~source checked =
-  try_signer_count_exact ~filename ~source checked
+let try_signer_count_with ?requested_optimization ~filename ~source checked =
+  try_signer_count_exact ?requested_optimization ~filename ~source checked
 
-let try_fc05_claim ~filename ~source checked =
-  try_fc05_claim_exact ~filename ~source checked
+let try_signer_count ~filename ~source __p1 =
+  try_signer_count_with ~filename ~source __p1
 
-let try_sha256_signer ~filename ~source checked =
-  try_sha256_signer_exact ~filename ~source checked
+let try_fc05_claim_with ?requested_optimization ~filename ~source checked =
+  try_fc05_claim_exact ?requested_optimization ~filename ~source checked
 
-let try_fc06_claim ~filename ~source checked =
-  try_fc06_claim_exact ~filename ~source checked
+let try_fc05_claim ~filename ~source __p1 =
+  try_fc05_claim_with ~filename ~source __p1
 
-let try_fc06_refund ~filename ~source checked =
-  try_fc06_refund_exact ~filename ~source checked
+let try_sha256_signer_with ?requested_optimization ~filename ~source checked =
+  try_sha256_signer_exact ?requested_optimization ~filename ~source checked
 
-let try_fc05_cancel ~filename ~source checked =
-  try_fc05_cancel_exact ~filename ~source checked
+let try_sha256_signer ~filename ~source __p1 =
+  try_sha256_signer_with ~filename ~source __p1
 
-let try_custodian_cancel ~filename ~source checked =
-  try_custodian_cancel_exact ~filename ~source checked
+let try_fc06_claim_with ?requested_optimization ~filename ~source checked =
+  try_fc06_claim_exact ?requested_optimization ~filename ~source checked
 
-let try_signer_validity ~filename ~source checked =
-  try_signer_validity_exact ~filename ~source checked
+let try_fc06_claim ~filename ~source __p1 =
+  try_fc06_claim_with ~filename ~source __p1
 
-let try_signer_only ~filename ~source checked =
-  try_signer_only_exact ~filename ~source checked
+let try_fc06_refund_with ?requested_optimization ~filename ~source checked =
+  try_fc06_refund_exact ?requested_optimization ~filename ~source checked
 
-let try_paid_sum ~filename ~source checked =
-  try_paid_sum_exact ~filename ~source checked
+let try_fc06_refund ~filename ~source __p1 =
+  try_fc06_refund_with ~filename ~source __p1
 
-let try_signer_paid ~filename ~source checked =
-  try_signer_paid_exact ~filename ~source checked
+let try_fc05_cancel_with ?requested_optimization ~filename ~source checked =
+  try_fc05_cancel_exact ?requested_optimization ~filename ~source checked
 
-let try_validity_only ~filename ~source checked =
-  try_validity_only_exact ~filename ~source checked
+let try_fc05_cancel ~filename ~source __p1 =
+  try_fc05_cancel_with ~filename ~source __p1
+
+let try_custodian_cancel_with ?requested_optimization ~filename ~source checked =
+  try_custodian_cancel_exact ?requested_optimization ~filename ~source checked
+
+let try_custodian_cancel ~filename ~source __p1 =
+  try_custodian_cancel_with ~filename ~source __p1
+
+let try_signer_validity_with ?requested_optimization ~filename ~source checked =
+  try_signer_validity_exact ?requested_optimization ~filename ~source checked
+
+let try_signer_validity ~filename ~source __p1 =
+  try_signer_validity_with ~filename ~source __p1
+
+let try_signer_only_with ?requested_optimization ~filename ~source checked =
+  try_signer_only_exact ?requested_optimization ~filename ~source checked
+
+let try_signer_only ~filename ~source __p1 =
+  try_signer_only_with ~filename ~source __p1
+
+let try_paid_sum_with ?requested_optimization ~filename ~source checked =
+  try_paid_sum_exact ?requested_optimization ~filename ~source checked
+
+let try_paid_sum ~filename ~source __p1 =
+  try_paid_sum_with ~filename ~source __p1
+
+let try_signer_paid_with ?requested_optimization ~filename ~source checked =
+  try_signer_paid_exact ?requested_optimization ~filename ~source checked
+
+let try_signer_paid ~filename ~source __p1 =
+  try_signer_paid_with ~filename ~source __p1
+
+let try_validity_only_with ?requested_optimization ~filename ~source checked =
+  try_validity_only_exact ?requested_optimization ~filename ~source checked
+
+let try_validity_only ~filename ~source __p1 =
+  try_validity_only_with ~filename ~source __p1
 
 let compile_signer_paid_fragment ~filename ~source rule ~sig_goal ~sum_goal
     ~payee ~minimum ~sum_span ~paid_cmp_operator_span =
@@ -3790,7 +3829,7 @@ let try_refuse_uncomposed_sha256_extra (checked : Checked.program) =
     Leftover paid/validity extras on that sha256-like program compose in
     source order; mint and unexplained extras, and negated enrolled
     atoms, fail-close with a shape code (not an FC06 name). *)
-let try_compile_checked ?output_file ?optimization ~filename ~source checked =
+let try_compile_checked ?requested_optimization ?output_file ?optimization ~filename ~source checked =
   let run checked =
     first_some
       [
@@ -3799,22 +3838,22 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
            constr_redeemer schema used by a clause) is unambiguous, and a
            recognized program must be refused HERE (located) rather than
            mismatch some FC* exact shape. *)
-        Constr_redeemer_head.try_compile ~filename ~source checked;
-        try_bound_hex_pkh_policy ?output_file ?optimization ~filename ~source
+        Constr_redeemer_head.try_compile_with ?requested_optimization ~filename ~source checked;
+        try_bound_hex_pkh_policy ?requested_optimization ?output_file ?optimization ~filename ~source
           checked;
-        try_signer_count_exact ?output_file ?optimization ~filename ~source checked;
-        try_signer_validity_exact ?output_file ?optimization ~filename ~source checked;
-        try_signer_paid_exact ?output_file ?optimization ~filename ~source checked;
-        try_signer_only_exact ?output_file ?optimization ~filename ~source checked;
-        try_paid_sum_exact ?output_file ?optimization ~filename ~source checked;
-        try_validity_only_exact ?output_file ?optimization ~filename ~source checked;
-        try_mints_exactly_one_exact ?output_file ?optimization ~filename ~source
+        try_signer_count_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_signer_validity_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_signer_paid_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_signer_only_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_paid_sum_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_validity_only_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_mints_exactly_one_exact ?requested_optimization ?output_file ?optimization ~filename ~source
           checked;
-        try_user_head_purpose_always_accept_exact ?output_file ?optimization
+        try_user_head_purpose_always_accept_exact ?requested_optimization ?output_file ?optimization
           ~filename ~source checked;
-        try_user_head_always_accept_exact ?output_file ?optimization ~filename
+        try_user_head_always_accept_exact ?requested_optimization ?output_file ?optimization ~filename
           ~source checked;
-        try_sha256_signer_exact ?output_file ?optimization ~filename ~source
+        try_sha256_signer_exact ?requested_optimization ?output_file ?optimization ~filename ~source
           checked;
         (* ADDENDUM (defect campaign 2026-09-13): the FC06 dispatch family
            port must claim its marked programs (heads selected_claim +
@@ -3830,13 +3869,13 @@ let try_compile_checked ?output_file ?optimization ~filename ~source checked =
            sha256_eq / claim_preimage. The FC06 port fail-closes (it returns
            None when its marker heads are absent), so every other program
            still reaches the FC05 generic discovery unchanged. *)
-        Fc06_dispatch_family.try_compile ~filename ~source checked;
-        Fc05_dispatch_family.try_compile ~filename ~source checked;
-        try_fc05_claim_exact ?output_file ?optimization ~filename ~source checked;
-        try_fc05_cancel_exact ?output_file ?optimization ~filename ~source checked;
-        try_custodian_cancel_exact ?output_file ?optimization ~filename ~source checked;
-        try_fc06_claim_exact ?output_file ?optimization ~filename ~source checked;
-        try_fc06_refund_exact ?output_file ?optimization ~filename ~source checked;
+        Fc06_dispatch_family.try_compile_with ?requested_optimization ~filename ~source checked;
+        Fc05_dispatch_family.try_compile_with ?requested_optimization ~filename ~source checked;
+        try_fc05_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_fc05_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_custodian_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_fc06_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        try_fc06_refund_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
         try_refuse_negated_enrolled_policy checked;
         try_refuse_uncomposed_sha256_extra checked;
       ]
@@ -3868,10 +3907,10 @@ let syntax_purpose_non_primitive (syntax : Syntax.program) =
           None)
     syntax
 
-let try_typed_residual ~filename src =
+let try_typed_residual_with ?requested_optimization ~filename src =
   match Cardalog_public_private.current () with
   | Some context ->
-      try_compile_checked ~output_file:context.output_file
+      try_compile_checked ?requested_optimization ~output_file:context.output_file
         ~optimization:context.optimization ~filename ~source:src context.checked
   | None -> (
       match Syntax.parse ~filename src with
@@ -3891,9 +3930,15 @@ let try_typed_residual ~filename src =
       | Ok checked ->
           first_some
             [
-              try_bounded ~filename src;
-              try_compile_checked ~filename ~source:src checked;
+              try_bounded_with ?requested_optimization ~filename src;
+              try_compile_checked ?requested_optimization ~filename ~source:src checked;
             ])
 
-let try_compile ~filename src =
-  if not (typed_shape src) then None else try_typed_residual ~filename src
+let try_typed_residual ~filename __p1 =
+  try_typed_residual_with ~filename __p1
+
+let try_compile_with ?requested_optimization ~filename src =
+  if not (typed_shape src) then None else try_typed_residual_with ?requested_optimization ~filename src
+let try_compile ~filename __p1 =
+  try_compile_with ~filename __p1
+

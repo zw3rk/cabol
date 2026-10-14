@@ -1546,7 +1546,7 @@ let kernel_purpose_of_variant (v : L.variant_def) :
     used, so the outermost guard is the only one that could ever apply. One
     artifact serves every agreement: every compared value is read on chain
     from the bound variables, not folded in from the source. *)
-let compile ?(residual_mode = Arts.Residual) (p : program) :
+let compile_with ?requested_optimization ?(residual_mode = Arts.Residual) (p : program) :
     Cabol_backend.Compile.compile_outcome =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let module Enrolled = Cabol_backend.Enrolled_sc_fragment in
@@ -1828,4 +1828,7 @@ let compile ?(residual_mode = Arts.Residual) (p : program) :
       purpose = Some (kernel_purpose_of_variant p.p_variant);
       source_map_locs }
   in
-  Cabol_backend.Compile.compile_from_cps config input
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
+let compile ?residual_mode __p1 =
+  compile_with ?residual_mode __p1
+

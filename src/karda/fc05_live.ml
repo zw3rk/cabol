@@ -25,7 +25,10 @@ let output_guard_id = Fc05_live_core.output_guard_id
 let signer_guard_id = Fc05_live_core.signer_guard_id
 let output_maximum = Fc05_live_core.output_maximum
 let signer_maximum = Fc05_live_core.signer_maximum
-let compile plan = Fc05_live_core.compile plan
+let compile_with ?requested_optimization plan = Fc05_live_core.compile_with ?requested_optimization plan
+let compile __p1 =
+  compile_with __p1
+
 let plan = Fc05_live_core.plan
 let cps_program = Fc05_live_core.cps_program
 let input = Fc05_live_core.input

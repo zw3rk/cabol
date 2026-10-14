@@ -633,7 +633,7 @@ let backend_config () =
 (* The R1 route: no purpose check, no context decode. The program takes
    its declared parameters as leading lambdas (in order) and the
    ignored context last. *)
-let try_compile ~output_file ~filename ~source (contract : Core.contract)
+let try_compile_with ?requested_optimization ~output_file ~filename ~source (contract : Core.contract)
     (validator : Core.validator) : attempt =
   match validator.Core.purpose with
   | Some _ -> Not_applicable
@@ -701,5 +701,8 @@ let try_compile ~output_file ~filename ~source (contract : Core.contract)
               source_map_locs = Some locs;
             }
           in
-          Compiled (Compile.compile_from_cps (backend_config ()) input)
+          Compiled (Compile.compile_from_cps ?requested_optimization (backend_config ()) input)
       with Unlowered error -> Lowering_error error)
+let try_compile ~output_file ~filename ~source __p1 __p2 =
+  try_compile_with ~output_file ~filename ~source __p1 __p2
+

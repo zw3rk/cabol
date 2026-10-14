@@ -77,3 +77,33 @@ type t = {
 
 (** Default Cardano V3 config: O1, pretty print, no optional emits. *)
 val default : unit -> t
+
+(** Strip [-O LEVEL] and [--no-optimize] from a language compiler's
+    [compile] arguments (CABOL spelling and messages), at flag positions
+    only: [value_options] lists the options of the selected route that take
+    a value; the token after each is copied untouched, and nothing after a
+    literal [--] is examined. Returns the requested level, if any, and the
+    remaining arguments. [Error (status, message)]: status 2 for a missing
+    level, 1 for an invalid one (CABOL's statuses). *)
+val extract_optimization_flags :
+  value_options:string list ->
+  string list ->
+  (Cabol_common.Optimization_level.t option * string list, int * string) result
+
+(** [parse_optimization_flags ~tool ~legacy_values args]: choose the route's
+    value-taking options (the five-output public profile when [--source]
+    occurs at a flag position, else [legacy_values]), extract the flags, and
+    on error print [tool: message] and return [Error status]. *)
+val parse_optimization_flags :
+  tool:string ->
+  legacy_values:string list ->
+  string list ->
+  (Cabol_common.Optimization_level.t option * string list, int) result
+
+(** Print a stderr warning when [requested] is set and the artifacts report
+    another effective level (the route did not honour the request). *)
+val warn_if_not_applied :
+  tool:string ->
+  requested:Cabol_common.Optimization_level.t option ->
+  Backend_artifacts.t option ->
+  unit

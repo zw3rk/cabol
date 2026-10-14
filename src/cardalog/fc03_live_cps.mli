@@ -36,7 +36,17 @@ val language_version : string
 val c7_scope : string
 val c7_seed : string
 val compile : Fc03_live_plan.candidate -> (compiled, error) result
+
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  Fc03_live_plan.candidate -> (compiled, error) result
 val compile_plan : Fc03_live_plan.candidate -> (compiled, error) result
+
+(** [compile_plan] with an explicit optimization request for this call. *)
+val compile_plan_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  Fc03_live_plan.candidate -> (compiled, error) result
 val build_program : Fc03_live_plan.candidate -> (Cabol_cps.Cps_ast.program, error) result
 val lower : Fc03_live_plan.candidate -> (Cabol_cps.Cps_ast.program, error) result
 val plan : compiled -> Fc03_live_plan.candidate

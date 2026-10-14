@@ -47,6 +47,12 @@ val compile_source :
   ?script_params_path:string ->
   filename:string -> string -> Compile.compile_outcome
 
+(** [compile_source] with an explicit optimization request for this call. *)
+val compile_source_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?script_params_path:string ->
+  filename:string -> string -> Compile.compile_outcome
+
 (** Like [compile_source], but stamps Source Map v3 top-level [file] with the
     exact UPLC publication path chosen by the CLI ([-o] or default
     [--source-map] path) before backend compilation.
@@ -67,6 +73,15 @@ val compile_source_for_output :
   string ->
   Compile.compile_outcome
 
+(** [compile_source_for_output] with an explicit optimization request for this call. *)
+val compile_source_for_output_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?script_params_path:string ->
+  output_file:string ->
+  filename:string ->
+  string ->
+  Compile.compile_outcome
+
 type eval_context = {
   eval_signatories : string list;
   eval_validity_lower : int;
@@ -81,6 +96,15 @@ val eval_source :
   eval_context ->
   (Eval_reference.t, string) result
 
+(** [eval_source] with an explicit optimization request for this call. *)
+val eval_source_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?script_params_path:string ->
+  filename:string ->
+  string ->
+  eval_context ->
+  (Eval_reference.t, string) result
+
 (** M29: a [cost] run's single kept compile outcome plus the measured cost. *)
 type cost_result = {
   cost_outcome : Compile.compile_outcome;
@@ -89,6 +113,12 @@ type cost_result = {
 }
 
 val cost_source :
+  filename:string -> string -> eval_context ->
+  (cost_result, string * Compile.compile_outcome option) result
+
+(** [cost_source] with an explicit optimization request for this call. *)
+val cost_source_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string -> string -> eval_context ->
   (cost_result, string * Compile.compile_outcome option) result
 (** M29: measure ledger cost with a single compile whose outcome is kept.

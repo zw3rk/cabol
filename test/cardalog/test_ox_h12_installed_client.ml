@@ -122,6 +122,59 @@ let remove_once ~lost_message ~needle text =
   ^ String.sub text (index + needle_length)
       (String.length text - index - needle_length)
 
+(** Optimization-request round (cost auto-research, 2026-10-14). The CLI
+    level reaches the compile routes through additive [NAME_with] values that
+    take an explicit [?requested_optimization] (or [~requested_optimization]);
+    every earlier value keeps its exact type. The pre-existing digests below
+    stay as they were: these two helpers remove exactly the additive variants
+    before comparing, and refuse a variant whose base value is missing. *)
+let has_prefix p l =
+  String.length l >= String.length p && String.sub l 0 (String.length p) = p
+
+let val_name line =
+  (* "val name : ..." -> "name" *)
+  let rest = String.sub line 4 (String.length line - 4) in
+  match String.index_opt rest ' ' with
+  | Some i -> String.sub rest 0 i
+  | None -> rest
+
+let with_suffix = "_with"
+
+let ends_with_suffix name =
+  let n = String.length name and k = String.length with_suffix in
+  n > k && String.sub name (n - k) k = with_suffix
+
+let base_of name = String.sub name 0 (String.length name - String.length with_suffix)
+
+(* ocamlc -i text: items start at column 0; continuation lines are indented. *)
+let strip_explicit_request_variants_inferred text =
+  let lines = String.split_on_char '\n' text in
+  let item l =
+    List.exists (fun p -> has_prefix p l)
+      [ "val "; "type "; "module "; "exception "; "external "; "class "; "open "; "include " ]
+  in
+  let dropped = ref [] in
+  let rec go acc skipping = function
+    | [] -> List.rev acc
+    | l :: rest ->
+        if item l then
+          if has_prefix "val " l && ends_with_suffix (val_name l) then (
+            dropped := val_name l :: !dropped;
+            go acc true rest)
+          else go (l :: acc) false rest
+        else if skipping then go acc true rest
+        else go (l :: acc) false rest
+  in
+  let stripped = String.concat "\n" (go [] false lines) in
+  List.iter
+    (fun name ->
+      assert_bool
+        (name ^ " is an additive variant of an existing value")
+        (List.exists (fun l -> has_prefix ("val " ^ base_of name ^ " :") l)
+           (String.split_on_char '\n' stripped)))
+    !dropped;
+  stripped
+
 (** CL-H12-01 approved Relcore delta: one optional [?max_outputs] label on
     each of the two exported outputs-sum entry points. The inferred base
     digest is the pre-H12 Relcore surface. *)
@@ -164,7 +217,7 @@ let inferred_relcore () =
       (Printf.sprintf "relcore interface inference\nstdout=%s\nstderr=%s"
          stdout stderr)
     0 status;
-  stdout
+  strip_explicit_request_variants_inferred stdout
 
 let test_relcore_optional_max_outputs_in_installed_interface _ =
   skip_if

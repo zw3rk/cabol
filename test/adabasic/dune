@@ -996,3 +996,30 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
    ounit2 zarith)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../test/family/locked_fc01/family_vesting_claim.abas))
+
+; -O LEVEL / --no-optimize on `adabasic compile` (CLI option test).
+(test
+ (name test_optflag_cli)
+ (modules test_optflag_cli)
+ (libraries ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.abas
+       ../../test/family/locked_fc01/family_vesting_claim.abas)
+ (package cabol)
+ (action
+  (setenv ADABASIC_OPTFLAG_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_OPTFLAG_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.abas}
+    (setenv ADABASIC_OPTFLAG_PUBLIC_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.abas}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+; F4 (optimization-flag review, round 2): the request reaches the narrowing
+; and legacy library paths.
+(test
+ (name test_request_forwarding)
+ (modules test_request_forwarding)
+ (libraries cabol.adabasic cabol.backend cabol.common ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

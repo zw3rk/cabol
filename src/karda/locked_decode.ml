@@ -8,7 +8,7 @@ open Locked_emit
     context) followed by the Boolean-to-Unit conversion. R1 never reads
     its argument; the library [require] rejects a false result before the
     conversion sees it. *)
-let build_policy ~(path : string) ~(source : string) (checked : checked_program)
+let build_policy_with ?requested_optimization ~(path : string) ~(source : string) (checked : checked_program)
     : Compile.compile_outcome =
   let program_name =
     match checked.cp_kind with
@@ -63,4 +63,7 @@ let build_policy ~(path : string) ~(source : string) (checked : checked_program)
       residual_mode = Some Arts.Residual;
       emit_source_map = true }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
+let build_policy ~path ~source __p1 =
+  build_policy_with ~path ~source __p1
+

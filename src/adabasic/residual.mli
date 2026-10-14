@@ -34,11 +34,25 @@ val compile_outcome :
   threshold:int ->
   t -> Cabol_backend.Compile.compile_outcome
 
+(** [compile_outcome] with an explicit optimization request for this call. *)
+val compile_outcome_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?reject_message:string ->
+  threshold:int ->
+  t -> Cabol_backend.Compile.compile_outcome
+
 (** BE-009 observational: compile then [Eval_reference.evaluate_validator].
 
     Accept → unit success; reject → [Failure]. [reject_message] threads into
     the CPS error term so a [Residual_sum] IR node can carry its own message. *)
 val evaluate :
+  ?reject_message:string ->
+  threshold:int ->
+  t -> Cabol_backend.Eval_reference.t
+
+(** [evaluate] with an explicit optimization request for this call. *)
+val evaluate_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?reject_message:string ->
   threshold:int ->
   t -> Cabol_backend.Eval_reference.t
@@ -110,6 +124,17 @@ val compile_for_residual_rec :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_for_residual_rec] with an explicit optimization request for this call. *)
+val compile_for_residual_rec_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?reject_message:string ->
+  ?name:string ->
+  threshold:int ->
+  from_i:int ->
+  to_i:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** BE-009 observational (X6 recursive FOR residual): compile + evaluate.
 
     Accept (sum(range) ≥ threshold) → unit success; reject (sum < threshold)
@@ -117,6 +142,17 @@ val compile_for_residual_rec :
     compile outcome and the CEK result. The walk body is substrate X6 (see the
     [compile_for_residual_rec] honesty note on [language_id]). *)
 val eval_for_residual_rec :
+  ?reject_message:string ->
+  ?name:string ->
+  threshold:int ->
+  from_i:int ->
+  to_i:int ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** [eval_for_residual_rec] with an explicit optimization request for this call. *)
+val eval_for_residual_rec_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?reject_message:string ->
   ?name:string ->
   threshold:int ->
@@ -164,6 +200,15 @@ val compile_lovelace_outcome :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_lovelace_outcome] with an explicit optimization request for this call. *)
+val compile_lovelace_outcome_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?reject_message:string ->
+  need:int ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** BE-009 observational (NR-SC-DATA-CEK): compile the lovelace residual then
     evaluate it against a ScriptContext [Data] blob via
     [Eval_reference.evaluate_validator_with_data].
@@ -173,6 +218,14 @@ val compile_lovelace_outcome :
     → unit success; reject (need > have) → [Failure]. Returns both the
     compile outcome and the CEK result. *)
 val eval_lovelace :
+  ?reject_message:string ->
+  need:int ->
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** [eval_lovelace] with an explicit optimization request for this call. *)
+val eval_lovelace_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?reject_message:string ->
   need:int ->
   Cabol_kernel.Sc_fixture.t ->
@@ -231,6 +284,16 @@ val compile_c01_outcome :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_c01_outcome] with an explicit optimization request for this call. *)
+val compile_c01_outcome_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?reject_message:string ->
+  ?redeemer_need:int ->
+  need:int ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** BE-009 observational (C01 product residual): compile then evaluate against
     a ScriptContext [Data] blob via [Eval_reference.evaluate_validator_with_data].
 
@@ -241,6 +304,15 @@ val compile_c01_outcome :
     whereas this residual reads both axes off the SC [Data] blob at UPLC
     runtime — the anti-theater upgrade for the C01 contract. *)
 val eval_c01_residual_sc :
+  ?reject_message:string ->
+  ?redeemer_need:int ->
+  need:int ->
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** [eval_c01_residual_sc] with an explicit optimization request for this call. *)
+val eval_c01_residual_sc_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?reject_message:string ->
   ?redeemer_need:int ->
   need:int ->
@@ -301,6 +373,15 @@ val compile_tx_outputs_outcome :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_tx_outputs_outcome] with an explicit optimization request for this call. *)
+val compile_tx_outputs_outcome_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?reject_message:string ->
+  need:int ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** BE-009 observational (T12): compile the Tx.Outputs residual then evaluate it
     against a ScriptContext [Data] blob via
     [Eval_reference.evaluate_validator_with_data].
@@ -310,6 +391,14 @@ val compile_tx_outputs_outcome :
     (need ≤ projected) → unit success; reject (need > projected) → [Failure].
     Returns both the compile outcome and the CEK result. *)
 val eval_tx_outputs_residual :
+  ?reject_message:string ->
+  need:int ->
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** [eval_tx_outputs_residual] with an explicit optimization request for this call. *)
+val eval_tx_outputs_residual_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?reject_message:string ->
   need:int ->
   Cabol_kernel.Sc_fixture.t ->
@@ -341,6 +430,15 @@ val compile_tx_outputs_foreach_outcome :
   unit ->
   Cabol_backend.Compile.compile_outcome
 
+(** [compile_tx_outputs_foreach_outcome] with an explicit optimization request for this call. *)
+val compile_tx_outputs_foreach_outcome_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?reject_message:string ->
+  need:int ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome
+
 (** Evaluate FOR EACH sum residual against raw ScriptContext [Data]
     ([evaluate_validator_with_data]). Multi-output accept/reject fixtures. *)
 val eval_tx_outputs_foreach_sum :
@@ -349,8 +447,25 @@ val eval_tx_outputs_foreach_sum :
   Cabol_uplc.Uplc_ast.data ->
   Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
 
+(** [eval_tx_outputs_foreach_sum] with an explicit optimization request for this call. *)
+val eval_tx_outputs_foreach_sum_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?reject_message:string ->
+  need:int ->
+  Cabol_uplc.Uplc_ast.data ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
 (** Fixture + optional multi-output lovelace list → FOR EACH sum residual. *)
 val eval_tx_outputs_foreach_sum_fx :
+  ?reject_message:string ->
+  need:int ->
+  ?output_lovelaces:int list ->
+  Cabol_kernel.Sc_fixture.t ->
+  Cabol_backend.Compile.compile_outcome * Cabol_backend.Eval_reference.t
+
+(** [eval_tx_outputs_foreach_sum_fx] with an explicit optimization request for this call. *)
+val eval_tx_outputs_foreach_sum_fx_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?reject_message:string ->
   need:int ->
   ?output_lovelaces:int list ->

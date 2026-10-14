@@ -93,13 +93,17 @@ let compile ?(compiler = "ocamlopt") source output =
     (Printf.sprintf "-linkpkg -o %s %s"
        (Filename.quote output) (Filename.quote source))
 
+(* Optimization-request round (cost auto-research, 2026-10-14): the CLI level
+   reaches the compile routes through additive [NAME_with] values with an
+   explicit [?requested_optimization] argument; every earlier value keeps its
+   exact type. Digests re-pinned for the changed interfaces: adabasic_canonical_cli.mli, basic_context_residual.mli, residual.mli. *)
 let baseline_interfaces =
   [ ("adabasic.mli", "33f5c1f6a6442b39db7a0118dddd7dac");
     (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
        compile/eval entries gain the optional deployment-sidecar path
        (?script_params_path — the PARAMETER section's SUB-PARAM-1 values).
        Additive only; digest re-pinned. *)
-    ("adabasic_canonical_cli.mli", "4fb558e8aa0bec64ab5c97be1f819811");
+    ("adabasic_canonical_cli.mli", "6940e0464d6cf61566064fba6cbb3143");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
@@ -111,7 +115,7 @@ let baseline_interfaces =
        output gain the optional deployment-sidecar path and
        Basic_context_residual threads the bound Backend_config.script_params
        (SUB-PARAM-1). Additive only; digest re-pinned. *)
-    ("basic_context_residual.mli", "4c562c4de8756043345ff03f38b46b10");
+    ("basic_context_residual.mli", "341db0418a7759f85b0cd776ab81e1b7");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
        constructors and R-A's match_arm positional binds both extend
        Basic_core.expr; digest re-pinned for the merged interface.
@@ -144,18 +148,18 @@ let baseline_interfaces =
        digest re-pinned on purpose. *)
     ("basic_core.mli", "4b71957abb67c49dbc67c538bb66e775");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
-    ("basic_fc01_residual.mli", "6760073f962a2289625da7fc8f148e2b");
+    ("basic_fc01_residual.mli", "89aba6cc0336bfb61dded6159311a394");
     (* DEF-I-04 regression: configured_parameters and the policy type are
        now exported so the previously-raising empty-parameter arm can be
        called directly. Additive only; digest updated 2026-09-28. *)
-    ("basic_fc03_residual.mli", "190bc42ea026534b024864825aa86946");
-    ("basic_fc05_residual.mli", "b5d69f1f0461c597ff302627f9274a55");
-    ("basic_fc06_residual.mli", "bf9a33ef5a184b18fe53cf9c526d5859");
+    ("basic_fc03_residual.mli", "d29e76babc17d188d075b4cc8c1ae52c");
+    ("basic_fc05_residual.mli", "0b8e765782d3c4b51529cbc72898eba3");
+    ("basic_fc06_residual.mli", "2c280f8b2cf775ada0ab1de4ffac8755");
     ("basic_function_graph.mli", "72198c7b6105c6c0899d4ec35cdc6339");
     ("basic_pluc_measurement.mli", "adf9c553565b928f0b9b39a0954a0b91");
     ("basic_source_map_evidence.mli", "3149e76976b8227576b9cd18807896da");
     ("basic_type_check.mli", "c5e833edc577678d880a586d8c62ec77");
-    ("residual.mli", "286c5ee54a9c85153bd7ffafdbde051e");
+    ("residual.mli", "683afe4e23ed13a1b1d3a1021c8df22f");
     (* EP-ADABASIC M5: logical_line gains the comment field (comment
        attachment for format). Additive only; digest re-pinned on
        purpose. *)

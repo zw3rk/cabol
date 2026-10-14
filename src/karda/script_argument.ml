@@ -32,8 +32,8 @@ let split (src : string) : (split option, Typed.error) result =
       in
       SR.raise_invalid_argument { r with legacy_invalid_argument = Some legacy }
 
-let compile ~path (sp : split) : Cabol_backend.Compile.compile_outcome =
-  try Script_argument_impl.compile ~path sp with
+let compile_with ?requested_optimization ~path (sp : split) : Cabol_backend.Compile.compile_outcome =
+  try Script_argument_impl.compile_with ?requested_optimization ~path sp with
   | SR.Controlled r ->
       let legacy =
         match r.legacy_invalid_argument with
@@ -41,3 +41,6 @@ let compile ~path (sp : split) : Cabol_backend.Compile.compile_outcome =
         | None -> Typed.string_of_error (typed_of_controlled r)
       in
       SR.raise_invalid_argument { r with legacy_invalid_argument = Some legacy }
+let compile ~path __p1 =
+  compile_with ~path __p1
+

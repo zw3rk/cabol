@@ -213,7 +213,7 @@ let decision_program ~(name : string) ~(accept : bool) ~(reject_message : string
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
-let compile_decision ?config ~(name : string) ~(accept : bool)
+let compile_decision_with ?requested_optimization ?config ~(name : string) ~(accept : bool)
     ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
   let program = decision_program ~name ~accept ~reject_message in
@@ -228,26 +228,32 @@ let compile_decision ?config ~(name : string) ~(accept : bool)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** Compile a C05-shaped conservation proof.
 
     [full] selects multi-asset [value_conserved] over lovelace-only. *)
-let compile_conservation_decision ?config ?(full = false) ~(name : string)
+let compile_decision ?config ~name ~accept ~reject_message __p1 =
+  compile_decision_with ?config ~name ~accept ~reject_message __p1
+
+let compile_conservation_decision_with ?requested_optimization ?config ?(full = false) ~(name : string)
     ~(inputs : t) ~(outputs : t) ~(reject_message : string) () :
     Compile.compile_outcome =
   let accept =
     if full then value_conserved ~inputs ~outputs
     else lovelace_conserved ~inputs ~outputs
   in
-  compile_decision ?config ~name ~accept ~reject_message ()
+  compile_decision_with ?requested_optimization ?config ~name ~accept ~reject_message ()
 
 (** Compile a C02-shaped obligation proof: [bag] must cover [required]. *)
-let compile_obligation_decision ?config ~(name : string) ~(bag : Value.t)
+let compile_conservation_decision ?config ?full ~name ~inputs ~outputs ~reject_message __p1 =
+  compile_conservation_decision_with ?config ?full ~name ~inputs ~outputs ~reject_message __p1
+
+let compile_obligation_decision_with ?requested_optimization ?config ~(name : string) ~(bag : Value.t)
     ~(required : Value.t) ~(reject_message : string) () :
     Compile.compile_outcome =
   let accept = obligation_covered ~bag ~required in
-  compile_decision ?config ~name ~accept ~reject_message ()
+  compile_decision_with ?requested_optimization ?config ~name ~accept ~reject_message ()
 
 (** {1 Non-host bulk residual — multi-step integer reduction (KARD-2)}
 
@@ -255,6 +261,9 @@ let compile_obligation_decision ?config ~(name : string) ~(bag : Value.t)
     residual [PAdd] chaining (identity-cont idiom) then residual [PLte]
     of [threshold ≤ sum]; accept/reject is [TIf] on that residual bool.
     This is deliberately stronger than [compile_decision] after a host fold. *)
+
+let compile_obligation_decision ?config ~name ~bag ~required ~reject_message __p1 =
+  compile_obligation_decision_with ?config ~name ~bag ~required ~reject_message __p1
 
 open Cabol_cps
 
@@ -330,7 +339,7 @@ let bulk_sum_residual_program ~(name : string) ~(amounts : int list)
   Cps_builder.program ~name ~params:[ "ctx" ] ~body:(Cabol_cps.Cps_ast.strip_locations body) ()
 
 (** Compile residual bulk-sum threshold proof (not host-fold + bool). *)
-let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
+let compile_bulk_sum_residual_with ?requested_optimization ?config ~(name : string) ~(amounts : int list)
     ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
   let program =
@@ -347,7 +356,7 @@ let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 KARD-1 — mint/payout example residual (keyed Value lookup host)}
 
@@ -367,6 +376,9 @@ let compile_bulk_sum_residual ?config ~(name : string) ~(amounts : int list)
     residual [PAdd], then residual [PLte due sum] under [TIf]. The [due] is
     expected to come from a keyed [lookup_lovelace] read (the caller does the
     host lookup; this builder is pure CPS over the two int lists). *)
+let compile_bulk_sum_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_bulk_sum_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 let mint_payout_residual_program ~(name : string) ~(key : string)
     ~(paid_amounts : int list) ~(due : int) ~(reject_message : string) :
     Cabol_cps.Cps_ast.program =
@@ -379,7 +391,7 @@ let mint_payout_residual_program ~(name : string) ~(key : string)
     the per-payment lovelace folded at UPLC runtime. [purpose] defaults to
     [Spending] but may be [Minting] to model a minting-policy payout. Raises
     [invalid_arg] when [key] is absent from [due_tbl]. *)
-let compile_mint_payout_residual ?config ?(purpose : Script_context.purpose option =
+let compile_mint_payout_residual_with ?requested_optimization ?config ?(purpose : Script_context.purpose option =
                                              Some Script_context.Spending)
     ~(name : string) ~(key : string) ~(due_tbl : t) ~(paid_amounts : int list)
     ~(reject_message : string) () : Compile.compile_outcome =
@@ -407,7 +419,7 @@ let compile_mint_payout_residual ?config ?(purpose : Script_context.purpose opti
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W6 — list-walk bulk sum residual (NR-BULK-UPLC rung)}
 
@@ -432,6 +444,9 @@ let compile_mint_payout_residual ?config ?(purpose : Script_context.purpose opti
     so the threshold check runs against a literal [int 0]). N ≤
     [max_bulk_residual_n]. The walk is unrolled (no recursive letcont —
     codegen forbids a free recursive continuation). *)
+let compile_mint_payout_residual ?config ?purpose ~name ~key ~due_tbl ~paid_amounts ~reject_message __p1 =
+  compile_mint_payout_residual_with ?config ?purpose ~name ~key ~due_tbl ~paid_amounts ~reject_message __p1
+
 let bulk_sum_list_walk_residual_program ~name ~amounts ~threshold ~reject_message =
   let sp = span_for name in
   let program = Array_live_impl.Residual_cps.bulk_sum_list_walk_residual_program
@@ -443,7 +458,7 @@ let bulk_sum_list_walk_residual_program ~name ~amounts ~threshold ~reject_messag
     Same signature shape as [compile_bulk_sum_residual]; the emitted UPLC
     contains real list builtins ([mkNilData]/[iData]/[mkCons]/[headList]/
     [tailList]/[unIData]) plus the residual [PAdd] fold and [PLte] check. *)
-let compile_bulk_sum_list_walk_residual ?config ~(name : string)
+let compile_bulk_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -462,7 +477,7 @@ let compile_bulk_sum_list_walk_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W7 — residual filter-then-sum list walk (map/filter rung)}
 
@@ -488,6 +503,9 @@ let compile_bulk_sum_list_walk_residual ?config ~(name : string)
     walk is unrolled (no recursive letcont — codegen forbids a free
     recursive continuation). Empty [amounts] sums to 0 (empty list walked
     zero times) and the threshold check runs against a literal [int 0]. *)
+let compile_bulk_sum_list_walk_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_bulk_sum_list_walk_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 let bulk_filter_sum_list_walk_residual_program ~(name : string)
     ~(amounts : int list) ~(min_keep : int) ~(threshold : int)
     ~(reject_message : string) : Cps_ast.program =
@@ -576,7 +594,7 @@ let bulk_filter_sum_list_walk_residual_program ~(name : string)
     plus [min_keep]; the emitted UPLC contains list builtins, the per-element
     [lessThanEqualsInteger] filter, [ifThenElse], [addInteger], and the final
     threshold [lessThanEqualsInteger]. *)
-let compile_bulk_filter_sum_list_walk_residual ?config ~(name : string)
+let compile_bulk_filter_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(min_keep : int) ~(threshold : int)
     ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -595,7 +613,7 @@ let compile_bulk_filter_sum_list_walk_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W8 — residual-native tagged list walk (group rung, residual select)}
 
@@ -636,6 +654,9 @@ let compile_bulk_filter_sum_list_walk_residual ?config ~(name : string)
     [want_tag] is the tag the residual selects. Empty [pairs] sums to 0 (the
     empty list is walked zero times). The walk is unrolled — no recursive
     letcont (codegen forbids a free recursive continuation). *)
+let compile_bulk_filter_sum_list_walk_residual ?config ~name ~amounts ~min_keep ~threshold ~reject_message __p1 =
+  compile_bulk_filter_sum_list_walk_residual_with ?config ~name ~amounts ~min_keep ~threshold ~reject_message __p1
+
 let tagged_sum_list_walk_residual_program ~name ~pairs ~want_tag ~threshold ~reject_message =
   let sp = span_for name in
   let program = Array_live_impl.Residual_cps.tagged_sum_list_walk_residual_program
@@ -651,7 +672,7 @@ let tagged_sum_list_walk_residual_program ~name ~pairs ~want_tag ~threshold ~rej
     [ifThenElse], [addInteger], and the final threshold [lessThanEqualsInteger].
     This is the residual-native group-select path: the host does NOT pick the
     pool — the residual walks the tagged list and selects the matching tag. *)
-let compile_tagged_sum_list_walk_residual ?config ~(name : string)
+let compile_tagged_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string)
     ~(pairs : (int * int) list) ~(want_tag : int) ~(threshold : int)
     ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -670,7 +691,7 @@ let compile_tagged_sum_list_walk_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W9 — residual map-then-sum list walk (transform rung)}
 
@@ -691,6 +712,9 @@ let compile_tagged_sum_list_walk_residual ?config ~(name : string)
 (** Residual map function applied to each walked element on chain.
     - [Map_add_delta delta]: residual [f(x) = x + delta] via [PAdd x delta].
     - [Map_double]: residual [f(x) = x + x] via [PAdd x x] (no host multiply). *)
+let compile_tagged_sum_list_walk_residual ?config ~name ~pairs ~want_tag ~threshold ~reject_message __p1 =
+  compile_tagged_sum_list_walk_residual_with ?config ~name ~pairs ~want_tag ~threshold ~reject_message __p1
+
 type map_mode =
   | Map_add_delta of int
   | Map_double
@@ -795,7 +819,7 @@ let bulk_map_sum_list_walk_residual_program ~(name : string)
     [tailList]/[unIData]), the per-element map [addInteger] (and a second
     [addInteger] to fold into the accumulator), and the final threshold
     [lessThanEqualsInteger]. *)
-let compile_bulk_map_sum_list_walk_residual ?config ~(name : string)
+let compile_bulk_map_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(mode : map_mode) ~(threshold : int)
     ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -814,7 +838,7 @@ let compile_bulk_map_sum_list_walk_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W10 — residual filter+map fusion list walk (fusion rung)}
 
@@ -844,6 +868,9 @@ let compile_bulk_map_sum_list_walk_residual ?config ~(name : string)
     [amounts] filters+maps+sums to 0 (the empty list is walked zero times);
     the threshold check runs against a literal [int 0]. The walk is unrolled
     (no recursive letcont — codegen forbids a free recursive continuation). *)
+let compile_bulk_map_sum_list_walk_residual ?config ~name ~amounts ~mode ~threshold ~reject_message __p1 =
+  compile_bulk_map_sum_list_walk_residual_with ?config ~name ~amounts ~mode ~threshold ~reject_message __p1
+
 let bulk_filter_map_sum_list_walk_residual_program ~(name : string)
     ~(amounts : int list) ~(min_keep : int) ~(mode : map_mode)
     ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
@@ -954,7 +981,7 @@ let bulk_filter_map_sum_list_walk_residual_program ~(name : string)
 
     Programmatic Array_core has no parsed source, so the map is unavailable
     rather than a fabricated [karda:fusion:<name>] table. *)
-let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
+let compile_bulk_filter_map_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(min_keep : int) ~(mode : map_mode)
     ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -974,7 +1001,7 @@ let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W11 — table→list-walk residual bridge (table bulk rung)}
 
@@ -994,6 +1021,9 @@ let compile_bulk_filter_map_sum_list_walk_residual ?config ~(name : string)
     [compile_decision]). Raises [invalid_arg] when the table has more than
     [max_bulk_residual_n] rows (the bound is enforced by the delegated
     builder). *)
+let compile_bulk_filter_map_sum_list_walk_residual ?config ~name ~amounts ~min_keep ~mode ~threshold ~reject_message __p1 =
+  compile_bulk_filter_map_sum_list_walk_residual_with ?config ~name ~amounts ~min_keep ~mode ~threshold ~reject_message __p1
+
 let table_sum_list_walk_residual_program ~(name : string) ~(table : t)
     ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
   let amounts = lovelace_amounts table in
@@ -1006,7 +1036,7 @@ let table_sum_list_walk_residual_program ~(name : string) ~(table : t)
     [mkCons]/[headList]/[tailList]/[unIData]/[addInteger] + residual
     [lessThanEqualsInteger] under [ifThenElse]). Not a host [sum_lovelace]
     + [compile_decision] bool. *)
-let compile_table_sum_list_walk_residual ?config ~(name : string) ~(table : t)
+let compile_table_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string) ~(table : t)
     ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -1025,7 +1055,7 @@ let compile_table_sum_list_walk_residual ?config ~(name : string) ~(table : t)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W14 — residual scan-then-threshold list walk (scan rung, KARD-5)}
 
@@ -1065,6 +1095,9 @@ let compile_table_sum_list_walk_residual ?config ~(name : string) ~(table : t)
     always rejects (zero walk steps, no per-step [PLte]). N ≤
     [max_bulk_residual_n]. The walk is unrolled (no recursive letcont —
     codegen forbids a free recursive continuation). *)
+let compile_table_sum_list_walk_residual ?config ~name ~table ~threshold ~reject_message __p1 =
+  compile_table_sum_list_walk_residual_with ?config ~name ~table ~threshold ~reject_message __p1
+
 let bulk_scan_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
     ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
   let n = List.length amounts in
@@ -1145,7 +1178,7 @@ let bulk_scan_sum_list_walk_residual_program ~(name : string) ~(amounts : int li
     prefix), a per-step [lessThanEqualsInteger] (prefix threshold check),
     and [ifThenElse]. Not a host [compile_decision] bool: the outcome is the
     runtime result of walking [amounts] on chain. *)
-let compile_bulk_scan_sum_list_walk_residual ?config ~(name : string)
+let compile_bulk_scan_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -1164,7 +1197,7 @@ let compile_bulk_scan_sum_list_walk_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W15 — table-row Constr residual (KARD-2 table-shaped bulk)}
 
@@ -1204,6 +1237,9 @@ let compile_bulk_scan_sum_list_walk_residual ?config ~(name : string)
     cons cell, threaded as [tail_var] / passed to [k_done]; continuation names
     for the empty list, the inner field list, the idata, and each constr row
     are freshened. Tag is the literal [0]. *)
+let compile_bulk_scan_sum_list_walk_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_bulk_scan_sum_list_walk_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 let build_constr_rows_data_with ~(fresh_name : string -> string)
     (sp : Cps_builder.span) (xs : int list)
     (k_done : string -> Cps_ast.term) : Cps_ast.term =
@@ -1357,7 +1393,7 @@ let bulk_table_row_sum_residual_program ~(name : string) ~(amounts : int list)
     for the walk), a residual [addInteger] fold, and the [PLte] check. The
     in-tree [Eval_reference] does not reduce [constrData], so the residual is
     [Unsupported] there; [pluc] (0.2.0) measures it in real ledger units. *)
-let compile_bulk_table_row_sum_residual ?config ~(name : string)
+let compile_bulk_table_row_sum_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -1376,7 +1412,7 @@ let compile_bulk_table_row_sum_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 T12 K2 — multi-column row Constr (≥2 fields)}
 
@@ -1407,6 +1443,9 @@ let compile_bulk_table_row_sum_residual ?config ~(name : string)
     [PMkCons]. [k_done] receives the bound variable name of the fully-built
     list. The two-field build emits {b two} [PIData] + {b two} [PMkCons]
     field cells per row (the second [PMkCons] is the K2 bar). *)
+let compile_bulk_table_row_sum_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_bulk_table_row_sum_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 let build_constr_multicol_rows_data_with ~(fresh_name : string -> string)
     (sp : Cps_builder.span)
     (rows : (int * int) list) (k_done : string -> Cps_ast.term) :
@@ -1585,7 +1624,7 @@ let bulk_table_row_multicol_sum_residual_program ~(name : string)
     the residual CEK-reducible ([bData] is not in [Eval_reference]); both
     accept (sum≥thr → unit) and reject (sum<thr → Failure) are observable
     under BE-009. *)
-let compile_bulk_table_row_multicol_sum_residual ?config ~(name : string)
+let compile_bulk_table_row_multicol_sum_residual_with ?requested_optimization ?config ~(name : string)
     ~(rows : (int * int) list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -1604,7 +1643,7 @@ let compile_bulk_table_row_multicol_sum_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 DEF-008 MED — multi-column B-key + I-lovelace row Constr}
 
@@ -1629,6 +1668,9 @@ let compile_bulk_table_row_multicol_sum_residual ?config ~(name : string)
     [PMkCons]. [k_done] receives the bound variable name of the fully-built
     list. The two-field B+I build emits one [PBData] + one [PIData] + two
     [PMkCons] field cells per row (the [PBData] is the DEF-008 bar). *)
+let compile_bulk_table_row_multicol_sum_residual ?config ~name ~rows ~threshold ~reject_message __p1 =
+  compile_bulk_table_row_multicol_sum_residual_with ?config ~name ~rows ~threshold ~reject_message __p1
+
 let build_constr_b_iloc_rows_data_with ~(fresh_name : string -> string)
     (sp : Cps_builder.span)
     (rows : (string * int) list) (k_done : string -> Cps_ast.term) :
@@ -1813,7 +1855,7 @@ let bulk_table_row_biloc_sum_residual_program ~(name : string)
 
     BE-009 reduces [bData] (DEF-008 product-hard): observational accept/reject
     under [Eval_reference]. N ≤ [max_bulk_residual_n]. *)
-let compile_bulk_table_row_biloc_sum_residual ?config ~(name : string)
+let compile_bulk_table_row_biloc_sum_residual_with ?requested_optimization ?config ~(name : string)
     ~(rows : (string * int) list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   (* DEF-012: hand residual has no locs — do not emit empty source-map skeleton. *)
@@ -1839,7 +1881,7 @@ let compile_bulk_table_row_biloc_sum_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 W7 SCHEMA — named-column N-field Constr row residual (column projection)}
 
@@ -1865,6 +1907,9 @@ let compile_bulk_table_row_biloc_sum_residual ?config ~(name : string)
     (innermost cell first, outermost cell last) so the resulting field list has
     the declared order [c0; c1; …]. [k_done] receives the bound variable name
     of the fully-built field list. Emits one [PIData] + one [PMkCons] per cell. *)
+let compile_bulk_table_row_biloc_sum_residual ?config ~name ~rows ~threshold ~reject_message __p1 =
+  compile_bulk_table_row_biloc_sum_residual_with ?config ~name ~rows ~threshold ~reject_message __p1
+
 let build_ncol_field_list_with ~(fresh_name : string -> string)
     (sp : Cps_builder.span) (cells : int list)
     (k_done : string -> Cps_ast.term) : Cps_ast.term =
@@ -2097,7 +2142,7 @@ let ncol_column_sum_residual_program ~(name : string) ~(ncols : int)
     the residual CEK-reducible ([bData] is not in [Eval_reference]); accept
     (sum≥thr → unit) and reject (sum<thr → Failure) are observable under
     BE-009. N rows ≤ [max_bulk_residual_n]. *)
-let compile_ncol_column_sum_residual ?config ~(name : string) ~(ncols : int)
+let compile_ncol_column_sum_residual_with ?requested_optimization ?config ~(name : string) ~(ncols : int)
     ~(amount_col : int) ~(rows : int list list) ~(threshold : int)
     ~(reject_message : string) () : Compile.compile_outcome =
   (* DEF-012: hand residual has no locs — do not emit empty source-map skeleton. *)
@@ -2123,7 +2168,7 @@ let compile_ncol_column_sum_residual ?config ~(name : string) ~(ncols : int)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 T12 K1 — recursive table bulk N>8 via X6 substrate (TEACHING ALIAS)}
 
@@ -2160,7 +2205,10 @@ let compile_ncol_column_sum_residual ?config ~(name : string) ~(ncols : int)
     Z-combinator walk, not multi-column schema. This is the {b teaching} K1;
     see DEF-004 ([compile_constr_row_recursive_sum_residual]) for the
     product-hard Constr-row recursive path. *)
-let compile_table_sum_recursive_residual ?config ?(name = "Karda-k1-table-rec")
+let compile_ncol_column_sum_residual ?config ~name ~ncols ~amount_col ~rows ~threshold ~reject_message __p1 =
+  compile_ncol_column_sum_residual_with ?config ~name ~ncols ~amount_col ~rows ~threshold ~reject_message __p1
+
+let compile_table_sum_recursive_residual_with ?requested_optimization ?config ?(name = "Karda-k1-table-rec")
     ?(reject_message = Residual_list_rec.default_reject) ~(amounts : int list)
     ~(threshold : int) () : Compile.compile_outcome =
   let _ = config in
@@ -2169,7 +2217,7 @@ let compile_table_sum_recursive_residual ?config ?(name = "Karda-k1-table-rec")
      so we pass the karda [name] through (no re-stamp needed for the residual
      body — the language_id only affects compile config defaults, not the
      emitted walk). *)
-  Residual_list_rec.compile_sum ~name ~reject_message ~threshold ~items:amounts
+  Residual_list_rec.compile_sum_with ?requested_optimization ~name ~reject_message ~threshold ~items:amounts
     ()
 
 (** Compile + BE-009 evaluate the K1 recursive table-sum residual (Unit arg;
@@ -2178,11 +2226,14 @@ let compile_table_sum_recursive_residual ?config ?(name = "Karda-k1-table-rec")
 
     The substrate [Residual_list_rec.eval_sum] does not take a [?name], so the
     karda [name] is threaded only through the compile-side wrapper. *)
-let eval_table_sum_recursive_residual ?(name = "Karda-k1-table-rec")
+let compile_table_sum_recursive_residual ?config ?name ?reject_message ~amounts ~threshold __p1 =
+  compile_table_sum_recursive_residual_with ?config ?name ?reject_message ~amounts ~threshold __p1
+
+let eval_table_sum_recursive_residual_with ?requested_optimization ?(name = "Karda-k1-table-rec")
     ?(reject_message = Residual_list_rec.default_reject) ~(amounts : int list)
     ~(threshold : int) () : Compile.compile_outcome * Eval_reference.t =
   let out =
-    compile_table_sum_recursive_residual ~name ~reject_message ~amounts
+    compile_table_sum_recursive_residual_with ?requested_optimization ~name ~reject_message ~amounts
       ~threshold ()
   in
   let ev =
@@ -2232,6 +2283,9 @@ let eval_table_sum_recursive_residual ?(name = "Karda-k1-table-rec")
     budget is the only bound). Empty [amounts] sums to 0 (the built empty
     list walks zero times; the threshold check runs against a literal
     [int 0]). *)
+let eval_table_sum_recursive_residual ?name ?reject_message ~amounts ~threshold __p1 =
+  eval_table_sum_recursive_residual_with ?name ?reject_message ~amounts ~threshold __p1
+
 let constr_row_recursive_sum_residual_program ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) :
     Cps_ast.program =
@@ -2335,7 +2389,7 @@ let constr_row_recursive_sum_residual_program ~(name : string)
     Z combinator — UPLC size O(1) in N — so [amounts] may carry N≥9 without
     raising [invalid_arg]. Accept (sum≥thr → unit) and reject (sum<thr →
     Failure) are observable under BE-009 ([constrData] reduced). *)
-let compile_constr_row_recursive_sum_residual ?config ~(name : string)
+let compile_constr_row_recursive_sum_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   (* DEF-012: hand residual, no locs — no empty source-map skeleton. *)
@@ -2361,16 +2415,19 @@ let compile_constr_row_recursive_sum_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** Compile + BE-009 evaluate the DEF-004 product-hard Constr-row recursive
     bulk residual (Unit arg; the row list is closed in the program). Accept
     iff sum(amounts) ≥ threshold. [amounts] may exceed N≤8. *)
-let eval_constr_row_recursive_sum_residual ?(name = "Karda-d4-constr-rec")
+let compile_constr_row_recursive_sum_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_constr_row_recursive_sum_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
+let eval_constr_row_recursive_sum_residual_with ?requested_optimization ?(name = "Karda-d4-constr-rec")
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome * Eval_reference.t =
   let out =
-    compile_constr_row_recursive_sum_residual ~name ~amounts ~threshold
+    compile_constr_row_recursive_sum_residual_with ?requested_optimization ~name ~amounts ~threshold
       ~reject_message ()
   in
   let ev =
@@ -2393,6 +2450,9 @@ let eval_constr_row_recursive_sum_residual ?(name = "Karda-d4-constr-rec")
 
     Returns the rows of the first matching group (insertion order), or []
     if no such key is present. *)
+let eval_constr_row_recursive_sum_residual ?name ~amounts ~threshold ~reject_message __p1 =
+  eval_constr_row_recursive_sum_residual_with ?name ~amounts ~threshold ~reject_message __p1
+
 let group_pool ~(groups : (string * t) list) ~(key : string) : t =
   match List.assoc_opt key groups with
   | Some rows -> rows
@@ -2422,7 +2482,7 @@ let group_sum_residual_program ~(name : string) ~(key : string) ~(amounts : int 
     per-row lovelace list (e.g. from [group_pool_amounts]). Residual CPS
     is the same multi-step [PAdd] + [PLte] chain as the flat bulk sum —
     not host-fold + [compile_decision] alone. *)
-let compile_group_sum_residual ?config ~(name : string) ~(key : string)
+let compile_group_sum_residual_with ?requested_optimization ?config ~(name : string) ~(key : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -2440,11 +2500,14 @@ let compile_group_sum_residual ?config ~(name : string) ~(key : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** W6 list-walk group variant: the selected pool's amounts feed
     [bulk_sum_list_walk_residual_program] (real [List Data] walk) instead of
     the int-chain [bulk_sum_residual_program]. Named [name:group=<key>:list]. *)
+let compile_group_sum_residual ?config ~name ~key ~amounts ~threshold ~reject_message __p1 =
+  compile_group_sum_residual_with ?config ~name ~key ~amounts ~threshold ~reject_message __p1
+
 let group_sum_list_walk_residual_program ~(name : string) ~(key : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) :
     Cps_ast.program =
@@ -2452,7 +2515,7 @@ let group_sum_list_walk_residual_program ~(name : string) ~(key : string)
     ~name:(Printf.sprintf "%s:group=%s:list" name key)
     ~amounts ~threshold ~reject_message
 
-let compile_group_sum_list_walk_residual ?config ~(name : string) ~(key : string)
+let compile_group_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string) ~(key : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -2471,7 +2534,7 @@ let compile_group_sum_list_walk_residual ?config ~(name : string) ~(key : string
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 KARD-3 — group treasury residual + cost report}
 
@@ -2491,6 +2554,9 @@ let compile_group_sum_list_walk_residual ?config ~(name : string) ~(key : string
 (** Host prep for the treasury residual: group [tbl] by [row.key], and for each
     pool (in first-appearance order) return its total lovelace as [int]. This
     is the bounded per-pool-total list the residual folds on chain. *)
+let compile_group_sum_list_walk_residual ?config ~name ~key ~amounts ~threshold ~reject_message __p1 =
+  compile_group_sum_list_walk_residual_with ?config ~name ~key ~amounts ~threshold ~reject_message __p1
+
 let group_pool_totals (tbl : t) : int list =
   group_by (fun (r : row) -> r.key) tbl
   |> List.map (fun (_, rows) -> Z.to_int (sum_lovelace rows))
@@ -2509,7 +2575,7 @@ let treasury_residual_program ~(name : string) ~(pool_totals : int list)
     pool's lovelace is host-summed to a total; the per-pool totals are
     residual-folded and accepted iff their sum ≥ [obligation]. [purpose]
     defaults to [Spending]. *)
-let compile_treasury_residual ?config
+let compile_treasury_residual_with ?requested_optimization ?config
     ?(purpose : Script_context.purpose option = Some Script_context.Spending)
     ~(name : string) ~(tbl : t) ~(obligation : int) ~(reject_message : string) () :
     Compile.compile_outcome =
@@ -2529,7 +2595,7 @@ let compile_treasury_residual ?config
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** The KARD-3 cost report helpers ([pluc_cost_of_group_residual],
     [string_of_pluc_cost]) are defined after the [pluc_cost] type below (W12),
@@ -2551,6 +2617,9 @@ let compile_treasury_residual ?config
     host join feeding a residual, not on-chain join fusion. *)
 
 (** One joined row from an inner equi-join: the matched key + both sides. *)
+let compile_treasury_residual ?config ?purpose ~name ~tbl ~obligation ~reject_message __p1 =
+  compile_treasury_residual_with ?config ?purpose ~name ~tbl ~obligation ~reject_message __p1
+
 type joined_row = {
   join_key : string;
   left : row;
@@ -2619,7 +2688,7 @@ let join_sum_residual_program ~(name : string) ~(amounts : int list)
     [amounts] is the joined per-match amount list (e.g. from [join_amounts]).
     Residual CPS is the same multi-step [PAdd] + [PLte] chain as the flat bulk
     sum — not host-fold + [compile_decision] alone. *)
-let compile_join_sum_residual ?config ~(name : string) ~(amounts : int list)
+let compile_join_sum_residual_with ?requested_optimization ?config ~(name : string) ~(amounts : int list)
     ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
   let program =
@@ -2636,18 +2705,21 @@ let compile_join_sum_residual ?config ~(name : string) ~(amounts : int list)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** W6 list-walk join variant: the joined amounts feed
     [bulk_sum_list_walk_residual_program] (real [List Data] walk) instead of
     the int-chain [bulk_sum_residual_program]. Named [name:join:list]. *)
+let compile_join_sum_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_join_sum_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 let join_sum_list_walk_residual_program ~(name : string) ~(amounts : int list)
     ~(threshold : int) ~(reject_message : string) : Cps_ast.program =
   bulk_sum_list_walk_residual_program
     ~name:(Printf.sprintf "%s:join:list" name)
     ~amounts ~threshold ~reject_message
 
-let compile_join_sum_list_walk_residual ?config ~(name : string)
+let compile_join_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -2666,7 +2738,7 @@ let compile_join_sum_list_walk_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 KARD-5 — dense matrix row-sum residual (seed, N/M ≤ 4)}
 
@@ -2684,6 +2756,9 @@ let compile_join_sum_list_walk_residual ?config ~(name : string)
 
 (** Dense matrix of ints: rows × cols. Fixed dims (N rows, M cols) with
     N, M ≤ [max_matrix_dim]. *)
+let compile_join_sum_list_walk_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_join_sum_list_walk_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 type matrix = int list list
 
 (** Bound for matrix dimensions (rows and cols). *)
@@ -2750,7 +2825,7 @@ let matrix_row_sum_residual_program ~(name : string) ~(amounts : int list)
     row's cells (e.g. from [matrix_row_cells]). Residual CPS is the same
     multi-step [PAdd] + [PLte] chain as the flat bulk sum — not host-fold +
     [compile_decision] alone. *)
-let compile_matrix_row_sum_residual ?config ~(name : string) ~(amounts : int list)
+let compile_matrix_row_sum_residual_with ?requested_optimization ?config ~(name : string) ~(amounts : int list)
     ~(threshold : int) ~(reject_message : string) () : Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
   let program =
@@ -2767,11 +2842,14 @@ let compile_matrix_row_sum_residual ?config ~(name : string) ~(amounts : int lis
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** W6 list-walk matrix variant: the row-sums/cells feed
     [bulk_sum_list_walk_residual_program] (real [List Data] walk) instead of
     the int-chain [bulk_sum_residual_program]. Named [name:matrix:list]. *)
+let compile_matrix_row_sum_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_matrix_row_sum_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 let matrix_row_sum_list_walk_residual_program ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) :
     Cps_ast.program =
@@ -2779,7 +2857,7 @@ let matrix_row_sum_list_walk_residual_program ~(name : string)
     ~name:(Printf.sprintf "%s:matrix:list" name)
     ~amounts ~threshold ~reject_message
 
-let compile_matrix_row_sum_list_walk_residual ?config ~(name : string)
+let compile_matrix_row_sum_list_walk_residual_with ?requested_optimization ?config ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     Compile.compile_outcome =
   let config = Option.value config ~default:(default_config ()) in
@@ -2798,11 +2876,14 @@ let compile_matrix_row_sum_list_walk_residual ?config ~(name : string)
       source_map_locs = None;
     }
   in
-  Compile.compile_from_cps config input
+  Compile.compile_from_cps ?requested_optimization config input
 
 (** {1 Pretty / surface (KARD-0)} *)
 
 (** One-line pretty for a row (key + lovelace). *)
+let compile_matrix_row_sum_list_walk_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  compile_matrix_row_sum_list_walk_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 let string_of_row (r : row) : string =
   Printf.sprintf "%s:%d" r.key (row_lovelace_int r)
 
@@ -2993,11 +3074,11 @@ let pluc_cost_of_uplc ?(apply : string option) (uplc_text : string) :
     pluc reports only the parse+wrap baseline. Use an accepting threshold
     (sum ≥ threshold) so the walk returns unit rather than hitting [TError].
     [Error] when the residual fails to compile or [pluc] fails. *)
-let pluc_cost_of_residual ?(config = default_config ()) ~(name : string)
+let pluc_cost_of_residual_with ?requested_optimization ?(config = default_config ()) ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     (pluc_cost, string) result =
   let out =
-    compile_bulk_sum_list_walk_residual ~config ~name ~amounts ~threshold
+    compile_bulk_sum_list_walk_residual_with ?requested_optimization ~config ~name ~amounts ~threshold
       ~reject_message ()
   in
   match out.Compile.artifacts with
@@ -3023,11 +3104,14 @@ let pluc_cost_of_residual ?(config = default_config ()) ~(name : string)
     force the row build + walk to execute. Use an accepting [threshold] so the
     walk returns unit rather than hitting [TError] (pluc exits non-zero on
     [TError]). [Error] when the residual fails to compile or [pluc] fails. *)
-let pluc_cost_of_table_row_residual ?(config = default_config ()) ~(name : string)
+let pluc_cost_of_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  pluc_cost_of_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
+let pluc_cost_of_table_row_residual_with ?requested_optimization ?(config = default_config ()) ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     (pluc_cost, string) result =
   let out =
-    compile_bulk_table_row_sum_residual ~config ~name ~amounts ~threshold
+    compile_bulk_table_row_sum_residual_with ?requested_optimization ~config ~name ~amounts ~threshold
       ~reject_message ()
   in
   match out.Compile.artifacts with
@@ -3049,11 +3133,14 @@ let pluc_cost_of_table_row_residual ?(config = default_config ()) ~(name : strin
     [program (lam ctx body)], so pluc is given [--arg '(con unit ())'] to
     force the walk to execute. Use an accepting [threshold]. [Error] when the
     residual fails to compile or [pluc] fails. *)
-let pluc_cost_of_group_residual ?(config = default_config ()) ~(name : string)
+let pluc_cost_of_table_row_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  pluc_cost_of_table_row_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
+let pluc_cost_of_group_residual_with ?requested_optimization ?(config = default_config ()) ~(name : string)
     ~(key : string) ~(amounts : int list) ~(threshold : int)
     ~(reject_message : string) () : (pluc_cost, string) result =
   let out =
-    compile_group_sum_list_walk_residual ~config ~name ~key ~amounts ~threshold
+    compile_group_sum_list_walk_residual_with ?requested_optimization ~config ~name ~key ~amounts ~threshold
       ~reject_message ()
   in
   match out.Compile.artifacts with
@@ -3063,12 +3150,15 @@ let pluc_cost_of_group_residual ?(config = default_config ()) ~(name : string)
         arts.Backend_artifacts.uplc_text
 
 (** KARD-4: measure filter+map fusion residual under pluc (accepting thr). *)
-let pluc_cost_of_fusion_residual ?(config = default_config ()) ~(name : string)
+let pluc_cost_of_group_residual ?config ~name ~key ~amounts ~threshold ~reject_message __p1 =
+  pluc_cost_of_group_residual_with ?config ~name ~key ~amounts ~threshold ~reject_message __p1
+
+let pluc_cost_of_fusion_residual_with ?requested_optimization ?(config = default_config ()) ~(name : string)
     ~(amounts : int list) ~(min_keep : int) ~(mode : map_mode)
     ~(threshold : int) ~(reject_message : string) () : (pluc_cost, string) result
     =
   let out =
-    compile_bulk_filter_map_sum_list_walk_residual ~config ~name ~amounts
+    compile_bulk_filter_map_sum_list_walk_residual_with ?requested_optimization ~config ~name ~amounts
       ~min_keep ~mode ~threshold ~reject_message ()
   in
   match out.Compile.artifacts with
@@ -3078,11 +3168,14 @@ let pluc_cost_of_fusion_residual ?(config = default_config ()) ~(name : string)
         arts.Backend_artifacts.uplc_text
 
 (** KARD-5: measure scan residual under pluc (accepting thr). *)
-let pluc_cost_of_scan_residual ?(config = default_config ()) ~(name : string)
+let pluc_cost_of_fusion_residual ?config ~name ~amounts ~min_keep ~mode ~threshold ~reject_message __p1 =
+  pluc_cost_of_fusion_residual_with ?config ~name ~amounts ~min_keep ~mode ~threshold ~reject_message __p1
+
+let pluc_cost_of_scan_residual_with ?requested_optimization ?(config = default_config ()) ~(name : string)
     ~(amounts : int list) ~(threshold : int) ~(reject_message : string) () :
     (pluc_cost, string) result =
   let out =
-    compile_bulk_scan_sum_list_walk_residual ~config ~name ~amounts ~threshold
+    compile_bulk_scan_sum_list_walk_residual_with ?requested_optimization ~config ~name ~amounts ~threshold
       ~reject_message ()
   in
   match out.Compile.artifacts with
@@ -3096,6 +3189,9 @@ let pluc_cost_of_scan_residual ?(config = default_config ()) ~(name : string)
     ["cpu=N mem=?"] / ["?"] fragments when partial, ["unmeasured"] when both
     [None]. Pure (no pluc call); pairs with
     [pluc_cost_of_group_residual]. *)
+let pluc_cost_of_scan_residual ?config ~name ~amounts ~threshold ~reject_message __p1 =
+  pluc_cost_of_scan_residual_with ?config ~name ~amounts ~threshold ~reject_message __p1
+
 let string_of_pluc_cost (c : pluc_cost) : string =
   let cpu = match c.cpu with Some n -> string_of_int n | None -> "?" in
   let mem = match c.mem with Some n -> string_of_int n | None -> "?" in

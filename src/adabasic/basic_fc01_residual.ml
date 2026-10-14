@@ -413,7 +413,7 @@ let backend_config () =
     deterministic_seed = "adabasic-a4h-fc01-live";
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
-let compile_plan plan =
+let compile_plan ?requested_optimization plan =
   let* program, fragment = lower plan in
   let* explicit = fragment_result plan.validator.Core.span
     (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment) in
@@ -422,7 +422,7 @@ let compile_plan plan =
       ~program_loc:(Runtime.Cps_spans.loc_of_span plan.validator.Core.span)
       ~explicit ~filename:plan.filename ~source:plan.source program
   in
-  let outcome = Compile.compile_from_cps (backend_config ())
+  let outcome = Compile.compile_from_cps ?requested_optimization (backend_config ())
     (backend_input plan program locs) in
   match outcome.Compile.artifacts with
   | Some artifacts ->
@@ -435,13 +435,16 @@ let compile_plan plan =
         (if detail = "" then "FC01 backend produced no artifact"
          else "FC01 backend produced no artifact: " ^ detail)
 
-let compile_source ~filename ~source ~beneficiary ~deadline =
+let compile_source_with ~requested_optimization ~filename ~source ~beneficiary ~deadline =
   let span = fallback_span filename in
   safe span (fun () ->
     let* contract = Basic_check.check_source ~filename source in
     let* plan = checked_plan ~filename ~source contract
       { beneficiary = Bytes.copy beneficiary; deadline } in
-    compile_plan plan)
+    compile_plan ?requested_optimization plan)
+
+let compile_source ~filename ~source ~beneficiary ~deadline =
+  compile_source_with ~requested_optimization:None ~filename ~source ~beneficiary ~deadline
 
 let availability_of_option f = function
   | Some value -> Available (f value)

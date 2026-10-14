@@ -100,3 +100,8 @@ val split : string -> (split option, Typed.error) result
     [Typed.string_of_error] message, the established [Surface.compile_auto]
     contract that [Surface.compile_located] converts back into diagnostics. *)
 val compile : path:string -> split -> Cabol_backend.Compile.compile_outcome
+
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  path:string -> split -> Cabol_backend.Compile.compile_outcome

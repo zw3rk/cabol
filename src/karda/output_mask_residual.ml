@@ -229,7 +229,7 @@ let residual_config config =
     residual_mode = Some Cabol_backend.Backend_artifacts.Fixture_residual;
     emit_source_map = true }
 
-let compile ?config ~path ~checked ~target ~threshold fixture ~reject_message =
+let compile_with ?requested_optimization ?config ~path ~checked ~target ~threshold fixture ~reject_message =
   match validate_threshold checked threshold,
         prepare_pairs checked ~target fixture with
   | Error error, _ | _, Error error -> Error error
@@ -266,10 +266,13 @@ let compile ?config ~path ~checked ~target ~threshold fixture ~reject_message =
                 output_file = path ^ ".uplc" } }
       in
       let outcome =
-        Cabol_backend.Compile.compile_from_cps
+        Cabol_backend.Compile.compile_from_cps ?requested_optimization
           (residual_config config) input
       in
       Ok { checked; pairs; cps_program = program; input; outcome }
+
+let compile ?config ~path ~checked ~target ~threshold __p1 ~reject_message =
+  compile_with ?config ~path ~checked ~target ~threshold __p1 ~reject_message
 
 let eval_residual artifact =
   match artifact.outcome.Cabol_backend.Compile.artifacts with

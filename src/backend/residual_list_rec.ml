@@ -149,13 +149,16 @@ let input_of (program : Cps_ast.program) : Backend_input.t =
     source_map_locs = None;
   }
 
-let compile_sum ?(name = "CABOL-residual-list-rec")
+let compile_sum_with ?requested_optimization ?(name = "CABOL-residual-list-rec")
     ?(reject_message = default_reject) ~threshold ~items () :
     Compile.compile_outcome =
   let program =
     recursive_sum_program ~name ~reject_message ~threshold ~items ()
   in
-  Compile.compile_from_cps (config ()) (input_of program)
+  Compile.compile_from_cps ?requested_optimization (config ()) (input_of program)
+
+let compile_sum ?name ?reject_message ~threshold ~items __p1 =
+  compile_sum_with ?name ?reject_message ~threshold ~items __p1
 
 let eval_sum ?(reject_message = default_reject) ~threshold ~items () :
     Compile.compile_outcome * Eval_reference.t =
@@ -170,4 +173,5 @@ let eval_sum ?(reject_message = default_reject) ~threshold ~items () :
 let cek_step_bound = Eval_reference.max_steps
 
 let compile_recursive_fold = compile_sum
+let compile_recursive_fold_with = compile_sum_with
 let eval_recursive_fold = eval_sum

@@ -8,7 +8,10 @@ type compiled = Array_live_impl.compiled
 
 let lower_source = Array_live_impl.lower_source
 
-let compile plan = Array_live_impl.compile plan
+let compile_with ?requested_optimization plan = Array_live_impl.compile_with ?requested_optimization plan
+
+let compile __p1 =
+  compile_with __p1
 
 let array_plan = Array_live_impl.array_plan
 let checked_program = Array_live_impl.checked_program

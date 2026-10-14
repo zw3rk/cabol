@@ -190,3 +190,19 @@
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
             ounit2)
  (deps (glob_files ../golden/params/*)))
+
+; F1 of the optimization-flag review: the request is an argument of one
+; compile_from_cps call, never ambient state.
+(test
+ (name test_requested_optimization)
+ (modules test_requested_optimization)
+ (libraries cabol.backend cabol.common ounit2 threads.posix))
+
+; Forwarding audit (optimization-flag review round 2): inside every NAME_with
+; implementation, a call to a value that has a _with sibling, or to
+; Compile.compile_from_cps, must use the sibling and pass the request.
+(rule
+ (alias runtest)
+ (deps audit_request_forwarding.py (source_tree ../../src))
+ (action
+  (run python3 %{dep:audit_request_forwarding.py})))

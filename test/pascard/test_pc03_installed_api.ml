@@ -68,9 +68,21 @@ let client_source =
    The pins had been stale since that merge (7c5ddcb9d); the campaign's
    base-test-failures record listed this test, so the merge gate did not
    show it. Values: the ones the test prints after a fresh
-   [dune build @install] of the integration head. *)
+   [dune build @install] of the integration head.
+
+   Re-pinned (Pascard only) when [Backend_config] gained the scoped
+   optimization request and [extract_optimization_flags]: the Pascard CMI
+   imports the Backend_config interface digest. Lower and Surface_bridge
+   did not move.
+
+   Re-pinned again (Pascard only) when the optimization request moved from
+   scoped state in [Backend_config] to an explicit [?requested_optimization]
+   argument: [Pascard] gained the additive [compile_file_with] /
+   [compile_source_with] values and imports the new Backend_config
+   interface; every old Pascard value keeps its exact type. Lower and
+   Surface_bridge did not move. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "547577d5741bfe75a74cff60539cec6f"
+let pascard_cmi_digest = "a6d34455cfbd744e336fe53ec8b31166"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

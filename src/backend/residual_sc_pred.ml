@@ -47,7 +47,7 @@ let input_of (program : Cps_ast.program) : Backend_input.t =
     sources accepted a Rewarding ScriptContext precisely because these builders
     assemble CPS directly and never passed through the gate that
     [Residual_sc_fragment] applied to its own routes. *)
-let compile_program ?(residual_mode = Backend_artifacts.Residual)
+let compile_program_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ?(consumes_script_context = true) (program : Cps_ast.program) :
     Compile.compile_outcome =
   let gated =
@@ -56,7 +56,10 @@ let compile_program ?(residual_mode = Backend_artifacts.Residual)
       Purpose_gate.gate_program ~purpose:Purpose_gate.Spending
         ~reject:"S-02: script purpose is not Spending" program
   in
-  Compile.compile_from_cps (config ~residual_mode ()) (input_of gated)
+  Compile.compile_from_cps ?requested_optimization (config ~residual_mode ()) (input_of gated)
+
+let compile_program ?residual_mode ?consumes_script_context __p1 =
+  compile_program_with ?residual_mode ?consumes_script_context __p1
 
 let eval_with_sc (out : Compile.compile_outcome) (sc : Cabol_uplc.Uplc_ast.data)
     : Eval_reference.t =
@@ -621,17 +624,20 @@ let residual_signer_count_ge ~(authorized : string list) ~(threshold : int)
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
 let compile_signer_count_ge_unchecked
-    ?(residual_mode = Backend_artifacts.Residual)
+    ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(authorized : string list) ~(threshold : int) () :
     Compile.compile_outcome =
-  compile_program ~residual_mode
+  compile_program_with ~residual_mode ?requested_optimization
     (residual_signer_count_ge ~authorized ~threshold ())
 
-let compile_signer_count_ge ?(residual_mode = Backend_artifacts.Residual)
+let compile_signer_count_ge_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(authorized : string list) ~(threshold : int) () :
     Compile.compile_outcome =
   validate_signer_count_args ~authorized ~threshold;
-  compile_signer_count_ge_unchecked ~residual_mode ~authorized ~threshold ()
+  compile_signer_count_ge_unchecked ~residual_mode ?requested_optimization ~authorized ~threshold ()
+
+let compile_signer_count_ge ?residual_mode ~authorized ~threshold __p1 =
+  compile_signer_count_ge_with ?residual_mode ~authorized ~threshold __p1
 
 let eval_signer_count_ge ~(authorized : string list) ~(threshold : int)
     (sc : Cabol_uplc.Uplc_ast.data) :
@@ -663,14 +669,20 @@ let residual_vesting_claim ~(beneficiary : string) ~(deadline : int)
   in
   Cps_builder.program ~name ~params:[ "ctx" ] ~body ()
 
-let compile_vesting_claim ?(residual_mode = Backend_artifacts.Residual)
+let compile_vesting_claim_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(beneficiary : string) ~(deadline : int) () : Compile.compile_outcome =
-  compile_program ~residual_mode
+  compile_program_with ~residual_mode ?requested_optimization
     (residual_vesting_claim ~beneficiary ~deadline ())
 
-let compile_vesting_refund ?(residual_mode = Backend_artifacts.Residual)
+let compile_vesting_claim ?residual_mode ~beneficiary ~deadline __p1 =
+  compile_vesting_claim_with ?residual_mode ~beneficiary ~deadline __p1
+
+let compile_vesting_refund_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(custodian : string) () : Compile.compile_outcome =
-  compile_program ~residual_mode (residual_signer_member ~pkh:custodian ())
+  compile_program_with ~residual_mode ?requested_optimization (residual_signer_member ~pkh:custodian ())
+
+let compile_vesting_refund ?residual_mode ~custodian __p1 =
+  compile_vesting_refund_with ?residual_mode ~custodian __p1
 
 let eval_vesting_claim ~(beneficiary : string) ~(deadline : int)
     (sc : Cabol_uplc.Uplc_ast.data) :
@@ -1174,30 +1186,42 @@ let residual_accept_all () : Cps_ast.program =
     ~body:(Fragment.term decoded)
     ()
 
-let compile_accept_all ?(residual_mode = Backend_artifacts.Residual) () :
+let compile_accept_all_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual) () :
     Compile.compile_outcome =
   (* [Fragment.term] has already discharged the decoder's mandatory Spending
      gate.  Suppress the older compile_program wrapper here so the shared gate
      is emitted exactly once. *)
-  compile_program ~residual_mode ~consumes_script_context:false
+  compile_program_with ~residual_mode ?requested_optimization ~consumes_script_context:false
     (residual_accept_all ())
 
 (** Compile-only residual SC programs (no eval). W8 FE surface routing. *)
-let compile_signer_member ?(residual_mode = Backend_artifacts.Residual)
+let compile_accept_all ?residual_mode __p1 =
+  compile_accept_all_with ?residual_mode __p1
+
+let compile_signer_member_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(pkh : string) () : Compile.compile_outcome =
-  compile_program ~residual_mode (residual_signer_member ~pkh ())
+  compile_program_with ~residual_mode ?requested_optimization (residual_signer_member ~pkh ())
 
-let compile_validity_lower_ok ?(residual_mode = Backend_artifacts.Residual)
+let compile_signer_member ?residual_mode ~pkh __p1 =
+  compile_signer_member_with ?residual_mode ~pkh __p1
+
+let compile_validity_lower_ok_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(deadline : int) () : Compile.compile_outcome =
-  compile_program ~residual_mode (residual_validity_lower_ok ~deadline ())
+  compile_program_with ~residual_mode ?requested_optimization (residual_validity_lower_ok ~deadline ())
 
-let compile_value_paid_to_ge ?(residual_mode = Backend_artifacts.Residual)
+let compile_validity_lower_ok ?residual_mode ~deadline __p1 =
+  compile_validity_lower_ok_with ?residual_mode ~deadline __p1
+
+let compile_value_paid_to_ge_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(addr : string) ~(need : int) () : Compile.compile_outcome =
-  compile_program ~residual_mode (residual_value_paid_to_ge ~addr ~need ())
+  compile_program_with ~residual_mode ?requested_optimization (residual_value_paid_to_ge ~addr ~need ())
 
 (** W8 vault S3 claim: multi-blob observational compose (three residual CEK
     programs; host ∧). Prefer [compile_vault_s3_claim] / [eval_vault_s3_claim_composite]
     for single residual UPLC product (W9-001). *)
+let compile_value_paid_to_ge ?residual_mode ~addr ~need __p1 =
+  compile_value_paid_to_ge_with ?residual_mode ~addr ~need __p1
+
 type vault_s3_claim_legs = {
   signer : Compile.compile_outcome * Eval_reference.t;
   validity : Compile.compile_outcome * Eval_reference.t;
@@ -1245,11 +1269,14 @@ let residual_vault_s3_claim ~(beneficiary : string) ~(deadline : int)
     name = "CABOL-residual-w9-vault-s3-claim";
   }
 
-let compile_vault_s3_claim ?(residual_mode = Backend_artifacts.Residual)
+let compile_vault_s3_claim_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(beneficiary : string) ~(deadline : int) ~(min_payout : int)
     ?(addr : string option) () : Compile.compile_outcome =
-  compile_program ~residual_mode
+  compile_program_with ~residual_mode ?requested_optimization
     (residual_vault_s3_claim ~beneficiary ~deadline ~min_payout ?addr ())
+
+let compile_vault_s3_claim ?residual_mode ~beneficiary ~deadline ~min_payout ?addr __p1 =
+  compile_vault_s3_claim_with ?residual_mode ~beneficiary ~deadline ~min_payout ?addr __p1
 
 let eval_vault_s3_claim_composite ~(beneficiary : string) ~(deadline : int)
     ~(min_payout : int) ?(addr : string option) (sc : Cabol_uplc.Uplc_ast.data)
@@ -1280,7 +1307,7 @@ let residual_signers_and ~(pkhs : string list) (base : Cps_ast.program) :
     [Script_context.Minting] and the S-02 guard the fragments record is the
     Minting shape, not Spending. Compiling it through {!compile_program} would
     be wrong twice over: a second gate, and a Spending one. *)
-let compile_minting_legs ?(residual_mode = Backend_artifacts.Residual)
+let compile_minting_legs_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ?(scope_name = "residual-minting") ?(accept_site = "minting-accept")
     ?(mint_site = "minting-one") ?(authority_site = "minting-authority")
     ?max_policies ?(mint_one = false)
@@ -1340,7 +1367,7 @@ let compile_minting_legs ?(residual_mode = Backend_artifacts.Residual)
           { (input_of program) with
             purpose = Some Cabol_kernel.Script_context.Minting }
         in
-        Compile.compile_from_cps (config ~residual_mode ()) input
+        Compile.compile_from_cps ?requested_optimization (config ~residual_mode ()) input
 
 (** Redeemer legs: message equality (FC02) or sha256 preimage (FC06),
     optionally conjoined with signer membership.
@@ -1356,7 +1383,10 @@ let compile_minting_legs ?(residual_mode = Backend_artifacts.Residual)
     [redeemer_hash_is] record their own S-02 spending guard, which
     {!Residual_sc_fragment.term} discharges once. Adding the program-level gate
     on top would emit it twice. *)
-let compile_redeemer_legs ?(residual_mode = Backend_artifacts.Residual)
+let compile_minting_legs ?residual_mode ?scope_name ?accept_site ?mint_site ?authority_site ?max_policies ?mint_one ?authority __p1 =
+  compile_minting_legs_with ?residual_mode ?scope_name ?accept_site ?mint_site ?authority_site ?max_policies ?mint_one ?authority __p1
+
+let compile_redeemer_legs_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ?(scope_name = "residual-redeemer") ?(accept_site = "redeemer-accept")
     ?(signer_site = "redeemer-signer") ?(message_site = "redeemer-message")
     ?(digest_site = "redeemer-sha256") ?(message : string option)
@@ -1449,12 +1479,15 @@ let compile_redeemer_legs ?(residual_mode = Backend_artifacts.Residual)
             Cps_builder.program ~name:scope_name ~params:[ "ctx" ]
               ~body:(Fragment.term fragment) ()
           in
-          Compile.compile_from_cps (config ~residual_mode ()) (input_of program))
+          Compile.compile_from_cps ?requested_optimization (config ~residual_mode ()) (input_of program))
 
 (** FE multi-leg router: signers list ∧ optional validity ∧ optional paid →
     one residual UPLC (W9 + W11 multi-signer And).
     [?signer] is legacy single-signer sugar for [?signers]. *)
-let compile_residual_sc_legs ?(residual_mode = Backend_artifacts.Residual)
+let compile_redeemer_legs ?residual_mode ?scope_name ?accept_site ?signer_site ?message_site ?digest_site ?message ?digest ?signers __p1 =
+  compile_redeemer_legs_with ?residual_mode ?scope_name ?accept_site ?signer_site ?message_site ?digest_site ?message ?digest ?signers __p1
+
+let compile_residual_sc_legs_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ?(signer : string option) ?(signers : string list = [])
     ?(deadline : int option) ?(paid : (string * int) option) () :
     Compile.compile_outcome =
@@ -1502,7 +1535,7 @@ let compile_residual_sc_legs ?(residual_mode = Backend_artifacts.Residual)
     (* Special case: single signer + valid + paid → named vault claim. *)
     match (signers, deadline, paid) with
     | [ pkh ], Some d, Some (addr, need) ->
-        compile_vault_s3_claim ~residual_mode ~beneficiary:pkh ~deadline:d
+        compile_vault_s3_claim_with ~residual_mode ?requested_optimization ~beneficiary:pkh ~deadline:d
           ~min_payout:need ~addr ()
     | _ ->
         let core = unit_halt |> with_paid |> with_valid in
@@ -1511,13 +1544,19 @@ let compile_residual_sc_legs ?(residual_mode = Backend_artifacts.Residual)
           | [] -> core
           | _ -> residual_signers_and ~pkhs:signers core
         in
-        compile_program ~residual_mode
+        compile_program_with ~residual_mode ?requested_optimization
           { prog with name = "CABOL-residual-w11-sc-legs" }
 
 (** W8/W9 vault S3 cancel: residual custodian signature only. *)
-let compile_vault_s3_cancel ?(residual_mode = Backend_artifacts.Residual)
+let compile_residual_sc_legs ?residual_mode ?signer ?signers ?deadline ?paid __p1 =
+  compile_residual_sc_legs_with ?residual_mode ?signer ?signers ?deadline ?paid __p1
+
+let compile_vault_s3_cancel_with ?requested_optimization ?(residual_mode = Backend_artifacts.Residual)
     ~(custodian : string) () : Compile.compile_outcome =
-  compile_signer_member ~residual_mode ~pkh:custodian ()
+  compile_signer_member_with ~residual_mode ?requested_optimization ~pkh:custodian ()
+
+let compile_vault_s3_cancel ?residual_mode ~custodian __p1 =
+  compile_vault_s3_cancel_with ?residual_mode ~custodian __p1
 
 let eval_vault_s3_cancel ~(custodian : string) (sc : Cabol_uplc.Uplc_ast.data)
     : Compile.compile_outcome * Eval_reference.t =

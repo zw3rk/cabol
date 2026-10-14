@@ -2188,7 +2188,7 @@ let check_source ?purpose ?(filename = "<input>") ?output_file source =
   | Ok parsed ->
       check_typed ?purpose ~filename ?output_file ~source parsed.typed
 
-let compile_typed_without_fences ?config
+let compile_typed_without_fences ?requested_optimization ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
   (* XP lane (residual-closure R3 wave 2, 2026-10-08): governance-boundary
@@ -2198,7 +2198,7 @@ let compile_typed_without_fences ?config
      route's generic downstream failure. *)
   match Gov_boundary.scan_program program with
   | Gov_boundary.Route_gov ->
-      Gov_boundary.compile_program ?config ~purpose ~filename ?output_file
+      Gov_boundary.compile_program_with ?requested_optimization ?config ~purpose ~filename ?output_file
         ~source program
   | Gov_boundary.Refuse (span, message) ->
       {
@@ -2225,7 +2225,7 @@ let compile_typed_without_fences ?config
      instead of the teaching route's generic downstream failure. *)
   match Reward_cred.scan_program program with
   | Reward_cred.Route_reward ->
-      Reward_cred.compile_program ?config ~purpose ~filename ?output_file
+      Reward_cred.compile_program_with ?requested_optimization ?config ~purpose ~filename ?output_file
         ~source program
   | Reward_cred.Refuse (span, message) ->
       {
@@ -2251,7 +2251,7 @@ let compile_typed_without_fences ?config
      [check_typed] for the placement-refusal routing. *)
   match Output_datum.scan_program program with
   | Output_datum.Route_output_datum ->
-      Output_datum.compile_program ?config ~purpose ~filename ?output_file
+      Output_datum.compile_program_with ?requested_optimization ?config ~purpose ~filename ?output_file
         ~source program
   | Output_datum.Refuse (span, message) ->
       {
@@ -2277,7 +2277,7 @@ let compile_typed_without_fences ?config
      [check_typed] for the placement-refusal routing. *)
   match Value_predicates.scan_program program with
   | Value_predicates.Route_value ->
-      Value_predicates.compile_program ?config ~purpose ~filename ?output_file
+      Value_predicates.compile_program_with ?requested_optimization ?config ~purpose ~filename ?output_file
         ~source program
   | Value_predicates.No_value_predicates -> (
       match first_legacy_arithmetic program with
@@ -2288,7 +2288,7 @@ let compile_typed_without_fences ?config
           }
       | None ->
       if use_teaching_route ?purpose program then
-        V2_teaching_core.compile_typed ~bounds:E.bounds ?config ~purpose ~filename
+        V2_teaching_core.compile_typed ~bounds:E.bounds ?requested_optimization ?config ~purpose ~filename
           ?output_file ~source program
       else
         (match
@@ -2322,7 +2322,7 @@ let compile_typed_without_fences ?config
             residual_mode = Some B.Backend_artifacts.Residual;
           }
         in
-        B.Compile.compile_from_cps config input))
+        B.Compile.compile_from_cps ?requested_optimization config input))
   | Value_predicates.Refuse (span, message) ->
       {
         artifacts = None;
@@ -2345,15 +2345,15 @@ let compile_typed_without_fences ?config
 (* T-P lane (gap-closure 2026-10-03): validity upper-bound fence programs
    lower through the pascard-side [Validity_upper] residual builder; see
    [check_typed] for the placement-refusal routing. *)
-let compile_typed ?config
+let compile_typed_with ?requested_optimization ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
     ?(filename = "<input>") ?output_file ~source program =
   match Validity_upper.scan_program program with
   | Validity_upper.Route_ends ->
-      Validity_upper.compile_program ?config ~purpose ~filename ?output_file
+      Validity_upper.compile_program_with ?requested_optimization ?config ~purpose ~filename ?output_file
         ~source program
   | Validity_upper.No_ends_fences ->
-      compile_typed_without_fences ?config ~purpose ~filename ?output_file
+      compile_typed_without_fences ?requested_optimization ?config ~purpose ~filename ?output_file
         ~source program
   | Validity_upper.Refuse (span, message) ->
       {
@@ -2374,12 +2374,21 @@ let compile_typed ?config
           ];
       }
 
-let compile_source ?config ?purpose ?(filename = "<input>") ?output_file source =
+let compile_typed ?config ?purpose ?filename ?output_file ~source __p1 =
+  compile_typed_with ?config ?purpose ?filename ?output_file ~source __p1
+
+let compile_source_with ?requested_optimization ?config ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with
   | Error error -> failure_of_surface_error error
-  | Ok parsed -> compile_typed ?config ?purpose ~filename ?output_file ~source parsed.typed
+  | Ok parsed -> compile_typed_with ?requested_optimization ?config ?purpose ~filename ?output_file ~source parsed.typed
 
-let compile_file ?config ?purpose ?output_file path =
+let compile_source ?config ?purpose ?filename ?output_file __p1 =
+  compile_source_with ?config ?purpose ?filename ?output_file __p1
+
+let compile_file_with ?requested_optimization ?config ?purpose ?output_file path =
   match In_channel.with_open_text path In_channel.input_all with
-  | source -> compile_source ?config ?purpose ~filename:path ?output_file source
+  | source -> compile_source_with ?requested_optimization ?config ?purpose ~filename:path ?output_file source
   | exception Sys_error message -> failure "PASC-P5-E010" message
+let compile_file ?config ?purpose ?output_file __p1 =
+  compile_file_with ?config ?purpose ?output_file __p1
+

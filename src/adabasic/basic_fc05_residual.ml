@@ -453,7 +453,7 @@ let backend_config () =
     deterministic_seed = "adabasic-a4g-fc05-s2b";
     emit_source_map = true; residual_mode = Some Artifacts.Residual }
 
-let compile_plan plan =
+let compile_plan ?requested_optimization plan =
   let* program, fragment = lower plan in
   let* explicit = fragment_result plan.selected.span
     (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment) in
@@ -462,7 +462,7 @@ let compile_plan plan =
       ~program_loc:(Runtime.Cps_spans.loc_of_span plan.selected.span)
       ~explicit ~filename:plan.filename ~source:plan.source program
   in
-  let outcome = Compile.compile_from_cps (backend_config ())
+  let outcome = Compile.compile_from_cps ?requested_optimization (backend_config ())
     (backend_input plan program locs) in
   match outcome.artifacts with
   | Some artifacts ->
@@ -475,20 +475,26 @@ let compile_plan plan =
         (if detail = "" then "FC05 backend produced no artifact"
          else "FC05 backend produced no artifact: " ^ detail)
 
-let compile kind ~filename ~source policy =
+let compile ?requested_optimization kind ~filename ~source policy =
   let span = { Syntax.start = { filename; line = 1; column = 0 };
                stop = { filename; line = 1; column = 0 } } in
   safe span (fun () ->
     let* contract = Basic_check.check_source ~filename source in
     let* plan = checked_plan kind ~filename ~source contract policy in
-    compile_plan plan)
+    compile_plan ?requested_optimization plan)
 
-let compile_claim_source ~filename ~source ~beneficiary ~deadline ~minimum =
-  compile Claim ~filename ~source
+let compile_claim_source_with ~requested_optimization ~filename ~source ~beneficiary ~deadline ~minimum =
+  compile ?requested_optimization Claim ~filename ~source
     (`Claim (Bytes.copy beneficiary, deadline, minimum))
 
+let compile_claim_source ~filename ~source ~beneficiary ~deadline ~minimum =
+  compile_claim_source_with ~requested_optimization:None ~filename ~source ~beneficiary ~deadline ~minimum
+
+let compile_cancel_source_with ~requested_optimization ~filename ~source ~custodian =
+  compile ?requested_optimization Cancel ~filename ~source (`Cancel (Bytes.copy custodian))
+
 let compile_cancel_source ~filename ~source ~custodian =
-  compile Cancel ~filename ~source (`Cancel (Bytes.copy custodian))
+  compile_cancel_source_with ~requested_optimization:None ~filename ~source ~custodian
 
 let availability_of_option f = function
   | Some value -> Available (f value)

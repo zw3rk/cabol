@@ -453,7 +453,7 @@ let with_source_origins ~filename ~source ~signer ~validity term =
   in
   if source = "" then C.strip_locations term else walk None term
 
-let emit_fragment ?config ~signer ~validity ~(purpose : Cabol_kernel.Script_context.purpose)
+let emit_fragment ?requested_optimization ?config ~signer ~validity ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(target : Ast.target_version) ~(filename : string) ~(output_file : string)
     ~(source : string) (fragment : Residual_sc_fragment.fragment) :
     Compile.compile_outcome =
@@ -488,9 +488,9 @@ let emit_fragment ?config ~signer ~validity ~(purpose : Cabol_kernel.Script_cont
           source_map_locs = (if source = "" then None else Some source_map_locs);
         }
       in
-      Compile.compile_from_cps config input
+      Compile.compile_from_cps ?requested_optimization config input
 
-let compile_with_source_config ?config ~(purpose : Cabol_kernel.Script_context.purpose)
+let compile_with_source_config ?requested_optimization ?config ~(purpose : Cabol_kernel.Script_context.purpose)
     ~(target : Ast.target_version) ~(redeemer : Ast.script_redeemer)
     ~(gated : bool) ~(signer : Lower.bound_operand)
     ~(validity : Lower.bound_operand) ~(filename : string)
@@ -505,7 +505,7 @@ let compile_with_source_config ?config ~(purpose : Cabol_kernel.Script_context.p
       | Error error ->
           { artifacts = None; diagnostics = [ lowering_error error ] }
       | Ok fragment ->
-          emit_fragment ?config ~signer ~validity ~purpose ~target ~filename ~output_file ~source fragment)
+          emit_fragment ?requested_optimization ?config ~signer ~validity ~purpose ~target ~filename ~output_file ~source fragment)
 
 let compile_with_source_located ~purpose ~target ~redeemer ~gated ~signer
     ~validity ~filename ~output_file ~source ~plutus_primary () =

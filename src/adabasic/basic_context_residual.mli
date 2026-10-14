@@ -24,9 +24,28 @@ val compile_source :
   Basic_core.contract ->
   (Cabol_backend.Compile.compile_outcome, error) result
 
+(** [compile_source] with an explicit optimization request for this call. *)
+val compile_source_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?script_params:Cabol_backend.Backend_config.script_param list ->
+  filename:string ->
+  source:string ->
+  Basic_core.contract ->
+  (Cabol_backend.Compile.compile_outcome, error) result
+
 (** Like [compile_source], but stamps Source Map v3 top-level [file] with the
     exact UPLC publication path before backend compilation. *)
 val compile_source_for_output :
+  ?script_params:Cabol_backend.Backend_config.script_param list ->
+  output_file:string ->
+  filename:string ->
+  source:string ->
+  Basic_core.contract ->
+  (Cabol_backend.Compile.compile_outcome, error) result
+
+(** [compile_source_for_output] with an explicit optimization request for this call. *)
+val compile_source_for_output_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?script_params:Cabol_backend.Backend_config.script_param list ->
   output_file:string ->
   filename:string ->

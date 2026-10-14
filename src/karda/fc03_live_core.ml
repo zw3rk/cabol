@@ -252,7 +252,7 @@ let build_fragment plan extracted =
                 | Error error -> fragment_error plan error
                 | Ok fragment -> Ok fragment)))
 
-let compile ?(output_file : string option) plan =
+let compile_with ?requested_optimization ?(output_file : string option) plan =
   let output_file =
     Option.value output_file ~default:(plan.path ^ ".uplc")
   in
@@ -296,7 +296,7 @@ let compile ?(output_file : string option) plan =
                    emit_source_map = true }
                in
                let outcome =
-                 Cabol_backend.Compile.compile_from_cps config input
+                 Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
                in
                (match outcome.artifacts with
                 | None ->
@@ -325,6 +325,9 @@ let compile ?(output_file : string option) plan =
                          make_error "KARD-E2428"
                            (R.source_span extracted)
                            "live FC03 backend produced no residual mode"))))
+
+let compile ?output_file __p1 =
+  compile_with ?output_file __p1
 
 let evaluate compiled data =
   Cabol_backend.Eval_reference.evaluate_validator_with_data

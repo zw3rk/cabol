@@ -25,3 +25,12 @@ val compile :
   source:string ->
   Syntax.program ->
   (Cabol_backend.Compile.compile_outcome, Typed.error) result
+
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?params_sidecar:string * string ->
+  path:string ->
+  source:string ->
+  Syntax.program ->
+  (Cabol_backend.Compile.compile_outcome, Typed.error) result

@@ -1007,7 +1007,7 @@ type narrow_binders = {
   b_policy : string option;
 }
 
-let compile_narrowing_program ?(residual_mode = Arts.Residual) ?output_file
+let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Arts.Residual) ?output_file
     ?filename ?source (rs : resolved_narrowing) =
   let module Fragment = Cabol_backend.Residual_sc_fragment in
   let fail message =
@@ -1291,5 +1291,8 @@ let compile_narrowing_program ?(residual_mode = Arts.Residual) ?output_file
       source_map_locs;
     }
   in
-  Cabol_backend.Compile.compile_from_cps config input
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
+
+let compile_narrowing_program ?residual_mode ?output_file ?filename ?source __p1 =
+  compile_narrowing_program_with ?residual_mode ?output_file ?filename ?source __p1
 

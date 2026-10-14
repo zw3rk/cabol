@@ -62,8 +62,25 @@ val phase_name : failure_phase -> string
 
 val parse_compile_args : string list -> (compile_options, string) result
 val compile_flagship : input_file:string -> flagship -> (compile_artifact, string) result
+
+(** [compile_flagship] with an explicit optimization request for this call. *)
+val compile_flagship_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  input_file:string -> flagship -> (compile_artifact, string) result
 val compile_bounded_auth : input_file:string -> (compile_artifact, string) result
+
+(** [compile_bounded_auth] with an explicit optimization request for this call (None = as before). *)
+val compile_bounded_auth_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
+  input_file:string -> (compile_artifact, string) result
 val compile_bounded_auth_structured :
+  params_sidecar:string option ->
+  input_file:string ->
+  (compile_artifact, compile_failure) result
+
+(** [compile_bounded_auth_structured] with an explicit optimization request for this call (None = as before). *)
+val compile_bounded_auth_structured_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
   params_sidecar:string option ->
   input_file:string ->
   (compile_artifact, compile_failure) result
@@ -94,6 +111,12 @@ val compile_public_structured :
   input_file:string -> output_file:string ->
   (compile_artifact, compile_failure) result
 
+(** [compile_public_structured] with an explicit optimization request for this call (None = as before). *)
+val compile_public_structured_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
+  input_file:string -> output_file:string ->
+  (compile_artifact, compile_failure) result
+
 (** L53 / LD-D2 bounded first step: the ONE canonical general-route plan
     builder. [plan] renders its full evidence; [compile] prints its stamp
     from the same builder — the plan prints exactly what compile lowers,
@@ -116,7 +139,17 @@ val general_plan_render : general_plan -> string
     deterministic JSON; [format_bounded_auth] and [map_bounded_auth] return
     the exact retained source and source-map text. *)
 val prepare_bounded_auth : input_file:string -> (prepared_bounded_auth, string) result
+
+(** [prepare_bounded_auth] with an explicit optimization request for this call (None = as before). *)
+val prepare_bounded_auth_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
+  input_file:string -> (prepared_bounded_auth, string) result
 val prepare_bounded_auth_structured :
+  input_file:string -> (prepared_bounded_auth, compile_failure) result
+
+(** [prepare_bounded_auth_structured] with an explicit optimization request for this call (None = as before). *)
+val prepare_bounded_auth_structured_with :
+  requested_optimization:Cabol_common.Optimization_level.t option ->
   input_file:string -> (prepared_bounded_auth, compile_failure) result
 val check_bounded_auth : prepared_bounded_auth -> string
 

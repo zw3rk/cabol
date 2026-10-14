@@ -36,7 +36,17 @@ val language_version : string
 val c6b_scope : string
 val c6b_seed : string
 val compile : Fc05_dispatch_plan.candidate -> (compiled, error) result
+
+(** [compile] with an explicit optimization request for this call. *)
+val compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  Fc05_dispatch_plan.candidate -> (compiled, error) result
 val compile_plan : Fc05_dispatch_plan.candidate -> (compiled, error) result
+
+(** [compile_plan] with an explicit optimization request for this call. *)
+val compile_plan_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  Fc05_dispatch_plan.candidate -> (compiled, error) result
 val plan : compiled -> Fc05_dispatch_plan.candidate
 val metrics : compiled -> artifact_metrics
 val artifacts : compiled -> artifact_view
