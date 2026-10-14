@@ -183,6 +183,32 @@ let test_profile_failure_after_typed_admission () =
       check (try ignore (Str.search_forward (Str.regexp_string "MIDNIGHT-PRODUCT-ENVIRONMENT") result 0); true with Not_found -> false)
         "profile failure exposed the wrong structured error" )
 
+let test_privacy_rejection_never_falls_back () =
+  let path = Filename.temp_file "midnight-privacy-no-fallback" ".src" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    let channel = open_out_bin path in
+    output_string channel "invalid privacy source";
+    close_out channel;
+    let boolean_called = ref false and privacy_called = ref false in
+    let privacy_source = {
+      Cabol_midnight_frontend.Frontend_cli.claims_source =
+        (fun ~filename ~source ->
+          filename = path && source = "invalid privacy source");
+      check_source = (fun ~filename ~source ->
+        privacy_called := true;
+        check (filename = path && source = "invalid privacy source")
+          "privacy checker received a different source snapshot";
+        Error [{ Cabol_midnight.Checked_input.code = "TEST-PRIVACY-REJECTION";
+          message = "Invalid disclosure";
+          span = { Cabol_midnight.Checked_input.filename = filename;
+            line_start = 4; col_start = 2; line_end = 4; col_end = 8 } }]);
+    } in
+    let status = Cabol_midnight_frontend.Frontend_cli.run ~privacy_source
+        ~check_source:(fun ~filename:_ ~source:_ ->
+          boolean_called := true; Ok (valid_checked ())) ["check"; path] in
+    check (status = 2 && !privacy_called) "privacy rejection did not reach the CLI";
+    check (not !boolean_called) "invalid privacy source fell back to Boolean admission")
+
 let () =
   test_parse ();
   test_target_rejected_before_callback ();
@@ -191,4 +217,5 @@ let () =
   test_missing_source_path ();
   test_profile_failure_after_typed_admission ();
   test_source_digest_uses_callback_snapshot ();
+  test_privacy_rejection_never_falls_back ();
   print_endline "Midnight frontend CLI: parsing, target gating and callback provenance passed"

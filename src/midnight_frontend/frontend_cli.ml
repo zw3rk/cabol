@@ -15,6 +15,13 @@ type checked_snapshot = {
   source_digest : string;
 }
 
+type privacy_source = {
+  claims_source : filename:string -> source:string -> bool;
+  check_source : filename:string -> source:string ->
+    (Cabol_midnight.Privacy_input.checked,
+     Cabol_midnight.Checked_input.diagnostic list) result;
+}
+
 let help = {|Midnight source commands:
   frontend check SOURCE [--target MIDNIGHT-ZKIR-V1] [--json]
   frontend compile SOURCE -o BUNDLE --profile PATH
@@ -215,7 +222,7 @@ let report_cli_error ~json message =
   else Printf.eprintf "error: %s\n%!" message;
   2
 
-let run ~check_source args =
+let run ?privacy_source ~check_source args =
   match parse args with
   | Help text -> print_string text; flush stdout; 0
   | Error error -> report_cli_error ~json:error.json error.message
@@ -223,7 +230,20 @@ let run ~check_source args =
       let json = options.common.Midnight_product_cli.json in
       let admitted = try
         let source = read_source options.source_path in
-        admit_source ~check_source ~filename:options.source_path ~source
+        let filename = options.source_path in
+        let source_digest = Digestif.SHA256.(to_hex (digest_string source)) in
+        let prepared = match privacy_source with
+          | Some privacy when privacy.claims_source ~filename ~source ->
+              (match privacy.check_source ~filename ~source with
+               | Error diagnostics -> Error diagnostics
+               | Ok checked -> Cabol_midnight.Product_service.prepare_privacy checked)
+          | _ ->
+              (match admit_source ~check_source ~filename ~source with
+               | Error diagnostics -> Error diagnostics
+               | Ok snapshot ->
+                   Cabol_midnight.Product_service.prepare_checked snapshot.checked)
+        in
+        Result.map (fun prepared -> prepared, source_digest) prepared
       with
       | Sys_error _ | Unix.Unix_error _ ->
           Error [ {
@@ -237,14 +257,7 @@ let run ~check_source args =
       in
       (match admitted with
        | Error diagnostics -> report_diagnostics ~json diagnostics
-       | Ok { checked; source_digest } ->
-           let prepared = match Cabol_midnight.Product_service.prepare_checked checked with
-             | Ok prepared -> Ok prepared
-             | Error diagnostics -> Error diagnostics
-           in
-           (match prepared with
-            | Error diagnostics -> report_diagnostics ~json diagnostics
-            | Ok prepared ->
+       | Ok (prepared, source_digest) ->
                 match options.command with
                 | Check ->
                     let report = Cabol_midnight.Product_service.source_check_json prepared in
@@ -283,4 +296,4 @@ let run ~check_source args =
                                   ] in
                                   if json then print_json report
                                   else Printf.printf "Compiled bundle %s.\n%!" output_dir;
-                                  0))))
+                                  0)))
