@@ -1023,6 +1023,8 @@ let main () =
       0
   | _ :: "midnight" :: rest ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;
+                      check_source = Cabol_cardalog.Midnight_map_check.check_source }
         ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
                           check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
         ~check_source:Cabol_cardalog.Midnight_check.check_source rest
@@ -1036,10 +1038,13 @@ let main () =
   | _ :: "check" :: rest
     when Cabol_midnight_frontend.Frontend_cli.selected
            ~claims_source:(fun ~filename ~source ->
-             Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
+             Cabol_cardalog.Midnight_map_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
              || Cabol_cardalog.Midnight_syntax.claims_source ~filename ~source)
            ("check" :: rest) ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;
+                      check_source = Cabol_cardalog.Midnight_map_check.check_source }
         ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
                           check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
         ~check_source:Cabol_cardalog.Midnight_check.check_source
@@ -1063,10 +1068,13 @@ let main () =
   | _ :: "compile" :: rest
     when Cabol_midnight_frontend.Frontend_cli.selected
            ~claims_source:(fun ~filename ~source ->
-             Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
+             Cabol_cardalog.Midnight_map_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
              || Cabol_cardalog.Midnight_syntax.claims_source ~filename ~source)
            ("compile" :: rest) ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;
+                      check_source = Cabol_cardalog.Midnight_map_check.check_source }
         ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
                           check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
         ~check_source:Cabol_cardalog.Midnight_check.check_source

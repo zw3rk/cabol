@@ -1,0 +1,780 @@
+module Map = Cabol_midnight.Map_input
+module Checked = Cabol_midnight.Checked_input
+module S = Midnight_map_syntax
+module T = Midnight_syntax
+
+exception Refusal of Checked.diagnostic
+exception Refusals of Checked.diagnostic list
+
+let to_map_span (at : S.span) : Map.span =
+  {
+    Map.filename = at.start_pos.filename;
+    line_start = at.start_pos.line;
+    col_start = max 0 (at.start_pos.column - 1);
+    line_end = at.end_pos.line;
+    col_end = max 0 (at.end_pos.column - 1);
+  }
+
+let to_checked_span (at : S.span) : Checked.span =
+  {
+    Checked.filename = at.start_pos.filename;
+    line_start = at.start_pos.line;
+    col_start = max 0 (at.start_pos.column - 1);
+    line_end = at.end_pos.line;
+    col_end = max 0 (at.end_pos.column - 1);
+  }
+
+let checked_of_map (d : Map.diagnostic) : Checked.diagnostic =
+  let span = d.Map.span in
+  {
+    Checked.code = d.Map.code;
+    message = d.Map.message;
+    span =
+      {
+        Checked.filename = span.Map.filename;
+        line_start = span.Map.line_start;
+        col_start = span.Map.col_start;
+        line_end = span.Map.line_end;
+        col_end = span.Map.col_end;
+      };
+  }
+
+let refuse (at : S.span) code message =
+  raise
+    (Refusal
+       {
+         Checked.code = code;
+         Checked.message = message;
+         Checked.span = to_checked_span at;
+       })
+
+let fallback_span filename : S.span =
+  let pos : T.position = { filename; line = 1; column = 1 } in
+  { start_pos = pos; end_pos = pos }
+
+let claims_source = S.claims_source
+
+let node (term : S.term S.located) = term.node
+
+let lower_atom (term : S.term S.located) =
+  match node term with
+  | T.Atom name when T.is_lower_identifier name -> name
+  | T.Atom _ ->
+      refuse term.span "CARDALOG-MIDNIGHT-MAP-TERM"
+        "Expected an atom using lowercase CardaLog identifier syntax"
+  | _ ->
+      refuse term.span "CARDALOG-MIDNIGHT-MAP-TERM"
+        "Expected a lowercase atom"
+
+let indicator (term : S.term S.located) =
+  match node term with
+  | T.Indicator (name, arity) -> name, arity
+  | _ ->
+      refuse term.span "CARDALOG-MIDNIGHT-MAP-PREDICATE"
+        "Expected a predicate indicator such as read_balance/1"
+
+let integer (term : S.term S.located) =
+  match node term with
+  | T.Integer value -> value
+  | _ ->
+      refuse term.span "CARDALOG-MIDNIGHT-MAP-TERM"
+        "Expected an integer literal"
+
+let expect_arity span name arguments count =
+  if List.length arguments <> count then
+    refuse span "CARDALOG-MIDNIGHT-MAP-ARITY"
+      (Printf.sprintf "%s requires exactly %d argument%s" name count
+         (if count = 1 then "" else "s"))
+
+let expect_atom term expected what =
+  let actual = lower_atom term in
+  if not (String.equal actual expected) then
+    refuse term.span "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+      (Printf.sprintf "%s must be %s" what expected)
+
+let expect_type term expected what =
+  let actual = lower_atom term in
+  if not (String.equal actual expected) then
+    refuse term.span "CARDALOG-MIDNIGHT-MAP-TYPE"
+      (Printf.sprintf "%s must be %s" what expected)
+
+(* A bare [argument(N)] reference: the only admitted key/value source.
+   Positions are compared as [Z] and the Uint64 domain is never
+   enumerated; no OCaml host integer carries a value. *)
+let argument_reference (term : S.term S.located) =
+  match node term with
+  | T.Call ((name : string S.located), [ position ])
+    when String.equal name.node "argument" ->
+      integer position, position.span
+  | _ ->
+      refuse term.span "CARDALOG-MIDNIGHT-MAP-REFERENCE"
+        "Map key and value sources must be bare argument(N) references"
+
+let position_before (left : S.span) (right : S.span) =
+  let open_pos (pos : T.position) = pos.line, pos.column in
+  open_pos left.start_pos < open_pos right.start_pos
+
+type entry_shape = { name : string; arity : int; span : S.span }
+
+let check_source ~filename ~source =
+  match S.parse ~filename source with
+  | Error (error : S.parse_error) ->
+      Error
+        [
+          {
+            Checked.code = "CARDALOG-MIDNIGHT-MAP-SYNTAX";
+            message = error.message;
+            span = to_checked_span error.span;
+          };
+        ]
+  | Ok program -> (
+      try
+        let default_span =
+          match program with
+          | (statement : S.statement S.located) :: _ -> statement.span
+          | [] -> fallback_span filename
+        in
+        let statements =
+          List.map
+            (fun (located : S.statement S.located) -> located.node)
+            program
+        in
+        let directives, clauses =
+          List.fold_left
+            (fun (directives, clauses) -> function
+              | T.Directive directive -> directive :: directives, clauses
+              | T.Clause clause -> directives, clause :: clauses
+              | T.Query (_, span) ->
+                  refuse span "CARDALOG-MIDNIGHT-MAP-QUERY"
+                    "Queries are not entries in a Midnight map contract")
+            ([], []) statements
+        in
+        let directives = List.rev directives and clauses = List.rev clauses in
+        let allowed =
+          [
+            "module"; "use_module"; "target"; "new_ledger"; "predicate";
+            "argument"; "determinism"; "public_input"; "write_after_success";
+            "read_after_success"; "entry";
+          ]
+        in
+        List.iter
+          (fun (directive : S.directive) ->
+            if not (List.mem directive.name.node allowed) then
+              refuse directive.span "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+                ("Unsupported Midnight map directive "
+               ^ directive.name.node))
+          directives;
+        let by_name name =
+          List.filter
+            (fun (directive : S.directive) ->
+              String.equal directive.name.node name)
+            directives
+        in
+        let one name =
+          match by_name name with
+          | [ (directive : S.directive) ] -> directive
+          | [] ->
+              refuse default_span "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+                ("Missing required directive " ^ name)
+          | (directive : S.directive) :: _ ->
+              refuse directive.span "CARDALOG-MIDNIGHT-MAP-DUPLICATE"
+                ("Directive " ^ name ^ " must occur exactly once")
+        in
+        let require_single_call name arity =
+          let directive = one name in
+          expect_arity directive.span name directive.arguments arity;
+          directive.arguments
+        in
+        let module_directive = one "module" in
+        expect_arity module_directive.span "module" module_directive.arguments
+          2;
+        let contract_name =
+          lower_atom (List.nth module_directive.arguments 0)
+        in
+        let export_term = List.nth module_directive.arguments 1 in
+        let export_terms =
+          match node export_term with
+          | T.List exports -> exports
+          | _ ->
+              refuse export_term.span "CARDALOG-MIDNIGHT-MAP-EXPORT"
+                "Module exports must be a nonempty list of map entries"
+        in
+        if export_terms = [] then
+          refuse export_term.span "CARDALOG-MIDNIGHT-MAP-EXPORT"
+            "The map contract exports at least one entry";
+        let entries =
+          List.map
+            (fun term ->
+              let name, arity = indicator term in
+              let width =
+                if Z.equal arity Z.one then 1
+                else if Z.equal arity (Z.of_int 2) then 2
+                else
+                  refuse term.span "CARDALOG-MIDNIGHT-MAP-ARITY"
+                    "Map entries are unary key reads or binary \
+                     insert-then-reads"
+              in
+              { name; arity = width; span = term.span })
+            export_terms
+        in
+        let seen_entries = ref [] in
+        List.iter
+          (fun entry ->
+            let key = entry.name, entry.arity in
+            if List.mem key !seen_entries then
+              refuse entry.span "CARDALOG-MIDNIGHT-MAP-DUPLICATE"
+                ("Entry " ^ entry.name ^ " is exported twice");
+            seen_entries := key :: !seen_entries)
+          entries;
+        let use_module = require_single_call "use_module" 1 |> List.hd in
+        expect_atom use_module "midnight_zkir_v1" "use_module/1";
+        let target = require_single_call "target" 1 |> List.hd in
+        expect_atom target "midnight_zkir_v1" "target/1";
+        let ledger = one "new_ledger" in
+        expect_arity ledger.span "new_ledger/3" ledger.arguments 3;
+        let ledger_name = lower_atom (List.nth ledger.arguments 0) in
+        (match node (List.nth ledger.arguments 1) with
+        | T.Call ((map_name : string S.located), [ key_type; value_type ])
+          when String.equal map_name.node "map" -> (
+            (match node key_type with
+            | T.Atom "bytes32" -> ()
+            | _ ->
+                refuse key_type.span "CARDALOG-MIDNIGHT-MAP-TYPE"
+                  "The map key type is bytes32");
+            match node value_type with
+            | T.Atom "uint64" -> ()
+            | _ ->
+                refuse value_type.span "CARDALOG-MIDNIGHT-MAP-TYPE"
+                  "The map value type is uint64")
+        | _ ->
+            refuse (List.nth ledger.arguments 1).span
+              "CARDALOG-MIDNIGHT-MAP-TYPE"
+              "The ledger type is map(bytes32, uint64)");
+        expect_atom (List.nth ledger.arguments 2) "empty_map"
+          "new_ledger/3 initial";
+        (* Entry-scoped directives name an exported entry before any
+           per-entry filtering, so a misspelled guard, write or read can
+           never be silently dropped. *)
+        let scoped_names =
+          [
+            "predicate"; "argument"; "determinism"; "public_input";
+            "write_after_success"; "read_after_success"; "entry";
+          ]
+        in
+        let indicator_of (directive : S.directive) =
+          match directive.arguments with
+          | first :: _ -> (
+              match node first with
+              | T.Indicator _ -> indicator first
+              | _ ->
+                  refuse first.span "CARDALOG-MIDNIGHT-MAP-PREDICATE"
+                    ("The first argument of " ^ directive.name.node
+                   ^ " must be an entry indicator"))
+          | [] ->
+              refuse directive.span "CARDALOG-MIDNIGHT-MAP-ARITY"
+                ("Directive " ^ directive.name.node
+               ^ " requires an entry indicator")
+        in
+        List.iter
+          (fun (directive : S.directive) ->
+            if List.mem directive.name.node scoped_names then
+              let name, arity = indicator_of directive in
+              let width =
+                if Z.equal arity Z.one then 1
+                else if Z.equal arity (Z.of_int 2) then 2
+                else
+                  refuse directive.span "CARDALOG-MIDNIGHT-MAP-ENTRY"
+                    "Entry indicators use arity 1 or 2"
+              in
+              if not (List.exists
+                        (fun entry ->
+                          String.equal entry.name name
+                          && entry.arity = width)
+                        entries)
+              then
+                refuse directive.span "CARDALOG-MIDNIGHT-MAP-ENTRY"
+                  ("Directive " ^ directive.name.node ^ " names " ^ name
+                 ^ ", which is not an exported map entry"))
+          directives;
+        let for_entry entry =
+          List.filter
+            (fun (directive : S.directive) ->
+              match directive.arguments with
+              | first :: _ -> (
+                  match node first with
+                  | T.Indicator (name, arity) ->
+                      String.equal name entry.name
+                      && Z.equal arity (Z.of_int entry.arity)
+                  | _ -> false)
+              | [] -> false)
+            directives
+        in
+        let check_entry entry =
+          let scoped = for_entry entry in
+          let find name =
+            List.filter
+              (fun (directive : S.directive) ->
+                String.equal directive.name.node name)
+              scoped
+          in
+          let exactly_once name what =
+            match find name with
+            | [ directive ] -> directive
+            | [] ->
+                refuse module_directive.span
+                  "CARDALOG-MIDNIGHT-MAP-DIRECTIVE"
+                  ("Entry " ^ entry.name ^ " is missing " ^ what)
+            | directive :: _ ->
+                refuse directive.span "CARDALOG-MIDNIGHT-MAP-DUPLICATE"
+                  ("Entry " ^ entry.name ^ " declares " ^ what
+                 ^ " more than once")
+          in
+          let _predicate = exactly_once "predicate" "predicate/1" in
+          let argument_directives = find "argument" in
+          let expected_positions =
+            List.init entry.arity (fun position -> position + 1)
+          in
+          List.iter
+            (fun (directive : S.directive) ->
+              expect_arity directive.span "argument/4" directive.arguments 4;
+              let position =
+                integer (List.nth directive.arguments 1)
+              in
+              let position_number =
+                try Z.to_int position with _ -> -1
+              in
+              if not (List.mem position_number expected_positions) then
+                refuse (List.nth directive.arguments 1).span
+                  "CARDALOG-MIDNIGHT-MAP-ARGUMENT"
+                  ("Entry " ^ entry.name ^ " takes argument positions "
+                  ^ String.concat " and "
+                      (List.map string_of_int expected_positions));
+              let expected_type =
+                if position_number = 1 then "bytes32" else "uint64"
+              in
+              expect_type (List.nth directive.arguments 2) expected_type
+                "argument type";
+              expect_atom (List.nth directive.arguments 3) "in"
+                "argument mode")
+            argument_directives;
+          let positions =
+            List.map
+              (fun (directive : S.directive) ->
+                integer (List.nth directive.arguments 1))
+              argument_directives
+          in
+          List.iter
+            (fun expected ->
+              let count =
+                List.length
+                  (List.filter
+                     (fun position -> Z.equal position (Z.of_int expected))
+                     positions)
+              in
+              if count <> 1 then
+                refuse module_directive.span
+                  "CARDALOG-MIDNIGHT-MAP-ARGUMENT"
+                  ("Entry " ^ entry.name ^ " declares argument " ^ string_of_int
+                     expected ^ " exactly once"))
+            expected_positions;
+          let determinism = exactly_once "determinism" "determinism/2" in
+          expect_arity determinism.span "determinism/2" determinism.arguments
+            2;
+          expect_atom (List.nth determinism.arguments 1) "det"
+            "determinism/2";
+          let public_inputs = find "public_input" in
+          List.iter
+            (fun (directive : S.directive) ->
+              expect_arity directive.span "public_input/4"
+                directive.arguments 4;
+              let position =
+                integer (List.nth directive.arguments 1)
+              in
+              let position_number =
+                try Z.to_int position with _ -> -1
+              in
+              if not (List.mem position_number expected_positions) then
+                refuse (List.nth directive.arguments 1).span
+                  "CARDALOG-MIDNIGHT-MAP-PUBLIC-INPUT"
+                  ("Entry " ^ entry.name ^ " binds public inputs at its own \
+                    argument positions");
+              let expected_type =
+                if position_number = 1 then "bytes32" else "uint64"
+              in
+              expect_type (List.nth directive.arguments 3) expected_type
+                "public_input/4 type";
+              let alias = lower_atom (List.nth directive.arguments 2) in
+              if String.equal alias ledger_name then
+                refuse (List.nth directive.arguments 2).span
+                  "CARDALOG-MIDNIGHT-MAP-ALIAS"
+                  ("Public input alias " ^ alias
+                 ^ " shadows the ledger map cell"))
+            public_inputs;
+          let input_positions =
+            List.map
+              (fun (directive : S.directive) ->
+                integer (List.nth directive.arguments 1))
+              public_inputs
+          in
+          List.iter
+            (fun expected ->
+              let count =
+                List.length
+                  (List.filter
+                     (fun position -> Z.equal position (Z.of_int expected))
+                     input_positions)
+              in
+              if count <> 1 then
+                refuse module_directive.span
+                  "CARDALOG-MIDNIGHT-MAP-PUBLIC-INPUT"
+                  ("Entry " ^ entry.name ^ " binds public input "
+                  ^ string_of_int expected ^ " exactly once"))
+            expected_positions;
+          let aliases =
+            List.map
+              (fun (directive : S.directive) ->
+                lower_atom (List.nth directive.arguments 2))
+              public_inputs
+          in
+          if
+            List.length (List.sort_uniq String.compare aliases)
+            <> List.length aliases
+          then
+            refuse module_directive.span "CARDALOG-MIDNIGHT-MAP-ALIAS"
+              ("Entry " ^ entry.name
+             ^ " reuses a public input alias within its own scope");
+          let alias_at position =
+            let directive =
+              List.find
+                (fun (directive : S.directive) ->
+                  Z.equal
+                    (integer (List.nth directive.arguments 1))
+                    (Z.of_int position))
+                public_inputs
+            in
+            ( lower_atom (List.nth directive.arguments 2),
+              (List.nth directive.arguments 2).span )
+          in
+          let entry_directive = exactly_once "entry" "entry/2" in
+          expect_arity entry_directive.span "entry/2"
+            entry_directive.arguments 2;
+          expect_atom (List.nth entry_directive.arguments 1) "uint64"
+            "entry/2 result";
+          let check_write (directive : S.directive) =
+            expect_arity directive.span "write_after_success/5"
+              directive.arguments 5;
+            expect_atom (List.nth directive.arguments 1) ledger_name
+              "write_after_success/5 cell";
+            (match node (List.nth directive.arguments 2) with
+            | T.Call ((insert_name : string S.located), [ key_term; value_term
+              ])
+              when String.equal insert_name.node "insert" ->
+                let key_position, _ = argument_reference key_term in
+                let value_position, _ = argument_reference value_term in
+                if not (Z.equal key_position Z.one) then
+                  refuse key_term.span "CARDALOG-MIDNIGHT-MAP-KEY"
+                    "The insert key is argument(1)";
+                if not (Z.equal value_position (Z.of_int 2)) then
+                  refuse value_term.span "CARDALOG-MIDNIGHT-MAP-VALUE"
+                    "The inserted value is argument(2)"
+            | _ ->
+                refuse (List.nth directive.arguments 2).span
+                  "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
+                  "The insert source is insert(argument(1), argument(2))");
+            expect_atom (List.nth directive.arguments 3) "once"
+              "write_after_success/5 multiplicity";
+            expect_atom (List.nth directive.arguments 4) "disclosed"
+              "write_after_success/5 disclosure"
+          in
+          let writes = find "write_after_success" in
+          List.iter check_write writes;
+          let write =
+            match entry.arity, writes with
+            | 1, _ :: _ ->
+                refuse (List.hd writes).span
+                  "CARDALOG-MIDNIGHT-MAP-WRITE"
+                  ("Entry " ^ entry.name
+                 ^ " is a read-only lookup and stages no insert")
+            | 1, [] -> None
+            | _, [] ->
+                refuse module_directive.span
+                  "CARDALOG-MIDNIGHT-MAP-WRITE"
+                  ("Entry " ^ entry.name
+                 ^ " stages one disclosed insert before its read")
+            | _, [ single ] -> Some single
+            | _, first :: _ ->
+                (* Identical duplicate effects collapse with set semantics
+                   before the order check; any surviving write validated
+                   above, so all duplicates are identical. *)
+                Some first
+          in
+          let check_read (directive : S.directive) =
+            expect_arity directive.span "read_after_success/4"
+              directive.arguments 4;
+            expect_atom (List.nth directive.arguments 1) ledger_name
+              "read_after_success/4 cell";
+            (match node (List.nth directive.arguments 2) with
+            | T.Call ((key_name : string S.located), [ key_term ])
+              when String.equal key_name.node "key" ->
+                let key_position, _ = argument_reference key_term in
+                if not (Z.equal key_position Z.one) then
+                  refuse key_term.span "CARDALOG-MIDNIGHT-MAP-KEY"
+                    "The read key is argument(1)"
+            | _ ->
+                refuse (List.nth directive.arguments 2).span
+                  "CARDALOG-MIDNIGHT-MAP-READ-SOURCE"
+                  "The read source is key(argument(1))");
+            expect_atom (List.nth directive.arguments 3) "once"
+              "read_after_success/4 multiplicity"
+          in
+          let reads = find "read_after_success" in
+          List.iter check_read reads;
+          let read =
+            match reads with
+            | [] ->
+                refuse module_directive.span
+                  "CARDALOG-MIDNIGHT-MAP-READ"
+                  ("Entry " ^ entry.name ^ " stages one present read")
+            | [ single ] -> single
+            | first :: _ -> first
+          in
+          (match write with
+          | None -> ()
+          | Some insert ->
+              if not (position_before insert.span read.span) then
+                refuse insert.span "CARDALOG-MIDNIGHT-MAP-ORDER"
+                  ("Entry " ^ entry.name
+                 ^ " stages its disclosed insert before its same-key read"));
+          (* Universal Horn facts, specialized at validated ground entry
+             calls: exactly one alpha-equivalence class of empty-body facts
+             with distinct named variables covering every [in] position.
+             Alpha-renamed duplicates collapse; constants, repeated
+             variables, bodies and missing facts refuse. The generic finite
+             planner is not consulted and the Uint64 domain is never
+             enumerated. *)
+          let entry_facts =
+            List.filter_map
+              (fun (clause : S.clause) ->
+                match node clause.head with
+                | T.Call ((head_name : string S.located), head_arguments)
+                  when String.equal head_name.node entry.name ->
+                    if List.length head_arguments <> entry.arity then
+                      refuse clause.span "CARDALOG-MIDNIGHT-MAP-CLAUSE"
+                        ("Entry " ^ entry.name ^ " takes " ^ string_of_int
+                           entry.arity ^ " head positions");
+                    if clause.body <> [] then
+                      refuse clause.span "CARDALOG-MIDNIGHT-MAP-RULE-BODY"
+                        ("Entry " ^ entry.name
+                       ^ " is a universal fact with an empty body");
+                    let variables =
+                      List.map
+                        (fun argument ->
+                          match node argument with
+                          | T.Variable name -> name
+                          | _ ->
+                              refuse argument.span
+                                "CARDALOG-MIDNIGHT-MAP-FACT"
+                                ("Entry " ^ entry.name
+                               ^ " binds every head position to a distinct \
+                                  named variable"))
+                        head_arguments
+                    in
+                    if
+                      List.length (List.sort_uniq String.compare variables)
+                      <> List.length variables
+                    then
+                      refuse clause.span "CARDALOG-MIDNIGHT-MAP-FACT"
+                        ("Entry " ^ entry.name
+                       ^ " repeats a head variable");
+                    Some clause.span
+                | _ -> None)
+              clauses
+          in
+          List.iter
+            (fun (clause : S.clause) ->
+              match node clause.head with
+              | T.Call ((head_name : string S.located), _) ->
+                  if
+                    not
+                      (List.exists
+                         (fun exported ->
+                           String.equal exported.name head_name.node)
+                         entries)
+                  then
+                    refuse clause.span "CARDALOG-MIDNIGHT-MAP-CLAUSE"
+                      ("Clause " ^ head_name.node
+                     ^ " is not an exported map entry")
+              | _ ->
+                  refuse clause.span "CARDALOG-MIDNIGHT-MAP-CLAUSE"
+                    "Map clauses are universal entry facts")
+            clauses;
+          if entry_facts = [] then
+            refuse module_directive.span "CARDALOG-MIDNIGHT-MAP-FACT"
+              ("Entry " ^ entry.name
+             ^ " needs its universal ground-call fact");
+          (entry, write, read, entry_directive, alias_at)
+        in
+        let resolved = List.map check_entry entries in
+        let id ordinal : Map.declaration_id =
+          { Map.frontend = "cardalog"; ordinal }
+        in
+        let map_id = id 0 in
+        let next_ordinal = ref 1 in
+        let fresh () =
+          let ordinal = !next_ordinal in
+          incr next_ordinal;
+          id ordinal
+        in
+        let ledger_declaration : Map.declaration =
+          {
+            Map.id = map_id;
+            name = ledger_name;
+            value_type = Map.Map_bytes32_uint64;
+            storage = Map.Public_ledger;
+            initial_value = Map.Empty_map;
+            source_metadata = None;
+            span = to_map_span (one "new_ledger").span;
+          }
+        in
+        let declarations = ref [ ledger_declaration ] in
+        let lowered_entries =
+          List.map
+            (fun
+              ( (entry : entry_shape),
+                (write : S.directive option),
+                (read : S.directive),
+                (entry_directive : S.directive),
+                alias_at )
+              ->
+              let key_alias, key_span = alias_at 1 in
+              let key_id = fresh () in
+              let key_declaration : Map.declaration =
+                {
+                  Map.id = key_id;
+                  name = key_alias;
+                  value_type = Map.Bytes32;
+                  storage = Map.Public_argument;
+                  initial_value = Map.No_initial_value;
+                  source_metadata = None;
+                  span = to_map_span key_span;
+                }
+              in
+              declarations := key_declaration :: !declarations;
+              let value_id =
+                if entry.arity = 2 then (
+                  let value_alias, value_span = alias_at 2 in
+                  let value_id = fresh () in
+                  let value_declaration : Map.declaration =
+                    {
+                      Map.id = value_id;
+                      name = value_alias;
+                      value_type = Map.Uint64;
+                      storage = Map.Public_argument;
+                      initial_value = Map.No_initial_value;
+                      source_metadata = None;
+                      span = to_map_span value_span;
+                    }
+                  in
+                  declarations := value_declaration :: !declarations;
+                  Some value_id)
+                else None
+              in
+              let entry_id = fresh () in
+              let read_key_span =
+                let read_key = List.nth read.arguments 2 in
+                match node read_key with
+                | T.Call (_, [ key_term ]) -> (
+                    match node key_term with
+                    | T.Call (_, [ position ]) -> position.span
+                    | _ -> read_key.span)
+                | _ -> read_key.span
+              in
+              let arguments =
+                match value_id with
+                | None -> [ key_id ]
+                | Some value -> [ key_id; value ]
+              in
+              let map_read : Map.expression =
+                Map.Map_read
+                  {
+                    map = map_id;
+                    key = Map.Reference (key_id, to_map_span read_key_span);
+                    span = to_map_span read.span;
+                  }
+              in
+              let effects =
+                match write, value_id with
+                | None, None ->
+                    [
+                      Map.Return_uint64
+                        {
+                          value = map_read;
+                          span = to_map_span entry_directive.span;
+                        };
+                    ]
+                | Some insert, Some value ->
+                    let insert_key_span, insert_value_span =
+                      let source = List.nth insert.arguments 2 in
+                      match node source with
+                      | T.Call (_, [ key_term; value_term ]) -> (
+                          let key_span =
+                            match node key_term with
+                            | T.Call (_, [ position ]) -> position.span
+                            | _ -> key_term.span
+                          in
+                          let value_span =
+                            match node value_term with
+                            | T.Call (_, [ position ]) -> position.span
+                            | _ -> value_term.span
+                          in
+                          key_span, value_span)
+                      | _ -> source.span, source.span
+                    in
+                    [
+                      Map.Insert_disclosed
+                        {
+                          map = map_id;
+                          key =
+                            Map.Reference
+                              (key_id, to_map_span insert_key_span);
+                          value =
+                            Map.Reference
+                              (value, to_map_span insert_value_span);
+                          span = to_map_span insert.span;
+                        };
+                      Map.Return_uint64
+                        {
+                          value = map_read;
+                          span = to_map_span entry_directive.span;
+                        };
+                    ]
+                | _ -> assert false
+              in
+              {
+                Map.id = entry_id;
+                name = entry.name;
+                arguments;
+                effects;
+                result_type = Map.Uint64;
+                span = to_map_span entry_directive.span;
+              })
+            resolved
+        in
+        let contract : Map.contract =
+          {
+            Map.frontend = "cardalog";
+            name = contract_name;
+            target = Map.Midnight_zkir_v1;
+            map = map_id;
+            declarations = List.rev !declarations;
+            entries = lowered_entries;
+            span = to_map_span module_directive.span;
+          }
+        in
+        (match Map.check contract with
+        | Ok checked -> Ok checked
+        | Error diagnostics ->
+            raise (Refusals (List.map checked_of_map diagnostics)))
+      with
+      | Refusal diagnostic -> Error [ diagnostic ]
+      | Refusals diagnostics -> Error diagnostics)
