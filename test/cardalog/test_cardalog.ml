@@ -7679,14 +7679,13 @@ let test_member_without_residual_sc _ =
        (eval
           (record_vesting_context ~beneficiary:"ben" ~deadline:1000
              ~signatories:[ "cust" ] ~validity_lower:2000)));
-  (* The family ScriptContext boundary is MAX 8. Membership must validate the
-     complete cardinality before an early or late match can accept. *)
+  (* Limit removal, 2026-10-14: membership reads the whole signatory list. *)
   let ninth = "s9" in
   let nine =
     [ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8"; ninth ]
   in
-  assert_bool "nine signers reject at the MAX8 boundary"
-    (Eval_reference.is_failure
+  assert_bool "nine signers accept when the beneficiary is last"
+    (Eval_reference.is_unit_success
        (eval
           (record_vesting_context ~beneficiary:ninth ~deadline:1000
              ~signatories:nine ~validity_lower:2000)))

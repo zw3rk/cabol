@@ -122,9 +122,9 @@ let build_lowered (plan : Plan.candidate) =
     | Error e -> fragment_failure plan.spans.finish "C7 finish" e
   in
   let* residual =
-    (* Enrolled RB-01 walk bound (S=8). Canonical [plan.max_signatories]
-       fits an int and is ≤ that ceiling, so Enrolled.bounds is the
-       plan bound. Flagship --flagship fc03 must not omit [?max_signatories]. *)
+    (* The signatory walk reads the whole list. [plan.max_signatories]
+       stays the planner's finite bound and is not a walk cap.
+       Limit removal, 2026-10-14. *)
     match
       Enrolled.bounded_authorized_signer_count_at_least ~bounds:Enrolled.bounds
         ~scope ~context_var:"ctx" ~authorized:plan.authorized_bytes ~threshold

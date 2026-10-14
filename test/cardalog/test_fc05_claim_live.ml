@@ -373,11 +373,12 @@ let test_same_compiled_artifact_live_matrix _ =
        live_context ~signers:[ "ben" ]
          [ output "ben" 1; output "ben" 2; output "ben" 3; output "ben" 4;
            output "ben" 5; output "ben" 6; output "ben" 7; output "ben" 8 ] 100, true);
+      (* Limit removal, 2026-10-14: the ninth row is not an overflow. *)
       ("ninth output",
        live_context ~signers:[ "ben" ]
          [ output "ben" 1; output "ben" 2; output "ben" 3; output "ben" 4;
            output "ben" 5; output "ben" 6; output "ben" 7; output "ben" 8;
-           output "other" 9 ] 100, false);
+           output "other" 9 ] 100, true);
       ("eight signers needed last",
        live_context
          ~signers:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "ben" ]
@@ -385,7 +386,7 @@ let test_same_compiled_artifact_live_matrix _ =
       ("nine signers needed last",
        live_context
          ~signers:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8"; "ben" ]
-         [ output "ben" 2; output "ben" 3 ] 100, false) ]
+         [ output "ben" 2; output "ben" 3 ] 100, true) ]
   in
   List.iter
     (fun (label, data, expected) ->
@@ -480,20 +481,6 @@ let expected_claim_use_site_names =
       ("c5_claim_signer", "signer_loop", 0);
       ("c5_claim_signer", "signer_list_k", 0);
       ("c5_claim_signer", "signer_list", 0);
-      ("c5_claim_signer", "signer_bound_null_k", 0);
-      ("c5_claim_signer", "signer_bound_is_nil", 0);
-      ("c5_claim_signer", "signer_bound_tail_k", 0);
-      ("c5_claim_signer", "signer_bound_tail", 0);
-      ("c5_claim_signer", "signer_bound_self", 0);
-      ("c5_claim_signer", "signer_bound_xs", 0);
-      ("c5_claim_signer", "signer_bound_loop", 0);
-      ("c5_claim_signer", "signer_bound_list_k", 0);
-      ("c5_claim_signer", "signer_bound_list", 0);
-      ("c5_claim_signer", "signer_remaining", 0);
-      ("c5_claim_signer", "signer_remaining2", 0);
-      ("c5_claim_signer", "signer_decrement_k", 0);
-      ("c5_claim_signer", "signer_overflow_bound_k", 0);
-      ("c5_claim_signer", "signer_overflow_bound", 0);
       (* S1 ABI migration: the paid walk allocates through
          allocate_bounded_value_paid_names (enrolled O=8 bound). *)
       ("c5_claim_paid_threshold", "paid_outputs_list_k", 0);
@@ -510,11 +497,6 @@ let expected_claim_use_site_names =
       ("c5_claim_paid_loop", "paid_loop_seen", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound", 0);
-      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
       ("c5_claim_paid_loop", "paid_seen_init_k", 0);
       ("c5_claim_paid_loop", "paid_seen_init", 0);
       ("c5_claim_paid_sum", "paid_state_k", 0);

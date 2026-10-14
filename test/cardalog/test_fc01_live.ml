@@ -340,11 +340,6 @@ let expected_fc01_use_site_names =
       ("c4i_paid_loop", "paid_loop_seen", 0);
       ("c4i_paid_loop", "paid_loop_null_k", 0);
       ("c4i_paid_loop", "paid_loop_is_nil", 0);
-      ("c4i_paid_loop", "paid_loop_remaining", 0);
-      ("c4i_paid_overflow", "paid_overflow_bound_k", 0);
-      ("c4i_paid_overflow", "paid_overflow_bound", 0);
-      ("c4i_paid_loop", "paid_loop_decrement_k", 0);
-      ("c4i_paid_loop", "paid_loop_remaining2", 0);
       ("c4i_paid_loop", "paid_seen_init_k", 0);
       ("c4i_paid_loop", "paid_seen_init", 0);
       ("c4i_paid_sum", "paid_state_k", 0);
@@ -564,6 +559,9 @@ let test_same_artifact_live_matrix _ =
               output "pad" 0; output "other" 9; output "ben" 2; output "ben" 3 ]
           ~lower:100,
         true );
+      (* Limit removal, 2026-10-14: the paid walk reads the whole output
+         list. The planner's finite bound is not a walk cap. A malformed
+         ninth element still rejects. *)
       ( "nine outputs needed last",
         context
           ~outputs:
@@ -571,7 +569,7 @@ let test_same_artifact_live_matrix _ =
               output "pad" 0; output "pad" 0; output "other" 9; output "ben" 2;
               output "ben" 3 ]
           ~lower:100,
-        false );
+        true );
       ( "ninth output malformed",
         context
           ~outputs:

@@ -90,20 +90,6 @@ let expected_claim_use_site_names =
       ("c5_claim_signer", "signer_loop", 0);
       ("c5_claim_signer", "signer_list_k", 0);
       ("c5_claim_signer", "signer_list", 0);
-      ("c5_claim_signer", "signer_bound_null_k", 0);
-      ("c5_claim_signer", "signer_bound_is_nil", 0);
-      ("c5_claim_signer", "signer_bound_tail_k", 0);
-      ("c5_claim_signer", "signer_bound_tail", 0);
-      ("c5_claim_signer", "signer_bound_self", 0);
-      ("c5_claim_signer", "signer_bound_xs", 0);
-      ("c5_claim_signer", "signer_bound_loop", 0);
-      ("c5_claim_signer", "signer_bound_list_k", 0);
-      ("c5_claim_signer", "signer_bound_list", 0);
-      ("c5_claim_signer", "signer_remaining", 0);
-      ("c5_claim_signer", "signer_remaining2", 0);
-      ("c5_claim_signer", "signer_decrement_k", 0);
-      ("c5_claim_signer", "signer_overflow_bound_k", 0);
-      ("c5_claim_signer", "signer_overflow_bound", 0);
       (* S1 ABI migration: the paid walk allocates through
          allocate_bounded_value_paid_names (enrolled O=8 bound). *)
       ("c5_claim_paid_threshold", "paid_outputs_list_k", 0);
@@ -120,11 +106,6 @@ let expected_claim_use_site_names =
       ("c5_claim_paid_loop", "paid_loop_seen", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound", 0);
-      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
       ("c5_claim_paid_loop", "paid_seen_init_k", 0);
       ("c5_claim_paid_loop", "paid_seen_init", 0);
       ("c5_claim_paid_sum", "paid_state_k", 0);
@@ -431,20 +412,6 @@ let expected_dispatch_use_site_names =
       ("c5_claim_signer", "signer_loop", 0);
       ("c5_claim_signer", "signer_list_k", 0);
       ("c5_claim_signer", "signer_list", 0);
-      ("c5_claim_signer", "signer_bound_null_k", 0);
-      ("c5_claim_signer", "signer_bound_is_nil", 0);
-      ("c5_claim_signer", "signer_bound_tail_k", 0);
-      ("c5_claim_signer", "signer_bound_tail", 0);
-      ("c5_claim_signer", "signer_bound_self", 0);
-      ("c5_claim_signer", "signer_bound_xs", 0);
-      ("c5_claim_signer", "signer_bound_loop", 0);
-      ("c5_claim_signer", "signer_bound_list_k", 0);
-      ("c5_claim_signer", "signer_bound_list", 0);
-      ("c5_claim_signer", "signer_remaining", 0);
-      ("c5_claim_signer", "signer_remaining2", 0);
-      ("c5_claim_signer", "signer_decrement_k", 0);
-      ("c5_claim_signer", "signer_overflow_bound_k", 0);
-      ("c5_claim_signer", "signer_overflow_bound", 0);
       (* S1 ABI migration: the paid walk allocates through
          allocate_bounded_value_paid_names (enrolled O=8 bound). *)
       ("c5_claim_paid_threshold", "paid_outputs_list_k", 0);
@@ -461,11 +428,6 @@ let expected_dispatch_use_site_names =
       ("c5_claim_paid_loop", "paid_loop_seen", 0);
       ("c5_claim_paid_loop", "paid_loop_null_k", 0);
       ("c5_claim_paid_loop", "paid_loop_is_nil", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound_k", 0);
-      ("c5_claim_paid_overflow", "paid_overflow_bound", 0);
-      ("c5_claim_paid_loop", "paid_loop_decrement_k", 0);
-      ("c5_claim_paid_loop", "paid_loop_remaining2", 0);
       ("c5_claim_paid_loop", "paid_seen_init_k", 0);
       ("c5_claim_paid_loop", "paid_seen_init", 0);
       ("c5_claim_paid_sum", "paid_state_k", 0);
@@ -609,20 +571,6 @@ let expected_dispatch_use_site_names =
       ("c4j_cancel_signer", "signer_loop", 0);
       ("c4j_cancel_signer", "signer_list_k", 0);
       ("c4j_cancel_signer", "signer_list", 0);
-      ("c4j_cancel_signer", "signer_bound_null_k", 0);
-      ("c4j_cancel_signer", "signer_bound_is_nil", 0);
-      ("c4j_cancel_signer", "signer_bound_tail_k", 0);
-      ("c4j_cancel_signer", "signer_bound_tail", 0);
-      ("c4j_cancel_signer", "signer_bound_self", 0);
-      ("c4j_cancel_signer", "signer_bound_xs", 0);
-      ("c4j_cancel_signer", "signer_bound_loop", 0);
-      ("c4j_cancel_signer", "signer_bound_list_k", 0);
-      ("c4j_cancel_signer", "signer_bound_list", 0);
-      ("c4j_cancel_signer", "signer_remaining", 0);
-      ("c4j_cancel_signer", "signer_remaining2", 0);
-      ("c4j_cancel_signer", "signer_decrement_k", 0);
-      ("c4j_cancel_signer", "signer_overflow_bound_k", 0);
-      ("c4j_cancel_signer", "signer_overflow_bound", 0);
       ("c6b_redeemer_projection", "context_unconstr_k", 0);
       ("c6b_redeemer_projection", "context_pair", 0);
       ("c6b_redeemer_projection", "context_tag_k", 0);
@@ -1108,29 +1056,29 @@ let test_runtime_matrix _ =
     (context ~redeemer_int:0
        ~signatories:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "ben" ]
        ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) true;
-  assert_result compiled "claim ninth signer rejects"
+  assert_result compiled "claim ninth signer accepts"
     (context ~redeemer_int:0
        ~signatories:[ "ben"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
-       ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) false;
+       ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100) true;
   assert_result compiled "cancel missing custodian rejects"
     (context ~redeemer_int:1 ~signatories:[] ~outputs:[] ~lower:0) false;
   assert_result compiled "cancel eighth signer accepts"
     (context ~redeemer_int:1
        ~signatories:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "cust" ]
        ~outputs:[] ~lower:0) true;
-  assert_result compiled "cancel ninth signer rejects"
+  assert_result compiled "cancel ninth signer accepts"
     (context ~redeemer_int:1
        ~signatories:[ "cust"; "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8" ]
-       ~outputs:[] ~lower:0) false;
+       ~outputs:[] ~lower:0) true;
   (* S1: byte-identical outputs dedup (Set semantics) — distinct values. *)
   let eight_outputs = List.init 8 (fun i -> "ben", i + 1) in
   let nine_outputs = List.init 9 (fun i -> "ben", i + 1) in
   assert_result compiled "claim eight outputs accept"
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:eight_outputs ~lower:100)
     true;
-  assert_result compiled "claim ninth output rejects"
+  assert_result compiled "claim ninth output accepts"
     (context ~redeemer_int:0 ~signatories:[ "ben" ] ~outputs:nine_outputs ~lower:100)
-    false;
+    true;
   assert_result compiled "cancel is lazy over over-bound claim outputs"
     (context ~redeemer_int:1 ~signatories:[ "cust" ] ~outputs:nine_outputs ~lower:0) true;
   assert_result compiled "cancel is lazy over malformed claim outputs"

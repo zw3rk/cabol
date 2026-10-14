@@ -470,7 +470,8 @@ let test_same_artifact_live_matrix _ =
       ("unrelated", [ "unrelated"; "other" ], false);
       ("eight with two", [ "alice"; "unrelated1"; "unrelated2"; "unrelated3";
                             "unrelated4"; "unrelated5"; "unrelated6"; "bob" ], true);
-      ("nine overflow", [ "alice"; "bob"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7" ], false) ]
+      (* Limit removal, 2026-10-14: nine signers are not an overflow. *)
+      ("nine signers accept", [ "alice"; "bob"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7" ], true) ]
   in
   List.iter
     (fun (label, signatories, expected) ->
@@ -566,13 +567,13 @@ let test_pluc_cost_when_available _ =
      | Ok cost -> report "below-threshold" (Ok cost))
 
 let test_structural_overflow_before_decode _ =
-  (* Enrolled S=8 remaining-counter is the live overflow gate. *)
+  (* Limit removal, 2026-10-14: the walk has no signatory-length counter. *)
   let locs = match Cps.source_map_locs compiled with
     | Some locs -> locs
     | None -> assert_failure "missing C7 source-map locations" in
   let needle = encoded_name "signer_overflow_bound_k" in
-  assert_bool "enrolled walk emits overflow remaining-counter"
-    (List.exists (fun (name, _) -> contains name needle) locs.use_locs)
+  assert_bool "walk emits no signatory-length counter"
+    (not (List.exists (fun (name, _) -> contains name needle) locs.use_locs))
 
 let suite =
   "fc03_live"

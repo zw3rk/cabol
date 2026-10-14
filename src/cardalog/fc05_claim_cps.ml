@@ -100,8 +100,9 @@ let build_decoded_fragment_internal ~context ~scope ~minimum ~deadline
     | Error e -> Error e
   in
   let* paid =
-    (* Enrolled RB-01 walk bound (O=8). Canonical [plan.max_outputs] fits
-       an int and is ≤ that ceiling, so Enrolled.bounds is the plan bound. *)
+    (* The output walk reads the whole list. [plan.max_outputs] stays
+       the planner's finite bound and is not a walk cap.
+       Limit removal, 2026-10-14. *)
     match
       Enrolled.bounded_value_paid_to_at_least_in_context
         ~bounds:Enrolled.bounds ~context

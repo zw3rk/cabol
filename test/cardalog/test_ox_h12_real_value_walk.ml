@@ -446,31 +446,41 @@ let test_group_b_bound_preflight _ =
     (eval_arts arts (ctx_of ~output_lovelaces:[ 10 ]))
 
 (* -------------------------------------------------------------------------- *)
-(* Group C: omitted / negative max_outputs — no artifact                      *)
+(* Group C: omitted max_outputs reads the whole list; negative is E2831.     *)
+(* Limit removal, 2026-10-14.                                                 *)
 (* -------------------------------------------------------------------------- *)
 
 let test_group_c_omitted_and_negative_bounds _ =
   let omitted =
-    Rel.compile_residual_sc_outputs_sum ~name:"CardaLog-OX-H12-E2830"
+    Rel.compile_residual_sc_outputs_sum ~name:"CardaLog-OX-H12-unbounded"
       ~threshold:10 ()
   in
-  assert_no_artifact ~msg:"omitted max_outputs produces no artifact" omitted;
-  assert_code ~msg:"omitted max_outputs is CLOG-E2830" omitted "CLOG-E2830";
+  let arts =
+    match omitted.artifacts with
+    | None ->
+        assert_failure
+          ("omitted max_outputs must compile: "
+          ^ String.concat "; " (List.map Diag.to_string omitted.diagnostics))
+    | Some arts -> arts
+  in
+  (* Nine outputs, the payment last, sum to the threshold. *)
+  assert_unit ~msg:"omitted max: payment in output 9 accepts"
+    (eval_arts arts
+       (ctx_of ~output_lovelaces:[ 0; 0; 0; 0; 0; 0; 0; 0; 10 ]));
+  assert_failure_outcome ~msg:"omitted max: nine outputs without payment reject"
+    (eval_arts arts
+       (ctx_of ~output_lovelaces:[ 0; 0; 0; 0; 0; 0; 0; 0; 0 ]));
   let negative =
     Rel.compile_residual_sc_outputs_sum ~name:"CardaLog-OX-H12-E2831"
       ~threshold:10 ~max_outputs:(-1) ()
   in
   assert_no_artifact ~msg:"negative max_outputs produces no artifact" negative;
   assert_code ~msg:"negative max_outputs is CLOG-E2831" negative "CLOG-E2831";
-  let omitted_eval, ev_omitted =
-    Rel.eval_residual_sc_outputs_sum ~name:"CardaLog-OX-H12-E2830-eval"
+  let _omitted_eval, ev_omitted =
+    Rel.eval_residual_sc_outputs_sum ~name:"CardaLog-OX-H12-unbounded-eval"
       ~threshold:10 spending_fixture ~output_lovelaces:[ 6; 4 ]
   in
-  assert_no_artifact ~msg:"eval omitted max_outputs produces no artifact"
-    omitted_eval;
-  assert_code ~msg:"eval omitted max_outputs is CLOG-E2830" omitted_eval
-    "CLOG-E2830";
-  assert_failure_outcome ~msg:"eval omitted bound is Failure" ev_omitted;
+  assert_unit ~msg:"eval omitted max walks the whole list" ev_omitted;
   let negative_eval, _ =
     Rel.eval_residual_sc_outputs_sum ~name:"CardaLog-OX-H12-E2831-eval"
       ~threshold:10 ~max_outputs:(-3) spending_fixture
@@ -517,7 +527,7 @@ let suite =
          >:: test_group_a_structural_evidence;
          "group B: N / N+1 / sufficient-prefix over-bound tail"
          >:: test_group_b_bound_preflight;
-         "group C: omitted CLOG-E2830 and negative CLOG-E2831"
+         "group C: omitted walks the list; negative is CLOG-E2831"
          >:: test_group_c_omitted_and_negative_bounds;
          "empty outputs contribute zero ADA" >:: test_empty_outputs_zero_ada;
        ]
