@@ -1,0 +1,2 @@
+:- scalar(fixed_blob, bytes(5)).
+:- constructor(fixed_datum, 0, fixed_datum(fixed_blob, integer)).

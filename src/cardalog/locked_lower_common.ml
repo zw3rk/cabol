@@ -604,6 +604,35 @@ let decode_constr scope ?(mode = Bool) (span : Builder.span) ~scrutinee ~index ~
                       in
                       Ok (Builder.if_ span tag_ok yes fail)))))
 
+(* A literal uses the field's resolved scalar. A kind or a byte width
+   that the literal cannot have is a located refusal. A matching literal
+   still decodes with that kind and width, then compares the value. *)
+let literal_boundary (span : Syntax.span) ~got ~length resolution =
+  match resolution with
+  | None -> Ok (got, None)
+  | Some Resolved_structural ->
+      lower_error span
+        "cannot lower: a literal pattern does not match a declared record"
+  | Some (Resolved_scalar (rep, width)) ->
+      if rep <> got then
+        lower_error span
+          (Printf.sprintf
+             "cannot lower: this literal is %s and the field scalar is %s"
+             (string_of_rep got) (string_of_rep rep))
+      else
+        match (width, length) with
+        | Some declared, Some actual when declared <> actual ->
+            lower_error span
+              (Printf.sprintf
+                 "cannot lower: this literal is %d bytes and the field scalar is bytes(%d)"
+                 actual declared)
+        | Some declared, None ->
+            lower_error span
+              (Printf.sprintf
+                 "cannot lower: this literal is not bytes and the field scalar is bytes(%d)"
+                 declared)
+        | None, _ | Some _, Some _ -> Ok (rep, width)
+
 let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
@@ -686,15 +715,21 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
           nest bound (List.combine fields field_terms) declared)
   | T.P_int { value; span } ->
       let loc = loc_of_span span in
-      decode_to scope ~mode loc RInt scrutinee (fun decoded ->
+      let* rep, width =
+        literal_boundary span ~got:RInt ~length:None resolution
+      in
+      decode_to scope ~mode ?width loc rep scrutinee (fun decoded ->
           let* then_ = k bound in
-          if_eq scope loc RInt decoded (Builder.integer loc value) ~then_
+          if_eq scope loc rep decoded (Builder.integer loc value) ~then_
             ~else_:(fail_term mode loc))
   | T.P_string { value; span } ->
       let loc = loc_of_span span in
-      decode_to scope ~mode loc RBytes scrutinee (fun decoded ->
+      let* rep, width =
+        literal_boundary span ~got:RBytes ~length:(Some (String.length value)) resolution
+      in
+      decode_to scope ~mode ?width loc rep scrutinee (fun decoded ->
           let* then_ = k bound in
-          if_eq scope loc RBytes decoded
+          if_eq scope loc rep decoded
             (Builder.value loc (C.VByteString (Bytes.of_string value)))
             ~then_ ~else_:(fail_term mode loc))
   | T.P_atom { value; span } ->
@@ -707,9 +742,12 @@ let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~sc
             (Printf.sprintf "cannot lower: `%s` is not a 56-hex key literal" value)
       | Some bytes ->
           let loc = loc_of_span span in
-          decode_to scope ~mode loc RBytes scrutinee (fun decoded ->
+          let* rep, width =
+            literal_boundary span ~got:RBytes ~length:(Some (Bytes.length bytes)) resolution
+          in
+          decode_to scope ~mode ?width loc rep scrutinee (fun decoded ->
               let* then_ = k bound in
-              if_eq scope loc RBytes decoded
+              if_eq scope loc rep decoded
                 (Builder.value loc (C.VByteString bytes))
                 ~then_ ~else_:(fail_term mode loc)))
   | T.P_unresolved { ctor; fields; span } ->

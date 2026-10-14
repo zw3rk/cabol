@@ -748,6 +748,58 @@ let test_named_unused_structural_accepts _ =
         assert_error_term (filename ^ " rejects an integer reference") arts bad_ref)
     unused_structural_programs
 
+(* {1 Literal scalar patterns}
+
+   A literal uses the field's scalar kind and width. A short bytes(5)
+   literal and a string at an integer field are located refusals. A
+   literal of the declared width accepts that value. *)
+
+let assert_literal_refused filename needles =
+  let path = boundary_probe filename in
+  match compile_boundary filename with
+  | Ok _ -> assert_failure (filename ^ " must be refused")
+  | Error error ->
+      let start = error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax.start_pos in
+      assert_equal ~msg:"refusal code" "CLOG-E3103" error.Cabol_cardalog.Locked_lower.code;
+      assert_equal ~msg:"refusal file" path start.Cabol_cardalog.Syntax.filename;
+      let message = error.Cabol_cardalog.Locked_lower.message in
+      List.iter
+        (fun needle ->
+          assert_bool
+            (Printf.sprintf "diagnostic must mention %s; got %s" needle message)
+            (let rec contains from =
+               let n = String.length needle in
+               from + n <= String.length message
+               && (String.sub message from n = needle || contains (from + 1))
+             in
+             contains 0))
+        needles
+
+let test_short_bytes_literal_refused _ =
+  assert_literal_refused "fixed_short_literal.clog"
+    [ "1 bytes"; "bytes(5)" ]
+
+let test_string_at_integer_literal_refused _ =
+  assert_literal_refused "integer_string_literal.clog" [ "bytes"; "integer" ]
+
+let fixed_info fields = datum_info fields
+
+let test_width_literal_accepts _ =
+  let arts = boundary_ok "fixed_valid_literal.clog" in
+  assert_unit "five-byte literal accepts" arts (wide ~info:(fixed_info [ b (by "short"); i 0 ]) ());
+  assert_error_term "one-byte value rejects" arts (wide ~info:(fixed_info [ b (by "x"); i 0 ]) ());
+  assert_error_term "other five bytes reject" arts
+    (wide ~info:(fixed_info [ b (by "other"); i 0 ]) ())
+
+let test_well_typed_literals_accept _ =
+  let arts = boundary_ok "fixed_both_literal.clog" in
+  assert_unit "width and integer literal accept" arts
+    (wide ~info:(fixed_info [ b (by "short"); i 0 ]) ());
+  assert_error_term "wrong integer rejects" arts
+    (wide ~info:(fixed_info [ b (by "short"); i 1 ]) ());
+  assert_error_term "bytes at the integer literal reject" arts
+    (wide ~info:(fixed_info [ b (by "short"); b (by "bad") ]) ())
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -781,6 +833,10 @@ let suite =
       "unresolved borrowed scalar is a located refusal" >:: test_unresolved_borrowed_scalar_refused;
       "owner record beats a foreign scalar" >:: test_owner_record_beats_foreign_scalar;
       "named unused structural value accepts" >:: test_named_unused_structural_accepts;
+      "short bytes literal is a located refusal" >:: test_short_bytes_literal_refused;
+      "string literal at an integer field is a located refusal" >:: test_string_at_integer_literal_refused;
+      "literal of the declared width accepts" >:: test_width_literal_accepts;
+      "well-typed literals accept" >:: test_well_typed_literals_accept;
     ]
 
 let () = run_test_tt_main suite
