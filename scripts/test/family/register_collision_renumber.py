@@ -31,8 +31,12 @@ Evidence, all mechanical:
 
 If the signals that fire do not intersect in exactly one entry, the
 citation is undecidable. Default is a dry run. ``--apply --yes`` writes.
-A second apply changes nothing. Provenance lines
-(``renumbered from CBL-31 on 2026-10-14, ruling 12``) are not citations.
+A second apply changes nothing. A bold heading carries its note
+immediately after the closing ``**``:
+`` (renumbered from CBL-31 on 2026-10-14, ruling 12)``. An ATX heading
+is followed by a blank line and
+``*Renumbered from PAS-22 on 2026-10-14 (ruling 12).*``.
+Neither note is a citation.
 """
 import argparse
 import os
@@ -75,6 +79,12 @@ OCC_RE = re.compile(
     r"(?<![A-Za-z0-9-])(" + "|".join(COLLIDING) + r")(?![A-Za-z0-9-])")
 PROV_RE = re.compile(
     r"^>?\s*renumbered from [A-Z]+-\d+ on \d{4}-\d{2}-\d{2}, ruling \d+\s*$")
+# Inline form sits on the heading line, so the whole line cannot be skipped.
+NOTE_INLINE_RE = re.compile(
+    r"\(renumbered from [A-Z]+-\d+ on \d{4}-\d{2}-\d{2}, ruling \d+\)")
+ITALIC_PROV_RE = re.compile(
+    r"^>?\s*\*Renumbered from [A-Z]+-\d+ on \d{4}-\d{2}-\d{2} "
+    r"\(ruling \d+\)\.\*\s*$")
 
 # Unigrams shorter than this, or in this list, are not title evidence.
 UNIGRAM_MIN = 5
@@ -114,9 +124,19 @@ def number_of(ident):
     return int(ident.split("-", 1)[1])
 
 
-def provenance_line(old_id, quote):
-    body = PROVENANCE_TEXT % (old_id, DATE, RULING)
-    return ("> " + body) if quote else body
+def inline_note(old_id):
+    """Text placed immediately after a bold heading's closing **."""
+    return " (" + (PROVENANCE_TEXT % (old_id, DATE, RULING)) + ")"
+
+
+def italic_note(old_id):
+    """Italic paragraph placed under an ATX heading."""
+    return "*Renumbered from %s on %s (%s).*" % (old_id, DATE, RULING)
+
+
+def without_note(text):
+    """Drop an inline renumber note so it is not heading-title evidence."""
+    return NOTE_INLINE_RE.sub(" ", text)
 
 
 class Entry:
@@ -140,10 +160,11 @@ class Entry:
         return (self.register, self.line, self.lane)
 
     def short_heading(self):
-        rest = self.heading
-        m = HEADING_RE.match(self.heading)
+        rest = without_note(self.heading)
+        m = HEADING_RE.match(rest)
         if m:
             rest = m.group("rest").strip()
+        rest = without_note(rest)
         rest = re.sub(r"\s+", " ", rest)
         if len(rest) > 72:
             rest = rest[:69] + "..."
@@ -323,7 +344,7 @@ def build_phrases(entries):
         per_entry = {}
         for e in group:
             seen = set()
-            toks = tokens(e.heading)
+            toks = tokens(without_note(e.heading))
             # The em-dash title plus the controller fragment, as one sequence
             # per source, so a short note title still counts.
             sequences = [toks, tokens(e.title)]
@@ -615,15 +636,20 @@ def scan_text(rel, text, blamed, entries, banner_kind):
         elif in_note and (not line.strip() or line.startswith("---")):
             in_note = False
         # The controller note is the catalogue. "numbered CBL-31" stays;
-        # only the recorded line numbers move.
-        if in_note or PROV_RE.match(line):
+        # only the recorded line numbers move. A renumber note names the
+        # old number too: the italic paragraph is its own line, and the
+        # inline form is a span on the heading line. Neither is a citation.
+        if in_note or PROV_RE.match(line) or ITALIC_PROV_RE.match(line):
             continue
         if not OCC_RE.search(line):
             continue
+        note_spans = [m.span() for m in NOTE_INLINE_RE.finditer(line)]
         commit, subject = ("", "")
         if blamed and i < len(blamed):
             commit, subject = blamed[i]
         for m in OCC_RE.finditer(line):
+            if any(a <= m.start() and m.end() <= b for a, b in note_spans):
+                continue
             old = m.group(1)
             act = active.get(old)
             entry, ev, cands = decide(
@@ -665,19 +691,77 @@ def rewrite_lines(text, occs):
     return "\n".join(lines)
 
 
+def _is_atx_heading(line):
+    body = line[2:] if line.startswith("> ") else line
+    return body.startswith("### ")
+
+
+def _closing_bold(lines, idx):
+    """Line index and the column just after the heading's closing **.
+
+    Continuation lines are walked as they stand, so a '> ' blockquote
+    prefix stays on the line that holds the marker.
+    """
+    opener = lines[idx].find("**")
+    if opener < 0:
+        raise SystemExit("bold heading at line %d has no **" % (idx + 1))
+    start = opener + 2
+    last = min(len(lines), idx + 12)
+    for i in range(idx, last):
+        if i != idx and (lines[i] == "" or HEADING_RE.match(lines[i])):
+            break
+        col = start if i == idx else 0
+        found = lines[i].find("**", col)
+        if found >= 0:
+            return i, found + 2
+    raise SystemExit("bold heading at line %d has no closing **" % (idx + 1))
+
+
+def _insert_bold_note(lines, idx, old_id):
+    note = inline_note(old_id)
+    line_i, close = _closing_bold(lines, idx)
+    if lines[line_i][close:].startswith(note):
+        return
+    lines[line_i] = lines[line_i][:close] + note + lines[line_i][close:]
+
+
+def _insert_atx_note(lines, idx, old_id):
+    note = italic_note(old_id)
+    if lines[idx].startswith("> "):
+        note = "> " + note
+    for ln in lines[idx + 1:idx + 6]:
+        if ln.strip() == note:
+            return
+    # Own paragraph: a blank line, the note, then a blank line.
+    if idx + 1 < len(lines) and lines[idx + 1] == "":
+        at = idx + 2
+        lines.insert(at, note)
+        if at + 1 >= len(lines) or lines[at + 1] != "":
+            lines.insert(at + 1, "")
+    else:
+        lines[idx + 1:idx + 1] = ["", note, ""]
+
+
 def insert_provenance(text, entries):
-    """One provenance line under each heading that changed number."""
+    """Attach the renumber note to each heading whose number changed.
+
+    A bold heading takes the note immediately after its closing ``**``,
+    searching forward over continuation lines. An ATX heading takes a
+    blank line and an italic paragraph. A note already in place is left
+    alone, so a second apply changes nothing.
+    """
     lines = text.split("\n")
     changed = [e for e in entries if e.new_id != e.catalogue_old]
     for e in sorted(changed, key=lambda e: -e.line):
         idx = e.line - 1
         if idx < 0 or idx >= len(lines):
             raise SystemExit("heading line %d out of range" % e.line)
-        quote = lines[idx].startswith("> ")
-        prov = provenance_line(e.catalogue_old, quote)
-        if idx + 1 < len(lines) and lines[idx + 1] == prov:
-            continue
-        lines.insert(idx + 1, prov)
+        if not HEADING_RE.match(lines[idx]):
+            raise SystemExit("line %d is no longer a heading" % e.line)
+        if _is_atx_heading(lines[idx]):
+            _insert_atx_note(lines, idx, e.catalogue_old)
+        else:
+            _insert_bold_note(lines, idx, e.catalogue_old)
     return "\n".join(lines)
 
 
