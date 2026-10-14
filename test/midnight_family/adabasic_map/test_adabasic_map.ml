@@ -1,5 +1,6 @@
 open OUnit2
 module MC = Cabol_adabasic.Midnight_map_check
+module AC = Cabol_adabasic.Basic_check
 module BC = Cabol_adabasic.Midnight_check
 module M = Cabol_midnight.Map_input
 module CI = Cabol_midnight.Checked_input
@@ -424,6 +425,52 @@ let test_spans _ =
   assert_equal "bad.abas" unresolved.CI.span.CI.filename;
   assert_equal 8 unresolved.CI.span.CI.line_start
 
+(* The lowered read keeps the full Balances(AccountKey) expression through
+   the closing paren, not just the key span. *)
+let test_map_read_span_covers_cell_call _ =
+  let checked = check_ok (Lazy.force fixture) in
+  let read = find_entry checked "ReadBalance" in
+  (match read.M.effects with
+   | [M.Return_uint64 { value = M.Map_read { key; span; _ }; _ }] ->
+       let key_span = match key with
+         | M.Reference (_, key_span) -> key_span
+         | _ -> assert_failure "read key must be an argument reference" in
+       assert_equal fixture_path span.M.filename ~msg:"read expression file";
+       assert_equal 12 span.M.line_start ~msg:"read expression line";
+       assert_equal 12 span.M.line_end ~msg:"read expression end line";
+       assert_equal span.M.line_start key_span.M.line_start
+         ~msg:"read and key share their line";
+       assert_equal 11 span.M.col_start ~msg:"read starts at the cell name";
+       assert_equal (key_span.M.col_end + 1) span.M.col_end
+         ~msg:"read runs through the closing paren";
+       assert_bool "read span strictly wider than the key span"
+         (span.M.col_start < key_span.M.col_start)
+   | _ -> assert_failure "read entry must hold a single map read")
+
+(* Astra regression: a valid Cardano source whose squashed text contains
+   MAP< inside ROADMAP< must stay on the Cardano route. The map selector
+   must not claim it, and the genuine Cardano checker must admit it. *)
+let cardano_roadmap = {|CONTRACT RoadMapProbe
+TARGET Cardano.PlutusV3
+VALIDATOR Check SPENDING
+PARAMETER RoadMap AS Integer
+PARAMETER Bitmap AS Integer
+REQUIRE RoadMap < 3
+REQUIRE Bitmap <= 3
+ACCEPT
+END VALIDATOR
+END CONTRACT
+|}
+
+let test_cardano_roadmap_stays_cardano _ =
+  assert_bool "Cardano RoadMap source not claimed by the map selector"
+    (not (MC.claims_source ~filename:"roadmap.abas" ~source:cardano_roadmap));
+  (match AC.check_source ~filename:"roadmap.abas" cardano_roadmap with
+   | Ok _ -> ()
+   | Error error ->
+       assert_failure ("Cardano route refused the RoadMap source: "
+         ^ Cabol_adabasic.Syntax.error_to_string error))
+
 let test_claims_source _ =
   let claims = MC.claims_source ~filename:"selector.abas" in
   assert_bool "map fixture claimed"
@@ -506,6 +553,8 @@ let suite = "adabasic-map" >::: [
   "duplicates" >:: test_duplicates;
   "no-validators" >:: test_no_validators;
   "located-spans" >:: test_spans;
+  "map-read-span-covers-cell-call" >:: test_map_read_span_covers_cell_call;
+  "cardano-roadmap-stays-cardano" >:: test_cardano_roadmap_stays_cardano;
   "source-selection" >:: test_claims_source;
   "comment-and-string-not-claimed" >:: test_comment_and_string_not_claimed;
   "lex-error-claimed" >:: test_lex_error_claimed;

@@ -12,7 +12,7 @@ type argument_decl = { name : name; value_type : type_name; span : Syntax.span }
 type statement = { node : statement_node; span : Syntax.span }
 and statement_node =
   | Write of { cell : name; key : Syntax_ast.expr; value : Syntax_ast.expr; disclosed : bool }
-  | Return_read of { cell : name; key : Syntax_ast.expr }
+  | Return_read of { cell : name; key : Syntax_ast.expr; read_span : Syntax.span }
 type validator = {
   name : name; arguments : argument_decl list; body : statement list; span : Syntax.span;
 }
@@ -174,12 +174,14 @@ let parse_lines ~filename lines =
     in
     (* Split the tokens after an opening paren at the matching close paren.
        The key phrase may itself parenthesize; depth tracking keeps the
-       split structural rather than first-close. *)
+       split structural rather than first-close. The closing paren token
+       span is returned so cell reads keep the full cell(key) expression
+       through the closing paren. *)
     let split_parenthesized span tokens =
       let rec scan depth key_rev = function
         | [] -> fail span "expected ) after map key"
-        | ({kind=Punctuation RParen; _} :: tail) when depth = 0 ->
-            (List.rev key_rev, tail)
+        | ({kind=Punctuation RParen; span=rparen_span} :: tail) when depth = 0 ->
+            (List.rev key_rev, tail, rparen_span)
         | (({kind=Punctuation LParen; _} as token) :: tail) ->
             scan (depth + 1) (token :: key_rev) tail
         | (({kind=Punctuation RParen; _} as token) :: tail) ->
@@ -187,8 +189,8 @@ let parse_lines ~filename lines =
         | token :: tail -> scan depth (token :: key_rev) tail
       in
       (match scan 0 [] tokens with
-       | [], _ -> fail span "expected map key inside (...)"
-       | key_tokens, tail -> key_tokens, tail)
+       | [], _, _ -> fail span "expected map key inside (...)"
+       | key_tokens, tail, rparen_span -> key_tokens, tail, rparen_span)
     in
     let strip_disclosure value_tokens =
       match List.rev value_tokens with
@@ -210,7 +212,7 @@ let parse_lines ~filename lines =
           let cell, rest = expect_identifier "map cell name" rest in
           (match rest with
            | {kind=Punctuation LParen; _} :: after ->
-               let key_tokens, after = split_parenthesized span after in
+               let key_tokens, after, _ = split_parenthesized span after in
                (match after with
                 | colon :: equal :: value_tokens when punct Colon colon && op Equal equal ->
                     let disclosed, value_tokens = strip_disclosure value_tokens in
@@ -233,14 +235,15 @@ let parse_lines ~filename lines =
           (match rest with
            | ({kind=Identifier _; _} :: {kind=Punctuation LParen; _} :: _) ->
                let cell, _ = expect_identifier "map cell name" rest in
-               let key_tokens, after =
+               let key_tokens, after, rparen_span =
                  split_parenthesized span
                    (match rest with _ :: _ :: tail -> tail | _ -> []) in
                (match after with
                 | [] ->
                     {node=Return_read {
                        cell;
-                       key = parse_expression line key_tokens };
+                       key = parse_expression line key_tokens;
+                       read_span = join_span cell.span rparen_span };
                      span=join_span first span}
                 | token :: _ -> fail token.span "unexpected token after map read")
            | token :: _ -> fail token.span "expected map read CELL(KEY)"

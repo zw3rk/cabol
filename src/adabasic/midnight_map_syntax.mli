@@ -34,7 +34,10 @@ and statement_node =
       (** Target map cell, key/value sub-expressions, and whether
           [WITH DISCLOSURE] was present. A missing disclosure is a checker
           rejection, not a default. *)
-  | Return_read of { cell : name; key : Syntax_ast.expr }
+  | Return_read of { cell : name; key : Syntax_ast.expr; read_span : Syntax.span }
+      (** Map cell read: [read_span] covers the full [cell(key)] expression
+          from the cell name through the closing paren, so lowering keeps
+          the whole read expression rather than just the key span. *)
 type validator = {
   name : name; arguments : argument_decl list; body : statement list; span : Syntax.span;
 }

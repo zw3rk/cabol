@@ -12,6 +12,9 @@ val check_source : filename:string -> source:string ->
 
 val claims_source : filename:string -> source:string -> bool
 (** Language-owned map grammar selection. Claims sources whose live code
-    carries a [MAP<] type phrase or [EMPTY-MAP], independent of the declared
-    target and of lex success, so mistargeted or lex-broken map sources
-    surface as located map errors. Comment/string markers never claim. *)
+    carries a [LEDGER name AS MAP<] type phrase or [INITIAL EMPTY-MAP],
+    matched at token boundaries independent of the declared target and of
+    lex success, so mistargeted or lex-broken map sources surface as
+    located map errors. Cardano phrases such as [PARAMETER RoadMap AS
+    Integer] with [REQUIRE RoadMap < 3] never claim. Comment/string
+    markers never claim. *)

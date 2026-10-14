@@ -219,7 +219,7 @@ let check_source ~filename ~source =
                 map = map_id; key = key_expr; value = value_expr; span } : M.statement);
               stmt_span = stmt.MS.span;
             }
-        | MS.Return_read { cell; key } ->
+        | MS.Return_read { cell; key; read_span } ->
             if normalized cell.MS.spelling <> normalized ledger_name then
               fail filename cell.MS.span "ABAS-MAP-READ-TARGET"
                 ("RETURN must read the declared map cell " ^ ledger_name
@@ -230,7 +230,7 @@ let check_source ~filename ~source =
               statement = (M.Return_uint64 {
                 value = (M.Map_read {
                   map = map_id; key = key_expr;
-                  span = map_span filename key.span } : M.expression);
+                  span = map_span filename read_span } : M.expression);
                 span } : M.statement);
               stmt_span = stmt.MS.span;
             }
@@ -334,11 +334,14 @@ let check_source ~filename ~source =
        | Error diagnostics -> Error (List.map common_diagnostic diagnostics))
     with Invalid diagnostic -> Error [diagnostic]
 
-(* Lexical map-grammar detection over comment/string-stripped code words,
+(* Lexical map-grammar detection over comment/string-stripped code tokens,
    independent of lex success and of the declared target: a wrong target
    or a lexer failure must still route to check_source so the failure
    surfaces as a located ABAS-MAP-*/ABAS-E-* map error, never as a Boolean
-   or privacy fallback. Markers are the [MAP<] type phrase and [EMPTY-MAP];
+   or privacy fallback. Markers are the [LEDGER name AS MAP<] type phrase
+   and [INITIAL EMPTY-MAP], matched at token boundaries so Cardano phrases
+   such as [PARAMETER RoadMap AS Integer] with [REQUIRE RoadMap < 3]
+   (whose squashed text contains [MAP<] inside [ROADMAP<]) never claim;
    [WITH DISCLOSURE] alone stays privacy/Boolean territory. A marker inside
    a comment (apostrophe-to-EOL or leading REM word, per the language lexer)
    or inside a string literal is not code and never claims. Never lexes or
@@ -375,23 +378,44 @@ let code_text source =
   in
   String.concat "\n" (List.map strip_line lines)
 
-let claims_source ~filename:_ ~source =
-  let code = code_text source in
-  let squashed = Bytes.create (String.length code) in
-  let kept = ref 0 in
-  String.iter (fun ch ->
-    if ch <> ' ' && ch <> '\t' && ch <> '\r' && ch <> '\n' then begin
-      Bytes.set squashed !kept (Char.uppercase_ascii ch);
-      incr kept
-    end) code;
-  let flat = Bytes.sub_string squashed 0 !kept in
-  let contains needle =
-    let n = String.length needle and length = String.length flat in
-    let rec scan i =
-      if i + n > length then false
-      else if String.sub flat i n = needle then true
-      else scan (i + 1)
-    in
-    scan 0
+type code_token = Word of string | Less
+
+(* Word/punctuation scan over the stripped code: words keep letters,
+   digits and hyphens (underscores fold to hyphens, matching the lexer
+   fold of [EMPTY-MAP]); every other character is a boundary, with [<]
+   kept as its own token for the [MAP<] type phrase. *)
+let tokenize_code code =
+  let length = String.length code in
+  let tokens = ref [] in
+  let buffer = Buffer.create 16 in
+  let flush () =
+    let word = Buffer.contents buffer in
+    Buffer.clear buffer;
+    if word <> "" && word <> "_" then tokens := Word word :: !tokens
   in
-  contains "EMPTY-MAP" || contains "MAP<"
+  let index = ref 0 in
+  while !index < length do
+    let ch = code.[!index] in
+    let dash = if ch = '_' then '-' else Char.uppercase_ascii ch in
+    if (dash >= 'A' && dash <= 'Z') || (dash >= '0' && dash <= '9')
+       || dash = '-' then
+      Buffer.add_char buffer dash
+    else begin
+      flush ();
+      if ch = '<' then tokens := Less :: !tokens
+    end;
+    incr index
+  done;
+  flush ();
+  List.rev !tokens
+
+let claims_source ~filename:_ ~source =
+  let tokens = tokenize_code (code_text source) in
+  let rec scan = function
+    | Word "LEDGER" :: Word _ :: Word "AS" :: Word "MAP" :: Less :: _ -> true
+    | Word "LEDGER" :: Word "AS" :: Word "MAP" :: Less :: _ -> true
+    | Word "INITIAL" :: Word "EMPTY-MAP" :: _ -> true
+    | _ :: rest -> scan rest
+    | [] -> false
+  in
+  scan tokens
