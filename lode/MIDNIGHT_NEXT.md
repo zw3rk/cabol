@@ -791,7 +791,9 @@ as F2, plus discriminating shape/determinism/duplicate-effect controls.
 
 ### F4 privacy source proposals for agreement (2026-10-14)
 
-These are complete prospective source forms; they are not implemented yet.
+The user approved all four complete privacy source forms on 2026-10-14.
+Parallel frontend parser/checker implementation follows; runtime qualification
+waits for the shared CABOL privacy vertical.
 Actual gpt-6-astra reviewed the examples. The consolidation applies its final
 text corrections: domain contents and named board guards are reference tests,
 not general admission rules; CardaLog uses a generic typed rejecting equality.

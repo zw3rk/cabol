@@ -148,7 +148,7 @@ let parse source =
   | Ok program -> program
   | Error error -> assert_failure (Cabol_parser.Parse.format_error error)
 
-let lowering_errors ir =
+let lowering_errors (ir : Cabol_midnight.Midnight_ir.t) =
   List.filter
     (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
       d.severity = Cabol_midnight.Midnight_ir.Error)
