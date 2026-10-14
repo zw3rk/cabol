@@ -6,6 +6,7 @@
   ast_pp
   hex
   optimization_level
+  check_policy
   type_expansion
   plutus_v3
   ledger_v3

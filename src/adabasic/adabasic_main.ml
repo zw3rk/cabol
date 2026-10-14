@@ -53,6 +53,7 @@ let usage () =
   List.iter prerr_endline
     [ "Usage:";
       "  adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint] [--mode=host|residual] [--params SIDECAR.json] [-O LEVEL | --no-optimize]";
+      "  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all (ledger-context, fault-guards, purpose; --checked wins)";
       "  adabasic compile --family-diagnostic --source FILE.abas --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]";
       "  adabasic contract compile FILE.abas --validator NAME [policy flags] -o OUT.uplc [--emit-flat]";
       "  adabasic contract check FILE.abas --validator VALIDATOR [policy flags]";
@@ -361,8 +362,13 @@ let cmd_format path =
     [mode=residual], while a constant [REQUIRE x > 0] host-fold reports
     [mode=host-fold]. When [--mode=host|residual] is set, a program whose
     stamped mode does not match is rejected with exit 1. *)
-let cmd_compile ?requested_optimization ?(command = "compile") path out_opt ~source_map ~blueprint ~mode
-    ~family_diagnostic ~params_path =
+let cmd_compile ?requested_optimization ?(command = "compile")
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
+    ~blueprint ~mode ~family_diagnostic ~params_path =
+  let check_policy =
+    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
+  in
+  Cabol_common.Check_policy.report check_policy;
   match read_file path with
   | Error msg ->
       prerr_endline msg;
@@ -394,7 +400,9 @@ let cmd_compile ?requested_optimization ?(command = "compile") path out_opt ~sou
         if blueprint then
           match Adabasic.blueprint_stub_json ~title:(Filename.basename path) out
           with
-          | Some bp -> print_endline bp
+          | Some bp ->
+              print_endline
+                (Cabol_common.Check_policy.annotate_json bp check_policy)
           | None ->
               (* DEF-I-06: no artifacts means the compile failed above. The
                  human diagnostics go to stderr, so this stdout line is what
@@ -473,7 +481,12 @@ let cmd_compile ?requested_optimization ?(command = "compile") path out_opt ~sou
                     if not source_map then Ok None
                     else
                       match arts.source_map_v3 with
-                      | Some map_json -> Ok (Some (uplc ^ ".map", map_json))
+                      | Some map_json ->
+                          Ok
+                            (Some
+                               ( uplc ^ ".map",
+                                 Cabol_common.Check_policy.annotate_json
+                                   map_json check_policy ))
                       | None ->
                           Error
                             "adabasic compile: --source-map requested but \
@@ -573,7 +586,13 @@ let public_blueprint ~title artifacts compiled_code =
 (** Compile the exact installed family profile and publish its five outputs as
     one transaction.  Compilation, compact/map/blueprint validation, and
     destination preflight all finish before the first destination changes. *)
-let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
+let cmd_compile_public_profile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
+    (profile : public_compile_profile) =
+  let check_policy =
+    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
+  in
+  Cabol_common.Check_policy.report check_policy;
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
@@ -637,6 +656,14 @@ let cmd_compile_public_profile ?requested_optimization (profile : public_compile
                     prerr_endline message;
                     2
                 | Ok () ->
+                  let source_map =
+                    Cabol_common.Check_policy.annotate_json source_map
+                      check_policy
+                  in
+                  let blueprint =
+                    Cabol_common.Check_policy.annotate_json blueprint
+                      check_policy
+                  in
                   match
                     Adabasic_contract_install.install
                       [ pending_text ~path:profile.pretty artifacts.uplc_text;
@@ -1020,14 +1047,15 @@ let parse_public_compile_args (args : string list) :
   in
   loop None None None None None None false args
 
-let run_legacy_compile ?requested_optimization ~command args =
+let run_legacy_compile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) ~command args =
   match parse_compile_args args with
   | Error msg ->
       prerr_endline msg;
       1
   | Ok (path, out_opt, source_map, blueprint, mode, family_diagnostic, params_path) ->
-      cmd_compile ?requested_optimization ~command path out_opt ~source_map ~blueprint ~mode
-        ~family_diagnostic ~params_path
+      cmd_compile ?requested_optimization ~check_cli ~command path out_opt
+        ~source_map ~blueprint ~mode ~family_diagnostic ~params_path
 
 (* Value-taking options of the legacy [compile FILE] grammar and of the
    contract compile grammar; the optimization flags are recognised only
@@ -1041,12 +1069,21 @@ let contract_compile_values =
 
 let contract_compile_with_flags ~tool rest =
   match
+    Cabol_common.Check_policy.consume_compile ~tool
+      ~legacy_values:contract_compile_values rest
+  with
+  | Error status -> status
+  | Ok (check_cli, rest) ->
+  let check_policy =
+    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
+  in
+  match
     Backend_config.parse_optimization_flags ~tool
       ~legacy_values:contract_compile_values rest
   with
   | Error status -> status
   | Ok (requested_optimization, rest) ->
-      Adabasic_contract_cli.run_with ?requested_optimization rest
+      Adabasic_contract_cli.run_with ~check_policy ?requested_optimization rest
 
 let main () =
   match Array.to_list Sys.argv with
@@ -1107,15 +1144,28 @@ let main () =
   | _ :: "program" :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "program" :: "compile" :: rest -> (
       match
+        Cabol_common.Check_policy.consume_compile
+          ~tool:"adabasic program compile" ~legacy_values:legacy_compile_values
+          rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) ->
+      match
         Backend_config.parse_optimization_flags
           ~tool:"adabasic program compile" ~legacy_values:legacy_compile_values
           rest
       with
       | Error status -> status
       | Ok (requested_optimization, rest) ->
-          run_legacy_compile ?requested_optimization
+          run_legacy_compile ?requested_optimization ~check_cli
             ~command:"program compile" rest)
   | _ :: "compile" :: rest -> (
+      match
+        Cabol_common.Check_policy.consume_compile ~tool:"adabasic compile"
+          ~legacy_values:legacy_compile_values rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) ->
       match
         Backend_config.parse_optimization_flags ~tool:"adabasic compile"
           ~legacy_values:legacy_compile_values rest
@@ -1128,10 +1178,11 @@ let main () =
                 prerr_endline message;
                 2
             | Ok profile ->
-                cmd_compile_public_profile ?requested_optimization profile)
+                cmd_compile_public_profile ?requested_optimization ~check_cli
+                  profile)
           else
-            run_legacy_compile ?requested_optimization ~command:"compile"
-              rest)
+            run_legacy_compile ?requested_optimization ~check_cli
+              ~command:"compile" rest)
   | _ :: "compile-contract" :: rest ->
       contract_compile_with_flags ~tool:"adabasic compile-contract" rest
   | _ :: other :: _ ->

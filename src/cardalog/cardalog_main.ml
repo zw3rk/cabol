@@ -49,7 +49,9 @@ let usage () =
     \  sidecar, never from source text; unknown/missing/out-of-order names\n\
     \  and non-Data values are hard errors)\n\
     \  --family-diagnostic switches the failure output to the machine-readable\n\
-    \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE"
+    \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE\n\
+    \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
+    \  check classes (ledger-context, fault-guards, purpose); --checked wins"
 
 let default_uplc_path (src : string) : string =
   let base =
@@ -470,7 +472,13 @@ let validate_public_profile_artifact artifact =
                       (Cabol_backend.Source_map_v3_reader.error_to_string
                          error)))
 
-let cmd_compile_public_profile ?requested_optimization (profile : public_compile_profile) =
+let cmd_compile_public_profile ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
+    (profile : public_compile_profile) =
+  let check_policy =
+    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
+  in
+  Cabol_common.Check_policy.report check_policy;
   match public_profile_preflight profile with
   | Error message ->
       prerr_endline ("cardalog compile: " ^ message);
@@ -514,11 +522,17 @@ let cmd_compile_public_profile ?requested_optimization (profile : public_compile
                     { path = profile.compact;
                       contents = Bytes.of_string artifact.compact_uplc };
                     { path = profile.source_map;
-                      contents = Bytes.of_string artifact.source_map };
+                      contents =
+                        Bytes.of_string
+                          (Cabol_common.Check_policy.annotate_json
+                             artifact.source_map check_policy) };
                     { path = profile.fingerprint;
                       contents = Bytes.of_string artifact.build_fingerprint };
                     { path = profile.blueprint;
-                      contents = Bytes.of_string blueprint } ]
+                      contents =
+                        Bytes.of_string
+                          (Cabol_common.Check_policy.annotate_json blueprint
+                             check_policy) } ]
               with
               | Ok () -> 0
               | Error message ->
@@ -527,7 +541,14 @@ let cmd_compile_public_profile ?requested_optimization (profile : public_compile
                    ^ message);
                   2)))
 
-let emit_compile_artifact ~uplc_path_opt ~source_map ~input_file artifact =
+let emit_compile_artifact ~uplc_path_opt ~source_map ~input_file
+    ?(check_policy = Cabol_common.Check_policy.all_on) artifact =
+  let artifact =
+    { artifact with
+      Cardalog_tooling.source_map =
+        Cabol_common.Check_policy.annotate_json artifact.Cardalog_tooling.source_map
+          check_policy }
+  in
   (* L53/LD-D2: compile and plan share the one canonical plan builder. *)
   let stamp_source =
     Cardalog_tooling.general_plan_of_artifact ~input_file artifact
@@ -561,8 +582,14 @@ let cmd_version () =
   print_endline version_string;
   0
 
-let cmd_compile_native ?requested_optimization (path : string) (out_opt : string option)
-    ~(source_map : bool) ~(params_sidecar : string option) ~family_diagnostic : int =
+let cmd_compile_native ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) (path : string)
+    (out_opt : string option) ~(source_map : bool) ~(params_sidecar : string option)
+    ~family_diagnostic : int =
+  let check_policy =
+    Cabol_common.Check_policy.merge ~cli:check_cli ~source:[]
+  in
+  Cabol_common.Check_policy.report check_policy;
   match
     Cardalog_tooling.compile_bounded_auth_structured_with
       ~requested_optimization ~params_sidecar ~input_file:path
@@ -599,16 +626,18 @@ let cmd_compile_native ?requested_optimization (path : string) (out_opt : string
         | None -> None
       in
       emit_compile_artifact ~uplc_path_opt:uplc_path ~source_map
-        ~input_file:path artifact
+        ~input_file:path ~check_policy artifact
 
 let flagship_name = function
   | Cardalog_tooling.Fc01 -> "fc01"
   | Cardalog_tooling.Fc03 -> "fc03"
   | Cardalog_tooling.Fc05 -> "fc05"
 
-let cmd_compile_flagship ?requested_optimization (path : string) (out_opt : string option)
-    ~(source_map : bool) (flagship : Cardalog_tooling.flagship)
-    ~(params_sidecar : string option) ~family_diagnostic : int =
+let cmd_compile_flagship ?requested_optimization
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) (path : string)
+    (out_opt : string option) ~(source_map : bool)
+    (flagship : Cardalog_tooling.flagship) ~(params_sidecar : string option)
+    ~family_diagnostic : int =
   (* GEN-8: [--flagship] stays in argv as an optional overlay. It is not a
      second lowerer and must not pin compile to retained canonical bytes.
      Lowering is the same general path as [cardalog compile FILE].
@@ -622,7 +651,7 @@ let cmd_compile_flagship ?requested_optimization (path : string) (out_opt : stri
         compile lowers %s through the same general route as plain \
         'cardalog compile FILE' (GEN-8)"
        (flagship_name flagship) path);
-  cmd_compile_native ?requested_optimization path out_opt ~source_map
+  cmd_compile_native ?requested_optimization ~check_cli path out_opt ~source_map
     ~params_sidecar ~family_diagnostic
 
 let parse_public_compile_args args =
@@ -921,6 +950,12 @@ let main () =
       cmd_bounded_auth "map" ~allow_signers:false ~family_diagnostic:false rest
   | _ :: "compile" :: rest -> (
       match
+        Cabol_common.Check_policy.consume_compile ~tool:"cardalog compile"
+          ~legacy_values:[ "-o"; "--params"; "--flagship" ] rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) ->
+      match
         Cabol_backend.Backend_config.parse_optimization_flags
           ~tool:"cardalog compile"
           ~legacy_values:[ "-o"; "--params"; "--flagship" ] rest
@@ -933,7 +968,8 @@ let main () =
             prerr_endline message;
             2
         | Ok profile ->
-            cmd_compile_public_profile ?requested_optimization profile)
+            cmd_compile_public_profile ?requested_optimization ~check_cli
+              profile)
       else
         let family_diagnostic = List.mem "--family-diagnostic" rest in
         let rest =
@@ -952,7 +988,7 @@ let main () =
               native = None;
               params_sidecar;
             } ->
-            cmd_compile_native ?requested_optimization path out_opt
+            cmd_compile_native ?requested_optimization ~check_cli path out_opt
               ~source_map ~params_sidecar ~family_diagnostic
         | Ok
             {
@@ -963,7 +999,7 @@ let main () =
               native = None;
               params_sidecar;
             } ->
-            cmd_compile_flagship ?requested_optimization path out_opt
+            cmd_compile_flagship ?requested_optimization ~check_cli path out_opt
               ~source_map flagship ~params_sidecar ~family_diagnostic
         | Ok
             {
@@ -974,7 +1010,7 @@ let main () =
               native = Some Cardalog_tooling.Bounded_auth;
               params_sidecar;
             } ->
-            cmd_compile_native ?requested_optimization path out_opt
+            cmd_compile_native ?requested_optimization ~check_cli path out_opt
               ~source_map ~params_sidecar ~family_diagnostic
         | Ok { flagship = Some _; native = Some _; _ } ->
             prerr_endline

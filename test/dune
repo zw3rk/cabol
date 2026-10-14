@@ -580,3 +580,8 @@
   (chdir %{workspace_root}
    (run %{test}))))
 
+(test
+ (name test_check_policy)
+ (libraries cabol_common ounit2 yojson)
+ (modules test_check_policy))
+

@@ -419,6 +419,10 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
         in
         match artifacts.source_map_v3 with
         | Some map_json ->
+            let map_json =
+              Cabol_common.Check_policy.annotate_json map_json
+                (Cabol_common.Check_policy.merge ~cli:opts.check_cli ~source:[])
+            in
             write_output (File map_filename) map_json;
             Printf.eprintf "Wrote source map %s\n" map_filename
         | None ->
@@ -430,6 +434,10 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
       exit 0
 
 let compile_command (opts : Cli_args.compile_options) =
+  let check_policy =
+    Cabol_common.Check_policy.merge ~cli:opts.check_cli ~source:[]
+  in
+  Cabol_common.Check_policy.report check_policy;
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Ok program ->
       (* Run semantic validation before compilation (DEF-F-09: the
@@ -693,6 +701,10 @@ let replay_command (opts : Cli_args.replay_options) =
     exit 1
 
 let blueprint_command (opts : Cli_args.blueprint_options) =
+  let check_policy =
+    Cabol_common.Check_policy.merge ~cli:opts.check_cli ~source:[]
+  in
+  Cabol_common.Check_policy.report check_policy;
   reset_direct_uplc_counters ();
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
   | Error err -> Parse.print_error err; exit 1
@@ -767,7 +779,11 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
           ~compiled_code_hex
           ~hash_hex:None
       in
-      write_output opts.output (Cabol_common.Cip57.to_string blueprint ^ "\n")
+      let text =
+        Cabol_common.Check_policy.annotate_json
+          (Cabol_common.Cip57.to_string blueprint) check_policy
+      in
+      write_output opts.output (text ^ "\n")
 
 let read_text_file filename =
   let ic = open_in filename in

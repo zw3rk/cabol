@@ -128,7 +128,7 @@
 (executable
  (public_name pascard)
  (name pascard_main)
- (libraries cabol.pascard pascard_cli_support cabol.backend cabol.kernel unix)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.common cabol.kernel unix)
  ; The shipped CLI binds the private Product_compile route seam
  ; (parse_source / parsed_current) through this local include path. The
  ; CMI stays private to the library's objs dir, so installed consumers
