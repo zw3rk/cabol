@@ -232,7 +232,9 @@ let run ?privacy_source ~check_source args =
         let source = read_source options.source_path in
         let filename = options.source_path in
         let source_digest = Digestif.SHA256.(to_hex (digest_string source)) in
-        let prepared = match privacy_source with
+        let prepared : (Cabol_midnight.Product_service.prepared,
+                        Cabol_midnight.Checked_input.diagnostic list) result =
+          match privacy_source with
           | Some privacy when privacy.claims_source ~filename ~source ->
               (match privacy.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
