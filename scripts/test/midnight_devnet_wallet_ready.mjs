@@ -52,6 +52,65 @@ const CLASSES = Object.freeze({
   PENDING: 'MIDNIGHT-PRODUCT-PENDING',
 });
 
+/**
+ * Overall bounded lifetime for standalone runs (outer workflow bound still
+ * applies). Sync + dust waits plus a fixed 180 s allowance for init/start/
+ * register/finalize/submit/stop. Exported only as a focused test seam; the
+ * CLI surface is unchanged.
+ */
+export function computeOverallMs({ syncSeconds, dustSeconds }) {
+  return Math.min((syncSeconds + dustSeconds + 180) * 1000, 2147483647);
+}
+
+/**
+ * Bound a real hanging dependency: race any promise against a fixed
+ * deadline. Rejects with `Error(errorMessage)` (`'pending'`,
+ * `'environment'`, or `'aborted'`) so callers keep fixed safe classes and
+ * never forward SDK text. Exported only as a focused test seam.
+ */
+export function withTimeout(promise, ms, errorMessage = 'pending') {
+  if (!Number.isSafeInteger(ms) || ms < 1) throw new Error('usage');
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(errorMessage)), Math.min(ms, 2147483647));
+  });
+  return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+}
+
+/** Throw `'aborted'` when a signal arrived. Checked BEFORE any signing or submission. */
+export function assertNotAborted({ signalAborted, signal }) {
+  if (signalAborted || signal?.aborted) throw new Error('aborted');
+}
+
+/**
+ * READY requires actually observed positive balances: synced, NIGHT sum > 0,
+ * spendable dustBalance > 0n AND at least one dust coin. A zero balance or
+ * zero-coin state is never READY, even when sync completed.
+ */
+export function isReady({ synced, nightUnshielded, nightShielded, dustCoins, dustBalance, signalAborted }) {
+  if (!synced || signalAborted) return false;
+  if (!Number.isSafeInteger(dustCoins) || dustCoins < 1) return false;
+  let night, dust;
+  try {
+    night = BigInt(nightUnshielded) + BigInt(nightShielded);
+    dust = BigInt(dustBalance);
+  } catch {
+    return false;
+  }
+  return night > 0n && dust > 0n;
+}
+
+/**
+ * Apply a report-file write failure AFTER the outcome is known. A lost report
+ * file never stays READY: flip ok false and demote READY to ENVIRONMENT so
+ * stdout and the exit code agree. No raw error is recorded or returned.
+ */
+export function applyReportWriteFailure(report) {
+  report.ok = false;
+  if (report.code === 'READY') report.code = CLASSES.ENVIRONMENT;
+  return report.code === CLASSES.INPUT ? 2 : 1;
+}
+
 function parseArguments(args) {
   const options = { register: false, syncSeconds: 600, dustSeconds: 180 };
   for (let i = 0; i < args.length; i++) {
@@ -185,11 +244,21 @@ async function main(args) {
     dustBalance: null, dustCoins: null, synced: false, registered: 0, registerTxId: null,
     needsRegistration: null };
   let exitCode = 1, importer, wallet, signalAborted = false, reportFile = null;
+  let overallTimer = null, forceTimer = null;
   const controller = new AbortController();
-  const abort = () => { signalAborted = true; controller.abort(); };
+  const abort = () => { signalAborted = true; try { controller.abort(); } catch {} };
   process.once('SIGTERM', abort); process.once('SIGINT', abort);
   try {
     const options = parseArguments(args);
+    // Explicit overall bounded lifetime: soft abort plus a hard forced exit
+    // so a hung SDK await cannot outlive the standalone claim. The outer
+    // workflow bound still applies when root runs this helper.
+    const overallMs = computeOverallMs(options);
+    overallTimer = setTimeout(() => {
+      signalAborted = true;
+      try { controller.abort(); } catch {}
+    }, overallMs);
+    forceTimer = setTimeout(() => process.exit(1), Math.min(overallMs + 10000, 2147483647));
     reportFile = resolve(options.reportPath);
     report.code = CLASSES.INPUT;
     let privateExisted = true;
@@ -238,11 +307,11 @@ async function main(args) {
     assertPrivateFile(profile.wallet.seedFile, 'environment');
     assertPrivateFile(profile.wallet.passwordFile, 'environment');
     importer = installedImporter(base + 'wallet.mjs');
-    const [ledger, facade, shielded, unshielded, dust, hd, rx, ws] = await Promise.all(
+    const [ledger, facade, shielded, unshielded, dust, hd, rx, ws] = await withTimeout(Promise.all(
       ['@midnight-ntwrk/ledger-v8', '@midnight-ntwrk/wallet-sdk-facade',
        '@midnight-ntwrk/wallet-sdk-shielded', '@midnight-ntwrk/wallet-sdk-unshielded-wallet',
        '@midnight-ntwrk/wallet-sdk-dust-wallet', '@midnight-ntwrk/wallet-sdk-hd',
-       'rxjs', 'ws'].map(importer));
+       'rxjs', 'ws'].map(importer)), 60000, 'environment');
     globalThis.WebSocket ??= ws.WebSocket;
     const seed = await config.readSecret({ path: profile.wallet.seedFile });
     if (!/^(?:[a-fA-F0-9]{2}){16,64}$/.test(seed)) throw new Error('environment');
@@ -271,23 +340,28 @@ async function main(args) {
     const keystore = unshielded.createKeystore(unshieldedSeed, 'undeployed');
     const shieldedSecretKeys = ledger.ZswapSecretKeys.fromSeed(shieldedSeed);
     const dustSecretKey = ledger.DustSecretKey.fromSeed(dustSeed);
-    wallet = await facade.WalletFacade.init({
+    assertNotAborted({ signalAborted, signal: controller.signal });
+    wallet = await withTimeout(facade.WalletFacade.init({
       configuration: sdkConfig,
       shielded: () => shielded.ShieldedWallet(sdkConfig).startWithSeed(shieldedSeed),
       unshielded: () => unshielded.UnshieldedWallet(sdkConfig).startWithPublicKey(unshielded.PublicKey.fromKeyStore(keystore)),
       dust: () => dust.DustWallet({ ...sdkConfig,
         costParameters: { ...sdkConfig.costParameters, ledgerParams: ledger.LedgerParameters.initialParameters() } })
         .startWithSeed(dustSeed, ledger.LedgerParameters.initialParameters().dust),
-    });
+    }), 120000, 'environment');
     // Shielded coin key is already SDK hex (`CoinPublicKey = string`); the
     // public NIGHT bech32 address is a separate keystore identity field.
     report.coinPublicKeyHex = encodeCoinPublicKey(shieldedSecretKeys.coinPublicKey);
     const nightAddress = keystore.getBech32Address();
     if (typeof nightAddress !== 'string' || nightAddress.length === 0) throw new Error('environment');
     report.nightAddressBech32 = nightAddress;
+    assertNotAborted({ signalAborted, signal: controller.signal });
     try {
-      await wallet.start(shieldedSecretKeys, dustSecretKey);
-    } catch { throw new Error('environment'); }
+      await withTimeout(wallet.start(shieldedSecretKeys, dustSecretKey), 120000, 'environment');
+    } catch (error) {
+      if (error instanceof Error && (error.message === 'aborted' || error.message === 'pending')) throw error;
+      throw new Error('environment');
+    }
     const syncMs = Math.min(options.syncSeconds, profile.timeouts.walletSyncSeconds) * 1000;
     report.code = CLASSES.PENDING;
     const synced = await rx.firstValueFrom(wallet.state().pipe(
@@ -296,32 +370,39 @@ async function main(args) {
     if (synced === null || controller.signal.aborted) throw new Error(signalAborted ? 'aborted' : 'pending');
     report.synced = true;
     const token = ledger.nativeToken().raw;
-    const state = await rx.firstValueFrom(wallet.state());
+    const state = await withTimeout(rx.firstValueFrom(wallet.state()), 30000, 'environment');
     const night = (lane) => { const v = state[lane]?.balances?.[token]; return typeof v === 'bigint' ? v.toString(10) : null; };
     report.nightUnshielded = night('unshielded');
     report.nightShielded = night('shielded');
-    const dustNow = await rx.firstValueFrom(wallet.state());
+    const dustNow = await withTimeout(rx.firstValueFrom(wallet.state()), 30000, 'environment');
     report.dustCoins = Number.isSafeInteger(dustNow.dust?.availableCoins.length) ? dustNow.dust.availableCoins.length : null;
     const dustBalance = dustNow.dust?.balance(new Date());
     report.dustBalance = typeof dustBalance === 'bigint' ? dustBalance.toString(10) : null;
-    if (report.nightUnshielded === null || report.dustCoins === null || report.dustBalance === null) throw new Error('environment');
+    if (report.nightUnshielded === null || report.nightShielded === null || report.dustCoins === null || report.dustBalance === null) throw new Error('environment');
     const unregistered = (dustNow.unshielded?.availableCoins ?? []).filter((c) => c?.meta?.registeredForDustGeneration === false);
     report.needsRegistration = unregistered.length > 0 && report.dustCoins < 1;
     if (report.needsRegistration && options.register) {
-      const recipe = await wallet.registerNightUtxosForDustGeneration(
-        unregistered, keystore.getPublicKey(), (payload) => keystore.signData(payload));
-      report.registerTxId = await wallet.submitTransaction(await wallet.finalizeRecipe(recipe));
+      // A signal between sync and here must not initiate a transaction:
+      // re-check cancellation immediately before register/sign/finalize/submit.
+      // Registration stays devnet-loopback-only (validated before seed read).
+      assertNotAborted({ signalAborted, signal: controller.signal });
+      const recipe = await withTimeout(wallet.registerNightUtxosForDustGeneration(
+        unregistered, keystore.getPublicKey(), (payload) => keystore.signData(payload)), 120000, 'environment');
+      assertNotAborted({ signalAborted, signal: controller.signal });
+      const finalized = await withTimeout(wallet.finalizeRecipe(recipe), 120000, 'environment');
+      assertNotAborted({ signalAborted, signal: controller.signal });
+      report.registerTxId = await withTimeout(wallet.submitTransaction(finalized), 120000, 'environment');
       report.registered = unregistered.length;
       const dustReady = await rx.firstValueFrom(wallet.state().pipe(
         rx.filter((s) => (s.dust?.availableCoins.length ?? 0) >= 1),
         rx.timeout({ first: Math.max(1, options.dustSeconds * 1000) }))).catch(() => null);
       if (dustReady === null || controller.signal.aborted) throw new Error(signalAborted ? 'aborted' : 'pending');
-      const after = await rx.firstValueFrom(wallet.state());
-      report.dustCoins = after.dust.availableCoins.length;
+      const after = await withTimeout(rx.firstValueFrom(wallet.state()), 30000, 'environment');
+      report.dustCoins = Number.isSafeInteger(after.dust?.availableCoins.length) ? after.dust.availableCoins.length : report.dustCoins;
       const afterBalance = after.dust?.balance(new Date());
-      report.dustBalance = typeof afterBalance === 'bigint' ? afterBalance.toString(10) : report.dustBalance;
+      if (typeof afterBalance === 'bigint') report.dustBalance = afterBalance.toString(10);
     }
-    report.ok = report.synced && BigInt(report.nightUnshielded) + BigInt(report.nightShielded) > 0n && report.dustCoins >= 1 && !signalAborted;
+    report.ok = isReady({ ...report, signalAborted });
     report.code = report.ok ? 'READY' : signalAborted ? CLASSES.PENDING : CLASSES.ENVIRONMENT;
     exitCode = report.ok ? 0 : 1;
   } catch (error) {
@@ -333,18 +414,26 @@ async function main(args) {
     else { report.code = report.code === CLASSES.INPUT ? CLASSES.INPUT : CLASSES.ENVIRONMENT; exitCode = report.code === CLASSES.INPUT ? 2 : 1; }
     report.ok = false;
   } finally {
-    try { await wallet?.stop(); } catch { if (report.ok) { report.ok = false; exitCode = 1; } }
-    try { importer?.close(); } catch { if (report.ok) { report.ok = false; exitCode = 1; } }
+    try { await withTimeout(wallet?.stop() ?? Promise.resolve(), 5000, 'pending'); }
+    catch { if (report.ok) { report.ok = false; report.code = CLASSES.ENVIRONMENT; exitCode = 1; } }
+    try { importer?.close(); } catch { if (report.ok) { report.ok = false; report.code = CLASSES.ENVIRONMENT; exitCode = 1; } }
+    if (overallTimer !== null) clearTimeout(overallTimer);
+    // Keep the hard forced-exit armed until the exit callback runs so a
+    // stalled close below still terminates; it is cleared before process.exit.
     process.removeListener('SIGTERM', abort); process.removeListener('SIGINT', abort);
   }
-  const line = JSON.stringify(report) + '\n';
   if (reportFile !== null) {
     try {
+      // Serialize inside the write so the file and stdout cannot disagree:
+      // the stdout line is built AFTER this outcome is final.
+      const bytes = Buffer.from(JSON.stringify(report) + '\n');
       const fd = openSync(reportFile, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
-      try { let offset = 0; const bytes = Buffer.from(line); while (offset < bytes.length) offset += writeSync(fd, bytes, offset); }
+      try { let offset = 0; while (offset < bytes.length) offset += writeSync(fd, bytes, offset); }
       finally { closeSync(fd); }
-    } catch { exitCode = exitCode === 0 ? 1 : exitCode; report.ok = false; }
+    } catch { exitCode = applyReportWriteFailure(report); }
   }
+  const line = JSON.stringify(report) + '\n';
+  if (forceTimer !== null) clearTimeout(forceTimer);
   output(line, () => process.exit(signalAborted ? 1 : exitCode));
 }
 
