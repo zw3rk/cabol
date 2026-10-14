@@ -389,9 +389,16 @@ let declaring_scalars (env : Locked_schema.env) name =
       | Some repr -> Some (file, repr))
     env.modules
 
+let owner_declares_record owner name = constructors_in owner name <> []
+
+(* An owner scalar wins. Otherwise an owner record wins over a foreign
+   scalar of the same name: the name is not borrowed. A name the owner
+   declares as neither is the unique other scalar, or unresolved when
+   several imports declare it. *)
 let resolve_named_scalar (env : Locked_schema.env) ~owner name =
   match Locked_schema.find_scalar_in owner name with
   | Some repr -> Resolved repr
+  | None when owner_declares_record owner name -> Not_scalar
   | None -> (
       match
         List.filter
@@ -420,21 +427,33 @@ let ambiguous_scalar_message ~scalar ~owner modules =
     scalar owner
     (String.concat ", " modules)
 
+(* How a constructor field is decoded. [Resolved_structural] is the
+   owner's record, held as Data. The pattern must keep that reading:
+   passing no scalar lets the global scalar table borrow a foreign one. *)
+type field_resolution =
+  | Resolved_scalar of (rep * int option)
+  | Resolved_structural
+
 (* The scalar a constructor field decodes as, from the schema that owns
-   the constructor. [None] means the field is not a scalar (a record, a
-   list, a parameter). An unresolved name is a located refusal. *)
+   the constructor. [None] means the field is not a scalar and not an
+   owner record (a list, a parameter, an unknown name). An owner record
+   is [Resolved_structural] even when another import declares a scalar
+   of that name. An unresolved borrowed scalar is a located refusal. *)
 let field_boundary (env : Locked_schema.env) ~owner (typ : Locked_schema.styp) =
   match typ with
-  | Locked_schema.SInteger -> Ok (Some (RInt, None))
-  | Locked_schema.SString -> Ok (Some (RBytes, None))
+  | Locked_schema.SInteger -> Ok (Some (Resolved_scalar (RInt, None)))
+  | Locked_schema.SString -> Ok (Some (Resolved_scalar (RBytes, None)))
   | Locked_schema.SNamed name -> (
-      match resolve_named_scalar env ~owner name with
-      | Not_scalar -> Ok None
-      | Resolved repr -> Ok (Some (scalar_pair repr))
-      | Unresolved modules ->
-          Error
-            (ambiguous_scalar_message ~scalar:name ~owner:owner.Locked_schema.module_name
-               modules))
+      if Locked_schema.find_scalar_in owner name = None && owner_declares_record owner name then
+        Ok (Some Resolved_structural)
+      else
+        match resolve_named_scalar env ~owner name with
+        | Not_scalar -> Ok None
+        | Resolved repr -> Ok (Some (Resolved_scalar (scalar_pair repr)))
+        | Unresolved modules ->
+            Error
+              (ambiguous_scalar_message ~scalar:name ~owner:owner.Locked_schema.module_name
+                 modules))
   | Locked_schema.SApp _ | Locked_schema.SVar _ -> Ok None
 
 (* Byte width of a list element's scalar, from the schema that declares
@@ -465,18 +484,34 @@ let list_element_width (env : Locked_schema.env) predicate (element : Locked_cor
   | Locked_core.LInteger | Locked_core.LString | Locked_core.LList _ | Locked_core.LMap _ ->
       Ok None
 
+(* A record owner that also declares the scalar. The owner's scalar
+   wins over a foreign one. No such scalar means the name stays Data. *)
+let record_owner_scalar (env : Locked_schema.env) name =
+  List.find_map
+    (fun (file : Locked_schema.schema_file) ->
+      if not (owner_declares_record file name) then None
+      else Locked_schema.find_scalar_in file name)
+    env.modules
+
+let name_is_record (env : Locked_schema.env) name =
+  List.exists (fun file -> owner_declares_record file name) env.modules
+
 let scalar_from_type (env : Locked_schema.env) (typ : Locked_core.ltyp) =
   match typ with
   | Locked_core.LNamed name -> (
-      match resolve_unique_scalar env name with
-      | Not_scalar -> Ok (rep_of_typ env typ, None)
-      | Resolved repr -> Ok (scalar_pair repr)
-      | Unresolved modules ->
-          Error
-            (Printf.sprintf
-               "cannot lower: scalar `%s` is declared by more than one schema (%s). Ownership is unresolved, so the boundary check does not lower unchecked"
-               name
-               (String.concat ", " modules)))
+      match record_owner_scalar env name with
+      | Some repr -> Ok (scalar_pair repr)
+      | None when name_is_record env name -> Ok (RData, None)
+      | None -> (
+          match resolve_unique_scalar env name with
+          | Not_scalar -> Ok (rep_of_typ env typ, None)
+          | Resolved repr -> Ok (scalar_pair repr)
+          | Unresolved modules ->
+              Error
+                (Printf.sprintf
+                   "cannot lower: scalar `%s` is declared by more than one schema (%s). Ownership is unresolved, so the boundary check does not lower unchecked"
+                   name
+                   (String.concat ", " modules))))
   | Locked_core.LInteger | Locked_core.LString | Locked_core.LList _ | Locked_core.LMap _ ->
       Ok (rep_of_typ env typ, None)
 
@@ -569,7 +604,7 @@ let decode_constr scope ?(mode = Bool) (span : Builder.span) ~scrutinee ~index ~
                       in
                       Ok (Builder.if_ span tag_ok yes fail)))))
 
-let rec lower_pattern scope ?(mode = Bool) ?scalar (pattern : T.pattern) ~scrutinee bound k =
+let rec lower_pattern scope ?(mode = Bool) ?resolution (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
   | T.P_var { name = "_"; _ } -> k bound
@@ -583,8 +618,9 @@ let rec lower_pattern scope ?(mode = Bool) ?scalar (pattern : T.pattern) ~scruti
       (* A constructor field carries the owning schema's scalar. A bare
          variable uses the unique declaration of its type name. *)
       let* rep, width =
-        match scalar with
-        | Some pair -> Ok pair
+        match resolution with
+        | Some (Resolved_scalar pair) -> Ok pair
+        | Some Resolved_structural -> Ok (RData, None)
         | None -> (
             match scalar_from_type scope.env typ with
             | Ok pair -> Ok pair
@@ -618,16 +654,16 @@ let rec lower_pattern scope ?(mode = Bool) ?scalar (pattern : T.pattern) ~scruti
                   match types with ty :: more -> (Some ty, more) | [] -> (None, [])
                 in
                 let continue bound' = nest bound' rest types_rest in
-                let* override =
+                let* resolution =
                   match (field_ty, boundary) with
                   | Some ty, Some file -> (
                       match field_boundary scope.env ~owner:file ty with
-                      | Ok override -> Ok override
+                      | Ok resolution -> Ok resolution
                       | Error message -> lower_error span message)
                   | _ -> Ok None
                 in
                 let lower () =
-                  lower_pattern scope ~mode ?scalar:override field
+                  lower_pattern scope ~mode ?resolution field
                     ~scrutinee:field_term bound continue
                 in
                 match

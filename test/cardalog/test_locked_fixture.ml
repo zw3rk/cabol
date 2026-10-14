@@ -711,6 +711,43 @@ let test_unresolved_borrowed_scalar_refused _ =
         [ "`payment_key_hash`"; "schema `open_datum`"; "borrowed_pkh_bytes";
           "borrowed_pkh_integer"; "does not lower unchecked" ]
 
+(* {1 Structural ownership}
+
+   A foreign scalar does not replace a record the owning schema
+   declares. Both import orders of the three vesting programs accept a
+   well-formed context and still reject an early closed bound. A named
+   unused context, transaction, or reference does the same. *)
+
+let owner_record_programs =
+  [ "shadow_tx_info_before.clog"; "shadow_tx_info_after.clog";
+    "shadow_tx_out_ref_before.clog"; "shadow_tx_out_ref_after.clog";
+    "shadow_validity_range_before.clog"; "shadow_validity_range_after.clog" ]
+
+let test_owner_record_beats_foreign_scalar _ =
+  let good = wide () in
+  let early = wide ~lower:(fin 999) () in
+  List.iter
+    (fun filename ->
+      let arts = boundary_ok filename in
+      assert_unit (filename ^ " accepts a well-formed context") arts good;
+      assert_error_term (filename ^ " rejects a closed bound one millisecond early") arts early)
+    owner_record_programs
+
+let unused_structural_programs =
+  [ "unused_tx_before.clog"; "unused_tx_after.clog"; "unused_ref_before.clog";
+    "unused_ref_after.clog"; "unused_ctx_before.clog"; "unused_ctx_after.clog" ]
+
+let test_named_unused_structural_accepts _ =
+  let good = wide () in
+  let bad_ref = wide ~info:(constr 1 [ i 7; just default_datum ]) () in
+  List.iter
+    (fun filename ->
+      let arts = boundary_ok filename in
+      assert_unit (filename ^ " accepts a well-formed context") arts good;
+      if filename <> "unused_ctx_before.clog" && filename <> "unused_ctx_after.clog" then
+        assert_error_term (filename ^ " rejects an integer reference") arts bad_ref)
+    unused_structural_programs
+
 (* {1 Route} *)
 
 let test_fixture_compiles _ =
@@ -742,6 +779,8 @@ let suite =
       "owning schema wins over a foreign scalar" >:: test_owner_wins_over_foreign_scalar;
       "signatory width ignores a foreign scalar" >:: test_list_owner_ignores_foreign_scalar;
       "unresolved borrowed scalar is a located refusal" >:: test_unresolved_borrowed_scalar_refused;
+      "owner record beats a foreign scalar" >:: test_owner_record_beats_foreign_scalar;
+      "named unused structural value accepts" >:: test_named_unused_structural_accepts;
     ]
 
 let () = run_test_tt_main suite

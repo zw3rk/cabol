@@ -1,0 +1,6 @@
+:- module(unused_ctx_before, [go/1]).
+:- use_module(foreign_script_context).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(go/1).
+go(_Ctx).
