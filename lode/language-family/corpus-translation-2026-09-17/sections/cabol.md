@@ -782,10 +782,10 @@ Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries six entries numbered CBL-31: Value probes are CALL
 spellings (lane VC, line 409); Own-script identity comes from the
 context (lane I-C, line 533); Upper-bound fences are `IS BEFORE`
-and `IS AT OR BEFORE` (lane T-C, line 595); COMPUTE arithmetic
-(lane M-C, line 650); Substrate composition seam is not surface
-(lane S-C, line 707); Datum-schema references resolve against the
-mined product library (lane D-S, line 750). Cite them by title or
+and `IS AT OR BEFORE` (lane T-C, line 594); COMPUTE arithmetic
+(lane M-C, line 648); Substrate composition seam is not surface
+(lane S-C, line 704); Datum-schema references resolve against the
+mined product library (lane D-S, line 746). Cite them by title or
 lane, not by number alone.
 
 ---

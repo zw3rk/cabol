@@ -762,8 +762,8 @@ Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries four entries numbered ABA-25: Typed value predicates in
 REQUIRE position (lane VA, line 450); Continuation output-datum
 reads (lane D-A, line 603); Validity-upper-bound fences read
-`Ctx.ValidityEnd` (lane T-A, line 668); Integer arithmetic is a
-typed `COMPUTE` statement (lane M-A, line 719). Cite them by
+`Ctx.ValidityEnd` (lane T-A, line 667); Integer arithmetic is a
+typed `COMPUTE` statement (lane M-A, line 717). Cite them by
 title or lane, not by number alone.
 
 ---

@@ -1019,7 +1019,7 @@ record the gap).
 
 Controller note (recorded collision, 2026-10-13, not renumbered): the
 register carries three entries numbered PAS-22: Value/token predicates
-(lane VP, line 558); Typed redeemer payload reads (lane RP, line 691); Integer arithmetic in `>=` operand slots (lane M-P, line 975). Cite them by title or lane, not by number alone.
+(lane VP, line 558); Typed redeemer payload reads (lane RP, line 691); Integer arithmetic in `>=` operand slots (lane M-P, line 976). Cite them by title or lane, not by number alone.
 
 ---
 
