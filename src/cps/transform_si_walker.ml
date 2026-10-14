@@ -106,20 +106,18 @@ let walk ~validate_constr ~purpose_name ~fields_var ~omitted_flags
     match declared_arity d with
     | None -> body
     | Some expected ->
-        H.validate_exact_list_explicit ~from_var:fields_var ~expected
+        (* The count proof and the projections of the typed children
+           (INTEGER, POSIX-TIME, BYTE-STRING, PAYMENT-KEY-HASH, ...) are
+           one walk; a FILLER child counts and is not checked. *)
+        H.validate_exact_typed ~from_var:fields_var ~expected
+          ~positioned:(List.mapi (fun i k -> (i, k)) (declared_children d))
           ~reject:
             (Printf.sprintf "S-02A: invalid %s %s arity" purpose_name
                d.name)
-          (* Declared types at the boundary: each typed child (INTEGER,
-             POSIX-TIME, BYTE-STRING, PAYMENT-KEY-HASH, ...) is checked
-             as its declared type once the count is proven. *)
-          (H.check_declared_children
-             ~positioned:(List.mapi (fun i k -> (i, k)) (declared_children d))
-             ~fields_var
-             ~reject_for:(fun (k : data_description) ->
-               Printf.sprintf "S-02A: invalid %s %s %s" purpose_name d.name
-                 k.name)
-             body)
+          ~reject_for:(fun (k : data_description) ->
+            Printf.sprintf "S-02A: invalid %s %s %s" purpose_name d.name
+              k.name)
+          body
   in
   let rec walk positions rest =
     match positions with

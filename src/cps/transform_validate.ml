@@ -73,14 +73,26 @@ let is_empty_literal_operand = function
     the branches as integer [addInteger]/[subtractInteger] — the Bool
     itself must never be an arithmetic operand (UPLC [addInteger] on a
     Bool is ill-typed and fails on chain). *)
-let bound_effective_endpoint ~(bound_fields : string) ~(prefix : string)
-    ~(value_var : string) ~(dir : int)
+let bound_effective_endpoint ?closure_tag ~(bound_fields : string)
+    ~(prefix : string) ~(value_var : string) ~(dir : int)
     (inner : string -> Cps_ast.term) : Cps_ast.term =
   let strict = prefix ^ "_cl_strict" in
   let eff = prefix ^ "_eff" in
   let shift =
     if dir >= 0 then PAdd else PSub
   in
+  let decide tag_var =
+    bind_primop PEq [ TVar tag_var; mk_value (VInt 0) ] strict
+      (TIf
+         ( TVar strict,
+           bind_primop shift
+             [ TVar value_var; mk_value (VInt 1) ]
+             eff (inner eff),
+           inner value_var ))
+  in
+  match closure_tag with
+  | Some tag_var -> decide tag_var
+  | None ->
   bind_primop PTailList [ TVar bound_fields ] (prefix ^ "_cl_tail") (
     bind_primop PHeadList [ TVar (prefix ^ "_cl_tail") ] (prefix ^ "_cl_data") (
       bind_primop PUnConstrData [ TVar (prefix ^ "_cl_data") ] (prefix ^ "_cl_pair") (
@@ -190,7 +202,6 @@ let transform_validate ctx = function
       in
       let context_param = find_txinfo_var ctx in
 
-      let sig_idx = Cabol_common.Plutus_v3.TxInfo.signatories in
       let k_contains = fresh_cont "sig_contains" in
       let is_present = fresh_var "sig_present" in
       let pkh_var = fresh_var "sig_expected" in
@@ -199,8 +210,8 @@ let transform_validate ctx = function
           TError "Signature not found")
       in
       TLet (pkh_var, pkh_to_check,
-        extract_txinfo_field ctx context_param sig_idx "sig_data" (
-          bind_primop PUnListData [TVar "sig_data"] "sig_list" (
+        Transform_v3_helpers.with_signatory_list ctx context_param
+          ~data_var:"sig_data" ~list_var:"sig_list" (
             match signatories_occurs_bound ctx.linkage_records with
             | Some limit ->
                 TLet (is_present,
@@ -210,7 +221,7 @@ let transform_validate ctx = function
                 TLetCont (k_contains, [is_present],
                   validate_present,
                   TPrimApp (PListContains,
-                    [TVar pkh_var; TVar "sig_list"], k_contains)))))
+                    [TVar pkh_var; TVar "sig_list"], k_contains))))
 
   | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
       let present_flags =
@@ -350,11 +361,10 @@ let transform_validate ctx = function
                      TPrimApp (PEq,
                        [TVar flag_ref; mk_value (VInt 1)], k_present))))
       in
-      extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.signatories
-        sig_data
-        (bind_primop PUnListData [TVar sig_data] sig_list
+      Transform_v3_helpers.with_signatory_list ctx txinfo
+        ~data_var:sig_data ~list_var:sig_list
           (TLet (initial_count, mk_value (VInt 0),
-            count_signers initial_count signer_pairs)))
+            count_signers initial_count signer_pairs))
 
   | ValidateTimeAfter id ->
       (* VALIDATE TIME-RANGE IS AFTER: check if tx valid range starts after timestamp.
@@ -368,6 +378,28 @@ let transform_validate ctx = function
       let module P = Cabol_common.Plutus_v3 in
       let vr_idx = P.TxInfo.valid_range in
 
+      let start_k = (fun time_eff_start ->
+                                    let dl_var = fresh_var "deadline" in
+                                       let dl_is_data = Field_resolver.find_field_hierarchical
+                                         ctx.linkage_records ctx.linkage_param_names id <> None in
+                                       TLet (dl_var, deadline_timestamp,
+                                         Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
+                                           let k = fresh_cont "validate_time" in
+                                           let cond_var = fresh_var "time_valid" in
+                                           TLetCont (k, [cond_var],
+                                             TIf (TVar cond_var,
+                                               mk_value VUnit,
+                                               TError "Transaction not valid yet"),
+                                             TPrimApp (PLt, [TVar dl_ref; TVar time_eff_start], k))))) in
+      if Transform_v3_helpers.range_boundary ctx then
+        (* the boundary already decomposed the checked interval *)
+        let iv = Transform_v3_helpers.boundary_interval_vars in
+        bind_primop PHeadList [TVar iv.iv_ext_fields] "time_val_data" (
+          bind_primop PUnIData [TVar "time_val_data"] "time_range_start" (
+            bound_effective_endpoint ~closure_tag:iv.iv_clos_tag
+              ~bound_fields:iv.iv_lb_fields ~prefix:"time_lb"
+              ~value_var:"time_range_start" ~dir:1 start_k))
+      else
       bind_primop PUnConstrData [TVar context_param] "time_ctx_pair" (
         bind_primop PSndPair [TVar "time_ctx_pair"] "time_ctx_fields" (
           access_field_at "time_ctx_fields" vr_idx "time_vr_data" (
@@ -384,19 +416,7 @@ let transform_validate ctx = function
                                 bound_effective_endpoint
                                   ~bound_fields:"time_lb_fields" ~prefix:"time_lb"
                                   ~value_var:"time_range_start" ~dir:1
-                                  (fun time_eff_start ->
-                                    let dl_var = fresh_var "deadline" in
-                                       let dl_is_data = Field_resolver.find_field_hierarchical
-                                         ctx.linkage_records ctx.linkage_param_names id <> None in
-                                       TLet (dl_var, deadline_timestamp,
-                                         Transform_expr.maybe_unwrap_int dl_is_data dl_var (fun dl_ref ->
-                                           let k = fresh_cont "validate_time" in
-                                           let cond_var = fresh_var "time_valid" in
-                                           TLetCont (k, [cond_var],
-                                             TIf (TVar cond_var,
-                                               mk_value VUnit,
-                                               TError "Transaction not valid yet"),
-                                             TPrimApp (PLt, [TVar dl_ref; TVar time_eff_start], k))))))))))))))))))
+                                  start_k)))))))))))))
 
   | ValidateTimeBefore id ->
       (* VALIDATE TIME-RANGE IS BEFORE: check if tx valid range ends before timestamp.
@@ -685,6 +705,37 @@ let validate_time_at_or_after_fence ctx bound_op =
       (* txInfo.valid_range → LowerBound (head of the Interval fields)
          → Extended → its constructor tag. The tag gates the whole
          fence: only Finite (tag 1) admits a comparison. *)
+      (* Finite v: decode the closure boolean and compare the effective
+         inclusive endpoint against the bound. *)
+      let finite_part ~ext_fields ~lb_fields ?closure_tag () =
+        bind_primop PHeadList [TVar ext_fields] val_data (
+          bind_primop PUnIData [TVar val_data] range_start (
+            bound_effective_endpoint ?closure_tag
+              ~bound_fields:lb_fields
+              ~prefix:"ta_lb"
+              ~value_var:range_start
+              ~dir:1
+              (fun eff ->
+                TLetCont (k_cmp, [fence_ok],
+                  TIf (TVar fence_ok,
+                    mk_value VUnit,
+                    TError "Transaction not valid yet"),
+                  TPrimApp (PLte,
+                    [TVar bound_ref; TVar eff],
+                    k_cmp)))))
+      in
+      if Transform_v3_helpers.range_boundary ctx then
+        (* the boundary already decomposed the checked interval *)
+        (let iv = Transform_v3_helpers.boundary_interval_vars in
+         bind_primop PEq
+           [ TVar iv.iv_ext_tag;
+             mk_value (VInt P.Interval.Extended.finite_tag) ]
+           is_finite
+           (TIf (TVar is_finite,
+              finite_part ~ext_fields:iv.iv_ext_fields
+                ~lb_fields:iv.iv_lb_fields ~closure_tag:iv.iv_clos_tag (),
+              TError "Transaction not valid yet")))
+      else
       bind_primop PUnConstrData [TVar context_param] ctx_pair (
         bind_primop PSndPair [TVar ctx_pair] ctx_fields (
           access_field_at ctx_fields vr_idx vr_data (
@@ -704,21 +755,7 @@ let validate_time_at_or_after_fence ctx bound_op =
                                     and compare the effective inclusive
                                     endpoint against the bound. *)
                                  bind_primop PSndPair [TVar ext_pair] ext_fields (
-                                   bind_primop PHeadList [TVar ext_fields] val_data (
-                                     bind_primop PUnIData [TVar val_data] range_start (
-                                       bound_effective_endpoint
-                                         ~bound_fields:lb_fields
-                                         ~prefix:"ta_lb"
-                                         ~value_var:range_start
-                                         ~dir:1
-                                         (fun eff ->
-                                           TLetCont (k_cmp, [fence_ok],
-                                             TIf (TVar fence_ok,
-                                               mk_value VUnit,
-                                               TError "Transaction not valid yet"),
-                                             TPrimApp (PLte,
-                                               [TVar bound_ref; TVar eff],
-                                               k_cmp)))))),
+                                   finite_part ~ext_fields ~lb_fields ()),
                                  (* NegInf / PosInf lower bound: the fence
                                     demands a finite lower bound and it is
                                     not there — FALSE, fail closed. *)
