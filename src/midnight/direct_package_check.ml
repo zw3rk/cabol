@@ -66,17 +66,25 @@ let validate_profile j=
  same(List.sort String.compare(List.map fst(obj(get "serializer" j)))) ["format";"kind";"major";"minor";"revision"];
  same(List.map fst(obj(get "timeouts" j))) ["toolSeconds"];
  match Direct_toolchain.profile_of_json j with Ok p->p|Error _->fail "Unsupported public tool profile"
-let manifest ~contract ~source_digest ~profile ~circuits ~files=
- `Assoc["format",`String "cabol-midnight-product-manifest";"version",`Int 1;
+let manifest ~contract ~source_digest ~profile ~circuits ~files ~map_capability=
+ let base=["format",`String "cabol-midnight-product-manifest";"version",`Int 1;
  "target",`String "MIDNIGHT-ZKIR-V1";"contract",`String contract;"backendMode",`String "direct-zkir";
  "compiler",compiler;"executor",Direct_executor_template.identity;"profile",profile;
- "sourceDigestSha256",`String source_digest;"circuits",`List(List.map Direct_executor_template.circuit_json circuits);"files",`List files]
+ "sourceDigestSha256",`String source_digest;"circuits",`List(List.map Direct_executor_template.circuit_json circuits)] in
+ let base=match map_capability with None->base | Some cap->base@["mapCapability",cap] in
+ `Assoc(base@["files",`List files])
 let write_manifest ~root ~source_digest ~toolchain ~circuits=guard(fun()->
  digest source_digest;
+ let abi=Yojson.Safe.from_string(read root "contract.midnight-abi.json") in
  let exec=Yojson.Safe.from_string(read root "contract.midnight-exec.json") in
- let paths=List.sort String.compare(core@List.concat_map Direct_executor_template.required_assets circuits) in
+ let derived_circuits, derived_capability=
+   match Midnight_map_policy.validate_for_product ~abi ~exec with
+   | Ok value -> value
+   | Error e -> fail e.detail in
+ if derived_circuits <> circuits then fail "Conflicting circuit set";
+ let paths=List.sort String.compare(core@List.concat_map Direct_executor_template.required_assets derived_circuits) in
  let files=List.map(file_record root)paths in
- let j=manifest ~contract:(ss "contract" exec) ~source_digest ~profile:(public_profile toolchain) ~circuits ~files in
+ let j=manifest ~contract:(ss "contract" exec) ~source_digest ~profile:(public_profile toolchain) ~circuits:derived_circuits ~files ~map_capability:derived_capability in
  let c=open_out_bin(Filename.concat root "manifest.json") in
  Fun.protect ~finally:(fun()->close_out_noerr c)(fun()->output_string c(canonical j);flush c;Unix.fsync(Unix.descr_of_out_channel c)))
 let check ~root=guard(fun()->
@@ -93,7 +101,10 @@ let check ~root=guard(fun()->
    same row(file_record root p))files;
  let abi_text=read root "contract.midnight-abi.json" and exec_text=read root "contract.midnight-exec.json" in
  let abi=Yojson.Safe.from_string abi_text and exec=Yojson.Safe.from_string exec_text in
- let circuits=match Direct_executor_template.validate ~abi ~exec with Ok cs->cs|Error e->fail e.detail in
+ let circuits, derived_capability=
+   match Midnight_map_policy.validate_for_product ~abi ~exec with
+   | Ok value -> value
+   | Error e -> fail e.detail in
  let expected_paths=List.sort String.compare(core@List.concat_map Direct_executor_template.required_assets circuits) in same paths expected_paths;
  (* Required directories contain exactly their generated files; unrelated root
     documents do not create fictitious circuits. No internal symlink is followed. *)
@@ -102,7 +113,7 @@ let check ~root=guard(fun()->
      if (Unix.lstat full).Unix.st_kind<>Unix.S_DIR then fail "Generated directory is not physical";
      let present=Array.to_list(Sys.readdir full)|>List.map(fun n->dir^"/"^n)|>List.sort String.compare in
      let expected=List.filter(fun p->Filename.dirname p=dir)expected_paths in same present expected)) ["zkir";"keys";"contract";"compiler"];
- let expected_manifest=manifest ~contract:(ss "contract" exec) ~source_digest:(ss "sourceDigestSha256" m) ~profile:(get "profile" m) ~circuits ~files in
+ let expected_manifest=manifest ~contract:(ss "contract" exec) ~source_digest:(ss "sourceDigestSha256" m) ~profile:(get "profile" m) ~circuits ~files ~map_capability:derived_capability in
  same manifest_text(canonical expected_manifest);
  let js=Direct_executor_template.render ~contract_name:(ss "contract" exec) ~exec_ir_text:exec_text ~circuits in
  same(read root "contract/index.js")js;

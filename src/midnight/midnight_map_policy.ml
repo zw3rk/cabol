@@ -1,0 +1,332 @@
+exception Narrow of string
+
+let env_var = "CABOL_MIDNIGHT_MAP_READS"
+let capability_id = "c1-map-bytes32-uint64-v1"
+let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
+let enrolled_map_key = "Bytes<32>"
+let enrolled_map_value = "Uint<64>"
+
+let opt_in_enabled () =
+  match Sys.getenv_opt env_var with Some "1" -> true | _ -> false
+
+let fail s = raise (Narrow s)
+let obj = function `Assoc xs -> xs | _ -> fail "Expected object"
+let get k j = match List.assoc_opt k (obj j) with Some x -> x | None -> fail ("Missing " ^ k)
+let opt k j = List.assoc_opt k (obj j)
+let str = function `String s -> s | _ -> fail "Expected string"
+let ss k j = str (get k j)
+let num = function `Int n -> n | _ -> fail "Expected integer"
+let nn k j = num (get k j)
+let list = function `List xs -> xs | _ -> fail "Expected array"
+let ls k j = list (get k j)
+
+let assoc_string k j =
+  match List.assoc_opt k (obj j) with Some (`String s) -> Some s | _ -> None
+
+let descriptor_table exec =
+  let descriptors = ls "descriptors" exec in
+  List.map (fun d -> (ss "id" d, ss "compactType" d, d)) descriptors
+
+let find_descriptor table id =
+  match List.find_opt (fun (did, _, _) -> did = id) table with
+  | Some (_, compact, raw) -> (compact, raw)
+  | None -> fail ("Unknown descriptor " ^ id)
+
+let check_descriptors table =
+  let compacts = List.map (fun (_, c, _) -> c) table in
+  let maps = List.filter (fun c -> c = enrolled_map_compact) compacts in
+  if List.length maps <> 1 then fail "Promotion admits exactly one map cell";
+  List.iter
+    (fun c ->
+      if String.length c > 4 && String.sub c 0 4 = "Map<" && c <> enrolled_map_compact
+      then fail "Map shape is outside the promoted subset")
+    compacts;
+  List.iter
+    (fun c ->
+      if not (List.mem c [ enrolled_map_key; enrolled_map_value; enrolled_map_compact; "Uint<8>" ])
+      then fail ("Scalar width is outside the promoted subset: " ^ c))
+    compacts;
+  (* The single map descriptor must reference the exact key/value widths. *)
+  (match List.find_opt (fun (_, c, _) -> c = enrolled_map_compact) table with
+  | None -> fail "Promotion admits exactly one map cell"
+  | Some (mid, _, raw) ->
+      let ref_compact role =
+        match opt role raw with
+        | Some (`Assoc kv) -> (
+            match List.assoc_opt "compactType" kv with
+            | Some (`String ct) -> ct
+            | _ -> fail "Map descriptor is missing its key/value type")
+        | _ -> fail "Map descriptor is missing its key/value reference"
+      in
+      if ref_compact "key" <> enrolled_map_key then fail "Promoted map key width mismatch";
+      if ref_compact "value" <> enrolled_map_value then fail "Promoted map value width mismatch";
+      mid)
+
+let check_cells ~exec ~map_desc_id =
+  let cells = ls "cells" exec in
+  if List.length cells <> 1 then fail "Promotion admits exactly one map cell";
+  let c = List.hd cells in
+  if nn "index" c <> 0 then fail "Promoted map cell must be index 0";
+  if ss "descriptor" c <> map_desc_id then fail "Promoted map cell descriptor mismatch";
+  (match get "initial" c with
+  | `Assoc [ ("kind", `String "map-initial") ] -> ()
+  | _ -> fail "Promoted map cell requires the empty-map constructor initial")
+
+let check_abi ~abi =
+  let decl =
+    match opt "declarationAbi" abi with Some j -> j | None -> fail "Missing declarationAbi"
+  in
+  let storage = (try ls "storage" decl with Narrow _ -> fail "Missing ledger storage") in
+  let ledger = List.filter (fun j -> (try ss "storage" j = "ledger" with Narrow _ -> false)) storage in
+  if List.length ledger <> 1 then fail "Promotion admits exactly one ledger cell";
+  if ss "compactType" (List.hd ledger) <> enrolled_map_compact
+  then fail "Promoted ledger cell is not the enrolled map type";
+  let callbacks = (try ls "witnessCallbacks" decl with Narrow _ -> fail "Missing witness callbacks") in
+  if callbacks <> [] then fail "Promoted map circuits carry no witnesses";
+  let iface =
+    match opt "contractInterface" abi with Some j -> j | None -> fail "Missing contract interface"
+  in
+  let boundary = (try ls "circuits" iface with Narrow _ -> fail "Missing boundary circuits") in
+  List.iter
+    (fun b ->
+      let wits = try ls "witnessCallbacks" b with Narrow _ -> fail "Missing boundary witnesses" in
+      if wits <> [] then fail "Promoted map circuits carry no witnesses")
+    boundary
+
+let wire_table circuit =
+  let wires = ls "wires" circuit in
+  List.map
+    (fun w ->
+      let id = ss "id" w in
+      let typ =
+        match opt "type" w with Some (`String t) -> t | _ -> fail ("Wire is missing its type: " ^ id)
+      in
+      let role = assoc_string "role" w in
+      (id, typ, role, w))
+    wires
+
+let wire_type table id =
+  match List.find_opt (fun (wid, _, _, _) -> wid = id) table with
+  | Some (_, t, _, _) -> t
+  | None -> fail ("Unknown execution wire " ^ id)
+
+let is_public_input table id =
+  match List.find_opt (fun (wid, _, _, _) -> wid = id) table with
+  | Some (_, _, Some "public-input", _) -> true
+  | _ -> false
+
+let is_ledger_map table id =
+  match List.find_opt (fun (wid, _, _, _) -> wid = id) table with
+  | Some (_, t, Some "ledger", _) -> t = enrolled_map_compact
+  | _ -> false
+
+let public_input_types ~exec_table circuit =
+  let inputs = ls "publicInputs" circuit in
+  List.map
+    (fun p ->
+      let wire = ss "wire" p in
+      let desc = ss "descriptor" p in
+      let compact, _ = find_descriptor exec_table desc in
+      let wtyp = wire_type (wire_table circuit) wire in
+      if wtyp <> compact then fail "Public input wire type mismatch";
+      if not (is_public_input (wire_table circuit) wire) then fail "Public input is not a public wire";
+      compact)
+    inputs
+
+let resolve_alias alias_map wire =
+  let rec go seen w =
+    if List.mem w seen then fail "Reference alias cycle";
+    match List.assoc_opt w alias_map with None -> w | Some src -> go (w :: seen) src
+  in
+  go [] wire
+
+let check_transcript_order ~circuit ~public_inputs ~queries =
+  (* queries: (kind, cell, body_index) list in body order. *)
+  let actual = ls "transcriptOrder" circuit in
+  let expected_len = List.length public_inputs + List.length queries + 1 in
+  if List.length actual <> expected_len then fail "Transcript order length mismatch";
+  List.iteri
+    (fun seq entry ->
+      if nn "seq" entry <> seq then fail "Transcript order sequence mismatch";
+      if seq < List.length public_inputs then (
+        if ss "kind" entry <> "input" then fail "Transcript input kind mismatch";
+        let wire, desc = List.nth public_inputs seq in
+        if ss "wire" entry <> wire then fail "Transcript input wire mismatch";
+        if ss "descriptor" entry <> desc then fail "Transcript input descriptor mismatch")
+      else if seq < List.length public_inputs + List.length queries then (
+        let qi = seq - List.length public_inputs in
+        let kind, cell, step_index = List.nth queries qi in
+        if ss "kind" entry <> kind then fail "Transcript query kind mismatch";
+        if nn "cell" entry <> cell then fail "Transcript query cell mismatch";
+        if ss "stepIndex" entry <> Printf.sprintf "body[%d]" step_index
+        then fail "Transcript query order mismatch")
+      else (
+        if ss "kind" entry <> "return" then fail "Transcript return kind mismatch";
+        let body_len = List.length (ls "body" circuit) in
+        if ss "stepIndex" entry <> Printf.sprintf "body[%d]" (body_len - 1)
+        then fail "Transcript return order mismatch"))
+    actual
+
+let classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
+  let wtable = wire_table circuit in
+  List.iter
+    (fun (_, t, _, _) ->
+      if not (List.mem t [ enrolled_map_key; enrolled_map_value; enrolled_map_compact ])
+      then fail "Circuit wire width is outside the promoted subset")
+    wtable;
+  let return_type = ss "returnType" circuit in
+  if return_type <> enrolled_map_value then fail "Promoted map circuits return the read value";
+  if ss "returnDescriptor" circuit <> uint64_desc then fail "Promoted map return width mismatch";
+  let inputs = ls "publicInputs" circuit in
+  let input_descs = List.map (fun p -> ss "descriptor" p) inputs in
+  let input_compacts =
+    List.map (fun d -> let c, _ = find_descriptor exec_table d in c) input_descs
+  in
+  (match input_compacts with
+  | [ k ] -> if k <> enrolled_map_key then fail "Promoted map key width mismatch"
+  | [ k; v ] ->
+      if k <> enrolled_map_key then fail "Promoted map key width mismatch";
+      if v <> enrolled_map_value then fail "Promoted map value width mismatch"
+  | _ -> fail "Promoted map circuits carry key inputs only");
+  let input_wires = List.map (fun p -> (ss "wire" p, ss "descriptor" p)) inputs in
+  let body = ls "body" circuit in
+  if body = [] then fail "Promoted map circuit body is empty";
+  let alias_map = ref [] in
+  let queries = ref [] in
+  List.iteri
+    (fun index step ->
+      match ss "step" step with
+      | "eval" ->
+          let into = ss "into" step in
+          let expr = get "expr" step in
+          if ss "kind" expr <> "reference" then fail "Promoted map evals are reference copies only";
+          let src = ss "wire" expr in
+          ignore (wire_type wtable src);
+          ignore (wire_type wtable into);
+          alias_map := (into, src) :: !alias_map
+      | "query-map-insert" | "query-map-read" as kind ->
+          let cell = nn "cell" step in
+          if cell <> 0 then fail "Promoted map cell must be index 0";
+          if ss "descriptor" step <> map_desc_id then fail "Promoted map descriptor mismatch";
+          queries := !queries @ [ (kind, cell, index) ]
+      | "return" -> ()
+      | "query-read" | "query-write" -> fail "Scalar ledger codecs cannot carry map state"
+      | "witness" -> fail "Promoted map circuits carry no witnesses"
+      | "if" -> fail "Promoted map circuits carry no branches"
+      | "assign" -> fail "Map cells move only through map operations"
+      | "fail" -> fail "Promoted map circuits carry no rejection"
+      | _ -> fail "Unsupported execution step")
+    body;
+  let query_kinds = List.map (fun (k, _, _) -> k) !queries in
+  let query_shape =
+    match query_kinds with
+    | [ "query-map-read" ] -> "present-read"
+    | [ "query-map-insert"; "query-map-read" ] -> "insert-present-read"
+    | _ -> fail "Promoted map circuits hold one read or one insert then one read"
+  in
+  let detail_of kind index =
+    let step = List.nth body index in
+    (kind, step)
+  in
+  let read_step =
+    match List.find_opt (fun (k, _, _) -> k = "query-map-read") !queries with
+    | Some (_, _, index) -> List.nth body index
+    | None -> fail "Promoted map circuit has no present read"
+  in
+  let read_key = ss "keyWire" read_step in
+  let read_into = ss "into" read_step in
+  if wire_type wtable read_key <> enrolled_map_key then fail "Promoted map key width mismatch";
+  if wire_type wtable read_into <> enrolled_map_value then fail "Promoted map value width mismatch";
+  (match query_shape with
+  | "insert-present-read" ->
+      let insert_step =
+        match List.find_opt (fun (k, _, _) -> k = "query-map-insert") !queries with
+        | Some (_, _, index) -> List.nth body index
+        | None -> fail "Promoted insert circuit has no insert"
+      in
+      let insert_key = ss "keyWire" insert_step in
+      let insert_value = ss "valueWire" insert_step in
+      if wire_type wtable insert_key <> enrolled_map_key then fail "Promoted map key width mismatch";
+      if wire_type wtable insert_value <> enrolled_map_value then fail "Promoted map value width mismatch";
+      (match get "disclosure" insert_step with
+      | `Bool true -> ()
+      | _ -> fail "Map insert requires disclosure=true");
+      (match opt "mapWrite" insert_step with
+      | Some (`Assoc kv) -> (
+          (match List.assoc_opt "operation" kv with
+          | Some (`String "insert") -> ()
+          | _ -> fail "Promotion admits insert operations only");
+          match List.assoc_opt "readModifyWrite" kv with
+          | Some (`Bool false) -> ()
+          | _ -> fail "Promotion admits plain inserts only")
+      | _ -> fail "Map insert needs its write semantics");
+      let read_root = resolve_alias !alias_map read_key in
+      let insert_root = resolve_alias !alias_map insert_key in
+      if read_root <> insert_root then fail "Insert and read share one disclosed key";
+      if not (is_public_input wtable read_root) then fail "Promoted map key is a public input";
+      let value_root = resolve_alias !alias_map insert_value in
+      if not (is_public_input wtable value_root) then fail "Promoted map value is a public input";
+      if value_root = read_root then fail "Promoted map key and value are distinct inputs";
+      ignore (detail_of query_shape 0)
+  | _ ->
+      let read_root = resolve_alias !alias_map read_key in
+      if not (is_public_input wtable read_root) then fail "Promoted map key is a public input");
+  let return_step = List.nth body (List.length body - 1) in
+  if ss "step" return_step <> "return" then fail "Promoted map circuit returns its read result";
+  let return_wire =
+    match get "wire" return_step with `String w -> w | _ -> fail "Promoted map circuit returns its read result"
+  in
+  if resolve_alias !alias_map return_wire <> read_into then fail "Promoted map circuit returns its read result";
+  check_transcript_order ~circuit ~public_inputs:input_wires
+    ~queries:(List.map (fun (k, c, i) -> (k, c, i)) !queries);
+  ignore (public_input_types ~exec_table circuit);
+  query_shape
+
+let narrow_capability ~abi ~exec =
+  let exec_table = descriptor_table exec in
+  let map_desc_id = check_descriptors exec_table in
+  let uint64_desc =
+    match List.find_opt (fun (_, c, _) -> c = enrolled_map_value) exec_table with
+    | Some (id, _, _) -> id
+    | None -> fail "Promoted map value width mismatch"
+  in
+  check_cells ~exec ~map_desc_id;
+  check_abi ~abi;
+  let circuits = ls "circuits" exec in
+  if circuits = [] then fail "Promotion admits at least one map circuit";
+  let rows =
+    List.map
+      (fun circuit ->
+        let compact = ss "compactName" circuit in
+        let shape = classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit in
+        `Assoc [ ("compactName", `String compact); ("queryShape", `String shape) ])
+      circuits
+  in
+  `Assoc
+    [
+      ("id", `String capability_id);
+      ("cell", `Int 0);
+      ("keyWidth", `Int 32);
+      ("valueWidth", `Int 8);
+      ("circuits", `List rows);
+    ]
+
+let validate_for_product ~abi ~exec =
+  match Direct_executor_template.validate ~abi ~exec with
+  | Ok circuits -> Ok (circuits, None)
+  | Error scalar_error -> (
+      match Direct_executor_template.validate_map_audit ~abi ~exec with
+      | Error _ -> Error scalar_error
+      | Ok circuits -> (
+          if not (opt_in_enabled ()) then
+            Error
+              {
+                Direct_executor_template.code = "executor-invalid";
+                detail = "Map promotion requires CABOL_MIDNIGHT_MAP_READS=1";
+              }
+          else
+            try
+              let capability = narrow_capability ~abi ~exec in
+              Ok (circuits, Some capability)
+            with Narrow detail ->
+              Error { Direct_executor_template.code = "executor-invalid"; detail }))

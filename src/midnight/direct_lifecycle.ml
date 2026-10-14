@@ -13,6 +13,10 @@ let guard f=try Ok(f()) with
 let tool_result=function Ok x->x|Error(e:Direct_toolchain.error)->fail e.code e.detail
 let checked_result=function Ok x->x|Error(e:Direct_package_check.error)->fail e.code e.detail
 let template_result=function Ok x->x|Error(e:Direct_executor_template.error)->fail e.code e.detail
+let policy_result ~abi ~exec =
+  match Midnight_map_policy.validate_for_product ~abi ~exec with
+  | Ok (circuits, _) -> circuits
+  | Error (e : Direct_executor_template.error) -> fail e.code e.detail
 let hash=Cabol_common.Sha256.hex_string
 let exists p=try ignore(Unix.lstat p);true with Unix.Unix_error(Unix.ENOENT,_,_)->false
 let rec remove_owned p=
@@ -53,7 +57,7 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
  if String.length source_digest<>64 || not(String.for_all(function '0'..'9'|'a'..'f'->true|_->false)source_digest) then
    fail "lifecycle-input" "Source digest must be a lowercase SHA256";
  let abi=Yojson.Safe.from_string abi_text and exec=Yojson.Safe.from_string exec_ir_text in
- let circuits=template_result(Direct_executor_template.validate ~abi ~exec) in
+ let circuits=policy_result ~abi ~exec in
  (* The packager embeds the supplied text. Supply only standard JSON rebuilt
     from the parsed execution IR, never the caller's original token stream. *)
  let exec_ir_text=Direct_executor_template.canonical_exec_ir_text exec_ir_text in
@@ -135,7 +139,7 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
 let compile ?on_diagnostic ~ir ~abi_text ~toolchain ~source_digest ~output_dir ()=
  guard(fun()->
    let exec_ir_text=Exec_ir_emit.render ir in
-   let circuits=template_result(Direct_executor_template.validate ~abi:(Yojson.Safe.from_string abi_text) ~exec:(Yojson.Safe.from_string exec_ir_text)) in
+   let circuits=policy_result ~abi:(Yojson.Safe.from_string abi_text) ~exec:(Yojson.Safe.from_string exec_ir_text) in
    let names=List.filter_map(fun(c:Direct_executor_template.circuit)->if c.classification="provable" then Some c.compact_name else None)circuits in
    let ir_sources=if names=[] then [] else
      Direct_zkir_emit.official_ir_source_candidate_files ~ir_minor:toolchain.Direct_toolchain.profile.ir_minor ir

@@ -1,9 +1,11 @@
 type diagnostic = Checked_input.diagnostic
 type prepared = { ir : Midnight_ir.t; abi_text : string;
-  circuits : Direct_executor_template.circuit list }
+  circuits : Direct_executor_template.circuit list;
+  map_capability : Yojson.Safe.t option }
 let ir p = p.ir
 let abi_text p = p.abi_text
 let circuits p = p.circuits
+let map_capability p = p.map_capability
 
 let span (loc:Cabol_common.Ast.loc) : Checked_input.span = {
   filename=loc.filename;line_start=loc.line_start;line_end=loc.line_end;
@@ -11,9 +13,9 @@ let span (loc:Cabol_common.Ast.loc) : Checked_input.span = {
 let diagnostic code message loc : diagnostic = {code;message;span=span loc}
 
 let prepare_legacy (ir:Midnight_ir.t) =
-  (* Map shapes still refuse at the shared validators below; ordinary scalar
-     admission is unaffected. No admission gate lives here until N4 lands
-     actual qualified admission. *)
+  (* Shared N4 promotion policy: scalar bundles validate as before; the
+     narrow C1 map subset admits only with CABOL_MIDNIGHT_MAP_READS=1.
+     Every other map shape fails here before tooling or network work. *)
   let errors = List.filter_map (fun (d:Midnight_ir.diagnostic) ->
     if d.severity=Midnight_ir.Error then Some(diagnostic d.code d.message d.loc)
     else None) ir.Midnight_ir.diagnostics in
@@ -21,11 +23,11 @@ let prepare_legacy (ir:Midnight_ir.t) =
   let abi_text = Backend.product_abi ir in
   let abi = Yojson.Safe.from_string abi_text in
   let exec = Exec_ir_emit.to_yojson ir in
-  match Direct_executor_template.validate ~abi ~exec with
+  match Midnight_map_policy.validate_for_product ~abi ~exec with
   | Error error ->
       let loc = match ir.circuits with first::_->first.loc | []->Cabol_common.Ast.dummy_loc in
       Error [diagnostic "MIDNIGHT-PRODUCT-INPUT" error.detail loc]
-  | Ok circuits ->
+  | Ok (circuits, map_capability) ->
       let provable = List.filter (fun (c:Direct_executor_template.circuit) -> c.classification="provable") circuits in
       let rows = if provable=[] then [] else Yojson.Safe.Util.(Direct_zkir_emit.official_text_json ~ir_minor:0 ir
         |> member "circuits" |> to_list) in
@@ -42,7 +44,7 @@ let prepare_legacy (ir:Midnight_ir.t) =
           | Some entry->entry.loc | None->Cabol_common.Ast.dummy_loc in
         Some (diagnostic "MIDNIGHT-SOURCE-UNSUPPORTED"
           ("Circuit "^c.source_name^" cannot be lowered by direct-zkir: "^String.concat ", " reasons) loc)) provable in
-      if errors=[] then Ok {ir;abi_text;circuits} else Error errors
+      if errors=[] then Ok {ir;abi_text;circuits;map_capability} else Error errors
 
 let prepare_checked checked =
   match prepare_legacy (Checked_input_lower.lower checked) with
