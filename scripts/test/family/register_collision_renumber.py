@@ -19,9 +19,10 @@ Evidence, all mechanical:
 * section lane: the nearest preceding ``from lane X's REGISTER`` banner,
   or a JSON ``"lane"`` field, when that lane owns one entry of this number.
 * section heading: the entry of this number whose heading is still in
-  effect (cleared when a later banner names another lane).
+  effect. A later markdown heading, or a later rule heading, ends it.
+  ``**New rule`` is a lead-in, not a new entry, so it does not end it.
 * nearby title: a word sequence taken from that entry's heading and from
-  no other entry of the same number, in a short window around the citation.
+  no other entry of the same number, within eight tokens of the citation.
   A single word counts only when it sits next to the number.
 
 If the signals that fire do not intersect in exactly one entry, the
@@ -340,28 +341,33 @@ def build_phrases(entries):
             e.phrases = [ng for ng in per_entry[e.key] if len(owners[ng]) == 1]
 
 
-def phrase_hits(entry_group, window_tokens, id_at):
-    """Entries whose unique phrase appears in the window.
+# A title phrase counts only this close to the number. A long JSON
+# proposal or table row must not be decided by a phrase at the other end.
+TITLE_RADIUS = 8
 
-    Multi-word phrases match anywhere. A single word matches only within
-    two tokens of the number, so a distant 'value' does not decide.
+
+def phrase_hits(entry_group, window_tokens, id_at):
+    """Entries whose unique phrase sits next to the number.
+
+    Multi-word phrases match within TITLE_RADIUS tokens. A single word
+    matches only within two tokens, so a distant 'value' does not decide.
     """
+    lo = max(0, id_at - TITLE_RADIUS)
+    hi = min(len(window_tokens), id_at + TITLE_RADIUS + 2)
+    near = window_tokens[lo:hi]
+    near_at = id_at - lo
     hit = []
     for e in entry_group:
         ok = False
         for ng in e.phrases:
             n = len(ng)
-            if n >= 2:
-                for i in range(0, len(window_tokens) - n + 1):
-                    if tuple(window_tokens[i:i + n]) == ng:
-                        ok = True
-                        break
-            else:
-                word = ng[0]
-                for i, tok in enumerate(window_tokens):
-                    if tok == word and abs(i - id_at) <= 2:
-                        ok = True
-                        break
+            limit = 2 if n == 1 else TITLE_RADIUS
+            for i in range(0, len(near) - n + 1):
+                if tuple(near[i:i + n]) != ng:
+                    continue
+                if abs(i - near_at) <= limit:
+                    ok = True
+                    break
             if ok:
                 break
         if ok:
@@ -415,6 +421,10 @@ def decide(old_id, prev, line, start, end, blame_commit, blame_subject,
             if e.key not in seen:
                 seen.add(e.key)
                 uniq.append(e)
+        # "a CBL-31 from another lane" does not mean the commit's own entry.
+        nearby = set(wtoks[max(0, id_at - 6):id_at + 8])
+        if uniq and "another" in nearby and not any(e.lane in nearby or e.lane_raw.lower() in nearby for e in uniq):
+            uniq = []
         if uniq:
             signals.append(("subject", uniq))
     if banner and by_lane.get(banner):
@@ -524,14 +534,24 @@ def scan_text(rel, text, blamed, entries, banner_kind):
     occs = []
     for i, line in enumerate(lines):
         prev = lines[i - 1] if i else ""
+        # A new stage or a later rule ends the open entry. The banner
+        # belongs to the entry it introduces, not to every later rule.
+        if banner_kind == "md" and line.startswith("#"):
+            banner = None
+            active = {}
         bm = BANNER_RE.search(line) if banner_kind == "md" else None
         jm = JSON_LANE_RE.search(line) if banner_kind == "json" else None
         if bm or jm:
             banner = norm_lane((bm or jm).group(1))
             active = {k: e for k, e in active.items() if e.lane == banner}
-        if (i + 1) in heading_at:
-            ent = heading_at[i + 1]
-            active[ent.catalogue_old] = ent
+        is_new_rule = line.startswith("**New rule ") or line.startswith("> **New rule ")
+        if banner_kind == "md" and not is_new_rule and HEADING_RE.match(line):
+            if (i + 1) in heading_at:
+                ent = heading_at[i + 1]
+                active[ent.catalogue_old] = ent
+            else:
+                banner = None
+                active = {}
         if PROV_RE.match(line):
             continue
         if not OCC_RE.search(line):

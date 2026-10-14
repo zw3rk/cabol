@@ -200,6 +200,101 @@ class Attribution(unittest.TestCase):
             repo.read_extra("notes/cite.md"),
             "CBL-310 and XCBL-31 and CBL-32 arithmetic\n")
 
+    def test_title_within_radius_decides_and_a_distant_title_does_not(self):
+        near = "the COMPUTE arithmetic law is CBL-31 today\n"
+        far = (
+            "Value probes are CALL spellings and then many filler words "
+            "sit here before the number CBL-31 stands alone\n")
+        repo = Repo({"notes/cite.md": near + far})
+        self.addCleanup(repo.close)
+
+        def blame(_root, rel):
+            if os.path.basename(rel) == "cabol.md":
+                return cabol_blame(_root, rel)
+            return [("e" * 40, "docs: a note with no lane")] * 5
+
+        result = R.run(repo.root, True, blame_fn=blame, out=io.StringIO())
+        self.assertEqual(
+            repo.read_extra("notes/cite.md"),
+            "the COMPUTE arithmetic law is CBL-32 today\n" + far)
+        cited = [o for o in result["occs"] if o["rel"].endswith("cite.md")]
+        self.assertEqual(len(cited), 2)
+        self.assertEqual(cited[0]["entry"].lane, "MC")
+        self.assertIsNone(cited[1]["entry"])
+        self.assertIn("no evidence", cited[1]["evidence"])
+
+    def test_another_lane_blocks_the_subject(self):
+        repo = Repo({
+            "notes/cite.md":
+            "the register already carries a CBL-31 from another lane\n"})
+        self.addCleanup(repo.close)
+
+        def blame(_root, rel):
+            if os.path.basename(rel) == "cabol.md":
+                return cabol_blame(_root, rel)
+            return [("c" * 40, "gap-closure(M-C): lane report")] * 5
+
+        result = R.run(repo.root, True, blame_fn=blame, out=io.StringIO())
+        self.assertEqual(
+            repo.read_extra("notes/cite.md"),
+            "the register already carries a CBL-31 from another lane\n")
+        cited = [o for o in result["occs"] if o["rel"].endswith("cite.md")]
+        self.assertEqual(len(cited), 1)
+        self.assertIsNone(cited[0]["entry"])
+
+    def test_later_heading_and_stage_end_the_section(self):
+        reg = """# Synthetic
+
+## W1
+
+Applied verbatim from lane VC's REGISTER PROPOSAL (review-ACCEPTed).
+
+**CBL-31 — Value probes are CALL spellings, not invented syntax.**
+See CBL-31 probes.
+
+## W2
+
+Applied verbatim from lane MC's REGISTER PROPOSAL (review-ACCEPTed).
+
+**CBL-31 — COMPUTE arithmetic: glyph and word.**
+The CBL-31 arithmetic law.
+
+## After
+
+A stage note cites CBL-31 here.
+
+## W3
+
+Applied verbatim from lane MC's REGISTER PROPOSAL (review-ACCEPTed).
+
+**CBL-09 — A later rule about lists.**
+Later text cites CBL-31 without naming a lane.
+
+Controller note (recorded collision, 2026-10-13, not renumbered): the
+register carries two entries numbered CBL-31: Value probes are CALL
+spellings (lane VC, line 7); COMPUTE arithmetic
+(lane MC, line 14). Cite them by title or lane, not by number alone.
+"""
+        repo = Repo(reg=reg)
+        self.addCleanup(repo.close)
+
+        def blame(_root, rel):
+            n = max(reg.count("\n") + 2, 40)
+            return [("e" * 40, "docs: a note with no lane")] * n
+
+        result = R.run(repo.root, True, blame_fn=blame, out=io.StringIO())
+        text = repo.read()
+        self.assertIn("**CBL-32 — COMPUTE arithmetic: glyph and word.**", text)
+        self.assertIn("The CBL-32 arithmetic law.", text)
+        self.assertIn("A stage note cites CBL-31 here.", text)
+        self.assertIn("Later text cites CBL-31 without naming a lane.", text)
+        left = [
+            o for o in result["occs"]
+            if o["line_text"].startswith("A stage note")
+            or o["line_text"].startswith("Later text")]
+        self.assertEqual(len(left), 2)
+        self.assertTrue(all(o["entry"] is None for o in left))
+
 
 class Checker(unittest.TestCase):
     def test_restatement_is_not_a_duplicate_and_two_entries_are(self):
