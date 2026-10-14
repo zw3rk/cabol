@@ -37,6 +37,7 @@ DB_SYNC_TAG = "13.7.2.1"
 POSTGRES_TAG = "17-alpine"
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 TIMEOUT_SECONDS = 10
+POSTGRES_DATA_DIRECTORY = "/var/lib/postgresql/data/pgdata"
 
 
 class PreparationError(RuntimeError):
@@ -208,6 +209,22 @@ def _version_tuple(value: str) -> tuple[int, ...]:
         raise PreparationError("official Preprod config has an invalid MinNodeVersion") from exc
 
 
+def _postgres_healthcheck_command() -> str:
+    """Check a real authenticated TCP query against the configured database."""
+    return r"""set -eu
+umask 077
+passfile="$(mktemp /dev/shm/pgpass.XXXXXX)"
+trap 'rm -f "$passfile"' EXIT
+escape_pgpass() { sed -e 's/\\/\\\\/g' -e 's/:/\\:/g' "$1"; }
+db="$(cat /run/secrets/postgres_db)"
+user="$(cat /run/secrets/postgres_user)"
+db_pgpass="$(printf '%s' "$db" | sed -e 's/\\/\\\\/g' -e 's/:/\\:/g')"
+user_pgpass="$(printf '%s' "$user" | sed -e 's/\\/\\\\/g' -e 's/:/\\:/g')"
+password="$(escape_pgpass /run/secrets/postgres_password)"
+printf '%s:%s:%s:%s:%s\n' '127.0.0.1' '5432' "$db_pgpass" "$user_pgpass" "$password" > "$passfile"
+PGPASSFILE="$passfile" psql -X -w -h 127.0.0.1 -p 5432 -U "$user" -d "$db" -v ON_ERROR_STOP=1 -qAt -c 'SELECT 1' | grep -qx 1"""
+
+
 def prepare(base: Path) -> dict[str, Any]:
     """Prepare verified official Preprod config and compose service metadata.
 
@@ -328,12 +345,13 @@ def prepare(base: Path) -> dict[str, Any]:
                 "POSTGRES_DB_FILE": "/run/secrets/postgres_db",
                 "POSTGRES_USER_FILE": "/run/secrets/postgres_user",
                 "POSTGRES_PASSWORD_FILE": "/run/secrets/postgres_password",
+                "PGDATA": POSTGRES_DATA_DIRECTORY,
             },
             "secrets": list(secret_paths),
             "volumes": [mounts["postgresData"]],
             "mem_limit": "1g",
             "restart": "unless-stopped",
-            "healthcheck": ["CMD-SHELL", "pg_isready -U \"$(cat /run/secrets/postgres_user)\""],
+            "healthcheck": ["CMD-SHELL", _postgres_healthcheck_command()],
         },
         "cardano-db-sync": {
             "image": db_image,

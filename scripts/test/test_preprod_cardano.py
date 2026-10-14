@@ -9,6 +9,15 @@ from scripts.midnight import preprod_cardano
 
 
 class PublicInputCacheTests(unittest.TestCase):
+    def test_postgres_healthcheck_validates_authenticated_database_over_tcp(self):
+        command = preprod_cardano._postgres_healthcheck_command()
+        self.assertIn("PGPASSFILE=", command)
+        self.assertIn("mktemp /dev/shm/pgpass.", command)
+        self.assertIn("-h 127.0.0.1", command)
+        self.assertIn("-d \"$db\"", command)
+        self.assertIn("SELECT 1", command)
+        self.assertNotIn("pg_isready", command)
+
     def test_download_writes_provenance_and_reuses_verified_bytes(self):
         body = b'{"NetworkName":"preprod"}\n'
         with tempfile.TemporaryDirectory() as temporary:
