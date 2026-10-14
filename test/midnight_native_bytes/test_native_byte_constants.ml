@@ -1,0 +1,267 @@
+(** Native byte-constant lane: general binary/non-ASCII literals must
+    preserve actual bytes through parser/lowerer/native IR.
+
+    Authentic source lowering only (parser → [Midnight_ir.lower_program] →
+    [Exec_ir_emit.render]). No synthesized dictionaries or hand-built
+    output expectations: every expected hex below is the independently
+    computed byte encoding of the CABOL source literal (see the byte
+    table in each test), asserted against the actual [VBytes] hex in
+    the emitted exec-IR wire constants ([circuits[].wires[].constant])
+    and ledger cell initials ([cells[].initial]).
+
+    Background: [Midnight_ir.compact_string_escaped] renders control and
+    non-ASCII bytes as [\xHH] inside [pad(N, "...")] wire constants, and
+    [Exec_ir_emit.parse_pad] used to drop the backslash and keep the
+    literal characters [xHH], producing wrong bytes and spurious
+    constant-pad-overflow. The emitter now decodes exactly the escapes
+    the escaper emits ([\\], [\"], [\xHH]) and fails closed on anything
+    else.
+
+    Provenance: inline authentic CABOL sources in the committed
+    WORKING-STORAGE / LEDGER-STORAGE shape (cf.
+    [test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol]).
+    The PERSISTENT-HASH moves only reference the constants so their
+    wires are emitted; the asserted values are the constant wires
+    themselves, not hash outputs. *)
+
+open OUnit2
+
+let assoc_list = function
+  | `Assoc fields -> fields
+  | _ -> []
+
+let field name json = List.assoc_opt name (assoc_list json)
+
+let string_field name json =
+  match field name json with
+  | Some (`String value) -> Some value
+  | _ -> None
+
+let list_field name json =
+  match field name json with
+  | Some (`List values) -> values
+  | _ -> []
+
+let find_row ~what ~key ~value rows =
+  match
+    List.find_opt
+      (fun row -> string_field key row = Some value)
+      rows
+  with
+  | Some row -> row
+  | None -> assert_failure ("missing " ^ what ^ " " ^ value)
+
+let lower_source ~filename source =
+  match Cabol_parser.Parse.parse_string ~filename source with
+  | Error error -> assert_failure (Cabol_parser.Parse.format_error error)
+  | Ok program -> Cabol_midnight.Midnight_ir.lower_program program
+
+let lower_clean_source ~filename source =
+  let ir = lower_source ~filename source in
+  assert_equal ~msg:"authentic source lowers without diagnostics" []
+    ir.Cabol_midnight.Midnight_ir.diagnostics;
+  ir
+
+let exec_json ir =
+  Yojson.Safe.from_string (Cabol_midnight.Exec_ir_emit.render ir)
+
+let exec_circuits ir = list_field "circuits" (exec_json ir)
+
+let exec_cells ir = list_field "cells" (exec_json ir)
+
+(* One contract carrying every positive-case constant. Widths are exact
+   for OCTET-VECTOR (lowering requires exact there) and short for the
+   PIC X padding case (short is admitted there and pads right). *)
+let byte_constants_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. NATIVE-BYTE-CONSTANTS.\n"
+  ^ "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\n"
+  ^ "WORKING-STORAGE SECTION.\n"
+  ^ "01  BIN-CONST     OCTET-VECTOR LENGTH 8 VALUE x\"00FF41C3A9ED7F22\".\n"
+  ^ "01  PAD-CONST     PIC X(8) VALUE \"AB\".\n"
+  ^ "01  QUOTE-CONST   OCTET-VECTOR LENGTH 5 VALUE \"a\\\"b\\\\c\".\n"
+  ^ "01  UTF-CONST     OCTET-VECTOR LENGTH 4 VALUE \"éAB\".\n"
+  ^ "01  CTRL-CONST    OCTET-VECTOR LENGTH 5 VALUE \"A\\nB\\tC\".\n"
+  ^ "01  SINK-ONE      OCTET-VECTOR LENGTH 32.\n"
+  ^ "01  SINK-TWO      OCTET-VECTOR LENGTH 32.\n"
+  ^ "01  SINK-THREE    OCTET-VECTOR LENGTH 32.\n"
+  ^ "LEDGER-STORAGE SECTION.\n"
+  ^ "01  LEDGER-BIN    OCTET-VECTOR LENGTH 4 VALUE x\"00FF0041\".\n"
+  ^ "PROCEDURE DIVISION.\n"
+  ^ "ENTRY-POINT RUN-HASHES.\n"
+  ^ "    MOVE FUNCTION PERSISTENT-HASH(BIN-CONST, PAD-CONST)\n"
+  ^ "        TO SINK-ONE.\n"
+  ^ "    MOVE FUNCTION PERSISTENT-HASH(QUOTE-CONST, UTF-CONST)\n"
+  ^ "        TO SINK-TWO.\n"
+  ^ "    MOVE FUNCTION PERSISTENT-HASH(CTRL-CONST, BIN-CONST)\n"
+  ^ "        TO SINK-THREE.\n"
+  ^ "    GOBACK RETURNING SINK-THREE.\n"
+  ^ "END CONTRACT NATIVE-BYTE-CONSTANTS.\n"
+
+let circuit_wires ir ~circuit =
+  let row =
+    find_row ~what:"exec circuit" ~key:"compactName" ~value:circuit
+      (exec_circuits ir)
+  in
+  list_field "wires" row
+
+(* Assert the actual VBytes hex of one constant wire: exact expected
+   bytes, exact declared width ([Bytes<N>]), and zero right padding
+   (hex length is exactly [2 * width]). Rendered strings are never
+   consulted: [constant] is the resolved value JSON. *)
+let assert_constant_hex ~what ~width ~expected wires name =
+  let wire = find_row ~what:"constant wire" ~key:"name" ~value:name wires in
+  assert_equal ~msg:(what ^ ": wire type carries exact width")
+    (Some (Printf.sprintf "Bytes<%d>" width))
+    (string_field "type" wire);
+  let constant =
+    match field "constant" wire with
+    | Some (`Assoc _ as constant) -> constant
+    | _ -> assert_failure (what ^ ": wire " ^ name ^ " has no constant value")
+  in
+  assert_equal ~msg:(what ^ ": constant kind") (Some "bytes")
+    (string_field "kind" constant);
+  let hex =
+    match string_field "hex" constant with
+    | Some hex -> hex
+    | None -> assert_failure (what ^ ": constant has no hex")
+  in
+  assert_equal ~msg:(what ^ ": exact bytes") expected hex;
+  assert_equal ~msg:(what ^ ": zero right padding to full width")
+    (width * 2) (String.length hex)
+
+(* x"00FF41C3A9ED7F22": NUL, 0xFF, 'A', U+00E9 in UTF-8 (C3 A9),
+   0xED, 0x7F, '"' — 8 bytes exact. The old decoder kept the [xHH]
+   text (4 chars per byte) and either produced wrong bytes or a
+   spurious constant-pad-overflow. *)
+let test_hex_literal_bytes_exact _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wires = circuit_wires ir ~circuit:"run_hashes" in
+  assert_constant_hex ~what:"hex literal" ~width:8
+    ~expected:"00ff41c3a9ed7f22" wires "bin_const"
+
+(* PIC X(8) VALUE "AB": 2 content bytes plus 6 zero pad bytes. *)
+let test_short_literal_pads_right _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wires = circuit_wires ir ~circuit:"run_hashes" in
+  assert_constant_hex ~what:"short literal" ~width:8
+    ~expected:"4142000000000000" wires "pad_const"
+
+(* "a\"b\\c": 61 22 62 5c 63 — quote and backslash survive the
+   Compact escape round trip as single bytes. *)
+let test_quote_backslash_roundtrip _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wires = circuit_wires ir ~circuit:"run_hashes" in
+  assert_constant_hex ~what:"quote/backslash" ~width:5
+    ~expected:"6122625c63" wires "quote_const"
+
+(* "éAB": U+00E9 is bytes C3 A9 in the UTF-8 source, so 4 bytes. *)
+let test_utf8_multibyte_preserved _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wires = circuit_wires ir ~circuit:"run_hashes" in
+  assert_constant_hex ~what:"utf8" ~width:4 ~expected:"c3a94142" wires
+    "utf_const"
+
+(* "A\nB\tC" (CABOL backslash escapes): 41 0a 42 09 43 — controls
+   are real bytes, not the letters [n]/[t]. *)
+let test_control_escapes_are_bytes _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let wires = circuit_wires ir ~circuit:"run_hashes" in
+  assert_constant_hex ~what:"controls" ~width:5 ~expected:"410a420943"
+    wires "ctrl_const"
+
+(* Ledger binary initial with a NUL byte exercises the raw-operand
+   [resolve_initial] path (unchanged regression control): cells carry
+   the exact bytes, zero-padded only when short. *)
+let test_ledger_binary_initial _ =
+  let ir =
+    lower_clean_source ~filename:"native-byte-constants.cabol"
+      byte_constants_source
+  in
+  let cell =
+    find_row ~what:"ledger cell" ~key:"compactName" ~value:"ledger_bin"
+      (exec_cells ir)
+  in
+  let initial =
+    match field "initial" cell with
+    | Some (`Assoc _ as initial) -> initial
+    | _ -> assert_failure "ledger_bin cell has no initial value"
+  in
+  assert_equal ~msg:"ledger initial kind" (Some "bytes")
+    (string_field "kind" initial);
+  assert_equal ~msg:"ledger initial exact bytes" (Some "00ff0041")
+    (string_field "hex" initial)
+
+(* Overlong literals never truncate: lowering refuses with
+   MIDNIGHT-SIZE-001 before any exec constant is resolved. *)
+let overlong_source =
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. NATIVE-BYTES-OVERLONG.\n"
+  ^ "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\n"
+  ^ "WORKING-STORAGE SECTION.\n"
+  ^ "01  OVER-CONST    OCTET-VECTOR LENGTH 4 VALUE \"ABCDE\".\n"
+  ^ "01  SINK          OCTET-VECTOR LENGTH 32.\n"
+  ^ "PROCEDURE DIVISION.\n"
+  ^ "ENTRY-POINT RUN.\n"
+  ^ "    MOVE FUNCTION PERSISTENT-HASH(OVER-CONST, OVER-CONST)\n"
+  ^ "        TO SINK.\n"
+  ^ "    GOBACK RETURNING SINK.\n"
+  ^ "END CONTRACT NATIVE-BYTES-OVERLONG.\n"
+
+let contains_substring needle haystack =
+  let needle_len = String.length needle in
+  let haystack_len = String.length haystack in
+  let rec loop index =
+    if index + needle_len > haystack_len then false
+    else if String.sub haystack index needle_len = needle then true
+    else loop (index + 1)
+  in
+  loop 0
+
+let test_overlong_literal_refused _ =
+  let ir =
+    lower_source ~filename:"native-bytes-overlong.cabol" overlong_source
+  in
+  let messages =
+    List.map
+      (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+        diagnostic.Cabol_midnight.Midnight_ir.code
+        ^ ": "
+        ^ diagnostic.Cabol_midnight.Midnight_ir.message)
+      ir.Cabol_midnight.Midnight_ir.diagnostics
+  in
+  assert_bool
+    ("expected MIDNIGHT-SIZE-001 refusal, got: " ^ String.concat " | " messages)
+    (List.exists
+       (fun message ->
+         contains_substring "MIDNIGHT-SIZE-001" message
+         && contains_substring "does not silently truncate" message)
+       messages)
+
+let () =
+  run_test_tt_main
+    ("native byte constants" >:::
+     [
+       "hex literal bytes exact" >:: test_hex_literal_bytes_exact;
+       "short literal pads right" >:: test_short_literal_pads_right;
+       "quote backslash roundtrip" >:: test_quote_backslash_roundtrip;
+       "utf8 multibyte preserved" >:: test_utf8_multibyte_preserved;
+       "control escapes are bytes" >:: test_control_escapes_are_bytes;
+       "ledger binary initial" >:: test_ledger_binary_initial;
+       "overlong literal refused" >:: test_overlong_literal_refused;
+     ])

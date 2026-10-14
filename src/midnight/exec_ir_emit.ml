@@ -219,7 +219,71 @@ let parse_decimal text =
   if String.length text > 0 && String.for_all is_ascii_digit text then Some text
   else None
 
-(* Parse pad(N, quoted) constants with minimal backslash escapes. *)
+(* Decode one Compact string-literal body produced by
+   [Midnight_ir.compact_string_escaped] (midnight_ir.ml:907): the only escapes
+   the escaper emits are [\\], [\"], and [\xHH] for control / non-ASCII
+   bytes. Anything else after a backslash, a trailing backslash, or [\x]
+   not followed by two hex digits is malformed and fails closed with a
+   located error — never silently kept or dropped. *)
+let decode_compact_literal_body ~context body =
+  let len = String.length body in
+  let buf = Buffer.create len in
+  let hex_value ch =
+    match ch with
+    | '0' .. '9' -> Some (Char.code ch - Char.code '0')
+    | 'a' .. 'f' -> Some (Char.code ch - Char.code 'a' + 10)
+    | 'A' .. 'F' -> Some (Char.code ch - Char.code 'A' + 10)
+    | _ -> None
+  in
+  let located code detail index =
+    Result.Error
+      (code, Printf.sprintf "%s: %s at body byte %d" context detail index)
+  in
+  let rec loop index =
+    if index >= len then Ok (Buffer.contents buf)
+    else
+      match body.[index] with
+      | '\\' -> (
+          if index + 1 >= len then
+            located "constant-pad-escape-truncated" "trailing backslash"
+              index
+          else
+            match body.[index + 1] with
+            | '\\' ->
+                Buffer.add_char buf '\\';
+                loop (index + 2)
+            | '"' ->
+                Buffer.add_char buf '"';
+                loop (index + 2)
+            | 'x' -> (
+                if index + 3 >= len then
+                  located "constant-pad-escape-truncated"
+                    "truncated \\x escape" index
+                else
+                  match
+                    ( hex_value body.[index + 2],
+                      hex_value body.[index + 3] )
+                  with
+                  | Some high, Some low ->
+                      Buffer.add_char buf (Char.chr ((high lsl 4) lor low));
+                      loop (index + 4)
+                  | _ ->
+                      located "constant-pad-escape-nonhex"
+                        "non-hex \\x escape" index)
+            | ch ->
+                located "constant-pad-escape-malformed"
+                  (Printf.sprintf "unknown escape \\%c" ch)
+                  index)
+      | ch ->
+          Buffer.add_char buf ch;
+          loop (index + 1)
+  in
+  loop 0
+
+(* Parse pad(N, quoted) constants, decoding the quoted body with
+   [decode_compact_literal_body]. [None] is not pad-shaped (the caller
+   reports [constant-unparseable]); [Some (Error ...)] is pad-shaped but
+   malformed with a located escape error. *)
 let parse_pad text =
   let text = String.trim text in
   let prefix = "pad(" in
@@ -248,21 +312,10 @@ let parse_pad text =
             else if after.[len - 2] <> '"' then None
             else
               let body = String.sub after 1 (len - 3) in
-              let buf = Buffer.create (String.length body) in
-              let rec unescape i escaped bad =
-                if i >= String.length body then (not bad, Buffer.contents buf)
-                else
-                  let ch = body.[i] in
-                  if escaped then (
-                    Buffer.add_char buf ch;
-                    unescape (i + 1) false bad)
-                  else if ch = '\\' then unescape (i + 1) true bad
-                  else (
-                    Buffer.add_char buf ch;
-                    unescape (i + 1) false bad)
-              in
-              let ok, raw = unescape 0 false false in
-              if ok then Some (int_of_string width, raw) else None))
+              Some
+                (match decode_compact_literal_body ~context:text body with
+                | Ok raw -> Ok (int_of_string width, raw)
+                | Result.Error _ as problem -> problem)))
 
 let hex_of_bytes bytes =
   let buf = Buffer.create (String.length bytes * 2) in
@@ -291,7 +344,9 @@ let resolve_wire_constant ~typ const_text =
           | _ -> error ("constant-type-mismatch", trimmed))
       | None -> (
           match parse_pad trimmed with
-          | Some (width, raw) -> (
+          | None -> error ("constant-unparseable", trimmed)
+          | Some (Result.Error _ as problem) -> problem
+          | Some (Ok (width, raw)) -> (
               match typ with
               | Some t
                 when String.length t >= 7
@@ -300,8 +355,7 @@ let resolve_wire_constant ~typ const_text =
                   match pad_bytes_right ~width raw with
                   | Some bytes -> Ok (VBytes (hex_of_bytes bytes))
                   | None -> error ("constant-pad-overflow", trimmed))
-              | _ -> error ("constant-type-mismatch", trimmed))
-          | None -> error ("constant-unparseable", trimmed)))
+              | _ -> error ("constant-type-mismatch", trimmed))))
 
 (* ---------- descriptors ---------- *)
 
