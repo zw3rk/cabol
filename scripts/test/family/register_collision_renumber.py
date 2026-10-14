@@ -588,6 +588,7 @@ def scan_text(rel, text, blamed, entries, banner_kind):
             heading_at[e.line] = e
     banner = None
     active = {}
+    in_note = False
     occs = []
     for i, line in enumerate(lines):
         prev = lines[i - 1] if i else ""
@@ -609,7 +610,13 @@ def scan_text(rel, text, blamed, entries, banner_kind):
             else:
                 banner = None
                 active = {}
-        if PROV_RE.match(line):
+        if line.startswith(NOTE_MARK):
+            in_note = True
+        elif in_note and (not line.strip() or line.startswith("---")):
+            in_note = False
+        # The controller note is the catalogue. "numbered CBL-31" stays;
+        # only the recorded line numbers move.
+        if in_note or PROV_RE.match(line):
             continue
         if not OCC_RE.search(line):
             continue

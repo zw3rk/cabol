@@ -99,6 +99,9 @@ class Planted(unittest.TestCase):
         # Lead-in that names no unique title stays put when the section
         # banner is MC, so it follows the MC entry.
         self.assertIn("**New rule CBL-32 — something else entirely.**", text)
+        self.assertIn("numbered CBL-31:", text)
+        self.assertNotIn("renumbered from CBL-32", text)
+        self.assertEqual(text.count("renumbered from CBL-31"), 1)
 
     def test_dry_run_writes_nothing(self):
         before = self.repo.read()
