@@ -50147,6 +50147,74 @@ END CONTRACT MAP-ADD-DISCLOSURE.
   assert_not_contains "map add avoids legacy catch-all map blocker"
     "official-irsource-map-insert-semantics-not-lowered" official_text
 
+let test_midnight_map_accounting_read_occurrences_are_distinct _ =
+  let filename = "test/midnight_family/fixtures/map_accounting.cabol" in
+  let program = read_file filename |> parse_source ~filename in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let plan =
+    Cabol_midnight.Direct_zkir_plan.render ir |> Yojson.Safe.from_string
+  in
+  let exec =
+    Cabol_midnight.Exec_ir_emit.render ir |> Yojson.Safe.from_string
+  in
+  let circuit name circuits =
+    match
+      List.find_opt
+        (fun row -> json_string_field "compactName" row = name)
+        circuits
+    with
+    | Some row -> row
+    | None -> assert_failure ("missing circuit " ^ name)
+  in
+  let lookup_ids plan_circuit =
+    json_list_field "expressions" plan_circuit
+    |> List.filter_map (fun expression ->
+           if json_path [ "node"; "kind" ] expression = `String "map-lookup"
+           then Some (json_string_field "id" expression)
+           else None)
+  in
+  let check_entry name =
+    let plan_circuit = circuit name (json_list_field "circuits" plan) in
+    (match lookup_ids plan_circuit with
+    | [ old_read; result_read ] ->
+        assert_bool (name ^ " old and result lookup IDs differ")
+          (old_read <> result_read)
+    | _ -> assert_failure (name ^ " must plan two map lookup occurrences"));
+    let exec_circuit = circuit name (json_list_field "circuits" exec) in
+    let body = json_list_field "body" exec_circuit in
+    let reads =
+      List.filter
+        (fun step -> json_field "step" step = `String "query-map-read")
+        body
+    in
+    let inserts =
+      List.filter
+        (fun step -> json_field "step" step = `String "query-map-insert")
+        body
+    in
+    match (reads, inserts) with
+    | [ old_read; result_read ], [ insert ] ->
+        let old_wire = json_string_field "into" old_read in
+        let result_wire = json_string_field "into" result_read in
+        assert_bool (name ^ " read result wires differ") (old_wire <> result_wire);
+        let value_wire = json_string_field "valueWire" insert in
+        let arithmetic =
+          List.find
+            (fun step -> json_field "into" step = `String value_wire)
+            body
+        in
+        assert_equal old_wire
+          (json_path [ "expr"; "left"; "wire" ] arithmetic
+          |> function `String value -> value | _ -> "");
+        assert_equal result_wire
+          (json_path [ "wire" ] (List.hd (List.rev body))
+          |> function `String value -> value | _ -> "")
+    | _ -> assert_failure (name ^ " must emit read, insert, read")
+  in
+  check_entry "credit";
+  check_entry "debit"
+
 let test_midnight_map_add_occurs_key_lowers _ =
   let source =
     {|
@@ -75257,6 +75325,8 @@ let suite =
          >:: test_midnight_map_arithmetic_update_is_diagnostic;
          "map add with disclosure lowers"
          >:: test_midnight_map_add_with_disclosure_lowers;
+         "map accounting binds separate old and result read occurrences"
+         >:: test_midnight_map_accounting_read_occurrences_are_distinct;
          "map add occurs key lowers"
          >:: test_midnight_map_add_occurs_key_lowers;
          "map add occurs source lowers"

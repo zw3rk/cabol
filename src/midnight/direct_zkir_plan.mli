@@ -246,6 +246,7 @@ type expression_context = {
   mutable next_op_id : int;
   mutable gen_clock : int;
   multi_names : (string, unit) Hashtbl.t;
+  rmw_map_names : (string, unit) Hashtbl.t;
   row_gen : (string, int) Hashtbl.t;
   mutable gen_override : int option;
 }
