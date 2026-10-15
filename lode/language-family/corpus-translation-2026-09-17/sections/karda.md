@@ -824,7 +824,7 @@ locked-form artifacts verify on the route directly):
   encoding — `KARD-E2823` located, round 2);
 - `&` `|`, and `+` on integer widths (the CU-039:88
   `(datum`waitTime)+datum`lockTime` window fence — this is the
-  q-surface's attested addition, distinct from KRD-21's canonical-route
+  q-surface's attested addition, distinct from KRD-42's canonical-route
   arithmetic law, which stays as written);
 - `1b`/`0b` atoms, the `spendingValidator[M.T; policy]` combinator
   (fixes purpose, required-Just datum presence, and the datum's Constr

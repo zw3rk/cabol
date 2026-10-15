@@ -749,7 +749,7 @@ thresholds and comparisons between two reads remain inexpressible
 Replace the DON'T sentence "constructor payload binding
 (`Claim: begin … Redeemer.preimage … end`): the redeemer carries operands
 only through these predicate checks" with: "…the redeemer carries operands
-through these predicate checks and, since PAS-22, through typed
+through these predicate checks and, since PAS-33, through typed
 `Context.Redeemer.Tag` / `IntField(n)` / `BytesField(n)` operand reads;
 free `Redeemer.<field>` bindings remain unattested." The hash-family
 DON'T is unchanged.
