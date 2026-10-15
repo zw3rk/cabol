@@ -311,12 +311,12 @@ let test_compatibility_controls _ctx =
     [ ("canonical FC03 artifact", fc03_source, [], true, "stamp=[RESIDUAL-SC] ok\n", "", None);
       ("configured FC01", fc01_source, fc01_args,
        true, "stamp=[RESIDUAL-SC] ok\n",
-       "CPS optimizations: 1 substitutions",
+       "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses",
        Some fc01_specialization);
       ("canonical FC03 stdout", fc03_source, [], false, "stamp=[RESIDUAL-SC] ok\n", "", None);
       ("configured FC01 stdout", fc01_source, fc01_args,
        false, "stamp=[RESIDUAL-SC] ok\n",
-       "CPS optimizations: 1 substitutions",
+       "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses",
        Some fc01_specialization) ]
   in
   List.iter
@@ -363,7 +363,7 @@ let test_legacy_token_compatibility _ctx =
     assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
     assert_bool "legacy token stderr keeps the CPS note"
       (stderr_matches
-         ~expected:"CPS optimizations: 1 substitutions"
+         ~expected:"CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses"
          result.stderr);
     let specialization =
       { Fc01_live.beneficiary =
@@ -772,7 +772,7 @@ let test_fc05_cli_positive_and_live_matrix _ctx =
     assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
     assert_bool "FC05 CLI stderr keeps the CPS note"
       (stderr_matches
-         ~expected:"CPS optimizations: 1 substitutions"
+         ~expected:"CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses"
          result.stderr);
     let direct = artifact_of_outcome "FC05 direct public artifact"
         (Surface.compile_auto ~path

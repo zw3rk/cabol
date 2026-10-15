@@ -542,7 +542,8 @@ let test_canonical_reports _ctx =
             ~msg:(command ^ " " ^ name ^ " stderr")
             (match name with
              | "fc03" -> ""
-             | _ -> "CPS optimizations: 1 substitutions\n") stderr;
+             | _ -> "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\n")
+              stderr;
           match command with
           | "plan" -> assert_json_report name stdout name keys
           | "audit-normalize" ->
@@ -732,7 +733,8 @@ let test_anti_inference_and_located_errors _ctx =
   (* The filename is not consulted; this deliberately uses an ordinary
      explicit FC01 configuration despite its FC03-looking name. *)
   assert_equal 0 status;
-  assert_equal "CPS optimizations: 1 substitutions\n" stderr;
+  assert_equal "CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\n"
+    stderr;
   let wrong_status, _wrong_stdout, wrong_stderr =
     run ~source:fc01_source "plan"
       [ "looks-like-fc01.karda"; "--flagship"; "fc03"; "--guard-id"; "x";

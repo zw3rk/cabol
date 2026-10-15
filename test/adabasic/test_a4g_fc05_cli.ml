@@ -482,7 +482,7 @@ let test_parallel_public_compile_contract ~label ~expected_stderr make_args =
 
 let test_parallel_canonical_compile_contract _ =
   test_parallel_public_compile_contract ~label:"Claim"
-    ~expected_stderr:"CPS optimizations: 1 substitutions\n"
+    ~expected_stderr:"CPS O3 optimizations: 1 substitutions, 0 constants folded, 0 field accesses, 0 array accesses\n"
     (fun output -> claim_args output ());
   test_parallel_public_compile_contract ~label:"Cancel"
     ~expected_stderr:""

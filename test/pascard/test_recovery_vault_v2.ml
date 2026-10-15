@@ -308,12 +308,16 @@ let test_v2_fc05_retained_artifact_evidence _ =
        remaining-counter. Re-pinned fingerprint
        2ccc0763fb3e718361520add26b6d230 -> ce12836d0928ce060e97797b09fa09ad,
        pretty 266,970 -> 231,802, compact 115,062 -> 101,772, map 46,462 ->
-       40,965. *)
-    { fingerprint = "ce12836d0928ce060e97797b09fa09ad";
+       40,965.
+       Default O3, 2026-10-15: re-pinned fingerprint
+       ce12836d0928ce060e97797b09fa09ad -> 53b17934b37f1f26cacfdf8707532795,
+       pretty 231,802 -> 62,372, compact 101,772 -> 47,108,
+       map 40,965 -> 17,767. *)
+    { fingerprint = "53b17934b37f1f26cacfdf8707532795";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 231802;
-      compact_chars = 101772;
-      map_chars = 40965 }
+      pretty_chars = 62372;
+      compact_chars = 47108;
+      map_chars = 17767 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)

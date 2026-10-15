@@ -2,7 +2,7 @@
    The option reaches the locked FC01 route through the shared backend, so
    the emitted UPLC changes with the level. Without the option nothing
    changes: the default output is pinned by comparing with an explicit
-   `-O 1` (the default level), not by a digest literal. Statuses and
+   `-O 3` (the default level), not by a digest literal. Statuses and
    messages follow CABOL: status 1 for an invalid level, 2 for a missing
    one, on the legacy and the public (five-output) compile. The options are
    recognised only at flag positions: a file or an output named `-O` or
@@ -109,7 +109,7 @@ let public ?(src = public_source) dir extra =
 let test_default_unchanged _ =
   let plain = ok [] in
   assert_bool "non-empty" (String.length plain > 0);
-  assert_equal ~msg:"no option = -O 1 (the default level)" plain (ok [ "-O"; "1" ])
+  assert_equal ~msg:"no option = -O 3 (the default level)" plain (ok [ "-O"; "3" ])
 
 let test_levels_change_output _ =
   let o0 = ok [ "-O"; "0" ] and o3 = ok [ "-O"; "3" ] in
@@ -263,7 +263,7 @@ let test_narrowing_entry_points _ =
           in
           let o0 = run [ "-O"; "0" ] and o1 = run [ "-O"; "1" ]
           and o2 = run [ "-O"; "2" ] and o3 = run [ "-O"; "3" ] in
-          assert_equal ~msg:(label ^ ": default = -O 1") o1 (run []);
+          assert_equal ~msg:(label ^ ": default = -O 3") o3 (run []);
           assert_equal ~msg:(label ^ ": --no-optimize = -O 0") o0
             (run [ "--no-optimize" ]);
           assert_bool (label ^ ": -O 3 differs from -O 1") (o3 <> o1);
