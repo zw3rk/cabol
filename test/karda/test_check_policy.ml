@@ -150,6 +150,54 @@ let test_directive_changes_uplc _ =
           assert_bool "directive dropped a guard"
             (uplc_of on_outcome <> uplc_of off_outcome))
 
+let resolve filename src =
+  match Surface.resolve_check_policy ~filename src CP.empty_cli with
+  | Error text -> assert_failure text
+  | Ok pair -> pair
+
+let test_spaced_directive _ =
+  let src = prepend "unchecked : `faultGuards;" (read fixture) in
+  let policy, refusal = resolve "file.karda" src in
+  assert_equal None refusal;
+  assert_bool "fault off" (not policy.CP.fault_guards);
+  assert_bool "ledger stays" policy.CP.ledger_context;
+  assert_bool "purpose stays" policy.CP.purpose;
+  let lines = CP.warning_lines policy in
+  assert_equal ~printer:string_of_int 1 (List.length lines);
+  assert_bool "location" (contains (List.hd lines) "file.karda:1:1")
+
+let test_multiline_directive _ =
+  let src = prepend "unchecked\n  :\n  `faultGuards\n  ;" (read fixture) in
+  let policy, refusal = resolve "file.karda" src in
+  assert_equal None refusal;
+  assert_bool "fault off" (not policy.CP.fault_guards);
+  assert_equal ~printer:string_of_int 1
+    (List.length (CP.warning_lines policy))
+
+let test_spaced_matches_unspaced _ =
+  let base = read fixture in
+  let unspaced = prepend "unchecked:`faultGuards;" base in
+  let spaced = prepend "unchecked : `faultGuards;" base in
+  let uplc label src =
+    match compile ~path:fixture src with
+    | Error text -> assert_failure (label ^ ": " ^ text)
+    | Ok outcome -> uplc_of outcome
+  in
+  assert_equal ~printer:(fun s -> s) (uplc "unspaced" unspaced)
+    (uplc "spaced" spaced);
+  assert_bool "spaced acts" (uplc "plain" base <> uplc "spaced" spaced)
+
+let test_spaced_unknown_class _ =
+  match
+    Surface.resolve_check_policy ~filename:"bad.karda" "unchecked : `nope;"
+      CP.empty_cli
+  with
+  | Ok _ -> assert_failure "unknown class was accepted"
+  | Error text ->
+      assert_bool "ledger" (contains text "ledgerContext");
+      assert_bool "fault" (contains text "faultGuards");
+      assert_bool "purpose" (contains text "purpose")
+
 let suite =
   "karda check policy"
   >::: [
@@ -161,6 +209,10 @@ let suite =
          "default identical" >:: test_default_identical;
          "classes change uplc" >:: test_classes_change_uplc;
          "directive changes uplc" >:: test_directive_changes_uplc;
+         "spaced directive" >:: test_spaced_directive;
+         "multiline directive" >:: test_multiline_directive;
+         "spaced matches unspaced" >:: test_spaced_matches_unspaced;
+         "spaced unknown class" >:: test_spaced_unknown_class;
        ]
 
 let () = run_test_tt_main suite
