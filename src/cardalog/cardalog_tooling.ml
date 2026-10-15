@@ -581,6 +581,7 @@ type parsed_arguments = {
   flagship : flagship option;
   native : native option;
   params_sidecar : string option;
+  blueprint : string option;
 }
 
 let parse_args config args =
@@ -596,30 +597,35 @@ let parse_args config args =
     if indexed_errors then Error (Printf.sprintf "%s (argument %d)" message index)
     else Error message
   in
-  let rec loop index file output_file source_map selected native params_sidecar = function
+  let rec loop index file output_file source_map selected native params_sidecar blueprint = function
     | [] ->
         (match file, selected, config.require_flagship with
          | None, _, _ -> error index "missing FILE"
          | Some _, None, true -> error index "missing --flagship"
          | Some input_file, flagship, false ->
-             Ok { input_file = Some input_file; output_file; source_map; flagship; native; params_sidecar }
+             Ok { input_file = Some input_file; output_file; source_map; flagship; native; params_sidecar; blueprint }
          | Some input_file, Some flagship, true ->
-             Ok { input_file = Some input_file; output_file; source_map; flagship = Some flagship; native; params_sidecar })
+             Ok { input_file = Some input_file; output_file; source_map; flagship = Some flagship; native; params_sidecar; blueprint })
     | "-o" :: [] when config.allow_compile_options ->
         error index "-o requires an argument"
     | "-o" :: output :: rest when config.allow_compile_options ->
         if output_file <> None then error index "duplicate -o"
-        else loop (index + 2) file (Some output) source_map selected native params_sidecar rest
+        else loop (index + 2) file (Some output) source_map selected native params_sidecar blueprint rest
     | "--source-map" :: rest when config.allow_compile_options ->
         if source_map then error index "duplicate --source-map"
-        else loop (index + 1) file output_file true selected native params_sidecar rest
+        else loop (index + 1) file output_file true selected native params_sidecar blueprint rest
+    | "--blueprint" :: [] when config.allow_compile_options ->
+        error index "--blueprint requires an argument"
+    | "--blueprint" :: value :: rest when config.allow_compile_options ->
+        if blueprint <> None then error index "duplicate --blueprint"
+        else loop (index + 2) file output_file source_map selected native params_sidecar (Some value) rest
     | "--params" :: [] when config.allow_compile_options ->
         error index "--params requires an argument"
     | "--params" :: value :: rest when config.allow_compile_options ->
         (* R4-P1 (CLG-28): the deployment sidecar — the ONLY source of
            parameter values (SUB-PARAM-1: never source text). *)
         if params_sidecar <> None then error index "duplicate --params"
-        else loop (index + 2) file output_file source_map selected native (Some value) rest
+        else loop (index + 2) file output_file source_map selected native (Some value) blueprint rest
     | "--flagship" :: [] ->
         error index "--flagship requires a value"
     | "--flagship" :: value :: rest ->
@@ -627,16 +633,16 @@ let parse_args config args =
         else
           (match flagship_of_string value with
            | None -> error (index + 1) (Printf.sprintf "unknown --flagship value %S" value)
-           | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) native params_sidecar rest)
+           | Some parsed -> loop (index + 2) file output_file source_map (Some parsed) native params_sidecar blueprint rest)
     | "--native" :: _ when config.allow_compile_options ->
         error index "retired option --native (bounded-auth is the default route)"
     | token :: _ when String.length token > 0 && token.[0] = '-' ->
         error index (Printf.sprintf "%s %S" config.unknown_option_label token)
     | path :: rest ->
         if file <> None then error index config.multiple_file_message
-        else loop (index + 1) (Some path) output_file source_map selected native params_sidecar rest
+        else loop (index + 1) (Some path) output_file source_map selected native params_sidecar blueprint rest
   in
-  loop 1 None None false None None None args
+  loop 1 None None false None None None None args
 
 let parse_flagship_args args =
   let config =
@@ -657,6 +663,9 @@ type compile_options = {
   (* R4-P1 (CLG-28): the deployment sidecar path ([--params FILE]); values
      come ONLY from this file (SUB-PARAM-1). *)
   params_sidecar : string option;
+  (* CIP-57 blueprint path ([--blueprint FILE]), annotated with the
+     effective check policy. *)
+  blueprint : string option;
 }
 
 let parse_compile_args args =
@@ -666,10 +675,10 @@ let parse_compile_args args =
   in
   match parse_args config args with
   | Error message -> Error message
-  | Ok { input_file = Some input_file; output_file; source_map; flagship; native; params_sidecar } ->
+  | Ok { input_file = Some input_file; output_file; source_map; flagship; native; params_sidecar; blueprint } ->
       (match flagship, native with
        | Some _, Some _ -> Error "cannot combine --flagship with --native"
-       | _ -> Ok { input_file; output_file; source_map; flagship; native; params_sidecar })
+       | _ -> Ok { input_file; output_file; source_map; flagship; native; params_sidecar; blueprint })
   | Ok _ -> Error "missing FILE"
 
 let read_file path : (string, string) result =

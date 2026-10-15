@@ -12,6 +12,9 @@ type compile_options = {
   (** R4-P1 (CLG-28): the deployment sidecar path ([--params FILE]).
       Parameter values come ONLY from this file (SUB-PARAM-1). *)
   params_sidecar : string option;
+  (** CIP-57 blueprint path ([--blueprint FILE]), annotated with the
+      effective check policy. *)
+  blueprint : string option;
 }
 
 type compile_artifact = {
