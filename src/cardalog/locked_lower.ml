@@ -441,7 +441,9 @@ let prefix_adds_binding bound (prefix : inline_prefix) =
   not (bound_equal bound prefix.bound)
 
 (* One constructor unwrap, then a tag test per alternative. A miss is
-   the boolean failure, not a second unwrap. *)
+   the boolean failure, not a second unwrap. The last alternative's
+   failure reaches the outer failure, so it inherits terminality; every
+   earlier alternative can fall through to the next and is not terminal. *)
 let branch_zero_ctor scope (span : Builder.span) scrutinee alts =
   let fail = fail_term Bool span in
   let enter () =
@@ -453,9 +455,13 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts =
                       | [] -> Ok fail
                       | (index, build) :: rest ->
                           let* no = choose rest in
+                          let scope =
+                            if rest = [] then scope
+                            else { scope with terminal = false }
+                          in
                           with_prim scope span C.PEq [ tag; Builder.int span index ]
                             (fun ok ->
-                              let* yes = build () in
+                              let* yes = build scope () in
                               Ok (Builder.if_ span ok yes no))
                     in
                     let* body = choose alts in
@@ -618,8 +624,11 @@ and share_record_alternatives scope (span : Builder.span) (loc : Syntax.span) bo
                                  (* The alias is a let, so it stays inside
                                     [unify_var]'s continuation. Returning the
                                     bound map here would not type-check, and
-                                    would not put the clause name in scope. *)
-                                 let build () =
+                                    would not put the clause name in scope.
+                                    [scope] is the alternative's own: the
+                                    branch passes each alternative its
+                                    terminality. *)
+                                 let build scope () =
                                    let rec alias bound_i pairs =
                                      match pairs with
                                      | [] ->
@@ -672,13 +681,18 @@ and inline_clauses scope (span : Builder.span) (loc : Syntax.span) bound
   match share_record_alternatives scope span loc bound clauses actuals k with
   | Some lowered -> lowered
   | None ->
+  (* The fold below tries the last disjunct first, so the first clause is
+     tried last: only it inherits terminality. Clause order is unchanged. *)
   let* disjuncts =
     List.fold_left
-      (fun result clause ->
+      (fun result (idx, clause) ->
         let* collected = result in
+        let scope =
+          if idx = 0 then scope else { scope with terminal = false }
+        in
         let* disjunct = inline_clause scope span loc bound clause actuals k in
         Ok (disjunct :: collected))
-      (Ok []) clauses
+      (Ok []) (List.mapi (fun idx clause -> (idx, clause)) clauses)
   in
   Ok
     (List.fold_left
@@ -780,22 +794,30 @@ let compile_program ~policy ~filename (program : T.program) =
               }
       in
       let scope =
-        { counter = 0;
+        { counter = ref 0;
           env = schema_env;
           helpers = program.T.helpers;
           libraries = program.T.libraries;
           filename;
           decoded = Hashtbl.create 16;
           policy;
+          terminal = false;
         }
       in
+      (* The assembly below tries the last entry clause first, so the
+         first clause is tried last: only its failure is the script
+         reject, and only it lowers terminally. Clause order is unchanged. *)
       let* clauses =
         List.fold_left
-          (fun result clause ->
+          (fun result (idx, clause) ->
             let* collected = result in
+            let scope =
+              if idx = 0 then { scope with terminal = true } else scope
+            in
             let* lowered = lower_entry_clause scope clause in
             Ok (lowered :: collected))
-          (Ok []) program.T.entry_clauses
+          (Ok [])
+          (List.mapi (fun idx clause -> (idx, clause)) program.T.entry_clauses)
       in
       let span = Builder.synthetic_span ~filename () in
       let body =

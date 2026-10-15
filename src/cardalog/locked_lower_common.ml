@@ -66,7 +66,9 @@ let rep_of_typ (env : Locked_schema.env) = function
 let string_of_rep = function RInt -> "integer" | RBytes -> "bytes" | RData -> "data"
 
 type scope = {
-  mutable counter : int;
+  (* Fresh-name counter, shared by reference: terminality copies of this
+     record ({ scope with terminal = ... }) must not fork the supply. *)
+  counter : int ref;
   env : Locked_schema.env;
   helpers : ((string * int) * T.clause list) list;
   (* EP-F1 M3: checked library clauses. Imported goals inline from here;
@@ -82,6 +84,12 @@ type scope = {
      default policy is every class on, and that path builds the same
      terms as before this field existed. *)
   policy : CP.t;
+  (* A Bool-false failure at this point propagates to the top-level script
+     reject: no enclosing clause, alternative, negation, or fold stands
+     between here and the boundary. Only there may fault-guards drop a
+     kind test for its builtin fault; anywhere else false would select
+     another clause or alternative, which a fault cannot do. *)
+  terminal : bool;
 }
 
 let checks_ledger scope = scope.policy.CP.ledger_context
@@ -105,12 +113,12 @@ let sanitize stem =
     stem
 
 let fresh scope stem =
-  scope.counter <- scope.counter + 1;
-  Printf.sprintf "ll_%s_%d" (sanitize stem) scope.counter
+  incr scope.counter;
+  Printf.sprintf "ll_%s_%d" (sanitize stem) !(scope.counter)
 
 let fresh_src scope stem =
-  scope.counter <- scope.counter + 1;
-  Printf.sprintf "_ll%s_%d" (sanitize stem) scope.counter
+  incr scope.counter;
+  Printf.sprintf "_ll%s_%d" (sanitize stem) !(scope.counter)
 
 (* Run a primop and hand its result variable to [f]. *)
 let with_prim scope (span : Builder.span) op args f =
@@ -334,10 +342,16 @@ let script_info_scalar_record (env : Locked_schema.env) ~boundary ~type_head fie
    mode's reject; [unConstrData] is not asked to fault.
    [~fault:true] marks a test whose only job is to stop the builtin
    that follows it. With the fault-guards class off, that test is
-   dropped and the builtin faults instead. A call that is not a fault
-   guard (the default) keeps the test under every class. *)
+   dropped and the builtin faults instead — but only in Bool mode at a
+   terminal point, where false already means the script reject. Where
+   false can select another clause or alternative, or skip a fold row,
+   the test stays: a fault there would change the verdict. A call that
+   is not a fault guard (the default) keeps the test under every class. *)
+let terminal_bool scope mode =
+  match mode with Bool -> scope.terminal | Fold _ | Count _ -> false
+
 let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee want k =
-  if fault && not (checks_fault scope) then k ()
+  if fault && terminal_bool scope mode && not (checks_fault scope) then k ()
   else
   let fail = fail_term mode span in
   with_prim scope span C.PChooseData
@@ -607,8 +621,12 @@ let constr_skips scope type_head =
     && ((ledger_off && not purpose_keeps) || (script_info && not (checks_purpose scope)))
   in
   let skip_arity = ledger_off && (not purpose_keeps) && (not closure) && not extended in
+  (* The fault-guards kind drop needs a terminal point, as in
+     [expect_data_tag]; this function only runs in Bool mode. The
+     ledger-context kind drop is that class's own verdict-allowed change
+     on ledger-built shapes. *)
   let skip_kind =
-    (not (checks_fault scope))
+    (scope.terminal && not (checks_fault scope))
     || ((ledger || closure) && not (checks_ledger scope))
   in
   (skip_kind, skip_tag, skip_arity)
