@@ -25,6 +25,11 @@
  (modules test_v3_preamble))
 
 (test
+ (name test_contains_linkage_occurs)
+ (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend ounit2 str)
+ (modules test_contains_linkage_occurs))
+
+(test
  (name test_context_boundary_total)
  (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
  (modules test_context_boundary_total boundary_cases)
