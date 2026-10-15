@@ -124,8 +124,36 @@ def main() -> int:
             'id': CAPABILITY, 'cell': 0, 'keyWidth': 32, 'valueWidth': 8}.items()):
         raise RuntimeError('compiled package lacks the exact C3 capability header')
     abi = json.loads((bundle / 'contract.midnight-abi.json').read_text())
-    if abi.get('frontendProvenance', {}).get('frontend') != 'cabol':
-        raise RuntimeError('compiled ABI frontend provenance is not the CABOL fixture')
+    provenance = abi.get('frontendProvenance', {})
+    if (provenance.get('format') != 'cabol-midnight-map-privacy-input-v1'
+            or provenance.get('privacyFrontend') != 'cabol'
+            or provenance.get('map', {}).get('frontend') != 'cabol'):
+        raise RuntimeError('compiled ABI does not preserve the CABOL map/privacy provenance')
+    protected_entries = provenance.get('protectedMapEntries')
+    if protected_entries != [mapping['entries']['debit'].lower()]:
+        raise RuntimeError('compiled ABI does not mark the mapped debit entry as protected')
+    privacy_declarations = provenance.get('privacyDeclarations')
+    if not isinstance(privacy_declarations, list) or not privacy_declarations:
+        raise RuntimeError('compiled ABI lacks privacy declaration identities')
+    declaration_ids = set()
+    for declaration in privacy_declarations:
+        identity = declaration.get('id', {})
+        if identity.get('frontend') != 'cabol' or not isinstance(identity.get('ordinal'), int):
+            raise RuntimeError('compiled ABI has an invalid privacy declaration identity')
+        declaration_ids.add(identity['ordinal'])
+    privacy_entries = provenance.get('privacyEntries')
+    if (not isinstance(privacy_entries, list) or len(privacy_entries) != 1
+            or privacy_entries[0].get('name') != mapping['entries']['debit']):
+        raise RuntimeError('compiled ABI lacks the protected debit privacy entry')
+    privacy_entry = privacy_entries[0]
+    privacy_entry_id = privacy_entry.get('id', {})
+    if (privacy_entry_id.get('frontend') != 'cabol'
+            or not isinstance(privacy_entry_id.get('ordinal'), int)
+            or not privacy_entry.get('arguments')
+            or any(argument.get('frontend') != 'cabol'
+                   or argument.get('ordinal') not in declaration_ids
+                   for argument in privacy_entry['arguments'])):
+        raise RuntimeError('compiled ABI privacy entry identities do not link to declarations')
     callbacks = abi.get('declarationAbi', {}).get('witnessCallbacks', [])
     if len(callbacks) != 1:
         raise RuntimeError('fixture ABI must expose exactly one loader-derived witness callback')
