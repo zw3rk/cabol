@@ -14,6 +14,10 @@ open Locked_ast
 type scope = {
   find_module : string -> FD.schema option;
   lib : Locked_lib.library;
+  lib_trusted : bool;
+      (* The adapter is the embedded library text. A sibling PlutusV3.karda
+         shadowing it is user code: its checks are the program's own and
+         never drop under an unchecked class. *)
   mutable next_id : int;
 }
 

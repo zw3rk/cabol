@@ -334,11 +334,18 @@ type lexpr =
   | LCount of lexpr                     (* M4: count[xs] — the list length *)
   | LFirst of lexpr                     (* M4: first[xs] — the head element *)
   | LCast of { ctag : int; carity : int; cspelling : string; csubject : lexpr;
-               cctx : ctx_shape option; cshapes : shape_kind option list }
+               cctx : ctx_shape option; cshapes : shape_kind option list;
+               cledger : bool }
       (* M4: cast[T;x] — the checked cell (tag + exact arity, then the cell).
          [cshapes] is index-aligned with the fields. [None] is the historical
          cast (no field-kind check). [Some] is an explicit Data-kind check
-         of that field, before any builtin unwrap. *)
+         of that field, before any builtin unwrap.
+         [cledger] is the ledger-decoder mark, set by the checker: the cast
+         is written in the trusted adapter, targets a PlutusV3 ledger type,
+         and its subject value is at a ledger-built position. Only such a
+         cast may drop checks under ledger-context (the whole cast) or
+         purpose (the tag of a purpose script). A user cast, a user-module
+         target, and a ledger-named target over user Data stay checked. *)
   | LNominalField of lexpr * int
       (* M4: a nominal field read — index into the subject cell's fields *)
   (* R4BS re-base: the byte views — computations over byte-valued
@@ -457,10 +464,35 @@ let known_mismatch (l : ty) (r : ty) : bool =
     | TNominal _, _ | _, TNominal _ -> true
     | _ -> false
 
+(** Where a require statement was written: the trusted PlutusV3 adapter
+    ([Adapter_require]) or the program ([User_require]). Only a trusted
+    require with a declared-purpose message may drop under purpose off;
+    every user require stays, whatever its message. *)
+type require_origin = User_require | Adapter_require
+
 type checked_stmt =
-  | CRequire of string * lexpr * S.span
+  | CRequire of string * lexpr * S.span * require_origin
   | CBind of string * lexpr * ty
   | CExpr of lexpr * S.span (* M2: a bare expression statement *)
+
+(** PlutusV3 adapter ledger types, as the checker spells resolved targets
+    ("Module.Type"). A user module's same-named type is a different
+    spelling and never matches. *)
+let is_plutus_ledger_spelling = function
+  | "PlutusV3.ScriptContext" | "PlutusV3.TxInfo" | "PlutusV3.TxOutRef"
+  | "PlutusV3.SpendingScript" | "PlutusV3.RewardingScript"
+  | "PlutusV3.MintingScript" | "PlutusV3.CertifyingScript"
+  | "PlutusV3.VotingScript" | "PlutusV3.ProposingScript" ->
+      true
+  | _ -> false
+
+(** The purpose-script subset of the ledger spellings. *)
+let is_plutus_script_spelling = function
+  | "PlutusV3.SpendingScript" | "PlutusV3.RewardingScript"
+  | "PlutusV3.MintingScript" | "PlutusV3.CertifyingScript"
+  | "PlutusV3.VotingScript" | "PlutusV3.ProposingScript" ->
+      true
+  | _ -> false
 
 type checked_program = {
   cp_kind : kind;            (* the purpose the combinator fixed *)
@@ -579,7 +611,7 @@ let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =
   List.exists
     (function
-      | CRequire (_, cond, _) -> expr_mentions_mint cond
+      | CRequire (_, cond, _, _) -> expr_mentions_mint cond
       | CBind (_, value, _) -> expr_mentions_mint value
       | CExpr (value, _) -> expr_mentions_mint value)
     stmts

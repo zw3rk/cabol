@@ -76,26 +76,12 @@ let ledger_on () = class_on Cabol_common.Check_policy.Ledger_context
 let fault_on () = class_on Cabol_common.Check_policy.Fault_guards
 let purpose_on () = class_on Cabol_common.Check_policy.Purpose
 
-let spelling_base (spelling : string) =
-  match String.rindex_opt spelling '.' with
-  | None -> spelling
-  | Some dot ->
-      String.sub spelling (dot + 1) (String.length spelling - dot - 1)
-
-let ledger_spelling (spelling : string) =
-  match spelling_base spelling with
-  | "ScriptContext" | "TxInfo" | "TxOutRef" | "SpendingScript"
-  | "RewardingScript" | "MintingScript" | "CertifyingScript"
-  | "VotingScript" | "ProposingScript" ->
-      true
-  | _ -> false
-
-let purpose_script (spelling : string) =
-  match spelling_base spelling with
-  | "SpendingScript" | "RewardingScript" | "MintingScript"
-  | "CertifyingScript" | "VotingScript" | "ProposingScript" ->
-      true
-  | _ -> false
+(** A ledger-decoder cast to a purpose-script target: the only cast whose
+    tag check may drop under purpose off. [cledger] already restricts the
+    target to resolved PlutusV3 ledger spellings over ledger-built values;
+    this selects the purpose-script subset. *)
+let purpose_decoder (cledger : bool) (cspelling : string) =
+  cledger && is_plutus_script_spelling cspelling
 
 let purpose_require (message : string) =
   match message with
@@ -163,7 +149,7 @@ let tx_fields_needed (stmts : checked_stmt list) (final : lexpr option) :
         match final with None -> acc | Some fe -> expr_tx_fields fe acc)
     | CBind (_, LCast { cctx = Some _; _ }, _) :: _ -> acc
     | CBind (_, value, _) :: rest -> walk (expr_tx_fields value acc) rest
-    | CRequire (_, cond, _) :: rest -> walk (expr_tx_fields cond acc) rest
+    | CRequire (_, cond, _, _) :: rest -> walk (expr_tx_fields cond acc) rest
     | CExpr (value, _) :: rest -> walk (expr_tx_fields value acc) rest
   in
   walk [] stmts
@@ -878,7 +864,8 @@ let project_field ~(cell : C.var) ~(idx : int) (k : C.var -> C.term) : C.term =
     the tag, the count and the shapes, and it does not unwrap again.
     Success continues with the original cell. *)
 let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
-    ~(cshapes : shape_kind option list) (k : C.var -> C.term) : C.term =
+    ~(cshapes : shape_kind option list) ~(cledger : bool)
+    (k : C.var -> C.term) : C.term =
   let not_constr =
     Printf.sprintf
       "karda cast: the cell is not a %s (expected a constructor)" cspelling
@@ -918,9 +905,10 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
   in
   let finish ~(tag_var : C.var) ~(fields : C.var) (slots : (int * C.var) list)
       : C.term =
-    (* A purpose script whose tag test was skipped did not prove the tag. *)
+    (* A purpose decoder whose tag test was skipped did not prove the tag. *)
     let remembered =
-      if purpose_on () || not (purpose_script cspelling) then Some ctag
+      if purpose_on () || not (purpose_decoder cledger cspelling) then
+        Some ctag
       else None
     in
     store_opening d
@@ -986,8 +974,7 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                  only the kind test; the length stays in [proven]. *)
               let proven =
                 match sk with
-                | Shape_int
-                  when not (fault_on ()) && not (ledger_spelling cspelling) ->
+                | Shape_int when not (fault_on ()) && not cledger ->
                     let unwrapped = H.fresh_var "lk_shape_int" in
                     H.bind_primop C.PUnIData [ C.TVar head ] unwrapped proven
                 | _ -> proven
@@ -995,7 +982,7 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
               let force =
                 match sk with
                 | Shape_bytes -> true
-                | Shape_int -> ledger_spelling cspelling
+                | Shape_int -> cledger
                 | Shape_bytes28 -> false
               in
               expect_tag ~cell:head ~want:(kind_tag sk) ~reject
@@ -1019,7 +1006,7 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
     | Some known when known = ctag -> body
     | Some _ -> C.TError tag_message
     | None ->
-        if purpose_on () || not (purpose_script cspelling) then
+        if purpose_on () || not (purpose_decoder cledger cspelling) then
           prim_k C.PEq [ C.TVar tag_var; C.TValue (C.VInt ctag) ]
             ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError tag_message))
         else body
@@ -1200,16 +1187,18 @@ let rec emit_expr ~(path : string) ~(env : lenv)
         ~k:(fun lst ->
           let head = H.fresh_var "lk_first" in
           H.bind_primop C.PHeadList [ C.TVar lst ] head (k head))
-  | LCast { ctag; carity; cspelling; csubject; cctx = _; cshapes } ->
+  | LCast { ctag; carity; cspelling; csubject; cctx = _; cshapes; cledger }
+    ->
       (* Every cast is the total walk: [chooseData], the constructor tag,
          and a null-proven field count. [None] counts a field and does not
-         check its kind. A declared kind is checked in that same walk. *)
+         check its kind. A declared kind is checked in that same walk.
+         Ledger-context off skips only a ledger-decoder cast. *)
       if List.length cshapes <> carity then
         invalid_arg "locked_surface: cast shape list does not match the arity";
       emit_as_data ~path ~env ~txinfo ~own_policy csubject
         ~k:(fun d ->
-          if (not (ledger_on ())) && ledger_spelling cspelling then k d
-          else emit_shaped_cast ~d ~ctag ~cspelling ~cshapes k)
+          if (not (ledger_on ())) && cledger then k d
+          else emit_shaped_cast ~d ~ctag ~cspelling ~cshapes ~cledger k)
   | LNominalField (subject, idx) ->
       emit_as_data ~path ~env ~txinfo ~own_policy subject
         ~k:(fun d -> project_field ~cell:d ~idx k)
@@ -1681,10 +1670,15 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
       | Some fe ->
           emit_expr ~path ~env ~txinfo ~own_policy fe ~k:k_result
       | None -> invalid_arg "locked_surface: policy without a Boolean result")
-  | CRequire (message, cond, span) :: rest ->
-      (* A purpose require is the declared-purpose test. Off, the statement
-         is not emitted. Every other require, including the user's, stays. *)
-      if (not (purpose_on ())) && purpose_require message then
+  | CRequire (message, cond, span, origin) :: rest ->
+      (* A trusted purpose require is the declared-purpose test. Off, the
+         statement is not emitted. Every user require stays, whatever its
+         message. *)
+      if
+        (not (purpose_on ()))
+        && origin = Adapter_require
+        && purpose_require message
+      then
         emit_stmts ~path ~env ~txinfo ~own_policy rest final ~k_result
       else
         emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->

@@ -7,6 +7,40 @@ open Locked_ast
 (* ------------------------------------------------------------------ *)
 
 open Locked_resolve
+
+(** Value provenance for check suppression: [Ledger] when the value is at
+    a ledger-built position — the script's raw context argument, a TxInfo
+    view of it, or a projection/cast chain from it through PlutusV3 ledger
+    decoders — and [User] otherwise. A cast to a user-module target is the
+    datum/user boundary: [User], whatever the subject. Unknown names,
+    literals, and computed values are [User]: suppression fails closed. *)
+type provenance = Ledger | User
+
+let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
+    (seen : string list) (e : lexpr) : provenance =
+  match e with
+  | LName n when String.equal n rawctx_name -> Ledger
+  | LName n -> (
+      if List.mem n seen then User
+      else
+        match List.find_opt (fun (m, _, _) -> String.equal m n) env with
+        | None -> User
+        | Some (_, _, bound) -> provenance_of_lexpr env (n :: seen) bound)
+  | LNominalField (s, _) | LConstrFields s | LFirst s ->
+      provenance_of_lexpr env seen s
+  | LCast { cspelling; csubject; _ } ->
+      if is_plutus_ledger_spelling cspelling then
+        provenance_of_lexpr env seen csubject
+      else User
+  | LTxSignatories | LValidityFrom | LValidityTo | LMintAsset _
+  | LMintCountAt | LMintCount ->
+      Ledger
+  | LBool _ | LInt _ | LBytes _ | LIn _ | LInVec _ | LCmpInt _ | LEqBytes _
+  | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LSumVec _
+  | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LByteLen _ | LByteAt _
+  | LByteSlice _ | LByteConcat _ | LByteInt _ ->
+      User
+
 (* [check_expr] → (lowered, type).
     [noun] is the checked second parameter's name — "datum" under
     spendingValidator, "credential" under rewardingValidator (the X-R
@@ -813,13 +847,24 @@ and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
     | NFChecked TPosix -> Some Shape_int
     | NFChecked _ | NFTx _ | NFRaw | NFNominal _ | NFOpaque -> None
   in
+  (* The ledger-decoder mark: written in the trusted adapter, targeting a
+     PlutusV3 ledger type, over a ledger-built value. Anything else — user
+     code, a user-module target, a ledger-named target over user Data — is
+     the program's own check and stays under every class. *)
+  let cledger =
+    in_library_body stack && scope.lib_trusted
+    && is_plutus_ledger_spelling nominal.nspelling
+    && provenance_of_lexpr env [] lx = Ledger
+  in
   ( LCast
       { ctag = nominal.ntag;
         carity = List.length nominal.nfields;
         cspelling = nominal.nspelling;
         csubject = lx;
         cctx = ctx_shape_of nominal;
-        cshapes = List.map (fun (_, field) -> shape_of field) nominal.nfields },
+        cshapes =
+          List.map (fun (_, field) -> shape_of field) nominal.nfields;
+        cledger },
     TNominal nominal )
 
 (** M2: check one static argument (shared by calls and projections). *)
@@ -1007,7 +1052,12 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  (Printf.sprintf
                     "require takes one scalar Boolean (KRD-07); this \
                      condition is %s" (ty_name other)));
-          prefix := CRequire (message, ce, span) :: !prefix;
+          let origin =
+            if in_library_body stack && scope.lib_trusted then
+              Adapter_require
+            else User_require
+          in
+          prefix := CRequire (message, ce, span, origin) :: !prefix;
           (env, last)
       | SBind (name, value, _) ->
           let (ve, vty) =
