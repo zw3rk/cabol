@@ -33004,7 +33004,7 @@ END CONTRACT MAP-READ-MODIFY-ARTIFACTS.
   assert_contains "map RMW official text stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
   assert_contains "map RMW official text names RMW blocker"
-    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    "official-irsource-map-read-modify-old-value-binding-unproven"
     official_text
 
 let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
@@ -50142,7 +50142,7 @@ END CONTRACT MAP-ADD-DISCLOSURE.
   assert_contains "map add IrSource stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
   assert_contains "map add names read-modify IrSource blocker"
-    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    "official-irsource-map-read-modify-old-value-binding-unproven"
     official_text;
   assert_not_contains "map add avoids legacy catch-all map blocker"
     "official-irsource-map-insert-semantics-not-lowered" official_text
@@ -50405,7 +50405,7 @@ END CONTRACT MAP-SUBTRACT-DISCLOSURE.
   assert_contains "map subtract IrSource stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
   assert_contains "map subtract names read-modify IrSource blocker"
-    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    "official-irsource-map-read-modify-old-value-binding-unproven"
     official_text;
   assert_not_contains "map subtract avoids legacy catch-all map blocker"
     "official-irsource-map-insert-semantics-not-lowered" official_text
