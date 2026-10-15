@@ -600,9 +600,17 @@ these services, and no wallet sync, funding transaction or submission has run.
 Private persistent state is `~/.local/share/cabol-midnight-preprod`, outside Git.
 Docker Desktop now reserves 16 GiB; its previous settings are backed up privately.
 Service ceilings total 14.5 GiB. These are resource bounds, not a measured
-performance claim. The stack has `restart: unless-stopped` and remains running
-at handoff; it is separate from the stopped temporary local qualification
-services. `make midnight-preprod-stop` retains data. Use
+performance claim. The stack has `restart: unless-stopped` and remained running
+at the October 14 startup handoff; it is separate from the stopped temporary
+local qualification services. On October 15, at the user's request,
+`make midnight-preprod-stop` stopped all eight owned services while retaining
+persistent data, then `docker desktop stop --timeout 30` shut down Docker Desktop.
+The VM/backend processes were confirmed absent. Shortly before shutdown,
+Cardano reported 82.55% sync, db-sync was at block 3751009 (August 4, 2025), and
+Midnight remained at block 0; provider qualification is still pending. PostgreSQL
+and Cardano exited 0; db-sync exited 137 during the stop, so verify its recovered
+cursor on resumption. Start Docker Desktop, then run `make midnight-preprod-up`
+to resume synchronization from retained state. Use
 `MIDNIGHT_PREPROD_WS_NODE=/absolute/node make midnight-preprod-status` for live
 readiness, then resume R5 with the recovered Preprod wallet in fresh private
 state after provider qualification. Do not treat local-devnet funding as
