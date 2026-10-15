@@ -493,6 +493,53 @@ class BuildSlotTest(unittest.TestCase):
         self.assertEqual(build_call[0][-5:], ["dune", "build", "-j", "1", "@install"])
         self.assertEqual(build_call[1], {"DUNE_CACHE": "disabled"})
 
+    def test_a_failed_build_is_retried_once(self) -> None:
+        builds = iter(
+            [
+                {"returncode": 1, "timeout": False, "tail": "flake"},
+                {"returncode": 0, "timeout": False, "tail": "green"},
+            ]
+        )
+
+        def fake_run(argv, cwd, timeout, env=None):
+            if "dune" in argv:
+                return next(builds)
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                slot = Path(raw)
+                (slot / "_build" / "install" / "default" / "bin").mkdir(parents=True)
+                result = build_slot(slot, 60)
+        finally:
+            loop.run_command = real
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["attempts"], 2)
+        self.assertIn("retry green", result["tail"])
+
+    def test_a_timeout_is_not_retried(self) -> None:
+        calls = []
+
+        def fake_run(argv, cwd, timeout, env=None):
+            calls.append(argv)
+            if "dune" in argv:
+                return {"returncode": 124, "timeout": True, "tail": "slow"}
+            return {"returncode": 0, "timeout": False, "tail": ""}
+
+        real = loop.run_command
+        loop.run_command = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as raw:
+                result = build_slot(Path(raw), 60)
+        finally:
+            loop.run_command = real
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["timeout"])
+        self.assertEqual(result["attempts"], 1)
+        self.assertEqual(sum("dune" in argv for argv in calls), 1)
+
 
 class PlucPinTest(unittest.TestCase):
     def test_the_fixed_evaluator_passes(self) -> None:

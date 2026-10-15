@@ -489,35 +489,48 @@ def allow_direnv(slot: Path) -> dict:
 
 
 def build_slot(slot: Path, timeout: int) -> dict:
-    """Build only the compiler binaries in the slot."""
+    """Build only the compiler binaries in the slot.
+
+    A failed build is retried once: the first build in a fresh tree
+    can fail on a dune private-module ordering flake and go green on
+    retry with no source change. A timeout is not retried.
+    """
     allow = allow_direnv(slot)
     if allow["returncode"] != 0:
         return {
             "ok": False,
             "returncode": allow["returncode"],
             "timeout": False,
+            "attempts": 0,
             "tail": f"direnv allow failed: {allow['tail']}",
         }
-    result = run_command(
-        ["direnv", "exec", str(slot), "dune", "build", "-j", "1", "@install"],
-        slot,
-        timeout,
-        env={"DUNE_CACHE": "disabled"},
-    )
-    ok = result["returncode"] == 0
+    argv = ["direnv", "exec", str(slot), "dune", "build", "-j", "1", "@install"]
+    env = {"DUNE_CACHE": "disabled"}
+    first = run_command(argv, slot, timeout, env=env)
+    attempts = 1
+    result = first
+    if first["returncode"] != 0 and not first["timeout"]:
+        result = run_command(argv, slot, timeout, env=env)
+        attempts = 2
+    ok = result["returncode"] == 0 and not result["timeout"]
     bindir = slot / "_build" / "install" / "default" / "bin"
     if ok and not bindir.is_dir():
         return {
             "ok": False,
             "returncode": result["returncode"],
             "timeout": False,
+            "attempts": attempts,
             "tail": f"build exited 0 without {bindir}",
         }
+    tail = result["tail"]
+    if attempts == 2 and ok:
+        tail = f"first attempt failed (rc {first['returncode']}), retry green\n" + tail
     return {
         "ok": ok,
         "returncode": result["returncode"],
         "timeout": result["timeout"],
-        "tail": result["tail"],
+        "attempts": attempts,
+        "tail": tail,
     }
 
 
