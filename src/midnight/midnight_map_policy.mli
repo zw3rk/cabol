@@ -1,23 +1,23 @@
-(** Exact C1 and additive C2 map promotion policy.
+(** Exact additive C1–C5 map promotion policy.
 
-    Exactly one ledger cell 0 [Map<Bytes<32>, Uint<64>>], initially empty,
-    with scalar public key/value inputs. C1 retains one present read or one
-    disclosed insert followed by a same-key present read. C2 also admits a
-    present read, checked Uint64 add/subtract, disclosed same-key update,
-    and final same-key read. C2 requires at least one credit/debit entry.
+    C1–C4 use one initially empty [Map<Bytes<32>, Uint<64>>] ledger cell;
+    C5 uses two ordered cells of that type. C1 admits a present read or
+    disclosed insert/read. C2 adds checked credit/debit, C3 binds a fixed
+    witness/hash guard before adjustment, C4 checks a distinct-key transfer,
+    and C5 checks a same-key transfer between the two cells.
 
     Classification matches graph/operand identity only, never
-    source/circuit/wire names. C1 permits only pure reference-copy [eval]
-    steps. C2 permits one bound Uint64 arithmetic result and a Uint64
-    literal delta. Computed keys, branches, witnesses, extra/mixed queries,
-    repeated reads, multiple cells, wrong widths and raw DATA are rejected.
+    source/circuit/wire names. Each additive graph pins its permitted
+    operations, public inputs, query order, and old-value arithmetic lineage.
+    Computed keys, unbound branches/witnesses, extra queries, wrong widths,
+    and raw DATA are rejected.
     Eval and read destinations are single-assignment (public, constant and
     ledger wires are never overwritten), each query origin is checked at
     its own position, and each body holds exactly one return at its end.
     Structural executor validation remains necessary but never sufficient.
 
     Only the exact environment value [CABOL_MIDNIGHT_MAP_READS=1] admits
-    either capability. Absent, empty, ["0"] or malformed settings fail before
+    these capabilities. Absent, empty, ["0"] or malformed settings fail before
     tooling or network work. *)
 
 val env_var : string
@@ -40,12 +40,11 @@ val validate_for_product :
 
     - [Ok (circuits, None)]: scalar bundle validated by
       [Direct_executor_template.validate]; capability omitted.
-    - [Ok (circuits, Some capability)]: exact C1 or C2 bundle validated by
+    - [Ok (circuits, Some capability)]: exact C1–C5 bundle validated by
       structural and graph checks, with opt-in exactly
       ["1"]. [capability] is the exact [mapCapability] object:
-      [{"id";"cell";"keyWidth";"valueWidth";"circuits"}] with per-circuit
-      rows [{compactName; queryShape}] in execution order, where
-      [queryShape] is ["present-read"], ["insert-present-read"],
-      ["credit-present-read"], or ["debit-present-read"].
+      [{"id";"cell";"keyWidth";"valueWidth";"circuits"}] for C1–C4 and
+      [{"id";"cells";"keyWidth";"valueWidth";"circuits"}] for C5, with
+      [{compactName; queryShape}] rows in execution order.
     - [Error]: everything else, including map shapes without the exact
       opt-in, broader audit-only shapes, and malformed scalar bundles. *)
