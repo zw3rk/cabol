@@ -603,8 +603,8 @@ class CensusTests(unittest.TestCase):
         relabeled_manifest = mutate_cardalog_bindings(
             lambda rows: [
                 [source_id, ("action-dispatch"
-                             if source_id == "source-087" else role)]
-                for source_id, role in rows if source_id != "source-086"
+                             if source_id == "source-086" else role)]
+                for source_id, role in rows if source_id != "source-085"
             ])
         with self.assertRaisesRegex(
                 ValueError,
@@ -616,7 +616,7 @@ class CensusTests(unittest.TestCase):
         duplicate_manifest = mutate_cardalog_bindings(
             lambda rows: [
                 [source_id, ("action-dispatch"
-                             if source_id == "source-087" else role)]
+                             if source_id == "source-086" else role)]
                 for source_id, role in rows
             ])
         with self.assertRaisesRegex(

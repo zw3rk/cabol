@@ -743,10 +743,17 @@ def validate_manifest(manifest: dict[str, Any], root: Path) -> list[dict[str, An
             for path in source_paths:
                 source_path = relative_path(path, root, f"{label}.source_paths")
                 extension = language_by_id[language]["source_discovery"]["extension"]
+                # A test-only cell may name a parser/checker test input under
+                # test/<language>/fixtures/ (CR-0002, 2026-10-15); every other
+                # state keeps the reviewed example roots.
+                in_example_roots = (
+                    path.startswith(f"examples/{language}/") or
+                    (f"/{language}/" in path and
+                     path.startswith("examples/family/contracts/")))
+                in_test_fixtures = (state == "test-only" and
+                                    path.startswith(f"test/{language}/fixtures/"))
                 require(source_path.is_file() and source_path.suffix == extension and
-                        (path.startswith(f"examples/{language}/") or
-                         f"/{language}/" in path and
-                         path.startswith("examples/family/contracts/")),
+                        (in_example_roots or in_test_fixtures),
                         f"{label}: human source is outside the reviewed language example roots")
             for path in test_paths:
                 relative_path(path, root, f"{label}.test_only_paths")
@@ -1323,6 +1330,22 @@ def run_self_test() -> None:
         invalid_state = copy.deepcopy(base)
         invalid_state["cells"][0]["state"] = "green"
         expect_failure(invalid_state, "invalid state", "invalid-state")
+
+        # A test source is admitted only for a test-only cell, and only under
+        # test/<language>/fixtures/ (not elsewhere under test/).
+        fixture_cell = next(index for index, cell in enumerate(base["cells"])
+                            if any(path.startswith(f"test/{cell['language']}/fixtures/")
+                                   for sample in cell["samples"]
+                                   for path in sample.get("source_paths", [])))
+        absent_fixture = copy.deepcopy(base)
+        absent_fixture["cells"][fixture_cell]["state"] = "absent"
+        expect_failure(absent_fixture, "outside the reviewed language example roots",
+                       "test-fixture-source-not-test-only")
+        outside_fixtures = copy.deepcopy(base)
+        for sample in outside_fixtures["cells"][fixture_cell]["samples"]:
+            sample["source_paths"] = ["test/family/locked_fc01/family_vesting_claim.abas"]
+        expect_failure(outside_fixtures, "outside the reviewed language example roots",
+                       "test-source-outside-fixtures")
 
         reordered = copy.deepcopy(base)
         reordered["cells"][0], reordered["cells"][1] = reordered["cells"][1], reordered["cells"][0]

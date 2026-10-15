@@ -122,8 +122,8 @@ let replace_assoc key value fields =
 
 let parse_coverage () = Yojson.Safe.from_string (read coverage_path)
 
-(** Every census [source_rows] entry, including AdaBasic source-041 and
-    CardaLog source-033, must match the checked-in file bytes and SHA-256.
+(** Every census [source_rows] entry, including AdaBasic source-040 and
+    CardaLog source-032, must match the checked-in file bytes and SHA-256.
     [Runner.load_file] only re-reads enrolled compile bindings, so this is
     the no-refresh-bypass pin for the full inventory. *)
 let test_census_source_rows_match_tree_without_refresh _ =
@@ -132,8 +132,8 @@ let test_census_source_rows_match_tree_without_refresh _ =
     Runner.routes loaded
     |> List.map (fun route -> Runner.Route.compile_source route |> Runner.Source.id)
   in
-  assert_bool "AdaBasic source-041 is an enrolled compile source"
-    (List.mem "source-041" enrolled);
+  assert_bool "AdaBasic source-040 is an enrolled compile source"
+    (List.mem "source-040" enrolled);
   let json_int location = function
     | `Int value -> value
     | `Intlit text -> int_of_string text
@@ -168,7 +168,7 @@ let test_census_source_rows_match_tree_without_refresh _ =
   List.iter
     (fun id ->
       assert_bool (id ^ " is present in source_rows") (Hashtbl.mem seen id))
-    [ "source-033"; "source-041" ]
+    [ "source-032"; "source-040" ]
 
 let mutate_root key mutate =
   match parse_coverage () with
@@ -261,15 +261,15 @@ let test_rejects_ambiguous_entrypoint_and_bad_digest _ =
           `List
             (List.map
                (function
-                 | `List (`String "source-039" :: path :: length :: _digest :: rest) ->
+                 | `List (`String "source-038" :: path :: length :: _digest :: rest) ->
                      `List
-                       (`String "source-039" :: path :: length
+                       (`String "source-038" :: path :: length
                         :: `String (String.make 64 '0') :: rest)
                  | row -> row)
                rows)
       | _ -> assert_failure "source_rows shape")
   in
-  assert_error "source-digest" "$.source_rows[source-039].sha256"
+  assert_error "source-digest" "$.source_rows[source-038].sha256"
     (Runner.load_bytes ~repo_root bad_digest)
 
 let with_fake_path root action =

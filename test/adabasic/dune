@@ -14,14 +14,17 @@
 (rule
  (targets adabasic_a2_properties_paths.ml)
  (deps ../../src/adabasic/adabasic_main.exe
-       ../../examples/adabasic/fixtures/structured_property_gate.abas)
+       fixtures/structured_property_gate.abas
+       ../../examples/adabasic/shared_signer.abas)
  (action
   (with-stdout-to %{targets}
    (echo
     "let cli = \""
     %{dep:../../src/adabasic/adabasic_main.exe}
     "\"\nlet sample = \""
-    %{dep:../../examples/adabasic/fixtures/structured_property_gate.abas}
+    %{dep:fixtures/structured_property_gate.abas}
+    "\"\nlet shared_signer = \""
+    %{dep:../../examples/adabasic/shared_signer.abas}
     "\"\n"))))
 
 (test
@@ -29,13 +32,13 @@
  (modules test_a2_properties adabasic_a2_properties_paths)
  (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix yojson adabasic_test_support)
  (deps ../../src/adabasic/adabasic_main.exe
-       ../../examples/adabasic/fixtures/structured_property_gate.abas
+       fixtures/structured_property_gate.abas
        ../../examples/adabasic/shared_signer.abas
        adabasic_a2_properties_paths.ml)
  (action
   (setenv ADABASIC_A2_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv ADABASIC_A2_SAMPLE
-    %{dep:../../examples/adabasic/fixtures/structured_property_gate.abas}
+    %{dep:fixtures/structured_property_gate.abas}
     (setenv ADABASIC_A2_SHARED_SIGNER
       %{dep:../../examples/adabasic/shared_signer.abas}
       (setenv OUNIT_RUNNER sequential
