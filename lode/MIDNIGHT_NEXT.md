@@ -15,6 +15,48 @@ SDK routes and native proofs. CABOL's installed map completes the shared
 local-devnet deployment/readback vertical; the latest public-Preprod map cycle
 remains open. The existing Cardano CPS-to-UPLC route remains the Cardano route.
 
+## Active native composition work (2026-10-15)
+
+The user resumed implementation after the handoff below, requesting maximal
+parallel work: Luna authors, Sol coordinates/supervises and Astra reviews or
+handles escalations. Work is on `midnight/native-composition-20261015` in
+`/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015`, based
+on `f281527bd`. The earlier `midnight/preprod-selfhost-20261014` branch keeps
+that handoff as its last commit. Kalxas work continues independently.
+
+The implementation sequence is: (1) genuine full-Uint64 map credit/debit with
+missing-key, overflow and underflow refusal; (2) privacy/witness guards composed
+with maps; (3) multiple operations/cells with atomic refusal; (4) richer bounded
+records/arrays through the checked native path. Establish the shared CABOL
+vertical before extending each capability across the language family.
+
+C2 is the additive map-RMW capability; preserve the frozen C1 registry and old
+capability meaning. Source admission, execution-IR lineage, native constraints,
+package/runtime checks and genuine local SDK proofs must agree. A metadata flag
+or a structural test alone does not establish support. Existing CABOL
+ADD/SUBTRACT map forms are reused. Concrete idiomatic forms for the other four
+frontends are being prepared while shared semantics progress.
+
+Current work: shared checked adjustment input/source fixture is committed;
+Sol's C2 package/runtime admission is integrated; Luna is repairing native
+arithmetic and distinct old/post-write map-read occurrences. A second Luna owns
+the real SDK scenario driver. Astra's first design review caught incorrect
+subtraction-operand lineage; its reported correction needs integrated runtime
+and proof confirmation. No new capability is qualified yet.
+
+An attempted ten-lane external Muse wave failed before authors ran: its provider
+rejected the requested Luna/Astra model IDs despite accepting profile names.
+Use the actual available internal agents in parallel and rotate coherent batches;
+do not silently substitute identities or count those failed sessions as work.
+The existing ignored workflow control is `build/midnight-muse-native-composition/`.
+Heavy builds remain bounded and scheduled separately from independent edits.
+
+Docker and all Cardano/Midnight chain/indexer services remain off. A native,
+source-pinned official 8.0.3 proof-server build is in progress with one Cargo job
+and a 1200-second timeout; it does not run a chain node, wallet or indexer. Real
+proof execution and final integrated Astra review remain pending. Use the same
+living document for the eventual completion handoff and actual evidence.
+
 ## Next-session handoff (2026-10-15)
 
 **User direction:** continue Kalxas work separately now. When returning to this
