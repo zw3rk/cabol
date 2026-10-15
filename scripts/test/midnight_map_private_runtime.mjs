@@ -7,6 +7,7 @@ import path from 'node:path';
 import { registerHooks } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { assertProofConstructor } from '../../runtime/midnight/prove.mjs';
 
 const [bundleArg, runtimeArg, privateArg, mappingArg, checkedArg, profileArg, verifierArg] = process.argv.slice(2);
 if (![bundleArg, runtimeArg, privateArg, mappingArg, checkedArg, profileArg, verifierArg].every(Boolean)) {
@@ -46,6 +47,7 @@ try {
   assert.equal(verifierVersion.ledgerVersion, '8.0.3');
   assert.equal(verifierVersion.proofVerifying, true);
   const loaded = await loadCheckedContract({ validatedBundle: checked });
+  assert.equal(loaded.packageDigest, checked.packageDigest);
   const cap = loaded.mapCapability;
   assert.equal(cap?.id, 'c3-map-guarded-rmw-bytes32-uint64-v1');
   assert.equal(cap.cell, 0); assert.equal(cap.keyWidth, 32); assert.equal(cap.valueWidth, 8);
@@ -95,9 +97,10 @@ try {
     fromValue: (value) => [byte10.fromValue(value), byte32.fromValue(value)],
   };
   const key = compact.persistentHash(pairType, [domain, secret]);
+  const wrongKey = compact.persistentHash(pairType, [domain, wrong]);
   assert.equal(key.length, 32);
-  const witnessConfig = JSON.parse(fs.readFileSync(path.join(privateDir, 'witness-config.json'), 'utf8'));
-  const preparedWitnesses = await prepareWitnesses({ abi, config: witnessConfig, initialPrivateState: { secret } });
+  const preparedWitnesses = await prepareWitnesses({ abi,
+    configPath: path.join(privateDir, 'witness-config.json'), initialPrivateState: { secret } });
   const compiledContract = await compileContract({ loaded, witnesses: preparedWitnesses.witnesses });
   const zero = '00'.repeat(32);
   const network = await import('@midnight-ntwrk/midnight-js-network-id');
@@ -108,8 +111,9 @@ try {
   strictness.verifyContractProofs = false; strictness.verifyNativeProofs = true; strictness.enforceLimits = true;
   const deploy = await sdk.createUnprovenDeployTxFromVerifierKeys(loaded.zkConfigProvider, zero,
     { compiledContract, initialPrivateState: preparedWitnesses.initialPrivateState }, zero);
+  assertProofConstructor({ transaction: deploy.private.unprovenTx, ContractDeploy: ledger.ContractDeploy });
   const now = new Date(), seconds = BigInt(Math.floor(now.getTime() / 1000));
-  const applyUnprovenDeploy = deploy.private.unprovenTx.wellFormed(chain, strictness, now);
+  const applyUnprovenDeploy = deploy.private.unprovenTx.eraseProofs().wellFormed(chain, strictness, now);
   const [afterDeploy, deployResult] = chain.apply(applyUnprovenDeploy,
     new ledger.TransactionContext(chain, { secondsSinceEpoch: seconds, secondsSinceEpochErr: 0,
       parentBlockHash: zero, lastBlockTime: seconds }));
@@ -119,16 +123,24 @@ try {
   const providers = await createSdkProviders({ profile, bundleRoot: loaded.root,
     zkConfigProvider: loaded.zkConfigProvider,
     walletContext: { walletProvider: {}, midnightProvider: {} }, deadlineEpochMs: Date.now() + 600000 });
+  let proofProviderCalls = 0;
+  const realProveTx = providers.proofProvider.proveTx.bind(providers.proofProvider);
+  providers.proofProvider.proveTx = (...args) => { proofProviderCalls++; return realProveTx(...args); };
+  const { ContractRuntimeError } = await import('@midnight-ntwrk/compact-js/effect/ContractRuntimeError');
   const keyArg = { kind: 'bytes', hex: Buffer.from(key).toString('hex') };
+  const wrongKeyArg = { kind: 'bytes', hex: Buffer.from(wrongKey).toString('hex') };
   const makeCall = (e, amount, witness) => checkedCall({ loaded, entrypoint: e.sourceName,
     arguments: amount === undefined ? [keyArg] : [keyArg, u(amount)] });
   const snapshot = () => Buffer.from(chain.serialize());
   const refusal = async (label, operation, before) => {
+    const proofCallsBefore = proofProviderCalls;
     let rejection;
     try { await operation(); } catch (error) { rejection = error; }
-    const compactRejection = rejection instanceof CompactError || rejection?.cause instanceof CompactError ||
-      rejection?.cause?.cause instanceof CompactError;
-    assert(compactRejection, `${label} must be an actual Compact contract rejection before proof`);
+    const compactFailure = rejection instanceof CompactError ? rejection :
+      rejection instanceof Error && rejection.cause instanceof ContractRuntimeError ? rejection.cause.cause : null;
+    assert(compactFailure instanceof CompactError && compactFailure.message.startsWith('failed assert: '),
+      `${label} must be a genuine SDK contract assertion during preparation`);
+    assert.equal(proofProviderCalls, proofCallsBefore, `${label} must refuse before invoking the proof provider`);
     assert(snapshot().equals(before), `${label} must preserve complete ledger bytes`);
   };
   const proveApply = async (invocation, witness, expected) => {
@@ -161,48 +173,43 @@ try {
   };
   stage = 'initialize';
   const absentBeforeSeed = checkedCall({ loaded, entrypoint: debit.sourceName,
-    arguments: [{ kind: 'bytes', hex: mapping.keys.absent }, u('0')] });
+    arguments: [keyArg, u('0')] });
   const emptyLedger = snapshot();
   await refusal('missing-key-before-seed', async () => {
-    const tx = await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
+    await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
       compiledContract, contractAddress: address, coinPublicKey: zero, circuitId: absentBeforeSeed.entry.compactName,
       args: absentBeforeSeed.args, initialContractState: compact.ContractState.deserialize(state.serialize()),
       initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
       ledgerParameters: chain.parameters, initialPrivateState: { secret } }, zero);
-    await providers.proofProvider.proveTx(tx.private.unprovenTx);
   }, emptyLedger);
   await proveApply(makeCall(init, mapping.values.initial), secret, BigInt(mapping.values.initial));
   const presentRead = makeCall(read);
-  const absentKey = { kind: 'bytes', hex: mapping.keys.absent };
-  const absentDebit = checkedCall({ loaded, entrypoint: debit.sourceName, arguments: [absentKey, u('0')] });
+  const absentDebit = checkedCall({ loaded, entrypoint: debit.sourceName, arguments: [wrongKeyArg, u('0')] });
   const absentState = snapshot();
   await refusal('missing-authorized-key', async () => {
-    const tx = await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
+    await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
       compiledContract, contractAddress: address, coinPublicKey: zero, circuitId: absentDebit.entry.compactName,
       args: absentDebit.args, initialContractState: compact.ContractState.deserialize(state.serialize()),
       initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
-      ledgerParameters: chain.parameters, initialPrivateState: { secret } }, zero);
-    await providers.proofProvider.proveTx(tx.private.unprovenTx);
+      ledgerParameters: chain.parameters, initialPrivateState: { secret: wrong } }, zero);
   }, absentState);
   const underflow = checkedCall({ loaded, entrypoint: debit.sourceName, arguments: [keyArg, u((BigInt(mapping.values.initial) + 1n).toString())] });
   const underflowState = snapshot();
   await refusal('underflow', async () => {
-    const tx = await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
+    await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
       compiledContract, contractAddress: address, coinPublicKey: zero, circuitId: underflow.entry.compactName,
       args: underflow.args, initialContractState: compact.ContractState.deserialize(state.serialize()),
       initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
       ledgerParameters: chain.parameters, initialPrivateState: { secret } }, zero);
-    await providers.proofProvider.proveTx(tx.private.unprovenTx);
   }, underflowState);
   const wrongState = snapshot();
   await refusal('wrong-witness', async () => {
-    const tx = await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
+    await sdk.createUnprovenCallTxFromInitialStates(loaded.zkConfigProvider, {
       compiledContract, contractAddress: address, coinPublicKey: zero, circuitId: debit.compactName,
       args: checkedCall({ loaded, entrypoint: debit.sourceName, arguments: [keyArg, u('1')] }).args,
       initialContractState: compact.ContractState.deserialize(state.serialize()),
       initialZswapChainState: ledger.ZswapChainState.deserializeFromLedgerState(chain.serialize()),
       ledgerParameters: chain.parameters, initialPrivateState: { secret: wrong } }, zero);
-    await providers.proofProvider.proveTx(tx.private.unprovenTx);
   }, wrongState);
   stage = 'authorized-debit';
   await proveApply(checkedCall({ loaded, entrypoint: debit.sourceName, arguments: [keyArg, u('5')] }), secret, 171200n);
@@ -210,6 +217,7 @@ try {
   await proveApply(presentRead, secret, 171200n);
   process.stdout.write(JSON.stringify({ format: 'cabol-midnight-map-private-sdk-cycle', version: 1,
     capability: cap.id, selectedEntries: [init.sourceName, debit.sourceName, read.sourceName],
+    packageDigest: loaded.packageDigest,
     acceptedCalls: 3, nativeStrictVerifications: 3,
     nativeVerifier: { ledgerVersion: verifierVersion.ledgerVersion, sourceRevision: verifierVersion.sourceRevision },
     sdkVersions,

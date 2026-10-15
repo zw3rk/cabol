@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -18,7 +19,6 @@ SOURCE = ROOT / 'test/midnight_family/fixtures/map_private_accounting.cabol'
 RUNTIME = ROOT / 'scripts/test/midnight_map_private_runtime.mjs'
 MAP = {
     'entries': {'initialize': 'INITIALIZE', 'debit': 'DEBIT', 'read': 'READ-BALANCE'},
-    'keys': {'absent': '1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100'},
     'values': {'initial': '171205'},
 }
 CAPABILITY = 'c3-map-guarded-rmw-bytes32-uint64-v1'
@@ -32,10 +32,11 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def run(argv: list[str], cwd: Path, timeout: int, log: Path) -> subprocess.CompletedProcess[bytes]:
+def run(argv: list[str], cwd: Path, timeout: int, log: Path,
+        env: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
     process = subprocess.Popen([str(x) for x in argv], cwd=cwd, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               start_new_session=True, env={**{k: v for k, v in os.environ.items()
+                               start_new_session=True, env=env or {**{k: v for k, v in os.environ.items()
                                if not k.startswith(('CABOL_MIDNIGHT_', 'CABOL_PRIVACY_'))},
                                'CABOL_MIDNIGHT_MAP_READS': '1'})
     try:
@@ -82,12 +83,21 @@ def main() -> int:
         raise RuntimeError('private directory must have mode 0700')
     if any((p / '.git').exists() for p in (private, *private.parents)):
         raise RuntimeError('private directory must be outside every checkout')
+    family_spec = importlib.util.spec_from_file_location('map_family_native', ROOT / 'scripts/test/midnight_map_family_native.py')
+    if family_spec is None or family_spec.loader is None:
+        raise RuntimeError('established clean execution environment is unavailable')
+    family_driver = importlib.util.module_from_spec(family_spec)
+    family_spec.loader.exec_module(family_driver)
+    execution_env = family_driver.clean_env()
+    for name in ('home', 'xdg-cache', 'tmp'):
+        directory = private / name
+        directory.mkdir(mode=0o700); directory.chmod(0o700)
+    execution_env.update({'HOME': str(private / 'home'), 'XDG_CACHE_HOME': str(private / 'xdg-cache'),
+        'TMPDIR': str(private / 'tmp'), 'TMP': str(private / 'tmp'), 'TEMP': str(private / 'tmp'),
+        'CABOL_MIDNIGHT_RUNTIME_ROOT': str(args.runtime_root.resolve())})
     bundle = private / 'bundle'
     mapping = private / 'mapping.json'
     mapping.write_text(json.dumps(MAP)); mapping.chmod(0o600)
-    env = {k: v for k, v in os.environ.items()
-           if not k.startswith(('CABOL_MIDNIGHT_', 'CABOL_PRIVACY_'))}
-    env['CABOL_MIDNIGHT_MAP_READS'] = '1'
     # Raw owner/wrong witnesses are held only in the private run directory.
     secret_doc = {'owner': secrets.token_hex(32), 'wrong': secrets.token_hex(32)}
     while secret_doc['owner'] == secret_doc['wrong']:
@@ -97,11 +107,11 @@ def main() -> int:
     module_path = private / 'witness.mjs'
     module_path.write_text('export const version=1; export function getSecret({privateState}) { return [privateState, privateState.secret]; }\n')
     module_path.chmod(0o600)
-    checked = run([args.cli, 'check', SOURCE, '--json'], ROOT, args.timeout, private / 'check.log')
+    checked = run([args.cli, 'check', SOURCE, '--json'], ROOT, args.timeout, private / 'check.log', execution_env)
     if json.loads(checked.stdout).get('sourceChecked') is not True:
         raise RuntimeError('public source check did not confirm the fixture')
     compiled = run([args.cli, 'compile', SOURCE, '-o', bundle, '--profile', args.profile,
-                    '--timeout', '120', '--json'], ROOT, args.timeout, private / 'compile.log')
+                    '--timeout', '120', '--json'], ROOT, args.timeout, private / 'compile.log', execution_env)
     compile_report = json.loads(compiled.stdout)
     if compile_report.get('artifactReady') is not True or compile_report.get('proofVerified') != 'not-requested':
         raise RuntimeError('public compile did not produce an unproved artifact')
@@ -111,6 +121,8 @@ def main() -> int:
             'id': CAPABILITY, 'cell': 0, 'keyWidth': 32, 'valueWidth': 8}.items()):
         raise RuntimeError('compiled package lacks the exact C3 capability header')
     abi = json.loads((bundle / 'contract.midnight-abi.json').read_text())
+    if abi.get('frontendProvenance', {}).get('frontend') != 'cabol':
+        raise RuntimeError('compiled ABI frontend provenance is not the CABOL fixture')
     callbacks = abi.get('declarationAbi', {}).get('witnessCallbacks', [])
     if len(callbacks) != 1:
         raise RuntimeError('fixture ABI must expose exactly one loader-derived witness callback')
@@ -119,24 +131,55 @@ def main() -> int:
                   'modulePath': str(module_path), 'exportName': 'getSecret'}}}
     config_path = private / 'witness-config.json'
     config_path.write_text(json.dumps(config)); config_path.chmod(0o600)
-    descriptor = run([args.descriptor_checker, bundle], ROOT, args.timeout, private / 'descriptor.log')
+    descriptor = run([args.descriptor_checker, bundle], ROOT, args.timeout, private / 'descriptor.log', execution_env)
     descriptor_doc = json.loads(descriptor.stdout)
-    if descriptor_doc.get('format') != 'cabol-midnight-validated-bundle' or descriptor_doc.get('manifest') != manifest:
+    if (descriptor_doc.get('format') != 'cabol-midnight-validated-bundle'
+            or descriptor_doc.get('manifest') != manifest
+            or descriptor_doc.get('packageDigest') != compile_report.get('packageDigest')):
         raise RuntimeError('production descriptor did not validate the exact compiled package')
     checked_path = private / 'checked.json'
     checked_path.write_text(descriptor.stdout.decode()); checked_path.chmod(0o600)
     node = args.runtime_root.resolve() / 'node'
+    profile_doc = json.loads(args.profile.expanduser().resolve(strict=True).read_text())
+    endpoint = profile_doc.get('endpoints', {}).get('proofServer')
+    from urllib.parse import urlsplit
+    if not isinstance(endpoint, str) or urlsplit(endpoint).hostname not in {'127.0.0.1', 'localhost', '::1'}:
+        raise RuntimeError('proof-server endpoint must be loopback')
+    validator_spec = importlib.util.spec_from_file_location('proof_service_qualification',
+        ROOT / 'scripts/midnight/proof_service_qualification.py')
+    if validator_spec is None or validator_spec.loader is None:
+        raise RuntimeError('proof-service identity checker is unavailable')
+    validator = importlib.util.module_from_spec(validator_spec); validator_spec.loader.exec_module(validator)
+    observed_version = validator.fetch_version(endpoint, timeout=5)
+    if observed_version != '8.0.3':
+        raise RuntimeError(f'local proof service version mismatch: observed {observed_version!r}')
+    verifier_path = args.native_verifier.expanduser().resolve(strict=True)
+    verifier_digest = sha256(verifier_path)
+    pin = profile_doc.get('nativeVerifier')
+    expected_revision = '615be91b079ed8df4026c1fd75352ea6d49de1a4'
+    if (not isinstance(pin, dict) or pin.get('path') != str(verifier_path)
+            or pin.get('sha256') != verifier_digest or pin.get('sourceRevision') != expected_revision):
+        raise RuntimeError('profile does not pin the invoked official native verifier bytes')
+    helper_version = json.loads(run([verifier_path, '--version'], ROOT, args.timeout,
+        private / 'native-verifier-version.log', execution_env).stdout)
+    if (helper_version.get('status') != 'identity' or helper_version.get('ledgerVersion') != '8.0.3'
+            or helper_version.get('sourceRevision') != expected_revision or helper_version.get('proofVerifying') is not True):
+        raise RuntimeError('native verifier identity/version does not match its profile pin')
     runtime_result = run([node, RUNTIME, bundle, args.runtime_root, private, mapping,
                           checked_path, args.profile, args.native_verifier],
-                         ROOT, args.timeout, private / 'runtime.log')
+                         ROOT, args.timeout, private / 'runtime.log', execution_env)
     result = json.loads(runtime_result.stdout)
     if result.get('format') != 'cabol-midnight-map-private-sdk-cycle' or result.get('capability') != CAPABILITY:
         raise RuntimeError('C3 SDK runtime did not report the expected capability cycle')
+    if result.get('packageDigest') != compile_report.get('packageDigest'):
+        raise RuntimeError('SDK cycle package digest differs from public compilation')
     print(json.dumps({'format': 'cabol-midnight-map-private-driver', 'version': 1,
                       'source': str(SOURCE.relative_to(ROOT)), 'capability': CAPABILITY,
                       'cli': str(args.cli.resolve()), 'cliSha256': sha256(args.cli.resolve()),
                       'runtimeRoot': str(args.runtime_root.resolve()),
-                      'nativeVerifier': str(args.native_verifier.resolve()),
+                      'nativeVerifier': {'path': str(verifier_path), 'sha256': verifier_digest,
+                          'sourceRevision': expected_revision, 'ledgerVersion': helper_version['ledgerVersion']},
+                      'proofServerVersion': observed_version,
                       'packageDigest': compile_report.get('packageDigest'), **result}, separators=(',', ':')))
     return 0
 
