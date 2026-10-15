@@ -26,7 +26,7 @@ let executor_version = "0.1.0"
    M2b (ledger() map accessors: member/size/isEmpty/[Symbol.iterator];
    2026-10-05):
    - descriptors.mjs: 5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9
-   - runner.mjs:      af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4
+   - runner.mjs:      9f04de1177a13a2da58c2319c083b154232cd3fc5afe278243ef40e864031d2a
    - contract.mjs:    e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de
 *)
 let executor_descriptors_source = {|// cabol-compact-executor: descriptor construction (SCHEMA §1).
@@ -502,6 +502,22 @@ export function runSteps(steps, cx) {
     switch (s.step) {
       case 'eval':
         cx.env[s.into] = evalExpr(s.expr, cx.env, cx, where);
+        // C4/C5 stage both checked arithmetic values before their first map
+        // insert. Check at the eval, not at the later insert: otherwise a
+        // target overflow can fail after the source map was already updated
+        // inside the SDK query context. Ordinary scalar and C1–C3 circuits
+        // retain their existing evaluation path.
+        if (cx.preflightMapTransfer && s.expr?.kind === 'binary-op' &&
+            ['add', '+', 'subtract', '-'].includes(s.expr.operatorKind ?? s.expr.operator)) {
+          const value = cx.env[s.into];
+          const output = lookupDescriptor(descs, cx.wireDescs.get(s.into), `${where}: transfer arithmetic`);
+          if (output.def.kind !== 'uint' || output.def.compactType !== 'Uint<64>') {
+            throw new RT.CompactError(`cabol-compact-executor: ${where}: transfer arithmetic must produce Uint<64>`);
+          }
+          if (typeof value === 'bigint') {
+            RT.assert(value >= 0n && value <= BigInt(output.def.max), 'RMW_UINT64_RANGE');
+          }
+        }
         break;
       case 'query-read': {
         const desc = lookupDescriptor(descs, s.descriptor, where);
@@ -639,7 +655,11 @@ export function runCircuitBody(circuit, args, cx) {
       .filter((w) => w.role === 'ledger' && cx.descs.get(w.descriptor)?.def?.kind === 'map')
       .map((w) => w.id)
   );
-  const stepCx = { ...cx, env, circuitName: circuit.compactName, ledgerMapWires };
+  const mapWrites = (circuit.body ?? []).filter((step) => step.step === 'query-map-insert');
+  const preflightMapTransfer = mapWrites.length === 2 &&
+    mapWrites.every((step) => step.mapWrite?.readModifyWrite === true);
+  const stepCx = { ...cx, env, circuitName: circuit.compactName, ledgerMapWires,
+    preflightMapTransfer };
   const end = runSteps(circuit.body, stepCx);
   if (!end.returned) {
     throw new RT.CompactError(`cabol-compact-executor: circuit ${circuit.compactName}: body fell off the end without a return step`);
@@ -982,7 +1002,7 @@ let executor_source_digests =
     ( "descriptors.mjs",
       "5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9" );
     ( "runner.mjs",
-      "af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4" );
+      "9f04de1177a13a2da58c2319c083b154232cd3fc5afe278243ef40e864031d2a" );
     ( "contract.mjs",
       "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]

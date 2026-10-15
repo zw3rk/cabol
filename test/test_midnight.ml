@@ -73472,7 +73472,7 @@ let midnight_package_executor_pins =
     ( "descriptors.mjs",
       "5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9" );
     ( "runner.mjs",
-      "af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4" );
+      "9f04de1177a13a2da58c2319c083b154232cd3fc5afe278243ef40e864031d2a" );
     ( "contract.mjs",
       "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]
