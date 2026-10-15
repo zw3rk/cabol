@@ -30,19 +30,19 @@ let expr_span = function
   | S.Int (_, span) | S.Backtick (_, span) | S.Name (_, span)
   | S.Apply { span; _ } -> span
 
-type lambda_kind = Store | Read
+type lambda_kind = Store | Adjust of M.adjustment | Read
 
-(* The real insert/key/value spans: the parser retains each expression
+(* The real action/key/value spans: the parser retains each expression
    span, so provenance points at the used cell and key, not the whole
-   lambda. Store-only fields live in [insert]; the tail map-read key
+   lambda. Store-only fields live in the write action; the tail map-read key
    and tail spans are shared by both kinds. *)
 type action_spans = {
-  insert_span : S.span;
-  insert_key_span : S.span;
-  insert_value_span : S.span;
+  action_span : S.span;
+  key_span : S.span;
+  value_span : S.span;
 }
 
-(* Structurally resolved lambda: parameter names, the disclosed-insert
+(* Structurally resolved lambda: parameter names, the disclosed map-write
    action (store only), the key/value parameter names, and the real
    effect spans above. IDs are assigned per entry later, so a lambda
    may serve repeated entries. *)
@@ -52,7 +52,7 @@ type resolved_lambda = {
   key_param : string;
   value_param : string option;
   action : string option;
-  insert : action_spans option;
+  action_spans : action_spans option;
   tail_read_key_span : S.span;
   tail_span : S.span;
 }
@@ -175,24 +175,29 @@ let check (program : S.program) =
                       ("Action " ^ action ^ " shadows a lambda parameter");
                   if insert.module_name <> "MidnightV1" then begin
                     fail bind_span "KARDA-MIDNIGHT-MAP-COMBINATOR"
-                      "The insert action must use a MidnightV1 combinator";
+                      "The map action must use a MidnightV1 combinator";
                     None
-                  end else if insert.combinator <> "disclosedInsert" then begin
+                  end else if not (List.mem insert.combinator
+                    ["disclosedInsert"; "disclosedCredit"; "disclosedDebit"]) then begin
                     fail bind_span "KARDA-MIDNIGHT-MAP-DISCLOSURE"
-                      "The store binding must be MidnightV1.disclosedInsert";
+                      "The action must be disclosedInsert, disclosedCredit, or disclosedDebit";
                     None
                   end else begin
+                    let action_kind = match insert.combinator with
+                      | "disclosedInsert" -> Store
+                      | "disclosedCredit" -> Adjust M.Credit
+                      | _ -> Adjust M.Debit in
                     (match insert.args with
                      | [S.Backtick (target, target_span); key; value] ->
                          check_cell target target_span;
                          let bad = ref false in
-                         if reject_non_reference "The insert key" key then bad := true;
-                         if reject_non_reference "The insert value" value then bad := true;
+                         if reject_non_reference "The action key" key then bad := true;
+                         if reject_non_reference "The action value/amount" value then bad := true;
                          let key_ok = match key with
                            | S.Name (name, span) ->
                                if name <> key_name then begin
                                  fail span "KARDA-MIDNIGHT-MAP-KEY"
-                                   "The insert key must be the lambda key parameter";
+                                   "The action key must be the lambda key parameter";
                                  false
                                end else true
                            | _ -> false in
@@ -200,7 +205,7 @@ let check (program : S.program) =
                            | S.Name (name, span) ->
                                if name <> value_name then begin
                                  fail span "KARDA-MIDNIGHT-MAP-VALUE"
-                                   "The insert value must be the lambda value parameter";
+                                   "The action value/amount must be the lambda value parameter";
                                  false
                                end else true
                            | _ -> false in
@@ -211,7 +216,7 @@ let check (program : S.program) =
                                check_cell read_cell read_span;
                                if used <> action then begin
                                  fail used_span "KARDA-MIDNIGHT-MAP-ACTION"
-                                   "insertThenRead must consume the disclosed insert action";
+                                   "insertThenRead must consume its disclosed map write action";
                                  None
                                end else if reject_non_reference "The read key" read_key then None
                                else begin
@@ -222,29 +227,29 @@ let check (program : S.program) =
                                          "insertThenRead must read back the inserted key";
                                        None
                                      end else
-                                       Some { lambda; kind = Store; key_param = key_name;
+                                       Some { lambda; kind = action_kind; key_param = key_name;
                                               value_param = Some value_name; action = Some action;
-                                              insert = Some { insert_span = insert.span;
-                                                insert_key_span = expr_span key;
-                                                insert_value_span = expr_span value };
+                                              action_spans = Some { action_span = insert.span;
+                                                key_span = expr_span key;
+                                                value_span = expr_span value };
                                               tail_read_key_span = expr_span read_key;
                                               tail_span }
                                  | _ -> None
                                end
                            | _ ->
                                fail tail_span "KARDA-MIDNIGHT-MAP-ARITY"
-                                 "insertThenRead needs exactly the insert action, the cell, and the key";
+                                 "insertThenRead needs exactly the write action, the cell, and the key";
                                None
                          end
                      | _ ->
                          fail bind_span "KARDA-MIDNIGHT-MAP-ARITY"
-                           "disclosedInsert needs exactly the cell, the key, and the value";
+                           "disclosed map write needs exactly the cell, the key, and the value/amount";
                          None)
                   end
               | _ ->
                   fail lambda.S.span "KARDA-MIDNIGHT-MAP-EXTRA"
                     ("Lambda " ^ lambda.S.name ^
-                     " must hold exactly one disclosed insert action before its tail read");
+                     " must hold exactly one disclosed map write action before its tail read");
                   None
             end
         | S.Apply { module_name; combinator; args; span = tail_span }
@@ -272,7 +277,7 @@ let check (program : S.program) =
                           None
                         end else
                           Some { lambda; kind = Read; key_param = key_name;
-                                 value_param = None; action = None; insert = None;
+                                 value_param = None; action = None; action_spans = None;
                                  tail_read_key_span = expr_span key;
                                  tail_span }
                     | _ -> None
@@ -401,13 +406,14 @@ let check (program : S.program) =
                   | None -> ()
                   | Some binders ->
                       let want = match resolved_lambda.kind with
-                        | Store -> [M.Bytes32; M.Uint64]
+                        | Store | Adjust _ -> [M.Bytes32; M.Uint64]
                         | Read -> [M.Bytes32] in
                       let got = List.map (fun (_, typ, _) -> typ) binders in
                       if got <> want then
                         fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
                           (match resolved_lambda.kind with
                            | Store -> "A store entry takes exactly a Bytes32 key and a Uint64 value"
+                           | Adjust _ -> "An adjustment entry takes exactly a Bytes32 key and a Uint64 amount"
                            | Read -> "A read entry takes exactly a Bytes32 key")
                       else begin
                         let binder_ids = List.map (fun (name, typ, name_span) ->
@@ -439,26 +445,29 @@ let check (program : S.program) =
                                 never by spelling; every span below is the
                                 real source span the parser retained. *)
                              let effects = match resolved_lambda.kind, value_id with
-                               | Store, Some value_arg ->
-                                   (match resolved_lambda.insert with
+                               | (Store | Adjust _), Some value_arg ->
+                                   (match resolved_lambda.action_spans with
                                     | None ->
                                         fail decl.S.span "KARDA-MIDNIGHT-MAP-ARITY"
                                           "Entry inputs do not match the lambda shape";
                                         []
                                     | Some spans ->
-                                        let insert_span = convert_span spans.insert_span in
+                                        let action_span = convert_span spans.action_span in
                                         let tail_span = convert_span resolved_lambda.tail_span in
-                                        [ M.Insert_disclosed { map = map_id;
-                                              key = M.Reference
-                                                (key_id, convert_span spans.insert_key_span);
-                                              value = M.Reference
-                                                (value_arg, convert_span spans.insert_value_span);
-                                              span = insert_span };
-                                          M.Return_uint64 { value = M.Map_read { map = map_id;
+                                        let key = M.Reference (key_id, convert_span spans.key_span) in
+                                        let value = M.Reference (value_arg, convert_span spans.value_span) in
+                                        let action = match resolved_lambda.kind with
+                                          | Store -> [M.Insert_disclosed { map = map_id; key; value;
+                                              span = action_span }]
+                                          | Adjust operation -> [M.Adjust_disclosed { map = map_id; key;
+                                              amount = value; operation; span = action_span }]
+                                          | Read -> [] in
+                                        action @
+                                          [M.Return_uint64 { value = M.Map_read { map = map_id;
                                             key = M.Reference
                                               (key_id, convert_span resolved_lambda.tail_read_key_span);
                                             span = tail_span };
-                                            span = tail_span } ])
+                                            span = tail_span }])
                                | Read, None ->
                                    let tail_span = convert_span resolved_lambda.tail_span in
                                    [ M.Return_uint64 { value = M.Map_read { map = map_id;

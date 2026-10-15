@@ -281,7 +281,7 @@ let check_source ~filename ~source =
               None
           | S.Call { span; _ } ->
               fail (to_map_span span) "PASCARD-MAP-CALL"
-                "Only MidnightV1.insert and MidnightV1.read are supported by this target";
+                "Only MidnightV1.insert, credit, debit, and read are supported by this target";
               None
           | S.Ref (_, span) | S.Int_lit (_, span) ->
               fail (to_map_span span) "PASCARD-MAP-RETURN"
@@ -296,7 +296,7 @@ let check_source ~filename ~source =
               && lower stmt.S.func_name = "insert")
           then (
             fail span "PASCARD-MAP-CALL"
-              "Only MidnightV1.insert and MidnightV1.read are supported by this target";
+              "Only MidnightV1.insert, credit, debit, and read are supported by this target";
             None)
           else if not stmt.S.disclosed then (
             fail span "PASCARD-MAP-DISCLOSURE"
@@ -318,6 +318,40 @@ let check_source ~filename ~source =
                 fail span "PASCARD-MAP-CALL"
                   "MidnightV1.insert takes the ledger map, a key and a value";
                 None
+        in
+        let check_adjust_stmt (stmt : S.call_stmt) =
+          let span = to_map_span stmt.S.span in
+          let operation = match lower stmt.S.func_name with
+            | "credit" -> Some M.Credit
+            | "debit" -> Some M.Debit
+            | _ -> None in
+          match operation with
+          | None ->
+              fail span "PASCARD-MAP-CALL"
+                "Expected MidnightV1.credit or MidnightV1.debit";
+              None
+          | Some _ when lower stmt.S.module_name <> "midnightv1" ->
+              fail span "PASCARD-MAP-CALL"
+                "Map adjustments use MidnightV1.credit or MidnightV1.debit";
+              None
+          | Some _ when not stmt.S.disclosed ->
+              fail span "PASCARD-MAP-DISCLOSURE"
+                "Map adjustments require an explicit disclosure";
+              None
+          | Some operation ->
+              (match stmt.S.args with
+               | [map; key; amount] ->
+                   (match resolve_map_ref map, resolve_key key, resolve_value amount with
+                    | Some _, Some key_expr, Some amount_expr ->
+                        (match key_expr, amount_expr with
+                         | M.Reference (key_id, _), M.Reference (amount_id, _) ->
+                             Some (key_id, amount_id, key_expr, amount_expr, operation, span)
+                         | _ -> None)
+                    | _ -> None)
+               | _ ->
+                   fail span "PASCARD-MAP-CALL"
+                     "MidnightV1.credit/debit take the ledger map, a key and an amount";
+                   None)
         in
         let entry_effects =
           match circuit.S.body with
@@ -349,6 +383,7 @@ let check_source ~filename ~source =
               | _ -> None)
           | [ S.Call insert; S.Return (value, span) ] -> (
               let return_span = to_map_span span in
+              if lower insert.S.func_name = "insert" then
               match check_insert_stmt insert, check_read_call value with
               | ( Some (insert_key, _value_id, key_expr, value_expr, insert_span),
                   Some (read_key_expr, Some read_key, read_span) ) ->
@@ -389,7 +424,26 @@ let check_source ~filename ~source =
                               span = return_span;
                             };
                         ] )
-              | _ -> None)
+              | _ -> None
+              else
+                match check_adjust_stmt insert, check_read_call value with
+                | (Some (adjust_key, amount_id, key_expr, amount_expr, operation, adjust_span),
+                   Some (read_key_expr, Some read_key, read_span)) ->
+                    if adjust_key <> read_key then (
+                      fail adjust_span "PASCARD-MAP-KEY"
+                        "Adjustment and result read must use the same public key";
+                      None)
+                    else if List.rev !param_order <> [adjust_key; amount_id] then (
+                      fail return_span "PASCARD-MAP-ARGUMENT"
+                        "Adjustment entry accepts exactly its public key and Uint64 amount parameters";
+                      None)
+                    else
+                      Some (List.rev !param_order,
+                        [M.Adjust_disclosed { map = map_id; key = key_expr;
+                           amount = amount_expr; operation; span = adjust_span };
+                         M.Return_uint64 { value = M.Map_read { map = map_id;
+                           key = read_key_expr; span = read_span }; span = return_span }])
+                | _ -> None)
           | [ S.Call stmt ] when lower stmt.S.func_name = "read" ->
               fail (to_map_span stmt.S.span) "PASCARD-MAP-OPERATIONS"
                 "Map reads must be returned by their entry";
@@ -398,16 +452,16 @@ let check_source ~filename ~source =
               match check_insert_stmt stmt with
               | Some _ ->
                   fail entry_span "PASCARD-MAP-OPERATIONS"
-                    "A disclosed insert must be followed by a same-key read in the same entry";
+                    "A disclosed insert or adjustment must be followed by a same-key read in the same entry";
                   None
               | None -> None)
           | [ S.Assign assign ] ->
               fail (to_map_span assign.S.span) "PASCARD-MAP-STATEMENT"
-                "Map entries admit only insert and return-read statements";
+                "Map entries admit only insert/adjust and return-read statements";
               None
           | _ ->
               fail entry_span "PASCARD-MAP-OPERATIONS"
-                "Only a single map read or disclosed insert followed by same-key read is admitted";
+                "Only a map read or disclosed insert/adjust followed by same-key read is admitted";
               None
         in
         (* The shared boundary rechecks IDs, types and shapes; entries

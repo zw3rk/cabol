@@ -78,7 +78,8 @@ exception Parse_error of diagnostic
 
 let map_combinator name =
   name = "ledgerMap" || name = "emptyMap"
-  || name = "disclosedInsert" || name = "insertThenRead"
+  || name = "disclosedInsert" || name = "disclosedCredit"
+  || name = "disclosedDebit" || name = "insertThenRead"
   || name = "mapRead" || name = "mapEntry"
 
 let claims_source ~filename:_ ~source =

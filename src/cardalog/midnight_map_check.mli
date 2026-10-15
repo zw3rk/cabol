@@ -1,10 +1,10 @@
-(** Resolve and type-check CardaLog's approved C1 public map form into the
+(** Resolve and type-check CardaLog's approved C1/C2 public map form into the
     shared Midnight typed map boundary.
 
     The resolver reads ordinary typed declarations only: one empty
     [map(bytes32, uint64)] ledger cell, per-entry public key/value inputs,
-    one disclosed same-key insert (insert entries) and one present same-key
-    read per entry returning [uint64]. Contract, cell, entry, role and
+    one disclosed same-key insert or adjustment (insert/credit/debit entries)
+    and one present same-key read per entry returning [uint64]. Contract, cell, entry, role and
     argument names are never admission rules; only directive/term structure
     is.
 
@@ -27,9 +27,10 @@
       position with matching type. Aliases are entry-scoped: the same
       spelling across entries resolves to distinct declaration IDs, while
       duplicate aliases within one entry are refused.
-    - [:- write_after_success(E, Cell, insert(argument(1), argument(2)),
-      once, disclosed).]: exactly one disclosed insert per arity-2 entry
-      (identical duplicates collapse); never on arity-1 entries. Key/value
+    - [:- write_after_success(E, Cell, insert/add/subtract(argument(1),
+      argument(2)), once, disclosed).]: exactly one disclosed insert or
+      adjustment per arity-2 entry (identical duplicates collapse); never on
+      arity-1 entries. Key/value/amount
       sources are bare [argument(N)] references, never constants, computed
       terms, witnesses or private values.
     - [:- read_after_success(E, Cell, key(argument(1)), once).]: exactly

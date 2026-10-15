@@ -8,6 +8,7 @@ module PS = Cabol_midnight.Product_service
 module F = Cabol_midnight_frontend.Frontend_cli
 
 let fixture_path = "test/midnight_family/fixtures/map_balance.abas"
+let accounting_path = "test/midnight_family/fixtures/map_accounting.abas"
 let boolean_path = "test/midnight_family/fixtures/boolean_transition.abas"
 let privacy_path = "test/midnight_family/fixtures/privacy_bulletin_board.abas"
 
@@ -187,6 +188,45 @@ let test_fixture_complete _ =
     assert_equal ~msg:("span file: " ^ d.M.name) fixture_path d.M.span.M.filename;
     assert_bool ("span lines: " ^ d.M.name) (d.M.span.M.line_start >= 1))
     contract.M.declarations
+
+let test_accounting_adjustments _ =
+  let source = read accounting_path in
+  let checked = check_ok ~filename:accounting_path source in
+  let contract = M.contract checked in
+  let initialize = find_entry checked "Initialize" in
+  let credit = find_entry checked "Credit" in
+  let debit = find_entry checked "Debit" in
+  let read_entry = find_entry checked "ReadBalance" in
+  (match initialize.M.effects with
+   | [M.Insert_disclosed _; M.Return_uint64 _] -> ()
+   | _ -> assert_failure "initialize keeps the disclosed insert/read shape");
+  (match credit.M.effects with
+   | [M.Adjust_disclosed { operation = M.Credit; map; key = M.Reference (key, _);
+                            amount = M.Reference (amount, _); span };
+      M.Return_uint64 { value = M.Map_read { map = read_map; key = M.Reference (read_key, _); _ }; _ }] ->
+       assert_equal contract.M.map map;
+       assert_equal contract.M.map read_map;
+       assert_equal key read_key;
+       assert_equal [key; amount] credit.M.arguments;
+       assert_equal accounting_path span.M.filename
+   | _ -> assert_failure "credit lowers to a same-key typed adjustment/read");
+  (match debit.M.effects with
+   | [M.Adjust_disclosed { operation = M.Debit; key = M.Reference (key, _);
+                            amount = M.Reference (amount, _); _ };
+      M.Return_uint64 { value = M.Map_read { key = M.Reference (read_key, _); _ }; _ }] ->
+       assert_equal key read_key;
+       assert_equal [key; amount] debit.M.arguments
+   | _ -> assert_failure "debit lowers to a same-key typed adjustment/read");
+  assert_equal 1 (List.length read_entry.M.arguments);
+  assert_equal 4 (List.length contract.M.entries);
+  let wrong_key = replace_once source
+      "Balances(AccountKey) + Amount" "Balances(Amount) + Amount" in
+  assert_bool "typed Uint64 key in the old-value lookup is rejected"
+    (check_error ~filename:accounting_path wrong_key <> []);
+  let reverse_credit = replace_once source
+      "Balances(AccountKey) + Amount" "Amount + Balances(AccountKey)" in
+  assert_bool "arithmetic with amount on the left is outside the typed map form"
+    (check_error ~filename:accounting_path reverse_credit <> [])
 
 let test_renamed_general _ =
   let checked = check_ok ~filename:"renamed.abas" renamed in
@@ -534,6 +574,7 @@ let test_lex_error_claimed _ =
 
 let suite = "adabasic-map" >::: [
   "fixture-insert-read-complete" >:: test_fixture_complete;
+  "accounting-adjustments" >:: test_accounting_adjustments;
   "renamed-general-shape" >:: test_renamed_general;
   "readonly-single-entry" >:: test_readonly_single_entry;
   "repeated-supported-shapes" >:: test_repeated_shapes;

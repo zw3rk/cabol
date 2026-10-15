@@ -464,34 +464,47 @@ let check_source ~filename ~source =
             entry_directive.arguments 2;
           expect_atom (List.nth entry_directive.arguments 1) "uint64"
             "entry/2 result";
-          let check_write (directive : S.directive) =
+        let check_write (directive : S.directive) =
             expect_arity directive.span "write_after_success/5"
               directive.arguments 5;
             expect_atom (List.nth directive.arguments 1) ledger_name
               "write_after_success/5 cell";
-            (match node (List.nth directive.arguments 2) with
-            | T.Call ((insert_name : string S.located), [ key_term; value_term
-              ])
-              when String.equal insert_name.node "insert" ->
+            let operation = match node (List.nth directive.arguments 2) with
+            | T.Call ((write_name : string S.located), [ key_term; value_term ])
+              when String.equal write_name.node "insert" ->
                 let key_position, _ = argument_reference key_term in
                 let value_position, _ = argument_reference value_term in
                 if not (Z.equal key_position Z.one) then
                   refuse key_term.span "CARDALOG-MIDNIGHT-MAP-KEY"
-                    "The insert key is argument(1)";
+                    "The write key is argument(1)";
                 if not (Z.equal value_position (Z.of_int 2)) then
                   refuse value_term.span "CARDALOG-MIDNIGHT-MAP-VALUE"
-                    "The inserted value is argument(2)"
+                    "The inserted value is argument(2)";
+                None
+            | T.Call ((write_name : string S.located), [ key_term; amount_term ])
+              when String.equal write_name.node "add"
+                   || String.equal write_name.node "subtract" ->
+                let key_position, _ = argument_reference key_term in
+                let amount_position, _ = argument_reference amount_term in
+                if not (Z.equal key_position Z.one) then
+                  refuse key_term.span "CARDALOG-MIDNIGHT-MAP-KEY"
+                    "The adjustment key is argument(1)";
+                if not (Z.equal amount_position (Z.of_int 2)) then
+                  refuse amount_term.span "CARDALOG-MIDNIGHT-MAP-AMOUNT"
+                    "The adjustment amount is argument(2)";
+                Some (if String.equal write_name.node "add" then Map.Credit else Map.Debit)
             | _ ->
                 refuse (List.nth directive.arguments 2).span
                   "CARDALOG-MIDNIGHT-MAP-WRITE-SOURCE"
-                  "The insert source is insert(argument(1), argument(2))");
+                  "The write source is insert/add/subtract(argument(1), argument(2))" in
             expect_atom (List.nth directive.arguments 3) "once"
               "write_after_success/5 multiplicity";
             expect_atom (List.nth directive.arguments 4) "disclosed"
-              "write_after_success/5 disclosure"
+              "write_after_success/5 disclosure";
+            operation
           in
           let writes = find "write_after_success" in
-          List.iter check_write writes;
+          List.iter (fun directive -> ignore (check_write directive)) writes;
           let write =
             match entry.arity, writes with
             | 1, _ :: _ ->
@@ -504,13 +517,17 @@ let check_source ~filename ~source =
                 refuse module_directive.span
                   "CARDALOG-MIDNIGHT-MAP-WRITE"
                   ("Entry " ^ entry.name
-                 ^ " stages one disclosed insert before its read")
-            | _, [ single ] -> Some single
+                  ^ " stages one disclosed insert or adjustment before its read")
+            | _, [ single ] -> Some (single, check_write single)
             | _, first :: _ ->
                 (* Identical duplicate effects collapse with set semantics
                    before the order check; any surviving write validated
                    above, so all duplicates are identical. *)
-                Some first
+                let operation = check_write first in
+                if List.exists (fun directive -> check_write directive <> operation) writes then
+                  refuse first.span "CARDALOG-MIDNIGHT-MAP-WRITE"
+                    "An entry's repeated writes must have the same typed operation";
+                Some (first, operation)
           in
           let check_read (directive : S.directive) =
             expect_arity directive.span "read_after_success/4"
@@ -544,11 +561,11 @@ let check_source ~filename ~source =
           in
           (match write with
           | None -> ()
-          | Some insert ->
+          | Some (insert, _) ->
               if not (position_before insert.span read.span) then
                 refuse insert.span "CARDALOG-MIDNIGHT-MAP-ORDER"
                   ("Entry " ^ entry.name
-                 ^ " stages its disclosed insert before its same-key read"));
+                 ^ " stages its disclosed write before its same-key read"));
           (* Universal Horn facts, specialized at validated ground entry
              calls: exactly one alpha-equivalence class of empty-body facts
              with distinct named variables covering every [in] position.
@@ -651,8 +668,8 @@ let check_source ~filename ~source =
         let lowered_entries =
           List.map
             (fun
-              ( (entry : entry_shape),
-                (write : S.directive option),
+                ( (entry : entry_shape),
+                (write : (S.directive * Map.adjustment option) option),
                 (read : S.directive),
                 (entry_directive : S.directive),
                 alias_at )
@@ -723,9 +740,9 @@ let check_source ~filename ~source =
                           span = to_map_span entry_directive.span;
                         };
                     ]
-                | Some insert, Some value ->
-                    let insert_key_span, insert_value_span =
-                      let source = List.nth insert.arguments 2 in
+                | Some (write, operation), Some value ->
+                    let write_key_span, write_value_span =
+                      let source = List.nth write.arguments 2 in
                       match node source with
                       | T.Call (_, [ key_term; value_term ]) -> (
                           let key_span =
@@ -741,24 +758,16 @@ let check_source ~filename ~source =
                           key_span, value_span)
                       | _ -> source.span, source.span
                     in
-                    [
-                      Map.Insert_disclosed
-                        {
-                          map = map_id;
-                          key =
-                            Map.Reference
-                              (key_id, to_map_span insert_key_span);
-                          value =
-                            Map.Reference
-                              (value, to_map_span insert_value_span);
-                          span = to_map_span insert.span;
-                        };
-                      Map.Return_uint64
-                        {
-                          value = map_read;
-                          span = to_map_span entry_directive.span;
-                        };
-                    ]
+                    let key = Map.Reference (key_id, to_map_span write_key_span) in
+                    let value = Map.Reference (value, to_map_span write_value_span) in
+                    let action = match operation with
+                      | None -> Map.Insert_disclosed { map = map_id; key; value;
+                          span = to_map_span write.span }
+                      | Some operation -> Map.Adjust_disclosed { map = map_id; key;
+                          amount = value; operation; span = to_map_span write.span } in
+                    [ action;
+                      Map.Return_uint64 { value = map_read;
+                        span = to_map_span entry_directive.span } ]
                 | _ -> assert false
               in
               {

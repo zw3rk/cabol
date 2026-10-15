@@ -15,6 +15,7 @@ let read_file path =
     really_input_string channel (in_channel_length channel))
 
 let map_fixture = "test/midnight_family/fixtures/map_balance.clog"
+let accounting_fixture = "test/midnight_family/fixtures/map_accounting.clog"
 let boolean_fixture = "test/midnight_family/fixtures/boolean_transition.clog"
 let privacy_fixture = "test/midnight_family/fixtures/privacy_bulletin_board.clog"
 let filename = "map_balance.clog"
@@ -325,6 +326,47 @@ let test_prepare_map () =
   assert_true
     (has_expression_spans provenance)
     "typed provenance omitted source spans on nested expressions"
+
+let test_accounting_adjustments () =
+  let text = read_file accounting_fixture in
+  let checked =
+    match K.check_source ~filename:accounting_fixture ~source:text with
+    | Ok checked -> checked
+    | Error errors -> fail (String.concat "; "
+        (List.map (fun d -> d.C.code ^ ": " ^ d.C.message) errors)) in
+  let contract = M.contract checked in
+  assert_true (List.length contract.M.entries = 4)
+    "accounting source lost one of its four exported entries";
+  List.iter (fun (name, operation) ->
+    let entry = List.find (fun (entry : M.entry) -> entry.M.name = name)
+      contract.M.entries in
+    match entry.M.effects with
+    | [M.Adjust_disclosed { operation = actual; map; key = M.Reference (key, key_span);
+                             amount = M.Reference (amount, amount_span); span };
+       M.Return_uint64 { value = M.Map_read { map = read_map;
+         key = M.Reference (read_key, read_span); _ }; _ }] ->
+        assert_true (actual = operation && map = contract.M.map && read_map = contract.M.map)
+          (name ^ " adjustment selected the wrong operation/cell");
+        assert_true (key = read_key && entry.M.arguments = [key; amount])
+          (name ^ " adjustment lost the same-key/typed argument binding");
+        assert_true (List.for_all (fun span -> span.M.filename = accounting_fixture)
+          [key_span; amount_span; span; read_span])
+          (name ^ " adjustment/read lost original spans")
+    | _ -> fail (name ^ " did not lower to one adjustment and same-key read"))
+    ["credit", M.Credit; "debit", M.Debit];
+  let prepared = prepared text in
+  let exec = Cabol_midnight.Exec_ir_emit.to_yojson
+      (Cabol_midnight.Product_service.ir prepared) in
+  assert_true (List.length (circuits exec) = 4)
+    "public map preparation did not retain all four accounting circuits";
+  let bad_key = replace_once text
+      "add(argument(1), argument(2))" "add(argument(2), argument(1))" in
+  assert_code "CARDALOG-MIDNIGHT-MAP-KEY" bad_key
+    "adjustment key must be argument(1)";
+  let bad_amount = replace_once text
+      "subtract(argument(1), argument(2))" "subtract(argument(1), argument(1))" in
+  assert_code "CARDALOG-MIDNIGHT-MAP-AMOUNT" bad_amount
+    "adjustment amount must be argument(2)"
 
 let test_renamed_contract () =
   let text = source () in
@@ -656,6 +698,7 @@ let () =
   test_no_fallback ();
   test_admission ();
   test_prepare_map ();
+  test_accounting_adjustments ();
   test_renamed_contract ();
   test_readonly_single_entry ();
   test_repeated_read_shapes ();

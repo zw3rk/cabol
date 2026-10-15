@@ -9,6 +9,7 @@ let fail message = failwith message
 let assert_true condition message = if not condition then fail message
 
 let fixture_path = "test/midnight_family/fixtures/map_balance.karda"
+let accounting_path = "test/midnight_family/fixtures/map_accounting.karda"
 let boolean_path = "test/midnight_family/karda/boolean_transition.karda"
 let privacy_path = "test/midnight_family/fixtures/privacy_bulletin_board.karda"
 
@@ -587,6 +588,36 @@ let test_multiline_effect_spans () =
         | _ -> fail "provenance entry count changed")
    | _ -> fail "provenance is not a JSON object")
 
+let test_accounting_adjustments () =
+  let source = read accounting_path in
+  let checked = checked_of accounting_path source in
+  let contract = M.contract checked in
+  assert_true (List.length contract.M.entries = 4)
+    "accounting source must expose initialize, credit, debit, and read";
+  List.iter (fun (name, operation) ->
+    let entry = List.find (fun (entry : M.entry) -> entry.M.name = name)
+      contract.M.entries in
+    match entry.M.effects with
+    | [M.Adjust_disclosed { operation = actual; map; key = M.Reference (key, key_span);
+                             amount = M.Reference (amount, amount_span); span };
+       M.Return_uint64 { value = M.Map_read { map = read_map;
+         key = M.Reference (read_key, read_span); _ }; _ }] ->
+        assert_true (actual = operation && map = contract.M.map && read_map = contract.M.map)
+          (name ^ " adjustment operation or map changed");
+        assert_true (key = read_key && entry.M.arguments = [key; amount])
+          (name ^ " did not bind declared key/amount and same-key read");
+        assert_true (List.for_all (fun span -> span.M.filename = accounting_path)
+          [key_span; amount_span; span; read_span])
+          (name ^ " lost original action/read spans")
+    | _ -> fail (name ^ " did not lower through typed adjustment/read"))
+    ["credit", M.Credit; "debit", M.Debit];
+  assert_true
+    (K.claims_source ~filename:accounting_path ~source)
+    "new action combinators must preserve map source dispatch";
+  let wrong_key = replace_once source "disclosedCredit[`balances;k;v]"
+      "disclosedCredit[`balances;v;k]" in
+  rejected_with "KARDA-MIDNIGHT-MAP-KEY" accounting_path wrong_key
+
 let () =
   test_claims_source ();
   test_reference_contract ();
@@ -599,4 +630,5 @@ let () =
   test_cli_never_falls_back ();
   test_renamed_boolean_stays_boolean ();
   test_multiline_effect_spans ();
+  test_accounting_adjustments ();
   print_endline "Karda Midnight map syntax/checker: typed ledger map and rejection controls passed"

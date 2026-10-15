@@ -41,7 +41,7 @@ let common_diagnostic (diagnostic : M.diagnostic) : CI.diagnostic = {
 let normalized s = String.uppercase_ascii s
 let compact s = Cabol_midnight.Midnight_ir.compact_name_of_identifier s
 
-(* Frontend-resolved map types. Only the exact C1 pair is admitted;
+(* Frontend-resolved map types. Only the exact C1/C2 pair is admitted;
    widths and other shapes refuse at argument and ledger positions. *)
 type resolved_type = TBytes32 | TUint64
 
@@ -68,6 +68,13 @@ type elaborated =
     }
   | E_read of {
       key : M.declaration_id;
+      statement : M.statement;
+      stmt_span : Syntax.span;
+    }
+  | E_adjust of {
+      key : M.declaration_id;
+      amount : M.declaration_id;
+      operation : M.adjustment;
       statement : M.statement;
       stmt_span : Syntax.span;
     }
@@ -212,13 +219,42 @@ let check_source ~filename ~source =
                 ("WRITE must target the declared map cell " ^ ledger_name
                  ^ ": " ^ cell.MS.spelling);
             let key_expr, key_id = elaborate_key scope key in
-            let value_expr, value_id = elaborate_value scope value in
-            E_insert {
-              key = key_id; value = value_id;
-              statement = (M.Insert_disclosed {
-                map = map_id; key = key_expr; value = value_expr; span } : M.statement);
-              stmt_span = stmt.MS.span;
-            }
+            (match (strip value).A.node with
+             | A.Identifier _ ->
+                 let value_expr, value_id = elaborate_value scope value in
+                 E_insert {
+                   key = key_id; value = value_id;
+                   statement = (M.Insert_disclosed {
+                     map = map_id; key = key_expr; value = value_expr; span } : M.statement);
+                   stmt_span = stmt.MS.span;
+                 }
+             | A.Binary ((A.Add | A.Subtract as operator), old_value, amount) ->
+                 let operation = match operator with
+                   | A.Add -> M.Credit
+                   | A.Subtract -> M.Debit
+                   | _ -> assert false in
+                 let old_value = strip old_value in
+                 (match old_value.A.node with
+                  | A.Call (old_cell, [old_key]) ->
+                      if normalized old_cell.A.spelling <> normalized ledger_name then
+                        fail filename old_cell.A.span "ABAS-MAP-ADJUST-TARGET"
+                          ("Adjustment must read the declared map cell " ^ ledger_name);
+                      let _, old_key_id = elaborate_key scope old_key in
+                      if old_key_id <> key_id then
+                        fail filename old_key.A.span "ABAS-MAP-ADJUST-KEY"
+                          "Adjustment must use the same public key for its old-value read and write";
+                      let amount_expr, amount_id = elaborate_value scope amount in
+                      E_adjust {
+                        key = key_id; amount = amount_id; operation;
+                        statement = (M.Adjust_disclosed {
+                          map = map_id; key = key_expr; amount = amount_expr;
+                          operation; span } : M.statement);
+                        stmt_span = stmt.MS.span;
+                      }
+                  | _ -> fail filename old_value.A.span "ABAS-MAP-ADJUST-READ"
+                      "Credit/debit must use the declared map cell's same-key value before arithmetic")
+             | _ -> fail filename value.A.span "ABAS-MAP-VALUE"
+                 "Map writes use a public Uint64 argument or same-key map-value plus/minus amount")
         | MS.Return_read { cell; key; read_span } ->
             if normalized cell.MS.spelling <> normalized ledger_name then
               fail filename cell.MS.span "ABAS-MAP-READ-TARGET"
@@ -265,11 +301,12 @@ let check_source ~filename ~source =
           (elaborate_statement !scope) validator.MS.body in
         (* Admitted shapes mirror the shared boundary exactly: one key
            argument with a single same-key read, or a key/value pair with
-           a disclosed insert followed by the same-key read. Same insert
-           and read keys compare by resolved ID, never by spelling. *)
+           a disclosed insert or adjustment followed by the same-key read.
+           Effect and read keys compare by resolved ID, never by spelling. *)
         let arguments = List.map (fun ((d : M.declaration), _, _) -> d.M.id) arg_decls in
         let effects = List.map (function
           | E_insert { statement; _ } -> statement
+          | E_adjust { statement; _ } -> statement
           | E_read { statement; _ } -> statement) elaborated in
         let entry_span = map_span filename validator.MS.span in
         let entry_arguments span =
@@ -292,6 +329,13 @@ let check_source ~filename ~source =
                    if value <> value_decl.M.id then
                      fail filename stmt_span "ABAS-MAP-VALUE"
                        "Insert stores the entry's UINT64 value argument"
+               | [E_adjust { key; amount; _ }; E_read { key = read_key; stmt_span; _ }] ->
+                   if key <> key_decl.M.id || read_key <> key_decl.M.id then
+                     fail filename stmt_span "ABAS-MAP-ADJUST-KEY"
+                       "Adjustment and read use the entry's BYTES32 key argument";
+                   if amount <> value_decl.M.id then
+                     fail filename stmt_span "ABAS-MAP-ADJUST-AMOUNT"
+                       "Adjustment amount must be the entry's UINT64 argument"
                | [E_read _] -> fail filename span "ABAS-MAP-OPERATIONS"
                    "Insert entry needs WRITE cell(key) := value WITH DISCLOSURE before the same-key read"
                | [] -> fail filename span "ABAS-MAP-OPERATIONS"
@@ -300,15 +344,15 @@ let check_source ~filename ~source =
                    let at = match other with
                      | _ :: second :: _ ->
                          (match second with
-                          | E_insert { stmt_span; _ } | E_read { stmt_span; _ } ->
+                          | E_insert { stmt_span; _ } | E_adjust { stmt_span; _ } | E_read { stmt_span; _ } ->
                               stmt_span)
                      | [only] ->
                          (match only with
-                          | E_insert { stmt_span; _ } | E_read { stmt_span; _ } ->
+                          | E_insert { stmt_span; _ } | E_adjust { stmt_span; _ } | E_read { stmt_span; _ } ->
                               stmt_span)
                      | [] -> span in
                    fail filename at "ABAS-MAP-OPERATIONS"
-                     "Only a disclosed insert followed by the same-key read is admitted")
+                     "Only a disclosed insert or adjustment followed by the same-key read is admitted")
           | ((decl, _, at) :: _) ->
               fail filename at "ABAS-MAP-ARGUMENT"
                 ("Map entries take one BYTES32 key argument or a BYTES32 key "

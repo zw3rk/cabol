@@ -1,4 +1,4 @@
-(** Located surface tree for AdaBasic's approved Midnight C1 map subset.
+(** Located surface tree for AdaBasic's approved Midnight C1/C2 map subset.
 
     This produces a language-owned, located surface tree; it does not type
     check or lower the program. The checker in {!Midnight_map_check} resolves
@@ -15,8 +15,9 @@
       [RETURN cell(key)]
 
     Hyphenated source words ([EMPTY-MAP]) lex as separate tokens and are
-    folded here into single identifiers; the map grammar has no subtraction,
-    so the fold is total within this grammar. *)
+    folded here into single identifiers; the map grammar has no standalone
+    subtraction statement, so folding is unambiguous. Subtraction is an
+    expression operator inside a WRITE value. *)
 type name = { spelling : string; span : Syntax.span }
 type type_name = { spelling : string; span : Syntax.span }
 type ledger_type =

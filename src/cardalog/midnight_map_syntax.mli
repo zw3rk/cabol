@@ -1,4 +1,4 @@
-(** Located map source surface for CardaLog's approved Midnight C1 map
+(** Located map source surface for CardaLog's approved Midnight C1/C2 map
     subset.
 
     The parser and lexer infrastructure is shared with the finite Boolean

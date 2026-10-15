@@ -1,5 +1,5 @@
 (test
  (name test_karda_map)
  (libraries cabol.karda cabol.midnight cabol.midnight.frontend yojson)
- (deps ../fixtures/map_balance.karda ../karda/boolean_transition.karda ../fixtures/privacy_bulletin_board.karda)
+ (deps ../fixtures/map_balance.karda ../fixtures/map_accounting.karda ../karda/boolean_transition.karda ../fixtures/privacy_bulletin_board.karda)
  (action (chdir %{workspace_root} (run %{test}))))

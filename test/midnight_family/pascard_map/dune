@@ -2,5 +2,5 @@
  (name test_pascard_map)
  (modules test_pascard_map)
  (libraries cabol.pascard cabol.midnight yojson unix)
- (deps ../fixtures/map_balance.pas)
+ (deps ../fixtures/map_balance.pas ../fixtures/map_accounting.pas)
  (action (chdir %{workspace_root} (run %{test}))))

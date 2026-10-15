@@ -11,6 +11,7 @@ let assert_true condition message = if not condition then fail message
 module Map = Cabol_midnight.Map_input
 
 let fixture = "test/midnight_family/fixtures/map_balance.pas"
+let accounting_fixture = "test/midnight_family/fixtures/map_accounting.pas"
 
 let read_file path =
   let channel = open_in_bin path in
@@ -18,6 +19,7 @@ let read_file path =
     really_input_string channel (in_channel_length channel))
 
 let base_source = read_file fixture
+let accounting_source = read_file accounting_fixture
 
 let replace_once text old replacement =
   let old_length = String.length old in
@@ -49,11 +51,13 @@ let replace_all text old replacement =
   in
   scan 0
 
-let check_source text =
-  match Cabol_pascard.Midnight_map_check.check_source ~filename:"map_balance.pas" ~source:text with
+let check_source_named ~filename text =
+  match Cabol_pascard.Midnight_map_check.check_source ~filename ~source:text with
   | Ok checked -> checked
   | Error errors ->
       fail (String.concat "; " (List.map (fun e -> e.Cabol_midnight.Checked_input.code ^ ": " ^ e.message) errors))
+
+let check_source text = check_source_named ~filename:"map_balance.pas" text
 
 let check_codes text =
   match Cabol_pascard.Midnight_map_check.check_source ~filename:"map_balance.pas" ~source:text with
@@ -128,6 +132,34 @@ let test_reference_and_spans () =
           assert_true (read.arguments = [ read_key ]) "read entry argument is not its key ID"
       | _ -> fail "read entry value is not a map read")
   | _ -> fail "read entry did not remain a single map read")
+
+let test_accounting_adjustments () =
+  let checked = check_source_named ~filename:accounting_fixture accounting_source in
+  let contract = Map.contract checked in
+  assert_true (List.length contract.entries = 4) "accounting contract lost one of four entries";
+  let entry name = List.find (fun (e : Map.entry) -> e.name = name) contract.entries in
+  List.iter (fun (name, operation) ->
+    let adjustment = entry name in
+    match adjustment.effects with
+    | [Map.Adjust_disclosed { operation = actual; map; key = Map.Reference (key, key_span);
+                               amount = Map.Reference (amount, amount_span); span };
+       Map.Return_uint64 { value = Map.Map_read { map = read_map;
+         key = Map.Reference (read_key, read_span); _ }; _ }] ->
+        assert_true (actual = operation) (name ^ " selected the wrong adjustment");
+        assert_true (map = contract.map && read_map = contract.map)
+          (name ^ " escaped the declared ledger cell");
+        assert_true (key = read_key && adjustment.arguments = [key; amount])
+          (name ^ " did not use its declared key/amount parameters");
+        assert_true (key_span.filename = accounting_fixture && amount_span.filename = accounting_fixture
+          && span.filename = accounting_fixture && read_span.filename = accounting_fixture)
+          (name ^ " lost source spans")
+    | _ -> fail (name ^ " did not lower to typed adjustment/read"))
+    ["credit", Map.Credit; "debit", Map.Debit];
+  let reversed = replace_once accounting_source
+      "params accountKey: Bytes32; amount: Uint64;"
+      "params amount: Uint64; accountKey: Bytes32;" in
+  assert_true (check_codes reversed <> [])
+    "reversed key/amount declaration order was silently accepted"
 
 let test_reversed_params_refused_and_read_span () =
   (* Source declaration order is preserved: value-first params no longer
@@ -417,6 +449,7 @@ end.
 let () =
   Unix.putenv "CABOL_MIDNIGHT_MAP_READS" "1";
   test_reference_and_spans ();
+  test_accounting_adjustments ();
   test_reversed_params_refused_and_read_span ();
   test_prepare_and_native_eligibility ();
   test_renamed_contract_entries_and_cell ();

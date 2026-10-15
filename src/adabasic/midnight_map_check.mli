@@ -1,4 +1,4 @@
-(** Type check and resolve AdaBasic's approved Midnight C1 map subset,
+(** Type check and resolve AdaBasic's approved Midnight C1/C2 map subset,
     then run the frontend-neutral map-input admission. *)
 type diagnostic = Cabol_midnight.Checked_input.diagnostic
 
