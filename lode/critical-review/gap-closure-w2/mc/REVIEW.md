@@ -167,7 +167,7 @@ correct reading of the WO mission given the base state.
   the exact baseline diagnostic; §6 findings 3 and 4 verified true by
   me; the two base signatures not appearing in the author's capture
   are explicitly flagged "not run here, reported as such". The
-  REGISTER PROPOSAL numbering (CBL-53 continuing after CBL-30) checks
+  REGISTER PROPOSAL numbering (CBL-31 continuing after CBL-30) checks
   out against `sections/cabal.md` (last rule CBL-30 at :359); register
   files untouched by the lane.
 

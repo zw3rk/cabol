@@ -170,7 +170,7 @@ constraint 3) is incomplete for an easily-detectable spelling. Look through
    pre-existing `$adabasic-operand:` convention
    (`src/adabasic/basic_signer_runtime.ml:46`).
 8. **Register context** — `sections/adabasic.md` carries ABA-01..ABA-24;
-   the proposal's ABA-47 is the next free number; register files untouched
+   the proposal's ABA-25 is the next free number; register files untouched
    by the lane (correct — controller-owned).
 9. **Not run by reviewer, author-claimed**: the full-repo
    `dune test -j 1 --force` (controller runs the serialized full suite at
