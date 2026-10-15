@@ -8,7 +8,7 @@ use serialize::tagged_deserialize;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
-use std::process;
+use std::process::ExitCode;
 use std::str::FromStr;
 use storage::db::InMemoryDB;
 use transient_crypto::commitment::PureGeneratorPedersen;
@@ -115,8 +115,8 @@ fn run(args: &[String]) -> i32 {
     }
 }
 
-fn main() {
+fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    process::exit(run(&args));
+    ExitCode::from(run(&args) as u8)
 }
 
