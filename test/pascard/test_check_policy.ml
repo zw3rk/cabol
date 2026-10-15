@@ -71,6 +71,20 @@ let test_unknown_switch _ =
       assert_bool "fault" (contains text "FAULTGUARDS");
       assert_bool "purpose" (contains text "PURPOSECHECKS")
 
+let test_unknown_switch_on _ =
+  let src = "{$NOPE ON}\n" ^ read fixture in
+  match
+    Cabol_pascard.Pascard.resolve_check_policy ~filename:"bad.pascard" src
+      CP.empty_cli
+  with
+  | Ok _ -> assert_failure "unknown switch was accepted"
+  | Error diag ->
+      let text = Diag.to_string diag in
+      assert_bool "location" (contains text "bad.pascard:1:1");
+      assert_bool "known list" (contains text "LEDGERCHECKS");
+      assert_bool "fault" (contains text "FAULTGUARDS");
+      assert_bool "purpose" (contains text "PURPOSECHECKS")
+
 let test_checked_beats_source _ =
   let src = "{$LEDGERCHECKS OFF}\n{$FAULTGUARDS OFF}\n" ^ read fixture in
   match CP.add_checked CP.empty_cli "all" with
@@ -155,6 +169,7 @@ let suite =
   >::: [
          "source switch" >:: test_source_switch;
          "unknown switch" >:: test_unknown_switch;
+         "unknown switch on" >:: test_unknown_switch_on;
          "checked beats source" >:: test_checked_beats_source;
          "ON is not a directive" >:: test_on_is_not_a_directive;
          "legacy refuses" >:: test_legacy_refuses;

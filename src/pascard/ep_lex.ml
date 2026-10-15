@@ -206,10 +206,11 @@ let switch_class name =
         (Printf.sprintf "unknown check class %S (known: %s)" other
            known_switch_names)
 
-(** [{$NAME ON|OFF}] where a [{…}] comment would start. ON is ignored.
-    OFF is a source directive located at the '{'. An unknown name is an
-    error that lists the three switches. The tokenizer still treats the
-    braces as a comment, so the token stream is unchanged. *)
+(** [{$NAME ON|OFF}] where a [{…}] comment would start. ON suppresses
+    nothing but still validates the name. OFF is a source directive
+    located at the '{'. An unknown name is an error that lists the three
+    switches. The tokenizer still treats the braces as a comment, so the
+    token stream is unchanged. *)
 let compiler_switches ~file src =
   let n = String.length src in
   let line = ref 1 and col = ref 1 in
@@ -289,7 +290,10 @@ let compiler_switches ~file src =
             else (
               advance '}';
               match String.uppercase_ascii state with
-              | "ON" -> Ok (None, i + 1)
+              | "ON" -> (
+                  match switch_class name with
+                  | Error message -> fail start_pos message
+                  | Ok _ -> Ok (None, i + 1))
               | "OFF" -> (
                   match switch_class name with
                   | Error message -> fail start_pos message
