@@ -1,8 +1,7 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
-// Private C1 map capability/shape validation for the approved shared manifest
-// field. Ordinary scalar paths never carry maps; only the single enrolled
-// Map<Bytes<32>, Uint<64>> cell 0 with scalar public key/value inputs admits
-// the present-read / insert-present-read query shapes below.
+// Derive the enrolled C1–C5 map capability from checked ABI and execution
+// graphs. C1–C4 bind one Bytes32/Uint64 map cell; C5 binds two ordered cells.
+// Every admitted write and returned value is checked against its graph lineage.
 import { inputError, scalarType, encodeValue } from './values.mjs';
 
 const fail = (message) => { throw inputError(message); };
