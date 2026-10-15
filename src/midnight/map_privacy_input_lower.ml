@@ -14,10 +14,37 @@ let same_declaration (a : M.declaration) (b : M.declaration) =
 
 let lower checked =
   let c = Map_privacy_input.contract checked in
-  let privacy_ir =
-    Privacy_input_lower.lower_contract ~normalize_not_equal:true c.privacy
+  let checked_map = Map_privacy_input.checked_map checked in
+  let map_contract = Map_input.contract checked_map in
+  let privacy_native_name privacy_id =
+    let shared_public_argument =
+      List.find_opt (fun (privacy_decl : Privacy_input.declaration) ->
+        privacy_decl.id = privacy_id
+        && privacy_decl.storage = Privacy_input.Public_argument)
+        c.privacy.Privacy_input.declarations
+    in
+    match shared_public_argument with
+    | None -> Privacy_input.compact_name
+        (List.find (fun (decl : Privacy_input.declaration) -> decl.id = privacy_id)
+           c.privacy.Privacy_input.declarations).name
+    | Some privacy_decl ->
+        (match List.find_opt (fun (map_decl : Map_input.declaration) ->
+           map_decl.name = privacy_decl.Privacy_input.name
+           && map_decl.span.Map_input.filename = privacy_decl.Privacy_input.span.filename
+           && map_decl.span.Map_input.line_start = privacy_decl.Privacy_input.span.line_start
+           && map_decl.span.Map_input.col_start = privacy_decl.Privacy_input.span.col_start
+           && map_decl.span.Map_input.line_end = privacy_decl.Privacy_input.span.line_end
+           && map_decl.span.Map_input.col_end = privacy_decl.Privacy_input.span.col_end
+           && map_decl.value_type = Map_input.Bytes32
+           && map_decl.storage = Map_input.Public_argument) map_contract.Map_input.declarations with
+         | Some map_decl -> Map_input.native_name checked_map map_decl.Map_input.id
+         | None -> Privacy_input.compact_name privacy_decl.Privacy_input.name)
   in
-  let map_ir = Map_input_lower.lower (Map_privacy_input.checked_map checked) in
+  let privacy_ir =
+    Privacy_input_lower.lower_contract ~native_name:privacy_native_name
+      ~normalize_not_equal:true c.privacy
+  in
+  let map_ir = Map_input_lower.lower checked_map in
   let privacy_entries =
     List.map (fun (circuit : M.circuit) -> circuit.compact_name, circuit)
       privacy_ir.circuits
