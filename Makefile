@@ -535,6 +535,12 @@ test-midnight-composition-native: ## Compile and locally prove checked Uint64 ma
 	@set --; if [ -n "$$MIDNIGHT_COMPOSITION_BUILD_INFO" ]; then set -- --build-info "$$MIDNIGHT_COMPOSITION_BUILD_INFO"; fi; \
 	timeout --kill-after=30s 1800 python3 scripts/test/midnight_composition_native.py --cases "$$MIDNIGHT_COMPOSITION_CASES" --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_COMPOSITION_PROFILE" --private-dir "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR" --report "$$MIDNIGHT_COMPOSITION_REPORT" --total-timeout 1700 "$$@"
 
+.PHONY: test-midnight-transfer-native
+test-midnight-transfer-native: ## Compile and locally prove checked atomic map transfers
+	@test -n "$$MIDNIGHT_TRANSFER_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_TRANSFER_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set MIDNIGHT_TRANSFER_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_TRANSFER_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
+	timeout --kill-after=15s 600 python3 scripts/test/midnight_transfer_native.py --case "$${MIDNIGHT_TRANSFER_CASE:-c4}" --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_TRANSFER_PROFILE" --private-dir "$$MIDNIGHT_TRANSFER_PRIVATE_DIR"
+
 .PHONY: test-midnight-map-drivers
 test-midnight-map-drivers: ## Check actual driver validation and owned-process cleanup offline
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_family/map_driver/test_map_driver.py

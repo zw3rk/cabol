@@ -56,19 +56,34 @@ verifier. Independent historical Rust audit calls to `vk.verify` remain valid;
 those results do not depend on WASM's disabled contract-check path.
 
 C3's shared CABOL witness/hash/guard plus map update passes checked source
-preparation, official native decoding and key generation for all three circuits.
-Its real SDK/native proof scenario is next. The normal public `--prove` runtime
+preparation, official native decoding/key generation and three genuine
+SDK/native proof verifications (initialize, guarded debit, read). Wrong witness,
+missing authorized key before/after seed, and underflow refuse before proving;
+readback is 171200. The exact report is `c3-cabol.json` in the review directory.
+The normal public `--prove` runtime
 now invokes the pinned native verifier before attestation. An unmodified
 installed runtime and the integrated CLI pass the four-call C2 scenario, with
 four genuine native proof verifications and encrypted local evidence. The
 initial setup failure was the temporary evidence password failing the pinned
 SDK's password policy; no wallet seed was used. The exact attestation and run
-receipt are in the review directory above. C4's atomic two-key transfer passes its focused
-source/native test and the modern public compiler's official decoding/key
-generation. The runtime accepts the resulting typed artifact and rejects seven
-graph/capability mutations. Its SDK/native proof scenario remains pending. C5
-two-cell transfer authorship proceeds independently; bounded-data work follows
-the shared vertical. None of these pending rows is a shipped proof claim.
+receipt are in the review directory above.
+
+C4's atomic two-key transfer now passes ten accepted SDK state-cycle calls and
+one alternative-amount proof, all eleven verified by the official native
+ledger. Eight pre-proof refusals, full-width Uint64 transfer, swapped-proof
+`InvalidProof`, stale-state refusal and readback pass; see `c4-cabol.json`.
+Source review fixed guard/write key identity binding. Astra also found an
+internal preflight range-check ordering defect. Its repair is confirmed by a
+real SDK query spy: the old executor made two reads and one insert before
+overflow refusal; the repaired executor makes two reads and zero inserts.
+The public wrapper already withheld caller context on failure, so external
+state corruption was not established by that defect.
+
+C5 two-cell transfer passes modern native compilation/key generation and nine
+runtime graph mutations. Its first full SDK run stopped before proof at the
+remaining one-map ABI loader limit; exact C5 admission is being repaired.
+Bounded-data work proceeds from a tiny fixed-vector probe. C5 and bounded-data
+proof qualification remain pending.
 
 An attempted ten-lane external Muse wave failed before authors ran: its provider
 rejected the requested Luna/Astra model IDs despite accepting profile names.

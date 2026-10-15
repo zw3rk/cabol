@@ -192,8 +192,10 @@ pinned build; these new results use the separately built official native
 ledger verifier with `proof-verifying` enabled. Independent historical Rust
 `vk.verify` results retain their original scope. The public `--prove` route
 also passes a four-call C2 cycle on the unmodified installed runtime, with
-encrypted evidence and actual native verification. C3/C4 follow-on
-qualification is active.
+encrypted evidence and actual native verification. CABOL C3 privacy/map passes
+three native proofs; CABOL C4 atomic transfer passes eleven, including an
+actual SDK preflight overflow probe with zero writes. C3 family expansion,
+C5 and bounded-data qualification are active.
 The local qualification indexer remains a distinct local-devnet service.
 All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,

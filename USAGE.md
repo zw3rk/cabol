@@ -1560,6 +1560,16 @@ strictness flags alone cannot establish that result. Frozen Rust audit proofs
 use separate explicit verifier calls and retain their original scope. A
 successful compile alone does not establish proof outcomes.
 
+For the atomic two-key transfer scenario, use `test-midnight-transfer-native`
+with `MIDNIGHT_TRANSFER_PROFILE`, `MIDNIGHT_RUNTIME_ROOT`,
+`MIDNIGHT_NATIVE_VERIFIER` and a fresh `MIDNIGHT_TRANSFER_PRIVATE_DIR` outside
+Git. It compiles `map_transfer.cabol` through the public CLI and production
+descriptor, then runs the SDK state cycle, full-width transfer and refusal
+controls with the pinned native verifier. Its single JSON result goes to stdout;
+raw transaction, ledger and tool logs remain in the private directory.
+Set `MIDNIGHT_TRANSFER_CASE=c5` to run the same-key transfer between the
+`BALANCES` and `RESERVES` ledger cells instead.
+
 `test-midnight-family-installed` checks installed CLI identities and read-only
 Boolean routes; it requires `MIDNIGHT_COMPILER_OUTPUT` and
 `MIDNIGHT_RUNTIME_ROOT` pointing to package output roots. Native map proofs are
