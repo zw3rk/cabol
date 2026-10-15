@@ -47,6 +47,19 @@ let decimal s =
   Z.of_string s
 let hex s = if String.length s mod 2 <> 0 || not(String.for_all(function '0'..'9'|'a'..'f'->true|_->false) s) then fail "Invalid lowercase byte string"
 let bounded n maximum = if n < 0 || n > maximum then fail "Scalar size is outside supported limits"
+let vector_element_type text =
+  let prefix = "Vector<" in
+  if String.starts_with ~prefix text && String.length text > String.length prefix
+     && text.[String.length text - 1] = '>' then
+    Some (String.sub text (String.length prefix)
+      (String.length text - String.length prefix - 1) |> String.trim)
+  else None
+let vector_kind = function
+  | "Boolean" -> "boolean"
+  | "Field" -> "field"
+  | typ when String.starts_with ~prefix:"Uint<" typ -> "uint"
+  | typ when String.starts_with ~prefix:"Bytes<" typ -> "bytes"
+  | _ -> fail "Unsupported vector element type"
 let scalar text =
   if text="Boolean" || text="Field" then text
   else let parameter prefix =
@@ -57,9 +70,15 @@ let scalar text =
     | Some n,_ when n>0 && n<=64 && n mod 8=0 -> text
     | _,Some n when n>=0 && n<=524287 -> text
     | _ -> fail "Unsupported scalar or composite type"
-let value typ j =
+let rec value typ j =
   let kind = ss "kind" j in
   if typ="Boolean" then (same kind "boolean"; match get "value" j with `Bool _ -> ()|_->fail "Expected boolean")
+  else if vector_element_type typ <> None then (
+    same kind "vector";
+    let values = ls "values" j in
+    same (List.length values) 2;
+    let element = Option.get (vector_element_type typ) in
+    List.iter (value element) values)
   else if typ="Field" then (
     if kind<>"field" && kind<>"uint" then fail "Expected field";
     let n=decimal(ss "value" j) in
@@ -100,10 +119,12 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
   let descriptors=ls "descriptors" exec in
   unique(List.map (ss "id") descriptors);
   let pending_maps = ref [] in
+  let pending_vectors = ref [] in
   let types=List.map(fun d->
     let id=ss "id" d and ccompact=ss "compactType" d in
     let typ =
-      if map_audit && ccompact = enrolled_map_compact then ccompact
+      if vector_element_type ccompact <> None then ccompact
+      else if map_audit && ccompact = enrolled_map_compact then ccompact
       else if map_audit && is_map_compact ccompact then fail "Map shape is outside the enrolled audit subset"
       else scalar ccompact in
     name id;
@@ -113,6 +134,10 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
      | "bytes" -> let n=nn "length" d in bounded n 524287; same typ (Printf.sprintf "Bytes<%d>" n)
      | "boolean" -> same typ "Boolean"
      | "field" -> same typ "Field"
+     | "vector" ->
+       if vector_element_type ccompact <> Some "Uint<64>" then fail "Unsupported vector shape";
+       same (nn "length" d) 2;
+       pending_vectors := (id,d) :: !pending_vectors
      | "map" ->
        if not map_audit then fail "Unsupported descriptor";
        same ccompact enrolled_map_compact;
@@ -131,6 +156,16 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
       | _ -> fail "Map descriptor is missing its key/value reference" in
     ignore id;
     ref_type "key" enrolled_map_key; ref_type "value" enrolled_map_value) !pending_maps;
+  List.iter(fun (id,d)->
+    ignore id;
+    let element = match opt "element" d with
+      | Some (`Assoc fields) -> `Assoc fields
+      | _ -> fail "Vector descriptor is missing its element type" in
+    let element_type = Option.get (vector_element_type (ss "compactType" d)) in
+    same (ss "compactType" element) element_type;
+    same (descriptor (ss "descriptor" element)) element_type;
+    same (ss "kind" (List.find(fun row->ss "id" row=ss "descriptor" element) descriptors)) (vector_kind element_type)
+    ) !pending_vectors;
   let map_boundary j =
     same (ss "compactType" j) enrolled_map_compact;
     same (ss "boundaryKind" j) "map";
@@ -158,8 +193,19 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
        (match opt "mapType" value_j with Some (`String "INTEGER")->()|_->fail "Map value is not INTEGER")
      | _ -> fail "Map boundary is missing its key/value boundary");
     enrolled_map_compact in
-  let check_boundary j =
+  let check_boundary ?(allow_vector=false) j =
     if map_audit && ss "compactType" j = enrolled_map_compact then map_boundary j
+    else if vector_element_type (ss "compactType" j) <> None then (
+      if not allow_vector then fail "Vector boundary is outside the enrolled subset";
+      let typ = ss "compactType" j in
+      let element = Option.get (vector_element_type typ) in
+      if element <> "Uint<64>" then fail "Unsupported vector shape";
+      same (ss "boundaryKind" j) "vector";
+      same (ss "vectorElementType" j) element;
+      same (ss "vectorElementKind" j) "uint";
+      same (nn "occursCount" j) 2;
+      List.iter(fun k->match opt k j with None|Some `Null->()|_->fail "Composite boundary unsupported") ["mapOf";"mapBoundary";"exactByteLength";"byteLengthPolicy";"minimumInteger"];
+      typ)
     else
     let typ=scalar(ss "compactType" j) in
     if typ="Field" && (opt "fieldPayloadKind" j=Some(`String "raw-data") || opt "usage" j=Some(`String "DATA")) then fail "Raw data Field boundaries are unsupported";
@@ -173,7 +219,10 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
     typ in
   let storage=ls "storage" decl in
   unique(List.map (ss "compactName") storage);
-  List.iter(fun j->name(ss "compactName" j); ignore(check_boundary j)) storage;
+  let vector_storage = List.filter (fun row -> vector_element_type (ss "compactType" row) <> None) storage in
+  if List.length vector_storage > 1 then fail "Only one fixed vector declaration is enrolled";
+  List.iter(fun j->name(ss "compactName" j);
+    ignore(check_boundary ~allow_vector:(ss "storage" j = "linkage") j)) storage;
   let cells=ls "cells" exec in
   if List.length cells>256 then fail "Ledger exceeds the installed cell index type";
   if cells<>[] then same(descriptor "dcell") "Uint<8>";
@@ -208,19 +257,39 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
         if map_audit && t=enrolled_map_compact then fail "Map wires carry no constant" else value t j);id,t) wires in
     let wt id=match List.assoc_opt id wiretypes with Some t->t|None->fail "Unknown execution wire" in
     let ref_type j=wt(ss "wire" j) in
+    let vector_length wire_id =
+      let wire = List.find (fun row -> ss "id" row = wire_id) wires in
+      let vector_descriptor = List.find (fun row ->
+        ss "id" row = ss "descriptor" wire) descriptors in
+      if ss "kind" vector_descriptor <> "vector" then fail "Index receiver is not a vector";
+      nn "length" vector_descriptor
+    in
     let public=ls "publicInputs" c and args=ls "publicArgs" entry in
     same(List.length public)(List.length args);
+    let vector_args = List.filter (fun row -> vector_element_type (ss "compactType" row) <> None) args in
+    if vector_args <> [] && (List.length vector_args <> 1 || List.length args <> 1) then
+      fail "A fixed vector must be the entry's only public argument";
     List.iteri(fun i p->same(nn "order" p)i;let a=List.nth args i in
       same(ss "compactName" p)(ss "compactName" a);same(ss "name" p)(ss "sourceName" a);
-      same(dtype p)(check_boundary a);same(dtype p)(wt(ss "wire" p));
+      same(dtype p)(check_boundary ~allow_vector:true a);same(dtype p)(wt(ss "wire" p));
       if map_audit && dtype p=enrolled_map_compact then fail "Map public inputs are outside the enrolled audit subset";
       let wire=List.find(fun w->ss "id" w=ss "wire" p)wires in
       same(get "role" wire)(`String "public-input");same(get "constant" wire)`Null) public;
     same (List.map (ss "compactName") (ls "publicInputs" boundary)) (List.map (ss "compactName") public);
+    let interface_public = ls "publicInputs" boundary in
+    same (List.length interface_public) (List.length public);
+    List.iter2(fun p b ->
+      same (ss "compactName" p) (ss "compactName" b);
+      same (dtype p) (check_boundary ~allow_vector:true b);
+      match vector_element_type (ss "compactType" b) with
+      | Some _ -> same (nn "occursCount" b) 2
+      | None -> ()) public interface_public;
     let return_type=ss "returnType" c in
+    if vector_element_type return_type <> None then fail "Vector results are outside the enrolled subset";
     (if return_type="[]" then same(get "returnDescriptor" c) `Null
      else same(descriptor(ss "returnDescriptor" c))(scalar return_type));
     let query=ref false and witnesses=ref [] in
+    let uint_literals = Hashtbl.create 8 in
     let rec expression e = match ss "kind" e with
       | "reference" -> ref_type e
       | "uint-literal" -> ignore(decimal(ss "value" e)); "uint-literal"
@@ -238,6 +307,23 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
         if not(String.starts_with ~prefix:"Bytes<" t) then fail "Slice requires bytes";
         let size=int_of_string(String.sub t 6(String.length t-7)) in
         let off=nn "offset" e and n=nn "width" e in bounded off size;bounded n (size-off);Printf.sprintf "Bytes<%d>" n
+      | "index-access" ->
+        let receiver = get "receiver" e and index = get "index" e in
+        let receiver_wire = ss "wire" receiver in
+        let receiver_type = ref_type receiver in
+        let element = match vector_element_type receiver_type with
+          | Some element -> element | None -> fail "Index receiver is not a vector" in
+        same element "Uint<64>";
+        same (ref_type index) "Uint<64>";
+        let length = nn "length" e in
+        same length 2;
+        same (vector_length receiver_wire) length;
+        let index_wire = ss "wire" index in
+        (match Hashtbl.find_opt uint_literals index_wire with
+         | Some index when Z.compare index Z.zero >= 0 && Z.compare index (Z.of_int length) < 0 -> ()
+         | Some _ -> fail "Fixed vector index is outside its declared range"
+         | None -> fail "Dynamic vector indexing is outside the enrolled subset");
+        element
       | "binary-op" -> let l=ref_type(get "left" e) and r=ref_type(get "right" e) in same l r;
         if map_audit && (l=enrolled_map_compact || r=enrolled_map_compact) then fail "Map values never flow through scalar operators";
         (match (match opt "operatorKind" e with
@@ -246,8 +332,8 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
           | Some _->fail "Operator kind must be null or a supported string") with
          | "equal"|"=="|"not-equal"|"!=" -> "Boolean"
          | "greater-than"|">" -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Comparison requires uint";"Boolean"
-         | ("less-than"|"<") when map_rmw -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Comparison requires uint";"Boolean"
-         | "and"|"&&" ->same l "Boolean";"Boolean"
+         | "less-than"|"<" -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Comparison requires uint";"Boolean"
+         | "and"|"&&"|"or"|"||" ->same l "Boolean";"Boolean"
          | "add"|"+" -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Addition requires uint";l
          | ("subtract"|"-") when map_rmw -> if not(String.starts_with ~prefix:"Uint<" l) then fail "Subtraction requires uint";l
          | _->fail "Unsupported binary operator")
@@ -259,7 +345,11 @@ let validate_inner ~map_audit ~map_rmw ~abi ~exec = try
       | _->fail "Unsupported expression"
     and steps body = List.iter(fun s->match ss "step" s with
       | "eval" -> let t=expression(get "expr" s) and dest=wt(ss "into" s) in
-        if t="uint-literal" then value dest (`Assoc["kind",`String "uint";"value",get "value" (get "expr" s)]) else same t dest
+        if t="uint-literal" then (
+          let literal = get "value" (get "expr" s) in
+          value dest (`Assoc["kind",`String "uint";"value",literal]);
+          Hashtbl.replace uint_literals (ss "into" s) (decimal (ss "value" (get "expr" s))))
+        else same t dest
       | "query-read"|"query-write" as op -> query:=true; let i=nn "cell" s in
         if i<0 || i>=List.length cells then fail "Unknown ledger cell";
         let scalar_type = dtype s in

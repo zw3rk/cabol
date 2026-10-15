@@ -15353,6 +15353,11 @@ let contract_interface_json ~backend_mode (ir : Midnight_ir.t) circuit_rows =
     ]
 
 let declaration_abi_json (decl : Midnight_ir.declaration) =
+  let occurs_count =
+    match vector_element_type decl.value_type.compact_type, decl.occurs with
+    | Some _, Some (count, _) -> [ ("occursCount", `Int count) ]
+    | _ -> []
+  in
   `Assoc
     ([
        ("sourceName", `String decl.source_name);
@@ -15370,6 +15375,7 @@ let declaration_abi_json (decl : Midnight_ir.declaration) =
          | Some usage -> `String (string_of_usage usage) );
        ("exactByteLength", exact_byte_length_json decl.value_type.compact_type);
      ]
+    @ occurs_count
     @ abi_boundary_fields ?usage:decl.value_type.usage
         decl.value_type.compact_type
     @ [

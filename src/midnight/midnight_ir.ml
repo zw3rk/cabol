@@ -3643,6 +3643,19 @@ let linkage_occurs_vector_index_range_guard ?active loc (decl : declaration)
       loc;
     }
 
+let vector_index_is_statically_in_range index count =
+  let index =
+    match index with
+    | OpInteger n -> Some n
+    | OpLiteral text -> int_of_string_opt text
+    | _ -> None
+  in
+  match index with Some n -> n >= 1 && n <= count | None -> false
+
+let vector_index_range_guards loc decl count index index_expr =
+  if vector_index_is_statically_in_range index count then []
+  else [ linkage_occurs_vector_index_range_guard loc decl count index_expr ]
+
 type dynamic_loop_guarded_operand = {
   dynamic_operand_expr : expression;
   dynamic_operand_guards : statement list;
@@ -9218,10 +9231,8 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
                         index_read.expr;
                     guards =
                       index_read.guards
-                      @ [
-                          linkage_occurs_vector_index_range_guard loc decl count
-                            index_read.expr;
-                        ];
+                      @ vector_index_range_guards loc decl count index
+                          index_read.expr;
                     diagnostics = index_read.diagnostics;
                   }
               | None ->
@@ -9274,10 +9285,8 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
                     index_read.expr;
                 guards =
                   index_read.guards
-                  @ [
-                      linkage_occurs_vector_index_range_guard loc decl count
-                        index_read.expr;
-                    ];
+                  @ vector_index_range_guards loc decl count index
+                      index_read.expr;
                 diagnostics = index_read.diagnostics;
               }
           | None ->

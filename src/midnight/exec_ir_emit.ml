@@ -56,6 +56,8 @@ type wire = {
   role : string option;
   storage : string option;
   constant : string option;
+  occurs_count : int option;
+  vector_element_type : string option;
 }
 
 let wire_of_json json =
@@ -69,6 +71,8 @@ let wire_of_json json =
       (match assoc "constantValue" json with
       | Some (`String value) -> Some value
       | _ -> None);
+    occurs_count = assoc_int "occursCount" json;
+    vector_element_type = assoc_string "vectorElementType" json;
   }
 
 (* ---------- typed expression/operation row projection ---------- *)
@@ -430,6 +434,7 @@ type descriptor = {
      sub-descriptors (None for scalar kinds). *)
   desc_key : descriptor option;
   desc_value : descriptor option;
+  desc_element : descriptor option;
 }
 
 let uint_max_decimal bits = Z.(to_string (pred (shift_left one bits)))
@@ -437,6 +442,15 @@ let uint_max_decimal bits = Z.(to_string (pred (shift_left one bits)))
 let string_has_prefix prefix text =
   String.length text >= String.length prefix
   && String.sub text 0 (String.length prefix) = prefix
+
+let vector_element_type_of_compact compact =
+  let prefix = "Vector<" in
+  if string_has_prefix prefix compact
+     && String.length compact > String.length prefix
+     && compact.[String.length compact - 1] = '>' then
+    Some (String.sub compact (String.length prefix)
+      (String.length compact - String.length prefix - 1) |> String.trim)
+  else None
 
 (* Split at the top-level '<'-'>' depth-0 comma (shape mirror of
    Direct_zkir_emit.top_level_comma, direct_zkir_emit.ml:2413-2424). *)
@@ -488,6 +502,8 @@ let parse_compact_type compact =
        key/value sub-descriptors are interned by [intern_descriptor]
        through the same table (see its recursive map arm). *)
     Some ("map", None, None, None)
+  else if vector_element_type_of_compact compact <> None then
+    Some ("vector", None, None, None)
   else
     let parse_param prefix =
       let plen = String.length prefix in
@@ -564,6 +580,15 @@ let descriptor_json desc =
     | None -> fields
   in
   let fields =
+    match desc.desc_element with
+    | Some element ->
+        ("element", `Assoc [
+          ("descriptor", `String element.desc_id);
+          ("compactType", `String element.desc_compact);
+        ]) :: fields
+    | None -> fields
+  in
+  let fields =
     if desc.desc_synthetic then
       ("synthetic", `Bool true)
       :: ("note", `String "cell-index encoding (compactc _descriptor_9)")
@@ -581,9 +606,13 @@ type desc_table = {
 let make_desc_table () =
   { next_id = 0; entries = []; by_compact = Hashtbl.create 16 }
 
-let rec intern_descriptor table compact =
+let rec intern_descriptor ?occurs_count table compact =
   match Hashtbl.find_opt table.by_compact compact with
-  | Some desc -> Ok desc
+  | Some desc ->
+      (match desc.desc_kind, occurs_count with
+      | "vector", Some count when desc.desc_length <> Some count ->
+          error ("exec-ir-vector-length-conflict", compact)
+      | _ -> Ok desc)
   | None -> (
       match parse_compact_type compact with
       | None -> error ("unknown-compact-type", compact)
@@ -614,6 +643,7 @@ let rec intern_descriptor table compact =
                               desc_synthetic = false;
                               desc_key = Some key_desc;
                               desc_value = Some value_desc;
+                              desc_element = None;
                             }
                           in
                           Hashtbl.add table.by_compact compact desc;
@@ -622,6 +652,26 @@ let rec intern_descriptor table compact =
               (* Unreachable: parse_compact_type only yields kind "map"
                  when map_type_parts splits. Kept for totality. *)
               | None -> error ("unknown-compact-type", compact))
+          | "vector" -> (
+              match occurs_count, vector_element_type_of_compact compact with
+              | Some count, Some element_compact when count = 2 ->
+                  (match intern_descriptor table element_compact with
+                  | Result.Error _ as problem -> problem
+                  | Ok element_desc ->
+                      let id = Printf.sprintf "d%d" table.next_id in
+                      table.next_id <- table.next_id + 1;
+                      let desc =
+                        { desc_id = id; desc_kind = kind; desc_bits = None;
+                          desc_max = None; desc_length = Some count;
+                          desc_compact = compact; desc_synthetic = false;
+                          desc_key = None; desc_value = None;
+                          desc_element = Some element_desc }
+                      in
+                      Hashtbl.add table.by_compact compact desc;
+                      table.entries <- table.entries @ [desc];
+                      Ok desc)
+              | Some _, Some _ -> error ("exec-ir-vector-length-unsupported", compact)
+              | _ -> error ("exec-ir-vector-length-missing", compact))
           | _ ->
               let id = Printf.sprintf "d%d" table.next_id in
               table.next_id <- table.next_id + 1;
@@ -636,6 +686,7 @@ let rec intern_descriptor table compact =
                   desc_synthetic = false;
                   desc_key = None;
                   desc_value = None;
+                  desc_element = None;
                 }
               in
               Hashtbl.add table.by_compact compact desc;
@@ -658,6 +709,7 @@ let cell_index_descriptor table =
           desc_synthetic = true;
           desc_key = None;
           desc_value = None;
+          desc_element = None;
         }
       in
       Hashtbl.add table.by_compact "Uint<8>" desc;
@@ -1164,6 +1216,28 @@ let emit_eval_row ctx ~stale_subst row =
                         ("into", `String into);
                               ]))
           | _ -> error ("exec-ir-bad-map-lookup", row.instr_id))
+      | Some "index-access" -> (
+          match row.input_wires, row.expr_type with
+          | [ receiver_wire; index_wire ], Some result_type ->
+              (match wire_type ctx receiver_wire, wire_type ctx index_wire with
+              | Some receiver_type, Some "Uint<64>" ->
+                  (match Hashtbl.find_opt ctx.descs.by_compact receiver_type with
+                  | Some { desc_kind = "vector"; desc_length = Some 2;
+                      desc_element = Some element; _ }
+                    when element.desc_compact = result_type ->
+                      Ok (`Assoc [
+                        ("step", `String "eval");
+                        ("into", `String into);
+                        ("expr", `Assoc [
+                          ("kind", `String "index-access");
+                          ("receiver", `Assoc [("wire", `String receiver_wire)]);
+                          ("index", `Assoc [("wire", `String index_wire)]);
+                          ("length", `Int 2);
+                        ]);
+                      ])
+                  | _ -> error ("exec-ir-vector-index-shape", row.instr_id))
+              | _ -> error ("exec-ir-vector-index-types", row.instr_id))
+          | _ -> error ("exec-ir-bad-vector-index", row.instr_id))
       | Some other -> error ("exec-ir-unknown-expr-kind", other)
       | None -> error ("exec-ir-expr-kind-missing", row.instr_id))
 
@@ -1837,7 +1911,7 @@ let emit_circuit ctx (ir_circuit : circuit) wire_circuit_json =
     (fun _ wire ->
       match wire.typ with
       | Some compact -> (
-          match intern_descriptor ctx.descs compact with
+          match intern_descriptor ?occurs_count:wire.occurs_count ctx.descs compact with
           | Ok _ -> ()
           | Result.Error _ -> ())
       | None -> ())
@@ -1900,7 +1974,9 @@ let emit_circuit ctx (ir_circuit : circuit) wire_circuit_json =
             in
             match arg_wires with
             | [ wire_id ] -> (
-                match intern_descriptor ctx.descs decl.value_type.compact_type with
+                match intern_descriptor
+                    ?occurs_count:(Option.map fst decl.occurs)
+                    ctx.descs decl.value_type.compact_type with
                 | Result.Error (code, detail) -> error (code, detail)
                 | Ok desc ->
                     Ok

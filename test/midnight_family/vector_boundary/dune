@@ -1,0 +1,5 @@
+(test
+ (name test_vector_boundary)
+ (libraries cabol.midnight cabol.parser yojson unix)
+ (deps bounded_vector_working_return.cabol)
+ (action (chdir %{workspace_root} (run %{test}))))
