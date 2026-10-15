@@ -68,11 +68,14 @@
       * UTxO: the locked construct for a fixed consumption
       * authorisation is SELECT … UTXO-REFERENCE (FC04:21-22;
       * the DEPLOYMENT.md one-shot pattern), so the parameter
-      * resolves in the SELECT literal at deployment; its
-      * literal carries the TO_BE_FILLED_BY_COMPILER
-      * placeholder, the CBL-30(3) analogue in a literal
-      * position (unattested verbatim in prior artifacts —
-      * flagged for review).
+      * resolves in the SELECT literal at deployment
+      * (CBL-38 FC04 tally). The source carries no fixed
+      * value (a validator parameter; tests use mock
+      * scaffolding), so the template pins the all-zero txid
+      * + index 0 — the disclosed instantiation stand-in,
+      * same value as the unit's pascard artifact.
+      * Deployment re-pins; unfilled it matches no spent
+      * input (fail-closed).
       *
       * Expressibility basis (CBL-25; the CU-013/CU-016 probe
       * idiom): the shipped V3 ScriptContext probe CALL table
@@ -115,11 +118,12 @@
        REFERENCE-INPUT-CONTROL.
       *    The single UTxO whose consumption authorises the
       *    gift-card mint (the source's utxo_ref parameter,
-      *    oneshot.ak 30, 40). Disclosed placeholder (banner):
-      *    the deployment compiles its own authorising UTxO
-      *    here, as FC04/CU-201 pin theirs.
+      *    oneshot.ak 30, 40). Disclosed instantiation
+      *    template (banner): the all-zero txid + index 0
+      *    stand-in; deployment re-pins its own authorising
+      *    UTxO here, as FC04/CU-201 pin theirs.
            SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "TO_BE_FILLED_BY_COMPILER".
+               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

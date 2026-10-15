@@ -62,3 +62,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-029-cardano-foundation-template-simple-trans.abas: lane `pilot-cu-0029-adabasic` -> `pilot-cu-029-adabasic`; CU-029-cardano-foundation-template-simple-trans.cabol: lane `pilot-cu-0029-cabol` -> `pilot-cu-029-cabol`; CU-029-cardano-foundation-template-simple-trans.clog: lane `pilot-cu-0029-cardalog` -> `pilot-cu-029-cardalog`; CU-029-cardano-foundation-template-simple-trans.karda: lane `pilot-cu-0029-karda` -> `pilot-cu-029-karda`; CU-029-cardano-foundation-template-simple-trans.pascard: lane `pilot-cu-0029-pascard` -> `pilot-cu-029-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## compile-examples provenance
+
+- 2026-10-15 (lane family/compile-examples): RECEIVER placeholder re-spelled `VALUE SPACES` per CBL-30(3) (banner updated); the 24-byte TO_BE_FILLED_BY_COMPILER literal was refused as narrower than PIC X(28), and the per-instance 28 bytes do not occur in the source template (banner). LIMITATIONS.md cabol bullet refreshed. Artifact now compiles at -O 1.

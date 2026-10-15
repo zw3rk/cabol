@@ -26,8 +26,9 @@
       * locked CABOL entry consumes one raw ScriptContext argument
       * (LD-C3) and has no validator-parameter construct, so the
       * applied receiver is carried as a named WORKING-STORAGE
-      * constant whose VALUE holds the FC04
-      * TO_BE_FILLED_BY_COMPILER placeholder at the fill point; the
+      * constant with the CBL-30(3) disclosed-placeholder
+      * spelling (VALUE SPACES defers initialization to
+      * deployment; a narrower VALUE literal is refused); the
       * concrete 28 bytes are fixed per deployed instance and do
       * not occur in the source template. TxInfo field 7 keeps the
       * locked anchor's typed TIME-RANGE view, but no policy
@@ -50,7 +51,7 @@
        01 WS-RECEIVER.
           05 RECEIVER
              PIC X(28) USAGE PAYMENT-KEY-HASH
-             VALUE "TO_BE_FILLED_BY_COMPILER".
+             VALUE SPACES.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]

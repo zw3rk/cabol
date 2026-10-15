@@ -135,7 +135,7 @@
       *    Treasury identity (source const TREASURY_PKH,
       *    EscrowContract.hl:32-33; 28 bytes).
        01 WS-TREASURY.
-          05 WS-TREASURY-PKH   PIC X(28) USAGE PAYMENT-KEY-HASH
+          05 WS-TREASURY-PKH   PIC X(28) USAGE BYTE-STRING
               VALUE x"acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5".
       *
       *    Per-arm redeemer bind targets (FC05 pattern). The

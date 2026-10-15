@@ -61,3 +61,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-165-plinth-plutarch-comparison-sundaeswap-nf.cabol: purpose `spending+minting` -> `spending/minting`; CU-165-plinth-plutarch-comparison-sundaeswap-nf.clog: purpose `spending+minting` -> `spending/minting`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## compile-examples provenance
+
+- 2026-10-15 (lane family/compile-examples): SELECT UTXO-REFERENCE literal pins the disclosed all-zero txid + index 0 instantiation stand-in (banner updated); the TO_BE_FILLED_BY_COMPILER spelling is refused (slot needs hash#index) and the source carries no fixed value (pure PTxOutRef parameter, Settings.hs 382, 409; upstream file hash-verified). Same stand-in as the unit's pascard artifact; deployment re-pins. LIMITATIONS.md cabol bullet refreshed. Artifact now compiles at -O 1.

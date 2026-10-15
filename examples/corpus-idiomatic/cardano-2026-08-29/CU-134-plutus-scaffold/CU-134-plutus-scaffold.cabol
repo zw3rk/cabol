@@ -68,10 +68,14 @@
       * fails for every non-minting purpose (24).
       *
       * Validator parameters (CBL-30(3)): ref resolves in the
-      * SELECT literal at deployment — UTXO-REFERENCE
-      * "TO_BE_FILLED_BY_COMPILER" (the CU-092/CU-165 disclosed
-      * spelling, flagged there as unattested verbatim in earlier
-      * waves); tn is variable-length bytes with no
+      * SELECT literal at deployment (CBL-38 FC04 tally). The
+      * source carries no fixed value (a pure PTxOutRef
+      * parameter, ExampleContracts.hs 20), so the template
+      * pins the all-zero txid + index 0 — the disclosed
+      * instantiation stand-in, same value as the unit's
+      * pascard artifact. Deployment re-pins; unfilled it
+      * matches no spent input (fail-closed). tn is
+      * variable-length bytes with no
       * variable-length PIC on this surface (CBL-25), so it takes
       * the WS-TOKEN-NAME disclosed placeholder at the canonical
       * token-name width (FC04 SCR-MINTED-NAME PIC X(32)); VALUE
@@ -98,11 +102,12 @@
        REFERENCE-INPUT-CONTROL.
       *    The single UTxO whose consumption authorises the mint
       *    (the source's ref parameter, ExampleContracts.hs 20,
-      *    27-29). Disclosed placeholder (banner): deployment
-      *    compiles its own authorising UTxO here, as
+      *    27-29). Disclosed instantiation template (banner):
+      *    the all-zero txid + index 0 stand-in; deployment
+      *    re-pins its own authorising UTxO here, as
       *    FC04/CU-201/CU-092 pin theirs.
            SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "TO_BE_FILLED_BY_COMPILER".
+               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
