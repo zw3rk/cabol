@@ -211,7 +211,7 @@ try {
   stage = 'direct-query-context-overflow';
   const directContract = new loaded.module.Contract({});
   const directContext = compactRuntime.createCircuitContext(address,
-    new Uint8Array(32), state.data, {});
+    new Uint8Array(32), compactRuntime.ContractState.deserialize(state.serialize()).data, {});
   const view = () => [...loaded.module.ledger(directContext.currentQueryContext.state).balances]
     .map(([key, value]) => [Buffer.from(key).toString('hex'), value.toString()])
     .sort(([left], [right]) => left.localeCompare(right));
