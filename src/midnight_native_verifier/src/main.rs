@@ -34,7 +34,7 @@ fn emit_error(reason: &'static str, contract_call_count: Option<usize>) -> i32 {
 }
 
 fn read_capped(path: &str, cap: u64, failure: &'static str) -> Result<Vec<u8>, &'static str> {
-    let mut file = File::open(Path::new(path)).map_err(|_| failure)?;
+    let file = File::open(Path::new(path)).map_err(|_| failure)?;
     if file.metadata().map_err(|_| failure)?.len() > cap {
         return Err(failure);
     }
@@ -89,14 +89,13 @@ fn run(args: &[String]) -> i32 {
         return emit_error("transaction-has-no-contract-call", Some(0));
     }
 
-    let strictness = WellFormedStrictness {
-        enforce_balancing: false,
-        verify_native_proofs: true,
-        verify_contract_proofs: true,
-        verify_signatures: false,
-        enforce_limits: true,
-        proof_verification_mode: ProofVerificationMode::Real,
-    };
+    let mut strictness = WellFormedStrictness::default();
+    strictness.enforce_balancing = false;
+    strictness.verify_native_proofs = true;
+    strictness.verify_contract_proofs = true;
+    strictness.verify_signatures = false;
+    strictness.enforce_limits = true;
+    strictness.proof_verification_mode = ProofVerificationMode::Real;
     match tx.well_formed(&state, strictness, timestamp) {
         Ok(verified) => {
             let verified_contract_calls = verified.calls().count();
