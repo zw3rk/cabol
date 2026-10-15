@@ -183,7 +183,17 @@ current provider/SDK qualification, recovered-wallet readiness and a chain cycle
 The Kalxas–Midnight adapter spec received independent and Astra acceptance;
 implementation work continues separately in Kalxas. On return, check its current
 implementation/evidence before choosing the provider or restarting Docker.
-Start at the [October 15 handoff](MIDNIGHT_NEXT.md#next-session-handoff-2026-10-15).
+For the resumed offline compiler work, start at the
+[active native composition section](MIDNIGHT_NEXT.md#active-native-composition-work-2026-10-15).
+On October 15, C2 full-Uint64 accounting passed 65 real native contract proof
+verifications across all five frontends, including swapped-proof refusal.
+The SDK WASM strictness flag alone does not verify contract proofs in the
+pinned build; these new results use the separately built official native
+ledger verifier with `proof-verifying` enabled. Independent historical Rust
+`vk.verify` results retain their original scope. The public `--prove` route
+also passes a four-call C2 cycle on the unmodified installed runtime, with
+encrypted evidence and actual native verification. C3/C4 follow-on
+qualification is active.
 The local qualification indexer remains a distinct local-devnet service.
 All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,

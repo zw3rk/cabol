@@ -34,8 +34,8 @@ C2 is the additive map-RMW capability; preserve the frozen C1 registry and old
 capability meaning. Source admission, execution-IR lineage, native constraints,
 package/runtime checks and genuine local SDK proofs must agree. A metadata flag
 or a structural test alone does not establish support. Existing CABOL
-ADD/SUBTRACT map forms are reused. Concrete idiomatic forms for the other four
-frontends are being prepared while shared semantics progress.
+ADD/SUBTRACT map forms are reused. Idiomatic C2 forms are implemented in all
+four other frontends; the fixtures are `test/midnight_family/fixtures/map_accounting.*`.
 
 C2 accounting now passes the complete native scenario in all five languages:
 12 accepted state-cycle proofs plus one alternative-amount proof per frontend,
@@ -58,12 +58,17 @@ those results do not depend on WASM's disabled contract-check path.
 C3's shared CABOL witness/hash/guard plus map update passes checked source
 preparation, official native decoding and key generation for all three circuits.
 Its real SDK/native proof scenario is next. The normal public `--prove` runtime
-now invokes the pinned native verifier before attestation; a real CLI setup
-failure remains under diagnosis, so that route is not yet qualified. C4's
-atomic two-key transfer passes its focused source/native-candidate test; runtime
-alignment, official compilation and actual proofs remain pending. Multicell and
-bounded-data slices follow that shared vertical. None of these pending rows is
-a shipped proof claim.
+now invokes the pinned native verifier before attestation. An unmodified
+installed runtime and the integrated CLI pass the four-call C2 scenario, with
+four genuine native proof verifications and encrypted local evidence. The
+initial setup failure was the temporary evidence password failing the pinned
+SDK's password policy; no wallet seed was used. The exact attestation and run
+receipt are in the review directory above. C4's atomic two-key transfer passes its focused
+source/native test and the modern public compiler's official decoding/key
+generation. The runtime accepts the resulting typed artifact and rejects seven
+graph/capability mutations. Its SDK/native proof scenario remains pending. C5
+two-cell transfer authorship proceeds independently; bounded-data work follows
+the shared vertical. None of these pending rows is a shipped proof claim.
 
 An attempted ten-lane external Muse wave failed before authors ran: its provider
 rejected the requested Luna/Astra model IDs despite accepting profile names.
@@ -77,8 +82,7 @@ source-pinned official 8.0.3 proof server and feature-enabled native verifier
 are built for Apple Silicon. The owned proof service runs at localhost:16303
 with a bounded lifetime and one proving worker; it does not run a chain node,
 wallet or indexer. Remaining composition proofs and final integrated Astra review
-are pending. Use the same
-living document for the eventual completion handoff and actual evidence.
+are pending. Use the same living document for the eventual completion handoff and actual evidence.
 
 ## Next-session handoff (2026-10-15)
 
