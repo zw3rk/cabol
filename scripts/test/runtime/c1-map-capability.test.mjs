@@ -12,6 +12,7 @@ import { loadCheckedContract } from '../../../runtime/midnight/loader.mjs';
 import {
   MAP_CAPABILITY_ID,
   MAP_RMW_CAPABILITY_ID,
+  MAP_GUARDED_RMW_CAPABILITY_ID,
   assertManifestCapability,
   deriveMapCapability,
   mapReadsOptIn,
@@ -203,6 +204,69 @@ test('C2 refuses metadata-only and misbound RMW graphs', () => {
     const exec = validExec();
     const circuit = rmwCircuit(); change(circuit); exec.circuits[0] = circuit;
     assert.throws(() => deriveMapCapability({ abi: { declarationAbi: validAbi().declarationAbi }, exec }));
+  }
+});
+
+test('C3 binds enrolled witness, fixed domain, public key guard, and C2 update', () => {
+  const make = () => {
+    const abi = validAbi();
+    abi.declarationAbi.witnessCallbacks = [{ sourceName: 'GET-LOCAL-WITNESS',
+      compactName: 'get_local_witness', arguments: [], returnType: 'Bytes<32>' }];
+    const exec = validExec();
+    exec.descriptors.splice(3, 0,
+      { id: 'd3', kind: 'bytes', compactType: 'Bytes<10>', length: 10 },
+      { id: 'd4', kind: 'boolean', compactType: 'Boolean' });
+    const c = rmwCircuit();
+    c.wires.push(
+      { id: 'wire-0010', type: 'Bytes<10>', role: 'constant', constant: { kind: 'bytes', hex: '62626f6172643a706b3a' }, descriptor: 'd3' },
+      { id: 'wire-0011', type: 'Bytes<32>', role: 'witness', constant: null, descriptor: 'd0' },
+      { id: 'wire-0012', type: 'Bytes<32>', role: 'witness', constant: null, descriptor: 'd0' },
+      { id: 'wire-0013', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+      { id: 'wire-0014', type: 'Bytes<10>', role: null, constant: null, descriptor: 'd3' },
+      { id: 'wire-0015', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+      { id: 'wire-0016', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+      { id: 'wire-0017', type: 'Bytes<32>', role: null, constant: null, descriptor: 'd0' },
+      { id: 'wire-0018', type: 'Boolean', role: null, constant: null, descriptor: 'd4' });
+    const prefix = [
+      { step: 'witness', target: 'GET-LOCAL-WITNESS', compactTarget: 'get_local_witness',
+        args: [], into: 'wire-0011', returnType: 'Bytes<32>', returnDescriptor: 'd0' },
+      { step: 'eval', into: 'wire-0013', expr: { kind: 'reference', wire: 'wire-0011' } },
+      { step: 'eval', into: 'wire-0014', expr: { kind: 'reference', wire: 'wire-0010' } },
+      { step: 'eval', into: 'wire-0015', expr: { kind: 'persistent-hash', inputs: [
+        { wire: 'wire-0014', descriptor: 'd3' }, { wire: 'wire-0013', descriptor: 'd0' }] } },
+      { step: 'assign', target: 'derived_key', targetWire: 'wire-0012',
+        valueWire: 'wire-0015', disclosure: false },
+      { step: 'eval', into: 'wire-0016', expr: { kind: 'reference', wire: 'wire-0012' } },
+      { step: 'eval', into: 'wire-0017', expr: { kind: 'reference', wire: 'wire-0001' } },
+      { step: 'eval', into: 'wire-0018', expr: { kind: 'binary-op', operatorKind: 'not-equal',
+        operator: '!=', left: { wire: 'wire-0016' }, right: { wire: 'wire-0017' } } },
+      { step: 'if', conditionWire: 'wire-0018', then: [{ step: 'fail', code: 'AUTH', reason: 'unauthorized' }], else: [] },
+    ];
+    c.body = [...prefix, ...c.body];
+    c.transcriptOrder = c.transcriptOrder.map((row) => ({ ...row,
+      seq: row.seq >= 2 ? row.seq + 1 : row.seq,
+      ...(row.stepIndex ? { stepIndex: `body[${Number(/^body\[([0-9]+)\]$/.exec(row.stepIndex)[1]) + prefix.length}]` } : {}) }));
+    c.transcriptOrder.splice(2, 0, { seq: 2, kind: 'witness',
+      compactTarget: 'get_local_witness', stepIndex: 'body[0]' });
+    exec.circuits[0] = c;
+    return { abi, exec };
+  };
+  const { abi, exec } = make();
+  assert.deepEqual(deriveMapCapability({ abi, exec }), {
+    id: MAP_GUARDED_RMW_CAPABILITY_ID, cell: 0, keyWidth: 32, valueWidth: 8,
+    circuits: [
+      { compactName: 'alpha_write', queryShape: 'guarded-credit-present-read' },
+      { compactName: 'beta_read', queryShape: 'present-read' },
+    ],
+  });
+  for (const mutate of [
+    (c) => { c.wires.find((w) => w.id === 'wire-0010').constant.hex = '00000000000000000000'; },
+    (c) => { c.body[7].expr.right.wire = 'wire-0013'; },
+    (c) => { c.body[8].conditionWire = 'wire-0001'; },
+    (c) => { c.body[9].step = 'query-map-insert'; },
+  ]) {
+    const changed = make(); mutate(changed.exec.circuits[0]);
+    assert.throws(() => deriveMapCapability(changed));
   }
 });
 

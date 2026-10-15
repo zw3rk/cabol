@@ -3,6 +3,7 @@ exception Narrow of string
 let env_var = "CABOL_MIDNIGHT_MAP_READS"
 let capability_id = "c1-map-bytes32-uint64-v1"
 let rmw_capability_id = "c2-map-rmw-bytes32-uint64-v1"
+let guarded_rmw_capability_id = "c3-map-guarded-rmw-bytes32-uint64-v1"
 let enrolled_map_compact = "Map<Bytes<32>, Uint<64>>"
 let enrolled_map_key = "Bytes<32>"
 let enrolled_map_value = "Uint<64>"
@@ -33,7 +34,7 @@ let find_descriptor table id =
   | Some (_, compact, raw) -> (compact, raw)
   | None -> fail ("Unknown descriptor " ^ id)
 
-let check_descriptors table =
+let check_descriptors ?(guarded = false) table =
   let compacts = List.map (fun (_, c, _) -> c) table in
   let maps = List.filter (fun c -> c = enrolled_map_compact) compacts in
   if List.length maps <> 1 then fail "Promotion admits exactly one map cell";
@@ -44,7 +45,8 @@ let check_descriptors table =
     compacts;
   List.iter
     (fun c ->
-      if not (List.mem c [ enrolled_map_key; enrolled_map_value; enrolled_map_compact; "Uint<8>" ])
+      if not (List.mem c ([ enrolled_map_key; enrolled_map_value; enrolled_map_compact; "Uint<8>" ]
+          @ if guarded then ["Bytes<10>"; "Boolean"] else []))
       then fail ("Scalar width is outside the promoted subset: " ^ c))
     compacts;
   (* The single map descriptor must reference the exact key/value widths. *)
@@ -73,7 +75,7 @@ let check_cells ~exec ~map_desc_id =
   | `Assoc [ ("kind", `String "map-initial") ] -> ()
   | _ -> fail "Promoted map cell requires the empty-map constructor initial")
 
-let check_abi ~abi =
+let check_abi ?(guarded = false) ~abi () =
   let decl =
     match opt "declarationAbi" abi with Some j -> j | None -> fail "Missing declarationAbi"
   in
@@ -83,7 +85,14 @@ let check_abi ~abi =
   if ss "compactType" (List.hd ledger) <> enrolled_map_compact
   then fail "Promoted ledger cell is not the enrolled map type";
   let callbacks = (try ls "witnessCallbacks" decl with Narrow _ -> fail "Missing witness callbacks") in
-  if callbacks <> [] then fail "Promoted map circuits carry no witnesses";
+  if guarded then (
+    match callbacks with
+    | [callback] when ss "sourceName" callback = "GET-LOCAL-WITNESS"
+        && ss "compactName" callback = "get_local_witness"
+        && ss "returnType" callback = enrolled_map_key
+        && ls "arguments" callback = [] -> ()
+    | _ -> fail "Guarded map requires exactly the enrolled Bytes32 witness callback"
+  ) else if callbacks <> [] then fail "Promoted map circuits carry no witnesses";
   let iface =
     match opt "contractInterface" abi with Some j -> j | None -> fail "Missing contract interface"
   in
@@ -91,7 +100,11 @@ let check_abi ~abi =
   List.iter
     (fun b ->
       let wits = try ls "witnessCallbacks" b with Narrow _ -> fail "Missing boundary witnesses" in
-      if wits <> [] then fail "Promoted map circuits carry no witnesses")
+      if guarded then (
+        if wits <> [] && not (List.length wits = 1
+          && ss "compactName" (List.hd wits) = "get_local_witness")
+        then fail "Guarded map boundary carries an unknown witness"
+      ) else if wits <> [] then fail "Promoted map circuits carry no witnesses")
     boundary
 
 let wire_table circuit =
@@ -450,6 +463,175 @@ let classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
     ~queries:(List.map (fun (kind, index, _, _) -> kind, 0, index) !queries);
   if operation = "add" then "credit-present-read" else "debit-present-read"
 
+(* C3 checks the complete witness/hash/guard lineage before reusing the C2
+   arithmetic and map-state check on the suffix. Projecting the suffix is safe
+   only after the prefix and its transcript event have been checked: no prefix
+   wire except the public inputs can serve as C2's key or amount. *)
+let classify_guarded_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit =
+  let body = ls "body" circuit in
+  let first_read =
+    let rec find index = function
+      | [] -> fail "Guarded RMW needs a map read"
+      | step :: rest ->
+          if ss "step" step = "query-map-read" then index else find (index + 1) rest in
+    find 0 body in
+  let guard_index =
+    let rec find index = function
+      | [] -> fail "Guarded RMW needs a rejection guard"
+      | step :: rest ->
+          if ss "step" step = "if" then index else find (index + 1) rest in
+    find 0 body in
+  if guard_index >= first_read then fail "Guarded RMW guard must precede map read";
+  let suffix_start = guard_index + 1 in
+  let prefix = List.filteri (fun index _ -> index < suffix_start) body in
+  let suffix = List.filteri (fun index _ -> index >= suffix_start) body in
+  let wires = wire_table circuit in
+  let typ = wire_type wires in
+  let raw_wire id =
+    match List.find_opt (fun (wire, _, _, _) -> wire = id) wires with
+    | Some (_, _, _, raw) -> raw
+    | None -> fail "Guarded RMW references an unknown wire" in
+  let inputs = ls "publicInputs" circuit in
+  let key_input = match inputs with
+    | key :: _ -> ss "wire" key
+    | [] -> fail "Guarded RMW needs a public key" in
+  if typ key_input <> enrolled_map_key then fail "Guarded RMW public key type mismatch";
+  let defined = ref (List.filter_map (fun (id, _, role, raw) ->
+    if role = Some "public-input" || role = Some "ledger"
+       || (match opt "constant" raw with Some (`Assoc _) -> true | _ -> false)
+    then Some id else None) wires) in
+  let aliases = ref [] in
+  let root id = resolve_alias !aliases id in
+  let fresh id =
+    ignore (typ id);
+    if List.mem id !defined then fail "Guarded RMW rebinds a defined wire";
+    defined := id :: !defined in
+  let bound id = if not (List.mem id !defined) then fail "Guarded RMW reads an unbound wire" in
+  let witness = ref None and hash = ref None and mismatch = ref None and guard = ref false in
+  List.iteri (fun index step ->
+    if !guard then fail "Guarded RMW has a step between guard and map read";
+    match ss "step" step with
+    | "witness" ->
+        if !witness <> None || ss "target" step <> "GET-LOCAL-WITNESS"
+           || ss "compactTarget" step <> "get_local_witness"
+           || ls "args" step <> [] || ss "returnType" step <> enrolled_map_key
+           || ss "returnDescriptor" step <> ss "descriptor" (get "key"
+                (let _, raw = find_descriptor exec_table map_desc_id in raw))
+        then fail "Guarded RMW witness callback mismatch";
+        let output = ss "into" step in
+        if typ output <> enrolled_map_key then fail "Guarded RMW witness width mismatch";
+        fresh output; witness := Some (output, index)
+    | "eval" ->
+        let output = ss "into" step and expression = get "expr" step in
+        (match ss "kind" expression with
+        | "reference" ->
+            let source = ss "wire" expression in
+            bound source;
+            if typ source <> typ output then fail "Guarded RMW reference type mismatch";
+            fresh output; aliases := (output, source) :: !aliases
+        | "persistent-hash" ->
+            if !hash <> None || typ output <> enrolled_map_key then
+              fail "Guarded RMW hash output mismatch";
+            let parts = ls "inputs" expression in
+            (match parts, !witness with
+            | [domain; secret], Some (witness_wire, _) ->
+                let domain_wire = ss "wire" domain and secret_wire = ss "wire" secret in
+                bound domain_wire; bound secret_wire;
+                if typ domain_wire <> "Bytes<10>" || typ secret_wire <> enrolled_map_key
+                   || root secret_wire <> witness_wire
+                   || ss "descriptor" secret <> ss "descriptor" (get "key"
+                        (let _, raw = find_descriptor exec_table map_desc_id in raw))
+                   || ss "descriptor" domain <> (let rec find = function
+                     | [] -> fail "Guarded RMW domain descriptor missing"
+                     | (id, "Bytes<10>", _) :: _ -> id
+                     | _ :: rest -> find rest in find exec_table)
+                   || typ (root domain_wire) <> "Bytes<10>"
+                then fail "Guarded RMW hash inputs mismatch";
+                (match opt "constant" (raw_wire (root domain_wire)) with
+                | Some (`Assoc fields) when List.assoc_opt "kind" fields = Some (`String "bytes")
+                    && List.assoc_opt "hex" fields = Some (`String "62626f6172643a706b3a") -> ()
+                | _ -> fail "Guarded RMW domain must be the enrolled fixed constant");
+                fresh output; hash := Some output
+            | _ -> fail "Guarded RMW needs domain and enrolled witness hash inputs")
+        | "binary-op" ->
+            if !mismatch <> None || typ output <> "Boolean" then
+              fail "Guarded RMW comparison output mismatch";
+            let left = ss "wire" (get "left" expression)
+            and right = ss "wire" (get "right" expression) in
+            bound left; bound right;
+            let op = match opt "operatorKind" expression with
+              | Some (`String value) -> value | _ -> ss "operator" expression in
+            (match !hash with
+            | Some hash_wire when op = "not-equal" || op = "!=" ->
+                if root left <> hash_wire || root right <> key_input then
+                  fail "Guarded RMW comparison must bind hash to public key"
+            | _ -> fail "Guarded RMW needs a not-equal hash/key comparison");
+            fresh output; mismatch := Some output
+        | _ -> fail "Guarded RMW prelude has an unsupported expression")
+    | "assign" ->
+        let target = ss "targetWire" step and value = ss "valueWire" step in
+        bound value;
+        if typ target <> enrolled_map_key || typ value <> enrolled_map_key
+           || get "disclosure" step <> `Bool false
+           || (match !hash with Some output -> root value <> output | None -> true)
+        then fail "Guarded RMW derived-key assignment mismatch";
+        fresh target; aliases := (target, value) :: !aliases
+    | "if" ->
+        let condition = ss "conditionWire" step in
+        bound condition;
+        if Some (root condition) <> !mismatch then
+          fail "Guarded RMW branch is not the hash/key mismatch";
+        (match ls "then" step, ls "else" step with
+        | [rejection], [] when ss "step" rejection = "fail" ->
+            ignore (ss "code" rejection); ignore (ss "reason" rejection)
+        | _ -> fail "Guarded RMW guard must reject only the mismatched key");
+        guard := true
+    | _ -> fail "Guarded RMW has an unsupported step before its map read") prefix;
+  if !witness = None || !hash = None || !mismatch = None || not !guard then
+    fail "Guarded RMW needs witness, hash, key guard before map read";
+  List.iter (fun step -> match ss "step" step with
+    | "eval" | "query-map-read" ->
+        if List.mem (ss "into" step) !defined then
+          fail "Guarded RMW suffix rebinds a pre-guard wire"
+    | _ -> ()) suffix;
+  let original_transcript = ls "transcriptOrder" circuit in
+  let witness_index = snd (Option.get !witness) in
+  List.iteri (fun seq row -> if nn "seq" row <> seq then
+    fail "Guarded RMW transcript sequence mismatch") original_transcript;
+  let witness_events = List.filter (fun row -> ss "kind" row = "witness") original_transcript in
+  (match witness_events with
+  | [row] when ss "compactTarget" row = "get_local_witness"
+      && ss "stepIndex" row = Printf.sprintf "body[%d]" witness_index
+      && nn "seq" row = List.length inputs -> ()
+  | _ -> fail "Guarded RMW witness transcript mismatch");
+  let shift row = match row with
+    | `Assoc fields ->
+        let fields = List.map (fun (key, value) ->
+          if key = "stepIndex" then (
+            let text = str value in
+            let index = try Scanf.sscanf text "body[%d]" Fun.id
+              with _ -> fail "Guarded RMW transcript index malformed" in
+            if index < suffix_start then fail "Guarded RMW has an unexpected prefix transcript";
+            key, `String (Printf.sprintf "body[%d]" (index - suffix_start)))
+          else key, value) fields in
+        `Assoc fields
+    | _ -> fail "Guarded RMW transcript row malformed" in
+  let projected_transcript = original_transcript
+    |> List.filter (fun row -> ss "kind" row <> "witness")
+    |> List.mapi (fun index row -> match shift row with
+       | `Assoc fields -> `Assoc (("seq", `Int index) :: List.remove_assoc "seq" fields)
+       | _ -> assert false) in
+  let projected_wires = List.filter_map (fun (_, t, _, raw) ->
+    if List.mem t [enrolled_map_key; enrolled_map_value; enrolled_map_compact]
+    then Some raw else None) wires in
+  let projected = `Assoc (
+    ("body", `List suffix) :: ("wires", `List projected_wires) ::
+    ("transcriptOrder", `List projected_transcript) ::
+    List.remove_assoc "body" (List.remove_assoc "wires"
+      (List.remove_assoc "transcriptOrder" (obj circuit)))) in
+  let shape = classify_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected in
+  "guarded-" ^ shape
+
 let narrow_capability ~abi ~exec =
   let exec_table = descriptor_table exec in
   let map_desc_id = check_descriptors exec_table in
@@ -459,7 +641,7 @@ let narrow_capability ~abi ~exec =
     | None -> fail "Promoted map value width mismatch"
   in
   check_cells ~exec ~map_desc_id;
-  check_abi ~abi;
+  check_abi ~abi ();
   let circuits = ls "circuits" exec in
   if circuits = [] then fail "Promotion admits at least one map circuit";
   let rows =
@@ -487,7 +669,7 @@ let narrow_rmw_capability ~abi ~exec =
     | Some (id, _, _) -> id
     | None -> fail "RMW value descriptor missing" in
   check_cells ~exec ~map_desc_id;
-  check_abi ~abi;
+  check_abi ~abi ();
   let circuits = ls "circuits" exec in
   if circuits = [] then fail "RMW bundle has no circuits";
   let has_rmw = ref false in
@@ -512,16 +694,56 @@ let narrow_rmw_capability ~abi ~exec =
     "circuits", `List rows;
   ]
 
+let narrow_guarded_rmw_capability ~abi ~exec =
+  let exec_table = descriptor_table exec in
+  let map_desc_id = check_descriptors ~guarded:true exec_table in
+  let uint64_desc =
+    match List.find_opt (fun (_, compact, _) -> compact = enrolled_map_value) exec_table with
+    | Some (id, _, _) -> id
+    | None -> fail "Guarded RMW value descriptor missing" in
+  check_cells ~exec ~map_desc_id;
+  check_abi ~guarded:true ~abi ();
+  let circuits = ls "circuits" exec in
+  if circuits = [] then fail "Guarded RMW bundle has no circuits";
+  let guarded = ref false in
+  let rows = List.map (fun circuit ->
+    let compact = ss "compactName" circuit in
+    let has_witness = List.exists (fun step -> ss "step" step = "witness")
+      (ls "body" circuit) in
+    let shape = if has_witness then (
+      guarded := true;
+      classify_guarded_rmw_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit)
+      else (
+        let visible_wires = ls "wires" circuit |> List.filter (fun wire ->
+          List.mem (ss "type" wire)
+            [enrolled_map_key; enrolled_map_value; enrolled_map_compact]) in
+        let projected = `Assoc (("wires", `List visible_wires)
+          :: List.remove_assoc "wires" (obj circuit)) in
+        classify_circuit ~exec_table ~map_desc_id ~uint64_desc ~circuit:projected) in
+    `Assoc ["compactName", `String compact; "queryShape", `String shape]) circuits in
+  if not !guarded then fail "Guarded RMW capability requires a guarded entry";
+  `Assoc [
+    "id", `String guarded_rmw_capability_id;
+    "cell", `Int 0;
+    "keyWidth", `Int 32;
+    "valueWidth", `Int 8;
+    "circuits", `List rows;
+  ]
+
 let validate_for_product ~abi ~exec =
   match Direct_executor_template.validate ~abi ~exec with
   | Ok circuits -> Ok (circuits, None)
   | Error scalar_error -> (
       let map_result = Direct_executor_template.validate_map_audit ~abi ~exec in
       let rmw_result = Direct_executor_template.validate_map_rmw_audit ~abi ~exec in
+      let has_witness = List.exists (fun circuit -> List.exists (fun step ->
+        opt "step" step = Some (`String "witness")) (ls "body" circuit))
+        (ls "circuits" exec) in
       let selected = match map_result with
         | Ok circuits -> Some (circuits, narrow_capability)
         | Error _ -> (match rmw_result with
-          | Ok circuits -> Some (circuits, narrow_rmw_capability)
+          | Ok circuits -> Some (circuits,
+              if has_witness then narrow_guarded_rmw_capability else narrow_rmw_capability)
           | Error _ -> None) in
       match selected with
       | None ->

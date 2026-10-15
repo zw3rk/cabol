@@ -9,6 +9,7 @@ const fail = (message) => { throw inputError(message); };
 
 export const MAP_CAPABILITY_ID = 'c1-map-bytes32-uint64-v1';
 export const MAP_RMW_CAPABILITY_ID = 'c2-map-rmw-bytes32-uint64-v1';
+export const MAP_GUARDED_RMW_CAPABILITY_ID = 'c3-map-guarded-rmw-bytes32-uint64-v1';
 export const MAP_CELL = 0;
 export const MAP_KEY_WIDTH = 32;
 export const MAP_VALUE_WIDTH = 8;
@@ -112,7 +113,7 @@ function descriptorById(descriptors, id) {
 
 /** Narrow descriptor vocabulary for the enrolled C1 shape, as OCaml policy:
  * exactly Bytes<32>, Uint<64>, the single map and the Uint<8> cell index. */
-function checkScalarDescriptor(desc) {
+function checkScalarDescriptor(desc, { guarded = false } = {}) {
   if (!desc || typeof desc !== 'object' || Array.isArray(desc)) fail('Unsupported descriptor');
   if (desc.kind === 'map' || isMapCompactType(desc.compactType)) {
     fail('Map shape is outside the enrolled subset');
@@ -123,17 +124,22 @@ function checkScalarDescriptor(desc) {
     desc.bits === 64 && desc.max === '18446744073709551615';
   const uint8cell = desc.kind === 'uint' && desc.compactType === 'Uint<8>' &&
     desc.bits === 8 && desc.max === '255';
-  if (!bytes32 && !uint64 && !uint8cell) fail('Map shape is outside the enrolled subset');
+  const domain10 = guarded && desc.kind === 'bytes' && desc.compactType === 'Bytes<10>' &&
+    desc.length === 10;
+  const boolean = guarded && desc.kind === 'boolean' && desc.compactType === 'Boolean';
+  if (!bytes32 && !uint64 && !uint8cell && !domain10 && !boolean) {
+    fail('Map shape is outside the enrolled subset');
+  }
 }
 
 /** Validate exec descriptors for the single enrolled map plus its exact
  * key/value refs. Returns { mapId, keyId, valueId }. */
-function checkDescriptors(descriptors) {
+function checkDescriptors(descriptors, { guarded = false } = {}) {
   if (!Array.isArray(descriptors)) fail('Unsupported descriptor');
   uniqueIds(descriptors.map((d) => d?.id), 'Duplicate descriptor');
   for (const desc of descriptors) {
     if (!desc || typeof desc !== 'object' || Array.isArray(desc)) fail('Unsupported descriptor');
-    if (desc.kind !== 'map' && !isMapCompactType(desc.compactType)) checkScalarDescriptor(desc);
+    if (desc.kind !== 'map' && !isMapCompactType(desc.compactType)) checkScalarDescriptor(desc, { guarded });
   }
   const maps = descriptors.filter((d) => d?.kind === 'map' || isMapCompactType(d?.compactType));
   if (maps.length !== 1) fail('Map shape is outside the enrolled subset');
@@ -165,7 +171,7 @@ function checkDescriptors(descriptors) {
   }
   for (const desc of descriptors) {
     if (desc === map) continue;
-    checkScalarDescriptor(desc);
+    checkScalarDescriptor(desc, { guarded });
   }
   return { mapId: map.id, keyId: keyDesc.id, valueId: valueDesc.id };
 }
@@ -513,6 +519,141 @@ function circuitRmwShape({ circuit, cell, mapId, keyId, valueId, args }) {
   return insert.mapWrite.operation === 'add' ? 'credit-present-read' : 'debit-present-read';
 }
 
+function circuitGuardedRmwShape({ circuit, cell, mapId, keyId, valueId, args, descriptors }) {
+  const body = circuit?.body;
+  if (!Array.isArray(body)) fail('Guarded RMW body missing');
+  const firstRead = body.findIndex((step) => step?.step === 'query-map-read');
+  if (firstRead < 0) fail('Guarded RMW needs a map read');
+  const guardIndex = body.findIndex((step) => step?.step === 'if');
+  if (guardIndex < 0 || guardIndex >= firstRead) fail('Guarded RMW guard must precede map read');
+  const suffixStart = guardIndex + 1;
+  const prefix = body.slice(0, suffixStart), suffix = body.slice(suffixStart);
+  const wires = wireTable(circuit), type = (id) => wireTypeOf(wires, id);
+  const keyInput = circuit?.publicInputs?.[0]?.wire;
+  if (type(keyInput) !== MAP_KEY_COMPACT) fail('Guarded RMW public key mismatch');
+  const defined = new Set([...wires.values()]
+    .filter((wire) => wire?.role === 'public-input' || wire?.role === 'ledger' || wire?.constant != null)
+    .map((wire) => wire.id));
+  const aliases = new Map();
+  const origin = (id) => {
+    const seen = new Set();
+    while (aliases.has(id)) {
+      if (seen.has(id)) fail('Guarded RMW alias cycle');
+      seen.add(id); id = aliases.get(id);
+    }
+    return id;
+  };
+  const fresh = (id) => {
+    if (!wires.has(id) || defined.has(id)) fail('Guarded RMW rebinds a wire');
+    defined.add(id);
+  };
+  const bound = (id) => { if (!defined.has(id)) fail('Guarded RMW reads an unbound wire'); };
+  let witness = null, hash = null, mismatch = null, guarded = false;
+  prefix.forEach((step, index) => {
+    if (guarded) fail('Guarded RMW has work between guard and map read');
+    switch (step?.step) {
+      case 'witness': {
+        if (witness || step.target !== 'GET-LOCAL-WITNESS' ||
+            step.compactTarget !== 'get_local_witness' ||
+            !Array.isArray(step.args) || step.args.length !== 0 ||
+            step.returnType !== MAP_KEY_COMPACT || step.returnDescriptor !== keyId ||
+            type(step.into) !== MAP_KEY_COMPACT) {
+          fail('Guarded RMW witness mismatch');
+        }
+        fresh(step.into); witness = { wire: step.into, index };
+        break;
+      }
+      case 'eval': {
+        const expr = step.expr;
+        if (expr?.kind === 'reference') {
+          bound(expr.wire);
+          if (type(expr.wire) !== type(step.into)) fail('Guarded RMW reference type mismatch');
+          fresh(step.into); aliases.set(step.into, expr.wire);
+        } else if (expr?.kind === 'persistent-hash') {
+          if (hash || type(step.into) !== MAP_KEY_COMPACT ||
+              !Array.isArray(expr.inputs) || expr.inputs.length !== 2 || !witness) {
+            fail('Guarded RMW hash mismatch');
+          }
+          const [domain, secret] = expr.inputs;
+          bound(domain?.wire); bound(secret?.wire);
+          const domainRoot = wires.get(origin(domain.wire));
+          const domainDescriptor = descriptorById(descriptors, domain.descriptor);
+          if (type(domain.wire) !== 'Bytes<10>' || domainDescriptor.kind !== 'bytes' ||
+              domainDescriptor.compactType !== 'Bytes<10>' || domainDescriptor.length !== 10 ||
+              secret.descriptor !== keyId || type(secret.wire) !== MAP_KEY_COMPACT ||
+              origin(secret.wire) !== witness.wire ||
+              domainRoot?.constant?.kind !== 'bytes' ||
+              domainRoot.constant.hex !== '62626f6172643a706b3a') {
+            fail('Guarded RMW hash inputs mismatch');
+          }
+          fresh(step.into); hash = step.into;
+        } else if (expr?.kind === 'binary-op') {
+          if (mismatch || type(step.into) !== 'Boolean') fail('Guarded RMW comparison mismatch');
+          const left = expr.left?.wire, right = expr.right?.wire;
+          bound(left); bound(right);
+          if (!['not-equal', '!='].includes(expr.operatorKind ?? expr.operator) ||
+              origin(left) !== hash || origin(right) !== keyInput) {
+            fail('Guarded RMW comparison must bind hash to public key');
+          }
+          fresh(step.into); mismatch = step.into;
+        } else fail('Guarded RMW prelude expression unsupported');
+        break;
+      }
+      case 'assign': {
+        const target = step.targetWire, value = step.valueWire;
+        bound(value);
+        if (type(target) !== MAP_KEY_COMPACT || type(value) !== MAP_KEY_COMPACT ||
+            step.disclosure !== false || origin(value) !== hash) {
+          fail('Guarded RMW derived-key assignment mismatch');
+        }
+        fresh(target); aliases.set(target, value);
+        break;
+      }
+      case 'if': {
+        bound(step.conditionWire);
+        if (origin(step.conditionWire) !== mismatch ||
+            !Array.isArray(step.then) || step.then.length !== 1 ||
+            step.then[0]?.step !== 'fail' || typeof step.then[0]?.code !== 'string' ||
+            typeof step.then[0]?.reason !== 'string' ||
+            !Array.isArray(step.else) || step.else.length !== 0) {
+          fail('Guarded RMW guard must reject a mismatched key');
+        }
+        guarded = true;
+        break;
+      }
+      default: fail('Guarded RMW prelude step unsupported');
+    }
+  });
+  if (!witness || !hash || !mismatch || !guarded) fail('Guarded RMW prelude incomplete');
+  for (const step of suffix) {
+    if (['eval', 'query-map-read'].includes(step?.step) && defined.has(step.into)) {
+      fail('Guarded RMW suffix rebinds a pre-guard wire');
+    }
+  }
+  const transcript = circuit?.transcriptOrder;
+  if (!Array.isArray(transcript)) fail('Guarded RMW transcript missing');
+  transcript.forEach((row, seq) => {
+    if (row?.seq !== seq) fail('Guarded RMW transcript sequence mismatch');
+  });
+  const witnessEvents = transcript.filter((row) => row?.kind === 'witness');
+  if (witnessEvents.length !== 1 || witnessEvents[0].compactTarget !== 'get_local_witness' ||
+      witnessEvents[0].stepIndex !== `body[${witness.index}]` ||
+      witnessEvents[0].seq !== circuit.publicInputs.length) {
+    fail('Guarded RMW witness transcript mismatch');
+  }
+  const projectedTranscript = transcript.filter((row) => row?.kind !== 'witness').map((row, seq) => {
+    if (row.stepIndex === undefined) return { ...row, seq };
+    const match = /^body\[([0-9]+)\]$/.exec(row.stepIndex);
+    if (!match || Number(match[1]) < suffixStart) fail('Guarded RMW unexpected prefix transcript');
+    return { ...row, seq, stepIndex: `body[${Number(match[1]) - suffixStart}]` };
+  });
+  const projected = { ...circuit, body: suffix,
+    wires: circuit.wires.filter((wire) =>
+      [MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT].includes(wire?.type)),
+    transcriptOrder: projectedTranscript };
+  return `guarded-${circuitRmwShape({ circuit: projected, cell, mapId, keyId, valueId, args })}`;
+}
+
 /** The emitted transcript order restates the actual body: public inputs in
  * order, then each map query and the single return at its body index. */
 function checkTranscriptOrder({ circuit, body, publicInputs, reads, inserts, returns }) {
@@ -554,16 +695,25 @@ export function deriveMapCapability({ abi, exec } = {}) {
   const storage = decl?.storage;
   const entries = decl?.entries;
   if (!Array.isArray(storage) || !Array.isArray(entries)) fail('Missing ABI declarations');
-  if (!Array.isArray(decl?.witnessCallbacks) || decl.witnessCallbacks.length !== 0) {
-    fail('Witness callbacks are outside the enrolled subset');
-  }
   const descriptors = exec?.descriptors;
   const cells = exec?.cells;
   const circuits = exec?.circuits;
   if (!Array.isArray(descriptors) || !Array.isArray(cells) || !Array.isArray(circuits)) {
     fail('Unsupported descriptor');
   }
-  const { mapId, keyId, valueId } = checkDescriptors(descriptors);
+  const hasGuard = circuits.some((circuit) => circuit?.body?.some((step) => step?.step === 'witness'));
+  if (!Array.isArray(decl?.witnessCallbacks)) fail('Missing witness callbacks');
+  if (hasGuard) {
+    const [callback] = decl.witnessCallbacks;
+    if (decl.witnessCallbacks.length !== 1 || callback?.sourceName !== 'GET-LOCAL-WITNESS' ||
+        callback?.compactName !== 'get_local_witness' || callback?.returnType !== MAP_KEY_COMPACT ||
+        !Array.isArray(callback?.arguments) || callback.arguments.length !== 0) {
+      fail('Guarded map requires the enrolled Bytes32 witness callback');
+    }
+  } else if (decl.witnessCallbacks.length !== 0) {
+    fail('Witness callbacks are outside the enrolled subset');
+  }
+  const { mapId, keyId, valueId } = checkDescriptors(descriptors, { guarded: hasGuard });
   const dcell = descriptors.find((d) => d?.id === 'dcell');
   if (!dcell || dcell.kind !== 'uint' || dcell.compactType !== 'Uint<8>' ||
       dcell.bits !== 8 || dcell.max !== '255') {
@@ -608,16 +758,22 @@ export function deriveMapCapability({ abi, exec } = {}) {
         fail('Inconsistent ABI and execution metadata');
       }
     });
+    const guarded = circuit?.body?.some((step) => step?.step === 'witness');
     const rmw = circuit?.body?.some((step) =>
       step?.step === 'query-map-insert' && step?.mapWrite?.readModifyWrite === true);
-    const queryShape = rmw
-      ? circuitRmwShape({ circuit, cell, mapId, keyId, valueId, args })
-      : circuitQueryShape({ circuit, cell, mapId, keyId, valueId, args });
+    const queryShape = guarded
+      ? circuitGuardedRmwShape({ circuit, cell, mapId, keyId, valueId, args, descriptors })
+      : rmw
+        ? (hasGuard ? fail('Guarded bundle has an unguarded RMW entry') :
+          circuitRmwShape({ circuit, cell, mapId, keyId, valueId, args }))
+        : circuitQueryShape({ circuit: hasGuard ? { ...circuit, wires: circuit.wires.filter((wire) =>
+            [MAP_KEY_COMPACT, MAP_VALUE_COMPACT, MAP_COMPACT].includes(wire?.type)) } : circuit,
+          cell, mapId, keyId, valueId, args });
     hasRmw ||= rmw;
     return { compactName, queryShape };
   });
   return {
-    id: hasRmw ? MAP_RMW_CAPABILITY_ID : MAP_CAPABILITY_ID,
+    id: hasGuard ? MAP_GUARDED_RMW_CAPABILITY_ID : hasRmw ? MAP_RMW_CAPABILITY_ID : MAP_CAPABILITY_ID,
     cell: MAP_CELL,
     keyWidth: MAP_KEY_WIDTH,
     valueWidth: MAP_VALUE_WIDTH,

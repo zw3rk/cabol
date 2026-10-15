@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapAbsencePreparationContext } from '../../../runtime/midnight/call.mjs';
-import { MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID } from '../../../runtime/midnight/map-capability.mjs';
+import { MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID,
+  MAP_GUARDED_RMW_CAPABILITY_ID } from '../../../runtime/midnight/map-capability.mjs';
 
 const entry = { compactName: 'credit' };
 const ledger = { storage: 'ledger', compactType: 'Map<Bytes<32>, Uint<64>>',
@@ -31,4 +32,17 @@ test('C1 missing-key preparation context stays exact', () => {
   assert.equal(mapAbsencePreparationContext({ loaded: loaded(MAP_CAPABILITY_ID, 'present-read'), entry })?.kind,
     'c1-map-absence-read');
   assert.equal(mapAbsencePreparationContext({ loaded: loaded(MAP_CAPABILITY_ID, 'insert-present-read'), entry }), null);
+});
+
+test('C3 preparation context binds only a selected guarded update or read', () => {
+  for (const shape of ['present-read', 'guarded-credit-present-read',
+      'guarded-debit-present-read']) {
+    assert.deepEqual(mapAbsencePreparationContext({ loaded: loaded(MAP_GUARDED_RMW_CAPABILITY_ID, shape), entry }), {
+      kind: 'c3-map-absence-read', capabilityId: MAP_GUARDED_RMW_CAPABILITY_ID,
+      cell: 0, keyWidth: 32, valueWidth: 8, compactName: 'credit', queryShape: shape,
+    });
+  }
+  for (const shape of ['insert-present-read', 'credit-present-read', 'unknown']) {
+    assert.equal(mapAbsencePreparationContext({ loaded: loaded(MAP_GUARDED_RMW_CAPABILITY_ID, shape), entry }), null);
+  }
 });

@@ -46,7 +46,11 @@ function mapAbsenceContext(context) {
   const c2 = context?.kind === 'c2-map-absence-read' &&
     context.capabilityId === 'c2-map-rmw-bytes32-uint64-v1' &&
     ['present-read', 'credit-present-read', 'debit-present-read'].includes(context.queryShape);
-  return (c1 || c2) &&
+  const c3 = context?.kind === 'c3-map-absence-read' &&
+    context.capabilityId === 'c3-map-guarded-rmw-bytes32-uint64-v1' &&
+    ['present-read', 'guarded-credit-present-read',
+      'guarded-debit-present-read'].includes(context.queryShape);
+  return (c1 || c2 || c3) &&
     context.cell === 0 && context.keyWidth === 32 && context.valueWidth === 8 &&
     typeof context.compactName === 'string' && context.compactName.length > 0;
 }
