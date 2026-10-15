@@ -1542,6 +1542,18 @@ and frozen audit bundle for that historical enrollment, rather than assigning
 those artifact hashes to newly compiled family sources.
 
 `test-midnight-map-drivers` runs offline validation/process-cleanup controls.
+For checked map credit/debit, use `test-midnight-composition-native` with
+`MIDNIGHT_COMPOSITION_PROFILE`, `MIDNIGHT_RUNTIME_ROOT`, a fresh
+`MIDNIGHT_COMPOSITION_PRIVATE_DIR` outside Git, and optionally
+`MIDNIGHT_COMPOSITION_BUILD_INFO` pointing to the native server build receipt.
+`MIDNIGHT_COMPOSITION_CASES` selects the source/entry mapping;
+`MIDNIGHT_COMPOSITION_REPORT` selects the public result file. The C2 driver
+requires twelve accepted local SDK proofs, including full-width credit/debit
+amounts and zero/max boundaries, an alternative valid amount proof, twelve
+pre-proof semantic refusals with unchanged state, and stale-proof refusal.
+It uses the same exact opt-in flag and a separate C2 capability. A successful
+compile alone does not establish these proof outcomes.
+
 `test-midnight-family-installed` checks installed CLI identities and read-only
 Boolean routes; it requires `MIDNIGHT_COMPILER_OUTPUT` and
 `MIDNIGHT_RUNTIME_ROOT` pointing to package output roots. Native map proofs are
@@ -1919,6 +1931,17 @@ At the selected `b355195` source revision, the upstream Cargo workspace reports
 package version 8.1.0. That source version is distinct from the deployed proof-server
 8.0.3 line described elsewhere in this guide. This target builds the executable;
 it does not start a server or claim proof qualification.
+
+To build the profile's 8.0.3 line instead, select the independently pinned
+upstream release:
+
+```bash
+MIDNIGHT_PROOF_SERVER_SOURCE_RELEASE=8.0.3 make build-midnight-proof-server
+```
+
+The receipt records the selected source commit and lock digest, host/target,
+Rust/Cargo versions, build command and binary digest. A native proof server can
+serve local SDK proofs without Docker, a chain node, an indexer or a wallet.
 
 #### Focused Midnight map transcript tests
 

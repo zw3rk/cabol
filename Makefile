@@ -26,6 +26,8 @@ MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE ?= $(CURDIR)/build/midnight-product-evidence
 MIDNIGHT_C1_REPORT ?= build/midnight-c1-public/results.json
 MIDNIGHT_MAP_FAMILY_CASES ?= test/midnight_family/fixtures/map_family_cases_v1.json
 MIDNIGHT_MAP_FAMILY_REPORT ?= build/midnight-map-family-native/results.json
+MIDNIGHT_COMPOSITION_CASES ?= test/midnight_family/composition_driver/map_accounting_cases_v1.json
+MIDNIGHT_COMPOSITION_REPORT ?= build/midnight-composition-native/results.json
 MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS = $(filter-out $(wildcard test/midnight_product/runtime/sdk-*.test.mjs),$(wildcard test/midnight_product/runtime/*.test.mjs))
 MIDNIGHT_PRODUCT_MAP_UNIT_TESTS = $(wildcard scripts/test/runtime/c1-map-*.test.mjs)
 
@@ -33,6 +35,7 @@ MIDNIGHT_PRODUCT_MAP_UNIT_TESTS = $(wildcard scripts/test/runtime/c1-map-*.test.
 export MIDNIGHT_C1_PROFILE MIDNIGHT_C1_PRIVATE_DIR MIDNIGHT_C1_REPORT
 export MIDNIGHT_FAMILY_PROFILE MIDNIGHT_FAMILY_PRIVATE_DIR MIDNIGHT_RUNTIME_ROOT
 export MIDNIGHT_MAP_FAMILY_CASES MIDNIGHT_MAP_FAMILY_REPORT MIDNIGHT_COMPILER_OUTPUT
+export MIDNIGHT_COMPOSITION_PROFILE MIDNIGHT_COMPOSITION_PRIVATE_DIR MIDNIGHT_COMPOSITION_CASES MIDNIGHT_COMPOSITION_REPORT MIDNIGHT_COMPOSITION_BUILD_INFO
 export MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS
 export MIDNIGHT_ACCEPTANCE_NETWORK MIDNIGHT_ACCEPTANCE_INSTALLED_CLI
 export MIDNIGHT_ACCEPTANCE_BOARD_SOURCE MIDNIGHT_ACCEPTANCE_SCALAR_SOURCE
@@ -520,6 +523,13 @@ test-midnight-map-family-native: ## Compile and locally prove the five approved 
 	@test -n "$$MIDNIGHT_FAMILY_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_FAMILY_PRIVATE_DIR" || { echo "Set MIDNIGHT_FAMILY_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_FAMILY_PRIVATE_DIR outside Git." >&2; exit 2; }
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/midnight_product/map_promotion/descriptor.exe
 	@timeout --kill-after=30s 1800 python3 scripts/test/midnight_map_family_native.py --cases "$$MIDNIGHT_MAP_FAMILY_CASES" --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_FAMILY_PROFILE" --private-dir "$$MIDNIGHT_FAMILY_PRIVATE_DIR" --report "$$MIDNIGHT_MAP_FAMILY_REPORT" --total-timeout 1700
+
+.PHONY: test-midnight-composition-native
+test-midnight-composition-native: ## Compile and locally prove checked Uint64 map credit and debit
+	@test -n "$$MIDNIGHT_COMPOSITION_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR" || { echo "Set MIDNIGHT_COMPOSITION_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_COMPOSITION_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
+	@set --; if [ -n "$$MIDNIGHT_COMPOSITION_BUILD_INFO" ]; then set -- --build-info "$$MIDNIGHT_COMPOSITION_BUILD_INFO"; fi; \
+	timeout --kill-after=30s 1800 python3 scripts/test/midnight_composition_native.py --cases "$$MIDNIGHT_COMPOSITION_CASES" --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_COMPOSITION_PROFILE" --private-dir "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR" --report "$$MIDNIGHT_COMPOSITION_REPORT" --total-timeout 1700 "$$@"
 
 .PHONY: test-midnight-map-drivers
 test-midnight-map-drivers: ## Check actual driver validation and owned-process cleanup offline
