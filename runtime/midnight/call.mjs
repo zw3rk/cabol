@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { resolveEntry } from './abi.mjs';
-import { decodeValue } from './values.mjs';
+import { decodeArgument } from './values.mjs';
 import { checkedContract } from './describe.mjs';
 import { publicContract, checkAddress } from './read.mjs';
 import { isMapStorageRow, MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID,
@@ -22,7 +22,7 @@ export function checkedCall({ loaded, entrypoint, arguments: supplied = [] }) {
     const entry = resolveEntry({ abi: loaded.abi, name: entrypoint });
     if (loaded.circuits.find((c) => c.compactName === entry.compactName)?.class !== 'provable') fail('INPUT');
     if (!Array.isArray(supplied) || supplied.length !== entry.publicArgs.length) fail('INPUT');
-    return { entry, args: supplied.map((value, i) => decodeValue({ type: entry.publicArgs[i], value })) };
+    return { entry, args: supplied.map((value, i) => decodeArgument({ type: entry.publicArgs[i], value })) };
   } catch (error) {
     if (error instanceof RuntimeError) throw error;
     fail('INPUT');

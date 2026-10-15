@@ -1570,6 +1570,15 @@ raw transaction, ledger and tool logs remain in the private directory.
 Set `MIDNIGHT_TRANSFER_CASE=c5` to run the same-key transfer between the
 `BALANCES` and `RESERVES` ledger cells instead.
 
+`test-midnight-vector-native` uses `MIDNIGHT_VECTOR_PROFILE`,
+`MIDNIGHT_RUNTIME_ROOT`, `MIDNIGHT_NATIVE_VERIFIER` and a fresh
+`MIDNIGHT_VECTOR_PRIVATE_DIR` outside Git. It checks fixed two-element Uint64
+public inputs, both static indexes, scalar state writes and subsequent proved
+reads. Typed JSON represents a pair as
+`{"kind":"vector","items":[{"kind":"uint","decimal":"7"},{"kind":"uint","decimal":"99"}]}`.
+The ABI must explicitly declare length two. Vector ledger cells, witness
+callbacks, results and dynamic indexing remain outside this slice.
+
 `test-midnight-family-installed` checks installed CLI identities and read-only
 Boolean routes; it requires `MIDNIGHT_COMPILER_OUTPUT` and
 `MIDNIGHT_RUNTIME_ROOT` pointing to package output roots. Native map proofs are

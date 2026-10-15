@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { inputError, scalarType } from './values.mjs';
+import { inputError, scalarType, argumentType } from './values.mjs';
 import { checkMapStorageRow, isMapStorageRow, mapReadsOptIn } from './map-capability.mjs';
 
 const fail = (message) => { throw inputError(message); };
@@ -20,8 +20,9 @@ function names(rows, role, allowRepeatedSource = false) {
     }
   }
 }
-function checkValue(type, allowUnit = false) {
-  if (scalarType({ type }).kind === 'unit' && !allowUnit) fail('Unit inputs are unsupported');
+function checkValue(type, allowUnit = false, publicArgument = false) {
+  const spec = publicArgument ? argumentType({ type }) : scalarType({ type });
+  if (spec.kind === 'unit' && !allowUnit) fail('Unit inputs are unsupported');
 }
 function freeze(value) {
   if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); }
@@ -29,9 +30,9 @@ function freeze(value) {
 }
 
 /** Load schema 3 metadata only. Package trust remains the OCaml validator's job.
- * Map ledger storage metadata admits only the enrolled single-cell shape and
- * only with the current CABOL_MIDNIGHT_MAP_READS=1 opt-in; argument, result
- * and witness codecs stay scalar-only. */
+ * Maps require the opt-in; two map cells additionally require derived C5
+ * admission. Public arguments also admit an explicit two-element Uint64
+ * vector. Ledger values, results and witness codecs retain their scalar scope. */
 export async function loadAbi({ abi, path, env = process.env, mapCapability } = {}) {
   if ((abi === undefined) === (path === undefined)) fail('Supply one ABI object or file');
   if (path !== undefined) {
@@ -47,7 +48,9 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
   for (const entry of entries) {
     if (!Array.isArray(entry.publicArgs)) fail('Missing public argument declarations');
     names(entry.publicArgs, 'argument', true);
-    entry.publicArgs.forEach((type) => checkValue(type));
+    entry.publicArgs.forEach((type) => checkValue(type, false, true));
+    if (entry.publicArgs.some((type) => type.compactType === 'Vector<Uint<64>>') &&
+        entry.publicArgs.length !== 1) fail('A fixed vector must be the sole public argument');
     checkValue(entry, true);
   }
   for (const callback of witnessCallbacks) {
@@ -74,8 +77,15 @@ export async function loadAbi({ abi, path, env = process.env, mapCapability } = 
       if (!mapReadsOptIn({ env })) fail('Map ledger storage requires CABOL_MIDNIGHT_MAP_READS=1');
       checkMapStorageRow(row);
     } else {
-      checkValue(row);
+      checkValue(row, false, row.storage === 'linkage');
     }
+  }
+  const vectors = storage.filter((row) => row.compactType === 'Vector<Uint<64>>');
+  if (vectors.length > 1) fail('Only one fixed vector declaration is supported');
+  for (const entry of entries) for (const arg of entry.publicArgs) {
+    if (arg.compactType === 'Vector<Uint<64>>' &&
+        (vectors.length !== 1 || vectors[0].compactName !== arg.compactName))
+      fail('Fixed vector argument must bind the declared linkage vector');
   }
   return freeze({ raw: abi, entries, witnessCallbacks, storage });
 }

@@ -196,7 +196,10 @@ encrypted evidence and actual native verification. CABOL C3 privacy/map passes
 three native proofs; CABOL C4 atomic transfer passes eleven, including an
 actual SDK preflight overflow probe with zero writes. CABOL C5 transfer between
 two ledger maps passes fifteen native proofs and the same zero-write overflow
-probe. C3 family expansion and bounded-data qualification are active.
+probe. The first bounded-vector CABOL slice passes nine native proofs, with
+fixed two-element Uint64 public inputs, static indexes and scalar state/results;
+malformed and sparse inputs refuse before proving. C3 family proof qualification
+and C4/C5 transfer frontend expansion are active.
 The local qualification indexer remains a distinct local-devnet service.
 All five Boolean and approved privacy references pass public native
 compilation, SDK state cycles and two local proofs per reference. Current scope,

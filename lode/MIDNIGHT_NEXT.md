@@ -87,8 +87,20 @@ proving. The actual overflow query spy observes two reads and zero inserts.
 Full-width transfer, both-cell readback, swapped-proof `InvalidProof` and
 stale-state refusal pass; see `c5-cabol.json`. Its initial one-map ABI limit is
 repaired only for the exact graph-derived C5 capability; standalone two-map
-ABI input remains refused. Bounded-data work proceeds from a tiny fixed-vector
-probe and remains unqualified.
+ABI input remains refused. Transfer frontend expansion is active in isolated
+AdaBasic/PasCard and Karda/CardaLog author worktrees.
+
+C6's first bounded-data slice passes nine genuine SDK/native proofs: a fixed
+two-element Uint64 public vector, either static index, scalar working values,
+disclosed scalar state writes and subsequent proved reads. Values include zero
+and Uint64 maximum. Eight malformed typed arguments refuse before providers;
+direct generated-SDK calls reject both sparse positions and explicit undefined
+at the type gate. The report is `c6-cabol.json`. The ABI explicitly binds one
+length-two vector declaration, the sole argument of each vector-taking entry.
+Vector ledger storage, witnesses, results, dynamic indexes and general records
+remain outside this slice. A scalar read-after-write return and a direct vector
+element return still hit existing native admission limits; the qualified source
+returns the selected working value and proves later reads independently.
 
 An attempted ten-lane external Muse wave failed before authors ran: its provider
 rejected the requested Luna/Astra model IDs despite accepting profile names.

@@ -541,6 +541,12 @@ test-midnight-transfer-native: ## Compile and locally prove checked atomic map t
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
 	timeout --kill-after=15s 600 python3 scripts/test/midnight_transfer_native.py --case "$${MIDNIGHT_TRANSFER_CASE:-c4}" --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_TRANSFER_PROFILE" --private-dir "$$MIDNIGHT_TRANSFER_PRIVATE_DIR"
 
+.PHONY: test-midnight-vector-native
+test-midnight-vector-native: ## Compile and locally prove fixed Uint64 pair inputs
+	@test -n "$$MIDNIGHT_VECTOR_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_VECTOR_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set MIDNIGHT_VECTOR_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_VECTOR_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
+	timeout --kill-after=15s 600 python3 scripts/test/midnight_vector_native.py --source test/midnight_family/vector_boundary/bounded_vector_working_return.cabol --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_VECTOR_PROFILE" --private-dir "$$MIDNIGHT_VECTOR_PRIVATE_DIR"
+
 .PHONY: test-midnight-map-drivers
 test-midnight-map-drivers: ## Check actual driver validation and owned-process cleanup offline
 	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_family/map_driver/test_map_driver.py
