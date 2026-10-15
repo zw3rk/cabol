@@ -1045,7 +1045,7 @@ export function loadExecIr(ir) {
 let executor_source_digests =
   [
     ( "descriptors.mjs",
-      "827152d87f5f334c7eec915b185865fcde3057686204001b7ae796ff146783ad" );
+      "9fc7b8f02fcd5849ffe011968f1a6f2a73183e9107269567ca35456b2a84a4ed" );
     ( "runner.mjs",
       "f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6" );
     ( "contract.mjs",
