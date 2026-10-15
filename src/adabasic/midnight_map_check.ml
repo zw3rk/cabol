@@ -370,7 +370,7 @@ let check_source ~filename ~source =
       let contract : M.contract =
         { frontend = "adabasic"; name = program.MS.contract_name.MS.spelling;
           target = M.Midnight_zkir_v1;
-          map = map_id;
+          map = map_id; additional_maps = [];
           declarations = List.rev !declarations; entries; span = contract_span }
       in
       (match M.check contract with

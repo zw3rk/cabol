@@ -786,6 +786,7 @@ let check_source ~filename ~source =
             name = contract_name;
             target = Map.Midnight_zkir_v1;
             map = map_id;
+            additional_maps = [];
             declarations = List.rev !declarations;
             entries = lowered_entries;
             span = to_map_span module_directive.span;

@@ -489,6 +489,7 @@ let check_source ~filename ~source =
             name = program.S.program_name;
             target;
             map = map_id;
+            additional_maps = [];
             declarations =
               {
                 M.id = map_id;

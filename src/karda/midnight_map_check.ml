@@ -548,6 +548,7 @@ let check (program : S.program) =
            in
            let contract = { M.frontend = "karda"; name = stem;
              target = M.Midnight_zkir_v1; map = map_id;
+             additional_maps = [];
              declarations = map_declaration :: List.rev !declarations;
              entries = List.map snd (List.rev !ordered_entries);
              span = convert_span program.S.span } in
