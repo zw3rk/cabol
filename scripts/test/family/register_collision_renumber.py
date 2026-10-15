@@ -15,7 +15,10 @@ Evidence, all mechanical:
   citation means that entry. A commit that introduced several narrows the
   set but does not decide.
 * commit lane: a lane token in the blame commit's subject
-  (``gap-closure(M-C)``, ``merge lane tk``, ``karda(T-K)``).
+  (``gap-closure(M-C)``, ``merge lane tk``, ``karda(T-K)``). A lane token
+  qualified by a round marker (``residual-closure(R3/MA)``) belongs to
+  another campaign's lane namespace, not to a gap-closure entry, and is
+  not evidence.
 * section lane: the nearest preceding ``from lane X's REGISTER`` banner,
   or a JSON ``"lane"`` field, when that lane owns one entry of this number.
 * section heading: the entry of this number whose heading is still in
@@ -30,7 +33,12 @@ Evidence, all mechanical:
   subject, so a merge commit cannot rename another lane's text.
 
 If the signals that fire do not intersect in exactly one entry, the
-citation is undecidable. Default is a dry run. ``--apply --yes`` writes.
+citation is undecidable. A citing line in a lane-review dossier that
+records a next-number or absence check of an old register (``no CBL-31
+exists in``, ``ABA-25 is the next free number``, ``ABA-25 proposal
+numbering is correct``, ``(CBL-31 continuing after CBL-30)``) is a
+historical literal and stays, whatever the blame subject names.
+Default is a dry run. ``--apply --yes`` writes.
 A second apply changes nothing. A bold heading carries its note
 immediately after the closing ``**``:
 `` (renumbered from CBL-31 on 2026-10-14, ruling 12)``. An ATX heading
@@ -105,6 +113,37 @@ SKIP_SUFFIXES = (
 
 def norm_lane(token):
     return token.upper().replace("-", "").replace("_", "")
+
+
+# A lane token qualified by a round marker (R3/MA, R3-MK) belongs to
+# another campaign's lane namespace, not to the gap-closure entries.
+ROUND_TAG_RE = re.compile(r"R\d+\s*[-/]\s*[A-Za-z][A-Za-z0-9-]*")
+
+
+def subject_lanes(subject):
+    """Lane tokens in a blame subject, excluding round-qualified campaign tags."""
+    return lanes_in(ROUND_TAG_RE.sub(" ", subject or ""))
+
+
+def is_historical_check(line, start, end):
+    """True when the line records a next-number or absence check of the cited id.
+
+    Each shape is positional: the claim must sit immediately around the
+    cited id, so a live proposal sentence elsewhere on the line ("rule
+    continuing the numbering (ABA-25)", "Numbering continues after
+    ABA-24", "ABA-25 next free") does not match.
+    """
+    before, after = line[:start], line[end:]
+    if re.search(r"\bno\s+`?$", before) and re.match(r"`?\s+exists\s+in\b", after):
+        return True
+    if re.match(r"`?\s+is\s+the\s+next\s+free\s+(?:number|id)\b", after):
+        return True
+    if re.match(r"\s+proposal\s+numbering\s+is\s+correct\b", after):
+        return True
+    if (re.search(r"\(\s*`?$", before)
+            and re.match(r"`?\s+continuing\s+after\s+[A-Z]+-\d+\s*\)", after)):
+        return True
+    return False
 
 
 def norm_text(text):
@@ -457,6 +496,9 @@ def decide(old_id, prev, line, start, end, blame_commit, blame_subject,
            banner, active, entries):
     """Return (entry or None, evidence, candidates)."""
     group = [e for e in entries if e.catalogue_old == old_id]
+    if (is_historical_check(line, start, end)
+            and "lane review" in (blame_subject or "").lower()):
+        return None, "historical numbering check (left alone)", group
     by_lane = {}
     for e in group:
         by_lane.setdefault(e.lane, []).append(e)
@@ -473,13 +515,13 @@ def decide(old_id, prev, line, start, end, blame_commit, blame_subject,
         # only entry of this number and also prose that cites an older one.
         # That commit narrows a set of several entries; it does not decide
         # a single entry whose lane it does not name.
-        if len(same) == 1 and same[0].lane not in lanes_in(blame_subject or ""):
+        if len(same) == 1 and same[0].lane not in subject_lanes(blame_subject):
             same = []
         if same:
             signals.append(("commit", same))
     if blame_subject:
         named = []
-        for lane in lanes_in(blame_subject):
+        for lane in subject_lanes(blame_subject):
             named.extend(by_lane.get(lane, []))
         # de-dup preserving order
         seen = set()

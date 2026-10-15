@@ -561,5 +561,226 @@ Cite them by title or lane, not by number alone.
         self.assertLess(both.index("renumbered"), occs[0]["start"])
 
 
+ADABASIC = (
+    "lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md")
+KARDA = (
+    "lode/language-family/corpus-translation-2026-09-17/sections/karda.md")
+
+# Real blame subjects from the 965e9d0d7 base (review round 1, F1).
+R3_MA_SUBJECT = (
+    "residual-closure(R3/MA): lane report — minting boundary shipped "
+    "(purpose line + three own-policy mint legs), DIM-under-minting "
+    "recorded at the pre-existing ABAS-E2279 gate; gates: 154/154 sweep "
+    "HOLD, 17 base signatures 0 NEW (QR pin moved per the sanction, "
+    "reg-c07 flake recorded), fixture pins byte-identical; REGISTER "
+    "PROPOSAL (ABA-20 row amendment + ABA-31)")
+R3_MK_SUBJECT = (
+    "residual-closure(R3-MK): lane report — minting policy leg + "
+    "combinator shipped, gates green, REGISTER PROPOSAL (KRD-27 draft + "
+    "KRD-15(2) amendment)")
+
+
+def collision_register(old, keeper, other):
+    """Two-entry synthetic register. keeper/other are (lane, title)."""
+    return (
+        "# Synthetic\n"
+        "\n"
+        "## W1\n"
+        "\n"
+        "Applied verbatim from lane %s's REGISTER PROPOSAL (review-ACCEPTed).\n"
+        "\n"
+        "**%s — %s.**\n"
+        "See %s probes.\n"
+        "\n"
+        "## W2\n"
+        "\n"
+        "Applied verbatim from lane %s's REGISTER PROPOSAL (review-ACCEPTed).\n"
+        "\n"
+        "**%s — %s.**\n"
+        "The %s law.\n"
+        "\n"
+        "Controller note (recorded collision, 2026-10-13, not renumbered): the\n"
+        "register carries two entries numbered %s: %s\n"
+        "(lane %s, line 7); %s\n"
+        "(lane %s, line 13). Cite them by title or lane, not by number alone.\n"
+    ) % (keeper[0], old, keeper[1], old,
+         other[0], old, other[1], old,
+         old, keeper[1], keeper[0], other[1], other[0])
+
+
+class ReviewRound1(unittest.TestCase):
+    """Review round 1: later-campaign lane spellings and old-register
+    numbering checks stay. Each case uses the original citing sentence
+    and the real blame subject from the 965e9d0d7 base."""
+
+    def run_cite(self, rel, register_text, cite_text, commit, subject):
+        repo = Repo({"notes/cite.md": cite_text})
+        self.addCleanup(repo.close)
+        path = os.path.join(repo.root, rel)
+        if rel != REGISTER:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(register_text)
+
+        def blame(_root, name):
+            if os.path.basename(name) == "cite.md":
+                return [(commit, subject)] * 5
+            return cabol_blame(_root, name)
+
+        result = R.run(repo.root, True, blame_fn=blame, out=io.StringIO())
+        cited = [o for o in result["occs"] if o["rel"].endswith("cite.md")]
+        self.assertEqual(len(cited), 1)
+        return repo, cited[0]
+
+    def test_subject_lanes_ignores_round_qualified_tags(self):
+        self.assertEqual(R.subject_lanes(R3_MA_SUBJECT), set())
+        self.assertEqual(R.subject_lanes(R3_MK_SUBJECT), set())
+        self.assertEqual(
+            R.subject_lanes("gap-closure(M-C): lane report — arithmetic"),
+            {"MC"})
+        self.assertEqual(
+            R.subject_lanes("gap-closure(T-A): lane report — semantics"),
+            {"TA"})
+        self.assertEqual(
+            R.subject_lanes("gap-closure(R-P): lane report — redeemer reads"),
+            {"RP"})
+
+    def test_r3_ma_subject_is_not_gap_closure_evidence(self):
+        reg = collision_register(
+            "ABA-25",
+            ("VA", "Typed value predicates in REQUIRE position"),
+            ("M-A", "Integer arithmetic is a typed `COMPUTE` statement"))
+        cite = ("  quantity 0 (the ABA-25 bound law). `TokenName` is a "
+                "ByteString payload\n")
+        repo, occ = self.run_cite(
+            ADABASIC, reg, cite,
+            "b6a781990796c36ec32551754b87637e28b6f7c9", R3_MA_SUBJECT)
+        self.assertEqual(repo.read_extra("notes/cite.md"), cite)
+        self.assertIsNone(occ["entry"])
+        self.assertEqual(occ["evidence"], "no evidence")
+
+    def test_r3_mk_subject_is_not_gap_closure_evidence(self):
+        reg = collision_register(
+            "KRD-21",
+            ("I-K", "Own-script identity views"),
+            ("M-K", "Integer arithmetic `*` `/` `mod`"))
+        cite = ("   resolution mirroring value_view's KRD-21 law; rewarding: "
+                "fail-closed\n")
+        repo, occ = self.run_cite(
+            KARDA, reg, cite,
+            "385b6127c05348985acc4c1d4affb3012127debc", R3_MK_SUBJECT)
+        self.assertEqual(repo.read_extra("notes/cite.md"), cite)
+        self.assertIsNone(occ["entry"])
+        self.assertEqual(occ["evidence"], "no evidence")
+
+    def test_sc_absence_check_stays(self):
+        reg = collision_register(
+            "CBL-31",
+            ("VC", "Value probes are CALL spellings"),
+            ("S-C", "Substrate composition seam is not surface"))
+        cite = ("   true at the lane's branch point (verified: no `CBL-31` "
+                "exists in\n")
+        repo, occ = self.run_cite(
+            REGISTER, reg, cite,
+            "2393f705e971719a449226278778b70fbcb5cfc6",
+            "gap-closure(w2): S-C lane review — ACCEPT")
+        self.assertEqual(repo.read_extra("notes/cite.md"), cite)
+        self.assertIsNone(occ["entry"])
+        self.assertIn("historical", occ["evidence"])
+
+    def test_ma_next_free_claim_stays(self):
+        reg = collision_register(
+            "ABA-25",
+            ("VA", "Typed value predicates in REQUIRE position"),
+            ("M-A", "Integer arithmetic is a typed `COMPUTE` statement"))
+        cite = ("   the proposal's ABA-25 is the next free number; register "
+                "files untouched\n")
+        repo, occ = self.run_cite(
+            ADABASIC, reg, cite,
+            "a49a5aef25660c751402902031fec24726fea8d5",
+            "gap-closure(w2): M-A lane review — REVISE")
+        self.assertEqual(repo.read_extra("notes/cite.md"), cite)
+        self.assertIsNone(occ["entry"])
+        self.assertIn("historical", occ["evidence"])
+
+    def test_da_numbering_claim_stays(self):
+        reg = collision_register(
+            "ABA-25",
+            ("VA", "Typed value predicates in REQUIRE position"),
+            ("D-A", "Continuation output-datum reads"))
+        cite = ("the report says now pass; the register currently ends at "
+                "ABA-24, so the\n"
+                "ABA-25 proposal numbering is correct, and the register "
+                "files were not\n")
+        repo, occ = self.run_cite(
+            ADABASIC, reg, cite,
+            "eadcc42f93fbef543ba33963c3e6b2aa27196c03",
+            "gap-closure(w2): D-A lane review — ACCEPT")
+        self.assertEqual(repo.read_extra("notes/cite.md"), cite)
+        self.assertIsNone(occ["entry"])
+        self.assertIn("historical", occ["evidence"])
+
+    def test_mc_continuing_claim_stays(self):
+        reg = collision_register(
+            "CBL-31",
+            ("VC", "Value probes are CALL spellings"),
+            ("M-C", "COMPUTE arithmetic"))
+        cite = ("  REGISTER PROPOSAL numbering (CBL-31 continuing after "
+                "CBL-30) checks\n")
+        repo, occ = self.run_cite(
+            REGISTER, reg, cite,
+            "02e78c033d8550d16ef777d6a3fed21359019034",
+            "gap-closure(w2): M-C lane review — ACCEPT")
+        self.assertEqual(repo.read_extra("notes/cite.md"), cite)
+        self.assertIsNone(occ["entry"])
+        self.assertIn("historical", occ["evidence"])
+
+    def test_ta_next_free_claim_stays(self):
+        reg = collision_register(
+            "ABA-25",
+            ("VA", "Typed value predicates in REQUIRE position"),
+            ("T-A", "Validity-upper-bound fences read `Ctx.ValidityEnd`"))
+        cite = ("  (`sections/adabasic.md:398`), so the proposed ABA-25 is "
+                "the next free id;\n")
+        repo, occ = self.run_cite(
+            ADABASIC, reg, cite,
+            "fae2b259d0c9f2ddc66136fd63e53df85c80ca49",
+            "gap-closure(w2): T-A lane review — REVISE")
+        self.assertEqual(repo.read_extra("notes/cite.md"), cite)
+        self.assertIsNone(occ["entry"])
+        self.assertIn("historical", occ["evidence"])
+
+    def test_live_continuing_sentence_still_rewrites(self):
+        reg = collision_register(
+            "ABA-25",
+            ("VA", "Typed value predicates in REQUIRE position"),
+            ("T-A", "Validity-upper-bound fences read `Ctx.ValidityEnd`"))
+        cite = "rule continuing the numbering (ABA-25).\n"
+        repo, occ = self.run_cite(
+            ADABASIC, reg, cite,
+            "b57254bd977fc648c8a4a3833624129b43b0a136",
+            "gap-closure(T-A): lane report — semantics, test evidence, "
+            "fixture pins, register proposal")
+        self.assertEqual(
+            repo.read_extra("notes/cite.md"),
+            "rule continuing the numbering (ABA-26).\n")
+        self.assertEqual(occ["entry"].lane, "TA")
+
+    def test_next_free_shorthand_still_keeps(self):
+        reg = collision_register(
+            "ABA-25",
+            ("VA", "Typed value predicates in REQUIRE position"),
+            ("M-A", "Integer arithmetic is a typed `COMPUTE` statement"))
+        cite = ("| 13 | register check (`sections/adabasic.md`) | ABA-20 row "
+                "exists as quoted; ABA-24 highest; ABA-25 next free |\n")
+        repo, occ = self.run_cite(
+            ADABASIC, reg, cite,
+            "5bd14763eeae865ee22e95e8c64e0ab2c77ee57c",
+            "gap-closure(w1): V-A lane review — ACCEPT")
+        self.assertEqual(repo.read_extra("notes/cite.md"), cite)
+        self.assertEqual(occ["entry"].lane, "VA")
+        self.assertIn("subject=VA", occ["evidence"])
+
+
 if __name__ == "__main__":
     unittest.main()
