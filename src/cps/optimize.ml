@@ -83,8 +83,13 @@ let rec free_vars_cps term =
   | TVar x -> SSet.singleton x
   | TLet (y, t1, t2) ->
       SSet.union (free_vars_cps t1) (SSet.remove y (free_vars_cps t2))
-  | TLetCont (_, _params, cont_body, body) ->
-      SSet.union (free_vars_cps cont_body) (free_vars_cps body)
+  | TLetCont (_, params, cont_body, body) ->
+      let bound =
+        List.fold_left
+          (fun acc param -> SSet.remove param acc)
+          (free_vars_cps cont_body) params
+      in
+      SSet.union bound (free_vars_cps body)
   | TApp (f, args) ->
       (match lambda_parts f args with
       | Some (param, _, body) -> SSet.remove param (free_vars_cps body)
@@ -540,11 +545,14 @@ let rec cps_contains_error = function
   | TSelect (record, _) -> cps_contains_error record
   | THalt t -> cps_contains_error t
 
-(** Count occurrences of a continuation in TContApp position (directly applied) *)
+(** Count occurrences of a continuation in TContApp position (directly applied).
+    A nested same-named [TLetCont] shadows [k]: uses inside belong to the
+    inner binding and are not [k]'s. *)
 let rec count_contapp_uses k = function
   | TLocated (_, term) -> count_contapp_uses k term
   | TValue _ | TVar _ | TError _ -> 0
   | TLet (_, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
+  | TLetCont (k', _, _, _) when k' = k -> 0
   | TLetCont (_, _, t1, t2) -> count_contapp_uses k t1 + count_contapp_uses k t2
   | TApp (_, args) ->
       List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 args
@@ -558,11 +566,14 @@ let rec count_contapp_uses k = function
   | TSelect (record, _) -> count_contapp_uses k record
   | THalt t -> count_contapp_uses k t
 
-(** Count occurrences of a continuation in TPrimApp position (as result cont) *)
+(** Count occurrences of a continuation in TPrimApp position (as result cont).
+    A nested same-named [TLetCont] shadows [k]: uses inside belong to the
+    inner binding and are not [k]'s. *)
 let rec count_primapp_uses k = function
   | TLocated (_, term) -> count_primapp_uses k term
   | TValue _ | TVar _ | TError _ -> 0
   | TLet (_, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
+  | TLetCont (k', _, _, _) when k' = k -> 0
   | TLetCont (_, _, t1, t2) -> count_primapp_uses k t1 + count_primapp_uses k t2
   | TApp (_, args) ->
       List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 args
@@ -652,13 +663,15 @@ let rec eliminate_not term =
 
 (** Arguments at the first [TContApp k] occurrence, if any. Used to
     check the capture-safety of continuation inlining before dropping
-    the binding. *)
+    the binding. A nested same-named [TLetCont] shadows [k]: uses inside
+    belong to the inner binding and are skipped. *)
 let rec find_contapp_args k = function
   | TLocated (_, term) -> find_contapp_args k term
   | TContApp (k', args) when k' = k -> Some args
   | TContApp (_, _) | TValue _ | TVar _ | TError _ -> None
   | TLet (_, t1, t2) ->
       (match find_contapp_args k t1 with Some a -> Some a | None -> find_contapp_args k t2)
+  | TLetCont (k', _, _, _) when k' = k -> None
   | TLetCont (_, _, t1, t2) ->
       (match find_contapp_args k t1 with Some a -> Some a | None -> find_contapp_args k t2)
   | TApp (f, args) ->
@@ -676,6 +689,78 @@ let rec find_contapp_args k = function
   | TSelect (record, _) -> find_contapp_args k record
   | THalt t -> find_contapp_args k t
 
+(** Term-variable binders enclosing the single visible [TContApp k] use in
+    [body], or [None] when the use cannot be located. The path starts at
+    [body] (the inlined continuation's scope), so binders above the
+    [TLetCont] node itself — which dominate the body both before and
+    after the move — are excluded. Respects continuation shadowing and
+    term binders ([TLet], [TLetCont] params over the continuation body,
+    [lambda] over its body). *)
+let rec use_site_binders k term path =
+  match term with
+  | TLocated (_, t) -> use_site_binders k t path
+  | TContApp (k', _) when k' = k -> Some path
+  | TContApp _ | TValue _ | TVar _ | TError _ -> None
+  | TLet (y, t1, t2) -> (
+      match use_site_binders k t1 path with
+      | Some _ as found -> found
+      | None -> use_site_binders k t2 (y :: path))
+  | TLetCont (k', _, _, _) when k' = k -> None
+  | TLetCont (_, params, t1, t2) -> (
+      match use_site_binders k t1 (params @ path) with
+      | Some _ as found -> found
+      | None -> use_site_binders k t2 path)
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some (param, _, body) -> (
+          match use_site_binders k f path with
+          | Some _ as found -> found
+          | None -> use_site_binders k body (param :: path))
+      | None ->
+          List.fold_left
+            (fun acc t ->
+              match acc with
+              | Some _ -> acc
+              | None -> use_site_binders k t path)
+            (use_site_binders k f path)
+            args)
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc t ->
+          match acc with
+          | Some _ -> acc
+          | None -> use_site_binders k t path)
+        None args
+  | TIf (c, t, e) -> (
+      match use_site_binders k c path with
+      | Some _ as found -> found
+      | None -> (
+          match use_site_binders k t path with
+          | Some _ as found -> found
+          | None -> use_site_binders k e path))
+  | TSelect (record, _) -> use_site_binders k record path
+  | THalt t -> use_site_binders k t path
+
+(** No free variable of the inlined [cont_body] (other than [params],
+    which are substituted away) may be captured by a binder enclosing
+    the use site when the body moves there. This is the dual of
+    [substitution_is_safe]: that guard covers the call-site arguments
+    moving into the body; this one covers the body moving to the call
+    site. Either direction captures silently — the FC03 fixture residual
+    nested two same-named list builders and an earlier inline's
+    substituted cell variable was recaptured at the second inline's
+    site, flipping a reject to accept. *)
+let body_vars_safe_at_use_site k params cont_body body =
+  let bound =
+    List.fold_left (fun acc param -> SSet.add param acc) SSet.empty params
+  in
+  let free = SSet.diff (free_vars_cps cont_body) bound in
+  if SSet.is_empty free then true
+  else
+    match use_site_binders k body [] with
+    | None -> false (* cannot locate the single use: decline *)
+    | Some binders -> not (List.exists (fun b -> SSet.mem b free) binders)
+
 (** Capture-safe iff inlining the continuation [k]'s body (binding
     [params]) at its call site cannot capture a free variable of any
     call-site argument under a binder in [cont_body]. *)
@@ -685,47 +770,27 @@ let cont_inline_is_safe k params cont_body body =
       List.for_all2
         (fun param arg -> substitution_is_safe param arg cont_body)
         params args
+      && body_vars_safe_at_use_site k params cont_body body
   | Some _ -> false  (* arity mismatch — leave the binding intact *)
   | None -> true
 
-(** DEF-B-02: out-of-domain primop table for the shrinking pass, mirroring
-    the totality analysis in [src/uplc/optimize.ml] (which re-exports
-    [Builtin_domain.may_fail]). A CPS primop lands here when the UPLC
-    builtin(s) it lowers to abort the script on out-of-domain arguments
-    (empty list, wrong Data tag, division by zero, malformed key/length,
-    out-of-range index, …). [PListNth] lowers to a headList/tailList walk
-    (see [Uplc_codegen]'s special case), so it inherits their failure
-    modes. [PChooseUnit] aborts on a non-unit scrutinee. *)
-let primop_may_fail = function
-  | PDiv | PQuotient | PRemainder | PMod
-  | PConsByteString | PIndexByteString
-  | PIntegerToByteString | PTestBitByteString
-  | PWriteBitByteString | PReplicateByte
-  | PDecodeUtf8
-  | PHeadList | PTailList | PListNth
-  | PChooseUnit
-  | PVerifyEd25519Signature | PVerifyEcdsaSecp256k1Signature
-  | PVerifySchnorrSecp256k1Signature
-  | PBls12_381_G1_uncompress | PBls12_381_G2_uncompress
-  | PBls12_381_G1_hashToGroup | PBls12_381_G2_hashToGroup
-  | PUnConstrData | PUnMapData | PUnListData
-  | PUnIData | PUnBData -> true
-  | _ -> false
-
 (** Conservative "cannot be safely dropped" analysis: true when evaluating
-    [term] can abort the script ([TError], [THalt], an out-of-domain primop,
-    a [TSelect] Data destructuring), diverge (a variable-headed application
-    — the calling shape of every fix-combinator loop), or produce a value
-    whose evaluation can do either. [cps_contains_error] only sees literal
-    [TError] nodes, so rule 2D happily deleted mid-sequence statements whose
-    [TIf] wrapped a [THalt] branch or a mutating loop (DEF-B-02). Like
-    [uplc/optimize.ml]'s [is_total], a false positive only declines a
-    rewrite — it never changes program semantics. *)
+    [term] can abort the script ([TError], [THalt], a [TSelect] Data
+    destructuring), diverge (a variable-headed application — the calling
+    shape of every fix-combinator loop), never bind the let variable at
+    all ([TContApp]/[TPrimApp] jump to a continuation, so a [TLet] body
+    after one is unreachable and dropping or duplicating the jump is
+    unsound), or produce a value whose evaluation can do any of these.
+    [cps_contains_error] only sees literal [TError] nodes, so rule 2D
+    happily deleted mid-sequence statements whose [TIf] wrapped a [THalt]
+    branch or a mutating loop (DEF-B-02). Like [uplc/optimize.ml]'s
+    [is_total], a false positive only declines a rewrite — it never
+    changes program semantics. *)
 let rec cps_may_fail term =
   match term with
   | TLocated (_, term) -> cps_may_fail term
   | TError _ | THalt _ -> true
-  | TPrimApp (op, _, _) -> primop_may_fail op
+  | TContApp _ | TPrimApp _ -> true
   (* [TSelect] lowers to UnConstrData / list projections under the CABOL
      field strategy — out-of-domain failure on malformed Data. *)
   | TSelect _ -> true
@@ -735,7 +800,6 @@ let rec cps_may_fail term =
        | _ -> cps_may_fail f || List.exists cps_may_fail args)
   | TLet (_, t1, t2) | TLetCont (_, _, t1, t2) ->
       cps_may_fail t1 || cps_may_fail t2
-  | TContApp (_, args) -> List.exists cps_may_fail args
   | TIf (c, t, e) ->
       cps_may_fail c || cps_may_fail t || cps_may_fail e
   | TValue _ | TVar _ -> false
@@ -821,6 +885,8 @@ and substitute_cont_app k term =
       (* Multi-arg identity cont — shouldn't happen but handle gracefully *)
       (match args with [a] -> a | _ -> TContApp (k', args))
   | TLet (x, t1, t2) -> TLet (x, substitute_cont_app k t1, substitute_cont_app k t2)
+  (* A nested same-named binding shadows k: its uses are the inner k's. *)
+  | TLetCont (k', _, _, _) as term when k' = k -> term
   | TLetCont (k', params, t1, t2) ->
       TLetCont (k', params, substitute_cont_app k t1, substitute_cont_app k t2)
   | TApp (f, args) -> TApp (substitute_cont_app k f, List.map (substitute_cont_app k) args)
@@ -841,6 +907,8 @@ and inline_cont k params cont_body term =
       (* Found the use site — substitute params with args *)
       List.fold_left2 (fun body param arg -> substitute param arg body) cont_body params args
   | TLet (x, t1, t2) -> TLet (x, inline_cont k params cont_body t1, inline_cont k params cont_body t2)
+  (* A nested same-named binding shadows k: its uses are the inner k's. *)
+  | TLetCont (k', _, _, _) as term when k' = k -> term
   | TLetCont (k', ps, t1, t2) ->
       TLetCont (k', ps, inline_cont k params cont_body t1, inline_cont k params cont_body t2)
   | TApp (f, args) -> TApp (inline_cont k params cont_body f, List.map (inline_cont k params cont_body) args)

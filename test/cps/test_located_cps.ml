@@ -291,6 +291,79 @@ let test_unlocated_source_map_skeleton_is_byte_identical _ =
       | _ -> assert_failure "emit_source_map=true must retain the map skeleton")
     [ Optimization_level.O0; O1; O2; O3 ]
 
+(* Shrink rules 2A/2B match continuations by name. A nested same-named
+   [TLetCont] shadows the outer one: uses inside belong to the inner
+   binding and must not be counted, found, or rewritten as the outer's.
+   The FC03 fixture residual nests two same-named list builders; O3
+   inlined across the shadow boundary and flipped a reject to accept. *)
+let shadow_2b_input =
+  TLetCont
+    ( "k",
+      [ "p" ],
+      THalt (TVar "p"),
+      TLetCont ("k", [ "q" ], TError "inner", TContApp ("k", [ TValue (VInt 7) ])) )
+
+let test_shrink_single_use_inline_respects_cont_shadowing _ =
+  let expected = TLetCont ("k", [ "p" ], THalt (TVar "p"), TError "inner") in
+  assert_equal ~msg:"shadowed uses must not inline the outer body"
+    ~printer:Cps_pp.term_to_string expected
+    (Optimize.shrink_fixpoint shadow_2b_input)
+
+let shadow_2a_input =
+  TLetCont
+    ( "k",
+      [ "x" ],
+      TVar "x",
+      TLetCont ("k", [ "q" ], TError "inner", TContApp ("k", [ TValue (VInt 7) ])) )
+
+let test_shrink_identity_elim_respects_cont_shadowing _ =
+  (* The outer identity is dropped (its only apparent use is the shadowed
+     inner one); the inner jump then correctly inlines the inner body,
+     whose wrapper is dropped in turn. *)
+  let expected = TError "inner" in
+  assert_equal ~msg:"shadowed uses must not substitute the outer identity"
+    ~printer:Cps_pp.term_to_string expected
+    (Optimize.shrink_fixpoint shadow_2a_input)
+
+(* A [TContApp]/[TPrimApp] in [TLet] RHS position jumps and never binds
+   the variable; the let body is unreachable. Rule 2D must decline to
+   drop or duplicate it. *)
+let test_shrink_dead_let_keeps_unreachable_rest_after_cont_jump _ =
+  let input =
+    TLet ("x", TContApp ("k", [ TValue (VInt 1) ]), THalt (TValue (VInt 2)))
+  in
+  assert_equal ~msg:"unreachable rest after a jump must be kept"
+    ~printer:Cps_pp.term_to_string input (Optimize.shrink_fixpoint input)
+
+let test_shrink_dead_let_keeps_unreachable_rest_after_prim_jump _ =
+  let input =
+    TLet
+      ( "x",
+        TPrimApp (PAdd, [ TValue (VInt 1); TValue (VInt 2) ], "k"),
+        THalt (TValue (VInt 3)) )
+  in
+  assert_equal ~msg:"unreachable rest after a primop jump must be kept"
+    ~printer:Cps_pp.term_to_string input (Optimize.shrink_fixpoint input)
+
+(* Inlining moves the continuation body to the use site. A free variable
+   of the body must not be captured by a binder enclosing the use site:
+   here [y] is [1] outside but [2] at the use site, so the inline must
+   wait until the shadowing binding is gone. *)
+let test_shrink_inline_declines_body_capture_at_use_site _ =
+  let input =
+    TLet
+      ( "y",
+        TValue (VInt 1),
+        TLetCont
+          ( "k",
+            [ "p" ],
+            THalt (TVar "y"),
+            TLet ("y", TValue (VInt 2), TContApp ("k", [ TValue (VInt 7) ])) ) )
+  in
+  assert_equal ~msg:"inlined body must not capture outer y at use site"
+    ~printer:Cps_pp.term_to_string (THalt (TValue (VInt 1)))
+    (Optimize.shrink_fixpoint input)
+
 let suite =
   "located CPS"
   >::: [
@@ -316,6 +389,16 @@ let suite =
          >:: test_raw_and_located_compile_identically_at_all_levels;
          "empty source-map skeleton remains byte-identical"
          >:: test_unlocated_source_map_skeleton_is_byte_identical;
+         "shrink 2B respects continuation shadowing"
+         >:: test_shrink_single_use_inline_respects_cont_shadowing;
+         "shrink 2A respects continuation shadowing"
+         >:: test_shrink_identity_elim_respects_cont_shadowing;
+         "shrink 2D keeps unreachable rest after cont jump"
+         >:: test_shrink_dead_let_keeps_unreachable_rest_after_cont_jump;
+         "shrink 2D keeps unreachable rest after prim jump"
+         >:: test_shrink_dead_let_keeps_unreachable_rest_after_prim_jump;
+         "shrink 2B declines body capture at use site"
+         >:: test_shrink_inline_declines_body_capture_at_use_site;
        ]
 
 let () = run_test_tt_main suite
