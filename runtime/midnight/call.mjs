@@ -5,7 +5,7 @@ import { resolveEntry } from './abi.mjs';
 import { decodeValue } from './values.mjs';
 import { checkedContract } from './describe.mjs';
 import { publicContract, checkAddress } from './read.mjs';
-import { isMapStorageRow } from './map-capability.mjs';
+import { isMapStorageRow, MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID } from './map-capability.mjs';
 import { fail, RuntimeError, readSecret, validateProfile, withDeadline } from './config.mjs';
 import { resolveDeployment, registerDeployment, cacheBundle } from './registry.mjs';
 import { createPrivateStore } from './private-state.mjs';
@@ -27,26 +27,29 @@ export function checkedCall({ loaded, entrypoint, arguments: supplied = [] }) {
   }
 }
 
-/** Narrow preparation context for the enrolled empty-map lookup failure.
+/** Narrow preparation context for an enrolled empty-map lookup failure.
  * `loaded.mapCapability` is derived by the package loader from checked ABI/exec
  * bytes; a manifest claim or caller-supplied boolean cannot establish it. */
 export function mapAbsencePreparationContext({ loaded, entry }) {
   const capability = loaded?.mapCapability;
-  if (!capability || capability.id !== 'c1-map-bytes32-uint64-v1' ||
+  if (!capability || ![MAP_CAPABILITY_ID, MAP_RMW_CAPABILITY_ID].includes(capability.id) ||
       capability.cell !== 0 || capability.keyWidth !== 32 || capability.valueWidth !== 8 ||
       !Array.isArray(capability.circuits) || capability.circuits.length === 0 ||
       !Array.isArray(loaded?.abi?.entries) || !loaded.abi.entries.includes(entry)) return null;
-  const presentRead = capability.circuits.find((row) => row?.compactName === entry.compactName &&
-    row?.queryShape === 'present-read');
-  if (!presentRead) return null;
+  const selected = capability.circuits.find((row) => row?.compactName === entry.compactName);
+  const admitted = capability.id === MAP_CAPABILITY_ID
+    ? ['present-read']
+    : ['present-read', 'credit-present-read', 'debit-present-read'];
+  if (!admitted.includes(selected?.queryShape)) return null;
   const mapRows = Array.isArray(loaded.abi.storage) ? loaded.abi.storage.filter(isMapStorageRow) : [];
   if (mapRows.length !== 1 || mapRows[0].storage !== 'ledger' ||
       mapRows[0].compactType !== 'Map<Bytes<32>, Uint<64>>' ||
       mapRows[0].mapBoundary?.key?.exactByteLength !== 32 ||
       mapRows[0].mapBoundary?.value?.compactType !== 'Uint<64>') return null;
-  return Object.freeze({ kind: 'c1-map-absence-read', capabilityId: capability.id,
+  return Object.freeze({ kind: capability.id === MAP_CAPABILITY_ID
+    ? 'c1-map-absence-read' : 'c2-map-absence-read', capabilityId: capability.id,
     cell: capability.cell, keyWidth: capability.keyWidth, valueWidth: capability.valueWidth,
-    compactName: entry.compactName, queryShape: presentRead.queryShape });
+    compactName: entry.compactName, queryShape: selected.queryShape });
 }
 
 export async function compileContract({ loaded, witnesses, importModule = (s) => import(s) }) {

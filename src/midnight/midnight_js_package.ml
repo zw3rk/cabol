@@ -542,7 +542,15 @@ export function runSteps(steps, cx) {
         const dkey = lookupDescriptor(descs, desc.def.key.descriptor, `${where}: query-map-insert key descriptor`);
         const dvalue = lookupDescriptor(descs, desc.def.value.descriptor, `${where}: query-map-insert value descriptor`);
         const key = checkValue(dkey, envGet(cx.env, s.keyWire, `${where}: query-map-insert key`), circuitName, 'map key', where);
-        const value = checkValue(dvalue, envGet(cx.env, s.valueWire, `${where}: query-map-insert value`), circuitName, 'map value', where);
+        const rawValue = envGet(cx.env, s.valueWire, `${where}: query-map-insert value`);
+        // The qualified C2 arithmetic result must reject before the map
+        // mutation. A malformed non-BigInt wire still follows the ordinary
+        // type-error path, so setup defects are not mislabeled as rejection.
+        if (s.mapWrite?.readModifyWrite === true && typeof rawValue === 'bigint') {
+          RT.assert(rawValue >= 0n && rawValue <= BigInt(dvalue.def.max),
+            'RMW_UINT64_RANGE');
+        }
+        const value = checkValue(dvalue, rawValue, circuitName, 'map value', where);
         RT.queryLedgerState(cx.context, cx.partialProofData, mapInsertProgram(s.cell, key, value, dkey, dvalue, dcell));
         break;
       }

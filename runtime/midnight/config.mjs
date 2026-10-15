@@ -37,14 +37,18 @@ export function redactError({ error }) {
 }
 /** The pinned SDK wraps executor failures in Error -> ContractRuntimeError ->
  * CompactError. CompactError also describes type/configuration defects, so
- * only known assertions and the loader-authorized C1 empty-map read are
+ * only known assertions and loader-authorized empty-map reads are
  * rejections. No SDK diagnostic text or cause reaches public results. */
-function c1MapAbsenceContext(context) {
-  return context?.kind === 'c1-map-absence-read' &&
+function mapAbsenceContext(context) {
+  const c1 = context?.kind === 'c1-map-absence-read' &&
     context.capabilityId === 'c1-map-bytes32-uint64-v1' &&
-    context.cell === 0 && context.keyWidth === 32 && context.valueWidth === 8 &&
-    typeof context.compactName === 'string' && context.compactName.length > 0 &&
     context.queryShape === 'present-read';
+  const c2 = context?.kind === 'c2-map-absence-read' &&
+    context.capabilityId === 'c2-map-rmw-bytes32-uint64-v1' &&
+    ['present-read', 'credit-present-read', 'debit-present-read'].includes(context.queryShape);
+  return (c1 || c2) &&
+    context.cell === 0 && context.keyWidth === 32 && context.valueWidth === 8 &&
+    typeof context.compactName === 'string' && context.compactName.length > 0;
 }
 export async function localTransactionError(error, { preparing = false,
   preparationErrorContext = null } = {}) {
@@ -66,7 +70,7 @@ export async function localTransactionError(error, { preparing = false,
           ? error.cause.cause
           : null;
       if (cause instanceof CompactError && cause.message === 'Error: expected a cell, received null' &&
-          c1MapAbsenceContext(preparationErrorContext)) return new RuntimeError('REJECT');
+          mapAbsenceContext(preparationErrorContext)) return new RuntimeError('REJECT');
       if (
         cause instanceof CompactError && typeof cause.message === "string" &&
         cause.message.startsWith("failed assert: ")
