@@ -63,7 +63,7 @@ These probes are source-census checks, not cell-completeness claims. Each uses t
 | Language | Probe | Source | Compile route |
 |---|---|---|---|
 | PasCard | `pascard-human-source` | `examples/pascard/canonical_claim_v2.pascard` | `stamp=[RESIDUAL-SC] ok` |
-| AdaBasic | `adabasic-human-source` | `examples/adabasic/shared_signer.abas` | `uplc_text length: 29027 mode=residual stamp=[RESIDUAL-SC] ok` |
+| AdaBasic | `adabasic-human-source` | `examples/adabasic/shared_signer.abas` | `uplc_text length: 9921 mode=residual stamp=[RESIDUAL-SC] ok` |
 | CardaLog | `cardalog-human-source` | `examples/cardalog/bounded_auth.clog` | `stamp=[RESIDUAL-SC] ok` |
 | Karda | `karda-human-source` | `examples/karda/shared_signer.karda` | `stamp=[RESIDUAL-SC] ok` |
 
