@@ -9,9 +9,12 @@ let fail message = failwith message
 let assert_true condition message = if not condition then fail message
 
 module Map = Cabol_midnight.Map_input
+module MapPrivacy = Cabol_midnight.Map_privacy_input
+module Privacy = Cabol_midnight.Privacy_input
 
 let fixture = "test/midnight_family/fixtures/map_balance.pas"
 let accounting_fixture = "test/midnight_family/fixtures/map_accounting.pas"
+let private_accounting_fixture = "test/midnight_family/fixtures/map_private_accounting.pas"
 
 let read_file path =
   let channel = open_in_bin path in
@@ -20,6 +23,7 @@ let read_file path =
 
 let base_source = read_file fixture
 let accounting_source = read_file accounting_fixture
+let private_accounting_source = read_file private_accounting_fixture
 
 let replace_once text old replacement =
   let old_length = String.length old in
@@ -63,6 +67,47 @@ let check_codes text =
   match Cabol_pascard.Midnight_map_check.check_source ~filename:"map_balance.pas" ~source:text with
   | Ok _ -> fail ("invalid map source was accepted: " ^ text)
   | Error errors -> List.map (fun e -> e.Cabol_midnight.Checked_input.code) errors
+
+let check_composition text =
+  match Cabol_pascard.Midnight_map_check.check_composition_source
+      ~filename:private_accounting_fixture ~source:text with
+  | Ok checked -> checked
+  | Error errors ->
+      fail (String.concat "; " (List.map (fun e -> e.Cabol_midnight.Checked_input.code ^ ": " ^ e.message) errors))
+
+let composition_codes text =
+  match Cabol_pascard.Midnight_map_check.check_composition_source
+      ~filename:private_accounting_fixture ~source:text with
+  | Ok _ -> fail "invalid private map source was accepted"
+  | Error errors -> List.map (fun e -> e.Cabol_midnight.Checked_input.code) errors
+
+let test_private_map_composition () =
+  let checked = check_composition private_accounting_source in
+  let contract = MapPrivacy.contract checked in
+  assert_true (contract.privacy.Privacy.frontend = "pascard")
+    "private composition lost PasCard privacy provenance";
+  let map_contract = contract.map in
+  let debit = List.find (fun (entry : Cabol_midnight.Map_input.entry) -> entry.name = "debit")
+      map_contract.entries in
+  assert_true (List.length debit.arguments = 2) "private debit lost its key/amount ABI";
+  let renamed = private_accounting_source
+    |> fun text -> replace_once text "circuit debit;" "circuit withdraw;"
+    |> fun text -> replace_all text "accountKey" "ownerKey"
+    |> fun text -> replace_all text "secretKey" "ownerSecret"
+    |> fun text -> replace_all text "derivedKey" "authorizedKey" in
+  ignore (check_composition renamed);
+  let duplicated_guard = replace_once private_accounting_source
+      "require derivedKey = accountKey;"
+      "require derivedKey = accountKey;\n  require derivedKey = accountKey;" in
+  assert_true (composition_codes duplicated_guard <> []) "duplicate authorization guard was accepted";
+  let late_guard = replace_once private_accounting_source
+      "  require derivedKey = accountKey;\n  MidnightV1.debit"
+      "  MidnightV1.debit(balances, accountKey, amount) with disclosure;\n  require derivedKey = accountKey;\n  MidnightV1.debit" in
+  assert_true (composition_codes late_guard <> []) "late authorization guard was accepted";
+  let init_guard = replace_once private_accounting_source
+      "  MidnightV1.insert(balances, accountKey, amount) with disclosure;"
+      "  secretKey := MidnightV1.getLocalWitness();\n  MidnightV1.insert(balances, accountKey, amount) with disclosure;" in
+  assert_true (composition_codes init_guard <> []) "privacy prelude on initialize was accepted"
 
 let check_spans text =
   match Cabol_pascard.Midnight_map_check.check_source ~filename:"map_balance.pas" ~source:text with
@@ -460,4 +505,5 @@ let () =
   test_rejections ();
   test_original_spans ();
   test_selection ();
+  test_private_map_composition ();
   print_endline "PasCard Midnight map: typed Map<Bytes32,Uint64> admission and rejection controls passed"

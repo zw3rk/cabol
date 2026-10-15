@@ -21,3 +21,13 @@ val check_source :
 
 val claims_source : filename:string -> source:string -> bool
 (** Lexical map-grammar dispatch (see {!Midnight_map_syntax}). *)
+
+val claims_composition_source : filename:string -> source:string -> bool
+(** Lexical dispatch for the composed private-map grammar. *)
+
+val check_composition_source :
+  filename:string ->
+  source:string ->
+  (Cabol_midnight.Map_privacy_input.checked, diagnostic list) result
+(** Check a complete private-map source through the shared typed map/privacy
+    boundary. *)

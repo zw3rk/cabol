@@ -958,10 +958,13 @@ let main () =
   match Array.to_list Sys.argv with
   | _ :: args when Cabol_midnight_frontend.Frontend_cli.selected
       ~claims_source:(fun ~filename ~source ->
-        Cabol_pascard.Midnight_map_check.claims_source ~filename ~source
+        Cabol_pascard.Midnight_map_check.claims_composition_source ~filename ~source
+        || Cabol_pascard.Midnight_map_check.claims_source ~filename ~source
         || Cabol_pascard.Midnight_privacy_check.claims_source ~filename ~source
         || Cabol_pascard.Midnight_syntax.claims_source ~filename ~source) args ->
       Cabol_midnight_frontend.Frontend_cli.run
+        ~composition_source:{ claims_source = Cabol_pascard.Midnight_map_check.claims_composition_source;
+                              check_source = Cabol_pascard.Midnight_map_check.check_composition_source }
         ~map_source:{ claims_source = Cabol_pascard.Midnight_map_check.claims_source;
                       check_source = Cabol_pascard.Midnight_map_check.check_source }
         ~privacy_source:{ claims_source = Cabol_pascard.Midnight_privacy_check.claims_source;

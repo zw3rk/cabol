@@ -29,6 +29,7 @@ type expression =
       args : expression list;
       span : span;
     }
+  | Equal of expression * expression * span
 
 type call_stmt = {
   module_name : string;
@@ -48,11 +49,17 @@ type assign_stmt = {
 type statement =
   | Call of call_stmt
   | Assign of assign_stmt
+  | Require of expression * span
   | Return of expression * span
+
+type const_decl = { const_name : string; const_value : string; span : span }
+type witness_decl = { witness_name : string; witness_type : pascal_type; span : span }
+type local_decl = { local_name : string; local_type : pascal_type; span : span }
 
 type circuit = {
   circuit_name : string;
   params : param_decl list;
+  locals : local_decl list;
   body : statement list;
   span : span;
 }
@@ -62,6 +69,8 @@ type program = {
   target : string;
   target_span : span;
   ledger : ledger_decl;
+  consts : const_decl list;
+  witnesses : witness_decl list;
   circuits : circuit list;
   span : span;
 }
@@ -133,6 +142,12 @@ let parse ~filename source =
       let rec parse_simple_expression () =
         let token = take () in
         match token.Ep_lex.kind with
+        | Ep_lex.K_ident name when (current ()).Ep_lex.kind = Ep_lex.K_lparen ->
+            ignore (take ());
+            let args = parse_call_args () in
+            let closing = expect Ep_lex.K_rparen in
+            (Call { module_name = ""; func_name = name; args; span = join token closing }
+             : expression)
         | Ep_lex.K_ident name -> Ref (name, zero_span token.Ep_lex.span)
         | Ep_lex.K_int digits -> Int_lit (digits, zero_span token.Ep_lex.span)
         | _ -> fail token "Expected a key or value argument"
@@ -157,13 +172,26 @@ let parse ~filename source =
         let closing = expect Ep_lex.K_rparen in
         func_name, args, join first closing
       in
-      let parse_return_value () =
+      let parse_atom () =
         match (current ()).Ep_lex.kind, peek 1 with
         | Ep_lex.K_ident module_name, Some Ep_lex.K_dot ->
             let first = take () in
             let func_name, args, span = parse_dotted_call first in
             (Call { module_name; func_name; args; span } : expression)
         | _ -> parse_simple_expression ()
+      in
+      let parse_return_value () =
+        let left = parse_atom () in
+        match (current ()).Ep_lex.kind with
+        | Ep_lex.K_eq ->
+            ignore (take ());
+            let right = parse_atom () in
+            let span = { (match left with Ref (_, span) | Int_lit (_, span) -> span
+              | Call { span; _ } | Equal (_, _, span) -> span) with
+              end_p = (match right with Ref (_, span) | Int_lit (_, span) -> span.end_p
+                | Call { span; _ } | Equal (_, _, span) -> span.end_p) } in
+            Equal (left, right, span)
+        | _ -> left
       in
       let rec parse_type () =
         let name, token = identifier () in
@@ -209,6 +237,11 @@ let parse ~filename source =
               | _ -> take_last_token ()
             in
             Return (value, join first last)
+        | Ep_lex.K_require ->
+            let first = take () in
+            let condition = parse_return_value () in
+            let last = expect Ep_lex.K_semi in
+            Require (condition, join first last)
         | Ep_lex.K_ident _ -> (
             let name, first = identifier () in
             match (current ()).Ep_lex.kind with
@@ -260,6 +293,7 @@ let parse ~filename source =
         | Ep_lex.K_params -> ignore (take ())
         | _ -> fail (current ()) "Expected 'params'");
         let params = ref [] in
+        let locals = ref [] in
         (match (current ()).Ep_lex.kind with
         | Ep_lex.K_begin -> ()
         | _ ->
@@ -279,9 +313,23 @@ let parse ~filename source =
                 :: !params;
               (match (current ()).Ep_lex.kind with
               | Ep_lex.K_begin -> ()
+              | Ep_lex.K_var -> ()
               | _ -> more ())
             in
             more ());
+        let rec local_declarations () =
+          match (current ()).Ep_lex.kind with
+          | Ep_lex.K_var ->
+              let first = take () in
+              let local_name, _ = identifier () in
+              ignore (expect Ep_lex.K_colon);
+              let local_type = parse_type () in
+              let last = expect Ep_lex.K_semi in
+              locals := { local_name; local_type; span = join first last } :: !locals;
+              local_declarations ()
+          | _ -> ()
+        in
+        local_declarations ();
         ignore (expect Ep_lex.K_begin);
         let rec body acc =
           match (current ()).Ep_lex.kind with
@@ -295,6 +343,7 @@ let parse ~filename source =
         {
           circuit_name = name;
           params = List.rev !params;
+          locals = List.rev !locals;
           body = statements;
           span = join first ending;
         }
@@ -307,6 +356,22 @@ let parse ~filename source =
         let target, target_token = identifier () in
         let target_span = zero_span target_token.Ep_lex.span in
         ignore (expect Ep_lex.K_semi);
+        let rec parse_consts acc =
+          match (current ()).Ep_lex.kind with
+          | Ep_lex.K_const ->
+              let first = take () in
+              let const_name, _ = identifier () in
+              ignore (expect Ep_lex.K_eq);
+              let value = take () in
+              let const_value = match value.Ep_lex.kind with
+                | Ep_lex.K_string value -> value
+                | _ -> fail value "Expected a string constant"
+              in
+              let last = expect Ep_lex.K_semi in
+              parse_consts ({ const_name; const_value; span = join first last } :: acc)
+          | _ -> List.rev acc
+        in
+        let consts = parse_consts [] in
         let ledger_first = expect_word "ledger" in
         let ledger_name, _ = identifier () in
         ignore (expect Ep_lex.K_colon);
@@ -321,6 +386,18 @@ let parse ~filename source =
             span = join ledger_first ledger_last;
           }
         in
+        let rec parse_witnesses acc =
+          match (current ()).Ep_lex.kind with
+          | Ep_lex.K_ident word when lower word = "witness" ->
+              let first = take () in
+              let witness_name, _ = identifier () in
+              ignore (expect Ep_lex.K_colon);
+              let witness_type = parse_type () in
+              let last = expect Ep_lex.K_semi in
+              parse_witnesses ({ witness_name; witness_type; span = join first last } :: acc)
+          | _ -> List.rev acc
+        in
+        let witnesses = parse_witnesses [] in
         let rec many_circuits acc =
           match (current ()).Ep_lex.kind with
           | Ep_lex.K_ident word when lower word = "circuit" ->
@@ -346,6 +423,8 @@ let parse ~filename source =
             target;
             target_span;
             ledger;
+            consts;
+            witnesses;
             circuits;
             span = join start ending;
           }
@@ -353,11 +432,12 @@ let parse ~filename source =
 
 let expression_span = function
   | Ref (_, span) | Int_lit (_, span) -> span
-  | Call { span; _ } -> span
+  | Call { span; _ } | Equal (_, _, span) -> span
 
 let statement_span = function
   | Call call -> call.span
   | Assign assign -> assign.span
+  | Require (_, span) -> span
   | Return (_, span) -> span
 
 type dispatch_token =

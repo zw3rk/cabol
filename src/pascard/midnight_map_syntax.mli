@@ -44,6 +44,7 @@ type expression =
       args : expression list;
       span : span;
     }
+  | Equal of expression * expression * span
 (** Call arguments parse only [Ref]/[Int_lit]: computed keys and values
     (arithmetic such as [div]/[mod], nested calls) stay syntax errors
     with original spans. The [return] value additionally admits one
@@ -75,11 +76,17 @@ type assign_stmt = {
 type statement =
   | Call of call_stmt
   | Assign of assign_stmt
+  | Require of expression * span
   | Return of expression * span
+
+type const_decl = { const_name : string; const_value : string; span : span }
+type witness_decl = { witness_name : string; witness_type : pascal_type; span : span }
+type local_decl = { local_name : string; local_type : pascal_type; span : span }
 
 type circuit = {
   circuit_name : string;
   params : param_decl list;
+  locals : local_decl list;
   body : statement list;
   span : span;
 }
@@ -89,6 +96,8 @@ type program = {
   target : string;
   target_span : span;
   ledger : ledger_decl;
+  consts : const_decl list;
+  witnesses : witness_decl list;
   circuits : circuit list;
   span : span;
 }
