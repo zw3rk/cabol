@@ -688,9 +688,33 @@ let test_transfer_composition () =
   expect_reject "wrong C4 amount" (replace_once source
     "disclosedCredit[`balances;targetKey;amount]"
     "disclosedCredit[`balances;targetKey;sourceKey]");
+  let rename source old_name new_name count =
+    let rec loop n text = if n=0 then text else loop (n-1) (replace_once text old_name new_name) in
+    loop count source in
+  let renamed = source
+    |> fun s -> rename s "balances" "vault" 8
+    |> fun s -> rename s "transfer" "moveFunds" 6
+    |> fun s -> rename s "sourceKey" "fromKey" 4
+    |> fun s -> rename s "targetKey" "toKey" 5
+    |> fun s -> rename s "seedAccount" "openAccount" 2 in
+  ignore (checked_of path renamed);
   expect_reject "missing C4 key guard" (replace_once source
     "require[\"MAP-XFER-001\";sourceKey<>targetKey];\n  sourceDebit:"
     "sourceDebit:");
+  let reverse_transfer = source
+    |> fun s -> replace_once s "sourceKey<>targetKey" "targetKey<>sourceKey"
+    |> fun s -> replace_once s "disclosedDebit[`balances;sourceKey;amount]" "disclosedDebit[`balances;targetKey;amount]"
+    |> fun s -> replace_once s "disclosedCredit[`balances;targetKey;amount]" "disclosedCredit[`balances;sourceKey;amount]"
+    |> fun s -> replace_once s "mapRead[`balances;targetKey]" "mapRead[`balances;sourceKey]" in
+  expect_reject "reversed C4 capability keys" reverse_transfer;
+  expect_reject "unbound C4 key" (replace_once source
+    "disclosedDebit[`balances;sourceKey;amount]" "disclosedDebit[`balances;ghost;amount]");
+  expect_reject "unbound C4 amount" (replace_once source
+    "disclosedCredit[`balances;targetKey;amount]" "disclosedCredit[`balances;targetKey;ghost]");
+  expect_reject "quoted C4 public key" (replace_once source
+    "disclosedDebit[`balances;sourceKey;amount]" "disclosedDebit[`balances;`sourceKey;amount]");
+  expect_reject "C4 action shadows amount argument" (replace_once source
+    "sourceDebit:MidnightV1.disclosedDebit" "amount:MidnightV1.disclosedDebit");
   let cross_path = "test/midnight_family/fixtures/map_cross_cell_transfer.karda" in
   let cross_source = read cross_path in
   let cross_checked = checked_of cross_path cross_source in
@@ -707,7 +731,20 @@ let test_transfer_composition () =
    | _ -> fail "C5 did not lower to one typed cross-cell transfer and target read");
   if not (rejected cross_path (replace_once cross_source
     "disclosedCredit[`reserves;accountKey;amount]"
-    "disclosedCredit[`balances;accountKey;amount]")) then fail "wrong C5 receiver was accepted"
+    "disclosedCredit[`balances;accountKey;amount]")) then fail "wrong C5 receiver was accepted";
+  if not (rejected cross_path (replace_once cross_source
+    "sourceDebit:MidnightV1.disclosedDebit" "amount:MidnightV1.disclosedDebit")) then
+    fail "C5 action shadowing the public amount argument was accepted";
+  if not (rejected cross_path (replace_once cross_source
+    "seedAction:MidnightV1.disclosedInsert" "accountKey:MidnightV1.disclosedInsert")) then
+    fail "C5 seed action shadowing its public key was accepted";
+  let renamed_cross = cross_source
+    |> fun s -> rename s "balances" "ledgerA" 6
+    |> fun s -> rename s "reserves" "ledgerB" 7
+    |> fun s -> rename s "moveToReserve" "shift" 2
+    |> fun s -> rename s "accountKey" "accountId" 19
+    |> fun s -> rename s "amount" "units" 10 in
+  ignore (checked_of cross_path renamed_cross)
 
 let () =
   test_claims_source ();

@@ -588,7 +588,8 @@ let check_transfer_source ~filename ~source =
     col_start=s.col_start; line_end=s.line_end; col_end=s.col_end } in
   let exception Refuse of P.span * string * string in
   let fail s code message = raise (Refuse (s,code,message)) in
-  let refname s = function P.Name(n,_) | P.Backtick(n,_) -> n | _ -> fail s "KARDA-MIDNIGHT-TRANSFER-REFERENCE" "Expected a bound source name" in
+  let refname s = function P.Name(n,_) -> n | _ -> fail s "KARDA-MIDNIGHT-TRANSFER-REFERENCE" "Expected a declared public argument name" in
+  let cellname s = function P.Backtick(n,_) -> n | _ -> fail s "KARDA-MIDNIGHT-TRANSFER-CELL" "Expected a quoted map cell name" in
   let cell s expected = function
     | P.Backtick (name,_) when name=expected -> ()
     | _ -> fail s "KARDA-MIDNIGHT-TRANSFER-CELL" ("Expected map cell "^expected) in
@@ -647,6 +648,14 @@ let check_transfer_source ~filename ~source =
         let sym,lname,binders=match decl.args with [P.Backtick(sym,_);P.Name(lname,_);p]->sym,lname,params decl.span p|_->fail decl.span "KARDA-MIDNIGHT-TRANSFER-ENTRY" "mapEntry has symbol, lambda, params" in
         if sym<>ex.symbol then fail ex.span "KARDA-MIDNIGHT-TRANSFER-EXPORT" "Export symbol differs from mapEntry symbol";
         let lambda=match List.find_opt(fun(l:P.lambda)->l.name=lname) lambdas with Some l->l|None->fail decl.span "KARDA-MIDNIGHT-TRANSFER-LAMBDA" "Entry names an unknown lambda" in
+        let parameter_names = List.map fst lambda.parameters in
+        let local_names = List.filter_map (function P.Bind b -> Some b.name | P.Require _ -> None) lambda.statements in
+        let duplicate_names names =
+          let rec loop seen = function [] -> false | n::rest -> List.mem n seen || loop (n::seen) rest in
+          loop [] names in
+        if duplicate_names local_names || List.exists (fun n -> List.mem n parameter_names) local_names then
+          fail lambda.span "KARDA-MIDNIGHT-TRANSFER-BINDING-COLLISION"
+            "Action bindings must be unique and must not shadow public entry arguments";
         let ids=bind_args binders lambda in
         let emit effects arguments = entries:= !entries @ [{M.id=fresh();name=sym;arguments;effects;result_type=M.Uint64;span=to_m decl.span}] in
         if lambda.name=transfer.name then begin
@@ -657,7 +666,11 @@ let check_transfer_source ~filename ~source =
               let sc,sk,sa,sw=match debit.value with P.Apply a when a.module_name="MidnightV1"&&a.combinator="disclosedDebit"->(match a.args with [c;k;v]->c,k,v,a.span|_->fail a.span "KARDA-MIDNIGHT-TRANSFER-ACTION" "Debit takes cell,key,amount")|_->fail debit.span "KARDA-MIDNIGHT-TRANSFER-ACTION" "Transfer starts with disclosedDebit" in
               let tc,tk,ta,tw=match credit.value with P.Apply a when a.module_name="MidnightV1"&&a.combinator="disclosedCredit"->(match a.args with [c;k;v]->c,k,v,a.span|_->fail a.span "KARDA-MIDNIGHT-TRANSFER-ACTION" "Credit takes cell,key,amount")|_->fail credit.span "KARDA-MIDNIGHT-TRANSFER-ACTION" "Transfer ends with disclosedCredit" in
               cell sw source_cell sc; cell tw source_cell tc;
-              if refname sw sk<>src||refname tw tk<>dst||refname sw sa<>List.nth(List.map fst lambda.parameters)2||refname tw ta<>List.nth(List.map fst lambda.parameters)2||src=dst then fail guard_at "KARDA-MIDNIGHT-TRANSFER-BINDING" "Guard, debit, credit, and amount must use distinct declared arguments";
+              let parameter_names = List.map fst lambda.parameters in
+              if List.length parameter_names <> 3 || src <> List.nth parameter_names 0 || dst <> List.nth parameter_names 1
+                 || refname sw sk<>src || refname tw tk<>dst
+                 || refname sw sa<>List.nth parameter_names 2 || refname tw ta<>List.nth parameter_names 2 then
+                fail guard_at "KARDA-MIDNIGHT-TRANSFER-BINDING" "Guard, debit, credit, and amount must use their declared public arguments in capability order";
               let rspan=match lambda.tail with P.Apply a when a.module_name="MidnightV1"&&a.combinator="mapRead"->(match a.args with [c;k]->cell a.span source_cell c;if refname a.span k<>dst then fail a.span "KARDA-MIDNIGHT-TRANSFER-RETURN" "Transfer returns the target key";a.span|_->fail a.span "KARDA-MIDNIGHT-TRANSFER-RETURN" "mapRead takes cell,key")|_->fail lambda.span "KARDA-MIDNIGHT-TRANSFER-RETURN" "Transfer returns the target map value" in
               let rejection : M.rejection={code;message="Source and target keys must differ";span=to_m guard_at} in
               let src_ref=args_ref ids 0 src_at and dst_ref=args_ref ids 1 dst_at and amount=args_ref ids 2 (let _,_,s=List.nth binders 2 in s) in
@@ -682,13 +695,13 @@ let check_transfer_source ~filename ~source =
           match lambda.statements,lambda.tail,binders with
           | [P.Bind b],P.Apply tail,[_;_] when tail.module_name="MidnightV1"&&tail.combinator="insertThenRead" ->
             let c,k,v,where=match b.value with P.Apply a when a.module_name="MidnightV1"&&a.combinator="disclosedInsert"->(match a.args with [c;k;v]->c,k,v,a.span|_->fail a.span "KARDA-MIDNIGHT-MAP-SEED" "Seed takes cell,key,value")|_->fail b.span "KARDA-MIDNIGHT-MAP-SEED" "Seed uses disclosedInsert" in
-            let cname=refname where c in let mid=map_for cname where in
+            let cname=cellname where c in let mid=map_for cname where in
             if refname where k<>fst(List.hd lambda.parameters)||refname where v<>fst(List.nth lambda.parameters 1) then fail where "KARDA-MIDNIGHT-MAP-SEED" "Seed binds key and value arguments";
             (match tail.args with [P.Name(n,_);cell_arg;key_arg] when n=b.name->cell tail.span cname cell_arg;if refname tail.span key_arg<>fst(List.hd lambda.parameters) then fail tail.span "KARDA-MIDNIGHT-MAP-SEED" "Seed returns its key"|_->fail tail.span "KARDA-MIDNIGHT-MAP-SEED" "insertThenRead consumes the seed action and key");
             let key=args_ref ids 0 (let _,_,s=List.hd binders in s) and value=args_ref ids 1 (let _,_,s=List.nth binders 1 in s) in
             emit [M.Insert_disclosed{map=mid;key;value;span=to_m where};M.Return_uint64{value=M.Map_read{map=mid;key;span=to_m tail.span};span=to_m tail.span}] ids
           | [],P.Apply tail,[_] when tail.module_name="MidnightV1"&&tail.combinator="mapRead" ->
-            (match tail.args with [c;k]->let cname=refname tail.span c in let mid=map_for cname tail.span in if refname tail.span k<>fst(List.hd lambda.parameters) then fail tail.span "KARDA-MIDNIGHT-MAP-READ" "Read uses its key argument";let key=args_ref ids 0 (let _,_,s=List.hd binders in s) in emit [M.Return_uint64{value=M.Map_read{map=mid;key;span=to_m tail.span};span=to_m tail.span}] ids|_->fail tail.span "KARDA-MIDNIGHT-MAP-READ" "mapRead takes cell,key")
+            (match tail.args with [c;k]->let cname=cellname tail.span c in let mid=map_for cname tail.span in if refname tail.span k<>fst(List.hd lambda.parameters) then fail tail.span "KARDA-MIDNIGHT-MAP-READ" "Read uses its key argument";let key=args_ref ids 0 (let _,_,s=List.hd binders in s) in emit [M.Return_uint64{value=M.Map_read{map=mid;key;span=to_m tail.span};span=to_m tail.span}] ids|_->fail tail.span "KARDA-MIDNIGHT-MAP-READ" "mapRead takes cell,key")
           | _->fail lambda.span "KARDA-MIDNIGHT-TRANSFER-ENTRY" "Other entries are one insert/read or one map read"
         end
       in
