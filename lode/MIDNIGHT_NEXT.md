@@ -60,6 +60,13 @@ preparation, official native decoding/key generation and three genuine
 SDK/native proof verifications (initialize, guarded debit, read). Wrong witness,
 missing authorized key before/after seed, and underflow refuse before proving;
 readback is 171200. The exact report is `c3-cabol.json` in the review directory.
+AdaBasic, PasCard, Karda and CardaLog also pass the same three-proof scenario
+and all four refusal controls, fifteen native verifications across the family
+in total. Their verbatim captures and source/package bindings are indexed by
+`c3-family-runs.json`. Astra's integrated review then found a distinct admission
+defect: a privacy-local name can collide with a public amount parameter while
+the projected map still binds that name to the public argument. Scoped collision
+rejection and regression probes are being repaired before final acceptance.
 The normal public `--prove` runtime
 now invokes the pinned native verifier before attestation. An unmodified
 installed runtime and the integrated CLI pass the four-call C2 scenario, with
