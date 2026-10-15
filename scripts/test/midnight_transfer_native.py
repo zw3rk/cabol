@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import signal
 import stat
 import subprocess
 import sys
@@ -51,6 +52,9 @@ def module(name: str, source: Path):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', choices=sorted(CASES), default='c4')
+    parser.add_argument('--frontend', choices=['cabol', 'adabasic', 'pascard', 'karda', 'cardalog'], default='cabol')
+    parser.add_argument('--source', type=Path)
+    parser.add_argument('--mapping', type=Path)
     parser.add_argument('--cli', type=Path, required=True)
     parser.add_argument('--descriptor-checker', type=Path, required=True)
     parser.add_argument('--runtime-root', type=Path, required=True)
@@ -60,7 +64,10 @@ def main() -> int:
     parser.add_argument('--timeout', type=int, default=240)
     args = parser.parse_args()
     case = CASES[args.case]
-    source = ROOT / 'test/midnight_family/fixtures' / case['source']
+    source = (args.source or ROOT / 'test/midnight_family/fixtures' / case['source']).resolve(strict=True)
+    if not source.is_relative_to(ROOT):
+        raise RuntimeError('fixture source must be inside the candidate checkout')
+    mapping_doc = json.loads(args.mapping.resolve(strict=True).read_text()) if args.mapping else case['mapping']
     runtime = ROOT / 'scripts/test' / case['runtime']
     if not 1 <= args.timeout <= 600:
         raise RuntimeError('per-command timeout must be between 1 and 600 seconds')
@@ -76,6 +83,9 @@ def main() -> int:
         raise RuntimeError('private directory must have mode 0700')
     helpers = module('transfer_private_helpers', ROOT / 'scripts/test/midnight_map_private_native.py')
     family = module('transfer_family_env', ROOT / 'scripts/test/midnight_map_family_native.py')
+    helpers.PROCESS_DRIVER = family
+    signal.signal(signal.SIGINT, family.handle_signal)
+    signal.signal(signal.SIGTERM, family.handle_signal)
     composition = module('transfer_composition_env', ROOT / 'scripts/test/midnight_composition_native.py')
     run, sha256 = helpers.run, helpers.sha256
     runtime_root = args.runtime_root.expanduser().resolve(strict=True)
@@ -89,7 +99,7 @@ def main() -> int:
     cli_hash = sha256(args.cli.resolve(strict=True))
     bundle = private / 'bundle'
     mapping = private / 'mapping.json'
-    mapping.write_text(json.dumps(case['mapping']) + '\n')
+    mapping.write_text(json.dumps(mapping_doc) + '\n')
     checked = json.loads(run([args.cli, 'check', source, '--json'], ROOT,
                              args.timeout, private / 'check.log', env).stdout)
     if checked.get('sourceChecked') is not True:
@@ -107,9 +117,9 @@ def main() -> int:
     abi = json.loads((bundle / 'contract.midnight-abi.json').read_text())
     provenance = abi.get('frontendProvenance', {})
     if (provenance.get('format') != 'cabol-midnight-map-input-v1'
-            or provenance.get('frontend') != 'cabol'
+            or provenance.get('frontend') != args.frontend
             or provenance.get('target') != 'MIDNIGHT-ZKIR-V1'):
-        raise RuntimeError('compiled package lacks checked CABOL map provenance')
+        raise RuntimeError('compiled package lacks checked frontend map provenance')
     descriptor = run([args.descriptor_checker, bundle], ROOT, args.timeout,
                      private / 'descriptor.log', env)
     checked_bundle = json.loads(descriptor.stdout)
@@ -123,7 +133,7 @@ def main() -> int:
     if args.case == 'c4':
         preflight = json.loads(run([runtime_root / 'node',
                                    ROOT / 'scripts/test/midnight_transfer_preflight_probe.mjs',
-                                   bundle, runtime_root], ROOT, args.timeout,
+                                   bundle, runtime_root, mapping], ROOT, args.timeout,
                                   private / 'preflight.log', env).stdout)
         if (preflight.get('noWriteBeforeRefusal') is not True
                 or preflight.get('readQueries') != 2 or preflight.get('insertQueries') != 0):
@@ -171,7 +181,7 @@ def main() -> int:
             or sha256(args.cli.resolve()) != cli_hash or sha256(Path(__file__)) != driver_hash):
         raise RuntimeError('source, driver or CLI changed during the scenario')
     report = {'format': case['format'] + '-driver', 'version': 1,
-              'source': str(source.relative_to(ROOT)), 'sourceSha256': source_hash,
+              'source': str(source.relative_to(ROOT)), 'frontend': args.frontend, 'sourceSha256': source_hash,
               'cliSha256': cli_hash, 'sdkDriverSha256': runtime_hash,
               'driverSha256': driver_hash,
               'runtimeRoot': str(runtime_root), 'proofServerVersion': observed_version,

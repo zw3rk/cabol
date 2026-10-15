@@ -9,9 +9,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
-const [bundle, runtimeRoot] = process.argv.slice(2);
-if (!bundle || !runtimeRoot || process.argv.length !== 4) {
-  process.stderr.write('usage: midnight_transfer_preflight_probe.mjs BUNDLE RUNTIME-ROOT\n');
+const [bundle, runtimeRoot, mappingPath] = process.argv.slice(2);
+if (!bundle || !runtimeRoot || ![4, 5].includes(process.argv.length)) {
+  process.stderr.write('usage: midnight_transfer_preflight_probe.mjs BUNDLE RUNTIME-ROOT [MAPPING]\n');
   process.exit(2);
 }
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'cabol-transfer-preflight-'));
@@ -22,6 +22,17 @@ try {
   const target = path.join(temporary, 'contract.mjs');
   fs.copyFileSync(path.join(fs.realpathSync(bundle), 'contract/index.js'), target);
   const { Contract, ledger } = await import(pathToFileURL(target).href);
+  const abi = JSON.parse(fs.readFileSync(path.join(bundle, 'contract.midnight-abi.json'), 'utf8')).declarationAbi;
+  const mapping = mappingPath ? JSON.parse(fs.readFileSync(mappingPath, 'utf8')) :
+    { cell: 'BALANCES', entries: { initialize: 'SEED-ACCOUNT', transfer: 'TRANSFER' } };
+  const resolve = (rows, name) => {
+    const found = rows.filter((row) => row.sourceName === name);
+    if (found.length !== 1) throw new Error('source mapping is not unique');
+    return found[0].compactName;
+  };
+  const seed = resolve(abi.entries, mapping.entries.initialize);
+  const transfer = resolve(abi.entries, mapping.entries.transfer);
+  const cell = resolve(abi.storage, mapping.cell);
   const contract = new Contract({});
   const initial = contract.initialState({ initialPrivateState: {},
     initialZswapLocalState: RT.emptyZswapLocalState() });
@@ -30,9 +41,9 @@ try {
     initial.currentContractState.data, {});
   const source = Uint8Array.from({ length: 32 }, () => 1);
   const targetKey = Uint8Array.from({ length: 32 }, () => 2);
-  context = contract.circuits.seed_account(context, source, 10n).context;
-  context = contract.circuits.seed_account(context, targetKey, 18446744073709551615n).context;
-  const balances = () => [...ledger(context.currentQueryContext.state).balances]
+  context = contract.circuits[seed](context, source, 10n).context;
+  context = contract.circuits[seed](context, targetKey, 18446744073709551615n).context;
+  const balances = () => [...ledger(context.currentQueryContext.state)[cell]]
     .map(([key, value]) => [Buffer.from(key).toString('hex'), value.toString()])
     .sort(([a], [b]) => a.localeCompare(b));
   const before = JSON.stringify(balances());
@@ -48,7 +59,7 @@ try {
   };
   let refused = false;
   try {
-    try { contract.circuits.transfer(context, source, targetKey, 1n); }
+    try { contract.circuits[transfer](context, source, targetKey, 1n); }
     catch (error) {
       refused = error instanceof RT.CompactError &&
         error.message.startsWith('failed assert: ');
