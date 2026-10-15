@@ -73470,9 +73470,9 @@ let midnight_package_executor_pins =
        digests applied from the M2b/accessors cell, each recomputed over
        the embedded literals (OCaml sha256 oracle) by the finisher cell. *)
     ( "descriptors.mjs",
-      "5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9" );
+      "827152d87f5f334c7eec915b185865fcde3057686204001b7ae796ff146783ad" );
     ( "runner.mjs",
-      "9f04de1177a13a2da58c2319c083b154232cd3fc5afe278243ef40e864031d2a" );
+      "f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6" );
     ( "contract.mjs",
       "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]

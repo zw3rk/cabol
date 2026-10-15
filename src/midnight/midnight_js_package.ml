@@ -25,8 +25,8 @@ let executor_version = "0.1.0"
 (* Byte-exact Lane E sources. Pinned digests (sha256), updated for Lane
    M2b (ledger() map accessors: member/size/isEmpty/[Symbol.iterator];
    2026-10-05):
-   - descriptors.mjs: 5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9
-   - runner.mjs:      9f04de1177a13a2da58c2319c083b154232cd3fc5afe278243ef40e864031d2a
+   - descriptors.mjs: 827152d87f5f334c7eec915b185865fcde3057686204001b7ae796ff146783ad
+   - runner.mjs:      f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6
    - contract.mjs:    e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de
 *)
 let executor_descriptors_source = {|// cabol-compact-executor: descriptor construction (SCHEMA §1).
@@ -45,6 +45,16 @@ export function buildDescriptor(def) {
       return RT.CompactTypeBoolean;
     case 'field':
       return RT.CompactTypeField;
+    case 'vector':
+      // C6 admits only the fixed two-element public Uint64 boundary.
+      // The descriptor table below also checks the referenced element ID.
+      if (def.compactType !== 'Vector<Uint<64>>' || def.length !== 2 ||
+          def.element?.compactType !== 'Uint<64>' ||
+          typeof def.element.descriptor !== 'string') {
+        throw new RT.CompactError(`cabol-compact-executor: unsupported vector descriptor '${def.id}'`);
+      }
+      return new RT.CompactTypeVector(2,
+        new RT.CompactTypeUnsignedInteger(18446744073709551615n, 8));
     case 'map': {
       // SCHEMA §1 (Lane M1/E1): a map descriptor is a schema-level
       // composite (kind 'map' + key/value sub-descriptor refs), never a
@@ -73,6 +83,14 @@ export function buildDescriptorMap(descriptors) {
       throw new RT.CompactError(`cabol-compact-executor: duplicate descriptor id '${def.id}'`);
     }
     map.set(def.id, { def, rt: buildDescriptor(def) });
+  }
+  for (const { def } of map.values()) {
+    if (def.kind !== 'vector') continue;
+    const element = map.get(def.element.descriptor)?.def;
+    if (element?.kind !== 'uint' || element.compactType !== 'Uint<64>' ||
+        element.bits !== 64 || element.max !== '18446744073709551615') {
+      throw new RT.CompactError(`cabol-compact-executor: vector '${def.id}' element descriptor mismatch`);
+    }
   }
   return map;
 }
@@ -132,6 +150,11 @@ export function checkValue(entry, value, who, what, where) {
     ok = typeof value === 'boolean';
   } else if (def.kind === 'field') {
     ok = typeof value === 'bigint';
+  } else if (def.kind === 'vector' && def.compactType === 'Vector<Uint<64>>' &&
+             def.length === 2) {
+    ok = Array.isArray(value) && value.length === 2 &&
+      value.every((element) => typeof element === 'bigint' && element >= 0n &&
+        element <= 18446744073709551615n);
   }
   if (!ok) RT.typeError(who, what, where, def.compactType ?? def.kind, value);
   return value;
@@ -188,6 +211,21 @@ export function evalExpr(expr, env, dx, where) {
       return w(expr, 'reference');
     case 'uint-literal':
       return BigInt(expr.value);
+    case 'index-access': {
+      if (expr.length !== 2) {
+        throw new RT.CompactError(`cabol-compact-executor: ${where}: unsupported vector index width`);
+      }
+      const receiver = w(expr.receiver, 'vector receiver');
+      const index = w(expr.index, 'vector index');
+      if (!Array.isArray(receiver) || receiver.length !== 2 ||
+          receiver.some((element) => typeof element !== 'bigint' ||
+            element < 0n || element > 18446744073709551615n) ||
+          typeof index !== 'bigint') {
+        throw new RT.CompactError(`cabol-compact-executor: ${where}: malformed fixed Uint64 vector index`);
+      }
+      RT.assert(index >= 0n && index < 2n, 'VECTOR_INDEX_RANGE');
+      return receiver[Number(index)];
+    }
     case 'boolean-literal':
       return !!expr.value;
     case 'bytes-literal':
@@ -1000,9 +1038,9 @@ export function loadExecIr(ir) {
 let executor_source_digests =
   [
     ( "descriptors.mjs",
-      "5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9" );
+      "827152d87f5f334c7eec915b185865fcde3057686204001b7ae796ff146783ad" );
     ( "runner.mjs",
-      "9f04de1177a13a2da58c2319c083b154232cd3fc5afe278243ef40e864031d2a" );
+      "f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6" );
     ( "contract.mjs",
       "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]
