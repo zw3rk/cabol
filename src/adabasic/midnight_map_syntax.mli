@@ -1,4 +1,5 @@
-(** Located surface tree for AdaBasic's approved Midnight C1/C2 map subset.
+(** Located surface tree for AdaBasic's approved Midnight C1/C2 map subset
+    and the additive private-key C3 guard prelude.
 
     This produces a language-owned, located surface tree; it does not type
     check or lower the program. The checker in {!Midnight_map_check} resolves
@@ -28,9 +29,13 @@ type ledger_type =
 type ledger_decl = {
   name : name; ledger_type : ledger_type; initial : Syntax_ast.expr; span : Syntax.span;
 }
+type const_decl = { name : name; value_type : type_name; initial : Syntax_ast.expr; span : Syntax.span }
+type witness_decl = { name : name; value_type : type_name; span : Syntax.span }
 type argument_decl = { name : name; value_type : type_name; span : Syntax.span }
 type statement = { node : statement_node; span : Syntax.span }
 and statement_node =
+  | Dim of { name : name; value_type : type_name; initial : Syntax_ast.expr }
+  | Require_else_reject of { condition : Syntax_ast.expr; message : string }
   | Write of { cell : name; key : Syntax_ast.expr; value : Syntax_ast.expr; disclosed : bool }
       (** Target map cell, key/value sub-expressions, and whether
           [WITH DISCLOSURE] was present. A missing disclosure is a checker
@@ -46,6 +51,8 @@ type program = {
   contract_name : name;
   target : name;
   ledger : ledger_decl;
+  consts : const_decl list;
+  witnesses : witness_decl list;
   validators : validator list;
   span : Syntax.span;
 }

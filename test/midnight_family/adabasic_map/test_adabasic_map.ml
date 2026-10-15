@@ -11,6 +11,7 @@ let fixture_path = "test/midnight_family/fixtures/map_balance.abas"
 let accounting_path = "test/midnight_family/fixtures/map_accounting.abas"
 let boolean_path = "test/midnight_family/fixtures/boolean_transition.abas"
 let privacy_path = "test/midnight_family/fixtures/privacy_bulletin_board.abas"
+let composition_path = "test/midnight_family/fixtures/map_private_accounting.abas"
 
 let read path =
   let channel = open_in_bin path in
@@ -31,7 +32,43 @@ let replace_once source before after =
   in
   find 0
 
+let replace_all source before after =
+  if before = "" then invalid_arg "replace_all requires nonempty text";
+  let buffer = Buffer.create (String.length source) in
+  let rec scan index =
+    if index >= String.length source then ()
+    else if index + String.length before <= String.length source
+            && String.sub source index (String.length before) = before then (
+      Buffer.add_string buffer after;
+      scan (index + String.length before))
+    else (
+      Buffer.add_char buffer source.[index];
+      scan (index + 1))
+  in
+  scan 0;
+  Buffer.contents buffer
+
 let fixture = lazy (read fixture_path)
+let composition_fixture = lazy (read composition_path)
+
+let check_composition_ok source =
+  match MC.check_composition_source ~filename:composition_path ~source with
+  | Error diagnostics ->
+      let messages = List.map (fun (d : CI.diagnostic) ->
+        Printf.sprintf "%s: %s" d.CI.code d.CI.message) diagnostics in
+      assert_failure (String.concat "\n" messages)
+  | Ok checked ->
+      (match PS.prepare_map_privacy checked with
+       | Ok _ -> ()
+       | Error diagnostics ->
+           let messages = List.map (fun (d : CI.diagnostic) ->
+             Printf.sprintf "%s: %s" d.CI.code d.CI.message) diagnostics in
+           assert_failure (String.concat "\n" messages))
+
+let check_composition_error source =
+  match MC.check_composition_source ~filename:composition_path ~source with
+  | Error diagnostics -> diagnostics
+  | Ok _ -> assert_failure "expected AdaBasic map/privacy composition refusal"
 
 let check_ok ?(filename = fixture_path) source =
   match MC.check_source ~filename ~source with
@@ -403,7 +440,7 @@ let test_private_calls _ =
     "    WRITE Balances(AccountKey) := NewBalance WITH DISCLOSURE"
     "    DIM S AS BYTES32 = GET-LOCAL-WITNESS()" in
   assert_bool "witness binding refused from the map grammar"
-    (has_code "ABAS-MAP-E001" (check_error dim_line))
+    (has_code "ABAS-MAP-PRIVACY" (check_error dim_line))
 
 let test_extra_query _ =
   let source = replace_once (Lazy.force fixture)
@@ -572,6 +609,35 @@ let test_lex_error_claimed _ =
   assert_bool "unterminated string is a located lexer map error"
     (has_code "ABAS-E-UNTERMINATED-STRING" (check_error source))
 
+let test_composition_order_and_cardinality _ =
+  let source = Lazy.force composition_fixture in
+  check_composition_ok source;
+  let guard = "    REQUIRE DerivedKey = AccountKey ELSE REJECT \"NOT THE ACCOUNT OWNER\"\n" in
+  let duplicate = replace_once source guard (guard ^ guard) in
+  assert_bool "duplicate key guard refused"
+    (check_composition_error duplicate <> []);
+  let without_guard = replace_once source guard "" in
+  let late_guard = replace_once without_guard
+    "    WRITE Balances(AccountKey) := Balances(AccountKey) - Amount WITH DISCLOSURE\n"
+    ("    WRITE Balances(AccountKey) := Balances(AccountKey) - Amount WITH DISCLOSURE\n" ^ guard) in
+  assert_bool "guard after a public write refused"
+    (check_composition_error late_guard <> []);
+  let other_entry = replace_once source
+    "VALIDATOR Initialize\n    ARGUMENT AccountKey AS BYTES32\n"
+    ("VALIDATOR Initialize\n    ARGUMENT AccountKey AS BYTES32\n"
+     ^ "    DIM OtherSecret AS BYTES32 = GET-LOCAL-WITNESS()\n") in
+  assert_bool "privacy prelude on an unprotected entry refused"
+    (check_composition_error other_entry <> [])
+
+let test_composition_renamed_bindings _ =
+  let source = Lazy.force composition_fixture
+    |> fun source -> replace_all source "Debit" "Charge"
+    |> fun source -> replace_all source "AccountKey" "OwnerBytes"
+    |> fun source -> replace_all source "DomainSeparator" "OwnerDomain"
+    |> fun source -> replace_all source "LocalSecret" "OwnerWitness"
+    |> fun source -> replace_all source "DerivedKey" "OwnerHash" in
+  check_composition_ok source
+
 let suite = "adabasic-map" >::: [
   "fixture-insert-read-complete" >:: test_fixture_complete;
   "accounting-adjustments" >:: test_accounting_adjustments;
@@ -599,6 +665,8 @@ let suite = "adabasic-map" >::: [
   "source-selection" >:: test_claims_source;
   "comment-and-string-not-claimed" >:: test_comment_and_string_not_claimed;
   "lex-error-claimed" >:: test_lex_error_claimed;
+  "composition-order-cardinality" >:: test_composition_order_and_cardinality;
+  "composition-renamed-bindings" >:: test_composition_renamed_bindings;
 ]
 
 let () =

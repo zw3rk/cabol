@@ -29,6 +29,13 @@ type map_source = {
      Cabol_midnight.Checked_input.diagnostic list) result;
 }
 
+type composition_source = {
+  claims_source : filename:string -> source:string -> bool;
+  check_source : filename:string -> source:string ->
+    (Cabol_midnight.Map_privacy_input.checked,
+     Cabol_midnight.Checked_input.diagnostic list) result;
+}
+
 let help = {|Midnight source commands:
   frontend check SOURCE [--target MIDNIGHT-ZKIR-V1] [--json]
   frontend compile SOURCE -o BUNDLE --profile PATH
@@ -229,7 +236,8 @@ let report_cli_error ~json message =
   else Printf.eprintf "error: %s\n%!" message;
   2
 
-let run ?(map_source : map_source option) ?(privacy_source : privacy_source option)
+let run ?(composition_source : composition_source option)
+    ?(map_source : map_source option) ?(privacy_source : privacy_source option)
     ~check_source args =
   match parse args with
   | Help text -> print_string text; flush stdout; 0
@@ -242,12 +250,16 @@ let run ?(map_source : map_source option) ?(privacy_source : privacy_source opti
         let source_digest = Digestif.SHA256.(to_hex (digest_string source)) in
         let prepared : (Cabol_midnight.Product_service.prepared,
                         Cabol_midnight.Checked_input.diagnostic list) result =
-          match map_source, privacy_source with
-          | Some map, _ when map.claims_source ~filename ~source ->
+          match composition_source, map_source, privacy_source with
+          | Some composition, _, _ when composition.claims_source ~filename ~source ->
+              (match composition.check_source ~filename ~source with
+               | Error diagnostics -> Error diagnostics
+               | Ok checked -> Cabol_midnight.Product_service.prepare_map_privacy checked)
+          | _, Some map, _ when map.claims_source ~filename ~source ->
               (match map.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
                | Ok checked -> Cabol_midnight.Product_service.prepare_map checked)
-          | _, Some privacy when privacy.claims_source ~filename ~source ->
+          | _, _, Some privacy when privacy.claims_source ~filename ~source ->
               (match privacy.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
                | Ok checked -> Cabol_midnight.Product_service.prepare_privacy checked)

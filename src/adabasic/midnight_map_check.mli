@@ -4,6 +4,9 @@ type diagnostic = Cabol_midnight.Checked_input.diagnostic
 
 val check_source : filename:string -> source:string ->
   (Cabol_midnight.Map_input.checked, diagnostic list) result
+val claims_composition_source : filename:string -> source:string -> bool
+val check_composition_source : filename:string -> source:string ->
+  (Cabol_midnight.Map_privacy_input.checked, diagnostic list) result
 (** Parse, resolve by declaration identity (never fixture names), lower to
     the immutable frontend-neutral checked map input with
     [source_metadata=None], original spans throughout, and run the shared

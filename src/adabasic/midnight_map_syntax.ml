@@ -8,9 +8,13 @@ type ledger_type =
 type ledger_decl = {
   name : name; ledger_type : ledger_type; initial : Syntax_ast.expr; span : Syntax.span;
 }
+type const_decl = { name : name; value_type : type_name; initial : Syntax_ast.expr; span : Syntax.span }
+type witness_decl = { name : name; value_type : type_name; span : Syntax.span }
 type argument_decl = { name : name; value_type : type_name; span : Syntax.span }
 type statement = { node : statement_node; span : Syntax.span }
 and statement_node =
+  | Dim of { name : name; value_type : type_name; initial : Syntax_ast.expr }
+  | Require_else_reject of { condition : Syntax_ast.expr; message : string }
   | Write of { cell : name; key : Syntax_ast.expr; value : Syntax_ast.expr; disclosed : bool }
   | Return_read of { cell : name; key : Syntax_ast.expr; read_span : Syntax.span }
 type validator = {
@@ -20,6 +24,8 @@ type program = {
   contract_name : name;
   target : name;
   ledger : ledger_decl;
+  consts : const_decl list;
+  witnesses : witness_decl list;
   validators : validator list;
   span : Syntax.span;
 }
@@ -172,6 +178,40 @@ let parse_lines ~filename lines =
       | token :: _ -> fail token.span "expected ARGUMENT declaration"
       | [] -> fail (at line) "expected ARGUMENT declaration"
     in
+    let parse_const_line () : const_decl =
+      let line = take () in
+      match line.tokens with
+      | keyword :: rest when kw Const keyword ->
+          let name, rest = expect_identifier "constant name" rest in
+          (match rest with
+           | as_token :: rest when kw As as_token ->
+               let value_type, rest = expect_identifier "constant type" rest in
+               (match rest with
+                | equal :: values when op Equal equal && values <> [] ->
+                    { name; value_type = as_type_name value_type;
+                      initial = parse_expression line values; span = at line }
+                | token :: _ -> fail token.span "expected constant initializer after ="
+                | [] -> fail (at line) "expected constant initializer after =")
+           | token :: _ -> fail token.span "expected AS after constant name"
+           | [] -> fail (at line) "expected AS after constant name")
+      | token :: _ -> fail token.span "expected CONST declaration"
+      | [] -> fail (at line) "expected CONST declaration"
+    in
+    let parse_witness_line () : witness_decl =
+      let line = take () in
+      match line.tokens with
+      | keyword :: rest when identifier_word "WITNESS" keyword ->
+          let name, rest = expect_identifier "witness name" rest in
+          (match rest with
+           | as_token :: rest when kw As as_token ->
+               let value_type, rest = expect_identifier "witness type" rest in
+               if rest <> [] then fail (List.hd rest).span "unexpected token after witness type";
+               { name; value_type = as_type_name value_type; span = at line }
+           | token :: _ -> fail token.span "expected AS after witness name"
+           | [] -> fail (at line) "expected AS after witness name")
+      | token :: _ -> fail token.span "expected WITNESS declaration"
+      | [] -> fail (at line) "expected WITNESS declaration"
+    in
     (* Split the tokens after an opening paren at the matching close paren.
        The key phrase may itself parenthesize; depth tracking keeps the
        split structural rather than first-close. The closing paren token
@@ -208,6 +248,33 @@ let parse_lines ~filename lines =
       let line = take () in
       let span = at line in
       match line.tokens with
+      | keyword :: rest when kw Dim keyword ->
+          let name, rest = expect_identifier "local name" rest in
+          (match rest with
+           | as_token :: rest when kw As as_token ->
+               let value_type, rest = expect_identifier "local type" rest in
+               (match rest with
+                | equal :: values when op Equal equal && values <> [] ->
+                    { node = Dim { name; value_type = as_type_name value_type;
+                        initial = parse_expression line values }; span }
+                | token :: _ -> fail token.span "expected local initializer after ="
+                | [] -> fail span "expected local initializer after =")
+           | token :: _ -> fail token.span "expected AS after local name"
+           | [] -> fail span "expected AS after local name")
+      | keyword :: rest when kw Require keyword ->
+          let rec split before = function
+            | [] -> fail span "REQUIRE needs ELSE REJECT with a message"
+            | token :: rest when kw Else token -> List.rev before, rest
+            | token :: rest -> split (token :: before) rest
+          in
+          let condition_tokens, suffix = split [] rest in
+          let message = match suffix with
+            | reject :: { kind = String message; _ } :: [] when kw Reject reject -> message
+            | _ -> fail span "REQUIRE uses ELSE REJECT followed by a quoted message"
+          in
+          if condition_tokens = [] then fail span "REQUIRE needs a condition";
+          { node = Require_else_reject {
+              condition = parse_expression line condition_tokens; message }; span }
       | write :: rest when identifier_word "WRITE" write ->
           let cell, rest = expect_identifier "map cell name" rest in
           (match rest with
@@ -258,6 +325,18 @@ let parse_lines ~filename lines =
      | Some line when is_ledger_line line ->
          fail (at line) "only one LEDGER map declaration is admitted"
      | _ -> ());
+    let rec take_consts acc = match peek () with
+      | Some { tokens = first :: _; _ } when kw Const first ->
+          take_consts (parse_const_line () :: acc)
+      | _ -> List.rev acc
+    in
+    let consts = take_consts [] in
+    let rec take_witnesses acc = match peek () with
+      | Some { tokens = first :: _; _ } when identifier_word "WITNESS" first ->
+          take_witnesses (parse_witness_line () :: acc)
+      | _ -> List.rev acc
+    in
+    let witnesses = take_witnesses [] in
     let rec take_arguments acc = match peek () with
       | Some line when is_argument_line line ->
           let argument = parse_argument_line () in
@@ -298,7 +377,7 @@ let parse_lines ~filename lines =
      | token :: _ -> fail token.span "expected END CONTRACT"
      | [] -> fail (at contract_end) "expected END CONTRACT");
     if !index <> count then fail (at lines.(!index)) "trailing input after END CONTRACT";
-    Ok {contract_name; target; ledger; validators;
+    Ok {contract_name; target; ledger; consts; witnesses; validators;
         span=join_span contract_name.span (at contract_end)}
   with Parse_error error -> Error error
 

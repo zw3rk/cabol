@@ -1,6 +1,8 @@
 module MS = Midnight_map_syntax
 module A = Syntax_ast
 module M = Cabol_midnight.Map_input
+module Privacy_input = Cabol_midnight.Privacy_input
+module Map_privacy_input = Cabol_midnight.Map_privacy_input
 module CI = Cabol_midnight.Checked_input
 
 (* The agreed common diagnostic: every frontend and shared-boundary
@@ -79,7 +81,7 @@ type elaborated =
       stmt_span : Syntax.span;
     }
 
-let check_source ~filename ~source =
+let check_source_internal ~allow_composition_prelude ~filename ~source =
   match MS.parse ~filename source with
   | Error error ->
       Error [{ CI.code = error.code; message = error.message;
@@ -209,6 +211,9 @@ let check_source ~filename ~source =
       let elaborate_statement scope (stmt : MS.statement) : elaborated =
         let span = map_span filename stmt.MS.span in
         match stmt.MS.node with
+        | MS.Dim _ | MS.Require_else_reject _ ->
+            fail filename stmt.MS.span "ABAS-MAP-PRIVACY"
+              "Privacy prelude statements are admitted only by the composed map/privacy checker"
         | MS.Write { cell; key; value; disclosed } ->
             if not disclosed then
               fail filename stmt.MS.span "ABAS-MAP-DISCLOSURE"
@@ -297,8 +302,15 @@ let check_source ~filename ~source =
             id = declaration.M.id; resolved;
             span = argument.MS.name.MS.span }];
           (declaration, resolved, argument.MS.span)) validator.MS.arguments in
+        let map_body = List.filter (fun (statement : MS.statement) ->
+          match statement.MS.node with
+          | MS.Dim _ | MS.Require_else_reject _ -> false
+          | MS.Write _ | MS.Return_read _ -> true) validator.MS.body in
+        if not allow_composition_prelude && List.length map_body <> List.length validator.MS.body then
+          fail filename validator.MS.span "ABAS-MAP-PRIVACY"
+            "Privacy prelude statements are admitted only by the composed map/privacy checker";
         let elaborated = List.map
-          (elaborate_statement !scope) validator.MS.body in
+          (elaborate_statement !scope) map_body in
         (* Admitted shapes mirror the shared boundary exactly: one key
            argument with a single same-key read, or a key/value pair with
            a disclosed insert or adjustment followed by the same-key read.
@@ -377,6 +389,175 @@ let check_source ~filename ~source =
        | Ok checked -> Ok checked
        | Error diagnostics -> Error (List.map common_diagnostic diagnostics))
     with Invalid diagnostic -> Error [diagnostic]
+
+let check_source ~filename ~source =
+  check_source_internal ~allow_composition_prelude:false ~filename ~source
+
+let check_composition_source ~filename ~source =
+  let failure span code message =
+    Error [{ CI.code; message; span = checked_span filename span }]
+  in
+  match MS.parse ~filename source with
+  | Error error ->
+      Error [{ CI.code = error.code; message = error.message;
+        span = checked_span filename error.span }]
+  | Ok program ->
+      (match check_source_internal ~allow_composition_prelude:true ~filename ~source with
+       | Error diagnostics -> Error diagnostics
+       | Ok checked_map ->
+         let map_contract = M.contract checked_map in
+         let is_rmw_entry (entry : M.entry) =
+           match entry.M.effects with
+           | [M.Adjust_disclosed _; M.Return_uint64 { value = M.Map_read _; _ }] -> true
+           | _ -> false
+         in
+         let rmw_entries = List.filter is_rmw_entry map_contract.M.entries in
+         let privacy_statements (validator : MS.validator) =
+           List.filter (fun (statement : MS.statement) ->
+             match statement.MS.node with
+             | MS.Dim _ | MS.Require_else_reject _ -> true
+             | _ -> false) validator.MS.body
+         in
+         let guarded_validators = List.filter (fun validator ->
+           privacy_statements validator <> []) program.MS.validators in
+         (match rmw_entries, guarded_validators with
+          | [map_rmw], [validator]
+            when normalized validator.MS.name.MS.spelling = normalized map_rmw.M.name ->
+              let protected_prefix = match validator.MS.body with
+                | { MS.node = MS.Dim _; _ } :: { MS.node = MS.Dim _; _ } ::
+                  { MS.node = MS.Require_else_reject _; _ } :: rest ->
+                    not (List.exists (fun (statement : MS.statement) ->
+                      match statement.MS.node with
+                      | MS.Dim _ | MS.Require_else_reject _ -> true
+                      | _ -> false) rest)
+                | _ -> false
+              in
+              if not protected_prefix then
+                failure validator.MS.span "ABAS-C3-PRELUDE-ORDER"
+                  "The witness, hash and rejecting key guard must appear once, in order, before map effects"
+              else
+              let const = match program.MS.consts with
+                | [declaration] -> Some declaration
+                | _ -> None in
+              let dimensions = List.filter_map (fun (statement : MS.statement) ->
+                match statement.MS.node with
+                | MS.Dim { name; value_type; initial } ->
+                    Some (name, value_type, initial, statement.MS.span)
+                | _ -> None)
+                validator.MS.body in
+              let guard = List.find_opt (fun (statement : MS.statement) ->
+                match statement.MS.node with MS.Require_else_reject _ -> true | _ -> false)
+                validator.MS.body in
+              (match const, dimensions, guard, map_rmw.M.arguments with
+               | Some domain, [(secret_name, secret_type, secret_initial, secret_span);
+                               (derived_name, derived_type, derived_initial, derived_span)], Some guard_stmt,
+                 key_id :: _ ->
+                 let map_key = List.find_opt (fun (declaration : M.declaration) ->
+                   declaration.M.id = key_id) map_contract.M.declarations in
+                 (match map_key, secret_initial.A.node, derived_initial.A.node,
+                        guard_stmt.MS.node with
+                  | Some key_decl, A.Call (witness_call, []),
+                    A.Call (hash_call, [domain_arg; secret_arg]),
+                    MS.Require_else_reject { condition = { A.node = A.Binary (A.Equal, derived_ref, key_ref); _ }; message } ->
+                    let is_name name expected = normalized name = normalized expected in
+                    let rec ref_name (expression : A.expr) = match expression with
+                      | { A.node = A.Identifier identifier; _ } -> Some identifier.A.spelling
+                      | { A.node = A.Parenthesized inner; _ } -> ref_name inner
+                      | _ -> None in
+                    let by_name expected expression = Option.fold ~none:false
+                      ~some:(fun name -> is_name name expected) (ref_name expression) in
+                    if normalized program.MS.target.MS.spelling <> "MIDNIGHTZKIRV1"
+                       || not (is_name witness_call.A.spelling "GET-LOCAL-WITNESS")
+                       || not (is_name hash_call.A.spelling "PERSISTENT-HASH")
+                       || not (is_name domain.MS.value_type.MS.spelling "BYTES10")
+                       || not (is_name secret_type.MS.spelling "BYTES32")
+                       || not (is_name derived_type.MS.spelling "BYTES32")
+                       || not (by_name domain.MS.name.MS.spelling domain_arg)
+                       || not (by_name secret_name.MS.spelling secret_arg)
+                       || not (by_name derived_name.MS.spelling derived_ref)
+                       || not (by_name key_decl.M.name key_ref)
+                       || not (List.exists (fun (argument : M.declaration_id) -> argument = key_id)
+                             map_rmw.M.arguments)
+                       || (match domain.MS.initial.A.node with A.String "bboard:pk:" -> false | _ -> true)
+                    then failure validator.MS.span "ABAS-C3-GUARD"
+                      "C3 requires the enrolled witness, fixed domain hash, and key equality guard before map access"
+                    else
+                      let max_ordinal = map_contract.M.declarations
+                        |> List.fold_left (fun current (declaration : M.declaration) ->
+                          max current declaration.M.id.M.ordinal) 0 in
+                      let id offset : Privacy_input.declaration_id =
+                        { frontend = "adabasic"; ordinal = max_ordinal + offset } in
+                      let domain_id = id 1 and secret_id = id 2 and derived_id = id 3
+                      and entry_id = id 4 in
+                      let pspan (span : Syntax.span) : Privacy_input.span =
+                        let span = checked_span filename span in
+                        { Privacy_input.filename = span.CI.filename;
+                          line_start = span.CI.line_start; col_start = span.CI.col_start;
+                          line_end = span.CI.line_end; col_end = span.CI.col_end } in
+                      let ptype width = Privacy_input.Bytes { width; policy = Privacy_input.Exact } in
+                      let privacy_key : Privacy_input.declaration = {
+                        id = { Privacy_input.frontend = key_decl.M.id.M.frontend;
+                               ordinal = key_decl.M.id.M.ordinal };
+                        name = key_decl.M.name; value_type = ptype 32;
+                        storage = Privacy_input.Public_argument; initial_value = Privacy_input.Absent;
+                        span = { Privacy_input.filename = key_decl.M.span.M.filename;
+                          line_start = key_decl.M.span.M.line_start; col_start = key_decl.M.span.M.col_start;
+                          line_end = key_decl.M.span.M.line_end; col_end = key_decl.M.span.M.col_end } } in
+                      let declarations : Privacy_input.declaration list = [
+                        { id = domain_id; name = domain.MS.name.MS.spelling; value_type = ptype 10;
+                          storage = Privacy_input.Local; initial_value = Privacy_input.Bytes_lit "bboard:pk:";
+                          span = pspan domain.MS.span };
+                        { id = secret_id; name = secret_name.MS.spelling; value_type = ptype 32;
+                          storage = Privacy_input.Witness; initial_value = Privacy_input.Absent;
+                          span = pspan secret_span };
+                        { id = derived_id; name = derived_name.MS.spelling; value_type = ptype 32;
+                          storage = Privacy_input.Local; initial_value = Privacy_input.Absent;
+                          span = pspan derived_span };
+                        privacy_key ] in
+                      let at = pspan guard_stmt.MS.span in
+                      let ref_expr id span : Privacy_input.expression =
+                        Privacy_input.Reference (id, pspan span) in
+                      let condition : Privacy_input.expression =
+                        Privacy_input.Not (Privacy_input.Equal
+                          (ref_expr derived_id derived_ref.A.span,
+                           ref_expr privacy_key.Privacy_input.id key_ref.A.span,
+                           pspan guard_stmt.MS.span), pspan guard_stmt.MS.span) in
+                      let privacy : Privacy_input.contract = {
+                        frontend = "adabasic"; name = program.MS.contract_name.MS.spelling;
+                        target = Privacy_input.Midnight_zkir_v1; declarations;
+                        entries = [{ id = entry_id; name = validator.MS.name.MS.spelling;
+                          arguments = [privacy_key.Privacy_input.id];
+                          effects = [
+                            Privacy_input.Fetch_witness { callback = "GET-LOCAL-WITNESS";
+                              target = secret_id; span = pspan secret_span };
+                            Privacy_input.Assign_local { target = derived_id;
+                              value = Privacy_input.Hash { args = [
+                                ref_expr domain_id domain_arg.A.span;
+                                ref_expr secret_id secret_arg.A.span ]; span = pspan derived_initial.A.span };
+                              span = pspan derived_span };
+                            Privacy_input.If { condition; then_body = [Privacy_input.Reject {
+                              code = "ABAS-PRIVACY-REJECT"; message;
+                              span = pspan guard_stmt.MS.span }]; else_body = []; span = at };
+                          ]; result_type = Privacy_input.Unit; span = pspan validator.MS.span }];
+                        span = pspan program.MS.span } in
+                      (match Map_privacy_input.check { privacy;
+                             map = M.contract checked_map } with
+                           | Error diagnostics ->
+                               Error (List.map (fun (diagnostic : Map_privacy_input.diagnostic) ->
+                                 { CI.code = diagnostic.Map_privacy_input.code;
+                                   message = diagnostic.Map_privacy_input.message;
+                                   span = { CI.filename = diagnostic.Map_privacy_input.span.Privacy_input.filename;
+                                     line_start = diagnostic.Map_privacy_input.span.Privacy_input.line_start;
+                                     col_start = diagnostic.Map_privacy_input.span.Privacy_input.col_start;
+                                     line_end = diagnostic.Map_privacy_input.span.Privacy_input.line_end;
+                                     col_end = diagnostic.Map_privacy_input.span.Privacy_input.col_end } }) diagnostics)
+                  | Ok checked -> Ok checked)
+                  | _ -> failure validator.MS.span "ABAS-C3-GUARD"
+                      "C3 guard must fetch the enrolled witness, hash its fixed domain, and compare with the entry key")
+               | _ -> failure validator.MS.span "ABAS-C3-GUARD"
+                      "C3 requires one fixed domain, witness/hash locals, key equality guard, and map-key argument")
+          | _ -> failure program.MS.span "ABAS-C3-ENTRY"
+              "C3 requires exactly one guarded same-key map adjustment entry"))
 
 (* Lexical map-grammar detection over comment/string-stripped code tokens,
    independent of lex success and of the declared target: a wrong target
@@ -463,3 +644,7 @@ let claims_source ~filename:_ ~source =
     | [] -> false
   in
   scan tokens
+
+let claims_composition_source ~filename ~source =
+  claims_source ~filename ~source
+  && Midnight_privacy_check.claims_source ~filename ~source
