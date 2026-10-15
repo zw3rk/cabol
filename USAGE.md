@@ -90,7 +90,8 @@ The classes are `ledger-context`, `fault-guards`, and `purpose`. A class is
 off when the source or `--unchecked` names it. `--checked` turns classes back
 on and beats the source and `--unchecked`. An unknown class is an error that
 lists `ledger-context, fault-guards, purpose`. `all` belongs only to
-`--checked`. `IS ON` and `ON` parse and leave the class on.
+`--checked`. `IS ON` and `ON` of a known class parse and leave the class on;
+an unknown name is an error for `ON` as well as `OFF`.
 
 ```
 CHECKING LEDGER-CONTEXT IS OFF.
@@ -105,17 +106,21 @@ CABOL writes `CHECKING` in the CONFIGURATION SECTION, after
 PasCard writes `{$FAULTGUARDS OFF}` and `{$PURPOSECHECKS OFF}` where a
 comment would start. AdaBasic writes `PRAGMA SUPPRESS FAULT_GUARD_CHECK` and
 `PRAGMA SUPPRESS PURPOSE_CHECK` on header lines after `TARGET`. Karda writes
-a header ``unchecked:`ledgerContext`faultGuards`purpose;``. CardaLog writes
+a header ``unchecked:`ledgerContext`faultGuards`purpose;`` (spaces and line
+breaks inside the header act like the unspaced form). CardaLog writes
 `:- unchecked(fault_guards).` and `:- unchecked(purpose).` in the directive
 list; on a locked program the `:- module` line stays first.
 
 One warning names each class that is off, with the directive location or
 `command line`. The uplc.map and the blueprint record the same list. The
-UPLC term has no marker.
+UPLC term has no marker. On the CardaLog locked route, `compile
+--blueprint FILE` writes the blueprint with the effective policy recorded;
+the other CardaLog lowerers keep refusing `--blueprint`.
 
 The locked vesting route applies the classes. Any other route rejects a
-source or a command line that leaves a class off, and the error names that
-route. `--checked=all` leaves every class on, so those routes compile.
+source or a command line that leaves a class off, as a located
+`file:line:col` diagnostic that names that route and the classes left off.
+`--checked=all` leaves every class on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
 ## Subcommands
