@@ -63,8 +63,11 @@ export function mapAbsencePreparationContext({ loaded, entry }) {
       ? 'c2-map-absence-read' : capability.id === MAP_GUARDED_RMW_CAPABILITY_ID
         ? 'c3-map-absence-read' : capability.id === MAP_TRANSFER_CAPABILITY_ID
           ? 'c4-map-absence-read' : 'c5-map-absence-read', capabilityId: capability.id,
-    cell: capability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID
-      ? (selected.queryShape === 'cell0-present-read' ? 0 : 1) : capability.cell,
+    ...(capability.id === MAP_CROSS_CELL_TRANSFER_CAPABILITY_ID
+      ? selected.queryShape === 'cross-cell-transfer-present-read'
+        ? { cells: [0, 1] }
+        : { cell: selected.queryShape === 'cell0-present-read' ? 0 : 1 }
+      : { cell: capability.cell }),
     keyWidth: capability.keyWidth, valueWidth: capability.valueWidth,
     compactName: entry.compactName, queryShape: selected.queryShape });
 }

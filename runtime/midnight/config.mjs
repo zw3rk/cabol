@@ -58,7 +58,9 @@ function mapAbsenceContext(context) {
     ['cell0-present-read', 'cell1-present-read',
       'cross-cell-transfer-present-read'].includes(context.queryShape);
   return (c1 || c2 || c3 || c4 || c5) &&
-    (c5 ? [0, 1].includes(context.cell) : context.cell === 0) &&
+    (c5 ? (context.queryShape === 'cross-cell-transfer-present-read'
+      ? JSON.stringify(context.cells) === '[0,1]'
+      : [0, 1].includes(context.cell)) : context.cell === 0) &&
     context.keyWidth === 32 && context.valueWidth === 8 &&
     typeof context.compactName === 'string' && context.compactName.length > 0;
 }
