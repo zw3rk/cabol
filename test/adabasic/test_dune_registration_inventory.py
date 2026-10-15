@@ -8,6 +8,8 @@ Intentional future registration changes require review of these inventory pins.
 
 Protected source: 488ce2c7daa20e1ac249b168dbc9d178b95a01b0:test/adabasic/dune
 Captured addition: 678d6bbb2ff4495ca927bf784960ac5e96821786 (RA; VA already protected)
+Re-pinned 2026-10-15 (CR-0002): the adabasic_a2_properties_paths.ml rule and the
+test_a2_properties stanza, after the parser input moved to test/adabasic/fixtures/.
 """
 
 from collections import Counter
@@ -54,8 +56,8 @@ def digest(stanza):
 # Whole-stanza SHA-256 -> human-readable registration/support identity.
 EXPECTED = {
     '24985c6192eaa7725e50621e9635c54b96a8f1e5482268a762ec2fe858ad9cf7': 'tests names test_adabasic test_basic_eval test_signer_present test_bounded_for_each test_a4g_fc05_syntax_core test_a4g_fc05_reference test_ox_f05_mandatory_end_if test_woi_remediation',
-    'ca80b3257cdee23c300413425055d180d6431a1cee4c4c59835b10037b9ce997': 'rule targets adabasic_a2_properties_paths.ml',
-    '9edac9e19189adcbbeb270b4dda0d883dd45c430bde610dbe49cceef148fc910': 'test name test_a2_properties',
+    '4667b5db5bbe95be1d3096b555e2de344ce242231242d45040f5b8640faab7c7': 'rule targets adabasic_a2_properties_paths.ml',
+    '0c89208d1f071af670c9d0652ac3c8e3b6c6f1f96b4193cce3d515c04f103b11': 'test name test_a2_properties',
     'bad98c733ab2d915879b0ce72703b8b8917b03f5525c28ca65c8d06ad289fa3d': 'test name test_a4g_fc05_residual',
     '0712e62306c0dae27af5935d8ec4d4e0c71e1ce7b460a70f7886f9ce1ad82ec7': 'test name test_a4g_fc03_live',
     '96bc3e8b75bc7a7c38182d01238678f87da2b7bc5d43604af407644b0c33acba': 'test name test_a4g_fc03_cli',
