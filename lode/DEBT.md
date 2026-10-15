@@ -394,6 +394,42 @@ resolutions. No grammar refactor needed. `--explain` stays on
 in `src/parser/dune` so the conflicts report is regenerated
 on every build for future audits.
 
+### DEBT-D9: PERFORM compiles by exponential body inlining (CU-229 does not finish)
+
+`transform_procedure` (`src/cps/transform.ml`, stage 2–3) resolves
+each `PERFORM <paragraph>` marker by splicing the target paragraph's
+full CPS body at the site (`substitute_paragraph_markers`,
+transitively through a fixed-point over all bodies). Term size —
+and transform/optimizer time — grow exponentially in PERFORM call
+depth times per-level fanout. CU-229 (17 paragraphs, 105 PERFORM
+sites, call depth ~7 through the FOLD-SPARSE-16/8/4 chain) never
+finishes: `cabol cps` sits in the transform phase past a 600 s cap
+(9m44s CPU; controller baseline: over 40 minutes for `compile`).
+
+Measured 2026-10-15 with `CABOL_PHASE_TIMINGS=1` (`cabol cps` =
+transform + CPS-opt-O1, 600 s cap each; depth variants stub
+successive FOLD-SPARSE levels with `CONTINUE`):
+
+| variant | transform | cps-optimize | total | CPS bytes |
+|---|---|---|---|---|
+| D3 (fold-16/8/4 stubbed) | 1.28 s | 13.7 s | 15.2 s | 4.7 MB |
+| D2 (+fold-8 live) | 15.4 s | 108 s | 124.5 s | 36.9 MB |
+| D1 (+fold-4 live) | 75.8 s | >524 s (cap) | >600 s | — |
+| full CU-229 | >600 s (cap) | — | >600 s | — |
+
+Each restored level multiplies time/size ~5–12x. Parse is 0.16 s;
+the backend (UPLC opt/emit) is never reached.
+
+Not fixed: avoiding the blowup means compiling PERFORM to calls
+instead of inline expansion, but paragraph bodies mutate WS state
+threaded via TLet shadowing — the code notes UPLC lambdas would
+have to return every mutated variable, which is not threaded
+today. That is a paragraph-compilation redesign (with CPS
+cont-binding-invariant impact), not a local fix. Mitigation: the
+`compile-examples` target carries a per-file timeout
+(`COMPILE_EXAMPLES_TIMEOUT_SECONDS`, default 300) so the hang
+reports as a named failure instead of blocking `make test`.
+
 ---
 
 ## Resolved Design Issues
